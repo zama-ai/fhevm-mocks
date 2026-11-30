@@ -17,6 +17,7 @@ import test from 'node:test';
 import {
   type Downloader,
   type GhRunner,
+  PinnedTreeDownloadError,
   archiveUrl,
   downloadPinnedTree,
   ghDownloader,
@@ -72,7 +73,7 @@ test('the default downloader asks the authenticated GitHub CLI for the archive a
   ]);
 });
 
-test('a failed download says the source may be private and how to authenticate, with the error of gh', () => {
+test('a failed download is a PinnedTreeDownloadError that says which token can read the source, with the error of gh', () => {
   const run: GhRunner = () => {
     throw new Error('gh: HTTP 404');
   };
@@ -81,11 +82,16 @@ test('a failed download says the source may be private and how to authenticate, 
     () => {
       ghDownloader(run)(archiveUrl(source), '/scratch/source.tar.gz');
     },
-    {
-      message:
+    (error: unknown) => {
+      assert.ok(error instanceof PinnedTreeDownloadError);
+      assert.equal(
+        error.message,
         "cannot download 'https://api.github.com/repos/zama-ai/fhevm/tarball/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519' " +
-        'with the GitHub CLI. A private repository needs an authenticated gh: run `gh auth status`, or set GH_TOKEN ' +
-        'in CI. Error of gh: gh: HTTP 404',
+          'with the GitHub CLI. A private repository needs an authenticated gh: run `gh auth status` locally; in CI, ' +
+          "set GH_TOKEN to a token that can read that repository (a workflow's own github.token cannot read another " +
+          'private repository). Error of gh: gh: HTTP 404',
+      );
+      return true;
     },
   );
 });

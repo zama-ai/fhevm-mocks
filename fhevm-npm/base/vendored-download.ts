@@ -33,6 +33,14 @@ export type Downloader = (url: string, destination: string) => void;
 export type GhRunner = (args: readonly string[], output: string) => void;
 
 /**
+ * The archive could not be downloaded. Kept apart from every other failure to read a pinned tree, because
+ * its cause is the network or the credentials, never the cache: a caller must not suggest clearing it.
+ */
+export class PinnedTreeDownloadError extends Error {
+  override readonly name = 'PinnedTreeDownloadError';
+}
+
+/**
  * Downloads through the GitHub CLI, which sends the credentials of `gh auth login` locally and of `GH_TOKEN`
  * in CI. An anonymous download no longer works: the upstream `zama-ai/fhevm` is a private repository, and
  * GitHub answers 404 to every anonymous request for it.
@@ -42,9 +50,12 @@ export function ghDownloader(run: GhRunner = runGh): Downloader {
     try {
       run(['api', url], destination);
     } catch (error) {
-      throw new Error(
+      // gh's own advice in a workflow is `GH_TOKEN: ${{ github.token }}`, which only reads the workflow's
+      // repository. Say which token works, so that advice is not followed for another private repository.
+      throw new PinnedTreeDownloadError(
         `cannot download '${url}' with the GitHub CLI. A private repository needs an authenticated gh: ` +
-          `run \`gh auth status\`, or set GH_TOKEN in CI. Error of gh: ${errorText(error)}`,
+          `run \`gh auth status\` locally; in CI, set GH_TOKEN to a token that can read that repository ` +
+          `(a workflow's own github.token cannot read another private repository). Error of gh: ${errorText(error)}`,
       );
     }
   };

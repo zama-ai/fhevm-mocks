@@ -27,7 +27,13 @@ import {
 } from './checks/vendored.ts';
 import type { Violation } from './diagnostics.ts';
 import { vendoredDigest } from './vendored-digest.ts';
-import { type Downloader, type PinnedSource, pinnedTreeCacheRoot, withPinnedTree } from './vendored-download.ts';
+import {
+  type Downloader,
+  type PinnedSource,
+  PinnedTreeDownloadError,
+  pinnedTreeCacheRoot,
+  withPinnedTree,
+} from './vendored-download.ts';
 
 /** Progress sink. Supplied only in verbose mode, so a quiet run stays silent until its report. */
 export type ProgressLogger = (message: string) => void;
@@ -43,7 +49,7 @@ export type SyncVendoredOptions = {
 export type SyncPinnedOptions = SyncVendoredOptions & {
   /** Restricts the run to the pinned targets this accepts. `bump vendored` passes "same repository". */
   readonly only?: (target: PinnedVendoredTarget) => boolean;
-  /** How a pinned tree is fetched. Tests serve archives from disk; the default is codeload over HTTPS. */
+  /** How a pinned tree is fetched. Tests serve archives from disk; the default is the GitHub API through `gh`. */
   readonly download?: Downloader;
   /** Where fetched trees are kept. Tests MUST pass their own: the cache is keyed by repository and
    *  commit alone, so a test serving a fake tree under a real commit would poison every later real run. */
@@ -339,16 +345,7 @@ function syncPinnedTarget(
     violations.push({
       rule: RULE,
       packageKey: `./${targetLabel(target)}`,
-      message:
-        `unable to read ${target.source.repository} at ${target.source.commit}: ${
-          error instanceof Error ? error.message : String(error)
-        }. ` +
-        // A commit is immutable, so the tree is downloaded once and kept. The cache lives in the
-        // system temp directory, which macOS prunes on a schedule — and it prunes FILES while leaving
-        // the directories. The cache downloads a slot again when its number of files changed, so this
-        // hint is for what that count cannot see. Clearing the cache costs one re-download.
-        `If this looks like the pinned tree is empty, the download cache was probably pruned: ` +
-        `delete ${pinnedTreeCacheRoot()} and run again.`,
+      message: unreadableTreeMessage(target.source, error),
     });
     return 0;
   }
@@ -357,6 +354,27 @@ function syncPinnedTarget(
   writeVendoredFrom(options, target, violations);
   reportDigest(options, target, violations);
   return files.length;
+}
+
+/**
+ * Why a pinned tree could not be read. A failed download is reported as it is: it never reached the
+ * cache, so a hint about the cache would send the reader the wrong way.
+ */
+export function unreadableTreeMessage(source: PinnedSource, error: unknown): string {
+  const reason = `unable to read ${source.repository} at ${source.commit}: ${
+    error instanceof Error ? error.message : String(error)
+  }`;
+
+  if (error instanceof PinnedTreeDownloadError) return reason;
+
+  // A commit is immutable, so the tree is downloaded once and kept. The cache lives in the system temp
+  // directory, which macOS prunes on a schedule — and it prunes FILES while leaving the directories. The
+  // cache downloads a slot again when its number of files changed, so this hint is for what that count
+  // cannot see. Clearing the cache costs one re-download.
+  return (
+    `${reason}. If this looks like the pinned tree is empty, the download cache was probably pruned: ` +
+    `delete ${pinnedTreeCacheRoot()} and run again.`
+  );
 }
 
 /**
