@@ -220,9 +220,10 @@
             "tag": "v0.13.6",
             "commit": "096ad11a3ac3aff466f2a5cf03788eae655311ca",
             "digest": "sha256-0ftNPGsVZmP5VLHmlACenc2Pi7/vl88A/XalaEyDR7k=",
-            "from": "library-solidity/config"
+            "from": "library-solidity/config",
+            "ci": "digest-only"
           },
-          "reason": "The localhost address set is upstream's, and the check must read it at the same commit this generation vendors its contracts from. Reformatted by `forge fmt` on the way in, like every pinned copy."
+          "reason": "The localhost address set is upstream's, and the check must read it at the same commit this generation vendors its contracts from. Reformatted by `forge fmt` on the way in, like every pinned copy. `zama-ai/fhevm` is private and this generation is frozen: CI checks the copies against their digest only (`sync vendored --ci`), and a local run compares them with upstream."
         }
       ]
     },
@@ -249,9 +250,10 @@
             "tag": "v0.13.6",
             "commit": "096ad11a3ac3aff466f2a5cf03788eae655311ca",
             "digest": "sha256-aQURVY4Y+ZvyrLleG7VGL7pSYEn7cG+Lxef3NVqKXD0=",
-            "from": "host-contracts/contracts"
+            "from": "host-contracts/contracts",
+            "ci": "digest-only"
           },
-          "reason": "Upstream ships Solidity with no npm package a consumer could import, so the sources are copied and frozen per generation."
+          "reason": "Upstream ships Solidity with no npm package a consumer could import, so the sources are copied and frozen per generation. `zama-ai/fhevm` is private and this generation is frozen: CI checks the copies against their digest only (`sync vendored --ci`), and a local run compares them with upstream."
         },
         {
           "relPath": "./ts/types",
