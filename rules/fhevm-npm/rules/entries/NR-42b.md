@@ -34,6 +34,10 @@ consumer imports keeps one stable name while the generation lives in the source 
 consumer writes. Keyed by the destination so `files` keeps meaning "what sits in relPath"; every key must be listed
 there, and only a local copy can be renamed.
 
+`exclude`, `deployed` and `deployedFromOlder` on a pinned entry belong to the destination too. `exclude` lists the
+files of `source` that the entry leaves out, and each of them must exist in `source`. `deployed` and `deployedFromOlder`
+say where the content of some files comes from, and rule [NR-42d](NR-42d.md) defines them.
+
 The copy map `sync vendored` walks is derived from the manifest, grouping entries by the file set they carry, so
 "these generations receive an identical copy" is still one destination with several `to` paths and rule [NR-23](NR-23.md) can
 still ask whether every live generation is among them.

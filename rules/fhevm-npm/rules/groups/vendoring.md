@@ -87,10 +87,16 @@ copies rewritten, each owning `package.json#fhevm.vendoredFrom` regenerated — 
 read. Scoped by package on purpose, and all of a package's pins together: a generation's contracts and config must
 sit at one commit (two pins from one upstream at two commits is the drift a hand edit produces), while two
 GENERATIONS pin that same upstream at deliberately different tags, so "every pin from this repository" would be wrong.
+`bump vendored` moves `source` only. A `deployed` repository ([NR-42d](../entries/NR-42d.md)) has no release tags, so edit
+`deployed.commit` by hand, then run `bump vendored` again at the current tag. It records the digest of the whole entry,
+with the content that `deployed` decides.
 
 Two consequences worth knowing. The digest proves the copies match what was RECORDED, not what upstream holds — the
 provenance check is `sync vendored` itself, which fetches the pinned trees, from upstream or from its cache, unless run
-with `--check`, so a release should run it and fail if it rewrites anything. And because the copies are formatted before
+with `--check`, so a release should run it and fail if it rewrites anything. CI cannot read a private upstream, so it
+runs `sync vendored --ci`. That mode does not fetch a `source` that sets `"ci": "digest-only"`. It checks the copies
+against the digest and prints a note that names what it did not compare, so a skipped comparison never reads as a
+pass. An entry with `deployed` still fetches that repository ([NR-42d](../entries/NR-42d.md)). And because the copies are formatted before
 hashing, the digest is tied to `foundry.version`: a forge release that changes `forge fmt` invalidates every digest at
 once, and the failure reads as tampering unless you know to re-run the sync after a toolchain bump.
 
@@ -144,6 +150,10 @@ consumer imports keeps one stable name while the generation lives in the source 
 consumer writes. Keyed by the destination so `files` keeps meaning "what sits in relPath"; every key must be listed
 there, and only a local copy can be renamed.
 
+`exclude`, `deployed` and `deployedFromOlder` on a pinned entry belong to the destination too. `exclude` lists the
+files of `source` that the entry leaves out, and each of them must exist in `source`. `deployed` and `deployedFromOlder`
+say where the content of some files comes from, and rule [NR-42d](../entries/NR-42d.md) defines them.
+
 The copy map `sync vendored` walks is derived from the manifest, grouping entries by the file set they carry, so
 "these generations receive an identical copy" is still one destination with several `to` paths and rule [NR-23](../entries/NR-23.md) can
 still ask whether every live generation is among them.
@@ -175,7 +185,7 @@ Check: missing.
 
 Evidence:
 
-- Gap, no check: `fhevm-npm/base/checks/vendored.ts:362-397` checks each pinned entry alone; no check compares the tag and commit of a generation's entries. Only `fhevm-npm/base/bump-vendored.ts:8-10` keeps them together. Fix: add the comparison.
+- Gap, no check: `fhevm-npm/base/checks/vendored.ts:368-405` checks each pinned entry alone; no check compares the tag and commit of a generation's entries. Only `fhevm-npm/base/bump-vendored.ts:8-10` keeps them together. Fix: add the comparison.
 
 Issues: I-09, I-21, I-61.
 
@@ -185,6 +195,10 @@ same upstream — today `library-solidity/config`, which its dev package vendors
 `check:zama-config` reads the localhost address set at the commit the contracts came from — names the SAME tag and
 commit. Two entries, one pin: the second is the existing pin covering one more directory of the same tree, not a
 second version to keep in step by hand.
+
+Neither `deployed` nor `deployedFromOlder` ([NR-42d](../entries/NR-42d.md)) is a second pin of upstream. `deployed` is another
+repository with its own commit. `deployedFromOlder` only names an older release that some deployed files are compared
+with, and nothing is copied from it.
 
 The copy sits on the dev package, not the published one, because only `pkg/` ships and a file that exists to grade
 a workspace constant must never reach a consumer. `package.json#fhevm.vendoredFrom` is singular, so a package can
@@ -222,6 +236,72 @@ check there would be a check against a config nothing in the generation builds.
 // ❌ The config at a newer tag than the contracts. The check now grades a constant against addresses no contract
 //    in this generation was compiled with.
 "source": { "tag": "<vN>.2", "commit": "…", "from": "library-solidity/config" }
+```
+
+<a id="nr-42d"></a>
+
+## NR-42d: Vendored contracts hold the code the chain runs `[HOLD]`
+
+> `source` decides which files a pinned copy has, `deployed` decides their content, and each deployed file equals `source` at its pinned or older release.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli sync vendored`
+
+The copies of contracts that run on a live chain hold the code that the chain runs. Their entry reads two repositories,
+and each one decides one thing:
+
+- `source` decides the file list: which files exist, where, and under which name.
+- `deployed` decides the content of each file that it holds. For the host contracts, it is `zama-ai/zama-protocol`, the
+  public home of the verified code of the contracts deployed on Ethereum mainnet. Sourcify recompiles that code into
+  exactly their bytecode.
+
+A file that `deployed` does not hold keeps the content of `source`. The two empty proxies are such files, because they
+are never deployed as an implementation.
+
+For the v14 host contracts, `source` is `zama-ai/fhevm` at `v0.14.7`:
+
+| File                            | In the copies?              | Content from    | Must equal fhevm at             |
+| ------------------------------- | --------------------------- | --------------- | ------------------------------- |
+| `ACL.sol`                       | yes                         | zama-protocol   | `v0.14.7`                       |
+| `InputVerifier.sol`             | yes                         | zama-protocol   | `v0.12.5` (`deployedFromOlder`) |
+| `emptyProxy/EmptyUUPSProxy.sol` | yes                         | fhevm `v0.14.7` | not deployed, so not compared   |
+| `bridge/HandlesSender.sol`      | no, `exclude` leaves it out | none            | none                            |
+
+InputVerifier was last deployed from fhevm `v0.12.5`, and fhevm changed its text since. The chain still runs the old
+text, so the copy holds it, and `deployedFromOlder` records which release that text is.
+
+`deployed.from` holds one folder per deployed contract, and `<folder>/contracts/` holds the files that the contract was
+compiled with. A contract deployed long ago keeps old copies of the files it imports, so one file can sit in several
+folders at different versions. `sync vendored` picks one copy:
+
+- A contract's own file, `<folder>.sol`, comes from its own folder, because its bytecode was compiled from that copy.
+- Any other file comes from the first folder of `deployed.folders` that holds it.
+- No file outside `<folder>/contracts/` is read. `addresses/` holds the chain's addresses, and the mock compiles its own.
+
+In `folders`, list the most recently upgraded contracts first.
+
+Each deployed file must equal its file in `source` at `source.commit`, or, for a file listed in `deployedFromOlder`, at
+that older release. `sync vendored` formats both sides with `forge fmt`, and fails when:
+
+- `deployed` holds a file that the file list does not have, including a file that `exclude` leaves out;
+- a deployed file differs from the release it is compared with;
+- a file listed in `deployedFromOlder` is not held by `deployed`, or is missing at that release.
+
+Each failure means that `source.commit`, `folders`, or `deployedFromOlder` is wrong.
+
+In CI, `source` is private and `deployed` is public. When `source` sets `"ci": "digest-only"`, `sync vendored --ci`
+reads only `deployed`. It rewrites each copy that differs from `deployed`, then checks the whole folder against the
+digest of rule [NR-42a](../entries/NR-42a.md). CI does not check the file list, the files that `deployed` does not hold, or the
+release that each deployed file equals, and the run prints a note that says so.
+
+```jsonc
+// ✅ The v14 host contracts, shortened.
+"source": { "repository": "https://github.com/zama-ai/fhevm", "tag": "v0.14.7", "commit": "4322b50…", "from": "host-contracts/contracts", "exclude": ["bridge/HandlesSender.sol", "…"], "digest": "sha256-…", "ci": "digest-only" },
+"deployed": { "repository": "https://github.com/zama-ai/zama-protocol", "tag": "main", "commit": "2ad083c…", "from": "contracts/mainnet/ethereum/host-contracts", "folders": ["ACL", "FHEVMExecutor", "…", "InputVerifier", "PauserSet"] },
+"deployedFromOlder": [{ "tag": "v0.12.5", "commit": "ac18e49…", "files": ["InputVerifier.sol", "immutable/PauserSet.sol"] }]
+
+// ❌ Without deployedFromOlder, the deployed InputVerifier.sol (from v0.12.5) is compared with v0.14.7, and the sync fails.
 ```
 
 <a id="nr-91"></a>

@@ -7,7 +7,7 @@ short: A generation pins ONE upstream commit, and every copy taken from upstream
 old: 5.1.3c
 check: missing
 evidence:
-  - "Gap, no check: `fhevm-npm/base/checks/vendored.ts:362-397` checks each pinned entry alone; no check compares the tag and commit of a generation's entries. Only `fhevm-npm/base/bump-vendored.ts:8-10` keeps them together. Fix: add the comparison."
+  - "Gap, no check: `fhevm-npm/base/checks/vendored.ts:368-405` checks each pinned entry alone; no check compares the tag and commit of a generation's entries. Only `fhevm-npm/base/bump-vendored.ts:8-10` keeps them together. Fix: add the comparison."
 issues:
   - I-09
   - I-21
@@ -20,6 +20,10 @@ same upstream — today `library-solidity/config`, which its dev package vendors
 `check:zama-config` reads the localhost address set at the commit the contracts came from — names the SAME tag and
 commit. Two entries, one pin: the second is the existing pin covering one more directory of the same tree, not a
 second version to keep in step by hand.
+
+Neither `deployed` nor `deployedFromOlder` ([NR-42d](NR-42d.md)) is a second pin of upstream. `deployed` is another
+repository with its own commit. `deployedFromOlder` only names an older release that some deployed files are compared
+with, and nothing is copied from it.
 
 The copy sits on the dev package, not the published one, because only `pkg/` ships and a file that exists to grade
 a workspace constant must never reach a consumer. `package.json#fhevm.vendoredFrom` is singular, so a package can

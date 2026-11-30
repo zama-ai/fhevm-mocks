@@ -61,7 +61,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check deployments': ['NR-76', 'NR-77', 'NR-78', 'NR-79', 'NR-80', 'NR-81', 'NR-82', 'NR-83', 'NR-84', 'NR-85'],
   'check pinned-dependencies': ['NR-21'],
   'check vendored-origin': ['NR-42a'],
-  'sync vendored': ['NR-42a'],
+  'sync vendored': ['NR-42a', 'NR-42d'],
   'sync pinned': ['NR-21'],
   'sync hh-v2-constants': ['NR-88'], // hh-v2-constants
   'bump vendored': ['NR-42a'],
@@ -79,8 +79,12 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
  */
 export const REQUIRED_OPTIONS: Readonly<Record<string, Readonly<Partial<Record<RuleId, RequiredOptions>>>>> = {
   'check deployments': { 'NR-84': { given: ['base'] }, 'NR-85': { given: ['base'] } },
-  // --digest prints the upstream digest instead of checking the copies.
-  'sync vendored': { 'NR-42a': { given: ['check'], absent: ['digest'] } },
+  // --digest prints the upstream digest instead of checking the copies. NR-42d needs the fetch that --check
+  // skips, and --ci leaves the private upstream unread.
+  'sync vendored': {
+    'NR-42a': { given: ['check'], absent: ['digest'] },
+    'NR-42d': { given: [], absent: ['check', 'digest', 'ci'] },
+  },
   'sync pinned': { 'NR-21': { given: ['check'] } },
   'generate cleartext-config': { 'NR-90': { given: ['check'] } },
   'generate chain-constants': { 'NR-91': { given: ['check'] } },

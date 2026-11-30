@@ -27,10 +27,16 @@ copies rewritten, each owning `package.json#fhevm.vendoredFrom` regenerated — 
 read. Scoped by package on purpose, and all of a package's pins together: a generation's contracts and config must
 sit at one commit (two pins from one upstream at two commits is the drift a hand edit produces), while two
 GENERATIONS pin that same upstream at deliberately different tags, so "every pin from this repository" would be wrong.
+`bump vendored` moves `source` only. A `deployed` repository ([NR-42d](NR-42d.md)) has no release tags, so edit
+`deployed.commit` by hand, then run `bump vendored` again at the current tag. It records the digest of the whole entry,
+with the content that `deployed` decides.
 
 Two consequences worth knowing. The digest proves the copies match what was RECORDED, not what upstream holds — the
 provenance check is `sync vendored` itself, which fetches the pinned trees, from upstream or from its cache, unless run
-with `--check`, so a release should run it and fail if it rewrites anything. And because the copies are formatted before
+with `--check`, so a release should run it and fail if it rewrites anything. CI cannot read a private upstream, so it
+runs `sync vendored --ci`. That mode does not fetch a `source` that sets `"ci": "digest-only"`. It checks the copies
+against the digest and prints a note that names what it did not compare, so a skipped comparison never reads as a
+pass. An entry with `deployed` still fetches that repository ([NR-42d](NR-42d.md)). And because the copies are formatted before
 hashing, the digest is tied to `foundry.version`: a forge release that changes `forge fmt` invalidates every digest at
 once, and the failure reads as tampering unless you know to re-run the sync after a toolchain bump.
 
