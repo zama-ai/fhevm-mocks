@@ -14,7 +14,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { type Downloader, archiveUrl, downloadPinnedTree, withPinnedTree } from '../base/vendored-download.ts';
+import {
+  type Downloader,
+  type GhRunner,
+  archiveUrl,
+  downloadPinnedTree,
+  ghDownloader,
+  withPinnedTree,
+} from '../base/vendored-download.ts';
 
 const source = {
   repository: 'https://github.com/zama-ai/fhevm',
@@ -40,13 +47,47 @@ function servingArchive(files: Readonly<Record<string, string>>, rootName = `fhe
   };
 }
 
-test('the archive URL is codeload at the exact commit', () => {
+test('the archive URL is the GitHub API tarball at the exact commit, which serves a private repository', () => {
   assert.equal(
     archiveUrl(source),
-    'https://codeload.github.com/zama-ai/fhevm/tar.gz/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519',
+    'https://api.github.com/repos/zama-ai/fhevm/tarball/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519',
   );
   assert.equal(archiveUrl({ ...source, repository: 'https://github.com/zama-ai/fhevm.git' }), archiveUrl(source));
   assert.equal(archiveUrl({ ...source, repository: 'https://github.com/zama-ai/fhevm/' }), archiveUrl(source));
+});
+
+test('the default downloader asks the authenticated GitHub CLI for the archive and writes it to the destination', () => {
+  const calls: { readonly args: readonly string[]; readonly output: string }[] = [];
+  const run: GhRunner = (args, output) => {
+    calls.push({ args, output });
+  };
+
+  ghDownloader(run)(archiveUrl(source), '/scratch/source.tar.gz');
+
+  assert.deepEqual(calls, [
+    {
+      args: ['api', 'https://api.github.com/repos/zama-ai/fhevm/tarball/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519'],
+      output: '/scratch/source.tar.gz',
+    },
+  ]);
+});
+
+test('a failed download says the source may be private and how to authenticate, with the error of gh', () => {
+  const run: GhRunner = () => {
+    throw new Error('gh: HTTP 404');
+  };
+
+  assert.throws(
+    () => {
+      ghDownloader(run)(archiveUrl(source), '/scratch/source.tar.gz');
+    },
+    {
+      message:
+        "cannot download 'https://api.github.com/repos/zama-ai/fhevm/tarball/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519' " +
+        'with the GitHub CLI. A private repository needs an authenticated gh: run `gh auth status`, or set GH_TOKEN ' +
+        'in CI. Error of gh: gh: HTTP 404',
+    },
+  );
 });
 
 test('a non-github source is refused, because only that host can be downloaded without git', () => {
