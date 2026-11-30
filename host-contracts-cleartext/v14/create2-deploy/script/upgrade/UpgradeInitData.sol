@@ -19,7 +19,7 @@ library UpgradeInitData {
         if (i == 3) return abi.encodeCall(FHEVMExecutor.reinitializeV6, ());
         // The implementation deployed here is CleartextHCULimit; the payload is encoded against HCULimit,
         // which declares the function — solc cannot form a pointer to an inherited member. Same selector.
-        if (i == 4) return abi.encodeCall(HCULimit.reinitializeV4, ());
+        if (i == 4) return abi.encodeCall(HCULimit.reinitializeV5, ());
         if (i == 5) return abi.encodeCall(KMSVerifier.reinitializeV4, ());
         if (i == 6) return abi.encodeCall(CleartextArithmetic.reinitializeV3, ());
         revert("UpgradeInitData: index out of range");
@@ -33,7 +33,7 @@ library UpgradeInitData {
         if (i == 1) return "KMSGeneration.reinitializeV2()";
         if (i == 2) return "ACL.reinitializeV5()";
         if (i == 3) return "FHEVMExecutor.reinitializeV6()";
-        if (i == 4) return "HCULimit.reinitializeV4()";
+        if (i == 4) return "HCULimit.reinitializeV5()";
         if (i == 5) return "KMSVerifier.reinitializeV4()";
         if (i == 6) return "CleartextArithmetic.reinitializeV3()";
         revert("UpgradeInitData: index out of range");

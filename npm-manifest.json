@@ -309,9 +309,9 @@
           "relPath": "./internal/zama-config",
           "source": {
             "repository": "https://github.com/zama-ai/fhevm",
-            "tag": "v0.14.4",
-            "commit": "ccdd1ce0dd039d863d90b2294e3b2c6be6af16d7",
-            "digest": "sha256-0ftNPGsVZmP5VLHmlACenc2Pi7/vl88A/XalaEyDR7k=",
+            "tag": "v0.14.7",
+            "commit": "4322b501d2a24373a2bf2849d4e2d425541cf45e",
+            "digest": "sha256-8lAg6VLo+rIoGuY+jgsm1d9LylSTFGR4w3Oirgv3Fvw=",
             "from": "library-solidity/config"
           },
           "reason": "The localhost address set is upstream's, and the check must read it at the same commit this generation vendors its contracts from. Reformatted by `forge fmt` on the way in, like every pinned copy."
@@ -338,9 +338,9 @@
           "relPath": "./src/contracts",
           "source": {
             "repository": "https://github.com/zama-ai/fhevm",
-            "tag": "v0.14.4",
-            "commit": "ccdd1ce0dd039d863d90b2294e3b2c6be6af16d7",
-            "digest": "sha256-+gjOGJ1clvgyn+IHI0EymVfvyeLeOcXJCk17pYsDdI8=",
+            "tag": "v0.14.7",
+            "commit": "4322b501d2a24373a2bf2849d4e2d425541cf45e",
+            "digest": "sha256-bjEMfqvjIEOeQf8cwu0rLPphUPVuJClcFJXT/zGG98I=",
             "from": "host-contracts/contracts"
           },
           "reason": "Upstream ships Solidity with no npm package a consumer could import, so the sources are copied and frozen per generation."
