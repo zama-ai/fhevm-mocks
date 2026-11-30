@@ -44,6 +44,11 @@ export type SyncVendoredOptions = {
   readonly check: boolean;
   /** Download the pinned tree and print the digest it implies, writing nothing. */
   readonly digest?: boolean;
+  /**
+   * CI mode: a pin whose source says `"ci": "digest-only"` is checked against its recorded digest and not
+   * downloaded, because CI cannot read its repository. Every other pin is synced as usual.
+   */
+  readonly ci?: boolean;
   readonly onProgress?: ProgressLogger;
 };
 export type SyncPinnedOptions = SyncVendoredOptions & {
@@ -60,6 +65,8 @@ export type SyncVendoredResult = {
   readonly inspected: number;
   readonly destinations: readonly string[];
   readonly written: readonly string[];
+  /** What the run did not do, such as a pin it did not compare with upstream in CI mode. */
+  readonly notes: readonly string[];
   readonly violations: readonly Violation[];
 };
 
@@ -105,6 +112,7 @@ export function syncVendored(options: SyncVendoredOptions): SyncVendoredResult {
     inspected,
     destinations: manifest.destinations.flatMap((destination) => destination.to),
     written,
+    notes: [],
     violations,
   };
 }
@@ -184,6 +192,7 @@ export function syncPinnedVendored(options: SyncPinnedOptions): SyncVendoredResu
     (target) => options.only?.(target) ?? true,
   );
   const written: string[] = [];
+  const notes: string[] = [];
   const violations: Violation[] = [];
   let inspected = 0;
 
@@ -199,15 +208,50 @@ export function syncPinnedVendored(options: SyncPinnedOptions): SyncVendoredResu
     }
     const startedAt = performance.now();
     options.onProgress?.(`→ ${targetLabel(target)} (${target.source.from} at ${target.source.tag})`);
+
     // Checking compares the recorded digest against the copies on disk: no download, no git, no
-    // upstream repository. Writing is the only path that reaches the network.
-    inspected += options.check
-      ? checkPinnedDigest(options, target, violations)
-      : syncPinnedTarget(options, target, written, violations);
+    // upstream repository. Writing is the only path that reaches the network, and CI mode keeps a
+    // digest-only pin off it.
+    if (options.check) {
+      inspected += checkPinnedDigest(options, target, violations);
+    } else if (isDigestOnlyInCi(options, target)) {
+      inspected += checkDigestOnlyInCi(options, target, notes, violations);
+    } else {
+      inspected += syncPinnedTarget(options, target, written, violations);
+    }
+
     options.onProgress?.(`   ${elapsed(startedAt)}`);
   }
 
-  return { inspected, destinations: targets.map((target) => target.relPath), written, violations };
+  return { inspected, destinations: targets.map((target) => target.relPath), written, notes, violations };
+}
+
+function isDigestOnlyInCi(options: SyncPinnedOptions, target: PinnedVendoredTarget): boolean {
+  return options.ci === true && target.source.ci === 'digest-only';
+}
+
+/**
+ * The CI half of a digest-only pin: its copies against the recorded digest, and a note that upstream was
+ * not read. The note is the point: a run that skipped a comparison must say so, or it reads as a pass.
+ */
+function checkDigestOnlyInCi(
+  options: SyncPinnedOptions,
+  target: PinnedVendoredTarget,
+  notes: string[],
+  violations: Violation[],
+): number {
+  const before = violations.length;
+  const inspected = checkPinnedDigest(options, target, violations);
+
+  if (violations.length === before) {
+    notes.push(
+      `${targetLabel(target)}: not compared with ${target.source.repository} at ${target.source.tag} in CI mode, ` +
+        `because npm-manifest.json sets "ci": "digest-only" on it; its copies match the recorded digest. Run ` +
+        `'fhevm-npm sync vendored' where gh can read that repository to compare them with upstream.`,
+    );
+  }
+
+  return inspected;
 }
 
 /** Where a digest goes, in the shortest form that says exactly what to type and where. */

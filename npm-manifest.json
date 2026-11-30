@@ -125,6 +125,7 @@
     "ZAMA_FHEVM_API_KEY"
   ],
   "toolEnvVarNames": [
+    "CI",
     "ETH_RPC_URL",
     "FOUNDRY_CONFIG",
     "FOUNDRY_NO_STORAGE_CACHING",
@@ -312,9 +313,10 @@
             "tag": "v0.14.7",
             "commit": "4322b501d2a24373a2bf2849d4e2d425541cf45e",
             "digest": "sha256-8lAg6VLo+rIoGuY+jgsm1d9LylSTFGR4w3Oirgv3Fvw=",
-            "from": "library-solidity/config"
+            "from": "library-solidity/config",
+            "ci": "digest-only"
           },
-          "reason": "The localhost address set is upstream's, and the check must read it at the same commit this generation vendors its contracts from. Reformatted by `forge fmt` on the way in, like every pinned copy."
+          "reason": "The localhost address set is upstream's, and the check must read it at the same commit this generation vendors its contracts from. Reformatted by `forge fmt` on the way in, like every pinned copy. `zama-ai/fhevm` is private: CI checks the copy against its digest only (`sync vendored --ci`), and a local run compares it with upstream."
         }
       ]
     },

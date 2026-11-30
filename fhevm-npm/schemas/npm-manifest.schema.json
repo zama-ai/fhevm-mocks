@@ -295,6 +295,11 @@
           "description": "Content digest of the vendored copies, as `sync vendored` prints it. Lets a build verify the copies are untouched without git, a network call, or the upstream repository.",
           "$comment": "Written by hand from the command's output, never by the tool: it is reviewed like a lockfile hash. Absent means the copies are unverified, which the checks report.",
           "pattern": "^sha256-[A-Za-z0-9+/]+={0,2}$"
+        },
+        "ci": {
+          "description": "`digest-only`: `sync vendored --ci` checks the copies against `digest` only and does not download the repository, for a repository CI cannot read. Without `--ci` the copies are still compared with upstream.",
+          "$comment": "Each skip prints a note, so a CI run never passes silently on a tree it did not compare with upstream.",
+          "enum": ["digest-only"]
         }
       }
     },

@@ -31,6 +31,7 @@ node ./fhevm-npm.ts check safechain
 node ./fhevm-npm.ts check safechain --min-age-hours 72
 node ./fhevm-npm.ts sync vendored
 node ./fhevm-npm.ts sync vendored --check
+node ./fhevm-npm.ts sync vendored --ci
 node ./fhevm-npm.ts sync pinned
 node ./fhevm-npm.ts sync pinned --check
 node ./fhevm-npm.ts update dependencies --dry-run

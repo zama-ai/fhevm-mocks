@@ -89,6 +89,10 @@ FHEVM_NPM_CLI        := ./fhevm-npm-cli
 # Repeatable up to -vvvv. Any global flag the CLI accepts works here, not just verbosity.
 FHEVM_NPM_ARGS       ?=
 
+# `true` on a GitHub Actions runner, which sets it; empty on a laptop. It turns on the CI mode of
+# `sync vendored` (see sync-common-vendored).
+CI                   ?=
+
 # `npm run -w <name>` resolves from anywhere in the workspace, so recipes never cd.
 W_COMMON             := @fhevm/sdk-common-dev
 W_VENDORED           := @fhevm/sdk-vendored-dev
@@ -1175,8 +1179,10 @@ publish-pack-all: build ## Build, then pack every npm-distributed payload into .
 	  $(call run-fhevm-npm,publish pack $$payload) || exit 1; \
 	done
 
+# CI mode when CI=true, as GitHub Actions sets it: a pin marked "ci": "digest-only" in npm-manifest.json
+# is checked against its digest instead of downloaded, because CI cannot read its private repository.
 sync-common-vendored: ## Write every vendored destination from its source of truth
-	$(call run-fhevm-npm,sync vendored)
+	$(call run-fhevm-npm,sync vendored$(if $(filter true,$(CI)), --ci,))
 
 # The one way a pin moves. Everything derived from it follows in the same run: the manifest's commit and
 # digest, the copies, each owning package.json. Read the diff it leaves, then the generation's checklist.

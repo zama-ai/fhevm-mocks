@@ -387,6 +387,43 @@ test('rejects bad memberOf declarations', () => {
   }
 });
 
+test('a pinned source may say its copies are checked by digest only in CI mode, and nothing else', () => {
+  const pinned = (ci: unknown) => ({
+    $schema: './fhevm-npm/schemas/npm-manifest.schema.json',
+    foundry: { version: '1.5.1-stable' },
+    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packages: {
+      '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+      './lib/pkg': {
+        kind: 'published',
+        type: 'esm',
+        browser: false,
+        name: 'lib',
+        member: true,
+        vendored: [
+          {
+            relPath: './src/contracts',
+            source: {
+              repository: 'https://github.com/example/repository',
+              tag: 'v1.2.3',
+              commit: '0123456789abcdef0123456789abcdef01234567',
+              from: 'contracts',
+              ci,
+            },
+            reason: 'pinned',
+          },
+        ],
+      },
+    },
+  });
+
+  const parsed = parseNpmManifest(pinned('digest-only'));
+  const source = parsed.packages['./lib/pkg']?.vendored?.[0]?.source;
+  assert.equal(typeof source === 'object' ? source.ci : undefined, 'digest-only');
+
+  assert.throws(() => parseNpmManifest(pinned('skip')));
+});
+
 test('a vendored `renamed` map names listed files, distinct sources, and only on a local copy', () => {
   const base = {
     $schema: './fhevm-npm/schemas/npm-manifest.schema.json',

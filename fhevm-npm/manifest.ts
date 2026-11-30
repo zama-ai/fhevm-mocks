@@ -158,6 +158,9 @@ const pinnedSourceSchema = z
       .string()
       .regex(/^sha256-[A-Za-z0-9+/]+={0,2}$/, 'must be a sha256- digest as `sync vendored` prints it')
       .optional(),
+    // `sync vendored --ci` checks these copies against `digest` only, without downloading upstream: for a
+    // repository CI cannot read. Locally, without `--ci`, they are still compared with upstream.
+    ci: z.literal('digest-only').optional(),
   })
   .strict();
 
