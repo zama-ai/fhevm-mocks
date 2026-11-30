@@ -14,6 +14,8 @@ pkg/ts/_types-cjs
 out
 out-forgefhevmcore
 out-create2
+out-lint
+cache-lint
 tarball
 # Gas snapshots written by `vm.snapshotGas*` (snapshots/<group>.json). Not committed for now: the numbers
 # they hold are mostly the vendored upstream contracts' cost, so they would need a refresh on every
