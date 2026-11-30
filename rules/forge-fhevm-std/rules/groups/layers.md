@@ -96,3 +96,35 @@ The original goal was "no forge-std dependency anywhere". It is not reachable: `
 forge-std's `Test`, so the dependency exists the moment a test is written. The rule is therefore about
 WHERE it lives, not whether. Mechanical check: `grep -rl forge-std pkg/src/_host` must list only comment
 mentions (`IForgeVm.sol`, `ForgeVmBase.sol` explain their own vendoring), never an `import`.
+
+<a id="fr-43"></a>
+
+## FR-43: A Forge file runs only in the Forge VM or on anvil `[HOLD]`
+
+> A host contract that imports `forge-std/Vm.sol` is named `CleartextForge*.sol`, runs only in the Forge in-memory VM or on anvil, and is exempt from the EIP-170 size limit.
+
+Check: script.
+
+A Forge file is a host cleartext contract that uses the Forge VM, such as `CleartextForgeHCULimit.sol`. It never runs on a
+real chain. Three rules keep that true:
+
+- A file under `host-contracts-cleartext/<vN>/pkg/src/` imports `forge-std/Vm.sol` if and only if it is named
+  `CleartextForge*.sol`. The name and the import always go together.
+- A Forge file is installed only in the Forge in-memory VM, by `pkg/forge/src`, or on anvil, with `anvil_setCode`. No
+  path that deploys on a chain or ships to users names one: `pkg/forge/script/`, `create2-deploy/`, `pkg/ts/`,
+  `pkg/templates/` and `pkg/abi/`.
+- A Forge file never reaches a chain, so the EIP-170 limit of 24,576 bytes does not apply to it. Every other contract
+  under `pkg/src/` stays under that limit.
+
+`npm run check:contract-sizes` in `host-contracts-cleartext/<vN>` checks all three, and `make check-post` runs it. It
+refuses to pass when it measured nothing: when an artifact of `pkg/src` has no bytecode, when a Forge file has no measured
+bytecode, or when there is no Forge file. A `forge lint` into `out/` leaves artifacts without bytecode, so the package
+lints into `out-lint/` instead.
+
+```solidity
+// ✅ pkg/src/cleartext/CleartextForgeHCULimit.sol: named as a Forge file, so it may use the Forge VM.
+import {VmSafe} from "forge-std/Vm.sol";
+
+// ❌ pkg/src/cleartext/CleartextHCULimit.sol: deployable on a chain, so it may not use the Forge VM.
+import {VmSafe} from "forge-std/Vm.sol";
+```
