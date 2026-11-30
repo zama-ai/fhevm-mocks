@@ -14,7 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 
 import type { NpmManifest } from '../manifest.ts';
 import {
@@ -71,6 +71,25 @@ export type SyncVendoredResult = {
 };
 
 const RULE = 'vendored-sync';
+
+/** The deployed tree a pinned entry takes its files' content from, as npm-manifest.json declares it. */
+export type DeployedSource = NonNullable<PinnedVendoredTarget['deployed']>;
+
+/** The deployed files that are `source` code from older releases. */
+export type DeployedFromOlder = NonNullable<PinnedVendoredTarget['deployedFromOlder']>;
+
+/**
+ * A pinned entry's sources of truth: `source` alone, or `source` deciding which files exist and `deployed`
+ * what the files it publishes hold. `tag` is only for messages; a caller without one passes none.
+ */
+export type PinnedEntrySources = {
+  readonly source: PinnedSource & {
+    readonly tag?: string | undefined;
+    readonly exclude?: readonly string[] | undefined;
+  };
+  readonly deployed?: DeployedSource | undefined;
+  readonly deployedFromOlder?: DeployedFromOlder | undefined;
+};
 
 export function syncVendored(options: SyncVendoredOptions): SyncVendoredResult {
   const manifest = localVendoredManifest(options.manifest);
@@ -217,7 +236,7 @@ export function syncPinnedVendored(options: SyncPinnedOptions): SyncVendoredResu
     } else if (isDigestOnlyInCi(options, target)) {
       inspected += checkDigestOnlyInCi(options, target, notes, violations);
     } else {
-      inspected += syncPinnedTarget(options, target, written, violations);
+      inspected += syncPinnedTarget(options, target, written, notes, violations);
     }
 
     options.onProgress?.(`   ${elapsed(startedAt)}`);
@@ -226,8 +245,9 @@ export function syncPinnedVendored(options: SyncPinnedOptions): SyncVendoredResu
   return { inspected, destinations: targets.map((target) => target.relPath), written, notes, violations };
 }
 
+/** In CI mode, an entry whose only source CI cannot read is checked by digest and not downloaded at all. */
 function isDigestOnlyInCi(options: SyncPinnedOptions, target: PinnedVendoredTarget): boolean {
-  return options.ci === true && target.source.ci === 'digest-only';
+  return options.ci === true && target.source.ci === 'digest-only' && target.deployed === undefined;
 }
 
 /**
@@ -265,27 +285,200 @@ export function digestInstruction(target: PinnedVendoredTarget, digest: string):
 /**
  * The digest a pinned tree implies: downloaded, formatted the way the copies are stored, and hashed —
  * computed from upstream, not from the copies on disk, so it says what the manifest SHOULD record rather
- * than what it currently does. `sync vendored --digest` prints it; `bump vendored` writes it.
+ * than what it currently does. `sync vendored --digest` prints it.
  */
-export function upstreamDigest(source: PinnedSource, download?: Downloader, cacheRoot?: string): string {
+export function upstreamDigest(
+  source: PinnedEntrySources['source'],
+  download?: Downloader,
+  cacheRoot?: string,
+): string {
+  return upstreamEntryDigest({ source }, download, cacheRoot);
+}
+
+/**
+ * The same for a whole entry, with both sources of truth when it has them. Throws when the sources do not
+ * agree, because the digest of copies that cannot be written means nothing. `bump vendored` records it.
+ */
+export function upstreamEntryDigest(entry: PinnedEntrySources, download?: Downloader, cacheRoot?: string): string {
+  const expected = expectedFromSources(entry, download, cacheRoot);
+  if (expected.problems.length > 0) throw new Error(expected.problems.join('; '));
+
+  const scratch = mkdtempSync(join(tmpdir(), 'fhevm-npm-digest-'));
+  try {
+    for (const [file, content] of expected.contents) {
+      mkdirSync(dirname(join(scratch, file)), { recursive: true });
+      writeFileSync(join(scratch, file), content);
+    }
+    return vendoredDigest(scratch);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+/**
+ * What the copies must hold, by file, and every way the sources disagree.
+ *
+ * `source` decides which files exist: every `.sol` file under its `from`, minus `exclude`. Without
+ * `deployed`, it also decides their content. With `deployed`, each file the deployed tree publishes takes
+ * its content from there, and must equal `source` at `source.commit`, or at its `deployedFromOlder`
+ * release; the files it does not publish keep `source`'s content.
+ *
+ * Contents are formatted the way the copies are stored, which keeps the committed copy what forge would
+ * produce and the digest stable against upstream whitespace.
+ */
+function expectedFromSources(
+  entry: PinnedEntrySources,
+  download?: Downloader,
+  cacheRoot?: string,
+): { readonly contents: ReadonlyMap<string, string>; readonly problems: readonly string[] } {
+  const { source, deployed } = entry;
+  const sourceLabel = `${source.repository} at ${source.tag ?? source.commit}`;
+
+  let upstream: Map<string, string>;
+  try {
+    upstream = new Map(readTree(source, undefined, download, cacheRoot));
+  } catch (error) {
+    return { contents: new Map(), problems: [unreadableTreeMessage(source, error)] };
+  }
+
+  const problems: string[] = [];
+  for (const file of source.exclude ?? []) {
+    if (!upstream.has(file)) problems.push(`${file}: listed in exclude, but ${sourceLabel} has no such file`);
+    upstream.delete(file);
+  }
+  if (upstream.size === 0) problems.push(`${source.from} holds no Solidity files`);
+  if (deployed === undefined) return { contents: upstream, problems };
+
+  let published: ReadonlyMap<string, string>;
+  try {
+    published = readDeployed(deployed, download, cacheRoot);
+  } catch (error) {
+    return { contents: new Map(), problems: [...problems, unreadableTreeMessage(deployed, error)] };
+  }
+
+  const deployedLabel = `${deployed.repository} at ${deployed.tag}`;
+  const olderOf = new Map(
+    (entry.deployedFromOlder ?? []).flatMap((older) => older.files.map((file) => [file, older] as const)),
+  );
+  const contents = new Map(upstream);
+
+  for (const [file, content] of published) {
+    if (!upstream.has(file)) {
+      problems.push(`${file}: deployed (${deployedLabel}), but ${sourceLabel} has no such file`);
+      continue;
+    }
+
+    const older = olderOf.get(file);
+    let reference: string | undefined;
+    try {
+      reference = older === undefined ? upstream.get(file) : readOlderFile(source, older, file, download, cacheRoot);
+    } catch (error) {
+      problems.push(unreadableTreeMessage({ ...source, commit: older?.commit ?? source.commit }, error));
+      continue;
+    }
+
+    if (reference !== content) {
+      problems.push(
+        older === undefined
+          ? `${file}: the deployed copy (${deployedLabel}) differs from ${sourceLabel}; if it was deployed from ` +
+              `an older release, list it in deployedFromOlder with that release`
+          : `${file}: the deployed copy (${deployedLabel}) differs from ${source.repository} at ${older.tag}`,
+      );
+    }
+    contents.set(file, content);
+  }
+
+  for (const file of olderOf.keys()) {
+    if (!published.has(file)) {
+      problems.push(`${file}: listed in deployedFromOlder, but ${deployedLabel} does not deploy it`);
+    }
+  }
+
+  return { contents, problems };
+}
+
+/** Every `.sol` file of a pinned tree, or only `only`, formatted, keyed by its path under `from`. */
+function readTree(
+  source: PinnedSource,
+  only: ReadonlySet<string> | undefined,
+  download?: Downloader,
+  cacheRoot?: string,
+): ReadonlyMap<string, string> {
   return withPinnedTree(
     source,
-    (tree) => {
-      const scratch = mkdtempSync(join(tmpdir(), 'fhevm-npm-digest-'));
-      try {
-        for (const file of solidityFilesUnder(tree)) {
-          const destination = join(scratch, file);
-          mkdirSync(dirname(destination), { recursive: true });
-          writeFileSync(destination, formatSolidity(readFileSync(join(tree, file), 'utf8')));
-        }
-        return vendoredDigest(scratch);
-      } finally {
-        rmSync(scratch, { recursive: true, force: true });
-      }
-    },
+    (tree) =>
+      new Map(
+        solidityFilesUnder(tree)
+          .filter((file) => only?.has(file) ?? true)
+          .map((file) => [file, formatSolidity(readFileSync(join(tree, file), 'utf8'))]),
+      ),
     download,
     cacheRoot,
   );
+}
+
+/** One file of `source` at an older release, formatted; an error when that release does not hold it. */
+function readOlderFile(
+  source: PinnedSource,
+  older: DeployedFromOlder[number],
+  file: string,
+  download?: Downloader,
+  cacheRoot?: string,
+): string {
+  const content = readTree({ ...source, commit: older.commit }, new Set([file]), download, cacheRoot).get(file);
+  if (content === undefined) throw new Error(`${source.from}/${file} does not exist at ${older.tag}`);
+  return content;
+}
+
+/** The files a deployed tree publishes, chosen by folder (see selectDeployedFiles), formatted. */
+function readDeployed(
+  deployed: DeployedSource,
+  download?: Downloader,
+  cacheRoot?: string,
+): ReadonlyMap<string, string> {
+  return withPinnedTree(
+    deployed,
+    (tree) =>
+      new Map(
+        [...selectDeployedFiles(tree, deployed.folders)].map(([file, path]) => [
+          file,
+          formatSolidity(readFileSync(path, 'utf8')),
+        ]),
+      ),
+    download,
+    cacheRoot,
+  );
+}
+
+/**
+ * The deployed file behind each destination file, as an absolute path.
+ *
+ * The tree holds one folder per deployed contract, each with the sources it was compiled with under
+ * `<folder>/contracts/`, and the same file can sit in several of them at different versions. A contract's
+ * own file (`<folder>.sol`) comes from its own folder: that is the source of the bytecode deployed for it.
+ * Any other file comes from the first folder of the list that holds it, so the order decides which copy
+ * wins. Files outside `<folder>/contracts/` (`addresses/`, `@openzeppelin/`) are not read.
+ */
+export function selectDeployedFiles(tree: string, folders: readonly string[]): ReadonlyMap<string, string> {
+  const byFolder = folders.map((folder) => {
+    const directory = join(tree, folder, 'contracts');
+    if (!existsSync(directory)) throw new Error(`${folder}/contracts does not exist in the deployed tree`);
+
+    return { folder, directory, files: new Set(solidityFilesUnder(directory)) };
+  });
+
+  const selected = new Map<string, string>();
+  const allFiles = [...new Set(byFolder.flatMap(({ files }) => [...files]))].sort();
+
+  for (const file of allFiles) {
+    const holders = byFolder.filter(({ files }) => files.has(file));
+    const own = holders.find(({ folder }) => basename(file) === `${folder}.sol`);
+    const chosen = own ?? holders[0];
+
+    if (chosen !== undefined) selected.set(file, join(chosen.directory, file));
+  }
+
+  return selected;
 }
 
 function reportUpstreamDigest(
@@ -296,7 +489,7 @@ function reportUpstreamDigest(
 ): number {
   let digest: string;
   try {
-    digest = upstreamDigest(target.source, download, cacheRoot);
+    digest = upstreamEntryDigest(target, download, cacheRoot);
   } catch (error) {
     violations.push({
       rule: RULE,
@@ -357,47 +550,90 @@ function syncPinnedTarget(
   options: SyncPinnedOptions,
   target: PinnedVendoredTarget,
   written: string[],
+  notes: string[],
   violations: Violation[],
 ): number {
-  let files: readonly string[];
+  if (target.deployed !== undefined && options.ci === true && target.source.ci === 'digest-only') {
+    return syncDeployedOnlyInCi(options, target, target.deployed, written, notes, violations);
+  }
+
+  const expected = expectedFromSources(target, options.download, options.cacheRoot);
+  if (expected.problems.length > 0) {
+    for (const message of expected.problems) {
+      violations.push({ rule: RULE, packageKey: `./${targetLabel(target)}`, message });
+    }
+    return 0;
+  }
+
+  writeExpected(options, target, expected.contents, written);
+  removeStale(options, target, [...expected.contents.keys()], written, violations);
+  writeVendoredFrom(options, target, violations);
+  reportDigest(options, target, violations);
+
+  return expected.contents.size;
+}
+
+/**
+ * The CI half of an entry whose `source` CI cannot read: the copies of the files the deployed tree
+ * publishes are compared with it, and everything else rests on the digest. The note names what was not
+ * checked, because a run that skipped a comparison must say so, or it reads as a pass.
+ */
+function syncDeployedOnlyInCi(
+  options: SyncPinnedOptions,
+  target: PinnedVendoredTarget,
+  deployed: DeployedSource,
+  written: string[],
+  notes: string[],
+  violations: Violation[],
+): number {
+  let published: ReadonlyMap<string, string>;
   try {
-    files = withPinnedTree(
-      target.source,
-      (tree) => {
-        const upstream = solidityFilesUnder(tree);
-        if (upstream.length === 0) throw new Error(`${target.source.from} holds no Solidity files`);
-        for (const file of upstream) {
-          const destinationFile = join(target.directory, file);
-          // Formatted on the way in, so the committed copy is what forge would produce and the digest is
-          // stable against upstream whitespace.
-          const expected = formatSolidity(readFileSync(join(tree, file), 'utf8'));
-          if (existsSync(destinationFile) && readFileSync(destinationFile, 'utf8') === expected) {
-            options.onProgress?.(`   ✅ ${targetLabel(target)}/${file}`);
-            continue;
-          }
-          mkdirSync(dirname(destinationFile), { recursive: true });
-          writeFileSync(destinationFile, expected);
-          written.push(`${target.relPath}/${file}`);
-          options.onProgress?.(`   ↻ ${targetLabel(target)}/${file}`);
-        }
-        return upstream;
-      },
-      options.download,
-      options.cacheRoot,
-    );
+    published = readDeployed(deployed, options.download, options.cacheRoot);
   } catch (error) {
     violations.push({
       rule: RULE,
       packageKey: `./${targetLabel(target)}`,
-      message: unreadableTreeMessage(target.source, error),
+      message: unreadableTreeMessage(deployed, error),
     });
     return 0;
   }
 
-  removeStale(options, target, files, written, violations);
+  writeExpected(options, target, published, written);
   writeVendoredFrom(options, target, violations);
+
+  const before = violations.length;
   reportDigest(options, target, violations);
-  return files.length;
+  if (violations.length === before) {
+    notes.push(
+      `${targetLabel(target)}: compared with ${deployed.repository} at ${deployed.tag}, but not with ` +
+        `${target.source.repository} at ${target.source.tag} in CI mode, because npm-manifest.json sets "ci": ` +
+        `"digest-only" on its source: the file list, the files the deployed tree does not hold, and the release ` +
+        `each deployed file comes from are not checked; the copies match the recorded digest. Run 'fhevm-npm ` +
+        `sync vendored' where gh can read that repository to check them.`,
+    );
+  }
+
+  return published.size;
+}
+
+/** Writes each file whose copy differs from the expected content, and records it. */
+function writeExpected(
+  options: SyncPinnedOptions,
+  target: PinnedVendoredTarget,
+  contents: ReadonlyMap<string, string>,
+  written: string[],
+): void {
+  for (const [file, content] of contents) {
+    const destinationFile = join(target.directory, file);
+    if (existsSync(destinationFile) && readFileSync(destinationFile, 'utf8') === content) {
+      options.onProgress?.(`   ✅ ${targetLabel(target)}/${file}`);
+      continue;
+    }
+    mkdirSync(dirname(destinationFile), { recursive: true });
+    writeFileSync(destinationFile, content);
+    written.push(`${target.relPath}/${file}`);
+    options.onProgress?.(`   ↻ ${targetLabel(target)}/${file}`);
+  }
 }
 
 /**

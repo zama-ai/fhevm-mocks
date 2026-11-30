@@ -15,9 +15,11 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import {
+  type CurlRunner,
   type Downloader,
   type GhRunner,
   PinnedTreeDownloadError,
+  anonymousThenGhDownloader,
   archiveUrl,
   downloadPinnedTree,
   ghDownloader,
@@ -94,6 +96,43 @@ test('a failed download is a PinnedTreeDownloadError that says which token can r
       return true;
     },
   );
+});
+
+test('the default downloader reads a public repository anonymously first, so CI needs no token for it', () => {
+  const curlCalls: { readonly url: string; readonly output: string }[] = [];
+  const ghCalls: (readonly string[])[] = [];
+  const curl: CurlRunner = (url, output) => {
+    curlCalls.push({ url, output });
+  };
+  const gh: GhRunner = (args) => {
+    ghCalls.push(args);
+  };
+
+  anonymousThenGhDownloader(curl, gh)(archiveUrl(source), '/scratch/source.tar.gz');
+
+  assert.deepEqual(curlCalls, [
+    {
+      url: 'https://codeload.github.com/zama-ai/fhevm/tar.gz/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519',
+      output: '/scratch/source.tar.gz',
+    },
+  ]);
+  assert.deepEqual(ghCalls, []);
+});
+
+test('the default downloader falls back to the authenticated GitHub CLI when the anonymous download fails', () => {
+  const ghCalls: (readonly string[])[] = [];
+  const curl: CurlRunner = () => {
+    throw new Error('curl: (22) The requested URL returned error: 404');
+  };
+  const gh: GhRunner = (args) => {
+    ghCalls.push(args);
+  };
+
+  anonymousThenGhDownloader(curl, gh)(archiveUrl(source), '/scratch/source.tar.gz');
+
+  assert.deepEqual(ghCalls, [
+    ['api', 'https://api.github.com/repos/zama-ai/fhevm/tarball/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519'],
+  ]);
 });
 
 test('a non-github source is refused, because only that host can be downloaded without git', () => {

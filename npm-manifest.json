@@ -344,10 +344,41 @@
             "repository": "https://github.com/zama-ai/fhevm",
             "tag": "v0.14.7",
             "commit": "4322b501d2a24373a2bf2849d4e2d425541cf45e",
-            "digest": "sha256-bjEMfqvjIEOeQf8cwu0rLPphUPVuJClcFJXT/zGG98I=",
-            "from": "host-contracts/contracts"
+            "digest": "sha256-xImMYCiDKXLR8AJQn6ckgku0I5XCTHPifUM5GD/StUQ=",
+            "from": "host-contracts/contracts",
+            "ci": "digest-only",
+            "exclude": [
+              "bridge/BridgeEvents.sol",
+              "bridge/ConfidentialBridge.sol",
+              "bridge/HandlesReceiver.sol",
+              "bridge/HandlesSender.sol",
+              "bridge/interfaces/IDstApp.sol"
+            ]
           },
-          "reason": "Upstream ships Solidity with no npm package a consumer could import, so the sources are copied and frozen per generation."
+          "deployed": {
+            "repository": "https://github.com/zama-ai/zama-protocol",
+            "tag": "main",
+            "commit": "2ad083c3513e79ca4cb2ba70987775ca6d8d1404",
+            "from": "contracts/mainnet/ethereum/host-contracts",
+            "folders": [
+              "ACL",
+              "FHEVMExecutor",
+              "HCULimit",
+              "KMSGeneration",
+              "KMSVerifier",
+              "ProtocolConfig",
+              "InputVerifier",
+              "PauserSet"
+            ]
+          },
+          "deployedFromOlder": [
+            {
+              "tag": "v0.12.5",
+              "commit": "ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519",
+              "files": ["InputVerifier.sol", "immutable/PauserSet.sol"]
+            }
+          ],
+          "reason": "Two sources of truth. fhevm decides which files exist, where, and under which name; the contracts as deployed on Ethereum mainnet decide what each file holds. zama-protocol is the public home of those deployed sources (Sourcify matches each implementation's bytecode to exactly them), one folder per deployed contract with the sources it was compiled with; `folders` lists them, the contracts upgraded on 2026-11-25 first, then InputVerifier and PauserSet, never upgraded since 2025, whose folders hold older copies. Each deployed file equals fhevm v0.14.7, except InputVerifier.sol and PauserSet.sol, which equal fhevm v0.12.5 (`deployedFromOlder`). zama-protocol has no release tags, so its `tag` names the branch and its `commit` is the pin. The two empty proxies are never deployed as an implementation, so their content is fhevm's. The LayerZero bridge is excluded: a cleartext stack never bridges, and ACL only imports bridge/interfaces/IConfidentialBridge.sol. fhevm is private: CI compares the copies with zama-protocol and checks the rest by digest (`ci`)."
         },
         {
           "relPath": "./ts/types",

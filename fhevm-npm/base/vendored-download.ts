@@ -61,7 +61,36 @@ export function ghDownloader(run: GhRunner = runGh): Downloader {
   };
 }
 
-const defaultDownloader: Downloader = ghDownloader();
+/** Downloads a URL anonymously into the file `output`, and throws when the server answers an error. */
+export type CurlRunner = (url: string, output: string) => void;
+
+/**
+ * Reads a public repository anonymously from codeload, and falls back to the GitHub CLI when that fails.
+ * The order matters in CI: there, `gh` refuses to run at all without a GH_TOKEN, even for a public
+ * repository, while codeload serves a public one to anybody. A private repository answers 404 to the
+ * anonymous request, and `gh` then reads it with the caller's credentials.
+ */
+export function anonymousThenGhDownloader(curl: CurlRunner = runCurl, gh: GhRunner = runGh): Downloader {
+  const authenticated = ghDownloader(gh);
+
+  return (url, destination) => {
+    try {
+      curl(codeloadUrl(url), destination);
+    } catch {
+      authenticated(url, destination);
+    }
+  };
+}
+
+const defaultDownloader: Downloader = anonymousThenGhDownloader();
+
+/** The anonymous codeload URL of the archive the GitHub API URL names. */
+function codeloadUrl(apiUrl: string): string {
+  const match = /^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/]+)\/tarball\/([0-9a-f]{40})$/.exec(apiUrl);
+  if (match === null) throw new Error(`not a GitHub API archive URL: ${apiUrl}`);
+
+  return `https://codeload.github.com/${match[1]!}/${match[2]!}/tar.gz/${match[3]!}`;
+}
 
 /**
  * Downloads the commit as an archive and returns the directory holding `source.from`. The caller owns
@@ -203,6 +232,13 @@ function subtreeOf(extracted: string, source: PinnedSource): string {
     throw new Error(`${source.from} does not exist in ${source.repository} at ${source.commit}`);
   }
   return tree;
+}
+
+function runCurl(url: string, output: string): void {
+  // `--fail` so an HTML error page is never mistaken for an archive, `--location` for codeload's redirect.
+  execFileSync('curl', ['--fail', '--silent', '--show-error', '--location', '--output', output, url], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
 }
 
 function runGh(args: readonly string[], output: string): void {
