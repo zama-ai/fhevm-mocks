@@ -25,6 +25,7 @@ import {
 import {LibEncryptedTypes} from "./LibEncryptedTypes.sol";
 import {Plaintexts} from "./LibPlaintexts.sol";
 
+/// @custom:api types.SignedDecryptionPermit
 struct SignedDecryptionPermit {
     uint8 version;
     bytes transportPublicKey;
@@ -36,6 +37,7 @@ struct SignedDecryptionPermit {
     address delegatorAddress;
 }
 
+/// @custom:api types.TransportKeypair
 struct TransportKeypair {
     bytes publicKey;
     bytes privateKey;
@@ -48,6 +50,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Transport Keypair functions ------------------------------------------
 
+    /// @custom:api decrypt.generateTransportKeypair
     function generateTransportKeypair() internal unmetered returns (TransportKeypair memory keypair) {
         (bytes memory publicKey, bytes memory privateKey) = LibForgeFhevmSigners.generateTransportKeypair();
         // The cleartext mock mints a 32-byte secp256k1 scalar.
@@ -59,6 +62,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decryption Permit functions ------------------------------------------
 
+    /// @custom:api decrypt.signLegacyDecryptionPermit
     function signLegacyDecryptionPermit(
         uint256 privateKey,
         TransportKeypair memory transportKeypair,
@@ -85,6 +89,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         });
     }
 
+    /// @custom:api decrypt.signLegacyDecryptionPermit
     function signLegacyDecryptionPermit(
         uint256 privateKey,
         TransportKeypair memory transportKeypair,
@@ -112,6 +117,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         });
     }
 
+    /// @custom:api decrypt.signLegacyDecryptionPermit
     function signLegacyDecryptionPermit(
         string memory walletLabel,
         TransportKeypair memory transportKeypair,
@@ -124,6 +130,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         );
     }
 
+    /// @custom:api decrypt.signLegacyDecryptionPermit
     function signLegacyDecryptionPermit(
         string memory walletLabel,
         TransportKeypair memory transportKeypair,
@@ -144,6 +151,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt single (euintN -> clear) - wallet label ----------------------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(ebool value, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -152,6 +160,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint8 value, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -160,6 +169,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint16 value, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -168,6 +178,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint32 value, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -176,6 +187,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint64 value, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -184,6 +196,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint128 value, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -192,6 +205,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint256 value, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -200,6 +214,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(eaddress value, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -210,6 +225,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt single (euintN -> clear) - private key -----------------------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(ebool value, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -220,6 +236,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = _decryptValue(ebool.unwrap(value), contractAddress, keypair, permit) != 0;
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint8 value, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -230,6 +247,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = uint8(_decryptValue(euint8.unwrap(value), contractAddress, keypair, permit));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint16 value, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -240,6 +258,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = uint16(_decryptValue(euint16.unwrap(value), contractAddress, keypair, permit));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint32 value, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -250,6 +269,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = uint32(_decryptValue(euint32.unwrap(value), contractAddress, keypair, permit));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint64 value, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -260,6 +280,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = uint64(_decryptValue(euint64.unwrap(value), contractAddress, keypair, permit));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint128 value, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -270,6 +291,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = uint128(_decryptValue(euint128.unwrap(value), contractAddress, keypair, permit));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(euint256 value, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -280,6 +302,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = _decryptValue(euint256.unwrap(value), contractAddress, keypair, permit);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(eaddress value, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -292,6 +315,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt single (euintN -> clear) - permit ----------------------------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         ebool value,
         address contractAddress,
@@ -301,6 +325,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = _decryptValue(ebool.unwrap(value), contractAddress, transportKeypair, permit) != 0;
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         euint8 value,
         address contractAddress,
@@ -310,6 +335,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = uint8(_decryptValue(euint8.unwrap(value), contractAddress, transportKeypair, permit));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         euint16 value,
         address contractAddress,
@@ -319,6 +345,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = uint16(_decryptValue(euint16.unwrap(value), contractAddress, transportKeypair, permit));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         euint32 value,
         address contractAddress,
@@ -328,6 +355,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = uint32(_decryptValue(euint32.unwrap(value), contractAddress, transportKeypair, permit));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         euint64 value,
         address contractAddress,
@@ -337,6 +365,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = uint64(_decryptValue(euint64.unwrap(value), contractAddress, transportKeypair, permit));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         euint128 value,
         address contractAddress,
@@ -346,6 +375,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = uint128(_decryptValue(euint128.unwrap(value), contractAddress, transportKeypair, permit));
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         euint256 value,
         address contractAddress,
@@ -355,6 +385,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         clear = _decryptValue(euint256.unwrap(value), contractAddress, transportKeypair, permit);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         eaddress value,
         address contractAddress,
@@ -366,6 +397,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt multiple (bytes32 a..e -> Plaintexts) - wallet label ---------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(bytes32 a, bytes32 b, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -374,6 +406,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         decrypted = decrypt(LibEncryptedTypes.handles(a, b), contractAddress, walletLabel);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(bytes32 a, bytes32 b, bytes32 c, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -382,6 +415,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         decrypted = decrypt(LibEncryptedTypes.handles(a, b, c), contractAddress, walletLabel);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(bytes32 a, bytes32 b, bytes32 c, bytes32 d, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -390,6 +424,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         decrypted = decrypt(LibEncryptedTypes.handles(a, b, c, d), contractAddress, walletLabel);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         bytes32 a,
         bytes32 b,
@@ -404,6 +439,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt multiple (bytes32 a..e -> Plaintexts) - private key ----------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(bytes32 a, bytes32 b, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -412,6 +448,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         decrypted = decrypt(LibEncryptedTypes.handles(a, b), contractAddress, userPrivateKey);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(bytes32 a, bytes32 b, bytes32 c, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -420,6 +457,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         decrypted = decrypt(LibEncryptedTypes.handles(a, b, c), contractAddress, userPrivateKey);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(bytes32 a, bytes32 b, bytes32 c, bytes32 d, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -428,6 +466,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         decrypted = decrypt(LibEncryptedTypes.handles(a, b, c, d), contractAddress, userPrivateKey);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         bytes32 a,
         bytes32 b,
@@ -442,6 +481,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt multiple (bytes32 a..e -> Plaintexts) - permit ---------------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         bytes32 a,
         bytes32 b,
@@ -452,6 +492,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         decrypted = decrypt(LibEncryptedTypes.handles(a, b), contractAddress, transportKeypair, permit);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         bytes32 a,
         bytes32 b,
@@ -463,6 +504,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         decrypted = decrypt(LibEncryptedTypes.handles(a, b, c), contractAddress, transportKeypair, permit);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         bytes32 a,
         bytes32 b,
@@ -475,6 +517,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         decrypted = decrypt(LibEncryptedTypes.handles(a, b, c, d), contractAddress, transportKeypair, permit);
     }
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         bytes32 a,
         bytes32 b,
@@ -490,6 +533,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt multiple (bytes32[] -> Plaintexts) - wallet label ------------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(bytes32[] memory handles, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -500,6 +544,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt multiple (bytes32[] -> Plaintexts) - private key -------------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(bytes32[] memory handles, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -512,6 +557,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt multiple (bytes32[] -> Plaintexts) - permit ------------------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         bytes32[] memory handles,
         address contractAddress,
@@ -524,6 +570,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt multiple (bytes abi -> Plaintexts) - wallet label ------------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(bytes memory abiEncryptedValues, address contractAddress, string memory walletLabel)
         internal
         unmetered
@@ -534,6 +581,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt multiple (bytes abi -> Plaintexts) - private key -------------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(bytes memory abiEncryptedValues, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
@@ -544,6 +592,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
 
     // -- Decrypt multiple (bytes abi -> Plaintexts) - permit ------------------
 
+    /// @custom:api decrypt.decrypt
     function decrypt(
         bytes memory abiEncryptedValues,
         address contractAddress,
