@@ -131,6 +131,7 @@ resolves to `node_modules/@fhevm/forge/src/TestFhevm.sol`.
 
 ### Step 5: write the contract (`src/Counter.sol`)
 
+<!-- consumer-test: src/Counter.sol -->
 ```solidity
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
@@ -158,6 +159,7 @@ This is an ordinary FHEVM contract. It contains nothing specific to testing.
 
 ### Step 6: write the test (`test/Counter.t.sol`)
 
+<!-- consumer-test: test/Counter.t.sol -->
 ```solidity
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
