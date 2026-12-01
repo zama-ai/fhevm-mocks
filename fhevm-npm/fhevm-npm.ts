@@ -45,6 +45,7 @@ import { generateCleartextConfigCommand } from './commands/generate-cleartext-co
 import { generateExportsCommand } from './commands/generate-exports.ts';
 import { cleanForgeDependencies } from './commands/clean-forge-dependencies.ts';
 import { installForgeDependencies } from './commands/install-forge-dependencies.ts';
+import { listForgeStdApi } from './commands/list-forge-std-api.ts';
 import { listPackages } from './commands/list-packages.ts';
 import { scaffoldCommand } from './commands/scaffold.ts';
 import { publishCheck } from './commands/publish-check.ts';
@@ -197,6 +198,10 @@ async function run(options: ParsedRun): Promise<void> {
     });
     printReport(report, options.verbosity);
     if (report.violations.length > 0) process.exitCode = 1;
+    return;
+  }
+  if (options.command === 'list-forge-std-api') {
+    listForgeStdApi(options.workspaceRoot);
     return;
   }
   if (options.command === 'list-packages') {

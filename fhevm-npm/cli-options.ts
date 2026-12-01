@@ -52,6 +52,7 @@ export type CliOptions = {
     | 'generate-cleartext-config'
     | 'generate-exports'
     | 'install-forge-dependencies'
+    | 'list-forge-std-api'
     | 'list-packages'
     | 'scaffold'
     | 'version-apply'
@@ -88,6 +89,7 @@ export type CliOptions = {
       readonly dryRun: boolean;
       readonly force: boolean;
     }
+  | { readonly command: 'list-forge-std-api' }
   | { readonly command: 'list-packages' }
   | {
       readonly command: 'scaffold';
@@ -293,6 +295,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let installAllForgeDependencies = false;
   let cleanForgeDependencies:
     { readonly packageSelector?: string; readonly dryRun: boolean; readonly force: boolean } | undefined;
+  let listForgeStdApiSelected = false;
   let listPackagesSelected = false;
   let scaffoldOptions:
     | { readonly selector: string; readonly out: string; readonly registry?: string; readonly force: boolean }
@@ -760,6 +763,15 @@ Why:
       cleanForgeDependencies = { packageSelector, dryRun: options.dryRun, force: options.force };
     });
   program
+    .command('list-forge-std-api')
+    .description(
+      'Print, as JSON, the functions of forge-fhevm-std that a test can call, grouped by contract. ' +
+        'Fails when one is named with the "_" prefix, which is for private functions only.',
+    )
+    .action(() => {
+      listForgeStdApiSelected = true;
+    });
+  program
     .command('list-packages')
     .description('List every package the manifest knows about, with its kind.')
     .action(() => {
@@ -971,6 +983,7 @@ Why:
     !installAllForgeDependencies &&
     forgeDependencyPackageSelector === undefined &&
     cleanForgeDependencies === undefined &&
+    !listForgeStdApiSelected &&
     !listPackagesSelected &&
     scaffoldOptions === undefined &&
     listVersions === undefined &&
@@ -1191,6 +1204,15 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       ...testConsumer,
+    };
+  }
+  if (listForgeStdApiSelected) {
+    return {
+      command: 'list-forge-std-api',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
     };
   }
   if (listPackagesSelected) {
