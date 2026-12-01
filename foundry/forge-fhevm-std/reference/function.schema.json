@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "function.schema.json",
+  "title": "One function of forge-fhevm-std, as a site-agnostic reference",
+  "description": "One file per function name, all overloads together. The reference is the source of truth of the published API: `api` declares it and `doc` documents it, both written by hand; `fhevm-npm sync forge-std-doc` writes only the scaffold of a new function, and checks that every overload matches a function of the sources tagged `/// @custom:api <id>`, and the reverse. Prose is plain Markdown, links are function ids, and nothing is specific to a site generator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "id", "api", "doc"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "description": "`<group>.<function>`, such as `encrypt.encryptBool`. The group is the contract name without its `StdFhevm` prefix.",
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*\\.[A-Za-z][A-Za-z0-9]*$"
+    },
+    "api": {
+      "description": "The published API of the function, written by hand: `--check` fails when it does not match the tagged functions of the sources. A change here is an API change: removing an overload, or changing a parameter's name or type, breaks callers.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["contract", "source", "name", "overloads"],
+      "properties": {
+        "contract": {
+          "type": "string"
+        },
+        "source": {
+          "description": "The source file, relative to the package.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "overloads": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/overload"
+          }
+        }
+      }
+    },
+    "doc": {
+      "description": "Written by hand. Markdown strings; an empty string or list means not written yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "description", "callouts", "examples", "related", "seeAlso"],
+      "properties": {
+        "reviewedApi": {
+          "description": "The digest of the api this doc was last reviewed against. Set by `fhevm-npm sync forge-std-doc --accept <id>`, never by hand.",
+          "type": "string",
+          "pattern": "^sha256-[A-Za-z0-9+/]+=*$"
+        },
+        "summary": {
+          "description": "One sentence: what the function does.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Markdown.",
+          "type": "string"
+        },
+        "callouts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "markdown"],
+            "properties": {
+              "kind": {
+                "enum": ["note", "tip", "warning", "danger"]
+              },
+              "markdown": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "region"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "path": {
+                "description": "A compiled example, relative to the package, under test/examples/.",
+                "type": "string",
+                "pattern": "^test/examples/[^/]+/[^/]+\\.t\\.sol$"
+              },
+              "region": {
+                "description": "The part quoted: between `// [!region <name>]` and `// [!endregion <name>]`.",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "related": {
+          "description": "Function and type ids.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "seeAlso": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "url"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "description"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "description": {
+          "description": "One line, plain Markdown: what the value is, as the caller sees it. Required: `--check` fails on an empty one.",
+          "type": "string"
+        }
+      }
+    },
+    "overload": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["visibility", "stateMutability", "parameters", "returns"],
+      "properties": {
+        "visibility": {
+          "type": "string"
+        },
+        "stateMutability": {
+          "type": "string"
+        },
+        "parameters": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "returns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        }
+      }
+    }
+  }
+}

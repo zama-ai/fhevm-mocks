@@ -1,0 +1,31 @@
+{
+  "$schema": "../type.schema.json",
+  "id": "types.EncryptedInput",
+  "api": {
+    "kind": "struct",
+    "name": "EncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "fields": [],
+    "members": []
+  },
+  "doc": {
+    "summary": "A list of encrypted values, with one input proof for all of them.",
+    "description": "A list of encrypted values, with one input proof for all of them.\n\nYou give `encryptValues` several values to encrypt, such as a `uint32` and a `bool`. You get back one `EncryptedInput`: a list that holds one encrypted value for each value you gave, in the same order, and one input proof that covers them all.\n\nThe list is an opaque struct. You read it only through the functions attached to it, called on the value, as in `input.inputProof()`:\n\n- **Create**: returned by `encryptValues` or `encryptValue`.\n- **Read a value**: `externalE<type>At(i)` returns value `i` as the `externalE<type>` that a contract function takes, such as `externalEuint32At(0)`. Use the accessor of the type the value was encrypted as.\n- **Read the proof**: `inputProof()` returns the one proof that goes with every value.\n- **Inspect**: `length()` returns how many values the list holds, and `typeNameAt(i)` the type of value `i`, such as `euint32`.\n- **Other**: `chainId()` and `version()` return the chain and the format the values were encrypted for, and `abiEncoded()` the values packed back to back.\n- **Fields**: internal. They can change in any version and are not supported: do not read or write them.",
+    "callouts": [],
+    "examples": [
+      {
+        "title": "Encrypt, then pass each value with the proof",
+        "path": "test/examples/encrypt/EncryptValues.t.sol",
+        "region": "example"
+      },
+      {
+        "title": "Read every part of an input",
+        "path": "test/examples/encryptedInput/EncryptedInput.t.sol",
+        "region": "getters"
+      }
+    ],
+    "related": ["encrypt.encryptValues", "encryptedInput.inputProof", "encryptedInput.externalEuint64At"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-qHoSqH+prB5dmpI7NI9xJU7DGAPPsyXfG7cQZXEluYY="
+  }
+}

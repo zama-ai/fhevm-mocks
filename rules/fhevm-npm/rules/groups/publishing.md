@@ -451,3 +451,55 @@ FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE: {
 // ❌ The version moved in versions.json, and the constant still names the old release.
 // @fhevm/host-contracts-cleartext@X.Y.W
 ```
+
+<a id="nr-94"></a>
+
+## NR-94: A published API has a reference that declares it `[VIOLATED]`
+
+> A package that publishes an API keeps a site-agnostic reference that declares that API, describes it, and records the review of its doc, and a check holds the reference equal to the source.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
+
+Evidence:
+
+- `hardhat/v3/plugin/pkg/package.json:2` shows `@fhevm/hardhat-plugin-v3`, a published API with no reference. Fix: give it a reference and a check that holds it equal to its source, under a rule of its own.
+
+A package that publishes an API keeps a reference of that API in its own folder: the source of truth of what the
+package promises. A reader of the source cannot tell a promised entry point from one that only happens to be
+reachable, and a change to the reference is a change to the API that a reviewer sees. The rule covers:
+
+- `@fhevm/forge` (`foundry/forge-fhevm-std`), whose reference
+  [FR-44](../../../forge-fhevm-std/rules/entries/FR-44.md) governs
+- `@fhevm/hardhat-plugin-v3` (`hardhat/v3/plugin`), which has no reference yet
+
+#### What a reference holds
+
+- One JSON file per item of the API: a function with all its overloads, or a type. A site renders each file as one
+  page, and nothing in the file is specific to a site generator: prose is plain Markdown, and a link to another item
+  is its id.
+- `api` declares the item: its signature, and a one-line description of each parameter, return value, and field. It
+  is written by hand. A tool may write it once, as the scaffold of a new item, and never rewrites it.
+- `doc` documents the item: a summary, a description, and at least one example quoted from a test that the
+  package's suite runs, so that no example on a page can be wrong.
+- `doc.reviewedApi` is the digest of the signature in `api` that a person reviewed the doc against. A change of a
+  name or a type needs a new review.
+
+#### How it is checked
+
+A check of fhevm-npm holds the reference equal to the source, both ways: every item of the API has its file, every
+file has its item, and their signatures agree. It also fails on an empty description, summary, or doc description,
+on no example, and on a doc never reviewed or reviewed against another signature. The rule of the package's own
+book says how the package marks its API and which check reads it: for `@fhevm/forge`, FR-44 and
+`./fhevm-npm-cli sync forge-std-doc --check`.
+
+#### What to do when it fails
+
+When the source and the reference differ, decide which one is right. Removing an item, or changing the name or the
+type of a parameter, breaks its callers. Change the other side to match, then review the doc against the new
+signature and record the review.
+
+Never change `api` only to make the check pass, and never record the review of a doc you did not read. Either one
+records a review that did not happen, and the published reference then describes an API that the package does not
+have.

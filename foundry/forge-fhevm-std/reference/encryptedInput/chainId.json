@@ -1,0 +1,34 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "encryptedInput.chainId",
+  "api": {
+    "contract": "LibEncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "name": "chainId",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "EncryptedInput memory",
+            "description": "The `EncryptedInput` it is called on, as `encryptValue` or `encryptValues` returned it."
+          }
+        ],
+        "returns": [
+          { "name": "", "type": "uint256", "description": "The id of the chain the input was encrypted for." }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the id of the chain an `EncryptedInput` was encrypted for.",
+    "description": "The chain id that every value of the input carries. On the local stack, it is `block.chainid`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "origin" }],
+    "related": ["encryptedInput.version", "types.EncryptedInput"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-DJTVWCHDPq/ILxUwhnBEFETfkNLxgY/zwJsAO9cJXvc="
+  }
+}

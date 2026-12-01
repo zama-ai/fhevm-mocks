@@ -1,0 +1,34 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "encryptedInput.abiEncoded",
+  "api": {
+    "contract": "LibEncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "name": "abiEncoded",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "EncryptedInput memory",
+            "description": "The `EncryptedInput` it is called on, as `encryptValue` or `encryptValues` returned it."
+          }
+        ],
+        "returns": [
+          { "name": "", "type": "bytes memory", "description": "The values, 32 bytes each, back to back, in order." }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the values of an `EncryptedInput`, packed back to back.",
+    "description": "The encrypted values packed with `abi.encodePacked`: 32 bytes each, in the order given, with no length prefix, so its length is `32 * length()`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "abiEncoded" }],
+    "related": ["encryptedInput.length", "types.EncryptedInput"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-mS6Fw3LuUCalwZz0IfqfCTQArVe6Wp+yIobeeEwpNRY="
+  }
+}

@@ -1,0 +1,402 @@
+// Renders the forge-fhevm-std reference as Vocs pages: one JSON file of ../reference/ -> one page.
+//
+// The JSON files are the site-agnostic reference; `fhevm-npm sync forge-std-doc` keeps them in line with
+// the sources. This script only reads them, and the compiled examples they quote from ../test/examples/,
+// so it needs neither fhevm-npm nor forge. It is the only place that knows about MDX, Vocs callouts,
+// URLs and the sidebar. Everything it writes is build output, ignored by git.
+
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const packageRoot = resolve(siteRoot, '..');
+const referenceRoot = join(packageRoot, 'reference');
+const pagesRoot = join(siteRoot, 'src/pages/reference');
+const sidebarFile = join(siteRoot, 'src/sidebar.generated.ts');
+
+////////////////////////////////////////////////////////////////////////////////
+// Reading the reference
+////////////////////////////////////////////////////////////////////////////////
+
+function readReference() {
+  if (!existsSync(referenceRoot)) {
+    console.error(`❌ ${referenceRoot} does not exist: there is no reference to render.`);
+    process.exit(1);
+  }
+  const functions = [];
+  for (const group of readdirSync(referenceRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+    for (const file of readdirSync(join(referenceRoot, group.name)).filter((name) => name.endsWith('.json')).sort()) {
+      functions.push(JSON.parse(readFileSync(join(referenceRoot, group.name, file), 'utf8')));
+    }
+  }
+  // Numbers in names compare as numbers: encryptUint8, encryptUint16, ... encryptUint256.
+  return functions.sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
+}
+
+const kebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+const groupOf = (id) => id.split('.')[0];
+const nameOf = (id) => id.split('.')[1];
+const urlOf = (id) => `/reference/${kebab(groupOf(id))}/${kebab(nameOf(id))}`;
+const titleOf = (group) => `${group.charAt(0).toUpperCase()}${group.slice(1)}`;
+const lowerFirst = (name) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`;
+const isType = (entry) => groupOf(entry.id) === 'types';
+/** A Solidity type without its data location or array brackets: `TypedValue[] memory` → `TypedValue`. */
+const baseTypeOf = (type) => type.replace(/\s+(memory|calldata|storage)$/, '').replace(/(\[\d*\])+$/, '');
+
+/** The lines between `// [!region <name>]` and `// [!endregion <name>]`, dedented. */
+function regionOf(path, region) {
+  const lines = readFileSync(join(packageRoot, path), 'utf8').split('\n');
+  const start = lines.findIndex((line) => line.trim() === `// [!region ${region}]`);
+  const end = lines.findIndex((line, index) => index > start && line.trim() === `// [!endregion ${region}]`);
+  if (start === -1 || end === -1) throw new Error(`${path} has no region '${region}'`);
+  const body = lines.slice(start + 1, end);
+  const indent = Math.min(...body.filter((l) => l.trim() !== '').map((l) => l.length - l.trimStart().length));
+  return body.map((line) => line.slice(indent)).join('\n').trim();
+}
+
+/**
+ * Whether the doc was reviewed against the api it sits next to. The same digest as `fhevm-npm sync
+ * forge-std-doc` records in `doc.reviewedApi`: SHA-256 of the api without any `description`, as JSON
+ * with its keys sorted by code point. Copied here so that the site needs no fhevm-npm.
+ */
+function digestOf(api) {
+  const canonical = (value) => {
+    if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+    if (typeof value === 'object' && value !== null) {
+      const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      return `{${entries.map(([key, inner]) => `${JSON.stringify(key)}:${canonical(inner)}`).join(',')}}`;
+    }
+    return JSON.stringify(value) ?? 'null';
+  };
+  const withoutDescriptions = (value) => {
+    if (Array.isArray(value)) return value.map(withoutDescriptions);
+    if (typeof value !== 'object' || value === null) return value;
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([key]) => key !== 'description')
+        .map(([key, inner]) => [key, withoutDescriptions(inner)]),
+    );
+  };
+  return `sha256-${createHash('sha256').update(canonical(withoutDescriptions(api))).digest('base64')}`;
+}
+
+const reviewed = (entry) => entry.doc.reviewedApi === digestOf(entry.api);
+
+// The same vector and value as the digest test of fhevm-npm (test/forge-std-doc.test.ts): if either copy of
+// the digest changes alone, this stops the build instead of marking every page a draft, or none.
+const DIGEST_VECTOR = { overloads: [{ returns: [], parameters: [{ type: 'uint8', description: 'ignored', name: 'x' }] }], name: 'fé' };
+if (digestOf(DIGEST_VECTOR) !== 'sha256-McupDNtSEc/Fn8TReA0dyhEuyTzELNNZtCrf2thK7Kw=') {
+  console.error('❌ The digest of this script no longer matches apiDigest of fhevm-npm: change both together.');
+  process.exit(1);
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Markdown -> MDX
+////////////////////////////////////////////////////////////////////////////////
+
+/** Markdown prose into MDX: escape what MDX reads as JSX or an expression, outside code spans and blocks. */
+function mdx(markdown) {
+  return markdown
+    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(/[{}<]/g, (c) => ({ '{': '&#123;', '}': '&#125;', '<': '&lt;' })[c])))
+    .join('');
+}
+
+/** A table cell: one line, and no unescaped pipe. */
+const cell = (markdown) => mdx(markdown).replace(/\n+/g, ' ').replace(/\|/g, '\\|');
+
+////////////////////////////////////////////////////////////////////////////////
+// One function -> one page
+////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * One row per distinct value, in the order of the longest overload, the values it lacks first; with
+ * several overloads, the overloads it belongs to. No name column when no value has a name, and `—` for
+ * an unnamed value next to named ones. No Description column when no value has one.
+ */
+function valueTable(header, overloads, pick, typeCell = (type) => `\`${type}\``) {
+  const rows = new Map();
+  overloads.forEach((overload, index) => {
+    pick(overload).forEach((value) => {
+      const key = `${value.name}\u0000${value.type}\u0000${value.description}`;
+      const row = rows.get(key) ?? { ...value, overloads: [] };
+      row.overloads.push(index + 1);
+      rows.set(key, row);
+    });
+  });
+  if (rows.size === 0) return [];
+
+  const several = overloads.length > 1;
+  const described = [...rows.values()].some((row) => row.description !== '');
+  // No name column when no value has a name, as for most single return values.
+  const named = [...rows.values()].some((row) => row.name !== '');
+  const lines = [
+    `|${named ? ` ${header} |` : ''} Type |${described ? ' Description |' : ''}${several ? ' Overloads |' : ''}`,
+    `|${named ? ' --- |' : ''} --- |${described ? ' --- |' : ''}${several ? ' --- |' : ''}`,
+  ];
+  const longest = overloads.map(pick).reduce((a, b) => (b.length > a.length ? b : a), []);
+  const rank = (row) => {
+    const index = longest.findIndex((value) => value.name === row.name && value.type === row.type);
+    return index === -1 ? -1 : index;
+  };
+  const ordered = [...rows.values()].sort((a, b) => rank(a) - rank(b) || a.overloads[0] - b.overloads[0]);
+  for (const row of ordered) {
+    const name = row.name === '' ? '—' : `\`${row.name}\``;
+    const which = row.overloads.length === overloads.length ? 'all' : row.overloads.join(', ');
+    lines.push(
+      `|${named ? ` ${name} |` : ''} ${typeCell(row.type)} |${described ? ` ${cell(row.description)} |` : ''}${several ? ` ${which} |` : ''}`,
+    );
+  }
+  return lines;
+}
+
+/** The Solidity header of an overload, as the reference declares it. */
+function declarationOf(name, overload) {
+  const list = (values) => values.map(({ name: value, type }) => `${type}${value ? ` ${value}` : ''}`).join(', ');
+  const mutability = overload.stateMutability === 'nonpayable' ? '' : ` ${overload.stateMutability}`;
+  const returns = overload.returns.length > 0 ? ` returns (${list(overload.returns)})` : '';
+  return `function ${name}(${list(overload.parameters)}) ${overload.visibility}${mutability}${returns}`;
+}
+
+function signatureBlock(name, overloads) {
+  const several = overloads.length > 1;
+  const lines = ['```solidity'];
+  overloads.forEach((overload, index) => {
+    if (several) lines.push(`// (${index + 1})`);
+    lines.push(`${declarationOf(name, overload)};`);
+  });
+  lines.push('```');
+  return lines;
+}
+
+function examplesSection(examples) {
+  const lines = [];
+  for (const example of examples) {
+    const code = regionOf(example.path, example.region);
+    const test = /function\s+(test\w*)\s*\(/.exec(code)?.[1];
+    if (example.title) lines.push(`#### ${example.title}`, '');
+    lines.push(`\`\`\`solidity [${example.path}]`, code, '```', '');
+    if (test) {
+      lines.push('```bash', `$ forge test --match-path ${example.path} --match-test '^${test}\\('`, '```', '');
+    }
+  }
+  return lines;
+}
+
+/** The start of a page: its front matter, its title, and the draft note of a doc not reviewed. */
+function pageHead(entry) {
+  const lines = ['---', `description: ${JSON.stringify(entry.doc.summary || entry.api.name)}`, '---', '', `## \`${entry.api.name}\``, ''];
+  if (!reviewed(entry)) {
+    lines.push(':::note', 'Draft: this page was not reviewed against the current API yet.', ':::', '');
+  }
+  return lines;
+}
+
+/** A list of links to reference pages, each with the summary of its target. */
+function linkList(ids, byId) {
+  return ids.map((id) => {
+    const summary = byId.get(id)?.doc.summary ?? '';
+    return `- [\`${nameOf(id)}\`](${urlOf(id)})${summary ? ` - ${mdx(summary)}` : ''}`;
+  });
+}
+
+/**
+ * The end of every page: examples, gotchas, related pages, external links, and the source. A related page
+ * in `listed`, already linked higher on the page, is left out; a Related section with nothing left is too.
+ */
+function pageTail(entry, byId, source, listed = new Set()) {
+  const { doc } = entry;
+  const lines = [];
+  if (doc.examples.length > 0) lines.push('### Examples', '', ...examplesSection(doc.examples));
+
+  if (doc.callouts.length > 0) {
+    lines.push('### Gotchas', '');
+    for (const callout of doc.callouts) lines.push(`:::${callout.kind}`, mdx(callout.markdown), ':::', '');
+  }
+
+  const related = doc.related.filter((id) => !listed.has(id));
+  if (related.length > 0) lines.push('### Related', '', ...linkList(related, byId), '');
+
+  if (doc.seeAlso.length > 0) {
+    lines.push('### See Also', '');
+    for (const link of doc.seeAlso) lines.push(`- [${mdx(link.title)}](${link.url})`);
+    lines.push('');
+  }
+
+  lines.push(source, '');
+  return lines;
+}
+
+function page(fn, byId, typeCell, attachedTo) {
+  const { api, doc } = fn;
+  const lines = pageHead(fn);
+
+  lines.push('### Signature', '', ...signatureBlock(api.name, api.overloads), '');
+  if (attachedTo) {
+    const rest = api.overloads[0].parameters.slice(1).map((parameter) => parameter.name).join(', ');
+    lines.push(
+      `Attached to [\`${attachedTo.api.name}\`](${urlOf(attachedTo.id)}): call it on the value, as in \`value.${api.name}(${rest})\`.`,
+      '',
+    );
+  }
+
+  if (doc.description) lines.push('### Description', '', mdx(doc.description), '');
+
+  const parameters = valueTable('Parameter', api.overloads, (overload) => overload.parameters, typeCell);
+  if (parameters.length > 0) lines.push('### Parameters', '', ...parameters, '');
+
+  const returns = valueTable('Return', api.overloads, (overload) => overload.returns, typeCell);
+  if (returns.length > 0) lines.push('### Returns', '', ...returns, '');
+
+  lines.push(...pageTail(fn, byId, `Source: \`${api.contract}\`, in \`${api.source}\`.`));
+  return `${lines.join('\n').trimEnd()}\n`;
+}
+
+/**
+ * One struct or enum -> one page: its declaration, its public fields or values, the functions attached to
+ * it, and the functions that build it or take it. A struct whose fields all start with `_` is opaque.
+ */
+function typePage(type, byId, functions, attached) {
+  const { api, doc } = type;
+  const lines = pageHead(type);
+
+  const body =
+    api.kind === 'enum'
+      ? api.members.map((member) => member.name).join(', ')
+      : api.fields.length === 0
+        ? '/* opaque */'
+        : api.fields.map((field) => `${field.type} ${field.name};`).join(' ');
+  lines.push('### Declaration', '', '```solidity', `${api.kind} ${api.name} { ${body} }`, '```', '');
+
+  if (doc.description) lines.push('### Description', '', mdx(doc.description), '');
+
+  const table = (header, rows) => [`| ${header.join(' | ')} |`, `|${' --- |'.repeat(header.length)}`, ...rows];
+  if (api.fields.length > 0) {
+    lines.push('### Fields', '', ...table(['Field', 'Type', 'Description'], api.fields.map((f) => `| \`${f.name}\` | \`${f.type}\` | ${cell(f.description)} |`)), '');
+  }
+  if (api.members.length > 0) {
+    lines.push('### Values', '', ...table(['Value', 'Description'], api.members.map((m) => `| \`${m.name}\` | ${cell(m.description)} |`)), '');
+  }
+
+  if (attached.length > 0) {
+    lines.push('### Functions', '', ...table(['Function', 'Summary'], attached.map((fn) => `| [\`${fn.api.name}\`](${urlOf(fn.id)}) | ${cell(fn.doc.summary)} |`)), '');
+  }
+
+  const takes = (values) => values.some((value) => baseTypeOf(value.type) === api.name);
+  const others = functions.filter((fn) => !attached.includes(fn));
+  const builtBy = others.filter((fn) => fn.api.overloads.some((o) => takes(o.returns))).map((fn) => fn.id);
+  const usedBy = others.filter((fn) => fn.api.overloads.some((o) => takes(o.parameters))).map((fn) => fn.id);
+  if (builtBy.length > 0) lines.push('### Built by', '', ...linkList(builtBy, byId), '');
+  if (usedBy.length > 0) lines.push('### Used by', '', ...linkList(usedBy, byId), '');
+
+  // The functions above are generated from the API: Related never repeats them.
+  const listed = new Set([...attached.map((fn) => fn.id), ...builtBy, ...usedBy]);
+  lines.push(...pageTail(type, byId, `Source: \`${api.source}\`.`, listed));
+  return `${lines.join('\n').trimEnd()}\n`;
+}
+
+/** The overview of the reference: one section per group of functions, then the types and their functions. */
+function overviewPage(groups, types, attachedOf) {
+  const lines = [
+    '---',
+    'description: "Every function of forge-fhevm-std, by group."',
+    '---',
+    '',
+    '# Overview',
+    '',
+    'A test inherits every group through `TestFhevm`. Each group is one abstract contract, and each function has',
+    'one page, with all its overloads.',
+  ];
+  const row = (entry) => `| [\`${entry.api.name}\`](${urlOf(entry.id)}) | ${cell(entry.doc.summary)} |`;
+  for (const [group, functions] of groups) {
+    const contract = functions[0]?.api.contract ?? group;
+    lines.push('', `## ${titleOf(group)}`, '', `The functions of \`${contract}\`.`, '', '| Function | Summary |', '| --- | --- |');
+    for (const fn of functions) lines.push(row(fn));
+  }
+  if (types.length > 0) {
+    lines.push('', '## Types', '', 'The structs and enums that the functions take and return.', '', '| Type | Summary |', '| --- | --- |');
+    for (const type of types) lines.push(row(type));
+    for (const type of types) {
+      const attached = attachedOf(type);
+      if (attached.length === 0) continue;
+      lines.push('', `### Functions of \`${type.api.name}\``, '', '| Function | Summary |', '| --- | --- |');
+      for (const fn of attached) lines.push(row(fn));
+    }
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+const entries = readReference();
+const byId = new Map(entries.map((entry) => [entry.id, entry]));
+const types = entries.filter(isType);
+const functions = entries.filter((entry) => !isType(entry));
+const typeByGroup = new Map(types.map((type) => [lowerFirst(type.api.name), type]));
+const attachedOf = (type) => functions.filter((fn) => groupOf(fn.id) === lowerFirst(type.api.name));
+
+// Groups of functions of a contract; the functions attached to a type are listed under that type.
+const groups = new Map();
+for (const fn of functions) {
+  if (typeByGroup.has(groupOf(fn.id))) continue;
+  groups.set(groupOf(fn.id), [...(groups.get(groupOf(fn.id)) ?? []), fn]);
+}
+
+/** A type in a table: linked to its page when the reference documents it. */
+const typeCell = (type) => {
+  const documented = byId.get(`types.${baseTypeOf(type)}`);
+  return documented ? `[\`${type}\`](${urlOf(documented.id)})` : `\`${type}\``;
+};
+
+const write = (id, text) => {
+  const file = join(pagesRoot, kebab(groupOf(id)), `${kebab(nameOf(id))}.mdx`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+};
+
+rmSync(pagesRoot, { recursive: true, force: true });
+mkdirSync(pagesRoot, { recursive: true });
+writeFileSync(join(pagesRoot, 'index.mdx'), overviewPage(groups, types, attachedOf));
+for (const fn of functions) write(fn.id, page(fn, byId, typeCell, typeByGroup.get(groupOf(fn.id))));
+for (const type of types) write(type.id, typePage(type, byId, functions, attachedOf(type)));
+
+// The layout of the Foundry book's cheatcode reference: the reference pages get a sidebar of their own,
+// an Overview, then one collapsed section per group that lists its functions, and the types, each with
+// the functions attached to it. Vocs opens the section of the current page. The top nav links the
+// introduction and the reference.
+const link = (entry) => ({ text: entry.api.name, link: urlOf(entry.id) });
+const sidebar = {
+  '/reference': [
+    {
+      text: 'Reference',
+      items: [
+        { text: 'Overview', link: '/reference' },
+        ...[...groups].map(([group, members]) => ({ text: titleOf(group), collapsed: true, items: members.map(link) })),
+        ...(types.length === 0
+          ? []
+          : [
+              {
+                text: 'Types',
+                collapsed: true,
+                items: types.map((type) => {
+                  const attached = attachedOf(type);
+                  return attached.length === 0 ? link(type) : { ...link(type), collapsed: true, items: attached.map(link) };
+                }),
+              },
+            ]),
+      ],
+    },
+  ],
+  '/': [
+    { text: 'Introduction', link: '/' },
+    { text: 'Reference', link: '/reference' },
+  ],
+};
+writeFileSync(
+  sidebarFile,
+  `// Generated by scripts/generate-reference.mjs. Do not edit.\nexport const sidebar = ${JSON.stringify(sidebar, undefined, 2)} as const\n`,
+);
+
+console.log(`✅ ${functions.length} function page(s) and ${types.length} type page(s), from ${referenceRoot}.`);

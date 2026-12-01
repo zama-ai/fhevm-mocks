@@ -20,6 +20,7 @@ import {TypedValue} from "./TypedValue.sol";
 abstract contract StdFhevmEncrypt is StdFhevmBase {
     // -- Encrypt Single Value -------------------------------------------------
 
+    /// @custom:api encrypt.encryptBool
     function encryptBool(bool value, address contractAddress, address userAddress)
         internal
         unmetered
@@ -30,6 +31,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         externalEnc = externalEbool.wrap(handle);
     }
 
+    /// @custom:api encrypt.encryptUint8
     function encryptUint8(uint8 value, address contractAddress, address userAddress)
         internal
         unmetered
@@ -40,6 +42,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         externalEnc = externalEuint8.wrap(handle);
     }
 
+    /// @custom:api encrypt.encryptUint16
     function encryptUint16(uint16 value, address contractAddress, address userAddress)
         internal
         unmetered
@@ -50,6 +53,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         externalEnc = externalEuint16.wrap(handle);
     }
 
+    /// @custom:api encrypt.encryptUint32
     function encryptUint32(uint32 value, address contractAddress, address userAddress)
         internal
         unmetered
@@ -60,6 +64,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         externalEnc = externalEuint32.wrap(handle);
     }
 
+    /// @custom:api encrypt.encryptUint64
     function encryptUint64(uint64 value, address contractAddress, address userAddress)
         internal
         unmetered
@@ -70,6 +75,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         externalEnc = externalEuint64.wrap(handle);
     }
 
+    /// @custom:api encrypt.encryptUint128
     function encryptUint128(uint128 value, address contractAddress, address userAddress)
         internal
         unmetered
@@ -80,6 +86,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         externalEnc = externalEuint128.wrap(handle);
     }
 
+    /// @custom:api encrypt.encryptUint256
     function encryptUint256(uint256 value, address contractAddress, address userAddress)
         internal
         unmetered
@@ -90,6 +97,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         externalEnc = externalEuint256.wrap(handle);
     }
 
+    /// @custom:api encrypt.encryptAddress
     function encryptAddress(address value, address contractAddress, address userAddress)
         internal
         unmetered
@@ -102,40 +110,49 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
 
     // -- Typed Value Constructors ---------------------------------------------
 
+    /// @custom:api encrypt.tvBool
     function tvBool(bool b) internal pure returns (TypedValue memory) {
         return TypedValue({_t: uint8(FheType.Bool), _v: b ? 1 : 0});
     }
 
+    /// @custom:api encrypt.tvUint8
     function tvUint8(uint8 x) internal pure returns (TypedValue memory) {
         return TypedValue({_t: uint8(FheType.Uint8), _v: x});
     }
 
+    /// @custom:api encrypt.tvUint16
     function tvUint16(uint16 x) internal pure returns (TypedValue memory) {
         return TypedValue({_t: uint8(FheType.Uint16), _v: x});
     }
 
+    /// @custom:api encrypt.tvUint32
     function tvUint32(uint32 x) internal pure returns (TypedValue memory) {
         return TypedValue({_t: uint8(FheType.Uint32), _v: x});
     }
 
+    /// @custom:api encrypt.tvUint64
     function tvUint64(uint64 x) internal pure returns (TypedValue memory) {
         return TypedValue({_t: uint8(FheType.Uint64), _v: x});
     }
 
+    /// @custom:api encrypt.tvUint128
     function tvUint128(uint128 x) internal pure returns (TypedValue memory) {
         return TypedValue({_t: uint8(FheType.Uint128), _v: x});
     }
 
+    /// @custom:api encrypt.tvUint256
     function tvUint256(uint256 x) internal pure returns (TypedValue memory) {
         return TypedValue({_t: uint8(FheType.Uint256), _v: x});
     }
 
+    /// @custom:api encrypt.tvAddress
     function tvAddress(address a) internal pure returns (TypedValue memory) {
         return TypedValue({_t: uint8(FheType.Uint160), _v: uint160(a)});
     }
 
     // -- Encrypt Single Typed Value -------------------------------------------
 
+    /// @custom:api encrypt.encryptValue
     function encryptValue(TypedValue memory a, address contractAddress, address userAddress)
         internal
         unmetered
@@ -148,6 +165,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
 
     // -- Encrypt Multiple Typed Values ----------------------------------------
 
+    /// @custom:api encrypt.encryptValues
     function encryptValues(TypedValue[] memory values, address contractAddress, address userAddress)
         internal
         unmetered
@@ -156,6 +174,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         e = _encryptValues(values, contractAddress, userAddress);
     }
 
+    /// @custom:api encrypt.encryptValues
     function encryptValues(bytes memory abiTypeValuePairs, address contractAddress, address userAddress)
         internal
         unmetered
@@ -164,6 +183,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         e = _encryptValues(abiTypeValuePairs, contractAddress, userAddress);
     }
 
+    /// @custom:api encrypt.encryptValues
     function encryptValues(TypedValue memory a, address contractAddress, address userAddress)
         internal
         unmetered
@@ -174,6 +194,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         return encryptValues(values, contractAddress, userAddress);
     }
 
+    /// @custom:api encrypt.encryptValues
     function encryptValues(TypedValue memory a, TypedValue memory b, address contractAddress, address userAddress)
         internal
         unmetered
@@ -185,6 +206,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         return encryptValues(values, contractAddress, userAddress);
     }
 
+    /// @custom:api encrypt.encryptValues
     function encryptValues(
         TypedValue memory a,
         TypedValue memory b,
@@ -199,6 +221,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         return encryptValues(values, contractAddress, userAddress);
     }
 
+    /// @custom:api encrypt.encryptValues
     function encryptValues(
         TypedValue memory a,
         TypedValue memory b,
@@ -216,6 +239,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
     }
 
     /// @dev FIVE is the ceiling, and it is solc's, not a taste call. `via_ir = false` here.
+    /// @custom:api encrypt.encryptValues
     function encryptValues(
         TypedValue memory a,
         TypedValue memory b,

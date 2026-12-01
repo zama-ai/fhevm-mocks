@@ -198,9 +198,9 @@ test: test-cleartext-v-prev test-cleartext-v-cur $(TEST_SUITES_TAIL) ## Run pack
 
 test-fast: test-cleartext-v-prev test-cleartext-v-cur-fast $(TEST_SUITES_TAIL) ## `test`, with <vN>'s create2 rehearsals swapped for the upgrade's fast lane
 
-check: check-rules check-npm-cli ## Run pre-build checks, build, then post-build checks
+check: check-rules check-npm-cli check-forge-std-doc ## Run pre-build checks, build, then post-build checks
 
-check-pre: check-rules check-npm-cli-pre-build ## Run all checks that do not require build output
+check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc ## Run all checks that do not require build output
 
 # Vendored content settles FIRST — and in two steps: common-vendored's own `generate` renders
 # sdk/cleartext-config.json into common-vendored/src, THEN sync fans the sources out into pkg/src and
@@ -732,7 +732,7 @@ compile-hh-v2-e2e: compile-hh-v2-plugin ## Compile the Hardhat v2 e2e suite
 # Check graph
 ########################################################################################################
 
-.PHONY: check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror
+.PHONY: check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc
 
 check-npm-cli: check-npm-cli-post-build # Internal: run every fhevm-npm check in lifecycle order
 
@@ -809,6 +809,13 @@ check-npm-cli-pre-build: # Internal: run fhevm-npm checks that do not require ge
 	$(call run-fhevm-npm,check md-links --offline)
 	$(call run-fhevm-npm,check deployments)
 	$(call run-fhevm-npm,sync vendored --check)
+
+# NR-94 and FR-44: the forge-fhevm-std reference matches the tagged API and every doc was reviewed. A target of
+# its own, needed by `check` and `check-pre` only: a doc waiting for its review fails the checks, never a
+# compile, a test run or a publish, which depend on check-npm-cli-pre-build. It runs last, so that every
+# other check has already spoken.
+check-forge-std-doc: ## Check the forge-fhevm-std reference against its tagged API (NR-94, FR-44)
+	$(call run-fhevm-npm,sync forge-std-doc --check)
 
 # Not wired into `check-pre` or `ci`: the mirror spec is not implemented yet. Running it today reports 7
 # violations, but they are the spec's gaps rather than real drift — it has not been taught about the

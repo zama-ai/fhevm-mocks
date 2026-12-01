@@ -1,0 +1,48 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "encryptedInput.externalEuint8At",
+  "api": {
+    "contract": "LibEncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "name": "externalEuint8At",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "EncryptedInput memory",
+            "description": "The `EncryptedInput` it is called on, as `encryptValue` or `encryptValues` returned it."
+          },
+          {
+            "name": "index",
+            "type": "uint256",
+            "description": "The position of the value, from `0`, in the order the values were given."
+          }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "externalEuint8",
+            "description": "The encrypted `euint8` at `index`, to pass to the contract with `inputProof()`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reads value `index` of an `EncryptedInput` as an `externalEuint8`.",
+    "description": "Returns the value at `index` as the `externalEuint8` that a contract function takes, with `inputProof()` as its proof. It checks first that the value at `index` was encrypted as an `euint8`.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "Use the accessor of the value's type: another type reverts with `TypeMismatch`, and an index past the last value with `IndexOutOfBounds`."
+      }
+    ],
+    "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "uintAccessors" }],
+    "related": ["encryptedInput.inputProof", "encryptedInput.typeNameAt", "types.EncryptedInput"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-ewoQkrpQpjdPxDllYw7UCxVajLCw+EopSqbQ7x3f4Bk="
+  }
+}

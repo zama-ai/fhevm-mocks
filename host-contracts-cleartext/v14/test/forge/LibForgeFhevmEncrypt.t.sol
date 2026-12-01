@@ -204,6 +204,34 @@ contract LibForgeFhevmEncryptTest is Test, ForgeFhevmDeploy {
         this.callEncrypt(new uint8[](255), new uint256[](255));
     }
 
+    /// A real client packs an input into at most 2048 encrypted bits: eight `euint256` fit.
+    function test_2048EncryptedBitsAreAccepted() public view {
+        (uint8[] memory typeIds, uint256[] memory values) = _many(uint8(FheType.Uint256), 8);
+        this.callEncrypt(typeIds, values);
+    }
+
+    /// One `ebool` more is 2050 bits: an `ebool` counts as 2, as the relayer SDK counts it.
+    function test_moreThan2048EncryptedBitsReverts() public {
+        uint8[] memory typeIds = new uint8[](9);
+        uint256[] memory values = new uint256[](9);
+        for (uint256 i = 0; i < 8; i++) {
+            typeIds[i] = uint8(FheType.Uint256);
+        }
+        typeIds[8] = uint8(FheType.Bool);
+        vm.expectRevert(abi.encodeWithSignature("TooManyBits(uint256)", 2050));
+        this.callEncrypt(typeIds, values);
+    }
+
+    /// The pair form has the same limit: nine `euint256` are 2304 bits.
+    function test_thePairFormHasTheSameBitLimit() public {
+        bytes memory pairs;
+        for (uint256 i = 0; i < 9; i++) {
+            pairs = abi.encodePacked(pairs, abi.encode(uint256(uint8(FheType.Uint256)), i));
+        }
+        vm.expectRevert(abi.encodeWithSignature("TooManyBits(uint256)", 2304));
+        this.callEncryptPairs(pairs);
+    }
+
     function test_aPairBufferThatIsNotAMultipleOf64Reverts() public {
         vm.expectRevert(abi.encodeWithSelector(LibForgeFhevmEncrypt.MalformedTypeValuePairs.selector, 32));
         this.callEncryptPairs(new bytes(32));
@@ -297,6 +325,15 @@ contract LibForgeFhevmEncryptTest is Test, ForgeFhevmDeploy {
 
     function callEncryptPairs(bytes calldata pairs) external view {
         LibForgeFhevmEncrypt.encrypt(pairs, address(this), alice);
+    }
+
+    function _many(uint8 typeId, uint256 count) private pure returns (uint8[] memory typeIds, uint256[] memory values) {
+        typeIds = new uint8[](count);
+        values = new uint256[](count);
+        for (uint256 i = 0; i < count; i++) {
+            typeIds[i] = typeId;
+            values[i] = i;
+        }
     }
 
     function _one(uint8 typeId, uint256 value) private pure returns (uint8[] memory typeIds, uint256[] memory values) {

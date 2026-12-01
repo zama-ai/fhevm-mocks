@@ -1,0 +1,305 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "encrypt.encryptValues",
+  "api": {
+    "contract": "StdFhevmEncrypt",
+    "source": "pkg/src/StdFhevmEncrypt.sol",
+    "name": "encryptValues",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "values",
+            "type": "TypedValue[] memory",
+            "description": "The values to encrypt, each built by a `tv*` function, in the order they are read back: at most 254 values, and 2048 encrypted bits in all."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract the input is for: the one that calls `FHE.fromExternal` with it."
+          },
+          {
+            "name": "userAddress",
+            "type": "address",
+            "description": "The account that sends the input to `contractAddress`: the proof is accepted only in its calls."
+          }
+        ],
+        "returns": [
+          {
+            "name": "e",
+            "type": "EncryptedInput memory",
+            "description": "The encrypted values and the one proof that covers them: read value `i` with `externalE<type>At(i)`, the proof with `inputProof()`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "abiTypeValuePairs",
+            "type": "bytes memory",
+            "description": "`abi.encode(type, value, ...)`: each type an FHE type id as a `uint8`, each value a `uint256`. At most 254 values, and 2048 encrypted bits in all."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract the input is for: the one that calls `FHE.fromExternal` with it."
+          },
+          {
+            "name": "userAddress",
+            "type": "address",
+            "description": "The account that sends the input to `contractAddress`: the proof is accepted only in its calls."
+          }
+        ],
+        "returns": [
+          {
+            "name": "e",
+            "type": "EncryptedInput memory",
+            "description": "The encrypted values and the one proof that covers them: read value `i` with `externalE<type>At(i)`, the proof with `inputProof()`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "TypedValue memory",
+            "description": "The first value to encrypt, built by a `tv*` function: read it back at index 0."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract the input is for: the one that calls `FHE.fromExternal` with it."
+          },
+          {
+            "name": "userAddress",
+            "type": "address",
+            "description": "The account that sends the input to `contractAddress`: the proof is accepted only in its calls."
+          }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "EncryptedInput memory",
+            "description": "The encrypted values and the one proof that covers them: read value `i` with `externalE<type>At(i)`, the proof with `inputProof()`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "TypedValue memory",
+            "description": "The first value to encrypt, built by a `tv*` function: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "TypedValue memory",
+            "description": "The second value to encrypt, built by a `tv*` function: read it back at index 1."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract the input is for: the one that calls `FHE.fromExternal` with it."
+          },
+          {
+            "name": "userAddress",
+            "type": "address",
+            "description": "The account that sends the input to `contractAddress`: the proof is accepted only in its calls."
+          }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "EncryptedInput memory",
+            "description": "The encrypted values and the one proof that covers them: read value `i` with `externalE<type>At(i)`, the proof with `inputProof()`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "TypedValue memory",
+            "description": "The first value to encrypt, built by a `tv*` function: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "TypedValue memory",
+            "description": "The second value to encrypt, built by a `tv*` function: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "TypedValue memory",
+            "description": "The third value to encrypt, built by a `tv*` function: read it back at index 2."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract the input is for: the one that calls `FHE.fromExternal` with it."
+          },
+          {
+            "name": "userAddress",
+            "type": "address",
+            "description": "The account that sends the input to `contractAddress`: the proof is accepted only in its calls."
+          }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "EncryptedInput memory",
+            "description": "The encrypted values and the one proof that covers them: read value `i` with `externalE<type>At(i)`, the proof with `inputProof()`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "TypedValue memory",
+            "description": "The first value to encrypt, built by a `tv*` function: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "TypedValue memory",
+            "description": "The second value to encrypt, built by a `tv*` function: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "TypedValue memory",
+            "description": "The third value to encrypt, built by a `tv*` function: read it back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "TypedValue memory",
+            "description": "The fourth value to encrypt, built by a `tv*` function: read it back at index 3."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract the input is for: the one that calls `FHE.fromExternal` with it."
+          },
+          {
+            "name": "userAddress",
+            "type": "address",
+            "description": "The account that sends the input to `contractAddress`: the proof is accepted only in its calls."
+          }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "EncryptedInput memory",
+            "description": "The encrypted values and the one proof that covers them: read value `i` with `externalE<type>At(i)`, the proof with `inputProof()`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "TypedValue memory",
+            "description": "The first value to encrypt, built by a `tv*` function: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "TypedValue memory",
+            "description": "The second value to encrypt, built by a `tv*` function: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "TypedValue memory",
+            "description": "The third value to encrypt, built by a `tv*` function: read it back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "TypedValue memory",
+            "description": "The fourth value to encrypt, built by a `tv*` function: read it back at index 3."
+          },
+          {
+            "name": "e",
+            "type": "TypedValue memory",
+            "description": "The fifth value to encrypt, built by a `tv*` function: read it back at index 4."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract the input is for: the one that calls `FHE.fromExternal` with it."
+          },
+          {
+            "name": "userAddress",
+            "type": "address",
+            "description": "The account that sends the input to `contractAddress`: the proof is accepted only in its calls."
+          }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "EncryptedInput memory",
+            "description": "The encrypted values and the one proof that covers them: read value `i` with `externalE<type>At(i)`, the proof with `inputProof()`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Encrypts several typed values as one external input, under one input proof.",
+    "description": "Encrypts the values, each tagged with its type by a `tv*` function, as `userAddress` would for `contractAddress`, and returns them as one `EncryptedInput`: one handle per value, in the order given, and one input proof that covers them all. Read handle `i` with `externalE<type>At(i)` and the proof with `inputProof()`.\n\nThree forms take the same values:\n\n- one to five `TypedValue` arguments, for a fixed number of values;\n- a `TypedValue[]` array, for more than five values, or a number known only at run time;\n- `bytes` built with `abi.encode(type, value, type, value, ...)`, where each type is the FHE type id as a `uint8` (`0` for `ebool`, `2` for `euint8`, `3` for `euint16`, `4` for `euint32`, `5` for `euint64`, `6` for `euint128`, `7` for `eaddress`, `8` for `euint256`) and each value a `uint256`.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "The proof is bound to `contractAddress` and `userAddress`: the contract's `FHE.fromExternal` accepts it only when `userAddress` makes the call. Send it with `vm.prank(userAddress)`, or the input verifier refuses it."
+      },
+      {
+        "kind": "note",
+        "markdown": "An input holds at most 2048 encrypted bits, as a real client builds it: `ebool` counts as 2 bits, and every other type as its width (`euint8` 8, `euint16` 16, `euint32` 32, `euint64` 64, `euint128` 128, `eaddress` 160, `euint256` 256). A larger input, such as nine `euint256` (2304 bits), reverts with `TooManyBits`. For more values, encrypt them in several inputs: a contract can combine values that came from different inputs. A type id outside these eight, which only the `bytes` form can pass, is not counted."
+      },
+      {
+        "kind": "note",
+        "markdown": "The typed-argument forms stop at five values because of a limit of the Solidity compiler (stack depth without `via_ir`). Use the array form beyond five."
+      },
+      {
+        "kind": "note",
+        "markdown": "An empty `TypedValue[]` array reverts with `StdFhevm: no value to encrypt`; empty `bytes` revert with `MalformedTypeValuePairs(0)`, and a type word above 255 with `InvalidFheTypeId`. More than 254 values revert with `TooManyInputs`: an input proof holds at most 254."
+      },
+      {
+        "kind": "note",
+        "markdown": "Read value `i` with the accessor of its type: another type reverts with `TypeMismatch`, and an index past the last value with `IndexOutOfBounds`."
+      },
+      {
+        "kind": "note",
+        "markdown": "The encryption is not metered: Foundry gas metering is paused during the call, so it adds nothing to the gas of the test."
+      }
+    ],
+    "examples": [
+      { "title": "Typed arguments", "path": "test/examples/encrypt/EncryptValues.t.sol", "region": "example" },
+      { "title": "An array", "path": "test/examples/encrypt/EncryptValues.t.sol", "region": "array" },
+      {
+        "title": "ABI-encoded type and value pairs",
+        "path": "test/examples/encrypt/EncryptValues.t.sol",
+        "region": "abiPairs"
+      }
+    ],
+    "related": [
+      "types.TypedValue",
+      "types.EncryptedInput",
+      "encrypt.encryptValue",
+      "encrypt.tvUint32",
+      "encrypt.encryptUint32"
+    ],
+    "seeAlso": [],
+    "reviewedApi": "sha256-V5fJyCX6dfPG640g9O2NDwi6Eo9dwrSgePveG48BdBI="
+  }
+}

@@ -52,6 +52,7 @@ export type CliOptions = {
     | 'generate-cleartext-config'
     | 'generate-exports'
     | 'install-forge-dependencies'
+    | 'list-forge-std-api'
     | 'list-packages'
     | 'scaffold'
     | 'version-apply'
@@ -65,6 +66,7 @@ export type CliOptions = {
     | 'sync-fhevm-chains'
     | 'sync-hh-v2-constants' // hh-v2-constants
     | 'sync-vendored'
+    | 'sync-forge-std-doc'
     | 'sync-pinned'
     | 'bump-vendored'
     | 'test-consumer'
@@ -88,6 +90,7 @@ export type CliOptions = {
       readonly dryRun: boolean;
       readonly force: boolean;
     }
+  | { readonly command: 'list-forge-std-api' }
   | { readonly command: 'list-packages' }
   | {
       readonly command: 'scaffold';
@@ -130,6 +133,7 @@ export type CliOptions = {
   | { readonly command: 'sync-fhevm-chains'; readonly commit?: string; readonly latest: boolean }
   | { readonly command: 'sync-hh-v2-constants'; readonly check: boolean } // hh-v2-constants
   | { readonly command: 'sync-vendored'; readonly check: boolean; readonly digest: boolean; readonly ci: boolean }
+  | { readonly command: 'sync-forge-std-doc'; readonly check: boolean; readonly accept: readonly string[] }
   | { readonly command: 'sync-pinned'; readonly check: boolean }
   | {
       readonly command: 'bump-vendored';
@@ -293,6 +297,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let installAllForgeDependencies = false;
   let cleanForgeDependencies:
     { readonly packageSelector?: string; readonly dryRun: boolean; readonly force: boolean } | undefined;
+  let listForgeStdApiSelected = false;
   let listPackagesSelected = false;
   let scaffoldOptions:
     | { readonly selector: string; readonly out: string; readonly registry?: string; readonly force: boolean }
@@ -317,6 +322,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
       }
     | undefined;
   let syncVendored: { readonly check: boolean; readonly digest: boolean; readonly ci: boolean } | undefined;
+  let syncForgeStdDoc: { readonly check: boolean; readonly accept: readonly string[] } | undefined;
   let syncPinned: { readonly check: boolean } | undefined;
   let bumpVendored:
     | {
@@ -649,6 +655,18 @@ Why:
       syncVendored = { check: options.check, digest: options.digest, ci: options.ci };
     });
   sync
+    .command('forge-std-doc')
+    .description(
+      'Check the forge-fhevm-std reference against the functions tagged @custom:api, both ways, and scaffold ' +
+        'the file of a new one. Fails on an untagged API function, an api that does not match the source, a ' +
+        'missing description or doc, or an api changed since its doc was reviewed.',
+    )
+    .option('--check', 'write nothing: a missing scaffold is a failure too', false)
+    .option('--accept <ids...>', 'record that the doc of these functions was reviewed against their current api', [])
+    .action((options: { readonly check: boolean; readonly accept: readonly string[] }) => {
+      syncForgeStdDoc = { check: options.check, accept: options.accept };
+    });
+  sync
     .command('pinned')
     .description(
       "Raise any pin a lockfile resolves newer than, then copy npm-manifest.json's pinned specs into every package.json that declares them.",
@@ -758,6 +776,15 @@ Why:
     .option('-f, --force', 'skip the confirmation prompt; required when stdin is not a terminal', false)
     .action((packageSelector: string | undefined, options: { readonly dryRun: boolean; readonly force: boolean }) => {
       cleanForgeDependencies = { packageSelector, dryRun: options.dryRun, force: options.force };
+    });
+  program
+    .command('list-forge-std-api')
+    .description(
+      'Print, as JSON, the functions of forge-fhevm-std that a test can call, grouped by contract. ' +
+        'Fails when one is named with the "_" prefix, which is for private functions only.',
+    )
+    .action(() => {
+      listForgeStdApiSelected = true;
     });
   program
     .command('list-packages')
@@ -971,6 +998,7 @@ Why:
     !installAllForgeDependencies &&
     forgeDependencyPackageSelector === undefined &&
     cleanForgeDependencies === undefined &&
+    !listForgeStdApiSelected &&
     !listPackagesSelected &&
     scaffoldOptions === undefined &&
     listVersions === undefined &&
@@ -984,6 +1012,7 @@ Why:
     !regenerateConsumerPackageLocks &&
     testConsumer === undefined &&
     syncVendored === undefined &&
+    syncForgeStdDoc === undefined &&
     syncPinned === undefined &&
     bumpVendored === undefined &&
     generateExports === undefined &&
@@ -1010,6 +1039,16 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       ...syncPinned,
+    };
+  }
+  if (syncForgeStdDoc !== undefined) {
+    return {
+      command: 'sync-forge-std-doc',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+      ...syncForgeStdDoc,
     };
   }
   if (syncVendored !== undefined) {
@@ -1191,6 +1230,15 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       ...testConsumer,
+    };
+  }
+  if (listForgeStdApiSelected) {
+    return {
+      command: 'list-forge-std-api',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
     };
   }
   if (listPackagesSelected) {

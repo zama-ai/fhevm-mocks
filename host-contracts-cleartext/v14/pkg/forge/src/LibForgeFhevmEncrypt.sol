@@ -84,11 +84,16 @@ library LibForgeFhevmEncrypt {
     ///      why it is reproduced rather than dropped.
     bytes1 private constant EXTRA_DATA_V0 = 0x00;
 
+    /// @dev The most encrypted bits one input holds: `TFHE_CRS_BITS_CAPACITY` of the relayer SDK, the
+    ///      `maxBitLength` of the CRS its proofs are built on.
+    uint256 private constant MAX_INPUT_BITS = 2048;
+
     /// @dev Trailing byte of every handle. `FHEVM_HANDLE_CURRENT_CIPHERTEXT_VERSION`.
     uint8 private constant HANDLE_VERSION = 0;
 
     error InputLengthMismatch(uint256 typeIds, uint256 values);
     error TooManyInputs(uint256 count);
+    error TooManyBits(uint256 bits);
     error MalformedTypeValuePairs(uint256 length);
     error InvalidFheTypeId(uint256 typeId);
 
@@ -130,6 +135,27 @@ library LibForgeFhevmEncrypt {
         return EncryptStack({inputVerifier: INPUT_VERIFIER_ADDRESS, acl: ACL_ADDRESS, cleartextVerifier: true});
     }
 
+    /**
+     * @dev The encrypted bits of an input, as the relayer SDK counts them: an `ebool` takes 2, every other
+     *      type its width. A type id this stack does not implement counts 0 here: this function measures
+     *      the input, it does not judge its types.
+     */
+    function _encryptedBits(uint8[] memory typeIds) private pure returns (uint256 bits) {
+        // The ids are the ordinals of `FheType`, as `uint8` like everywhere in this file: 0 ebool,
+        // 2 euint8, 3 euint16, 4 euint32, 5 euint64, 6 euint128, 7 eaddress, 8 euint256.
+        for (uint256 i = 0; i < typeIds.length; i++) {
+            uint8 id = typeIds[i];
+            if (id == 0) bits += 2;
+            else if (id == 2) bits += 8;
+            else if (id == 3) bits += 16;
+            else if (id == 4) bits += 32;
+            else if (id == 5) bits += 64;
+            else if (id == 6) bits += 128;
+            else if (id == 7) bits += 160;
+            else if (id == 8) bits += 256;
+        }
+    }
+
     /// @dev `encrypt`, metered. Split out so both entry points pause exactly once around it.
     function _encrypt(
         uint8[] memory typeIds,
@@ -143,6 +169,10 @@ library LibForgeFhevmEncrypt {
         }
         // The index occupies one byte of the handle and `InputVerifier` rejects anything above 254.
         if (values.length == 0 || values.length > 254) revert TooManyInputs(values.length);
+        // A real client packs an input into one ciphertext list of at most 2048 bits, and refuses more: an
+        // input larger than that passes here only to fail against the real stack.
+        uint256 bits = _encryptedBits(typeIds);
+        if (bits > MAX_INPUT_BITS) revert TooManyBits(bits);
 
         uint256 n = values.length;
 

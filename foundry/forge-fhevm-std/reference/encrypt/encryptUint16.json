@@ -1,0 +1,58 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "encrypt.encryptUint16",
+  "api": {
+    "contract": "StdFhevmEncrypt",
+    "source": "pkg/src/StdFhevmEncrypt.sol",
+    "name": "encryptUint16",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "uint16", "description": "The `uint16` to encrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract the input is for: the one that calls `FHE.fromExternal` with it."
+          },
+          {
+            "name": "userAddress",
+            "type": "address",
+            "description": "The account that sends the input to `contractAddress`: the proof is accepted only in its calls."
+          }
+        ],
+        "returns": [
+          {
+            "name": "externalEnc",
+            "type": "externalEuint16",
+            "description": "The encrypted `euint16`, to pass to `contractAddress` with `inputProof`."
+          },
+          {
+            "name": "inputProof",
+            "type": "bytes memory",
+            "description": "The proof that `FHE.fromExternal` checks with the encrypted value."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Encrypts a `uint16` as an external input for a contract and a user, with its input proof.",
+    "description": "Encrypts `value` on the current FHEVM stack, as `userAddress` would for `contractAddress`. It returns the `externalEuint16` handle and the input proof that a contract function taking an `externalEuint16` expects; the contract turns them into an `euint16` with `FHE.fromExternal`.\n\nThe stack is the one the test runs on: the local cleartext FHEVM by default, or the stack of the forked chain. To encrypt several values under one proof, use `encryptValues`.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "The proof is bound to `contractAddress` and `userAddress`: the contract's `FHE.fromExternal` accepts it only when `userAddress` makes the call. Send it with `vm.prank(userAddress)`, or the input verifier refuses it."
+      },
+      {
+        "kind": "note",
+        "markdown": "The encryption is not metered: Foundry gas metering is paused during the call, so it adds nothing to the gas of the test."
+      }
+    ],
+    "examples": [{ "path": "test/examples/encrypt/EncryptSingleValue.t.sol", "region": "encryptUint16" }],
+    "related": ["encrypt.encryptValues", "encrypt.tvUint16"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-+TqmpkpfTdTk259WO7ZQpDeupFOPB7NEKS6TiYpTsOU="
+  }
+}

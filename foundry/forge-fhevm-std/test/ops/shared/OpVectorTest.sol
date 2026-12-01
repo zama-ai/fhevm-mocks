@@ -233,23 +233,46 @@ abstract contract OpVectorTest is TestFhevm {
         proof = e.inputProof();
     }
 
-    /// A whole list of `t` values in ONE proof, as a dApp taking an array of inputs receives them. An empty
-    /// list encrypts nothing: the SDK rejects an empty input, and an empty collection needs no proof.
+    /// A list of `t` values, each with the proof of the input it came from. One input holds at most 2048
+    /// encrypted bits and 254 values, as a real client builds it, so a longer list, such as the executor's
+    /// maximum of 100 `euint32`, spans several inputs. The operator then runs on values that already
+    /// exist, whatever input each came from. An empty list encrypts nothing: the SDK rejects an empty
+    /// input, and an empty collection needs no proof.
     function encryptList(FheType t, uint256[] memory values)
         internal
-        returns (bytes32[] memory handles, bytes memory proof)
+        returns (bytes32[] memory handles, bytes[] memory proofs)
     {
         handles = new bytes32[](values.length);
-        if (values.length == 0) return (handles, proof);
-        bytes memory pairs;
-        for (uint256 i = 0; i < values.length; i++) {
-            pairs = bytes.concat(pairs, abi.encode(t, values[i]));
+        proofs = new bytes[](values.length);
+        uint256 perInput = 2048 / _encryptedBits(t);
+        if (perInput > 254) perInput = 254;
+        for (uint256 start = 0; start < values.length; start += perInput) {
+            uint256 end = start + perInput < values.length ? start + perInput : values.length;
+            bytes memory pairs;
+            for (uint256 i = start; i < end; i++) {
+                pairs = bytes.concat(pairs, abi.encode(t, values[i]));
+            }
+            EncryptedInput memory e = encryptValues(pairs, dappAddress(), alice);
+            bytes memory proof = e.inputProof();
+            for (uint256 i = start; i < end; i++) {
+                handles[i] = _handleAt(e, i - start, t);
+                proofs[i] = proof;
+            }
         }
-        EncryptedInput memory e = encryptValues(pairs, dappAddress(), alice);
-        for (uint256 i = 0; i < values.length; i++) {
-            handles[i] = _handleAt(e, i, t);
-        }
-        proof = e.inputProof();
+    }
+
+    /// The encrypted bits of one value of `t` in an input, as the relayer SDK counts them: 2 for an
+    /// `ebool`, the width for every other type.
+    function _encryptedBits(FheType t) private pure returns (uint256) {
+        if (t == FheType.Bool) return 2;
+        if (t == FheType.Uint8) return 8;
+        if (t == FheType.Uint16) return 16;
+        if (t == FheType.Uint32) return 32;
+        if (t == FheType.Uint64) return 64;
+        if (t == FheType.Uint128) return 128;
+        if (t == FheType.Uint160) return 160;
+        if (t == FheType.Uint256) return 256;
+        revert("no encrypted width for this FheType");
     }
 
     function fheType(uint256 bits) internal pure returns (FheType) {

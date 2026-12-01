@@ -15,16 +15,21 @@ import {
   type RuleId,
   checkWithoutRule,
   missingRuleFiles,
+  ruleFile,
 } from '../enforced-rules.ts';
 
 const CLI = fileURLToPath(new URL('../fhevm-npm.ts', import.meta.url));
 // The rule books whose IDs fhevm-npm checks report: the npm rules and the global rules.
-const RULE_BOOKS = ['../../rules/fhevm-npm/rules/entries/', '../../rules/global/rules/entries/'].map((path) =>
-  fileURLToPath(new URL(path, import.meta.url)),
-);
+const RULE_BOOKS = [
+  '../../rules/fhevm-npm/rules/entries/',
+  '../../rules/global/rules/entries/',
+  '../../rules/forge-fhevm-std/rules/entries/',
+].map((path) => fileURLToPath(new URL(path, import.meta.url)));
 // Well formed, and no rule will ever have it: rule numbers start at 01.
 const UNKNOWN_RULE = 'NR-00';
 const LAUNCHER = './fhevm-npm-cli ';
+/** A rule ID in quotes, of any book: NR-, FR- or R-, followed by any text, so that a malformed one is caught too. */
+const RULE_ID_IN_QUOTES = /['"`]((?:NR|FR|R)-[^'"`]*)['"`]/g;
 
 /** Runs the CLI from an empty folder with an empty workspace root, so nothing it answers can come from files. */
 function runCli(args: readonly string[]): { readonly status: number | null; readonly output: string } {
@@ -248,7 +253,7 @@ test('every rule ID a violation reports is a live rule', () => {
   let found = 0;
   for (const [source, text] of readSources()) {
     // Any quote, and any text after NR-, so that a malformed ID such as NR-4 or NR-42A is caught too.
-    for (const match of text.matchAll(/['"`]((?:NR|R)-[^'"`]*)['"`]/g)) {
+    for (const match of text.matchAll(RULE_ID_IN_QUOTES)) {
       found += 1;
       assert.ok(live.has(match[1] ?? ''), `${source} reports ${match[1]}, which is not a live rule`);
     }
@@ -317,7 +322,7 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
 test('every rule ID a command prints is listed under that command', () => {
   const missing: string[] = [];
   for (const [source, text] of readSources()) {
-    const ids = [...text.matchAll(/['"`]((?:NR|R)-[^'"`]*)['"`]/g)].map((match) => match[1] ?? '');
+    const ids = [...text.matchAll(RULE_ID_IN_QUOTES)].map((match) => match[1] ?? '');
     if (ids.length === 0) continue;
     const commands = PRINTED_BY[source];
     assert.ok(commands, `${source} reports ${[...new Set(ids)].join(', ')}; add it to PRINTED_BY`);
@@ -329,7 +334,7 @@ test('every rule ID a command prints is listed under that command', () => {
   }
   assert.deepEqual(missing, []);
   const reporting = new Set(
-    [...readSources()].filter(([, text]) => /['"`](?:NR|R)-[^'"`]*['"`]/.test(text)).map(([source]) => source),
+    [...readSources()].filter(([, text]) => text.match(RULE_ID_IN_QUOTES) !== null).map(([source]) => source),
   );
   const stale = Object.keys(PRINTED_BY).filter((source) => !reporting.has(source));
   assert.deepEqual(stale, [], 'PRINTED_BY lists files that report no rule ID; remove them');
@@ -381,4 +386,10 @@ test('a check fails loudly when a rule it lists has no entry file, or a retired 
 
 test('every rule the table lists has a live entry file in this repository', () => {
   for (const command of Object.keys(ENFORCED_RULES)) assert.equal(missingRuleFiles(command), undefined, command);
+});
+
+test('a rule id names its book: NR- the npm rules, FR- the forge-fhevm-std rules, R- the global rules', () => {
+  assert.equal(ruleFile('NR-94'), 'rules/fhevm-npm/rules/entries/NR-94.md');
+  assert.equal(ruleFile('FR-44' as RuleId), 'rules/forge-fhevm-std/rules/entries/FR-44.md');
+  assert.equal(ruleFile('R-01'), 'rules/global/rules/entries/R-01.md');
 });
