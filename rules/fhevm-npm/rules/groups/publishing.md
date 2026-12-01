@@ -464,7 +464,6 @@ Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
 
 Evidence:
 
-- `foundry/forge-fhevm-std/reference/encrypt/encryptBool.json:1` shows no `doc.reviewedApi`, as do the 33 other files of the reference. Fix: review each doc, then run `./fhevm-npm-cli sync forge-std-doc --accept <id>`.
 - `hardhat/v3/plugin/pkg/package.json:2` shows `@fhevm/hardhat-plugin-v3`, a published API with no reference. Fix: give it a reference and a check that holds it equal to its source, under a rule of its own.
 
 A package that publishes an API keeps a reference of that API in its own folder: the source of truth of what the
