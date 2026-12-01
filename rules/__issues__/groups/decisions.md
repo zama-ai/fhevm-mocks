@@ -532,3 +532,97 @@ Is `setProtocol` a user path, or internal?
 - **Internal:** FR-33 changes. Both stay `CONFLICT` until then.
 
 Affects [FR-16](../../forge-fhevm-std/rules/entries/FR-16.md), [FR-33](../../forge-fhevm-std/rules/entries/FR-33.md).
+
+<a id="i-126"></a>
+
+## I-126: How a reference treats a type from another package `[QUESTION]`
+
+> The signatures of the API use types that another package declares, as `externalEbool`, and no rule says whether the reference declares them, links to them, or leaves them out.
+
+`foundry/forge-fhevm-std/pkg/src/StdFhevmEncrypt.sol:27` shows `encryptBool` returning `externalEbool`, which
+`encrypted-types/EncryptedTypes.sol` declares. Every encrypt function returns such a type, and a decrypt function
+takes one. `fhevm-npm/base/forge-std-api.ts:190` reads only `struct` and `enum` names from a signature, so the check
+never sees these types: no rule asks for them, and nothing fails without them.
+
+How does a reference treat a type that another package declares?
+
+- **A page of its own:** the reference declares the type, as `reference/types/externalEbool.json`, with what it holds
+  and which functions build and take it. FR-44 and the check change to read user-defined value types from a source
+  outside the package; that also needs the marker of I-127.
+- **A link out:** the type has no page. The page of each function that uses it names where the type is declared, and
+  `doc.seeAlso` links to its documentation. NR-96 says how; the check stays as it is.
+- **Nothing:** the type name in the signature is enough. NR-96 says so, so a reviewer does not ask.
+
+Affects [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md), [NR-96](../../fhevm-npm/rules/entries/NR-96.md).
+
+<a id="i-127"></a>
+
+## I-127: The marker of a user-defined value type `[QUESTION]`
+
+> FR-44 says that a user-defined value type of the API needs another marker than `@custom:api`, because solc keeps no NatSpec for one, and no marker is chosen.
+
+FR-44 marks a struct or an enum with `/// @custom:api types.<Name>`. A user-defined value type, as
+`type Price is uint256`, cannot carry it: solc keeps no NatSpec for one. forge-fhevm-std declares none today, so
+nothing fails, but the first one added to the API has no way to be marked or checked.
+
+Which marker does a user-defined value type of the API use?
+
+- **A list in the tooling:** `fhevm-npm/base/forge-std-api.ts` names each such type of the API, next to
+  `FORGE_STD_API_SOURCES`. The check reads its declaration from the AST. A change to the API is then a change to the
+  tooling too.
+- **A comment the check reads from the source text:** the same `/// @custom:api types.<Name>` line above the
+  declaration, found by the byte offsets of the AST, since solc drops it. The marker looks the same for every kind.
+- **None allowed:** the API uses no user-defined value type of its own; a struct with one field replaces it. FR-44
+  says so, and the check fails on one in a signature.
+
+The answer also decides whether I-126 can choose "a page of its own".
+
+Affects [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md).
+
+<a id="i-128"></a>
+
+## I-128: Whether a custom error or an event is an item of a reference `[QUESTION]`
+
+> A test catches the custom errors of the API with `vm.expectRevert`, and no rule says whether an error or an event is an item of the reference, with its own file and check.
+
+forge-fhevm-std declares twelve custom errors, as `TypeMismatch` and `IndexOutOfBounds` in
+`foundry/forge-fhevm-std/pkg/src/LibEncryptedInput.sol:34-38` and `LibPlaintexts.sol:29-32`. A test that expects a
+revert names one with `vm.expectRevert(LibPlaintexts.TypeMismatch.selector)`, so its name and its parameters are part
+of what the package promises. Today the pages name them only in prose, and the check reads neither errors nor events.
+Two libraries declare an error with the same name, so an id of the form `types.<Name>` would collide.
+
+Is a custom error, or an event, an item of a reference?
+
+- **Yes, both:** NR-94 counts them as items. Each gets a file with its declaration and a description of each
+  parameter, under an id that names its contract or library, as `errors.plaintexts.TypeMismatch`. FR-44 marks them,
+  and the check holds them equal to the source. The page of a function lists the errors it reverts with.
+- **Errors only:** as above, for errors; the package emits no event that a test reads.
+- **No:** NR-96 asks the description and the callouts of a function to name each error it reverts with, and its
+  library. Nothing checks the names.
+
+The answer also holds for the Hardhat v3 plugin, whose errors a test catches too.
+
+Affects [NR-94](../../fhevm-npm/rules/entries/NR-94.md), [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md).
+
+<a id="i-129"></a>
+
+## I-129: The id of a type declared inside a contract `[QUESTION]`
+
+> The id `types.<Name>` drops the contract of a struct or an enum declared inside one, as `StdFhevmChains.FhevmChain`, so two such types with one name would share an id.
+
+`foundry/forge-fhevm-std/pkg/src/StdFhevmChains.sol:84`, `:99` and `:129` declare `FhevmChainData`, `FhevmChain` and
+`FhevmChainKey` inside the contract, and `getFhevmChain` at `:180` returns one. `fhevm-npm/base/forge-std-api.ts:121`
+reads such types, and `:190` keeps only the last part of the name, so the id is `types.FhevmChain`. FR-44 says
+nothing about them: no collision happens today, but none is prevented, and a reader of `types.FhevmChain` does not
+learn that the code names it `StdFhevmChains.FhevmChain`.
+
+How is a type declared inside a contract named in a reference?
+
+- **Qualified id:** `types.StdFhevmChains.FhevmChain`, and the page shows the name the code uses. FR-44, the schema
+  and the check change; file-level types keep `types.<Name>`.
+- **Short id, unique names:** the id stays `types.<Name>`. FR-44 asks every type of the API to have a name no other
+  type of it uses, and the check fails on a collision. The page still shows the qualified name.
+- **Not allowed:** a type of the API is declared at file level. Moving the three structs is a breaking change for a
+  test that names them `StdFhevmChains.FhevmChain`, so it goes in commits of its own.
+
+Affects [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md).

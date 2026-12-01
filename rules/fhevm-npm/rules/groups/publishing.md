@@ -465,6 +465,10 @@ Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
 Evidence:
 
 - `hardhat/v3/plugin/pkg/package.json:2` shows `@fhevm/hardhat-plugin-v3`, a published API with no reference. Fix: give it a reference and a check that holds it equal to its source, under a rule of its own.
+- `fhevm-npm/base/forge-std-doc.ts:699` shows that the check reads the text of `doc` and of the value descriptions only to see that it is not empty: a text with MDX, JSX, or a URL to another item of the reference passes. Fix: check those strings.
+- Pending owner decision, issue I-128: Is a custom error, or an event, an item of a reference?
+
+Issues: I-128.
 
 A package that publishes an API keeps a reference of that API in its own folder: the source of truth of what the
 package promises. A reader of the source cannot tell a promised entry point from one that only happens to be
@@ -481,8 +485,8 @@ reachable, and a change to the reference is a change to the API that a reviewer 
   is its id.
 - `api` declares the item: its signature, and a one-line description of each parameter, return value, and field. It
   is written by hand. A tool may write it once, as the scaffold of a new item, and never rewrites it.
-- `doc` documents the item: a summary, a description, and at least one example quoted from a test that the
-  package's suite runs, so that no example on a page can be wrong.
+- `doc` documents the item: a summary, a description, and at least one example, which
+  [NR-95](../entries/NR-95.md) governs. [NR-96](../entries/NR-96.md) gives the conventions of the text.
 - `doc.reviewedApi` is the digest of the signature in `api` that a person reviewed the doc against. A change of a
   name or a type needs a new review.
 
@@ -503,3 +507,135 @@ signature and record the review.
 Never change `api` only to make the check pass, and never record the review of a doc you did not read. Either one
 records a review that did not happen, and the published reference then describes an API that the package does not
 have.
+
+<a id="nr-95"></a>
+
+## NR-95: Every example of a reference is a test that runs `[GAP]`
+
+> An example on a reference page is a region of a test that the package's suite runs, and it uses the item it documents.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
+
+Evidence:
+
+- Gap, loose check: `sync forge-std-doc --check` accepts a region that holds no test function, such as a helper or an abstract contract, and a region that names the item only in a string literal. Fix: require one `function test…(` in each region, and leave string literals out of the match.
+
+An example that no test runs drifts from the code without a sign, and a reader copies code that no longer compiles.
+So a page of a reference ([NR-94](../entries/NR-94.md)) never holds its example as text: `doc.examples` names a test file and a
+region of it, and the site quotes that region.
+
+- The test file lives in the package's examples folder, one folder deep: `test/examples/<group>/<File>.t.sol` in
+  forge-fhevm-std. The package's test suite runs it.
+- A region is the lines between `// [!region <name>]` and `// [!endregion <name>]`. It holds one test function,
+  written to be read: it shows the item in a realistic call, and asserts the values that the doc promises.
+- A function's region calls the function; a type's region names the type. A comment does not count.
+- Setup that a reader does not need stays outside the region, in `setUp` or a helper.
+
+`./fhevm-npm-cli sync forge-std-doc --check` fails on an example whose file or region is missing, or whose region,
+outside its comments, does not call the function or name the type. The package's suite fails on an example that does
+not compile or pass.
+
+<a id="nr-96"></a>
+
+## NR-96: A reference is written for its reader `[GAP]`
+
+> The text of a reference follows one set of conventions, so that every page of every product reads the same way.
+
+Check: missing.
+
+Evidence:
+
+- Gap, no check: nothing reads the text of a reference for callout syntax such as `:::note`, or for a link out of the reference that is not in `doc.seeAlso`, although a script could. The content and the words can only be reviewed. Fix: a check over the strings of `doc` and of the value descriptions.
+- Pending owner decision, issue I-126: How does a reference treat a type from another package, as `externalEbool`?
+
+Issues: I-126.
+
+The text of a reference ([NR-94](../entries/NR-94.md)) is read by a test author, often a beginner, on whatever site renders it.
+NR-94 says that the text is plain Markdown and that a link to another item is its id; it is public text, so
+[R-01](../../../global/rules/entries/R-01.md) applies. These conventions apply to the `description` of each value of
+`api`, and to every text of `doc`.
+
+#### Form
+
+- A callout is an entry of `doc.callouts`, never syntax in the text. Its kind is `warning` for a mistake that fails,
+  `note` for a limit, `tip` for a better way, and `danger` only for a loss of funds or secrets.
+- A link out of the reference is an entry of `doc.seeAlso`.
+
+#### Content
+
+- `summary` is one sentence that says what the item does. It is shown next to every link to the page, so it stands
+  alone.
+- `description` is true against the source, not only the signature: what is computed, on which stack, and what the
+  caller does with the result. When the overloads differ, it says how.
+- The `description` of a parameter, a return value, a field, or an enum value is one line: what the caller passes or
+  gets, not only its type. The same name means the same thing in every overload of an item.
+- `related` names the items that a reader of the page reaches for next, not every sibling.
+- The page of a struct or an enum says what it holds, which functions build it, and which take it.
+
+#### Words
+
+- Real names, not descriptions of them: `encryptValues`, `FHE.fromExternal`.
+- "Cleartext" names a value only when it is the result of a decryption. A value given to encrypt is named by its
+  type: "the `address` to encrypt". The cleartext FHEVM, a stack, keeps its name.
+- A struct whose fields a test never reads is opaque. Its page says how to create it, how to use it, and that its
+  fields are internal, can change in any version, and are not supported.
+
+The `doc-review` skill applies these conventions before a doc is accepted.
+
+<a id="nr-97"></a>
+
+## NR-97: A doc site renders a reference, and nothing depends on it `[GAP]`
+
+> A doc site only reads its product's reference and examples, and the workspace builds, tests and publishes without it.
+
+Check: missing.
+
+Evidence:
+
+- Gap, no check: nothing proves that the workspace passes its checks with a doc site deleted, nor that a site reads only its reference and examples. The safeguards are `inventory.exclude` of `npm-manifest.json`, the `.prettierignore` of the product, and a test vector of the review digest. Fix: a check that runs the pre-build checks with the site folder moved away.
+
+A doc site turns the reference of a product ([NR-94](../entries/NR-94.md)) into pages. The reference is the source; the site is
+one way to show it, which can be replaced or deleted without a loss.
+
+- Today each product has its own site, in its folder next to `pkg/` and `reference/`, as
+  `foundry/forge-fhevm-std/docs-site/`.
+- The pages of the reference come from the reference only: the site reads the product's `reference/` and the examples
+  that it names. The landing page and the framing of the overview belong to the site.
+- Its generator is the only place that knows the site generator: its syntax, its URLs, its sidebar. A page that
+  renders wrongly is fixed there, never with site syntax in the reference. Everything it generates is build output,
+  ignored by git.
+- Nothing depends on it. `npm-manifest.json` lists its folder in `inventory.exclude`, the product's `.prettierignore`
+  leaves it out, and no build, test or publish reads it. Its Markdown files are checked as any other
+  ([R-07](../../../global/rules/entries/R-07.md)). With the folder deleted, every check still passes.
+- When the site recomputes what fhevm-npm computes, such as the digest that marks a page as reviewed, both sides
+  check the same test vector, so that one cannot change alone.
+- Its dependencies are pinned and installed in its own folder, apart from the workspace.
+
+<a id="nr-98"></a>
+
+## NR-98: Validate the doc before a publication `[GAP]`
+
+> Before a package with a reference is published on npm, its doc passes the doc checks, every link of it resolves, and the doc-review skill finds nothing open.
+
+Check: missing.
+
+Evidence:
+
+- Gap, no check: `publish check` reads neither the reference nor its links, and `Makefile:815` keeps `check-forge-std-doc` off the publish path. `check md-links` exits 0 when `mlc` is not installed, reads no JSON, and checks no `doc.seeAlso` URL. Fix: make `publish check` run the reference check of each package it publishes, and a link check of the reference. Step 3 stays a person's review.
+
+A published package carries the promise that its reference describes ([NR-94](../entries/NR-94.md)). A publication with a stale
+or broken doc gives users a reference that does not match the code they install. Before a package that has a
+reference is published on npmjs, in this order:
+
+1. **The doc checks pass:** every fhevm-npm check of the package's reference, as
+   `./fhevm-npm-cli sync forge-std-doc --check` for `@fhevm/forge`, and the package's examples
+   ([NR-95](../entries/NR-95.md)).
+2. **Every link resolves:** `./fhevm-npm-cli check md-links`, online. The run counts only when it reports the files it
+   checked: without `mlc` installed, it checks nothing. Each `doc.seeAlso` URL of the reference is opened by hand.
+3. **The review finds nothing open:** the `doc-review` skill runs on every item of the package's reference, and each
+   of its findings is fixed, or accepted by the owner of the package.
+
+The pull request that sets the version to publish (`version apply`) says that the three steps ran, with their
+result. A failure stops the publication until it is fixed.

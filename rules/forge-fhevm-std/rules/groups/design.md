@@ -312,6 +312,13 @@ Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
 Evidence:
 
 - `fhevm-npm/base/forge-std-api.ts:19` shows that `FORGE_STD_API_SOURCES` lists only `StdFhevmEncrypt.sol`, `StdFhevmDecrypt.sol` and the sources of the types they use, so the functions of the other `StdFhevm*.sol` contracts, and the types they use, have no tag and no reference file. Fix: tag and document them, then add their sources to the list.
+- `foundry/forge-fhevm-std/pkg/src/StdFhevmBase.sol:30` and `:37` show `_enterUnmetered` and `_exitUnmetered`, `internal virtual override` hooks that are not API and that Solidity cannot make `private`, so this rule cannot hold once `StdFhevmBase.sol` joins the list. Fix: say how the rule treats such a function before adding that source.
+- Pending owner decision, issue I-126: How does the reference treat a type from another package, as `externalEbool`?
+- Pending owner decision, issue I-127: Which marker does a user-defined value type of the API use?
+- Pending owner decision, issue I-128: Is a custom error, or an event, an item of the reference?
+- Pending owner decision, issue I-129: How is a type declared inside a contract named, as `StdFhevmChains.FhevmChain`?
+
+Issues: I-126, I-127, I-128, I-129.
 
 The reference of forge-fhevm-std is `foundry/forge-fhevm-std/reference/`, and [NR-94](../../../fhevm-npm/rules/entries/NR-94.md)
 says what it holds and how it is reviewed. This rule says how the Solidity sources mark the API it declares. A test
@@ -329,7 +336,7 @@ of them: Solidity visibility does not say what the package promises. The tag doe
 - A function's file is `reference/<group>/<function>.json`, with all its overloads; a type's file is
   `reference/types/<Name>.json`, with its kind, its source, its fields that do not start with `_`, and an enum's
   values. A field that starts with `_` is opaque: a test never reads it, and the reference leaves it out.
-- An example of a function calls it; an example of a type names it. Examples live under `test/examples/`, one folder deep.
+- The examples of the reference, as [NR-95](../../../fhevm-npm/rules/entries/NR-95.md) asks, live in `test/examples/<group>/<File>.t.sol`.
 
 A user-defined value type, as `type Price is uint256`, cannot carry the tag: solc keeps no NatSpec for one. The
 package declares none today; one added to the API needs another marker first.
@@ -337,7 +344,7 @@ package declares none today; one added to the API needs another marker first.
 #### How it is checked
 
 `./fhevm-npm-cli sync forge-std-doc --check` reads the sources listed in `FORGE_STD_API_SOURCES`, in
-`fhevm-npm/base/forge-std-api.ts`, through the compiler's AST. Besides what NR-94 asks, it fails on a function that
+`fhevm-npm/base/forge-std-api.ts`, through the compiler's AST. Besides what NR-94 and NR-95 ask, it fails on a function that
 is not `private` and has no tag, a tag that names another id, a type that a tagged function uses with no tag or
 from no source of the list, and a file that does not match `reference/function.schema.json`, or
 `reference/type.schema.json` for a type. A function of a source that the list does not name is not checked.
