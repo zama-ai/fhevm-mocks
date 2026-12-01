@@ -28,6 +28,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/encrypt/EncryptValues.t.sol", "region": "example" }],
     "related": ["encryptedInput.externalEuint64At", "types.EncryptedInput", "encrypt.encryptValues"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-5rVZ8Ay2hgvQpOp5Zx5UQRaR/Yfgc8iqzHVz2/BKAfg="
   }
 }

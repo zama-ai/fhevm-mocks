@@ -26,6 +26,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "inspect" }],
     "related": ["encryptedInput.typeNameAt", "types.EncryptedInput"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-RJfv25Lsk3d+3Gk9ZDllhvn6XhCtjIA1UlkVgMqMtHE="
   }
 }

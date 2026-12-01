@@ -26,6 +26,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/encrypt/TypedValues.t.sol", "region": "tvAddress" }],
     "related": ["encrypt.encryptValues", "encrypt.encryptValue", "encrypt.encryptAddress"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-x32Dbt7IOpPUJWf1ssi7nSdSSdpocEGjXhUf7+Mhy2w="
   }
 }

@@ -26,6 +26,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/encrypt/TypedValues.t.sol", "region": "tvUint8" }],
     "related": ["encrypt.encryptValues", "encrypt.encryptValue", "encrypt.encryptUint8"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-Vmx3oVpK2gsmX37/y0L1ycmaJi8OeK10AERRSQrHqhI="
   }
 }

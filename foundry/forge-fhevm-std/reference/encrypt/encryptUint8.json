@@ -52,6 +52,7 @@
     ],
     "examples": [{ "path": "test/examples/encrypt/EncryptSingleValue.t.sol", "region": "encryptUint8" }],
     "related": ["encrypt.encryptValues", "encrypt.tvUint8"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-1Yde5s3ggzwsdyx9iNuPENzPPTxVVt9oX1VDUAJ+Pcg="
   }
 }

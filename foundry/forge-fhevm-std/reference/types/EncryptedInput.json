@@ -25,6 +25,7 @@
       }
     ],
     "related": ["encrypt.encryptValues", "encryptedInput.inputProof", "encryptedInput.externalEuint64At"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-qHoSqH+prB5dmpI7NI9xJU7DGAPPsyXfG7cQZXEluYY="
   }
 }

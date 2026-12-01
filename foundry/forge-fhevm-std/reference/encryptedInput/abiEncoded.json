@@ -28,6 +28,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "abiEncoded" }],
     "related": ["encryptedInput.length", "types.EncryptedInput"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-mS6Fw3LuUCalwZz0IfqfCTQArVe6Wp+yIobeeEwpNRY="
   }
 }

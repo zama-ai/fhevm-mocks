@@ -42,6 +42,7 @@
     ],
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "uintAccessors" }],
     "related": ["encryptedInput.inputProof", "encryptedInput.typeNameAt", "types.EncryptedInput"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-rqg9T3XhFjAK4PRXF/99EBFu7+/8NgeNMgBm+NlwQxA="
   }
 }

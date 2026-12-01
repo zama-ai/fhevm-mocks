@@ -8,6 +8,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/encrypt/EncryptValues.t.sol", "region": "array" }],
     "related": ["encrypt.encryptValues", "encrypt.encryptValue"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-M8//7uwMRxpDJjc0E844Joa63+Q/JGheDmJ/miCXAE0="
   }
 }

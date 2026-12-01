@@ -26,6 +26,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/encrypt/TypedValues.t.sol", "region": "tvBool" }],
     "related": ["encrypt.encryptValues", "encrypt.encryptValue", "encrypt.encryptBool"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-6iIpTjop2lcmNuWEEMDG45Tc7lpMhMN5RA3K6LNSdos="
   }
 }

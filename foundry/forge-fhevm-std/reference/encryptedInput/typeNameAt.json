@@ -37,6 +37,7 @@
     "callouts": [{ "kind": "note", "markdown": "An index past the last value reverts with `IndexOutOfBounds`." }],
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "inspect" }],
     "related": ["encryptedInput.length", "types.EncryptedInput"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-a5P/B4pb6n1Ot9rkZPrff44sSYxU7M16s2hgBhenM30="
   }
 }

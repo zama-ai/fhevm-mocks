@@ -28,6 +28,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "origin" }],
     "related": ["encryptedInput.version", "types.EncryptedInput"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-DJTVWCHDPq/ILxUwhnBEFETfkNLxgY/zwJsAO9cJXvc="
   }
 }
