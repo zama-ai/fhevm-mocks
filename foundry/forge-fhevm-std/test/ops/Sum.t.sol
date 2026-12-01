@@ -6,8 +6,9 @@ import {SumDapp} from "./fixtures/SumDapp.sol";
 
 // FHE.sum against operators-data/data/sum. See OpVectorTest for what is asserted.
 //
-// A case's only operand is `values`, a list of one width that may be empty. Every element is encrypted
-// in ONE proof and passed to `sum_e<N>(bytes32[],bytes)`. The width comes from the result, since an
+// A case's only operand is `values`, a list of one width that may be empty. The elements are encrypted
+// in as few inputs as the limits of one input allow, and passed to `sum_e<N>(bytes32[],bytes[])`, each
+// with the proof of its input. The width comes from the result, since an
 // empty list carries none. The cases include the upstream fhevm e2e ones (ids with `e2e_`) and every
 // collection edge: empty, single, duplicates, wrap-around, and 100 (8..32 bits) or 60 (64, 128 bits)
 // elements, the executor's maximum.
@@ -31,9 +32,9 @@ contract FHETestSum is OpVectorTest {
     function runCase(Case memory c) internal override {
         uint256 w = c.resultBits;
         require(c.values.length == 0 || c.valuesBits == w, string.concat(c.id, ": values are not result-wide"));
-        (bytes32[] memory h, bytes memory proof) = encryptList(fheType(w), c.values);
-        string memory sig = string.concat("sum_e", vm.toString(w), "(bytes32[],bytes)");
-        check(c, "enc[]", callDapp(c, sig, abi.encode(h, proof)));
+        (bytes32[] memory h, bytes[] memory proofs) = encryptList(fheType(w), c.values);
+        string memory sig = string.concat("sum_e", vm.toString(w), "(bytes32[],bytes[])");
+        check(c, "enc[]", callDapp(c, sig, abi.encode(h, proofs)));
     }
 
     function test_sum_8_normal() public {

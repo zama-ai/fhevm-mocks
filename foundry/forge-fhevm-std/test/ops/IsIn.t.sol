@@ -7,7 +7,8 @@ import {IsInDapp} from "./fixtures/IsInDapp.sol";
 // FHE.isIn against operators-data/data/isin. See OpVectorTest for what is asserted.
 //
 // A case is `lhs`, the value, and `values`, the set, all of one width; the set may be empty. The value
-// and the set are encrypted in ONE proof, value first, and passed to `isIn_e<N>(bytes32,bytes32[],bytes)`.
+// and the set are encrypted value first, in as few inputs as the limits of one input allow, and passed to
+// `isIn_e<N>(bytes32,bytes32[],bytes[])` with one proof per value: the value's first, then the set's.
 // 160 bits is eaddress. The cases include the upstream fhevm e2e ones (ids with `e2e_`), matches at
 // every position, near-misses one bit away across the whole width, and sets of the executor's maximum
 // size: 100 elements up to 32 bits, 60 above.
@@ -36,13 +37,13 @@ contract FHETestIsIn is OpVectorTest {
         for (uint256 i = 0; i < c.values.length; i++) {
             all[i + 1] = c.values[i];
         }
-        (bytes32[] memory h, bytes memory proof) = encryptList(fheType(w), all);
+        (bytes32[] memory h, bytes[] memory proofs) = encryptList(fheType(w), all);
         bytes32[] memory set = new bytes32[](c.values.length);
         for (uint256 i = 0; i < set.length; i++) {
             set[i] = h[i + 1];
         }
-        string memory sig = string.concat("isIn_e", vm.toString(w), "(bytes32,bytes32[],bytes)");
-        check(c, "enc,enc[]", callDapp(c, sig, abi.encode(h[0], set, proof)));
+        string memory sig = string.concat("isIn_e", vm.toString(w), "(bytes32,bytes32[],bytes[])");
+        check(c, "enc,enc[]", callDapp(c, sig, abi.encode(h[0], set, proofs)));
     }
 
     function test_isin_8_normal() public {
