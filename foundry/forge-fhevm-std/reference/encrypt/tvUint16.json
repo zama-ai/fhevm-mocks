@@ -1,0 +1,31 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "encrypt.tvUint16",
+  "api": {
+    "contract": "StdFhevmEncrypt",
+    "source": "pkg/src/StdFhevmEncrypt.sol",
+    "name": "tvUint16",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [{ "name": "x", "type": "uint16", "description": "The `uint16` to encrypt." }],
+        "returns": [
+          {
+            "name": "",
+            "type": "TypedValue memory",
+            "description": "The value tagged to be encrypted as an `euint16`, ready for `encryptValue` or `encryptValues`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Tags a `uint16` with its encrypted type, as a `TypedValue` for `encryptValue` and `encryptValues`.",
+    "description": "Builds the `TypedValue` of a `uint16`: the value and the FHE type it is encrypted as. It encrypts nothing: pass it to `encryptValue`, or to `encryptValues` with other typed values, to encrypt them under one input proof.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encrypt/TypedValues.t.sol", "region": "tvUint16" }],
+    "related": ["encrypt.encryptValues", "encrypt.encryptValue", "encrypt.encryptUint16"],
+    "seeAlso": []
+  }
+}

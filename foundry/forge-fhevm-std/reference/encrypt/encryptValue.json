@@ -1,0 +1,66 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "encrypt.encryptValue",
+  "api": {
+    "contract": "StdFhevmEncrypt",
+    "source": "pkg/src/StdFhevmEncrypt.sol",
+    "name": "encryptValue",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "TypedValue memory",
+            "description": "The value to encrypt, built by a `tv*` function."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract the input is for: the one that calls `FHE.fromExternal` with it."
+          },
+          {
+            "name": "userAddress",
+            "type": "address",
+            "description": "The account that sends the input to `contractAddress`: the proof is accepted only in its calls."
+          }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "EncryptedInput memory",
+            "description": "The encrypted values and the one proof that covers them: read value `i` with `externalE<type>At(i)`, the proof with `inputProof()`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Encrypts one typed value as an external input, and returns it as an `EncryptedInput`.",
+    "description": "Encrypts `a`, a value tagged with its type by a `tv*` function, as `userAddress` would for `contractAddress`. It is `encryptValues` with one value: the result is an `EncryptedInput`, read with `externalE<type>At(0)` and `inputProof()`.\n\nUse it when the code already holds a `TypedValue`, as a helper that encrypts a value of any type does; otherwise the typed function, such as `encryptUint64`, returns the handle directly.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "The proof is bound to `contractAddress` and `userAddress`: the contract's `FHE.fromExternal` accepts it only when `userAddress` makes the call. Send it with `vm.prank(userAddress)`, or the input verifier refuses it."
+      },
+      {
+        "kind": "note",
+        "markdown": "Read value `i` with the accessor of its type: another type reverts with `TypeMismatch`, and an index past the last value with `IndexOutOfBounds`."
+      },
+      {
+        "kind": "note",
+        "markdown": "The encryption is not metered: Foundry gas metering is paused during the call, so it adds nothing to the gas of the test."
+      }
+    ],
+    "examples": [{ "path": "test/examples/encrypt/EncryptValue.t.sol", "region": "example" }],
+    "related": [
+      "types.TypedValue",
+      "types.EncryptedInput",
+      "encrypt.encryptValues",
+      "encrypt.tvUint64",
+      "encrypt.encryptUint64"
+    ],
+    "seeAlso": []
+  }
+}

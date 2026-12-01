@@ -1,0 +1,31 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "encryptedInput.version",
+  "api": {
+    "contract": "LibEncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "name": "version",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "EncryptedInput memory",
+            "description": "The `EncryptedInput` it is called on, as `encryptValue` or `encryptValues` returned it."
+          }
+        ],
+        "returns": [{ "name": "", "type": "uint8", "description": "The format version of the values." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the format version of the values of an `EncryptedInput`.",
+    "description": "The format version that every value of the input carries. It is `0` for the current format.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "origin" }],
+    "related": ["encryptedInput.chainId", "types.EncryptedInput"],
+    "seeAlso": []
+  }
+}

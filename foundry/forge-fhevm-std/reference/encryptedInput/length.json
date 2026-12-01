@@ -1,0 +1,31 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "encryptedInput.length",
+  "api": {
+    "contract": "LibEncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "name": "length",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "EncryptedInput memory",
+            "description": "The `EncryptedInput` it is called on, as `encryptValue` or `encryptValues` returned it."
+          }
+        ],
+        "returns": [{ "name": "", "type": "uint256", "description": "How many values the input holds." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns how many values an `EncryptedInput` holds.",
+    "description": "The number of values given to `encryptValues`, so a valid index runs from `0` to `length() - 1`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "inspect" }],
+    "related": ["encryptedInput.typeNameAt", "types.EncryptedInput"],
+    "seeAlso": []
+  }
+}

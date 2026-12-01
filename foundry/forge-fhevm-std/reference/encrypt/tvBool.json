@@ -1,0 +1,31 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "encrypt.tvBool",
+  "api": {
+    "contract": "StdFhevmEncrypt",
+    "source": "pkg/src/StdFhevmEncrypt.sol",
+    "name": "tvBool",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [{ "name": "b", "type": "bool", "description": "The `bool` to encrypt." }],
+        "returns": [
+          {
+            "name": "",
+            "type": "TypedValue memory",
+            "description": "The value tagged to be encrypted as an `ebool`, ready for `encryptValue` or `encryptValues`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Tags a `bool` with its encrypted type, as a `TypedValue` for `encryptValue` and `encryptValues`.",
+    "description": "Builds the `TypedValue` of a `bool`: the value and the FHE type it is encrypted as. It encrypts nothing: pass it to `encryptValue`, or to `encryptValues` with other typed values, to encrypt them under one input proof.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encrypt/TypedValues.t.sol", "region": "tvBool" }],
+    "related": ["encrypt.encryptValues", "encrypt.encryptValue", "encrypt.encryptBool"],
+    "seeAlso": []
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "../type.schema.json",
+  "id": "types.TypedValue",
+  "api": { "kind": "struct", "name": "TypedValue", "source": "pkg/src/TypedValue.sol", "fields": [], "members": [] },
+  "doc": {
+    "summary": "A value to encrypt, paired with the encrypted type it becomes.",
+    "description": "A value to encrypt, paired with the encrypted type it becomes.\n\n`encryptValues` takes values of different types in one call, such as a `uint32`, a `bool` and an `address`, and returns one input proof for all of them. A Solidity array cannot mix types, so each value is passed as a `TypedValue`.\n\nTypeScript analogy: a tagged union, `{ type: 'euint32'; value: bigint } | { type: 'ebool'; value: boolean }`. Not `unknown` or `any`: the type is never lost.\n\nThe encrypted type, such as `euint32` or `ebool`, is part of the encrypted value. It determines the accessor that reads the value back, such as `externalEuint32At`.\n\n- **Create**: with the `tv*` function of the value's type, such as `tvUint32(7)` or `tvBool(true)`.\n- **Use**: as an argument of `encryptValue` or `encryptValues`: alone, as one of up to five arguments, or in a `TypedValue[]` array.\n- **Fields**: internal. They can change in any version and are not supported: do not read or write them.\n\nAlternatives: to encrypt one value, `encryptUint32` and the other typed functions need no `TypedValue`, and return one proof per call. The `bytes` form of `encryptValues` takes each type as a number, which nothing checks against its value.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encrypt/EncryptValues.t.sol", "region": "array" }],
+    "related": ["encrypt.encryptValues", "encrypt.encryptValue"],
+    "seeAlso": []
+  }
+}
