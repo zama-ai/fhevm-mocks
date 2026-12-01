@@ -13,13 +13,8 @@ via_ir = false
 src = 'pkg/src'
 out = "out"
 bytecode_hash = "none"
-# The three upstream bridge sources import @layerzerolabs/*; a cleartext stack never bridges, so they
-# are vendored for a complete mirror but not compiled. ACL only imports bridge/interfaces, which is fine.
 skip = [
     "test/ts/node_modules/**",
-    "pkg/src/contracts/bridge/ConfidentialBridge.sol",
-    "pkg/src/contracts/bridge/HandlesSender.sol",
-    "pkg/src/contracts/bridge/HandlesReceiver.sol",
 ]
 fs_permissions = [
     { access = "read-write", path = "./internal/.deploy-config" },   # nonce path
@@ -39,6 +34,13 @@ out = 'out-forgefhevmcore'
 [profile.create2]
 src = 'create2-deploy/script'
 out = 'out-create2'
+
+# LINT writes here, never into `out/`. `forge lint` leaves artifacts of its own shape (only `abi` and `id`)
+# in the profile's out, and `check:contract-sizes` reads `out/`: after a lint into it, the size check would
+# find no bytecode. Same reason, same names as foundry/forge-fhevm-std.
+[profile.lint]
+out = "out-lint"
+cache_path = "cache-lint"
 
 [fmt]
 ignore = ["test/ts/node_modules"]

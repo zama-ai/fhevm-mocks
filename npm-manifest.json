@@ -125,6 +125,7 @@
     "ZAMA_FHEVM_API_KEY"
   ],
   "toolEnvVarNames": [
+    "CI",
     "ETH_RPC_URL",
     "FOUNDRY_CONFIG",
     "FOUNDRY_NO_STORAGE_CACHING",
@@ -219,9 +220,10 @@
             "tag": "v0.13.6",
             "commit": "096ad11a3ac3aff466f2a5cf03788eae655311ca",
             "digest": "sha256-0ftNPGsVZmP5VLHmlACenc2Pi7/vl88A/XalaEyDR7k=",
-            "from": "library-solidity/config"
+            "from": "library-solidity/config",
+            "ci": "digest-only"
           },
-          "reason": "The localhost address set is upstream's, and the check must read it at the same commit this generation vendors its contracts from. Reformatted by `forge fmt` on the way in, like every pinned copy."
+          "reason": "The localhost address set is upstream's, and the check must read it at the same commit this generation vendors its contracts from. Reformatted by `forge fmt` on the way in, like every pinned copy. `zama-ai/fhevm` is private and this generation is frozen: CI checks the copies against their digest only (`sync vendored --ci`), and a local run compares them with upstream."
         }
       ]
     },
@@ -248,9 +250,10 @@
             "tag": "v0.13.6",
             "commit": "096ad11a3ac3aff466f2a5cf03788eae655311ca",
             "digest": "sha256-aQURVY4Y+ZvyrLleG7VGL7pSYEn7cG+Lxef3NVqKXD0=",
-            "from": "host-contracts/contracts"
+            "from": "host-contracts/contracts",
+            "ci": "digest-only"
           },
-          "reason": "Upstream ships Solidity with no npm package a consumer could import, so the sources are copied and frozen per generation."
+          "reason": "Upstream ships Solidity with no npm package a consumer could import, so the sources are copied and frozen per generation. `zama-ai/fhevm` is private and this generation is frozen: CI checks the copies against their digest only (`sync vendored --ci`), and a local run compares them with upstream."
         },
         {
           "relPath": "./ts/types",
@@ -309,12 +312,13 @@
           "relPath": "./internal/zama-config",
           "source": {
             "repository": "https://github.com/zama-ai/fhevm",
-            "tag": "v0.14.4",
-            "commit": "ccdd1ce0dd039d863d90b2294e3b2c6be6af16d7",
-            "digest": "sha256-0ftNPGsVZmP5VLHmlACenc2Pi7/vl88A/XalaEyDR7k=",
-            "from": "library-solidity/config"
+            "tag": "v0.14.7",
+            "commit": "4322b501d2a24373a2bf2849d4e2d425541cf45e",
+            "digest": "sha256-8lAg6VLo+rIoGuY+jgsm1d9LylSTFGR4w3Oirgv3Fvw=",
+            "from": "library-solidity/config",
+            "ci": "digest-only"
           },
-          "reason": "The localhost address set is upstream's, and the check must read it at the same commit this generation vendors its contracts from. Reformatted by `forge fmt` on the way in, like every pinned copy."
+          "reason": "The localhost address set is upstream's, and the check must read it at the same commit this generation vendors its contracts from. Reformatted by `forge fmt` on the way in, like every pinned copy. `zama-ai/fhevm` is private: CI checks the copy against its digest only (`sync vendored --ci`), and a local run compares it with upstream."
         }
       ]
     },
@@ -338,12 +342,43 @@
           "relPath": "./src/contracts",
           "source": {
             "repository": "https://github.com/zama-ai/fhevm",
-            "tag": "v0.14.4",
-            "commit": "ccdd1ce0dd039d863d90b2294e3b2c6be6af16d7",
-            "digest": "sha256-+gjOGJ1clvgyn+IHI0EymVfvyeLeOcXJCk17pYsDdI8=",
-            "from": "host-contracts/contracts"
+            "tag": "v0.14.7",
+            "commit": "4322b501d2a24373a2bf2849d4e2d425541cf45e",
+            "digest": "sha256-xImMYCiDKXLR8AJQn6ckgku0I5XCTHPifUM5GD/StUQ=",
+            "from": "host-contracts/contracts",
+            "ci": "digest-only",
+            "exclude": [
+              "bridge/BridgeEvents.sol",
+              "bridge/ConfidentialBridge.sol",
+              "bridge/HandlesReceiver.sol",
+              "bridge/HandlesSender.sol",
+              "bridge/interfaces/IDstApp.sol"
+            ]
           },
-          "reason": "Upstream ships Solidity with no npm package a consumer could import, so the sources are copied and frozen per generation."
+          "deployed": {
+            "repository": "https://github.com/zama-ai/zama-protocol",
+            "tag": "main",
+            "commit": "2ad083c3513e79ca4cb2ba70987775ca6d8d1404",
+            "from": "contracts/mainnet/ethereum/host-contracts",
+            "folders": [
+              "ACL",
+              "FHEVMExecutor",
+              "HCULimit",
+              "KMSGeneration",
+              "KMSVerifier",
+              "ProtocolConfig",
+              "InputVerifier",
+              "PauserSet"
+            ]
+          },
+          "deployedFromOlder": [
+            {
+              "tag": "v0.12.5",
+              "commit": "ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519",
+              "files": ["InputVerifier.sol", "immutable/PauserSet.sol"]
+            }
+          ],
+          "reason": "Two sources of truth. fhevm decides which files exist, where, and under which name; the contracts as deployed on Ethereum mainnet decide what each file holds. zama-protocol is the public home of those deployed sources (Sourcify matches each implementation's bytecode to exactly them), one folder per deployed contract with the sources it was compiled with; `folders` lists them, the contracts upgraded on 2026-11-25 first, then InputVerifier and PauserSet, never upgraded since 2025, whose folders hold older copies. Each deployed file equals fhevm v0.14.7, except InputVerifier.sol and PauserSet.sol, which equal fhevm v0.12.5 (`deployedFromOlder`). zama-protocol has no release tags, so its `tag` names the branch and its `commit` is the pin. The two empty proxies are never deployed as an implementation, so their content is fhevm's. The LayerZero bridge is excluded: a cleartext stack never bridges, and ACL only imports bridge/interfaces/IConfidentialBridge.sol. fhevm is private: CI compares the copies with zama-protocol and checks the rest by digest (`ci`)."
         },
         {
           "relPath": "./ts/types",

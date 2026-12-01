@@ -32,7 +32,7 @@ contract LibForgeFhevmUpgradeTest is Test {
         _assertOp(1, FhevmAddressRole.KMSGeneration, FhevmHostContracts.KMSGeneration, "reinitializeV2");
         _assertOp(2, FhevmAddressRole.ACL, FhevmHostContracts.ACL, "reinitializeV5");
         _assertOp(3, FhevmAddressRole.FHEVMExecutor, FhevmHostContracts.FHEVMExecutor, "reinitializeV6");
-        _assertOp(4, FhevmAddressRole.HCULimit, FhevmHostContracts.HCULimit, "reinitializeV4");
+        _assertOp(4, FhevmAddressRole.HCULimit, FhevmHostContracts.HCULimit, "reinitializeV5");
         _assertOp(5, FhevmAddressRole.KMSVerifier, FhevmHostContracts.KMSVerifier, "reinitializeV4");
     }
 

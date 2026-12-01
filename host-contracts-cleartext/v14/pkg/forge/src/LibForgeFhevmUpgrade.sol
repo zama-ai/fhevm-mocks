@@ -109,7 +109,7 @@ library LibForgeFhevmUpgrade {
         if (index == 1) return abi.encodeCall(IKMSGeneration.reinitializeV2, ());
         if (index == 2) return abi.encodeCall(IACL.reinitializeV5, ());
         if (index == 3) return abi.encodeCall(IFHEVMExecutor.reinitializeV6, ());
-        if (index == 4) return abi.encodeCall(ICleartextHCULimit.reinitializeV4, ());
+        if (index == 4) return abi.encodeCall(ICleartextHCULimit.reinitializeV5, ());
         if (index == 5) return abi.encodeCall(IKMSVerifier.reinitializeV4, ());
         revert UpgradeIndexOutOfRange(index);
     }
@@ -120,7 +120,7 @@ library LibForgeFhevmUpgrade {
         if (index == 1) return "KMSGeneration.reinitializeV2()";
         if (index == 2) return "ACL.reinitializeV5()";
         if (index == 3) return "FHEVMExecutor.reinitializeV6()";
-        if (index == 4) return "HCULimit.reinitializeV4()";
+        if (index == 4) return "HCULimit.reinitializeV5()";
         if (index == 5) return "KMSVerifier.reinitializeV4()";
         revert UpgradeIndexOutOfRange(index);
     }

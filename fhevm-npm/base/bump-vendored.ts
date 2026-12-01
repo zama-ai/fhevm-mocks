@@ -16,7 +16,14 @@ import { join } from 'node:path';
 import { type NpmManifest, parseNpmManifest } from '../manifest.ts';
 import type { PinnedVendoredTarget } from './checks/vendored.ts';
 import type { Violation } from './diagnostics.ts';
-import { type ProgressLogger, type SyncVendoredResult, syncPinnedVendored, upstreamDigest } from './sync-vendored.ts';
+import {
+  type DeployedFromOlder,
+  type DeployedSource,
+  type ProgressLogger,
+  type SyncVendoredResult,
+  syncPinnedVendored,
+  upstreamEntryDigest,
+} from './sync-vendored.ts';
 import { vendoredDigest } from './vendored-digest.ts';
 import { type Downloader, type PinnedSource } from './vendored-download.ts';
 
@@ -86,7 +93,16 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
     options.onProgress?.(`→ ${packageKey} ${element.relPath} (${source.from}: ${source.tag} → ${options.tag})`);
     let digest: string;
     try {
-      digest = upstreamDigest(next, options.download, options.cacheRoot);
+      // The whole entry, so an entry whose content comes from a deployed tree gets the digest its copies will have.
+      digest = upstreamEntryDigest(
+        {
+          source: { ...next, tag: options.tag, exclude: source.exclude },
+          deployed: element.deployed,
+          deployedFromOlder: element.deployedFromOlder,
+        },
+        options.download,
+        options.cacheRoot,
+      );
     } catch (error) {
       violations.push({
         rule: RULE,
@@ -304,7 +320,9 @@ function rewriteBlock(block: string, source: PinnedElement['source']): string {
 /** Only the slice of npm-manifest.json this command touches; everything else passes through untouched. */
 type PinnedElement = {
   relPath: string;
-  source: { repository: string; tag: string; commit: string; from: string; digest?: string };
+  source: { repository: string; tag: string; commit: string; from: string; digest?: string; exclude?: string[] };
+  deployed?: DeployedSource;
+  deployedFromOlder?: DeployedFromOlder;
 };
 type ManifestJson = {
   packages: Record<string, { vendored?: Array<{ relPath: string; source: string } | PinnedElement> }>;

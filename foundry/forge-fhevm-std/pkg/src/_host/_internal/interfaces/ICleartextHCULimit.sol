@@ -10,16 +10,23 @@ interface ICleartextHCULimit {
     error AddressEmptyCode(address target);
     error AlreadyBlockHCUWhitelisted(address account);
     error CallerMustBeFHEVMExecutorContract();
+    error CallerNotACLOwnerOrAllowlister(address caller);
+    error CallerNotAllowlisted(address caller);
     error ERC1967InvalidImplementation(address implementation);
     error ERC1967NonPayable();
+    error EmptyBatch();
     error FailedCall();
     error HCUBlockLimitExceeded();
     error HCUPerBlockBelowMaxPerTx();
     error HCUTransactionDepthLimitExceeded();
     error HCUTransactionLimitExceeded();
+    error InvalidAllowlisterDeadline(uint256 deadline);
     error InvalidInitialization();
+    error InvalidZeroAddress();
     error InvalidZeroHandle();
     error MaxHCUPerTxBelowDepth();
+    error NotAllowlisted(address account);
+    error NotAllowlister(address account);
     error NotBlockHCUWhitelisted(address account);
     error NotHostOwner(address sender);
     error NotInitializing();
@@ -29,6 +36,11 @@ interface ICleartextHCULimit {
     error UUPSUnsupportedProxiableUUID(bytes32 slot);
     error UnsupportedOperation();
 
+    event AllowlistActivationChanged(bool activated);
+    event AllowlistAdded(address indexed account, address indexed addedBy);
+    event AllowlistRemoved(address indexed account);
+    event AllowlisterAdded(address indexed account, uint256 deadline);
+    event AllowlisterRemoved(address indexed account);
     event BlockHCUWhitelistAdded(address indexed account);
     event BlockHCUWhitelistRemoved(address indexed account);
     event HCUPerBlockSet(uint48 hcuPerBlock);
@@ -39,7 +51,10 @@ interface ICleartextHCULimit {
 
     function IS_CLEARTEXT() external view returns (bool);
     function UPGRADE_INTERFACE_VERSION() external view returns (string memory);
+    function addAllowlister(address account, uint256 deadline) external;
+    function addToAllowlist(address[] memory accounts) external;
     function addToBlockHCUWhitelist(address account) external;
+    function allowlisterDeadline(address account) external view returns (uint256);
     function checkHCUForCast(FheType resultType, bytes32 ct, bytes32 result, address caller) external;
     function checkHCUForFheAdd(
         FheType resultType,
@@ -237,10 +252,17 @@ interface ICleartextHCULimit {
     function getMaxHCUPerTx() external view returns (uint48);
     function getVersion() external pure returns (string memory);
     function initializeFromEmptyProxy(uint48 hcuCapPerBlock, uint48 maxHCUDepthPerTx, uint48 maxHCUPerTx) external;
+    function isAllowlistActivated() external view returns (bool);
+    function isAllowlisted(address account) external view returns (bool);
+    function isAllowlister(address account) external view returns (bool);
     function isBlockHCUWhitelisted(address account) external view returns (bool);
     function proxiableUUID() external view returns (bytes32);
-    function reinitializeV4() external;
+    function reinitializeV5() external;
+    function removeAllowlister(address account) external;
+    function removeFromAllowlist(address[] memory accounts) external;
     function removeFromBlockHCUWhitelist(address account) external;
+    function renounceAllowlister() external;
+    function setAllowlistActivated(bool activated) external;
     function setHCUPerBlock(uint48 hcuPerBlock) external;
     function setMaxHCUDepthPerTx(uint48 maxHCUDepthPerTx) external;
     function setMaxHCUPerTx(uint48 maxHCUPerTx) external;

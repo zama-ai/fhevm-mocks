@@ -13,6 +13,15 @@ test('global verbosity counts -v through -vvvv and caps additional flags', () =>
   assert.equal(parseCliOptions(['check', 'names', '--verbose', '--verbose']).verbosity, 2);
 });
 
+test("'sync vendored' accepts '--ci', which is off by default", () => {
+  const plain = parseCliOptions(['sync', 'vendored']);
+  const ci = parseCliOptions(['sync', 'vendored', '--ci']);
+  if (plain.command !== 'sync-vendored' || ci.command !== 'sync-vendored') throw new Error('unreachable');
+
+  assert.equal(plain.ci, false);
+  assert.equal(ci.ci, true);
+});
+
 test("'version list' is the first grouped command and keeps list-versions' flags", () => {
   const plain = parseCliOptions(['version', 'list']);
   assert.equal(plain.command, 'version-list');

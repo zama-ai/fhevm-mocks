@@ -295,6 +295,20 @@
           "description": "Content digest of the vendored copies, as `sync vendored` prints it. Lets a build verify the copies are untouched without git, a network call, or the upstream repository.",
           "$comment": "Written by hand from the command's output, never by the tool: it is reviewed like a lockfile hash. Absent means the copies are unverified, which the checks report.",
           "pattern": "^sha256-[A-Za-z0-9+/]+={0,2}$"
+        },
+        "ci": {
+          "description": "`digest-only`: `sync vendored --ci` checks the copies against `digest` only and does not download the repository, for a repository CI cannot read. Without `--ci` the copies are still compared with upstream.",
+          "$comment": "Each skip prints a note, so a CI run never passes silently on a tree it did not compare with upstream.",
+          "enum": ["digest-only"]
+        },
+        "exclude": {
+          "type": "array",
+          "description": "Files of `from` deliberately not vendored, relative to `from`. Each must exist there, so a stale exclusion is reported.",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/unprefixedRelativePath"
+          }
         }
       }
     },
@@ -318,13 +332,29 @@
             "$ref": "#/$defs/filename"
           }
         },
+        "deployed": {
+          "description": "Only on a pinned copy: the deployed tree the files' content comes from.",
+          "$ref": "#/$defs/deployed"
+        },
+        "deployedFromOlder": {
+          "type": "array",
+          "description": "Only with `deployed`: the deployed files that come from older releases of `source`. A file is listed in one element at most.",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/deployedFromOlder"
+          }
+        },
         "renamed": {
           "type": "object",
           "description": "Destination filename → source filename, for a copy that changes name on arrival. Each key must be listed in `files`; a file not listed here keeps its name.",
           "$comment": "Keyed by the destination so `files` keeps meaning \"what sits in relPath\". Exists for the per-generation cleartext-config face: common-vendored/src holds one complete `cleartext-config-<gen>.ts` per generation, and each generation's pkg/ts receives its own as the stable `cleartext-config.ts`, so the module a consumer imports never carries a generation in its name. Only a local copy can be renamed; a pinned tree is copied as a whole.",
           "minProperties": 1,
-          "propertyNames": { "$ref": "#/$defs/filename" },
-          "additionalProperties": { "$ref": "#/$defs/filename" }
+          "propertyNames": {
+            "$ref": "#/$defs/filename"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/filename"
+          }
         },
         "source": {
           "description": "Where the bytes come from. A string when the source is a directory in this repository; an object when it is a pinned point in another repository.",
@@ -718,6 +748,72 @@
           }
         }
       ]
+    },
+    "deployed": {
+      "type": "object",
+      "title": "Deployed tree",
+      "description": "The tree a pinned entry takes the CONTENT of its files from, while `source` keeps deciding which files exist. `from` holds one folder per deployed contract, each with the sources it was compiled with under `<folder>/contracts/`.",
+      "required": ["repository", "tag", "commit", "from", "folders"],
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "type": "string",
+          "description": "Clone URL of the repository that publishes the deployed sources.",
+          "pattern": "^https://[^\\s]+$"
+        },
+        "tag": {
+          "type": "string",
+          "description": "Release tag, or the branch when the repository has no release; `commit` is the pin.",
+          "minLength": 1
+        },
+        "commit": {
+          "type": "string",
+          "description": "Full 40-character commit SHA the content was taken at.",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "from": {
+          "description": "Directory inside that repository holding the per-contract folders, without a leading `./`.",
+          "$ref": "#/$defs/unprefixedRelativePath"
+        },
+        "folders": {
+          "type": "array",
+          "description": "The contract folders, in priority order. A contract's own file (`<folder>.sol`) comes from its own folder; any other file from the first folder of this list that holds it. Files outside `<folder>/contracts/` (`addresses/`, `@openzeppelin/`) are not read.",
+          "$comment": "List the contracts upgraded most recently first: a contract never upgraded still carries the older copies it was compiled with.",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/filename"
+          }
+        }
+      }
+    },
+    "deployedFromOlder": {
+      "type": "object",
+      "title": "Deployed from an older release",
+      "description": "Deployed files that are `source` code from an older release than `source`'s, never redeployed since. Each deployed file not listed must equal `source` at its own commit.",
+      "required": ["tag", "commit", "files"],
+      "additionalProperties": false,
+      "properties": {
+        "tag": {
+          "type": "string",
+          "description": "The older release tag of `source`'s repository.",
+          "minLength": 1
+        },
+        "commit": {
+          "type": "string",
+          "description": "Full 40-character commit SHA of that release.",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "files": {
+          "type": "array",
+          "description": "The deployed files equal to `source` at this commit, relative to `source.from`.",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/unprefixedRelativePath"
+          }
+        }
+      }
     }
   }
 }

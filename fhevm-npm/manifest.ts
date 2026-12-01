@@ -158,6 +158,50 @@ const pinnedSourceSchema = z
       .string()
       .regex(/^sha256-[A-Za-z0-9+/]+={0,2}$/, 'must be a sha256- digest as `sync vendored` prints it')
       .optional(),
+    // `sync vendored --ci` checks these copies against `digest` only, without downloading upstream: for a
+    // repository CI cannot read. Locally, without `--ci`, they are still compared with upstream.
+    ci: z.literal('digest-only').optional(),
+    // Files of `from` deliberately not vendored. Each must exist there, so a stale exclusion is reported.
+    exclude: z
+      .array(z.string().regex(UNPREFIXED_PATH, 'must be a safe path relative to `from`'))
+      .min(1)
+      .superRefine(uniqueStrings)
+      .optional(),
+  })
+  .strict();
+
+const COMMIT_SHA = z.string().regex(/^[0-9a-f]{40}$/, 'must be a full lowercase commit SHA');
+
+// The deployed tree a pinned entry takes its CONTENT from, while `source` keeps deciding which files exist.
+// `from` holds one folder per deployed contract, each with the sources it was compiled with under
+// `<folder>/contracts/`. A contract's own file comes from its own folder; any other file from the first
+// folder of this list that holds it.
+const deployedSchema = z
+  .object({
+    repository: z.string().regex(HTTPS_URL, 'must be an HTTPS repository URL'),
+    tag: z.string().min(1),
+    commit: COMMIT_SHA,
+    from: z.string().regex(UNPREFIXED_PATH, 'must be a safe repository-relative path'),
+    folders: z
+      .array(z.string().regex(FILE_NAME, 'must be one safe folder name'))
+      .min(1)
+      .superRefine((folders, context) => {
+        if (new Set(folders).size !== folders.length) {
+          context.addIssue({ code: 'custom', message: 'must not contain duplicate folders' });
+        }
+      }),
+  })
+  .strict();
+
+// Deployed files that are `source` code from an older release than `source`'s, at that release's commit.
+const deployedFromOlderSchema = z
+  .object({
+    tag: z.string().min(1),
+    commit: COMMIT_SHA,
+    files: z
+      .array(z.string().regex(UNPREFIXED_PATH, 'must be a safe path relative to `from`'))
+      .min(1)
+      .superRefine(uniqueStrings),
   })
   .strict();
 
@@ -189,12 +233,36 @@ const vendoredElementSchema = z
       )
       .min(1)
       .optional(),
+    // Two sources of truth: `source` decides which files exist, `deployed` what the files it publishes hold.
+    deployed: deployedSchema.optional(),
+    deployedFromOlder: z.array(deployedFromOlderSchema).min(1).optional(),
     reason: z.string().min(1),
   })
   .strict()
   .superRefine((value, context) => {
     if (value.files !== undefined && new Set(value.files).size !== value.files.length) {
       context.addIssue({ code: 'custom', path: ['files'], message: 'must not contain duplicate filenames' });
+    }
+    if (value.deployed !== undefined && typeof value.source === 'string') {
+      context.addIssue({
+        code: 'custom',
+        path: ['deployed'],
+        message: 'only a pinned copy can take its content from a deployed tree',
+      });
+    }
+    if (value.deployedFromOlder !== undefined && value.deployed === undefined) {
+      context.addIssue({ code: 'custom', path: ['deployedFromOlder'], message: 'deployedFromOlder needs deployed' });
+    }
+    const listed = new Set<string>();
+    for (const file of (value.deployedFromOlder ?? []).flatMap((older) => older.files)) {
+      if (listed.has(file)) {
+        context.addIssue({
+          code: 'custom',
+          path: ['deployedFromOlder'],
+          message: `${file} is listed in two elements of deployedFromOlder`,
+        });
+      }
+      listed.add(file);
     }
     if (value.renamed !== undefined) {
       const entries = Object.entries(value.renamed);

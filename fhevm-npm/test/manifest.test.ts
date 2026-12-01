@@ -387,6 +387,102 @@ test('rejects bad memberOf declarations', () => {
   }
 });
 
+test('a pinned source may say its copies are checked by digest only in CI mode, and nothing else', () => {
+  const pinned = (ci: unknown) => ({
+    $schema: './fhevm-npm/schemas/npm-manifest.schema.json',
+    foundry: { version: '1.5.1-stable' },
+    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packages: {
+      '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+      './lib/pkg': {
+        kind: 'published',
+        type: 'esm',
+        browser: false,
+        name: 'lib',
+        member: true,
+        vendored: [
+          {
+            relPath: './src/contracts',
+            source: {
+              repository: 'https://github.com/example/repository',
+              tag: 'v1.2.3',
+              commit: '0123456789abcdef0123456789abcdef01234567',
+              from: 'contracts',
+              ci,
+            },
+            reason: 'pinned',
+          },
+        ],
+      },
+    },
+  });
+
+  const parsed = parseNpmManifest(pinned('digest-only'));
+  const source = parsed.packages['./lib/pkg']?.vendored?.[0]?.source;
+  assert.equal(typeof source === 'object' ? source.ci : undefined, 'digest-only');
+
+  assert.throws(() => parseNpmManifest(pinned('skip')));
+});
+
+test('a pinned entry may take its content from a deployed tree, some files from older releases, and exclude files', () => {
+  const withVendored = (vendored: Record<string, unknown>) => ({
+    $schema: './fhevm-npm/schemas/npm-manifest.schema.json',
+    foundry: { version: '1.5.1-stable' },
+    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packages: {
+      '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+      './lib/pkg': { kind: 'published', type: 'esm', browser: false, name: 'lib', member: true, vendored: [vendored] },
+    },
+  });
+  const source = {
+    repository: 'https://github.com/example/upstream',
+    tag: 'v1.2.3',
+    commit: '89abcdef0123456789abcdef0123456789abcdef',
+    from: 'host-contracts/contracts',
+    ci: 'digest-only',
+    exclude: ['bridge/Bridge.sol'],
+  };
+  const deployed = {
+    repository: 'https://github.com/example/deployed',
+    tag: 'main',
+    commit: '0123456789abcdef0123456789abcdef01234567',
+    from: 'contracts/mainnet/host-contracts',
+    folders: ['ACL', 'InputVerifier'],
+  };
+  const older = { tag: 'v1.0.0', commit: 'fedcba9876543210fedcba9876543210fedcba98', files: ['InputVerifier.sol'] };
+  const element = { relPath: './src/contracts', source, deployed, deployedFromOlder: [older], reason: 'pinned' };
+
+  const entry = parseNpmManifest(withVendored(element)).packages['./lib/pkg']?.vendored?.[0];
+  assert.deepEqual(typeof entry?.source === 'object' ? entry.source.exclude : undefined, ['bridge/Bridge.sol']);
+  assert.deepEqual(entry?.deployed?.folders, ['ACL', 'InputVerifier']);
+  assert.deepEqual(entry?.deployedFromOlder, [older]);
+
+  const cases: readonly [Record<string, unknown>, RegExp][] = [
+    [{ ...element, source: { ...source, exclude: [] } }, /exclude/],
+    [{ ...element, source: { ...source, exclude: ['../escape.sol'] } }, /exclude/],
+    [{ ...element, deployed: { ...deployed, folders: [] } }, /folders/],
+    [{ ...element, deployed: { ...deployed, folders: ['ACL', 'ACL'] } }, /must not contain duplicate folders/],
+    [{ ...element, deployedFromOlder: [] }, /deployedFromOlder/],
+    [{ ...element, deployedFromOlder: [{ ...older, files: [] }] }, /files/],
+    [{ ...element, deployedFromOlder: [{ ...older, commit: 'v1.0.0' }] }, /commit/],
+    [
+      { ...element, deployedFromOlder: [older, { ...older, tag: 'v0.9.0' }] },
+      /InputVerifier\.sol is listed in two elements of deployedFromOlder/,
+    ],
+    [
+      { relPath: './src/contracts', source, deployedFromOlder: [older], reason: 'r' },
+      /deployedFromOlder needs deployed/,
+    ],
+    [
+      { relPath: './ts', files: ['a.ts'], source: './common-vendored/src', deployed, reason: 'copy' },
+      /only a pinned copy can take its content from a deployed tree/,
+    ],
+  ];
+  for (const [vendored, message] of cases) {
+    assert.throws(() => parseNpmManifest(withVendored(vendored)), message);
+  }
+});
+
 test('a vendored `renamed` map names listed files, distinct sources, and only on a local copy', () => {
   const base = {
     $schema: './fhevm-npm/schemas/npm-manifest.schema.json',

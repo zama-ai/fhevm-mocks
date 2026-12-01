@@ -18,7 +18,7 @@
     "check:zama-config": "node internal/cli/checkZamaLocalConfig.ts",
     "clean": "rm -rf *.tsbuildinfo && npm run clean:create2-deploy && npm run clean:forge && npm run clean:internal && npm run clean:test && npm run clean:pkg:ts",
     "clean:create2-deploy": "rm -rf create2-deploy/.out-* create2-deploy/.test-*",
-    "clean:forge": "rm -rf cache out broadcast snapshots out-forgefhevmcore out-create2",
+    "clean:forge": "rm -rf cache out broadcast snapshots out-forgefhevmcore out-create2 cache-lint out-lint",
     "clean:generate:compute-addresses": "rm -rf pkg/forge/script/ComputeAddresses.s.sol",
     "clean:generate:contract-versions": "rm -rf pkg/ts/versions.ts pkg/forge/src/_internal/LocalHostVersions.sol",
     "clean:generate:exports": "rm -rf pkg/ts/index.ts test-consumer/esm/src/export.ts test-consumer/cjs/src/export.ts",
@@ -44,7 +44,7 @@
     "fmt:check": "npm run prettier:check && npm run forge:fmt:check",
     "forge:fmt": "forge fmt && FOUNDRY_PROFILE=forgefhevmcore forge fmt && FOUNDRY_PROFILE=create2 forge fmt",
     "forge:fmt:check": "forge fmt --check && FOUNDRY_PROFILE=forgefhevmcore forge fmt --check && FOUNDRY_PROFILE=create2 forge fmt --check",
-    "forge:lint": "forge lint && FOUNDRY_PROFILE=forgefhevmcore forge lint && FOUNDRY_PROFILE=create2 forge lint",
+    "forge:lint": "FOUNDRY_PROFILE=lint forge lint --no-cache && FOUNDRY_PROFILE=forgefhevmcore forge lint && FOUNDRY_PROFILE=create2 forge lint",
     "generate": "npm run generate:pre && npm run compile:forge && npm run generate:post",
     "generate:compute-addresses": "node internal/cli/generateComputeAddressesScript.ts",
     "generate:contract-versions": "node internal/cli/generateContractVersions.ts",
@@ -110,8 +110,8 @@
   "fhevm": {
     "vendoredFrom": {
       "repository": "https://github.com/zama-ai/fhevm",
-      "tag": "v0.14.4",
-      "commit": "ccdd1ce0dd039d863d90b2294e3b2c6be6af16d7",
+      "tag": "v0.14.7",
+      "commit": "4322b501d2a24373a2bf2849d4e2d425541cf45e",
       "from": "library-solidity/config",
       "to": "internal/zama-config"
     }

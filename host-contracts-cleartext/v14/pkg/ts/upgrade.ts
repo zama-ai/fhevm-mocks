@@ -33,7 +33,7 @@ import { DEFAULT_BOOTSTRAP_CONFIG, generateFromExistingDefaultKmsNodes } from '.
  *     current KMS context with the `<vN>` per-node metadata (party id, MPC identity, CA cert, storage prefix)
  *     and records the KMS software version + PCR values,
  *   - `KMSGeneration.reinitializeV2()`, `ACL.reinitializeV5()`, `FHEVMExecutor.reinitializeV6()`,
- *     `HCULimit`/`KMSVerifier` `reinitializeV4()` — all no-arg,
+ *     `HCULimit.reinitializeV5()`, `KMSVerifier.reinitializeV4()` — all no-arg,
  *   - `CleartextArithmetic.reinitializeV3()`: `v14` added `fheMulDiv`, whose cleartext `recordMulDiv` hook is
  *     a new selector the `<vN-1>` arithmetic lacks.
  * `InputVerifier` is untouched (its `<vN>` bytecode is identical and its version did not bump).
@@ -180,7 +180,7 @@ async function buildUpdateV13ToV14Plan(parameters: {
       proxyAddress: addr.hcuLimitAddress,
       template: hcuLimitTemplate,
       abi: hcuLimitAbi,
-      spec: noArgs('reinitializeV4'),
+      spec: noArgs('reinitializeV5'),
     },
     {
       contractName: 'KMSVerifier',

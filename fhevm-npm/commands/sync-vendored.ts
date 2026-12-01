@@ -15,6 +15,7 @@ export function syncVendoredCommand(options: {
   readonly manifest: NpmManifest;
   readonly check: boolean;
   readonly digest?: boolean;
+  readonly ci?: boolean;
   readonly verbose: boolean;
 }): CommandReport {
   // Progress only in verbose mode: this walks 40 files across five destinations and two of them cost
@@ -60,6 +61,7 @@ export function syncVendoredCommand(options: {
       ...written.map((path) => (path.startsWith('removed ') ? path : `wrote ${path}`)),
       `${String(inspected)} vendored file(s) ${options.check ? 'compared' : 'in sync'}`,
     ],
+    notes: [...local.notes, ...pinned.notes],
     violations: [...local.violations, ...pinned.violations],
   };
 }

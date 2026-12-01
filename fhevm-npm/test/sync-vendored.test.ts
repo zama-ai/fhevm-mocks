@@ -1,0 +1,493 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+
+import { syncPinnedVendored, unreadableTreeMessage, upstreamEntryDigest } from '../base/sync-vendored.ts';
+import { vendoredDigest } from '../base/vendored-digest.ts';
+import { type Downloader, PinnedTreeDownloadError, pinnedTreeCacheRoot } from '../base/vendored-download.ts';
+import { parseTestNpmManifest } from './helpers.ts';
+
+const source = {
+  repository: 'https://github.com/zama-ai/fhevm',
+  commit: '4322b501d2a24373a2bf2849d4e2d425541cf45e',
+  from: 'host-contracts/contracts',
+};
+
+test('a failed download is reported as it is, with no hint about the cache it never reached', () => {
+  const message = unreadableTreeMessage(source, new PinnedTreeDownloadError('cannot download it'));
+
+  assert.equal(
+    message,
+    'unable to read https://github.com/zama-ai/fhevm at 4322b501d2a24373a2bf2849d4e2d425541cf45e: cannot download it',
+  );
+});
+
+test('any other failure to read the tree names the download cache, which a pruned temp directory can empty', () => {
+  const message = unreadableTreeMessage(source, new Error('host-contracts/contracts does not exist'));
+
+  assert.equal(
+    message,
+    'unable to read https://github.com/zama-ai/fhevm at 4322b501d2a24373a2bf2849d4e2d425541cf45e: ' +
+      'host-contracts/contracts does not exist. If this looks like the pinned tree is empty, the download cache ' +
+      `was probably pruned: delete ${pinnedTreeCacheRoot()} and run again.`,
+  );
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// CI mode
+////////////////////////////////////////////////////////////////////////////////
+
+const ZAMA_CONFIG = 'pragma solidity ^0.8.24;\nlibrary ZamaConfig {}\n';
+
+/** A downloader that records each call and fails it, as an unreachable private repository does. */
+function unreachable(calls: string[]): Downloader {
+  return (url) => {
+    calls.push(url);
+    throw new PinnedTreeDownloadError(`cannot download '${url}'`);
+  };
+}
+
+/**
+ * A workspace with one dev package pinning `./internal/zama-config`. The copy on disk is what the
+ * recorded digest says, unless `edited` is set.
+ */
+function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boolean }): {
+  readonly root: string;
+  readonly sync: (options: {
+    readonly ci: boolean;
+    readonly download: Downloader;
+  }) => ReturnType<typeof syncPinnedVendored>;
+} {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-vendored-'));
+  const copy = join(root, 'gen', 'internal', 'zama-config');
+
+  mkdirSync(copy, { recursive: true });
+  mkdirSync(join(root, 'gen', 'pkg'), { recursive: true });
+  writeFileSync(join(root, 'package.json'), '{"name":"workspace","private":true}\n');
+  writeFileSync(join(root, 'gen', 'package.json'), '{"name":"gen-dev","private":true}\n');
+  writeFileSync(join(root, 'gen', 'pkg', 'package.json'), '{"name":"gen"}\n');
+  writeFileSync(join(copy, 'ZamaConfig.sol'), ZAMA_CONFIG);
+
+  const digest = vendoredDigest(copy);
+
+  if (input.edited === true) writeFileSync(join(copy, 'ZamaConfig.sol'), `${ZAMA_CONFIG}// edited\n`);
+
+  const manifest = parseTestNpmManifest({
+    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packages: {
+      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+      './gen': {
+        kind: 'dev',
+        name: 'gen-dev',
+        private: true,
+        member: true,
+        publishedRelPath: './gen/pkg',
+        vendored: [
+          {
+            relPath: './internal/zama-config',
+            source: {
+              repository: 'https://github.com/zama-ai/fhevm',
+              tag: 'v0.14.7',
+              commit: source.commit,
+              from: 'library-solidity/config',
+              digest,
+              ...(input.ci === undefined ? {} : { ci: input.ci }),
+            },
+            reason: 'r',
+          },
+        ],
+      },
+      './gen/pkg': { kind: 'published', name: 'gen', member: false },
+    },
+  });
+
+  return {
+    root,
+    sync: ({ ci, download }) =>
+      syncPinnedVendored({
+        workspaceRoot: root,
+        manifest,
+        check: false,
+        ci,
+        download,
+        cacheRoot: join(root, '.cache'),
+      }),
+  };
+}
+
+test('in CI mode, a digest-only pin is not downloaded: its copies are checked against the recorded digest, and a note says so', () => {
+  const { root, sync } = workspace({ ci: 'digest-only' });
+  try {
+    const calls: string[] = [];
+    const result = sync({ ci: true, download: unreachable(calls) });
+
+    assert.deepEqual(calls, []);
+    assert.deepEqual(result.violations, []);
+    assert.deepEqual(result.written, []);
+    assert.deepEqual(result.notes, [
+      'gen/internal/zama-config: not compared with https://github.com/zama-ai/fhevm at v0.14.7 in CI mode, ' +
+        'because npm-manifest.json sets "ci": "digest-only" on it; its copies match the recorded digest. Run ' +
+        "'fhevm-npm sync vendored' where gh can read that repository to compare them with upstream.",
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('in CI mode, a digest-only pin whose copies were edited still fails, on the digest', () => {
+  const { root, sync } = workspace({ ci: 'digest-only', edited: true });
+  try {
+    const calls: string[] = [];
+    const result = sync({ ci: true, download: unreachable(calls) });
+
+    assert.deepEqual(calls, []);
+    assert.deepEqual(result.notes, []);
+    assert.equal(result.violations.length, 1);
+    assert.equal(result.violations[0]?.rule, 'NR-42a');
+    assert.match(
+      result.violations[0]?.message ?? '',
+      /^\.\/internal\/zama-config: content is sha256-.*, but npm-manifest\.json records sha256-/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('outside CI mode, a digest-only pin is downloaded and compared with upstream as usual', () => {
+  const { root, sync } = workspace({ ci: 'digest-only' });
+  try {
+    const calls: string[] = [];
+    const result = sync({ ci: false, download: unreachable(calls) });
+
+    assert.equal(calls.length, 1);
+    assert.deepEqual(result.notes, []);
+    assert.equal(result.violations.length, 1);
+    assert.match(result.violations[0]?.message ?? '', /^unable to read https:\/\/github\.com\/zama-ai\/fhevm/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('in CI mode, a pin without "ci": "digest-only" is still downloaded, so it fails where upstream is unreachable', () => {
+  const { root, sync } = workspace({});
+  try {
+    const calls: string[] = [];
+    const result = sync({ ci: true, download: unreachable(calls) });
+
+    assert.equal(calls.length, 1);
+    assert.deepEqual(result.notes, []);
+    assert.equal(result.violations.length, 1);
+    assert.match(result.violations[0]?.message ?? '', /^unable to read https:\/\/github\.com\/zama-ai\/fhevm/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// Two sources of truth: upstream for the structure, the deployed tree for the content
+////////////////////////////////////////////////////////////////////////////////
+
+const UPSTREAM_COMMIT = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+const OLDER_COMMIT = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb';
+const DEPLOYED_COMMIT = 'cccccccccccccccccccccccccccccccccccccccc';
+const HOST_CONTRACTS = 'contracts/mainnet/ethereum/host-contracts';
+const UPSTREAM_FROM = 'host-contracts/contracts';
+
+const ACL_NEW = 'pragma solidity ^0.8.24;\ncontract ACL { uint256 newer; }\n';
+const ACL_OLD = 'pragma solidity ^0.8.24;\ncontract ACL { uint256 older; }\n';
+const IV_DEPLOYED = 'pragma solidity ^0.8.24;\ncontract InputVerifier { uint256 deployed; }\n';
+const IV_RENAMED = 'pragma solidity ^0.8.24;\ncontract InputVerifier { uint256 renamedSince; }\n';
+const IV_OLDER_COPY = 'pragma solidity ^0.8.24;\ncontract InputVerifier { uint256 olderCopy; }\n';
+const SHARED_NEW = 'pragma solidity ^0.8.24;\nlibrary Shared { uint256 constant NEWER = 2; }\n';
+const SHARED_OLD = 'pragma solidity ^0.8.24;\nlibrary Shared { uint256 constant OLDER = 1; }\n';
+const PROXY = 'pragma solidity ^0.8.24;\ncontract EmptyUUPSProxy { uint256 empty; }\n';
+const BRIDGE = 'pragma solidity ^0.8.24;\ncontract Bridge { uint256 bridged; }\n';
+
+/** Upstream at the pinned release: the structure, and a newer text of InputVerifier than the deployed one. */
+const UPSTREAM_TREE: Readonly<Record<string, string>> = {
+  [`${UPSTREAM_FROM}/ACL.sol`]: ACL_NEW,
+  [`${UPSTREAM_FROM}/InputVerifier.sol`]: IV_RENAMED,
+  [`${UPSTREAM_FROM}/shared/Shared.sol`]: SHARED_NEW,
+  [`${UPSTREAM_FROM}/emptyProxy/EmptyUUPSProxy.sol`]: PROXY,
+  [`${UPSTREAM_FROM}/bridge/Bridge.sol`]: BRIDGE,
+};
+
+/** Upstream at the older release the deployed InputVerifier was compiled from. */
+const OLDER_TREE: Readonly<Record<string, string>> = {
+  [`${UPSTREAM_FROM}/InputVerifier.sol`]: IV_DEPLOYED,
+};
+
+/** The deployed tree: each contract folder carries the copies it was compiled with, some of them older. */
+const DEPLOYED_TREE: Readonly<Record<string, string>> = {
+  [`${HOST_CONTRACTS}/ACL/contracts/ACL.sol`]: ACL_NEW,
+  [`${HOST_CONTRACTS}/ACL/contracts/shared/Shared.sol`]: SHARED_NEW,
+  [`${HOST_CONTRACTS}/ACL/contracts/InputVerifier.sol`]: IV_OLDER_COPY,
+  [`${HOST_CONTRACTS}/ACL/addresses/FHEVMHostAddresses.sol`]: 'pragma solidity ^0.8.24;\n',
+  [`${HOST_CONTRACTS}/ACL/@openzeppelin/contracts/Ownable.sol`]: 'pragma solidity ^0.8.24;\n',
+  [`${HOST_CONTRACTS}/InputVerifier/contracts/InputVerifier.sol`]: IV_DEPLOYED,
+  [`${HOST_CONTRACTS}/InputVerifier/contracts/ACL.sol`]: ACL_OLD,
+  [`${HOST_CONTRACTS}/InputVerifier/contracts/shared/Shared.sol`]: SHARED_OLD,
+};
+
+/** The copies: upstream's file list minus the excluded bridge, each file's content as deployed, the proxy upstream's. */
+const EXPECTED: Readonly<Record<string, string>> = {
+  'ACL.sol': ACL_NEW,
+  'InputVerifier.sol': IV_DEPLOYED,
+  'shared/Shared.sol': SHARED_NEW,
+  'emptyProxy/EmptyUUPSProxy.sol': PROXY,
+};
+
+/** Copies on disk are stored as `forge fmt` writes them, so expected content must be too. */
+function fmt(content: string): string {
+  return execFileSync('forge', ['fmt', '--raw', '-'], { encoding: 'utf8', input: content });
+}
+
+const ALL_TREES = { [UPSTREAM_COMMIT]: UPSTREAM_TREE, [OLDER_COMMIT]: OLDER_TREE, [DEPLOYED_COMMIT]: DEPLOYED_TREE };
+
+/** A downloader serving one GitHub-shaped tarball per commit, recording each commit it is asked for. */
+function serving(trees: Readonly<Record<string, Readonly<Record<string, string>>>>, calls: string[]): Downloader {
+  const archives = new Map<string, string>();
+
+  for (const [commit, files] of Object.entries(trees)) {
+    const staging = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-archive-'));
+    const root = `repository-${commit}`;
+
+    for (const [path, content] of Object.entries(files)) {
+      mkdirSync(dirname(join(staging, root, path)), { recursive: true });
+      writeFileSync(join(staging, root, path), content);
+    }
+
+    const archive = join(staging, 'prepared.tar.gz');
+    execFileSync('tar', ['-czf', archive, '-C', staging, root]);
+    archives.set(commit, archive);
+  }
+
+  return (url, destination) => {
+    const commit = url.slice(url.lastIndexOf('/') + 1);
+    calls.push(commit);
+    const archive = archives.get(commit);
+    if (archive === undefined) throw new PinnedTreeDownloadError(`cannot download '${url}'`);
+    copyFileSync(archive, destination);
+  };
+}
+
+/** The digest of the expected copies, built the way they are stored. */
+function expectedDigest(): string {
+  const scratch = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-expected-'));
+  try {
+    for (const [file, content] of Object.entries(EXPECTED)) {
+      mkdirSync(dirname(join(scratch, file)), { recursive: true });
+      writeFileSync(join(scratch, file), fmt(content));
+    }
+    return vendoredDigest(scratch);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
+  }
+}
+
+const upstreamSource = {
+  repository: 'https://github.com/zama-ai/fhevm',
+  tag: 'v0.14.7',
+  commit: UPSTREAM_COMMIT,
+  from: UPSTREAM_FROM,
+  ci: 'digest-only' as const,
+  exclude: ['bridge/Bridge.sol'],
+};
+
+const deployedSource = {
+  repository: 'https://github.com/zama-ai/zama-protocol',
+  tag: 'main',
+  commit: DEPLOYED_COMMIT,
+  from: HOST_CONTRACTS,
+  folders: ['ACL', 'InputVerifier'],
+};
+
+const deployedFromOlder = [{ tag: 'v0.12.5', commit: OLDER_COMMIT, files: ['InputVerifier.sol'] }];
+
+/**
+ * A workspace whose published package pins `./src/contracts` with both sources of truth. `copies` is what
+ * the destination holds before the run; `older` replaces `deployedFromOlder` when given.
+ */
+function twoSourcesWorkspace(
+  copies: Readonly<Record<string, string>>,
+  older: readonly Record<string, unknown>[] = deployedFromOlder,
+): {
+  readonly root: string;
+  readonly contracts: string;
+  readonly sync: (options: {
+    readonly ci: boolean;
+    readonly download: Downloader;
+  }) => ReturnType<typeof syncPinnedVendored>;
+} {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-two-sources-'));
+  const contracts = join(root, 'gen', 'pkg', 'src', 'contracts');
+
+  mkdirSync(contracts, { recursive: true });
+  writeFileSync(join(root, 'package.json'), '{"name":"workspace","private":true}\n');
+  writeFileSync(join(root, 'gen', 'package.json'), '{"name":"gen-dev","private":true}\n');
+  writeFileSync(join(root, 'gen', 'pkg', 'package.json'), '{"name":"gen"}\n');
+  for (const [file, content] of Object.entries(copies)) {
+    mkdirSync(dirname(join(contracts, file)), { recursive: true });
+    writeFileSync(join(contracts, file), content);
+  }
+
+  const manifest = parseTestNpmManifest({
+    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packages: {
+      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+      './gen': { kind: 'dev', name: 'gen-dev', private: true, member: true, publishedRelPath: './gen/pkg' },
+      './gen/pkg': {
+        kind: 'published',
+        name: 'gen',
+        member: false,
+        vendored: [
+          {
+            relPath: './src/contracts',
+            source: { ...upstreamSource, digest: expectedDigest() },
+            deployed: deployedSource,
+            ...(older.length === 0 ? {} : { deployedFromOlder: older }),
+            reason: 'r',
+          },
+        ],
+      },
+    },
+  });
+
+  return {
+    root,
+    contracts,
+    sync: ({ ci, download }) =>
+      syncPinnedVendored({
+        workspaceRoot: root,
+        manifest,
+        check: false,
+        ci,
+        download,
+        cacheRoot: join(root, '.cache'),
+      }),
+  };
+}
+
+const formattedExpected = (): Record<string, string> =>
+  Object.fromEntries(Object.entries(EXPECTED).map(([file, content]) => [file, fmt(content)]));
+
+test('two sources: upstream decides the files, the deployed tree their content, and older files are proven against their release', () => {
+  const { root, contracts, sync } = twoSourcesWorkspace({
+    'ACL.sol': fmt(ACL_OLD),
+    'Stale.sol': fmt('pragma solidity ^0.8.24;\ncontract Stale {}\n'),
+  });
+  try {
+    const calls: string[] = [];
+    const result = sync({ ci: false, download: serving(ALL_TREES, calls) });
+
+    assert.deepEqual(result.violations, []);
+    assert.deepEqual(result.notes, []);
+    assert.deepEqual([...calls].sort(), [UPSTREAM_COMMIT, OLDER_COMMIT, DEPLOYED_COMMIT].sort());
+    for (const [file, content] of Object.entries(EXPECTED)) {
+      assert.equal(readFileSync(join(contracts, file), 'utf8'), fmt(content), file);
+    }
+    assert.equal(existsSync(join(contracts, 'bridge', 'Bridge.sol')), false);
+    assert.equal(existsSync(join(contracts, 'Stale.sol')), false);
+    assert.ok(result.written.includes('removed ./src/contracts/Stale.sol'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('two sources: a deployed file that differs from upstream at its stated release is reported', () => {
+  const { root, sync } = twoSourcesWorkspace(formattedExpected(), []);
+  try {
+    const result = sync({ ci: false, download: serving(ALL_TREES, []) });
+
+    assert.deepEqual(result.violations, [
+      {
+        rule: 'vendored-sync',
+        packageKey: './gen/pkg/src/contracts',
+        message:
+          'InputVerifier.sol: the deployed copy (https://github.com/zama-ai/zama-protocol at main) differs from ' +
+          'https://github.com/zama-ai/fhevm at v0.14.7; if it was deployed from an older release, list it in ' +
+          'deployedFromOlder with that release',
+      },
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('two sources: a deployed file that upstream does not have, and a stale exclude, are reported', () => {
+  const { root, sync } = twoSourcesWorkspace(formattedExpected());
+  try {
+    const trees = {
+      ...ALL_TREES,
+      [UPSTREAM_COMMIT]: Object.fromEntries(
+        Object.entries(UPSTREAM_TREE).filter(([path]) => !path.endsWith('/ACL.sol') && !path.endsWith('/Bridge.sol')),
+      ),
+    };
+    const result = sync({ ci: false, download: serving(trees, []) });
+
+    assert.deepEqual(
+      result.violations.map((violation) => violation.message),
+      [
+        'bridge/Bridge.sol: listed in exclude, but https://github.com/zama-ai/fhevm at v0.14.7 has no such file',
+        'ACL.sol: deployed (https://github.com/zama-ai/zama-protocol at main), but https://github.com/zama-ai/fhevm ' +
+          'at v0.14.7 has no such file',
+      ],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('two sources: the digest computed from upstream is the digest of the copies the sync writes', () => {
+  const cacheRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-digest-cache-'));
+  try {
+    const digest = upstreamEntryDigest(
+      { source: upstreamSource, deployed: deployedSource, deployedFromOlder },
+      serving(ALL_TREES, []),
+      cacheRoot,
+    );
+
+    assert.equal(digest, expectedDigest());
+  } finally {
+    rmSync(cacheRoot, { recursive: true, force: true });
+  }
+});
+
+test('two sources in CI mode: the deployed tree is compared, upstream is not read, and a note says so', () => {
+  const { root, sync } = twoSourcesWorkspace(formattedExpected());
+  try {
+    const calls: string[] = [];
+    const result = sync({ ci: true, download: serving({ [DEPLOYED_COMMIT]: DEPLOYED_TREE }, calls) });
+
+    assert.deepEqual(calls, [DEPLOYED_COMMIT]);
+    assert.deepEqual(result.violations, []);
+    assert.deepEqual(result.written, []);
+    assert.deepEqual(result.notes, [
+      'gen/pkg/src/contracts: compared with https://github.com/zama-ai/zama-protocol at main, but not with ' +
+        'https://github.com/zama-ai/fhevm at v0.14.7 in CI mode, because npm-manifest.json sets "ci": ' +
+        '"digest-only" on its source: the file list, the files the deployed tree does not hold, and the release ' +
+        "each deployed file comes from are not checked; the copies match the recorded digest. Run 'fhevm-npm sync " +
+        "vendored' where gh can read that repository to check them.",
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('two sources in CI mode: a copy that differs from the deployed tree is rewritten from it', () => {
+  const copies = { ...formattedExpected(), 'ACL.sol': fmt(ACL_OLD) };
+  const { root, contracts, sync } = twoSourcesWorkspace(copies);
+  try {
+    const result = sync({ ci: true, download: serving({ [DEPLOYED_COMMIT]: DEPLOYED_TREE }, []) });
+
+    assert.equal(readFileSync(join(contracts, 'ACL.sol'), 'utf8'), fmt(ACL_NEW));
+    assert.deepEqual(result.written, ['./src/contracts/ACL.sol']);
+    assert.deepEqual(result.violations, []);
+    assert.equal(result.notes.length, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

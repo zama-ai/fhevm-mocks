@@ -129,7 +129,7 @@ export type CliOptions = {
   | { readonly command: 'update-dependencies'; readonly minAgeHours: number; readonly dryRun: boolean }
   | { readonly command: 'sync-fhevm-chains'; readonly commit?: string; readonly latest: boolean }
   | { readonly command: 'sync-hh-v2-constants'; readonly check: boolean } // hh-v2-constants
-  | { readonly command: 'sync-vendored'; readonly check: boolean; readonly digest: boolean }
+  | { readonly command: 'sync-vendored'; readonly check: boolean; readonly digest: boolean; readonly ci: boolean }
   | { readonly command: 'sync-pinned'; readonly check: boolean }
   | {
       readonly command: 'bump-vendored';
@@ -316,7 +316,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
         readonly auditLevel?: AuditLevel;
       }
     | undefined;
-  let syncVendored: { readonly check: boolean; readonly digest: boolean } | undefined;
+  let syncVendored: { readonly check: boolean; readonly digest: boolean; readonly ci: boolean } | undefined;
   let syncPinned: { readonly check: boolean } | undefined;
   let bumpVendored:
     | {
@@ -640,8 +640,13 @@ Why:
     .description('Copy every vendored file from the package that owns the original.')
     .option('--check', 'compare instead of writing, and fail on any difference', false)
     .option('--digest', 'download the pinned trees and print the digest each one implies, writing nothing', false)
-    .action((options: { readonly check: boolean; readonly digest: boolean }) => {
-      syncVendored = { check: options.check, digest: options.digest };
+    .option(
+      '--ci',
+      'CI mode: check a pin marked "ci": "digest-only" against its recorded digest, without downloading it',
+      false,
+    )
+    .action((options: { readonly check: boolean; readonly digest: boolean; readonly ci: boolean }) => {
+      syncVendored = { check: options.check, digest: options.digest, ci: options.ci };
     });
   sync
     .command('pinned')

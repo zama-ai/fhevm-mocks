@@ -148,6 +148,10 @@ export type PinnedVendoredTarget = {
   readonly directory: string;
   readonly relPath: string;
   readonly source: PinnedVendoredEntry['source'];
+  /** The deployed tree the files' content comes from, when `source` only decides which files exist. */
+  readonly deployed?: PinnedVendoredEntry['deployed'];
+  /** The deployed files that are `source` code from older releases. */
+  readonly deployedFromOlder?: PinnedVendoredEntry['deployedFromOlder'];
   /** Index in the package's own `vendored` array, so a message can name the entry to edit. Taken
    *  before pinned entries are filtered out, or it would point at the wrong element. */
   readonly entryIndex: number;
@@ -168,6 +172,8 @@ export function pinnedVendoredTargets(workspaceRoot: string, manifest: NpmManife
         directory: safeResolve(pkg.directory, entry.relPath, 'vendored destination'),
         relPath: entry.relPath,
         source: entry.source,
+        deployed: entry.deployed,
+        deployedFromOlder: entry.deployedFromOlder,
         entryIndex,
       })),
   );

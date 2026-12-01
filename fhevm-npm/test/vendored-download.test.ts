@@ -14,7 +14,17 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { type Downloader, archiveUrl, downloadPinnedTree, withPinnedTree } from '../base/vendored-download.ts';
+import {
+  type CurlRunner,
+  type Downloader,
+  type GhRunner,
+  PinnedTreeDownloadError,
+  anonymousThenGhDownloader,
+  archiveUrl,
+  downloadPinnedTree,
+  ghDownloader,
+  withPinnedTree,
+} from '../base/vendored-download.ts';
 
 const source = {
   repository: 'https://github.com/zama-ai/fhevm',
@@ -40,13 +50,89 @@ function servingArchive(files: Readonly<Record<string, string>>, rootName = `fhe
   };
 }
 
-test('the archive URL is codeload at the exact commit', () => {
+test('the archive URL is the GitHub API tarball at the exact commit, which serves a private repository', () => {
   assert.equal(
     archiveUrl(source),
-    'https://codeload.github.com/zama-ai/fhevm/tar.gz/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519',
+    'https://api.github.com/repos/zama-ai/fhevm/tarball/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519',
   );
   assert.equal(archiveUrl({ ...source, repository: 'https://github.com/zama-ai/fhevm.git' }), archiveUrl(source));
   assert.equal(archiveUrl({ ...source, repository: 'https://github.com/zama-ai/fhevm/' }), archiveUrl(source));
+});
+
+test('the default downloader asks the authenticated GitHub CLI for the archive and writes it to the destination', () => {
+  const calls: { readonly args: readonly string[]; readonly output: string }[] = [];
+  const run: GhRunner = (args, output) => {
+    calls.push({ args, output });
+  };
+
+  ghDownloader(run)(archiveUrl(source), '/scratch/source.tar.gz');
+
+  assert.deepEqual(calls, [
+    {
+      args: ['api', 'https://api.github.com/repos/zama-ai/fhevm/tarball/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519'],
+      output: '/scratch/source.tar.gz',
+    },
+  ]);
+});
+
+test('a failed download is a PinnedTreeDownloadError that says which token can read the source, with the error of gh', () => {
+  const run: GhRunner = () => {
+    throw new Error('gh: HTTP 404');
+  };
+
+  assert.throws(
+    () => {
+      ghDownloader(run)(archiveUrl(source), '/scratch/source.tar.gz');
+    },
+    (error: unknown) => {
+      assert.ok(error instanceof PinnedTreeDownloadError);
+      assert.equal(
+        error.message,
+        "cannot download 'https://api.github.com/repos/zama-ai/fhevm/tarball/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519' " +
+          'with the GitHub CLI. A private repository needs an authenticated gh: run `gh auth status` locally; in CI, ' +
+          "set GH_TOKEN to a token that can read that repository (a workflow's own github.token cannot read another " +
+          'private repository). Error of gh: gh: HTTP 404',
+      );
+      return true;
+    },
+  );
+});
+
+test('the default downloader reads a public repository anonymously first, so CI needs no token for it', () => {
+  const curlCalls: { readonly url: string; readonly output: string }[] = [];
+  const ghCalls: (readonly string[])[] = [];
+  const curl: CurlRunner = (url, output) => {
+    curlCalls.push({ url, output });
+  };
+  const gh: GhRunner = (args) => {
+    ghCalls.push(args);
+  };
+
+  anonymousThenGhDownloader(curl, gh)(archiveUrl(source), '/scratch/source.tar.gz');
+
+  assert.deepEqual(curlCalls, [
+    {
+      url: 'https://codeload.github.com/zama-ai/fhevm/tar.gz/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519',
+      output: '/scratch/source.tar.gz',
+    },
+  ]);
+  assert.deepEqual(ghCalls, []);
+});
+
+test('the default downloader falls back to the authenticated GitHub CLI when the anonymous download fails', () => {
+  const ghCalls: (readonly string[])[] = [];
+  const curl: CurlRunner = () => {
+    throw new Error('curl: (22) The requested URL returned error: 404');
+  };
+  const gh: GhRunner = (args) => {
+    ghCalls.push(args);
+  };
+
+  anonymousThenGhDownloader(curl, gh)(archiveUrl(source), '/scratch/source.tar.gz');
+
+  assert.deepEqual(ghCalls, [
+    ['api', 'https://api.github.com/repos/zama-ai/fhevm/tarball/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519'],
+  ]);
 });
 
 test('a non-github source is refused, because only that host can be downloaded without git', () => {

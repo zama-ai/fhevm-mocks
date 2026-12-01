@@ -192,6 +192,7 @@ async function run(options: ParsedRun): Promise<void> {
       manifest,
       check: options.check,
       digest: options.digest,
+      ci: options.ci,
       verbose: hasDetailedOutput(options.verbosity),
     });
     printReport(report, options.verbosity);

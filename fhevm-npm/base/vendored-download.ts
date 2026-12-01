@@ -1,8 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import {
+  closeSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   readdirSync,
   renameSync,
@@ -13,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * The pinned upstream tree, fetched over plain HTTPS.
+ * The pinned upstream tree, fetched as an archive from the GitHub API.
  *
  * Deliberately not git: the enclosing repository is not the upstream one anywhere except this workspace,
  * so `git cat-file` only ever worked here by coincidence. Nothing is written to any `.git`, and no
@@ -27,11 +29,78 @@ export type PinnedSource = {
 
 export type Downloader = (url: string, destination: string) => void;
 
+/** Runs `gh` with these arguments and writes its standard output to the file `output`. */
+export type GhRunner = (args: readonly string[], output: string) => void;
+
+/**
+ * The archive could not be downloaded. Kept apart from every other failure to read a pinned tree, because
+ * its cause is the network or the credentials, never the cache: a caller must not suggest clearing it.
+ */
+export class PinnedTreeDownloadError extends Error {
+  override readonly name = 'PinnedTreeDownloadError';
+}
+
+/**
+ * Downloads through the GitHub CLI, which sends the credentials of `gh auth login` locally and of `GH_TOKEN`
+ * in CI. An anonymous download no longer works: the upstream `zama-ai/fhevm` is a private repository, and
+ * GitHub answers 404 to every anonymous request for it.
+ */
+export function ghDownloader(run: GhRunner = runGh): Downloader {
+  return (url, destination) => {
+    try {
+      run(['api', url], destination);
+    } catch (error) {
+      // gh's own advice in a workflow is `GH_TOKEN: ${{ github.token }}`, which only reads the workflow's
+      // repository. Say which token works, so that advice is not followed for another private repository.
+      throw new PinnedTreeDownloadError(
+        `cannot download '${url}' with the GitHub CLI. A private repository needs an authenticated gh: ` +
+          `run \`gh auth status\` locally; in CI, set GH_TOKEN to a token that can read that repository ` +
+          `(a workflow's own github.token cannot read another private repository). Error of gh: ${errorText(error)}`,
+      );
+    }
+  };
+}
+
+/** Downloads a URL anonymously into the file `output`, and throws when the server answers an error. */
+export type CurlRunner = (url: string, output: string) => void;
+
+/**
+ * Reads a public repository anonymously from codeload, and falls back to the GitHub CLI when that fails.
+ * The order matters in CI: there, `gh` refuses to run at all without a GH_TOKEN, even for a public
+ * repository, while codeload serves a public one to anybody. A private repository answers 404 to the
+ * anonymous request, and `gh` then reads it with the caller's credentials.
+ */
+export function anonymousThenGhDownloader(curl: CurlRunner = runCurl, gh: GhRunner = runGh): Downloader {
+  const authenticated = ghDownloader(gh);
+
+  return (url, destination) => {
+    try {
+      curl(codeloadUrl(url), destination);
+    } catch {
+      authenticated(url, destination);
+    }
+  };
+}
+
+const defaultDownloader: Downloader = anonymousThenGhDownloader();
+
+/** The anonymous codeload URL of the archive the GitHub API URL names. */
+function codeloadUrl(apiUrl: string): string {
+  const match = /^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/]+)\/tarball\/([0-9a-f]{40})$/.exec(apiUrl);
+  if (match === null) throw new Error(`not a GitHub API archive URL: ${apiUrl}`);
+
+  return `https://codeload.github.com/${match[1]!}/${match[2]!}/tar.gz/${match[3]!}`;
+}
+
 /**
  * Downloads the commit as an archive and returns the directory holding `source.from`. The caller owns
  * the returned path's parent and must remove it; `withPinnedTree` keeps one per commit instead.
  */
-export function downloadPinnedTree(source: PinnedSource, into: string, download: Downloader = curl): string {
+export function downloadPinnedTree(
+  source: PinnedSource,
+  into: string,
+  download: Downloader = defaultDownloader,
+): string {
   const archive = join(into, 'source.tar.gz');
   download(archiveUrl(source), archive);
 
@@ -64,14 +133,18 @@ export function pinnedTreeCacheRoot(): string {
 export function withPinnedTree<T>(
   source: PinnedSource,
   body: (tree: string) => T,
-  download: Downloader = curl,
+  download: Downloader = defaultDownloader,
   cacheRoot: string | undefined = undefined,
 ): T {
   return body(cachedPinnedTree(source, cacheRoot ?? pinnedTreeCacheRoot(), download));
 }
 
 /** The directory holding `source.from` at `source.commit`, downloading once per commit into `cacheRoot`. */
-export function cachedPinnedTree(source: PinnedSource, cacheRoot: string, download: Downloader = curl): string {
+export function cachedPinnedTree(
+  source: PinnedSource,
+  cacheRoot: string,
+  download: Downloader = defaultDownloader,
+): string {
   const slot = join(cacheRoot, cacheKey(source));
   const extracted = join(slot, EXTRACTED_NAME);
 
@@ -125,9 +198,10 @@ function countFiles(directory: string): number {
   return entries.filter((entry) => !entry.isDirectory()).length;
 }
 
+/** The GitHub API archive of the commit. Unlike codeload, it answers an authenticated request for a private repository. */
 export function archiveUrl(source: PinnedSource): string {
   const { owner, name } = githubRepository(source);
-  return `https://codeload.github.com/${owner}/${name}/tar.gz/${source.commit}`;
+  return `https://api.github.com/repos/${owner}/${name}/tarball/${source.commit}`;
 }
 
 /** `<owner>-<repo>-<commit>`: unique per pinned commit, and readable when the cache is listed. */
@@ -160,9 +234,31 @@ function subtreeOf(extracted: string, source: PinnedSource): string {
   return tree;
 }
 
-function curl(url: string, destination: string): void {
+function runCurl(url: string, output: string): void {
   // `--fail` so an HTML error page is never mistaken for an archive, `--location` for codeload's redirect.
-  execFileSync('curl', ['--fail', '--silent', '--show-error', '--location', '--output', destination, url], {
+  execFileSync('curl', ['--fail', '--silent', '--show-error', '--location', '--output', output, url], {
     stdio: ['ignore', 'ignore', 'pipe'],
   });
+}
+
+function runGh(args: readonly string[], output: string): void {
+  // The archive goes straight to the file: it is tens of megabytes, too large to hold in a buffer.
+  // `gh api` exits non-zero on an HTTP error, so an error body is never mistaken for an archive.
+  const file = openSync(output, 'w');
+
+  try {
+    execFileSync('gh', [...args], { stdio: ['ignore', file, 'pipe'] });
+  } finally {
+    closeSync(file);
+  }
+}
+
+/** What gh printed on its standard error, or the message of the error when it printed nothing. */
+function errorText(error: unknown): string {
+  const stderr = (error as { readonly stderr?: unknown }).stderr;
+  const printed = stderr instanceof Buffer ? stderr.toString('utf8').trim() : '';
+
+  if (printed.length > 0) return printed;
+
+  return error instanceof Error ? error.message : String(error);
 }
