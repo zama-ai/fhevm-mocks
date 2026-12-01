@@ -311,7 +311,7 @@ Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
 
 Evidence:
 
-- `fhevm-npm/base/forge-std-api.ts:19` shows that `FORGE_STD_API_SOURCES` lists only `StdFhevmEncrypt.sol`, `TypedValue.sol` and `LibEncryptedInput.sol`, so the functions of the other `StdFhevm*.sol` contracts, and the types they use, have no tag and no reference file. Fix: tag and document them, then add their sources to the list.
+- `fhevm-npm/base/forge-std-api.ts:19` shows that `FORGE_STD_API_SOURCES` lists only `StdFhevmEncrypt.sol`, `StdFhevmDecrypt.sol` and the sources of the types they use, so the functions of the other `StdFhevm*.sol` contracts, and the types they use, have no tag and no reference file. Fix: tag and document them, then add their sources to the list.
 
 The reference of forge-fhevm-std is `foundry/forge-fhevm-std/reference/`, and [NR-94](../../../fhevm-npm/rules/entries/NR-94.md)
 says what it holds and how it is reviewed. This rule says how the Solidity sources mark the API it declares. A test
