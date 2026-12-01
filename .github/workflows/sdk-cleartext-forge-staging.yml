@@ -1,0 +1,126 @@
+name: sdk-cleartext-forge-staging
+
+# Keeps the ready-to-mirror branch forge-X.Y.x equal to foundry/forge-fhevm-std/pkg of release/X.Y.x, and
+# proves that branch works with `forge install`.
+#
+# forge-X.Y.x is rebuilt from scratch: one parentless commit whose tree is exactly pkg/. It is a preview
+# of what would be mirrored now. Nothing releases from it and no user installs it, so it can be deleted
+# at any time: the next push to the release branch, or a manual run, recreates it.
+#
+# A manual run (workflow_dispatch) must be started on a release/X.Y.x branch. GitHub only offers the
+# button for a workflow that also exists on the default branch, which is why a copy lives on main.
+
+on:
+  push:
+    branches:
+      - 'release/*.*.x'
+  workflow_dispatch:
+
+# No permissions at the workflow level — each job declares only what it needs.
+permissions: {}
+
+# Workflow level, not job level: a newer run never rebuilds the branch while an older run's consumer job
+# is still installing it. A newer run waits; a run still pending when an even newer one arrives is
+# cancelled by GitHub (a grey run in the list, not a fault). The last run leaves the branch on the newest tip.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  staging:
+    name: sdk-cleartext-forge-staging/staging
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: 'write' # Required to push the forge-X.Y.x branch
+    outputs:
+      commit: ${{ steps.build.outputs.commit }}
+    steps:
+      # -----------------------------------------------------------------------
+      # 0. Branch gate
+      #    Only a release line has a ready-to-mirror branch. A tag, main, or any
+      #    other branch is refused before checkout: nothing from it is fetched.
+      # -----------------------------------------------------------------------
+      - name: Refuse any ref but a release line
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          if [[ ! "$REF" =~ ^refs/heads/release/[0-9]+\.[0-9]+\.x$ ]]; then
+            echo "::error::forge-staging only runs on a release/X.Y.x branch; this run is on ${REF}"
+            exit 1
+          fi
+
+      # -----------------------------------------------------------------------
+      # 1. Checkout
+      #    The shallow checkout of this commit holds the pkg/ tree, which is all
+      #    the branch is made of. persist-credentials: false keeps the token out
+      #    of the git config; step 2 passes it to the one push that needs it.
+      # -----------------------------------------------------------------------
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+
+      # -----------------------------------------------------------------------
+      # 2. Rebuild forge-X.Y.x
+      #    scripts/forge-staging-build.sh in remote mode — the same script a
+      #    developer runs locally, so the same source gives the same commit:
+      #    - a run whose commit is no longer the tip of its release branch
+      #      pushes nothing (a re-run of an old run would put old content back);
+      #    - the same pkg/ tree as the branch already has: no push; `commit`
+      #      is the existing branch commit, which the consumer test re-tests;
+      #    - the push is leased on what was read, so a branch that moved
+      #      meanwhile is never overwritten.
+      # -----------------------------------------------------------------------
+      - name: Rebuild the ready-to-mirror branch
+        id: build
+        env:
+          REF: ${{ github.ref }}
+          FHEVM_PUSH_TOKEN: ${{ github.token }}
+        run: |
+          ./scripts/forge-staging-build.sh "$GITHUB_SHA" \
+            --release "${REF#refs/heads/}" --github "$GITHUB_REPOSITORY" --output "$GITHUB_OUTPUT"
+
+  consumer:
+    name: sdk-cleartext-forge-staging/consumer
+    needs: staging
+    # Whenever there is a commit to test (every run but a stale one), even when pkg/ did not change: the
+    # test also depends on files outside pkg/ (the dependency versions, this workflow, the script), and a
+    # re-run after a red consumer test must run it again rather than turn green. It takes about a minute.
+    if: needs.staging.outputs.commit != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: 'read' # Required to checkout repository code
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+
+      # -----------------------------------------------------------------------
+      # Node.js runs no install here: the test uses it only to read version
+      # ranges from package.json files and the JSON test report. Nothing comes
+      # from npm, so the job needs no safe-chain: forge-std and encrypted-types
+      # come from git with forge install, @fhevm/solidity from Soldeer.
+      # -----------------------------------------------------------------------
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '>=22.23.4 <23'
+          package-manager-cache: 'false' # nothing to cache, and no cache a push run could poison
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        with:
+          version: v1.5.1
+
+      # -----------------------------------------------------------------------
+      # The consumer test itself: forge install of the branch commit from this
+      # repository (a fork tests its own branch), the README quickstart, and a
+      # build of every installed file. See the script's header.
+      # -----------------------------------------------------------------------
+      - name: forge install the ready-to-mirror branch and run the README quickstart
+        env:
+          FHEVM_STAGING_COMMIT: ${{ needs.staging.outputs.commit }}
+        run: ./scripts/forge-consumer-test.sh "$GITHUB_REPOSITORY" "$FHEVM_STAGING_COMMIT"
