@@ -1,0 +1,37 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "decrypt.generateTransportKeypair",
+  "api": {
+    "contract": "StdFhevmDecrypt",
+    "source": "pkg/src/StdFhevmDecrypt.sol",
+    "name": "generateTransportKeypair",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [],
+        "returns": [
+          {
+            "name": "keypair",
+            "type": "TransportKeypair memory",
+            "description": "A fresh keypair, to sign a permit for and to decrypt with."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Generates a fresh transport keypair, to sign a decryption permit for.",
+    "description": "A user decryption returns the cleartexts masked for a transport key, and `decrypt` unmasks them with the public key of that keypair. Generate a keypair, sign a permit that names its public key with `signLegacyDecryptionPermit`, then pass both to `decrypt`.\n\nThe `decrypt` forms that take a wallet label or a private key generate a keypair of their own for each call.",
+    "callouts": [
+      {
+        "kind": "note",
+        "markdown": "It is not metered: Foundry gas metering is paused during the call, so it adds nothing to the gas of the test."
+      }
+    ],
+    "examples": [{ "path": "test/examples/decrypt/Decrypt.t.sol", "region": "byPermit" }],
+    "related": ["decrypt.signLegacyDecryptionPermit", "decrypt.decrypt"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-N3WpW7hucTB3ZdybqQK0/SWAfKEhzf6RvhrpYaBcZTY="
+  }
+}

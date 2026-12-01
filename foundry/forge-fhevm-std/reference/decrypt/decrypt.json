@@ -1,0 +1,1141 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "decrypt.decrypt",
+  "api": {
+    "contract": "StdFhevmDecrypt",
+    "source": "pkg/src/StdFhevmDecrypt.sol",
+    "name": "decrypt",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "ebool", "description": "The encrypted `ebool` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint8", "description": "The encrypted `euint8` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint16", "description": "The encrypted `euint16` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint32", "description": "The encrypted `euint32` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint64", "description": "The encrypted `euint64` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint128", "description": "The encrypted `euint128` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint256", "description": "The encrypted `euint256` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "eaddress", "description": "The encrypted `eaddress` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "ebool", "description": "The encrypted `ebool` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint8", "description": "The encrypted `euint8` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint16", "description": "The encrypted `euint16` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint32", "description": "The encrypted `euint32` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint64", "description": "The encrypted `euint64` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint128", "description": "The encrypted `euint128` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint256", "description": "The encrypted `euint256` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "eaddress", "description": "The encrypted `eaddress` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "ebool", "description": "The encrypted `ebool` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint8", "description": "The encrypted `euint8` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint16", "description": "The encrypted `euint16` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint32", "description": "The encrypted `euint32` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint64", "description": "The encrypted `euint64` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint128", "description": "The encrypted `euint128` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint256", "description": "The encrypted `euint256` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "eaddress", "description": "The encrypted `eaddress` to decrypt." },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "bytes32",
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "bytes32",
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
+          },
+          {
+            "name": "e",
+            "type": "bytes32",
+            "description": "The fifth encrypted value to decrypt, as `bytes32`: read it back at index 4."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "bytes32",
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "bytes32",
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
+          },
+          {
+            "name": "e",
+            "type": "bytes32",
+            "description": "The fifth encrypted value to decrypt, as `bytes32`: read it back at index 4."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "bytes32",
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "bytes32",
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
+          },
+          {
+            "name": "e",
+            "type": "bytes32",
+            "description": "The fifth encrypted value to decrypt, as `bytes32`: read it back at index 4."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "handles",
+            "type": "bytes32[] memory",
+            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(value)`: read value `i` back at index `i`."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "handles",
+            "type": "bytes32[] memory",
+            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(value)`: read value `i` back at index `i`."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "handles",
+            "type": "bytes32[] memory",
+            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(value)`: read value `i` back at index `i`."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "abiEncryptedValues",
+            "type": "bytes memory",
+            "description": "`abi.encode` of the encrypted values to decrypt, such as `abi.encode(a, b)`: read value `i` back at index `i`."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "abiEncryptedValues",
+            "type": "bytes memory",
+            "description": "`abi.encode` of the encrypted values to decrypt, such as `abi.encode(a, b)`: read value `i` back at index `i`."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "abiEncryptedValues",
+            "type": "bytes memory",
+            "description": "`abi.encode` of the encrypted values to decrypt, such as `abi.encode(a, b)`: read value `i` back at index `i`."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract that holds the values: the reader must be allowed on each value, and so must this contract."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair that `permit` names, from `generateTransportKeypair`."
+          },
+          {
+            "name": "permit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Decrypts encrypted values that a user may read, as that user, and returns their cleartexts.",
+    "description": "User decryption: the reader proves who they are, and gets back the cleartext of values that `FHE.allow` gave them access to, through `contractAddress`. It runs against the current stack: the local one, or the stack of the forked chain.\n\nThree ways to say who reads, for every form:\n\n- **a wallet label**, such as `\"alice\"`: the wallet of `makeAddrAndKey(\"alice\")`;\n- **a private key**: each call signs a permit of its own, for `contractAddress`, valid for one day;\n- **a keypair and a signed permit**, from `generateTransportKeypair` and `signLegacyDecryptionPermit`: one permit serves many calls, and a delegate reads through it.\n\nWhat to decrypt:\n\n- one encrypted value, `ebool` to `euint256` or `eaddress`: it returns the cleartext, typed;\n- two to five values as `bytes32`, a `bytes32[]` array, or `abi.encode` of the values: it returns a `Plaintexts`, the cleartexts in the order given.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "The reader must be allowed on each value, as `FHE.allow(value, reader)` does, and so must `contractAddress`: otherwise the call reverts. A value opened to everyone with `FHE.makePubliclyDecryptable` is read with `decryptPublic` instead."
+      },
+      {
+        "kind": "note",
+        "markdown": "The `bytes32` forms take a value in its raw form, such as `euint32.unwrap(value)`, and do not check its type there: the accessors of `Plaintexts` check it when you read it."
+      },
+      {
+        "kind": "note",
+        "markdown": "It is not metered: Foundry gas metering is paused during the call, so it adds nothing to the gas of the test."
+      }
+    ],
+    "examples": [
+      { "title": "A wallet label", "path": "test/examples/decrypt/Decrypt.t.sol", "region": "byLabel" },
+      { "title": "A private key", "path": "test/examples/decrypt/Decrypt.t.sol", "region": "byKey" },
+      { "title": "A keypair and a permit", "path": "test/examples/decrypt/Decrypt.t.sol", "region": "byPermit" },
+      { "title": "Several values, as an array", "path": "test/examples/decrypt/Decrypt.t.sol", "region": "array" },
+      { "title": "Two to five values", "path": "test/examples/decrypt/Decrypt.t.sol", "region": "positional" },
+      { "title": "An abi-encoded list", "path": "test/examples/decrypt/Decrypt.t.sol", "region": "abiEncoded" },
+      { "title": "As a delegate", "path": "test/examples/decrypt/Decrypt.t.sol", "region": "delegated" }
+    ],
+    "related": ["decrypt.signLegacyDecryptionPermit", "decrypt.generateTransportKeypair", "types.Plaintexts"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-nlYYdWtQCcZtt4x7PzLpggMwalo6CUwcVISC2B4vFWk="
+  }
+}

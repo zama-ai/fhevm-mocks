@@ -1,0 +1,34 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "plaintexts.abiEncoded",
+  "api": {
+    "contract": "LibPlaintexts",
+    "source": "pkg/src/LibPlaintexts.sol",
+    "name": "abiEncoded",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          }
+        ],
+        "returns": [
+          { "name": "", "type": "bytes memory", "description": "The cleartexts, one 32-byte word each, in order." }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the cleartexts of a `Plaintexts`, abi-encoded.",
+    "description": "One 32-byte word per cleartext, in order, each clamped to its type: the `abi.encode` of the clear values, so `abi.decode(clears.abiEncoded(), (uint8, uint32))` reads them back.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "raw" }],
+    "related": ["plaintexts.handles", "types.Plaintexts"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-o1fvaMhRRVUcj5NGBTLXoJAuZcD3x6KQ8U9wq62asTU="
+  }
+}

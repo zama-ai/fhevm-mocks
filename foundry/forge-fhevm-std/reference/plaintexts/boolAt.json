@@ -1,0 +1,42 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "plaintexts.boolAt",
+  "api": {
+    "contract": "LibPlaintexts",
+    "source": "pkg/src/LibPlaintexts.sol",
+    "name": "boolAt",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          {
+            "name": "index",
+            "type": "uint256",
+            "description": "The position of the value, from `0`, in the order the values were given to `decrypt`."
+          }
+        ],
+        "returns": [{ "name": "", "type": "bool", "description": "The cleartext `bool` at `index`." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reads cleartext `index` of a `Plaintexts` as a `bool`.",
+    "description": "Returns the cleartext at `index` as a `bool`. It checks first that the value at `index` was encrypted as an `ebool`.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "Read value `i` with the accessor of its type: another type reverts with `TypeMismatch`, and an index past the last value with `IndexOutOfBounds`."
+      }
+    ],
+    "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "byIndex" }],
+    "related": ["plaintexts.plaintext", "plaintexts.typeNameAt", "types.Plaintexts"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-YeE/RuSewwZYr6mKHI8FwB2Rlph8UZtqipO1WHOWsvQ="
+  }
+}

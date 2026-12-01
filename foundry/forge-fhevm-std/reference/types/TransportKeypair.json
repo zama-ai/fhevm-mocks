@@ -1,0 +1,31 @@
+{
+  "$schema": "../type.schema.json",
+  "id": "types.TransportKeypair",
+  "api": {
+    "kind": "struct",
+    "name": "TransportKeypair",
+    "source": "pkg/src/StdFhevmDecrypt.sol",
+    "fields": [
+      {
+        "name": "publicKey",
+        "type": "bytes",
+        "description": "The public key, which a permit names, and with which `decrypt` unmasks the cleartexts."
+      },
+      {
+        "name": "privateKey",
+        "type": "bytes",
+        "description": "The private key, kept with the public key. This library does not use it."
+      }
+    ],
+    "members": []
+  },
+  "doc": {
+    "summary": "A transport keypair: the key that a user decryption is masked for.",
+    "description": "Returned by `generateTransportKeypair`. A permit names its public key, and `decrypt` unmasks the cleartexts with that public key, so a permit works only with the keypair it was signed for. The private key is not used.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/decrypt/Decrypt.t.sol", "region": "byPermit" }],
+    "related": ["decrypt.generateTransportKeypair", "decrypt.signLegacyDecryptionPermit"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-BK4ibcpIaZ3KKLIrkFG9WFzP43G+73OGNujf7ojEKL0="
+  }
+}

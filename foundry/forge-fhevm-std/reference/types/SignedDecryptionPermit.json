@@ -1,0 +1,49 @@
+{
+  "$schema": "../type.schema.json",
+  "id": "types.SignedDecryptionPermit",
+  "api": {
+    "kind": "struct",
+    "name": "SignedDecryptionPermit",
+    "source": "pkg/src/StdFhevmDecrypt.sol",
+    "fields": [
+      { "name": "version", "type": "uint8", "description": "The format of the permit: `1`." },
+      {
+        "name": "transportPublicKey",
+        "type": "bytes",
+        "description": "The public key of the keypair to decrypt with."
+      },
+      {
+        "name": "contractAddresses",
+        "type": "address[]",
+        "description": "The contracts whose values the permit covers."
+      },
+      { "name": "startTimestamp", "type": "uint256", "description": "When the permit starts to be valid, in seconds." },
+      {
+        "name": "durationSeconds",
+        "type": "uint256",
+        "description": "How long the permit stays valid, in seconds: a whole number of days."
+      },
+      { "name": "signature", "type": "bytes", "description": "The signature of the request, `r`, `s` then `v`." },
+      {
+        "name": "signerAddress",
+        "type": "address",
+        "description": "The account that signed: the reader, or a delegate."
+      },
+      {
+        "name": "delegatorAddress",
+        "type": "address",
+        "description": "The account whose access the signer reads through, or the zero address when the signer reads its own."
+      }
+    ],
+    "members": []
+  },
+  "doc": {
+    "summary": "A signed decryption permit: who may decrypt, which contracts, for how long.",
+    "description": "Returned by `signLegacyDecryptionPermit`, and passed to `decrypt` with the keypair it names. Its fields are what was signed, and a test may read them. Build a permit only with `signLegacyDecryptionPermit`: a field changed by hand no longer matches the signature, and `decrypt` refuses the permit.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/decrypt/Decrypt.t.sol", "region": "byPermit" }],
+    "related": ["decrypt.signLegacyDecryptionPermit"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-sXfqKP6NnGPd01OrYmaCuiY/sdo5vBMozlOxVOQUavw="
+  }
+}

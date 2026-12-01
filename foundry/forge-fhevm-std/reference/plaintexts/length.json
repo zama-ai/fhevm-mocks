@@ -1,0 +1,32 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "plaintexts.length",
+  "api": {
+    "contract": "LibPlaintexts",
+    "source": "pkg/src/LibPlaintexts.sol",
+    "name": "length",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          }
+        ],
+        "returns": [{ "name": "", "type": "uint256", "description": "How many cleartexts the list holds." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns how many cleartexts a `Plaintexts` holds.",
+    "description": "The number of encrypted values given to `decrypt`, so a valid index runs from `0` to `length() - 1`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "inspect" }],
+    "related": ["plaintexts.typeNameAt", "types.Plaintexts"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-X1Tp7IBqTcEO9+UbmZFsx4hu9h/KXLSf2rMERyYEJdA="
+  }
+}
