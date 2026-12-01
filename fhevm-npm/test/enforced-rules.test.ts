@@ -129,6 +129,14 @@ test('an option that turns the check off, or an empty value, does not count as t
   assertNo(['check', 'deployments', '--base', '', '--rule-id', 'NR-84']);
 });
 
+test('sync vendored enforces the deployed comparison only when it fetches, and fully only outside CI mode', () => {
+  assert.deepEqual(runCli(['sync', 'vendored', '--rule-id', 'NR-42d']), { status: 0, output: '' });
+  // --check compares the digest without fetching, --digest prints instead of checking, and --ci leaves fhevm unread.
+  assertNo(['sync', 'vendored', '--check', '--rule-id', 'NR-42d']);
+  assertNo(['sync', 'vendored', '--digest', '--rule-id', 'NR-42d']);
+  assertNo(['sync', 'vendored', '--ci', '--rule-id', 'NR-42d']);
+});
+
 test('the help command never answers --rule-id, so it cannot claim every rule', () => {
   assert.notEqual(runCli(['help', 'check', 'names', '--rule-id', UNKNOWN_RULE]).status, 0);
   assert.notEqual(runCli(['check', 'help', 'names', '--rule-id', UNKNOWN_RULE]).status, 0);

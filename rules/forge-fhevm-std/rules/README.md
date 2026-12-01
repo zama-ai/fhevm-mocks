@@ -41,7 +41,7 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 | Group                 | Description                                                                                                                                          | Rules | Full text                         |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- | --------------------------------- |
-| [Layers](#layers)     | Read these rules before you edit a `.sol` file, to learn whether it is generated and what it may import.                                             | 5     | [layers.md](groups/layers.md)     |
+| [Layers](#layers)     | Read these rules before you edit a `.sol` file, to learn whether it is generated and what it may import.                                             | 6     | [layers.md](groups/layers.md)     |
 | [Design](#design)     | Read these rules before you add or change a helper, a public entry, a name, or a setup error.                                                        | 14    | [design.md](groups/design.md)     |
 | [Runtime](#runtime)   | Read these rules before you change how a stack is found, prepared, upgraded, or read, on a fork or locally.                                          | 15    | [runtime.md](groups/runtime.md)   |
 | [Tests](#tests)       | Read these rules when you write or review a test under `test/`.                                                                                      | 7     | [tests.md](groups/tests.md)       |
@@ -49,13 +49,14 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Layers
 
-| ID                                     | Rule                                      | Short rule                                                                                                               | Old number | Check   | Issues     |
-| -------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------- | ------- | ---------- |
-| [FR-01](entries/FR-01.md) `[RETIRED]`  | Edit at the source, then regenerate       | Merged into R-02.                                                                                                        | 1.1        | missing |            |
-| [FR-02](entries/FR-02.md) `[RETIRED]`  | Never add a file to a generated directory | Merged into R-03.                                                                                                        | 1.2        | missing |            |
-| [FR-03](entries/FR-03.md) `[CONFLICT]` | `<vN-1>` is frozen                        | Do not change `<vN-1>` unless a shared generator forces the change, and say so when it does.                             | 1.3        | missing | I-13       |
-| [FR-05](entries/FR-05.md) `[CONFLICT]` | `shared/` never touches the forge VM      | Code in `shared/` never uses the forge VM or a cheatcode.                                                                | 2.1        | missing | I-13, I-29 |
-| [FR-20](entries/FR-20.md) `[VIOLATED]` | forge-std stops at `pkg/src/`             | Files in `pkg/src/_host/` import nothing from forge-std, and files in `pkg/src/` use forge-std wherever it has the type. | 2.16       | missing |            |
+| ID                                     | Rule                                               | Short rule                                                                                                                                                                  | Old number | Check   | Issues     |
+| -------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------- | ---------- |
+| [FR-01](entries/FR-01.md) `[RETIRED]`  | Edit at the source, then regenerate                | Merged into R-02.                                                                                                                                                           | 1.1        | missing |            |
+| [FR-02](entries/FR-02.md) `[RETIRED]`  | Never add a file to a generated directory          | Merged into R-03.                                                                                                                                                           | 1.2        | missing |            |
+| [FR-03](entries/FR-03.md) `[CONFLICT]` | `<vN-1>` is frozen                                 | Do not change `<vN-1>` unless a shared generator forces the change, and say so when it does.                                                                                | 1.3        | missing | I-13       |
+| [FR-05](entries/FR-05.md) `[CONFLICT]` | `shared/` never touches the forge VM               | Code in `shared/` never uses the forge VM or a cheatcode.                                                                                                                   | 2.1        | missing | I-13, I-29 |
+| [FR-20](entries/FR-20.md) `[VIOLATED]` | forge-std stops at `pkg/src/`                      | Files in `pkg/src/_host/` import nothing from forge-std, and files in `pkg/src/` use forge-std wherever it has the type.                                                    | 2.16       | missing |            |
+| [FR-43](entries/FR-43.md) `[HOLD]`     | A Forge file runs only in the Forge VM or on anvil | A host contract that imports `forge-std/Vm.sol` is named `CleartextForge*.sol`, runs only in the Forge in-memory VM or on anvil, and is exempt from the EIP-170 size limit. |            | script  |            |
 
 ## Design
 
