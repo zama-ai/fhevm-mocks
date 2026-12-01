@@ -2,10 +2,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /**
- * The rules of rules/fhevm-npm/rules/ that each command enforces, keyed by the command path as typed
- * after `fhevm-npm`. `<command> --rule-id <ID>` answers from this table: exit 0 when the command lists
- * the ID, 1 otherwise. A rule's `checked-by` names one of these commands, and the registry script
- * proves the link by asking that command.
+ * The rules that each command enforces, from rules/fhevm-npm/rules/, rules/forge-fhevm-std/rules/ or
+ * rules/global/rules/, keyed by the command path as typed after `fhevm-npm`. `<command> --rule-id <ID>`
+ * answers from this table: exit 0 when the command lists the ID, 1 otherwise. A rule's `checked-by` names
+ * one of these commands, and the registry script proves the link by asking that command.
  *
  * A command that is not a key enforces no rule. A command lists every rule whose ID its violations
  * print, so `--rule-id` answers "this command checks this rule, at least partly"; the rule's
@@ -64,6 +64,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'sync vendored': ['NR-42a', 'NR-42d'],
   'sync pinned': ['NR-21'],
   'sync hh-v2-constants': ['NR-88'], // hh-v2-constants
+  'sync forge-std-doc': ['NR-94', 'FR-44'],
   'bump vendored': ['NR-42a'],
   'version check': ['NR-36', 'NR-37'],
   'version apply': ['NR-36', 'NR-37'],
@@ -89,12 +90,17 @@ export const REQUIRED_OPTIONS: Readonly<Record<string, Readonly<Partial<Record<R
   'generate cleartext-config': { 'NR-90': { given: ['check'] } },
   'generate chain-constants': { 'NR-91': { given: ['check'] } },
   'sync hh-v2-constants': { 'NR-88': { given: ['check'] } }, // hh-v2-constants
+  // Without --check, the command writes scaffolds and accepted reviews.
+  'sync forge-std-doc': { 'NR-94': { given: ['check'] }, 'FR-44': { given: ['check'] } },
 };
 
 export type RequiredOptions = { readonly given: readonly string[]; readonly absent?: readonly string[] };
 
-/** The ID of a rule of rules/fhevm-npm/rules/, as `NR-01` or `NR-42a`, or of rules/global/rules/, as `R-07`. */
-export type RuleId = `NR-${string}` | `R-${string}`;
+/**
+ * The ID of a rule of rules/fhevm-npm/rules/, as `NR-01` or `NR-42a`, of rules/forge-fhevm-std/rules/, as
+ * `FR-07`, or of rules/global/rules/, as `R-07`.
+ */
+export type RuleId = `NR-${string}` | `FR-${string}` | `R-${string}`;
 
 /** Commands outside the `check` group that only read, and so are checks too. */
 const READ_ONLY_CHECKS = new Set(['version check', 'publish check']);
@@ -117,9 +123,14 @@ export function checkWithoutRule(commandPath: string, checkMode: boolean): strin
 /** Whether a rule has an entry file, and whether that entry is retired. */
 export type RuleFileState = 'live' | 'retired' | 'missing';
 
-/** The entry file of a rule, relative to the repository root: the npm book for NR-, the global one for R-. */
+/**
+ * The entry file of a rule, relative to the repository root: the npm book for NR-, the forge-fhevm-std book
+ * for FR-, the global one for R-.
+ */
 export function ruleFile(id: RuleId): string {
-  return id.startsWith('NR-') ? `rules/fhevm-npm/rules/entries/${id}.md` : `rules/global/rules/entries/${id}.md`;
+  if (id.startsWith('NR-')) return `rules/fhevm-npm/rules/entries/${id}.md`;
+  if (id.startsWith('FR-')) return `rules/forge-fhevm-std/rules/entries/${id}.md`;
+  return `rules/global/rules/entries/${id}.md`;
 }
 
 /**

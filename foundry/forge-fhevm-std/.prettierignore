@@ -5,3 +5,6 @@ lib
 
 # Written for the users of the package; no tool of the workspace reads it (R-09).
 docs/
+
+# The local preview site: autonomous, with its own tools and build output. Absent, it excludes nothing.
+docs-site/

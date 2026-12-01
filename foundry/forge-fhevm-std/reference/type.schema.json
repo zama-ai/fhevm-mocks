@@ -1,0 +1,163 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "type.schema.json",
+  "title": "One struct or enum of forge-fhevm-std, as a site-agnostic reference",
+  "description": "One file per struct or enum that the published API uses. `api` declares the type and `doc` documents it, both written by hand; `fhevm-npm sync forge-std-doc` writes only the scaffold of a new type, and checks that the type in the sources carries `/// @custom:api types.<Name>` and matches `api`. A struct's fields that start with `_` are opaque: the reference leaves them out. Prose is plain Markdown, links are ids, and nothing is specific to a site generator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "id", "api", "doc"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "description": "`types.<Name>`, such as `types.TypedValue`.",
+      "type": "string",
+      "pattern": "^types\\.[A-Z][A-Za-z0-9]*$"
+    },
+    "api": {
+      "description": "The type as the API publishes it, written by hand: `--check` fails when it does not match the source. Removing a public field or an enum value, or changing a field's type, breaks callers.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name", "source", "fields", "members"],
+      "properties": {
+        "kind": {
+          "enum": ["struct", "enum"]
+        },
+        "name": {
+          "type": "string"
+        },
+        "source": {
+          "description": "The source file, relative to the package.",
+          "type": "string"
+        },
+        "fields": {
+          "description": "A struct's fields that a test reads, in order: those not starting with `_`. Empty for an opaque struct and for an enum.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/value"
+          }
+        },
+        "members": {
+          "description": "An enum's values, in order. Empty for a struct.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "description"],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "description": {
+                "description": "One line, plain Markdown. Required: `--check` fails on an empty one.",
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "doc": {
+      "description": "Written by hand. Markdown strings; an empty string or list means not written yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "description", "callouts", "examples", "related", "seeAlso"],
+      "properties": {
+        "reviewedApi": {
+          "description": "The digest of the api this doc was last reviewed against. Set by `fhevm-npm sync forge-std-doc --accept <id>`, never by hand.",
+          "type": "string",
+          "pattern": "^sha256-[A-Za-z0-9+/]+=*$"
+        },
+        "summary": {
+          "description": "One sentence: what the function does.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Markdown.",
+          "type": "string"
+        },
+        "callouts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "markdown"],
+            "properties": {
+              "kind": {
+                "enum": ["note", "tip", "warning", "danger"]
+              },
+              "markdown": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "region"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "path": {
+                "description": "A compiled example, relative to the package, under test/examples/.",
+                "type": "string",
+                "pattern": "^test/examples/[^/]+/[^/]+\\.t\\.sol$"
+              },
+              "region": {
+                "description": "The part quoted: between `// [!region <name>]` and `// [!endregion <name>]`.",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "related": {
+          "description": "Function and type ids.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "seeAlso": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "url"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "description"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "description": {
+          "description": "One line, plain Markdown: what the value is, as the caller sees it. Required: `--check` fails on an empty one.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

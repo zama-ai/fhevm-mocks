@@ -1155,3 +1155,46 @@ import {VmSafe} from "forge-std/Vm.sol";
 // ❌ pkg/src/cleartext/CleartextHCULimit.sol: deployable on a chain, so it may not use the Forge VM.
 import {VmSafe} from "forge-std/Vm.sol";
 ```
+
+<a id="fr-44"></a>
+
+## FR-44: Every API entry is tagged and declared in reference/ `[VIOLATED]`
+
+> Every function that a test can call, and every struct and enum that the API uses, carries `/// @custom:api <id>`, and its file in `reference/` declares it, as NR-94 asks.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
+
+Evidence:
+
+- `fhevm-npm/base/forge-std-api.ts:19` shows that `FORGE_STD_API_SOURCES` lists only `StdFhevmEncrypt.sol`, `TypedValue.sol` and `LibEncryptedInput.sol`, so the functions of the other `StdFhevm*.sol` contracts, and the types they use, have no tag and no reference file. Fix: tag and document them, then add their sources to the list.
+
+The reference of forge-fhevm-std is `foundry/forge-fhevm-std/reference/`, and [NR-94](../../../fhevm-npm/rules/entries/NR-94.md)
+says what it holds and how it is reviewed. This rule says how the Solidity sources mark the API it declares. A test
+inherits the abstract contracts of the package, so it can call every `public`, `external`, and `internal` function
+of them: Solidity visibility does not say what the package promises. The tag does.
+
+#### What the rule asks
+
+- In a source of the API, every function that is not `private` carries `/// @custom:api <group>.<function>`, one tag
+  per overload. `<group>` is the contract name without its `StdFhevm` prefix, or a library name without its `Lib`
+  prefix, starting in lower case: `encrypt.encryptBool`, or `encryptedInput.inputProof` for a function of
+  `LibEncryptedInput`, which is attached to `EncryptedInput`. Any other function is `private` and starts with `_`.
+- Every struct and enum that the signature of a tagged function uses carries `/// @custom:api types.<Name>`, and a
+  source of the API declares it.
+- A function's file is `reference/<group>/<function>.json`, with all its overloads; a type's file is
+  `reference/types/<Name>.json`, with its kind, its source, its fields that do not start with `_`, and an enum's
+  values. A field that starts with `_` is opaque: a test never reads it, and the reference leaves it out.
+- An example of a function calls it; an example of a type names it. Examples live under `test/examples/`, one folder deep.
+
+A user-defined value type, as `type Price is uint256`, cannot carry the tag: solc keeps no NatSpec for one. The
+package declares none today; one added to the API needs another marker first.
+
+#### How it is checked
+
+`./fhevm-npm-cli sync forge-std-doc --check` reads the sources listed in `FORGE_STD_API_SOURCES`, in
+`fhevm-npm/base/forge-std-api.ts`, through the compiler's AST. Besides what NR-94 asks, it fails on a function that
+is not `private` and has no tag, a tag that names another id, a type that a tagged function uses with no tag or
+from no source of the list, and a file that does not match `reference/function.schema.json`, or
+`reference/type.schema.json` for a type. A function of a source that the list does not name is not checked.

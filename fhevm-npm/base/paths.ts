@@ -45,12 +45,17 @@ export function listOwnedSourceFiles(
     { encoding: 'utf8' },
   );
 
-  const excludedRoots = Object.entries(manifest.packages)
-    .filter(
-      ([candidateKey, entry]) =>
-        candidateKey !== ownerKey && entry.kind !== 'non-package' && isDescendantKey(ownerKey, candidateKey),
-    )
-    .map(([candidateKey]) => (candidateKey === '.' ? '' : candidateKey.slice(2)));
+  // A nested package owns its own sources, and a tree of `inventory.exclude` is owned by no package of the
+  // inventory: neither is the owner's. An excluded tree that does not exist excludes nothing.
+  const excludedRoots = [
+    ...Object.entries(manifest.packages)
+      .filter(
+        ([candidateKey, entry]) =>
+          candidateKey !== ownerKey && entry.kind !== 'non-package' && isDescendantKey(ownerKey, candidateKey),
+      )
+      .map(([candidateKey]) => candidateKey),
+    ...(manifest.inventory?.exclude ?? []),
+  ].map((key) => (key === '.' ? '' : key.slice(2)));
 
   return output
     .split('\n')

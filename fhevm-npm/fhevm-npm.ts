@@ -53,6 +53,7 @@ import { publishOrder } from './commands/publish-order.ts';
 import { publishPack } from './commands/publish-pack.ts';
 import { publishRehearse } from './commands/publish-rehearse.ts';
 import { publishRender } from './commands/publish-render.ts';
+import { syncForgeStdDocCommand } from './commands/sync-forge-std-doc.ts';
 import { syncVendoredCommand } from './commands/sync-vendored.ts';
 import { syncPinnedCommand } from './commands/sync-pinned.ts';
 import { bumpVendoredCommand } from './commands/bump-vendored.ts';
@@ -185,6 +186,14 @@ async function run(options: ParsedRun): Promise<void> {
     });
     printReport(report, options.verbosity);
     if (report.violations.length > 0) process.exitCode = 1;
+    return;
+  }
+  if (options.command === 'sync-forge-std-doc') {
+    await syncForgeStdDocCommand({
+      workspaceRoot: options.workspaceRoot,
+      check: options.check,
+      accept: options.accept,
+    });
     return;
   }
   if (options.command === 'sync-vendored') {

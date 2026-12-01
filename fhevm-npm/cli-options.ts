@@ -66,6 +66,7 @@ export type CliOptions = {
     | 'sync-fhevm-chains'
     | 'sync-hh-v2-constants' // hh-v2-constants
     | 'sync-vendored'
+    | 'sync-forge-std-doc'
     | 'sync-pinned'
     | 'bump-vendored'
     | 'test-consumer'
@@ -132,6 +133,7 @@ export type CliOptions = {
   | { readonly command: 'sync-fhevm-chains'; readonly commit?: string; readonly latest: boolean }
   | { readonly command: 'sync-hh-v2-constants'; readonly check: boolean } // hh-v2-constants
   | { readonly command: 'sync-vendored'; readonly check: boolean; readonly digest: boolean; readonly ci: boolean }
+  | { readonly command: 'sync-forge-std-doc'; readonly check: boolean; readonly accept: readonly string[] }
   | { readonly command: 'sync-pinned'; readonly check: boolean }
   | {
       readonly command: 'bump-vendored';
@@ -320,6 +322,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
       }
     | undefined;
   let syncVendored: { readonly check: boolean; readonly digest: boolean; readonly ci: boolean } | undefined;
+  let syncForgeStdDoc: { readonly check: boolean; readonly accept: readonly string[] } | undefined;
   let syncPinned: { readonly check: boolean } | undefined;
   let bumpVendored:
     | {
@@ -650,6 +653,18 @@ Why:
     )
     .action((options: { readonly check: boolean; readonly digest: boolean; readonly ci: boolean }) => {
       syncVendored = { check: options.check, digest: options.digest, ci: options.ci };
+    });
+  sync
+    .command('forge-std-doc')
+    .description(
+      'Check the forge-fhevm-std reference against the functions tagged @custom:api, both ways, and scaffold ' +
+        'the file of a new one. Fails on an untagged API function, an api that does not match the source, a ' +
+        'missing description or doc, or an api changed since its doc was reviewed.',
+    )
+    .option('--check', 'write nothing: a missing scaffold is a failure too', false)
+    .option('--accept <ids...>', 'record that the doc of these functions was reviewed against their current api', [])
+    .action((options: { readonly check: boolean; readonly accept: readonly string[] }) => {
+      syncForgeStdDoc = { check: options.check, accept: options.accept };
     });
   sync
     .command('pinned')
@@ -997,6 +1012,7 @@ Why:
     !regenerateConsumerPackageLocks &&
     testConsumer === undefined &&
     syncVendored === undefined &&
+    syncForgeStdDoc === undefined &&
     syncPinned === undefined &&
     bumpVendored === undefined &&
     generateExports === undefined &&
@@ -1023,6 +1039,16 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       ...syncPinned,
+    };
+  }
+  if (syncForgeStdDoc !== undefined) {
+    return {
+      command: 'sync-forge-std-doc',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+      ...syncForgeStdDoc,
     };
   }
   if (syncVendored !== undefined) {
