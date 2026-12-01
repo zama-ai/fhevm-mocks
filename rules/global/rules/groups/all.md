@@ -298,3 +298,78 @@ Five notes on the table:
 These do not count: a variable that a shell script assigns before it reads it, a make variable that only the command line gives, and a constant of a programming language.
 
 The check does not read vendored code, the dependencies of forge, the deployment records, or prose: they belong to another repository, or they hold no code.
+
+<a id="r-11"></a>
+
+## R-11: Commit published code apart, then its tests `[HOLD]`
+
+> A change to published code goes in commits that hold only published code, and the next commit holds its tests, unless that is not possible.
+
+Check: ignored.
+
+This rule is one of the golden rules of the repository. A published change is the part of a pull request that
+reaches users, so a reviewer, a release, or a revert must be able to take it alone.
+
+Published code is every file under the payload directory of a published package: the `publishedRelPath` of the
+package in `npm-manifest.json`, which is the list that counts. Today:
+
+- `foundry/forge-fhevm-std/pkg`
+- `hardhat/v3/plugin/pkg`
+- `hardhat/v2/plugin/pkg`
+- `hardhat/v2/fhevm-hardhat-template/pkg`
+- `host-contracts-cleartext/<vN>/pkg`, for each generation
+
+1. Put each change to published code in a commit of its own. A commit that changes published code changes nothing
+   else. A change can take several such commits, one per change that stands alone. A source and its generated
+   copies go in the same commit, even when they belong to different packages, as
+   `host-contracts-cleartext/<vN>/pkg/forge/src/` and its copy `foundry/forge-fhevm-std/pkg/src/_host/`: a commit
+   between them fails the check that compares them.
+2. Make each of these commits autonomous: the package builds at that commit, and the commit does one thing that its
+   message names.
+3. Put the tests of those changes in the next commit, and nothing that changes published code.
+4. Commit the rest, such as tooling, docs, and rules, in commits of its own.
+
+The order of the commits is not the order of the work: write the test first and see it fail, as
+[R-08](../entries/R-08.md) asks, then commit the change before its test.
+
+When a change to published code cannot build or pass the checks without another file in the same commit, the commit
+holds both, and its message names each such file and why. When a change to published code has no test, as a change
+to a comment, the commit after it says why. Ask the owner of the rules before any other exception.
+
+#### How it is checked
+
+No script checks it, on purpose for now: checking it needs the list of every generated copy and its source, which
+lives only in the generators. Agents load the rule at the start of every session, through the `commit-published-apart`
+skill in `.claude/skills/`, and the review checks it.
+
+<a id="r-12"></a>
+
+## R-12: Commit the doc of each published product apart `[HOLD]`
+
+> The doc of a published package goes in commits that hold only the doc of that one package, after the commits of its code and its tests, unless that is not possible.
+
+Check: ignored.
+
+This rule is one of the golden rules of the repository, the companion of [R-11](../entries/R-11.md) for documentation. The doc of
+a published package is what its users read, so a reviewer, a release, or a revert must be able to take the doc of one
+product alone.
+
+The doc of a published package is every file that documents it outside its payload directory: in the package folder,
+next to `pkg/`, its `reference/`, its `docs-site/`, its `docs/` folder, and its Markdown files, as
+`foundry/forge-fhevm-std/reference/`, `foundry/forge-fhevm-std/docs-site/` and `hardhat/v3/plugin/docs/`. A doc file
+inside the payload directory, as `pkg/README.md`, is published code, and R-11 governs it.
+
+1. Put the doc of each published package in commits of its own. A doc commit changes the doc of one package and
+   nothing else: not its code, not its tests, and not the doc of another package.
+2. Put the doc commits of a package after the commits of the code and the tests that it documents, as R-11 orders
+   them: the code, then its tests, then its doc.
+3. Make each doc commit true at that commit: it describes the code as the branch has it then.
+
+When the doc of a package cannot pass the checks without another file in the same commit, as an example test that a
+page quotes, the commit holds both, and its message names each such file and why. Ask the owner of the rules before
+any other exception.
+
+#### How it is checked
+
+No script checks it, on purpose for now. Agents load the rule at the start of every session, through the
+`commit-published-apart` skill in `.claude/skills/`, and the review checks it.

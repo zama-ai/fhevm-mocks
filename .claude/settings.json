@@ -6,6 +6,10 @@
 					{
 						"type": "command",
 						"command": "cat \"$CLAUDE_PROJECT_DIR/.claude/skills/reproduce-before-fix/SKILL.md\""
+					},
+					{
+						"type": "command",
+						"command": "cat \"$CLAUDE_PROJECT_DIR/.claude/skills/commit-published-apart/SKILL.md\""
 					}
 				]
 			}
