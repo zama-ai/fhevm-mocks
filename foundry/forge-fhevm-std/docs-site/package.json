@@ -4,7 +4,7 @@
   "type": "module",
   "description": "Local preview of the forge-fhevm-std reference (../reference/*.json), rendered with Vocs. Not a workspace member; nothing outside this folder depends on it.",
   "scripts": {
-    "generate": "node ./scripts/generate-reference.mjs",
+    "generate": "node ./scripts/generate-reference.mjs && node ./scripts/generate-pages.mjs",
     "dev": "npm run generate && vocs dev",
     "build": "npm run generate && vocs build",
     "preview": "vocs preview"

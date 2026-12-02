@@ -2,18 +2,20 @@
 //
 // The JSON files are the site-agnostic reference; `fhevm-npm sync forge-std-doc` keeps them in line with
 // the sources. This script only reads them, and the compiled examples they quote from ../test/examples/,
-// so it needs neither fhevm-npm nor forge. It is the only place that knows about MDX, Vocs callouts,
-// URLs and the sidebar. Everything it writes is build output, ignored by git.
+// so it needs neither fhevm-npm nor forge. With generate-pages.mjs, it is the only place that knows about
+// MDX, Vocs callouts, URLs and the sidebar. Everything it writes is build output, ignored by git.
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { mdx } from './markdown.mjs';
+
 const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const packageRoot = resolve(siteRoot, '..');
 const referenceRoot = join(packageRoot, 'reference');
-const pagesRoot = join(siteRoot, 'src/pages/reference');
+const pagesRoot = join(siteRoot, 'src/pages/reference/api');
 const sidebarFile = join(siteRoot, 'src/sidebar.generated.ts');
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -38,7 +40,7 @@ function readReference() {
 const kebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 const groupOf = (id) => id.split('.')[0];
 const nameOf = (id) => id.split('.')[1];
-const urlOf = (id) => `/reference/${kebab(groupOf(id))}/${kebab(nameOf(id))}`;
+const urlOf = (id) => `/reference/api/${kebab(groupOf(id))}/${kebab(nameOf(id))}`;
 const titleOf = (group) => `${group.charAt(0).toUpperCase()}${group.slice(1)}`;
 const lowerFirst = (name) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`;
 const isType = (entry) => groupOf(entry.id) === 'types';
@@ -96,13 +98,6 @@ if (digestOf(DIGEST_VECTOR) !== 'sha256-McupDNtSEc/Fn8TReA0dyhEuyTzELNNZtCrf2thK
 // Markdown -> MDX
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Markdown prose into MDX: escape what MDX reads as JSX or an expression, outside code spans and blocks. */
-function mdx(markdown) {
-  return markdown
-    .split(/(```[\s\S]*?```|`[^`\n]*`)/)
-    .map((part, index) => (index % 2 === 1 ? part : part.replace(/[{}<]/g, (c) => ({ '{': '&#123;', '}': '&#125;', '<': '&lt;' })[c])))
-    .join('');
-}
 
 /** A table cell: one line, and no unescaped pipe. */
 const cell = (markdown) => mdx(markdown).replace(/\n+/g, ' ').replace(/\|/g, '\\|');
@@ -364,15 +359,15 @@ for (const type of types) write(type.id, typePage(type, byId, functions, attache
 
 // The layout of the Foundry book's cheatcode reference: the reference pages get a sidebar of their own,
 // an Overview, then one collapsed section per group that lists its functions, and the types, each with
-// the functions attached to it. Vocs opens the section of the current page. The top nav links the
-// introduction and the reference.
+// the functions attached to it. Vocs opens the section of the current page. The sidebar of the other pages
+// comes from ../docs/SUMMARY.md, through generate-pages.mjs.
 const link = (entry) => ({ text: entry.api.name, link: urlOf(entry.id) });
 const sidebar = {
-  '/reference': [
+  '/reference/api': [
     {
-      text: 'Reference',
+      text: 'API reference',
       items: [
-        { text: 'Overview', link: '/reference' },
+        { text: 'Overview', link: '/reference/api' },
         ...[...groups].map(([group, members]) => ({ text: titleOf(group), collapsed: true, items: members.map(link) })),
         ...(types.length === 0
           ? []
@@ -388,10 +383,6 @@ const sidebar = {
             ]),
       ],
     },
-  ],
-  '/': [
-    { text: 'Introduction', link: '/' },
-    { text: 'Reference', link: '/reference' },
   ],
 };
 writeFileSync(
