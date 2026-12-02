@@ -101,7 +101,7 @@ Check: missing.
 Evidence:
 
 - Gap, no check: no script compares a block of a page with the region it names. The NR-95 check of `sync forge-std-doc` does not fit: it reads only the paths that the `doc.examples` of a reference file name, it knows only `//` region markers, and it asks only that a region names its item, without comparing any text. Fix: a script that compares each source and config block, without its path comment, with the region or file that its marker names.
-- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
 Issues: I-132.
 
@@ -141,7 +141,7 @@ Check: missing.
 Evidence:
 
 - Gap, no check: no product lists its sources, and no script compares the paths that the blocks name with such a list, nor the list with the lanes. The NR-95 check covers only the examples of the forge-fhevm-std reference. Fix: a list of sources for each product, and a script that checks both comparisons.
-- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
 Issues: I-132.
 
@@ -236,7 +236,7 @@ Evidence:
 
 - `foundry/forge-fhevm-std/pkg/README.md:19` shows a contents list of 17 sections, written by hand, a guide of its own. Fix: a `sync readme` command of fhevm-npm that writes `pkg/README.md` from the four sources of this rule, and fails with `--check` when the committed file differs, as `sync forge-std-doc` does for the reference; then run it from `make generate`, `make check-pre`, and `version apply`.
 - `hardhat/v3/plugin/pkg/README.md:130` calls `network.connect()`, and `hardhat/v3/plugin/docs/skills/fhevm-hardhat3-setup/files/test/FHECounter.ts:9` calls `network.create()`. Fix: generate the quickstart of the README from the regions of `quickstart.md`.
-- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
 Issues: I-132.
 

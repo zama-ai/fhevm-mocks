@@ -3653,8 +3653,9 @@ Evidence:
 - `hardhat/v3/plugin/pkg/package.json:2` shows `@fhevm/hardhat-plugin-v3`, a published API with no reference. Fix: give it a reference and a check that holds it equal to its source, under a rule of its own.
 - `fhevm-npm/base/forge-std-doc.ts:699` shows that the check reads the text of `doc` and of the value descriptions only to see that it is not empty: a text with MDX, JSX, or a URL to another item of the reference passes. Fix: check those strings.
 - Pending owner decision, issue I-128: Is a custom error, or an event, an item of a reference?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
-Issues: I-128.
+Issues: I-128, I-132.
 
 A package that publishes an API keeps a reference of that API in its own folder: the source of truth of what the
 package promises. A reader of the source cannot tell a promised entry point from one that only happens to be
@@ -3735,8 +3736,9 @@ Evidence:
 
 - Gap, no check: nothing reads the text of a reference for callout syntax such as `:::note`, or for a link out of the reference that is not in `doc.seeAlso`, although a script could. The content and the words can only be reviewed. Fix: a check over the strings of `doc` and of the value descriptions.
 - Pending owner decision, issue I-126: How does a reference treat a type from another package, as `externalEbool`?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
-Issues: I-126.
+Issues: I-126, I-132.
 
 The text of a reference ([NR-94](../entries/NR-94.md)) is read by a test author, often a beginner, on whatever site renders it.
 NR-94 says that the text is plain Markdown and that a link to another item is its id; it is public text, so
@@ -3781,6 +3783,9 @@ Check: missing.
 Evidence:
 
 - Gap, no check: nothing proves that the workspace passes its checks with a doc site deleted, nor that a site reads only its reference, its examples, and the pages of its docs folder. The safeguards are `inventory.exclude` of `npm-manifest.json`, the `.prettierignore` of the product, and a test vector of the review digest. Fix: a check that runs the pre-build checks with the site folder moved away.
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
+
+Issues: I-132.
 
 A doc site turns the reference of a product ([NR-94](../entries/NR-94.md)) into pages. The reference is the source; the site is
 one way to show it, which can be replaced or deleted without a loss.
@@ -3929,7 +3934,7 @@ Check: missing.
 Evidence:
 
 - Gap, no check: no script compares a block of a page with the region it names. The NR-95 check of `sync forge-std-doc` does not fit: it reads only the paths that the `doc.examples` of a reference file name, it knows only `//` region markers, and it asks only that a region names its item, without comparing any text. Fix: a script that compares each source and config block, without its path comment, with the region or file that its marker names.
-- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
 Issues: I-132.
 
@@ -3969,7 +3974,7 @@ Check: missing.
 Evidence:
 
 - Gap, no check: no product lists its sources, and no script compares the paths that the blocks name with such a list, nor the list with the lanes. The NR-95 check covers only the examples of the forge-fhevm-std reference. Fix: a list of sources for each product, and a script that checks both comparisons.
-- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
 Issues: I-132.
 
@@ -4064,7 +4069,7 @@ Evidence:
 
 - `foundry/forge-fhevm-std/pkg/README.md:19` shows a contents list of 17 sections, written by hand, a guide of its own. Fix: a `sync readme` command of fhevm-npm that writes `pkg/README.md` from the four sources of this rule, and fails with `--check` when the committed file differs, as `sync forge-std-doc` does for the reference; then run it from `make generate`, `make check-pre`, and `version apply`.
 - `hardhat/v3/plugin/pkg/README.md:130` calls `network.connect()`, and `hardhat/v3/plugin/docs/skills/fhevm-hardhat3-setup/files/test/FHECounter.ts:9` calls `network.create()`. Fix: generate the quickstart of the README from the regions of `quickstart.md`.
-- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
 Issues: I-132.
 
