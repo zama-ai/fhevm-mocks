@@ -6,16 +6,19 @@
 // MDX, Vocs callouts, URLs and the sidebar. Everything it writes is build output, ignored by git.
 
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { mdx } from './markdown.mjs';
+import { writeTree } from './output.mjs';
 
 const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const packageRoot = resolve(siteRoot, '..');
 const referenceRoot = join(packageRoot, 'reference');
 const pagesRoot = join(siteRoot, 'src/pages/reference/api');
+// The published package: its pkg/src/ is what a user imports as `<name>/`, through the remapping of the install.
+const packageName = JSON.parse(readFileSync(join(packageRoot, 'pkg/package.json'), 'utf8')).name;
 const sidebarFile = join(siteRoot, 'src/sidebar.generated.ts');
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -44,6 +47,12 @@ const urlOf = (id) => `/reference/api/${kebab(groupOf(id))}/${kebab(nameOf(id))}
 const titleOf = (group) => `${group.charAt(0).toUpperCase()}${group.slice(1)}`;
 const lowerFirst = (name) => `${name.charAt(0).toLowerCase()}${name.slice(1)}`;
 const isType = (entry) => groupOf(entry.id) === 'types';
+/** The path a user imports a source by: `pkg/src/StdFhevmDecrypt.sol` → `@fhevm/forge/StdFhevmDecrypt.sol`. */
+function importPathOf(source) {
+  if (!source.startsWith('pkg/src/')) throw new Error(`${source} is not under pkg/src/: a user cannot import it`);
+  return `${packageName}/${source.slice('pkg/src/'.length)}`;
+}
+
 /** A Solidity type without its data location or array brackets: `TypedValue[] memory` → `TypedValue`. */
 const baseTypeOf = (type) => type.replace(/\s+(memory|calldata|storage)$/, '').replace(/(\[\d*\])+$/, '');
 
@@ -232,7 +241,7 @@ function page(fn, byId, typeCell, attachedTo) {
   if (attachedTo) {
     const rest = api.overloads[0].parameters.slice(1).map((parameter) => parameter.name).join(', ');
     lines.push(
-      `Attached to [\`${attachedTo.api.name}\`](${urlOf(attachedTo.id)}): call it on the value, as in \`value.${api.name}(${rest})\`.`,
+      `Attached to [\`${attachedTo.api.name}\`](${urlOf(attachedTo.id)}): call \`${api.name}\` on ${/^[AEIOU]/.test(attachedTo.api.name) ? 'an' : 'a'} \`${attachedTo.api.name}\`, as in \`${lowerFirst(attachedTo.api.name)}.${api.name}(${rest})\`.`,
       '',
     );
   }
@@ -245,7 +254,7 @@ function page(fn, byId, typeCell, attachedTo) {
   const returns = valueTable('Return', api.overloads, (overload) => overload.returns, typeCell);
   if (returns.length > 0) lines.push('### Returns', '', ...returns, '');
 
-  lines.push(...pageTail(fn, byId, `Source: \`${api.contract}\`, in \`${api.source}\`.`));
+  lines.push(...pageTail(fn, byId, `Source: \`${api.contract}\`, in \`${importPathOf(api.source)}\`.`));
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
@@ -288,7 +297,7 @@ function typePage(type, byId, functions, attached) {
 
   // The functions above are generated from the API: Related never repeats them.
   const listed = new Set([...attached.map((fn) => fn.id), ...builtBy, ...usedBy]);
-  lines.push(...pageTail(type, byId, `Source: \`${api.source}\`.`, listed));
+  lines.push(...pageTail(type, byId, `Source: \`${importPathOf(api.source)}\`.`, listed));
   return `${lines.join('\n').trimEnd()}\n`;
 }
 
@@ -345,17 +354,11 @@ const typeCell = (type) => {
   return documented ? `[\`${type}\`](${urlOf(documented.id)})` : `\`${type}\``;
 };
 
-const write = (id, text) => {
-  const file = join(pagesRoot, kebab(groupOf(id)), `${kebab(nameOf(id))}.mdx`);
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, text);
-};
-
-rmSync(pagesRoot, { recursive: true, force: true });
-mkdirSync(pagesRoot, { recursive: true });
-writeFileSync(join(pagesRoot, 'index.mdx'), overviewPage(groups, types, attachedOf));
-for (const fn of functions) write(fn.id, page(fn, byId, typeCell, typeByGroup.get(groupOf(fn.id))));
-for (const type of types) write(type.id, typePage(type, byId, functions, attachedOf(type)));
+const output = new Map([['index.mdx', overviewPage(groups, types, attachedOf)]]);
+const add = (id, text) => output.set(`${kebab(groupOf(id))}/${kebab(nameOf(id))}.mdx`, text);
+for (const fn of functions) add(fn.id, page(fn, byId, typeCell, typeByGroup.get(groupOf(fn.id))));
+for (const type of types) add(type.id, typePage(type, byId, functions, attachedOf(type)));
+writeTree(pagesRoot, output);
 
 // The layout of the Foundry book's cheatcode reference: the reference pages get a sidebar of their own,
 // an Overview, then one collapsed section per group that lists its functions, and the types, each with

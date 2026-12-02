@@ -6,16 +6,16 @@
 // ../docs/skills/. The API reference is not here: generate-reference.mjs renders it under /reference/api.
 // Everything it writes is build output, ignored by git.
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { mdx } from './markdown.mjs';
+import { writeTree } from './output.mjs';
 
 const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const docsRoot = resolve(siteRoot, '../docs');
 const pagesRoot = join(siteRoot, 'src/pages');
-const apiPagesRoot = join(pagesRoot, 'reference/api');
 const sidebarFile = join(siteRoot, 'src/sidebar.pages.generated.ts');
 
 /** A link of SUMMARY.md to the reference folder of the product, which the site renders under /reference/api. */
@@ -117,22 +117,11 @@ for (const page of pages) {
 }
 
 // Everything under src/pages is build output. The API pages belong to generate-reference.mjs: leave them.
-mkdirSync(pagesRoot, { recursive: true });
-for (const entry of readdirSync(pagesRoot)) {
-  if (entry === 'reference') continue;
-  rmSync(join(pagesRoot, entry), { recursive: true, force: true });
-}
-if (existsSync(join(pagesRoot, 'reference'))) {
-  for (const entry of readdirSync(join(pagesRoot, 'reference'))) {
-    if (join(pagesRoot, 'reference', entry) !== apiPagesRoot) rmSync(join(pagesRoot, 'reference', entry), { recursive: true, force: true });
-  }
-}
-
-for (const page of pages) {
-  const out = join(pagesRoot, page.path);
-  mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, render(page.path));
-}
+writeTree(
+  pagesRoot,
+  new Map(pages.map((page) => [page.path, render(page.path)])),
+  (path) => path === 'reference/api/' || path.startsWith('reference/api/'),
+);
 
 writeFileSync(
   sidebarFile,
