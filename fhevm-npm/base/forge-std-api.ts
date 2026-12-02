@@ -21,6 +21,9 @@ export const FORGE_STD_API_SOURCES: readonly string[] = [
   // The types the encrypt API uses, and the functions attached to EncryptedInput.
   'pkg/src/TypedValue.sol',
   'pkg/src/LibEncryptedInput.sol',
+  'pkg/src/StdFhevmDecrypt.sol',
+  // The type that decrypt returns, and the functions attached to it.
+  'pkg/src/LibPlaintexts.sol',
 ];
 
 export type ApiParameter = { readonly name: string; readonly type: string };

@@ -1,0 +1,14 @@
+{
+  "$schema": "../type.schema.json",
+  "id": "types.Plaintexts",
+  "api": { "kind": "struct", "name": "Plaintexts", "source": "pkg/src/LibPlaintexts.sol", "fields": [], "members": [] },
+  "doc": {
+    "summary": "A list of cleartexts, one per encrypted value that `decrypt` read.",
+    "description": "A list of cleartexts, one per encrypted value, in the order given to `decrypt`.\n\nYou give `decrypt` several encrypted values, as `bytes32`, a `bytes32[]` array or `abi.encode` of the values. You get back one `Plaintexts`: the cleartext of each value, in the same order.\n\nThe list is an opaque struct. You read it only through the functions attached to it, called on the value, as in `clears.uint32At(0)`:\n\n- **Create**: returned by the `decrypt` forms that take several values.\n- **Read by index**: `boolAt(i)` to `uint256At(i)` and `addressAt(i)` return cleartext `i`, typed. Use the accessor of the type the value was encrypted as.\n- **Read by value**: `plaintext(value)` returns the cleartext of an encrypted value of the list, with no index to track.\n- **Inspect**: `length()` returns how many values the list holds, and `typeNameAt(i)` the type of value `i`, such as `euint32`.\n- **Raw**: `handles()` returns the encrypted values, as `bytes32`, and `abiEncoded()` the cleartexts, abi-encoded.\n- **Fields**: internal. They can change in any version and are not supported: do not read or write them.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/decrypt/Decrypt.t.sol", "region": "array" }],
+    "related": ["decrypt.decrypt"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-aqA7glZtFeVtmsn4o3pADXT8ugx+avZDyDcQ4AvmrZI="
+  }
+}

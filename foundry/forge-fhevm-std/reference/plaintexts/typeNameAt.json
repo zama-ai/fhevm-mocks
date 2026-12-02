@@ -1,0 +1,43 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "plaintexts.typeNameAt",
+  "api": {
+    "contract": "LibPlaintexts",
+    "source": "pkg/src/LibPlaintexts.sol",
+    "name": "typeNameAt",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          {
+            "name": "index",
+            "type": "uint256",
+            "description": "The position of the value, from `0`, in the order the values were given to `decrypt`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "string memory",
+            "description": "The name of the type of the value at `index`, such as `euint32`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the type of value `index` of a `Plaintexts`, by name.",
+    "description": "The Solidity name of the type that the value at `index` was encrypted as: `ebool`, `euint8`, `euint16`, `euint32`, `euint64`, `euint128`, `euint256` or `eaddress`.",
+    "callouts": [{ "kind": "note", "markdown": "An index past the last value reverts with `IndexOutOfBounds`." }],
+    "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "inspect" }],
+    "related": ["plaintexts.length", "types.Plaintexts"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-s1Akt6b61kxybZzsNT3g4SoUu9oudwt8+ERkhHTZVzE="
+  }
+}

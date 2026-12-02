@@ -1,0 +1,198 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "decrypt.signLegacyDecryptionPermit",
+  "api": {
+    "contract": "StdFhevmDecrypt",
+    "source": "pkg/src/StdFhevmDecrypt.sol",
+    "name": "signLegacyDecryptionPermit",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "privateKey",
+            "type": "uint256",
+            "description": "The private key of the account that signs: the reader, or a delegate."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair to decrypt with, from `generateTransportKeypair`: the permit names its public key."
+          },
+          {
+            "name": "contractAddresses",
+            "type": "address[] memory",
+            "description": "The contracts whose values the permit lets the signer decrypt."
+          },
+          {
+            "name": "startTimestamp",
+            "type": "uint256",
+            "description": "When the permit starts to be valid, in seconds, usually `block.timestamp`."
+          },
+          {
+            "name": "durationSeconds",
+            "type": "uint256",
+            "description": "How long the permit stays valid, in seconds: a whole number of days, from 1 to 365."
+          }
+        ],
+        "returns": [
+          {
+            "name": "signedPermit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The signed permit, to pass to `decrypt` with `transportKeypair`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "privateKey",
+            "type": "uint256",
+            "description": "The private key of the account that signs: the reader, or a delegate."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair to decrypt with, from `generateTransportKeypair`: the permit names its public key."
+          },
+          {
+            "name": "contractAddresses",
+            "type": "address[] memory",
+            "description": "The contracts whose values the permit lets the signer decrypt."
+          },
+          {
+            "name": "startTimestamp",
+            "type": "uint256",
+            "description": "When the permit starts to be valid, in seconds, usually `block.timestamp`."
+          },
+          {
+            "name": "durationSeconds",
+            "type": "uint256",
+            "description": "How long the permit stays valid, in seconds: a whole number of days, from 1 to 365."
+          },
+          {
+            "name": "delegatorAddress",
+            "type": "address",
+            "description": "The account whose access the signer reads through: it delegated user decryption to the signer."
+          }
+        ],
+        "returns": [
+          {
+            "name": "signedPermit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The signed permit, to pass to `decrypt` with `transportKeypair`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the wallet that signs: the account of `makeAddrAndKey(walletLabel)`."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair to decrypt with, from `generateTransportKeypair`: the permit names its public key."
+          },
+          {
+            "name": "contractAddresses",
+            "type": "address[] memory",
+            "description": "The contracts whose values the permit lets the signer decrypt."
+          },
+          {
+            "name": "startTimestamp",
+            "type": "uint256",
+            "description": "When the permit starts to be valid, in seconds, usually `block.timestamp`."
+          },
+          {
+            "name": "durationSeconds",
+            "type": "uint256",
+            "description": "How long the permit stays valid, in seconds: a whole number of days, from 1 to 365."
+          }
+        ],
+        "returns": [
+          {
+            "name": "signedPermit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The signed permit, to pass to `decrypt` with `transportKeypair`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "walletLabel",
+            "type": "string memory",
+            "description": "The label of the wallet that signs: the account of `makeAddrAndKey(walletLabel)`."
+          },
+          {
+            "name": "transportKeypair",
+            "type": "TransportKeypair memory",
+            "description": "The keypair to decrypt with, from `generateTransportKeypair`: the permit names its public key."
+          },
+          {
+            "name": "contractAddresses",
+            "type": "address[] memory",
+            "description": "The contracts whose values the permit lets the signer decrypt."
+          },
+          {
+            "name": "startTimestamp",
+            "type": "uint256",
+            "description": "When the permit starts to be valid, in seconds, usually `block.timestamp`."
+          },
+          {
+            "name": "durationSeconds",
+            "type": "uint256",
+            "description": "How long the permit stays valid, in seconds: a whole number of days, from 1 to 365."
+          },
+          {
+            "name": "delegatorAddress",
+            "type": "address",
+            "description": "The account whose access the signer reads through: it delegated user decryption to the signer."
+          }
+        ],
+        "returns": [
+          {
+            "name": "signedPermit",
+            "type": "SignedDecryptionPermit memory",
+            "description": "The signed permit, to pass to `decrypt` with `transportKeypair`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Signs a decryption permit, which lets `decrypt` read values of some contracts for some time.",
+    "description": "Signs, as `privateKey` or the wallet of `walletLabel`, the user-decryption request of the protocol, as EIP-712 typed data: it names the public key of `transportKeypair`, the contracts, and a window of `durationSeconds` from `startTimestamp`. Pass the permit to `decrypt`, with the same keypair, for any value of those contracts that the signer may read.\n\nWith `delegatorAddress`, the signer reads as a delegate: the permit names the delegator, whose access the signer reads through. The delegator must first have delegated user decryption to the signer, for that contract.",
+    "callouts": [
+      {
+        "kind": "note",
+        "markdown": "`durationSeconds` is a whole number of days, from 1 to 365: another value reverts, with `StdFhevm: durationSeconds must be a whole number of days`, `must be at least one day`, or `is above the maximum duration`."
+      },
+      {
+        "kind": "warning",
+        "markdown": "A permit works only with the keypair it names: `decrypt` with another one reverts with `StdFhevm: transport keypair does not match the permit`. A delegated permit is refused while the delegator has not delegated to the signer."
+      },
+      {
+        "kind": "note",
+        "markdown": "It is not metered: Foundry gas metering is paused during the call, so it adds nothing to the gas of the test."
+      }
+    ],
+    "examples": [
+      { "title": "Read as yourself", "path": "test/examples/decrypt/Decrypt.t.sol", "region": "byPermit" },
+      { "title": "Read as a delegate", "path": "test/examples/decrypt/Decrypt.t.sol", "region": "delegated" }
+    ],
+    "related": ["decrypt.decrypt", "decrypt.generateTransportKeypair"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-81ElnlrcgVvKQr+7kUKzRCxStYfFisHjraGsiLTreSI="
+  }
+}

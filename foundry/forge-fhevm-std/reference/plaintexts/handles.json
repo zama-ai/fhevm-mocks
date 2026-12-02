@@ -1,0 +1,34 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "plaintexts.handles",
+  "api": {
+    "contract": "LibPlaintexts",
+    "source": "pkg/src/LibPlaintexts.sol",
+    "name": "handles",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          }
+        ],
+        "returns": [
+          { "name": "", "type": "bytes32[] memory", "description": "The encrypted values, as `bytes32`, in order." }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the encrypted values of a `Plaintexts`, as `bytes32`, in order.",
+    "description": "The encrypted values that `decrypt` was given, each as `bytes32`, in the order it was given them.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "raw" }],
+    "related": ["plaintexts.abiEncoded", "types.Plaintexts"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-B+KnLADpx9ctIn6+Y7vOv64wghcdImmEYGqcCMPr4u0="
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "plaintexts.uint128At",
+  "api": {
+    "contract": "LibPlaintexts",
+    "source": "pkg/src/LibPlaintexts.sol",
+    "name": "uint128At",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          {
+            "name": "index",
+            "type": "uint256",
+            "description": "The position of the value, from `0`, in the order the values were given to `decrypt`."
+          }
+        ],
+        "returns": [{ "name": "", "type": "uint128", "description": "The cleartext `uint128` at `index`." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reads cleartext `index` of a `Plaintexts` as a `uint128`.",
+    "description": "Returns the cleartext at `index` as a `uint128`. It checks first that the value at `index` was encrypted as an `euint128`.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "Read value `i` with the accessor of its type: another type reverts with `TypeMismatch`, and an index past the last value with `IndexOutOfBounds`."
+      }
+    ],
+    "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "byIndex" }],
+    "related": ["plaintexts.plaintext", "plaintexts.typeNameAt", "types.Plaintexts"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-a+STk0ynEDNjaRy5GZH02TuYBDERCBaJdg+z24ndvog="
+  }
+}

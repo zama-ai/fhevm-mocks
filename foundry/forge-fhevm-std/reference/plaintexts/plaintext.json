@@ -1,0 +1,124 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "plaintexts.plaintext",
+  "api": {
+    "contract": "LibPlaintexts",
+    "source": "pkg/src/LibPlaintexts.sol",
+    "name": "plaintext",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          { "name": "value", "type": "ebool", "description": "An encrypted `ebool` of the list." }
+        ],
+        "returns": [{ "name": "", "type": "bool", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          { "name": "value", "type": "euint8", "description": "An encrypted `euint8` of the list." }
+        ],
+        "returns": [{ "name": "", "type": "uint8", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          { "name": "value", "type": "euint16", "description": "An encrypted `euint16` of the list." }
+        ],
+        "returns": [{ "name": "", "type": "uint16", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          { "name": "value", "type": "euint32", "description": "An encrypted `euint32` of the list." }
+        ],
+        "returns": [{ "name": "", "type": "uint32", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          { "name": "value", "type": "euint64", "description": "An encrypted `euint64` of the list." }
+        ],
+        "returns": [{ "name": "", "type": "uint64", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          { "name": "value", "type": "euint128", "description": "An encrypted `euint128` of the list." }
+        ],
+        "returns": [{ "name": "", "type": "uint128", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          { "name": "value", "type": "euint256", "description": "An encrypted `euint256` of the list." }
+        ],
+        "returns": [{ "name": "", "type": "uint256", "description": "The cleartext of `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "pure",
+        "parameters": [
+          {
+            "name": "self",
+            "type": "Plaintexts memory",
+            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+          },
+          { "name": "value", "type": "eaddress", "description": "An encrypted `eaddress` of the list." }
+        ],
+        "returns": [{ "name": "", "type": "address", "description": "The cleartext of `value`." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the cleartext of an encrypted value of a `Plaintexts`.",
+    "description": "Finds `value` among the encrypted values of the list, and returns its cleartext, typed as `value` is: `bool` for an `ebool`, a `uintN` for an `euintN`, and `address` for an `eaddress`. There is no index to track.",
+    "callouts": [{ "kind": "note", "markdown": "A value that is not in the list reverts with `HandleNotFound`." }],
+    "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "byValue" }],
+    "related": ["plaintexts.uint32At", "types.Plaintexts"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-TzpdQMWBos8xIqNpU1xFI6hQd8K2r/69RN/J0rIiB+4="
+  }
+}
