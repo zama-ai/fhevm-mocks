@@ -3428,6 +3428,10 @@ renders it into three faces for every generation that `appliesTo.generations` li
 - `host-contracts-cleartext/<gen>/pkg/src/cleartext/shared/LibFhevmCleartextConfig.sol`, the Solidity face.
 - `host-contracts-cleartext/<gen>/scripts/cleartext-config.sh`, the shell face that the launchers source.
 
+The generator also renders one doc face, the page `docs/reference/cleartext-constants.md` of each product of
+[NR-99](../entries/NR-99.md) that has a docs folder: every value of the current generation, the newest one of
+`appliesTo.generations`, with its summary.
+
 A face is never edited, not even a comment in it: the comments come from the `summary` and `note` of each value in
 the JSON. A hand edit makes one language disagree with the others, or is lost at the next `make generate`. To change a
 value or its text, edit the JSON and run `fhevm-npm generate cleartext-config` (a step of `make generate`). A missing

@@ -50,6 +50,7 @@
 - [API](../reference/)
 - [Compatibility](reference/compatibility.md)
 - [Chains and RPC](reference/chains-and-rpc.md)
+- [Cleartext constants](reference/cleartext-constants.md)
 - [Errors](reference/errors.md)
 
 ## Troubleshooting

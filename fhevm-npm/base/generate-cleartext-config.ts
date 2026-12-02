@@ -62,6 +62,15 @@ type LocalhostBlock = {
   readonly DEPLOYER_ADDRESS: { readonly value: string };
   readonly DEPLOYER_START_NONCE: { readonly value: string };
   readonly zamaConfigLocal: Readonly<Record<string, string>>;
+  /** Read by the doc face only: the chain of the local stack, and the deploy addresses of each version. */
+  readonly chainId?: { readonly value: string };
+  readonly generations?: Readonly<Record<string, LocalhostGeneration>>;
+};
+
+type NonceEntry = { readonly nonce: number; readonly address: string; readonly role: string };
+
+type LocalhostGeneration = {
+  readonly nonces?: { readonly primary?: readonly NonceEntry[]; readonly secondary?: readonly NonceEntry[] };
 };
 
 type CleartextConfig = {
@@ -100,7 +109,7 @@ export function renderCleartextConfigFaces(workspaceRoot: string): readonly Rend
   const generation = (gen: string, ...segments: readonly string[]): string =>
     join(workspaceRoot, CLEARTEXT_CONFIG_FAMILY, gen, ...segments);
 
-  return config.generations.flatMap((gen) => {
+  const faces = config.generations.flatMap((gen) => {
     const visible = visibleConstants(config.constants, gen);
     return [
       { path: join(workspaceRoot, ...tsFacePath(gen)), content: renderTsFace(gen, visible) },
@@ -111,6 +120,7 @@ export function renderCleartextConfigFaces(workspaceRoot: string): readonly Rend
       { path: generation(gen, 'scripts', 'cleartext-config.sh'), content: renderShFace(visible, config.localhost) },
     ];
   });
+  return [...faces, ...renderDocFaces(workspaceRoot, config)];
 }
 
 /** `common-vendored/src/cleartext-config-<gen>.ts`, exported so a consumer can name the file it is synced from. */
@@ -350,3 +360,123 @@ const SH_FACE_HEADER = `#!/usr/bin/env bash
 # with no jq and no reach above the package. Regenerate with \`make generate\` after editing the JSON.
 # shellcheck disable=SC2034  # consumed by the scripts that source this file
 `;
+
+////////////////////////////////////////////////////////////////////////////////
+// Doc face
+////////////////////////////////////////////////////////////////////////////////
+
+/** The products whose doc has a page of the cleartext values (NR-99), each written in its docs folder. */
+const DOC_FACE_PRODUCTS = ['foundry/forge-fhevm-std', 'hardhat/v3/plugin'] as const;
+
+/** The page of a product, relative to its folder. */
+export const CLEARTEXT_DOC_PAGE = ['docs', 'reference', 'cleartext-constants.md'] as const;
+
+/**
+ * One page per product that has a docs folder: the values of the current generation, the newest of
+ * `appliesTo.generations`, which is the generation both products run on. A product with no docs folder has
+ * no page, as R-09 makes the folder optional.
+ */
+function renderDocFaces(workspaceRoot: string, config: CleartextConfig): readonly RenderedOutput[] {
+  const current = [...config.generations].sort(
+    (a, b) => Number.parseInt(a.slice(1), 10) - Number.parseInt(b.slice(1), 10),
+  )[config.generations.length - 1];
+  if (current === undefined) return [];
+  return DOC_FACE_PRODUCTS.filter((folder) => existsSync(join(workspaceRoot, folder, 'docs'))).map((folder) => {
+    const manifest = JSON.parse(readFileSync(join(workspaceRoot, folder, 'pkg', 'package.json'), 'utf8')) as {
+      readonly name: string;
+    };
+    return {
+      path: join(workspaceRoot, folder, ...CLEARTEXT_DOC_PAGE),
+      content: renderDocFace(manifest.name, current, visibleConstants(config.constants, current), config.localhost),
+    };
+  });
+}
+
+function renderDocFace(
+  product: string,
+  gen: string,
+  visible: ReadonlyMap<string, ConstantEntry>,
+  l: LocalhostBlock,
+): string {
+  const minor = `0.${gen.slice(1)}.`;
+  const version = Object.keys(l.generations ?? {}).find((key) => key.startsWith(minor));
+  const deployed = version === undefined ? undefined : l.generations?.[version]?.nonces;
+  if (l.chainId === undefined || deployed === undefined) {
+    throw new Error(`localhost: the doc page needs "chainId" and "generations" with a ${minor}x entry`);
+  }
+  const code = (value: string) => `\`${value}\``;
+  const row = (cells: readonly string[]) => `| ${cells.join(' | ')} |`;
+  const contracts = [...(deployed.primary ?? []), ...(deployed.secondary ?? [])].map((entry) =>
+    row([code(entry.role), code(entry.address), String(entry.nonce)]),
+  );
+  const zama = Object.entries(l.zamaConfigLocal)
+    .filter(([name]) => !name.startsWith('_'))
+    .map(([name, address]) => row([code(name), code(address)]));
+  const constants = [...visible].map(([name, entry]) => {
+    const value = entry.alias === undefined ? code(entry.value ?? '') : `Same as ${code(entry.alias)}`;
+    const formula = entry.formula === undefined ? '' : ` Derived as ${code(entry.formula)}.`;
+    return row([code(name), value, `${entry.summary}${formula}`]);
+  });
+  const derivation = (l.DEPLOYER_ADDRESS as { readonly derivation?: string }).derivation;
+  const deployer = [
+    row([
+      code('MNEMONIC'),
+      code(l.MNEMONIC.value),
+      'The mnemonic of the deployer wallet. The signers use `FHEVM_MNEMONIC` instead.',
+    ]),
+    row([
+      code('DEPLOYER_ADDRESS_INDEX'),
+      code(l.DEPLOYER_ADDRESS_INDEX.value),
+      'The index of the deployer account in `MNEMONIC`.',
+    ]),
+    row([
+      code('DEPLOYER_ADDRESS'),
+      code(l.DEPLOYER_ADDRESS.value),
+      derivation === undefined ? 'The deployer account.' : `The deployer account: ${derivation}.`,
+    ]),
+    row([code('DEPLOYER_START_NONCE'), code(l.DEPLOYER_START_NONCE.value), 'The nonce of the first deployment.']),
+  ];
+
+  return `# Cleartext constants
+
+<!-- Generated by \`fhevm-npm generate cleartext-config\` from cleartext-config.json. Never edit this page: edit
+the JSON, then run \`make generate\`. -->
+
+The fixed values of the local cleartext stack that ${code(product)} runs tests on: the chain, the addresses of the
+contracts, the deployer, and the parameters of the protocol. Every local run uses the same values. The values below
+are those of the FHEVM ${version} contracts.
+
+## Chain
+
+| Name | Value |
+| --- | --- |
+${row(['Chain ID', code(l.chainId.value)])}
+
+## Contract addresses
+
+The deployer deploys each contract at a fixed nonce, so each contract has the same address in every local run.
+
+| Name | Address | Deployer nonce |
+| --- | --- | --- |
+${contracts.join('\n')}
+
+\`ZamaConfig\` returns these three addresses on chain ${l.chainId.value}. \`CoprocessorAddress\` is the address of
+the \`FHEVMExecutor\` contract.
+
+| Name | Address |
+| --- | --- |
+${zama.join('\n')}
+
+## Deployer
+
+| Name | Value | Description |
+| --- | --- | --- |
+${deployer.join('\n')}
+
+## Protocol constants
+
+| Name | Value | Description |
+| --- | --- | --- |
+${constants.join('\n')}
+`;
+}
