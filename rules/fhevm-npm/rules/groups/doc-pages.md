@@ -16,9 +16,6 @@ Evidence:
 
 - `foundry/forge-fhevm-std/docs/index.md` is empty (0 bytes), and `hardhat/v3/plugin/docs/` holds only `skills/`: neither product has pages or a `SUMMARY.md`. Fix: write the pages of the Overview, Installation, Quickstart, and Reference sections first.
 - `.claude/skills/doc-review/SKILL.md:3` shows that the skill reviews only the reference, one JSON file per item, so no review checks the mode of a page. Fix: give the skill a section for each kind of hand-written page.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
-
-Issues: I-130.
 
 The rules of this group, NR-99 to NR-105, cover two products: `@fhevm/forge` (`foundry/forge-fhevm-std`) and
 `@fhevm/hardhat-plugin-v3` (`hardhat/v3/plugin`). Each has, or will have, a reference ([NR-94](../entries/NR-94.md)), and a set of
@@ -37,6 +34,9 @@ The sections come in this order, and a section with no page is left out:
    errors ([NR-104](../entries/NR-104.md)).
 8. **Troubleshooting**: one entry for each symptom, with its cause and its fix.
 9. **Migration**: one page for each earlier product or version a user moves from.
+
+The pages and their `SUMMARY.md` live in the docs folder of the product, as `foundry/forge-fhevm-std/docs/`, next to
+`skills/` ([R-09](../../../global/rules/entries/R-09.md)). Paths in these rules are relative to that folder.
 
 `SUMMARY.md` lists every page under one heading for each section, in this order. A page belongs to the section whose
 heading lists it. A check of this rule compares the headings of `SUMMARY.md` with this list, and the pages it lists
@@ -98,9 +98,9 @@ Check: missing.
 Evidence:
 
 - Gap, no check: no script compares a block of a page with the region it names. The NR-95 check of `sync forge-std-doc` does not fit: it reads only the paths that the `doc.examples` of a reference file name, it knows only `//` region markers, and it asks only that a region names its item, without comparing any text. Fix: a script that compares each source and config block, without its path comment, with the region or file that its marker names.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
 
-Issues: I-130.
+Issues: I-132.
 
 These pages teach by code, so the code on them must be code that runs. A block that was true at one release and was
 never run again goes wrong with no one seeing it.
@@ -138,9 +138,9 @@ Check: missing.
 Evidence:
 
 - Gap, no check: no product lists its sources, and no script compares the paths that the blocks name with such a list, nor the list with the lanes. The NR-95 check covers only the examples of the forge-fhevm-std reference. Fix: a list of sources for each product, and a script that checks both comparisons.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
 
-Issues: I-130.
+Issues: I-132.
 
 A block that a lane runs breaks the pull request that breaks it, not the user who copies it. Each product lists the
 sources that its pages may quote:
@@ -149,7 +149,7 @@ sources that its pages may quote:
 - the projects that show what the examples project cannot, such as an install from the registry, or another test
   stack
 
-The list lives with the pages, as issue I-130 decides. A script checks that the project that the hidden comment of
+The list lives in the docs folder of the product, as issue I-132 decides. A script checks that the project that the hidden comment of
 each source and config block names ([NR-101](../entries/NR-101.md)) is a listed source, and that a lane runs each listed source.
 To quote a new project, add it to a lane, then to the list.
 
@@ -233,9 +233,9 @@ Evidence:
 
 - `foundry/forge-fhevm-std/pkg/README.md:19` shows a contents list of 17 sections, written by hand, a guide of its own. Fix: a `sync readme` command of fhevm-npm that writes `pkg/README.md` from the four sources of this rule, and fails with `--check` when the committed file differs, as `sync forge-std-doc` does for the reference; then run it from `make generate`, `make check-pre`, and `version apply`.
 - `hardhat/v3/plugin/pkg/README.md:130` calls `network.connect()`, and `hardhat/v3/plugin/docs/skills/fhevm-hardhat3-setup/files/test/FHECounter.ts:9` calls `network.create()`. Fix: generate the quickstart of the README from the regions of `quickstart.md`.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
 
-Issues: I-130.
+Issues: I-132.
 
 npm shows the README on the page of the package, and for `@fhevm/forge`, `forge install` also puts it in the user's
 `lib/`, so it is often the first doc a user reads. A README written by hand is a second copy of the pages that nothing
@@ -251,7 +251,7 @@ keeps in step. So a command generates it, in four parts, from these sources:
 The README is read away from the repository, on npmjs and in `lib/`, where a relative link resolves to nothing. So
 the generator turns each link to a page into the URL of that page on GitHub, on the release branch of the product's
 version ([NR-103](../entries/NR-103.md)), and each id link of NR-101 into plain code: a reference item has no public URL yet
-(issue I-130). These URLs resolve only once the pages are on that branch, so they must resolve at the online link
+(issue I-132). These URLs resolve only once the pages are on that branch, so they must resolve at the online link
 check of [NR-98](../entries/NR-98.md), before the publication, and the release branch of a minor version is cut before its first
 publication.
 

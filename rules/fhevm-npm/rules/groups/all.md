@@ -3768,18 +3768,15 @@ The `doc-review` skill applies these conventions before a doc is accepted.
 
 <a id="nr-97"></a>
 
-## NR-97: A doc site renders a reference, and nothing depends on it `[GAP]`
+## NR-97: A doc site renders a reference and the pages, and nothing depends on it `[GAP]`
 
-> A doc site only reads its product's reference and examples, and the workspace builds, tests and publishes without it.
+> A doc site only reads its product's reference, its examples, and the pages of its docs folder, and the workspace builds, tests and publishes without it.
 
 Check: missing.
 
 Evidence:
 
-- Gap, no check: nothing proves that the workspace passes its checks with a doc site deleted, nor that a site reads only its reference and examples. The safeguards are `inventory.exclude` of `npm-manifest.json`, the `.prettierignore` of the product, and a test vector of the review digest. Fix: a check that runs the pre-build checks with the site folder moved away.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
-
-Issues: I-130.
+- Gap, no check: nothing proves that the workspace passes its checks with a doc site deleted, nor that a site reads only its reference, its examples, and the pages of its docs folder. The safeguards are `inventory.exclude` of `npm-manifest.json`, the `.prettierignore` of the product, and a test vector of the review digest. Fix: a check that runs the pre-build checks with the site folder moved away.
 
 A doc site turns the reference of a product ([NR-94](../entries/NR-94.md)) into pages. The reference is the source; the site is
 one way to show it, which can be replaced or deleted without a loss.
@@ -3787,7 +3784,9 @@ one way to show it, which can be replaced or deleted without a loss.
 - Today each product has its own site, in its folder next to `pkg/` and `reference/`, as
   `foundry/forge-fhevm-std/docs-site/`.
 - The pages of the reference come from the reference only: the site reads the product's `reference/` and the examples
-  that it names. The landing page and the framing of the overview belong to the site.
+  that it names. The other pages come from the docs folder of the product ([NR-99](../entries/NR-99.md),
+  [R-09](../../../global/rules/entries/R-09.md)): the site reads its `SUMMARY.md` for the sidebar, its `index.md` for
+  the landing page, and the pages that `SUMMARY.md` lists. It never reads `docs/skills/`.
 - Its generator is the only place that knows the site generator: its syntax, its URLs, its sidebar. A page that
   renders wrongly is fixed there, never with site syntax in the reference. Everything it generates is build output,
   ignored by git.
@@ -3810,9 +3809,6 @@ Evidence:
 
 - Gap, no check: `publish check` reads neither the reference nor its links, and `Makefile:815` keeps `check-forge-std-doc` off the publish path. `check md-links` exits 0 when `mlc` is not installed, reads no JSON, and checks no `doc.seeAlso` URL. Fix: make `publish check` run the reference check of each package it publishes, and a link check of the reference. Step 3 stays a person's review.
 - Gap, no check: none of the page checks of step 1 exists, nor runs on the publish path: the install lane of NR-100, the block comparison of NR-101, the versions of NR-103, the errors page of NR-104, and the README of NR-105. Fix: run each on the publish path once it exists.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
-
-Issues: I-130.
 
 A published package carries the promise that its reference describes ([NR-94](../entries/NR-94.md)). A publication with a stale
 or broken doc gives users a reference that does not match the code they install. Before a package that has a
@@ -3844,9 +3840,6 @@ Evidence:
 
 - `foundry/forge-fhevm-std/docs/index.md` is empty (0 bytes), and `hardhat/v3/plugin/docs/` holds only `skills/`: neither product has pages or a `SUMMARY.md`. Fix: write the pages of the Overview, Installation, Quickstart, and Reference sections first.
 - `.claude/skills/doc-review/SKILL.md:3` shows that the skill reviews only the reference, one JSON file per item, so no review checks the mode of a page. Fix: give the skill a section for each kind of hand-written page.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
-
-Issues: I-130.
 
 The rules of this group, NR-99 to NR-105, cover two products: `@fhevm/forge` (`foundry/forge-fhevm-std`) and
 `@fhevm/hardhat-plugin-v3` (`hardhat/v3/plugin`). Each has, or will have, a reference ([NR-94](../entries/NR-94.md)), and a set of
@@ -3865,6 +3858,9 @@ The sections come in this order, and a section with no page is left out:
    errors ([NR-104](../entries/NR-104.md)).
 8. **Troubleshooting**: one entry for each symptom, with its cause and its fix.
 9. **Migration**: one page for each earlier product or version a user moves from.
+
+The pages and their `SUMMARY.md` live in the docs folder of the product, as `foundry/forge-fhevm-std/docs/`, next to
+`skills/` ([R-09](../../../global/rules/entries/R-09.md)). Paths in these rules are relative to that folder.
 
 `SUMMARY.md` lists every page under one heading for each section, in this order. A page belongs to the section whose
 heading lists it. A check of this rule compares the headings of `SUMMARY.md` with this list, and the pages it lists
@@ -3926,9 +3922,9 @@ Check: missing.
 Evidence:
 
 - Gap, no check: no script compares a block of a page with the region it names. The NR-95 check of `sync forge-std-doc` does not fit: it reads only the paths that the `doc.examples` of a reference file name, it knows only `//` region markers, and it asks only that a region names its item, without comparing any text. Fix: a script that compares each source and config block, without its path comment, with the region or file that its marker names.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
 
-Issues: I-130.
+Issues: I-132.
 
 These pages teach by code, so the code on them must be code that runs. A block that was true at one release and was
 never run again goes wrong with no one seeing it.
@@ -3966,9 +3962,9 @@ Check: missing.
 Evidence:
 
 - Gap, no check: no product lists its sources, and no script compares the paths that the blocks name with such a list, nor the list with the lanes. The NR-95 check covers only the examples of the forge-fhevm-std reference. Fix: a list of sources for each product, and a script that checks both comparisons.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
 
-Issues: I-130.
+Issues: I-132.
 
 A block that a lane runs breaks the pull request that breaks it, not the user who copies it. Each product lists the
 sources that its pages may quote:
@@ -3977,7 +3973,7 @@ sources that its pages may quote:
 - the projects that show what the examples project cannot, such as an install from the registry, or another test
   stack
 
-The list lives with the pages, as issue I-130 decides. A script checks that the project that the hidden comment of
+The list lives in the docs folder of the product, as issue I-132 decides. A script checks that the project that the hidden comment of
 each source and config block names ([NR-101](../entries/NR-101.md)) is a listed source, and that a lane runs each listed source.
 To quote a new project, add it to a lane, then to the list.
 
@@ -4061,9 +4057,9 @@ Evidence:
 
 - `foundry/forge-fhevm-std/pkg/README.md:19` shows a contents list of 17 sections, written by hand, a guide of its own. Fix: a `sync readme` command of fhevm-npm that writes `pkg/README.md` from the four sources of this rule, and fails with `--check` when the committed file differs, as `sync forge-std-doc` does for the reference; then run it from `make generate`, `make check-pre`, and `version apply`.
 - `hardhat/v3/plugin/pkg/README.md:130` calls `network.connect()`, and `hardhat/v3/plugin/docs/skills/fhevm-hardhat3-setup/files/test/FHECounter.ts:9` calls `network.create()`. Fix: generate the quickstart of the README from the regions of `quickstart.md`.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
 
-Issues: I-130.
+Issues: I-132.
 
 npm shows the README on the page of the package, and for `@fhevm/forge`, `forge install` also puts it in the user's
 `lib/`, so it is often the first doc a user reads. A README written by hand is a second copy of the pages that nothing
@@ -4079,7 +4075,7 @@ keeps in step. So a command generates it, in four parts, from these sources:
 The README is read away from the repository, on npmjs and in `lib/`, where a relative link resolves to nothing. So
 the generator turns each link to a page into the URL of that page on GitHub, on the release branch of the product's
 version ([NR-103](../entries/NR-103.md)), and each id link of NR-101 into plain code: a reference item has no public URL yet
-(issue I-130). These URLs resolve only once the pages are on that branch, so they must resolve at the online link
+(issue I-132). These URLs resolve only once the pages are on that branch, so they must resolve at the online link
 check of [NR-98](../entries/NR-98.md), before the publication, and the release branch of a minor version is cut before its first
 publication.
 

@@ -144,7 +144,7 @@ A registered definition has an ID that never changes, aliases that the script ch
 
 <a id="r-07"></a>
 
-## R-07: Every relative Markdown link resolves `[HOLD]`
+## R-07: Every relative Markdown link resolves `[GAP]`
 
 > Every relative link in a Markdown file that git does not ignore points at a file or folder that exists.
 
@@ -152,13 +152,21 @@ Check: script.
 
 Checked by: `./fhevm-npm-cli check md-links --offline`
 
-Issues: I-130.
+Evidence:
+
+- Gap, loose check: `fhevm-npm/commands/check-md-links.ts:58-60` skips every file of a docs folder, so a broken link in a page of `docs/` passes. Fix: skip only `docs/skills/`, and check the pages.
+- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
+
+Issues: I-132.
 
 A broken link sends the reader nowhere. A file that moves or is renamed breaks every link to it, and nothing warns the author who moved it.
 
 The rule covers relative links, as `[the guide](GUIDE.md)` or `[step 7](../UPGRADE.md#step-7)`. It does not cover web links: an outside site can move or go down without any change in the repository, so a web link is checked by hand, with `./fhevm-npm-cli check md-links` without `--offline`.
 
 The files of the previous generation are exempt. [R-04](../entries/R-04.md) freezes them, so a broken link there is fixed on that generation's release branch, never in place. `check md-links` skips every folder that `npm-manifest.json#generations` names as `previous`, and says how many files it skipped.
+
+The `skills/` folder of a docs folder is exempt too: [R-09](../entries/R-09.md) says that no tool reads it. The pages next to it
+are not exempt.
 
 Vendored copies are exempt too. A vendored folder copies another repository's files, as `npm-manifest.json` declares, and `sync vendored` rewrites it from that source. A broken link there is fixed at the source, then synced, never in place.
 
@@ -187,9 +195,9 @@ No script can check the rule, because no script can tell whether an issue is ser
 
 <a id="r-09"></a>
 
-## R-09: A docs folder holds skills, and no tool reads it `[GAP]`
+## R-09: A docs folder holds skills and pages, and only the doc tools read the pages `[GAP]`
 
-> A published package may have a docs/ folder next to its pkg/, which holds a skills/ folder, is committed, and is read by no tool of the workspace.
+> A published package may have a docs/ folder next to its pkg/, which holds a skills/ folder that no tool of the workspace reads and, for a product of NR-99, the pages that only the doc checks and the doc site read.
 
 Check: script.
 
@@ -197,16 +205,17 @@ Checked by: `./fhevm-npm-cli check docs`
 
 Evidence:
 
-- Gap, loose check: `check docs` asks Prettier and ESLint only. A tsconfig or a foundry.toml whose sources cover docs/ passes it, and so does an fhevm-npm check that reads docs/ without failing on it.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
-
-Issues: I-130.
+- Gap, loose check: `check docs` asks Prettier and ESLint only. A tsconfig or a foundry.toml whose sources cover docs/ passes it, and so does an fhevm-npm check that reads docs/skills/ without failing on it.
+- Gap, no check: nothing proves that only the doc checks and the doc site read the pages of docs/. Fix: let `check docs` list the readers of the pages and fail on any other.
 
 A package that publishes a `pkg/` can document itself in `<package>/docs/`, next to `pkg/`. The folder is optional: `host-contracts-cleartext` has none. A `docs/` folder anywhere else is refused.
 
-Every docs folder holds a `skills/` folder. Git tracks files, not folders, so an empty `skills/` needs a file to survive a clone.
+Every docs folder holds a `skills/` folder. Git tracks files, not folders, so an empty `skills/` needs a file to survive a clone. The docs folder of a product of [NR-99](../../../fhevm-npm/rules/entries/NR-99.md) also holds its hand-written pages and their `SUMMARY.md`, next to `skills/`.
 
-The folder is committed, and no tool of the workspace reads it: no formatter, linter, compiler, test runner, link checker, or `fhevm-npm` check. Its files are written for a user of the package, in the layout of the user's project, so the rules of this workspace do not apply to them. npm never publishes the folder, because it is outside `pkg/`.
+The folder is committed, and npm never publishes it, because it is outside `pkg/`. Who reads it depends on the part:
+
+- **`skills/`**: no tool of the workspace reads it: no formatter, linter, compiler, test runner, link checker, or `fhevm-npm` check. Its files are written for a user of the package, in the layout of the user's project, so the rules of this workspace do not apply to them.
+- **The pages**: only the doc checks of NR-98 to NR-105, `check md-links` ([R-07](../entries/R-07.md)), and the doc site of the product ([NR-97](../../../fhevm-npm/rules/entries/NR-97.md)) read them. No build, test, or publish reads them, so the workspace passes its checks with the pages deleted. Prettier and ESLint read none of them: the pages are written to be read as rendered, and the doc checks own their form.
 
 `fhevm-npm check docs` checks the location and the `skills/` folder, that git does not ignore the folder, and that Prettier and ESLint, run from the package, read none of its files.
 

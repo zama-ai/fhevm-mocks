@@ -587,18 +587,15 @@ The `doc-review` skill applies these conventions before a doc is accepted.
 
 <a id="nr-97"></a>
 
-## NR-97: A doc site renders a reference, and nothing depends on it `[GAP]`
+## NR-97: A doc site renders a reference and the pages, and nothing depends on it `[GAP]`
 
-> A doc site only reads its product's reference and examples, and the workspace builds, tests and publishes without it.
+> A doc site only reads its product's reference, its examples, and the pages of its docs folder, and the workspace builds, tests and publishes without it.
 
 Check: missing.
 
 Evidence:
 
-- Gap, no check: nothing proves that the workspace passes its checks with a doc site deleted, nor that a site reads only its reference and examples. The safeguards are `inventory.exclude` of `npm-manifest.json`, the `.prettierignore` of the product, and a test vector of the review digest. Fix: a check that runs the pre-build checks with the site folder moved away.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
-
-Issues: I-130.
+- Gap, no check: nothing proves that the workspace passes its checks with a doc site deleted, nor that a site reads only its reference, its examples, and the pages of its docs folder. The safeguards are `inventory.exclude` of `npm-manifest.json`, the `.prettierignore` of the product, and a test vector of the review digest. Fix: a check that runs the pre-build checks with the site folder moved away.
 
 A doc site turns the reference of a product ([NR-94](../entries/NR-94.md)) into pages. The reference is the source; the site is
 one way to show it, which can be replaced or deleted without a loss.
@@ -606,7 +603,9 @@ one way to show it, which can be replaced or deleted without a loss.
 - Today each product has its own site, in its folder next to `pkg/` and `reference/`, as
   `foundry/forge-fhevm-std/docs-site/`.
 - The pages of the reference come from the reference only: the site reads the product's `reference/` and the examples
-  that it names. The landing page and the framing of the overview belong to the site.
+  that it names. The other pages come from the docs folder of the product ([NR-99](../entries/NR-99.md),
+  [R-09](../../../global/rules/entries/R-09.md)): the site reads its `SUMMARY.md` for the sidebar, its `index.md` for
+  the landing page, and the pages that `SUMMARY.md` lists. It never reads `docs/skills/`.
 - Its generator is the only place that knows the site generator: its syntax, its URLs, its sidebar. A page that
   renders wrongly is fixed there, never with site syntax in the reference. Everything it generates is build output,
   ignored by git.
@@ -629,9 +628,6 @@ Evidence:
 
 - Gap, no check: `publish check` reads neither the reference nor its links, and `Makefile:815` keeps `check-forge-std-doc` off the publish path. `check md-links` exits 0 when `mlc` is not installed, reads no JSON, and checks no `doc.seeAlso` URL. Fix: make `publish check` run the reference check of each package it publishes, and a link check of the reference. Step 3 stays a person's review.
 - Gap, no check: none of the page checks of step 1 exists, nor runs on the publish path: the install lane of NR-100, the block comparison of NR-101, the versions of NR-103, the errors page of NR-104, and the README of NR-105. Fix: run each on the publish path once it exists.
-- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
-
-Issues: I-130.
 
 A published package carries the promise that its reference describes ([NR-94](../entries/NR-94.md)). A publication with a stale
 or broken doc gives users a reference that does not match the code they install. Before a package that has a
