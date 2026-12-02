@@ -10,11 +10,13 @@ Read these rules before you write or change a hand-written page of a product, or
 
 > The hand-written pages of @fhevm/forge and @fhevm/hardhat-plugin-v3 come in nine sections, in one order, and each page is in one documentation mode.
 
-Check: missing.
+Check: script.
+
+Checked by: `./fhevm-npm-cli check docs`
 
 Evidence:
 
-- `foundry/forge-fhevm-std/docs/index.md` is empty (0 bytes), and `hardhat/v3/plugin/docs/` holds only `skills/`: neither product has pages or a `SUMMARY.md`. Fix: write the pages of the Overview, Installation, Quickstart, and Reference sections first.
+- `foundry/forge-fhevm-std/docs/SUMMARY.md:1` lists 30 pages that are all stubs ("This page is not written yet."), and `hardhat/v3/plugin/docs/` holds only `skills/`, with no page and no `SUMMARY.md`. Fix: write the pages of the Overview, Installation, Quickstart, and Reference sections first, for both products.
 - `.claude/skills/doc-review/SKILL.md:3` shows that the skill reviews only the reference, one JSON file per item, so no review checks the mode of a page. Fix: give the skill a section for each kind of hand-written page.
 
 The rules of this group, NR-99 to NR-105, cover two products: `@fhevm/forge` (`foundry/forge-fhevm-std`) and
@@ -39,8 +41,9 @@ The pages and their `SUMMARY.md` live in the docs folder of the product, as `fou
 `skills/` ([R-09](../../../global/rules/entries/R-09.md)). Paths in these rules are relative to that folder.
 
 `SUMMARY.md` lists every page under one heading for each section, in this order. A page belongs to the section whose
-heading lists it. A check of this rule compares the headings of `SUMMARY.md` with this list, and the pages it lists
-with the pages on disk.
+heading lists it. `fhevm-npm check docs` compares the headings of `SUMMARY.md` with this list, and the pages it lists
+with the pages on disk: every `.md` file of the docs folder outside `skills/` is listed once, under a heading. A docs
+folder with no page has nothing to compare.
 
 Each page is in one mode of the `technical-writing` skill: tutorial, how-to, reference, or explanation. A page that
 needs a second mode links to a page of that mode instead. No script can tell a mode, so the `doc-review` skill reviews

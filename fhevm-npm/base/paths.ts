@@ -24,12 +24,23 @@ export function workspaceRelativePath(workspaceRoot: string, absolutePath: strin
   return relative(workspaceRoot, absolutePath).split(sep).join('/');
 }
 
-/** The optional documentation folder of a package, next to its published `pkg/`. No tool of the workspace reads it. */
+/**
+ * The optional documentation folder of a package, next to its published `pkg/` (R-09). No tool of the workspace
+ * reads its `skills/`; only the doc checks and the doc site read its pages.
+ */
 export const DOCS_DIRECTORY = 'docs';
+
+/** The folder of skills that every docs folder holds, which no tool of the workspace reads (R-09). */
+export const DOCS_SKILLS_DIRECTORY = 'skills';
 
 /** True when a workspace-relative path, written with `/`, lies inside a docs folder. */
 export function isInDocsFolder(workspaceRelativePath: string): boolean {
   return `/${workspaceRelativePath}/`.includes(`/${DOCS_DIRECTORY}/`);
+}
+
+/** True when a workspace-relative path, written with `/`, lies inside the `skills/` of a docs folder. */
+export function isInDocsSkillsFolder(workspaceRelativePath: string): boolean {
+  return `/${workspaceRelativePath}/`.includes(`/${DOCS_DIRECTORY}/${DOCS_SKILLS_DIRECTORY}/`);
 }
 
 export function listOwnedSourceFiles(

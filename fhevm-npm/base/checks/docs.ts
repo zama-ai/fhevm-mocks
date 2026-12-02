@@ -1,13 +1,26 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readdirSync, statSync } from 'node:fs';
-import { basename, dirname, join, relative, sep } from 'node:path';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { basename, dirname, join, posix, relative, sep } from 'node:path';
 
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
-import { DOCS_DIRECTORY } from '../paths.ts';
+import { DOCS_DIRECTORY, DOCS_SKILLS_DIRECTORY } from '../paths.ts';
 
-/** The folder every docs folder holds. */
-export const DOCS_SKILLS_DIRECTORY = 'skills';
+/** The sections of the pages of a product, in their order (NR-99). A section with no page is left out. */
+export const DOC_SECTIONS = [
+  'Overview',
+  'Installation',
+  'Quickstart',
+  'Tutorial',
+  'Guides',
+  'Concepts',
+  'Reference',
+  'Troubleshooting',
+  'Migration',
+] as const;
+
+/** The table of contents of the pages, at the root of a docs folder (NR-99). */
+export const DOCS_SUMMARY = 'SUMMARY.md';
 
 const PROBE = join(import.meta.dirname, 'docs-tool-probe.ts');
 const SCAN_EXCLUSIONS = new Set(['.git', 'node_modules', 'dependencies', 'out', 'cache', 'broadcast', 'tarballs']);
@@ -24,6 +37,8 @@ export type DocsTools = {
   readonly gitIgnores: (workspaceRoot: string, path: string) => boolean;
   /** Whether Prettier and ESLint, run from `packageFolder`, read each file. */
   readonly toolReads: (packageFolder: string, files: readonly string[]) => readonly ToolReads[];
+  /** The text of a file, from its absolute path. */
+  readonly readFile: (path: string) => string;
 };
 
 export type DocsInspection = {
@@ -60,6 +75,7 @@ export function inspectDocs(
       fail(docsFolder, 'git ignores it, and a docs folder is committed');
     }
     const files = tools.listFiles(workspaceRoot, packageFolder, docsFolder);
+    violations.push(...inspectPages(workspaceRoot, packageFolder, files, tools.readFile));
     if (files.length === 0) continue;
     for (const reads of tools.toolReads(join(workspaceRoot, packageFolder), files)) {
       if (reads.prettier)
@@ -69,6 +85,70 @@ export function inspectDocs(
     }
   }
   return { checkedPaths, violations };
+}
+
+/**
+ * NR-99: the pages of a docs folder, every .md file outside skills/, are those that SUMMARY.md lists, each once,
+ * under the headings of the sections of NR-99, in their order. A docs folder with no page has nothing to check.
+ * `files` are relative to the package folder, as `docs/index.md`.
+ */
+function inspectPages(
+  workspaceRoot: string,
+  packageFolder: string,
+  files: readonly string[],
+  readFile: (path: string) => string,
+): Violation[] {
+  const violations: Violation[] = [];
+  const fail = (path: string, message: string): void => {
+    violations.push({ rule: 'NR-99', packageKey: `./${packageFolder}/${path}`, message });
+  };
+  const docs = `${DOCS_DIRECTORY}/`;
+  const isPage = (file: string) => file.endsWith('.md') && !file.startsWith(`${docs}${DOCS_SKILLS_DIRECTORY}/`);
+  const pages = files.filter((file) => file.startsWith(docs) && isPage(file)).map((file) => file.slice(docs.length));
+  if (pages.length === 0) return violations;
+  if (!pages.includes(DOCS_SUMMARY)) {
+    fail(DOCS_DIRECTORY, `it has pages but no ${DOCS_SUMMARY}`);
+    return violations;
+  }
+
+  const summary = `${DOCS_DIRECTORY}/${DOCS_SUMMARY}`;
+  const listed = new Set<string>();
+  let lastSection = -1;
+  const seenSections = new Set<string>();
+  readFile(join(workspaceRoot, packageFolder, summary))
+    .split('\n')
+    .forEach((line, index) => {
+      const at = (message: string) => fail(summary, `${index + 1}: ${message}`);
+      const heading = /^## (.+)$/.exec(line)?.[1]?.trim();
+      if (heading !== undefined) {
+        const order = (DOC_SECTIONS as readonly string[]).indexOf(heading);
+        if (order === -1) at(`${heading} is not a section of NR-99`);
+        else if (seenSections.has(heading)) at(`the section ${heading} comes twice`);
+        else if (order < lastSection) {
+          at(`the section ${heading} comes after ${DOC_SECTIONS[lastSection]}, against the order of NR-99`);
+        }
+        if (order !== -1) seenSections.add(heading);
+        lastSection = Math.max(lastSection, order);
+        return;
+      }
+      for (const [, target] of line.matchAll(/\]\(([^)\s#]+)(?:#[^)]*)?\)/g)) {
+        if (target === undefined || !target.endsWith('.md') || /^[a-z]+:/i.test(target)) continue;
+        const page = posix.normalize(target);
+        if (seenSections.size === 0) at(`${page} is listed before the first section heading`);
+        if (page.startsWith('../') || page === DOCS_SUMMARY) at(`${page} is not a page of the docs folder`);
+        else if (page.startsWith(`${DOCS_SKILLS_DIRECTORY}/`)) {
+          at(`${page} is not a page: ${DOCS_SKILLS_DIRECTORY}/ holds no page`);
+        } else if (listed.has(page)) at(`${page} is listed twice`);
+        else if (!pages.includes(page)) at(`${page} does not exist`);
+        listed.add(page);
+      }
+    });
+
+  for (const page of pages) {
+    if (page !== DOCS_SUMMARY && !listed.has(page))
+      fail(`${DOCS_DIRECTORY}/${page}`, `${DOCS_SUMMARY} does not list it`);
+  }
+  return violations;
 }
 
 /** The folders that hold a published `pkg/`, as `hardhat/v3/plugin`. */
@@ -118,6 +198,9 @@ const defaultTools: DocsTools = {
     } catch {
       return false;
     }
+  },
+  readFile(path) {
+    return readFileSync(path, 'utf8');
   },
   toolReads(packageFolder, files) {
     const run = spawnSync(process.execPath, [PROBE, ...files], { cwd: packageFolder, encoding: 'utf8' });

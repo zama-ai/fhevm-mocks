@@ -147,13 +147,40 @@ test('check md-links: a vendored copy is not checked, since its links are fixed 
   assert.deepEqual(report.skipped, ['lib/pkg/src/vendored: 1 markdown file(s) of a vendored copy (R-07)']);
 });
 
-test('check md-links: a docs folder is not checked, since no tool of the workspace reads it', () => {
+test('check md-links: the skills of a docs folder are not checked, since no tool of the workspace reads them', () => {
   const fake = tools(['README.md', 'lib/plugin/docs/skills/setup/SKILL.md', 'lib/plugin/other.md'], []);
   const report = checkMdLinks({ workspaceRoot: ROOT, offline: true, tools: fake });
   assert.deepEqual(fake.calls, [
     { root: ROOT, given: ['README.md', 'lib/plugin/other.md'], options: { offline: true } },
   ]);
-  assert.deepEqual(report.skipped, ['docs folders: 1 markdown file(s) that no tool reads (R-09)']);
+  assert.deepEqual(report.skipped, ['docs skills folders: 1 markdown file(s) that no tool reads (R-09)']);
+});
+
+test('check md-links: the pages of a docs folder are checked, as every other Markdown file', () => {
+  const fake = tools(
+    [
+      'README.md',
+      'lib/plugin/docs/SUMMARY.md',
+      'lib/plugin/docs/guides/skills.md',
+      'lib/plugin/docs/index.md',
+      'lib/plugin/docs/skills/setup/SKILL.md',
+    ],
+    [],
+  );
+  const report = checkMdLinks({ workspaceRoot: ROOT, offline: true, tools: fake });
+  assert.deepEqual(fake.calls, [
+    {
+      root: ROOT,
+      given: [
+        'README.md',
+        'lib/plugin/docs/SUMMARY.md',
+        'lib/plugin/docs/guides/skills.md',
+        'lib/plugin/docs/index.md',
+      ],
+      options: { offline: true },
+    },
+  ]);
+  assert.deepEqual(report.skipped, ['docs skills folders: 1 markdown file(s) that no tool reads (R-09)']);
 });
 
 test('check md-links: the vendored folders come from npm-manifest.json, and none without one', () => {

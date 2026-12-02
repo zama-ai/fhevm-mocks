@@ -144,18 +144,13 @@ A registered definition has an ID that never changes, aliases that the script ch
 
 <a id="r-07"></a>
 
-## R-07: Every relative Markdown link resolves `[GAP]`
+## R-07: Every relative Markdown link resolves `[HOLD]`
 
 > Every relative link in a Markdown file that git does not ignore points at a file or folder that exists.
 
 Check: script.
 
 Checked by: `./fhevm-npm-cli check md-links --offline`
-
-Evidence:
-
-- Gap, loose check: `fhevm-npm/commands/check-md-links.ts:58-60` skips every file of a docs folder, so a broken link in a page of `docs/` passes. Fix: skip only `docs/skills/`, and check the pages.
-- Pending owner decision, issue I-132: How does a page link a name to its reference item, and where is the list of sources?
 
 Issues: I-132.
 
@@ -217,7 +212,7 @@ The folder is committed, and npm never publishes it, because it is outside `pkg/
 - **`skills/`**: no tool of the workspace reads it: no formatter, linter, compiler, test runner, link checker, or `fhevm-npm` check. Its files are written for a user of the package, in the layout of the user's project, so the rules of this workspace do not apply to them.
 - **The pages**: only the doc checks of NR-98 to NR-105, `check md-links` ([R-07](../entries/R-07.md)), and the doc site of the product ([NR-97](../../../fhevm-npm/rules/entries/NR-97.md)) read them. No build, test, or publish reads them, so the workspace passes its checks with the pages deleted. Prettier and ESLint read none of them: the pages are written to be read as rendered, and the doc checks own their form.
 
-`fhevm-npm check docs` checks the location and the `skills/` folder, that git does not ignore the folder, and that Prettier and ESLint, run from the package, read none of its files.
+`fhevm-npm check docs` checks the location and the `skills/` folder, that git does not ignore the folder, and that Prettier and ESLint, run from the package, read none of its files. It also reads the pages, to compare them with their `SUMMARY.md` ([NR-99](../../../fhevm-npm/rules/entries/NR-99.md)), and `check md-links` checks their links.
 
 <a id="r-10"></a>
 
