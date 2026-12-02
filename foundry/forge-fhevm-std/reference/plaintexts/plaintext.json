@@ -13,11 +13,11 @@
           {
             "name": "self",
             "type": "Plaintexts memory",
-            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+            "description": "The `Plaintexts` list that `plaintext` is called on, as `decrypt` returned the list."
           },
-          { "name": "value", "type": "ebool", "description": "An encrypted `ebool` of the list." }
+          { "name": "handle", "type": "ebool", "description": "The `ebool` handle of an encrypted value of the list." }
         ],
-        "returns": [{ "name": "", "type": "bool", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "", "type": "bool", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
@@ -26,11 +26,15 @@
           {
             "name": "self",
             "type": "Plaintexts memory",
-            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+            "description": "The `Plaintexts` list that `plaintext` is called on, as `decrypt` returned the list."
           },
-          { "name": "value", "type": "euint8", "description": "An encrypted `euint8` of the list." }
+          {
+            "name": "handle",
+            "type": "euint8",
+            "description": "The `euint8` handle of an encrypted value of the list."
+          }
         ],
-        "returns": [{ "name": "", "type": "uint8", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "", "type": "uint8", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
@@ -39,11 +43,15 @@
           {
             "name": "self",
             "type": "Plaintexts memory",
-            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+            "description": "The `Plaintexts` list that `plaintext` is called on, as `decrypt` returned the list."
           },
-          { "name": "value", "type": "euint16", "description": "An encrypted `euint16` of the list." }
+          {
+            "name": "handle",
+            "type": "euint16",
+            "description": "The `euint16` handle of an encrypted value of the list."
+          }
         ],
-        "returns": [{ "name": "", "type": "uint16", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "", "type": "uint16", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
@@ -52,11 +60,15 @@
           {
             "name": "self",
             "type": "Plaintexts memory",
-            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+            "description": "The `Plaintexts` list that `plaintext` is called on, as `decrypt` returned the list."
           },
-          { "name": "value", "type": "euint32", "description": "An encrypted `euint32` of the list." }
+          {
+            "name": "handle",
+            "type": "euint32",
+            "description": "The `euint32` handle of an encrypted value of the list."
+          }
         ],
-        "returns": [{ "name": "", "type": "uint32", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "", "type": "uint32", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
@@ -65,11 +77,15 @@
           {
             "name": "self",
             "type": "Plaintexts memory",
-            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+            "description": "The `Plaintexts` list that `plaintext` is called on, as `decrypt` returned the list."
           },
-          { "name": "value", "type": "euint64", "description": "An encrypted `euint64` of the list." }
+          {
+            "name": "handle",
+            "type": "euint64",
+            "description": "The `euint64` handle of an encrypted value of the list."
+          }
         ],
-        "returns": [{ "name": "", "type": "uint64", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "", "type": "uint64", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
@@ -78,11 +94,15 @@
           {
             "name": "self",
             "type": "Plaintexts memory",
-            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+            "description": "The `Plaintexts` list that `plaintext` is called on, as `decrypt` returned the list."
           },
-          { "name": "value", "type": "euint128", "description": "An encrypted `euint128` of the list." }
+          {
+            "name": "handle",
+            "type": "euint128",
+            "description": "The `euint128` handle of an encrypted value of the list."
+          }
         ],
-        "returns": [{ "name": "", "type": "uint128", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "", "type": "uint128", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
@@ -91,11 +111,15 @@
           {
             "name": "self",
             "type": "Plaintexts memory",
-            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+            "description": "The `Plaintexts` list that `plaintext` is called on, as `decrypt` returned the list."
           },
-          { "name": "value", "type": "euint256", "description": "An encrypted `euint256` of the list." }
+          {
+            "name": "handle",
+            "type": "euint256",
+            "description": "The `euint256` handle of an encrypted value of the list."
+          }
         ],
-        "returns": [{ "name": "", "type": "uint256", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "", "type": "uint256", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
@@ -104,21 +128,30 @@
           {
             "name": "self",
             "type": "Plaintexts memory",
-            "description": "The `Plaintexts` it is called on, as `decrypt` returned it."
+            "description": "The `Plaintexts` list that `plaintext` is called on, as `decrypt` returned the list."
           },
-          { "name": "value", "type": "eaddress", "description": "An encrypted `eaddress` of the list." }
+          {
+            "name": "handle",
+            "type": "eaddress",
+            "description": "The `eaddress` handle of an encrypted value of the list."
+          }
         ],
-        "returns": [{ "name": "", "type": "address", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "", "type": "address", "description": "The cleartext behind `handle`." }]
       }
     ]
   },
   "doc": {
-    "summary": "Returns the cleartext of an encrypted value of a `Plaintexts`.",
-    "description": "Finds `value` among the encrypted values of the list, and returns its cleartext, typed as `value` is: `bool` for an `ebool`, a `uintN` for an `euintN`, and `address` for an `eaddress`. There is no index to track.",
-    "callouts": [{ "kind": "note", "markdown": "A value that is not in the list reverts with `HandleNotFound`." }],
+    "summary": "Returns the cleartext of an encrypted value of a `Plaintexts`, found by the handle of that value.",
+    "description": "Takes the handle of an encrypted value of the list, such as the `euint32` that a contract returns, and returns the cleartext of that value. `handle` is the 32-byte reference that an `ebool`, an `euintN` or an `eaddress` holds on-chain, not a number such as 1 or 2.\n\nThe type of the cleartext follows the type of the handle: `bool` for an `ebool`, a `uintN` for an `euintN`, and `address` for an `eaddress`. There is no index to track.",
+    "callouts": [{ "kind": "note", "markdown": "A handle that is not in the list reverts with `HandleNotFound`." }],
     "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "byValue" }],
     "related": ["plaintexts.uint32At", "types.Plaintexts"],
-    "seeAlso": [],
-    "reviewedApi": "sha256-TzpdQMWBos8xIqNpU1xFI6hQd8K2r/69RN/J0rIiB+4="
+    "seeAlso": [
+      {
+        "title": "Handles, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+      }
+    ],
+    "reviewedApi": "sha256-xyfzIAlcj/QgdzKYaXp92wl9IVU5aJkc03IEkBdWRRQ="
   }
 }

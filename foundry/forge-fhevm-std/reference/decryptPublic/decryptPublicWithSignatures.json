@@ -1,0 +1,350 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "decryptPublic.decryptPublicWithSignatures",
+  "api": {
+    "contract": "StdFhevmDecryptPublic",
+    "source": "pkg/src/StdFhevmDecryptPublic.sol",
+    "name": "decryptPublicWithSignatures",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "ebool", "description": "The `ebool` handle to decrypt." }],
+        "returns": [
+          { "name": "clear", "type": "bool", "description": "The cleartext behind `handle`." },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint8", "description": "The `euint8` handle to decrypt." }],
+        "returns": [
+          { "name": "clear", "type": "uint8", "description": "The cleartext behind `handle`." },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint16", "description": "The `euint16` handle to decrypt." }],
+        "returns": [
+          { "name": "clear", "type": "uint16", "description": "The cleartext behind `handle`." },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint32", "description": "The `euint32` handle to decrypt." }],
+        "returns": [
+          { "name": "clear", "type": "uint32", "description": "The cleartext behind `handle`." },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint64", "description": "The `euint64` handle to decrypt." }],
+        "returns": [
+          { "name": "clear", "type": "uint64", "description": "The cleartext behind `handle`." },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint128", "description": "The `euint128` handle to decrypt." }],
+        "returns": [
+          { "name": "clear", "type": "uint128", "description": "The cleartext behind `handle`." },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint256", "description": "The `euint256` handle to decrypt." }],
+        "returns": [
+          { "name": "clear", "type": "uint256", "description": "The cleartext behind `handle`." },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "eaddress", "description": "The `eaddress` handle to decrypt." }],
+        "returns": [
+          { "name": "clear", "type": "address", "description": "The cleartext behind `handle`." },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read the cleartext back at index 2."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read the cleartext back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "bytes32",
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read the cleartext back at index 3."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read the cleartext back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "bytes32",
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read the cleartext back at index 3."
+          },
+          {
+            "name": "e",
+            "type": "bytes32",
+            "description": "The fifth encrypted value to decrypt, as `bytes32`: read the cleartext back at index 4."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "handles",
+            "type": "bytes32[] memory",
+            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(handle)`: read cleartext `i` back at index `i`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "abiEncryptedValues",
+            "type": "bytes memory",
+            "description": "`abi.encode` of the encrypted values to decrypt, such as `abi.encode(a, b)`: read value `i` back at index `i`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          },
+          {
+            "name": "decryptionProof",
+            "type": "bytes memory",
+            "description": "The KMS signatures over the cleartexts: the third argument of `FHE.checkSignatures`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Decrypts encrypted values that anyone may read, and returns their cleartexts with the KMS proof that a contract checks with `FHE.checkSignatures`.",
+    "description": "Decrypts like `decryptPublic`, and also returns `decryptionProof`: the KMS signatures that prove the cleartexts are right.\n\nCall `decryptPublicWithSignatures` in the test of a contract that accepts the result of a public decryption. The decryption happens off-chain, so the contract receives the cleartext from a caller and cannot trust that cleartext alone. The contract checks the cleartext with `FHE.checkSignatures`, which reverts unless the KMS signed exactly these cleartexts for these encrypted values:\n\n1. The contract marks a value with `FHE.makePubliclyDecryptable`.\n2. Off-chain, the relayer decrypts the value and returns the cleartext and the proof. In a test, `decryptPublicWithSignatures` does that step.\n3. A caller sends both to the contract, which calls `FHE.checkSignatures(handles, cleartexts, decryptionProof)`, then uses the cleartext.\n\nThe arguments of `FHE.checkSignatures`:\n\n- for one typed value: the value as a one-element `bytes32[]`, `abi.encode(clear)`, and `decryptionProof`;\n- for a `Plaintexts`: `decrypted.handles()`, `decrypted.abiEncoded()`, and `decryptionProof`.\n\n`decryptPublicWithSignatures` takes the same values to decrypt as `decryptPublic`, and runs against the same stack.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "Each value must be publicly decryptable: the contract calls `FHE.makePubliclyDecryptable(handle)` on the value. Otherwise the call reverts with `CleartextErrorHandleNotAllowedForPublicDecryption`. A value that only some accounts may read is read with `decrypt` instead."
+      },
+      {
+        "kind": "note",
+        "markdown": "The `bytes32` forms take each handle in raw form, such as `euint32.unwrap(handle)`, and do not check the type of the handle. The accessors of `Plaintexts` check the type when you read the cleartext."
+      },
+      {
+        "kind": "note",
+        "markdown": "The call is not metered: Foundry pauses gas metering during the call, so the call adds nothing to the gas of the test."
+      }
+    ],
+    "examples": [
+      {
+        "title": "A contract that checks the proof, and the test of the contract",
+        "path": "test/examples/decryptPublic/PublicDecryptionProof.t.sol",
+        "region": "reveal"
+      },
+      {
+        "title": "A forged cleartext is rejected",
+        "path": "test/examples/decryptPublic/PublicDecryptionProof.t.sol",
+        "region": "forged"
+      },
+      {
+        "title": "Several values",
+        "path": "test/examples/decryptPublic/DecryptPublic.t.sol",
+        "region": "checkSignatures"
+      }
+    ],
+    "related": ["decryptPublic.decryptPublic", "types.Plaintexts"],
+    "seeAlso": [
+      {
+        "title": "Public decryption, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle"
+      },
+      {
+        "title": "Handles, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+      }
+    ],
+    "reviewedApi": "sha256-AwV95UJllcNez3mnmR91+84xhUkPf6Ida31odgeWh/I="
+  }
+}

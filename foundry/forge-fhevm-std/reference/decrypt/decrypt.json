@@ -10,7 +10,7 @@
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "ebool", "description": "The encrypted `ebool` to decrypt." },
+          { "name": "handle", "type": "ebool", "description": "The `ebool` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -22,13 +22,13 @@
             "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint8", "description": "The encrypted `euint8` to decrypt." },
+          { "name": "handle", "type": "euint8", "description": "The `euint8` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -40,13 +40,13 @@
             "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint16", "description": "The encrypted `euint16` to decrypt." },
+          { "name": "handle", "type": "euint16", "description": "The `euint16` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -58,13 +58,13 @@
             "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint32", "description": "The encrypted `euint32` to decrypt." },
+          { "name": "handle", "type": "euint32", "description": "The `euint32` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -76,13 +76,13 @@
             "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint64", "description": "The encrypted `euint64` to decrypt." },
+          { "name": "handle", "type": "euint64", "description": "The `euint64` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -94,13 +94,13 @@
             "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint128", "description": "The encrypted `euint128` to decrypt." },
+          { "name": "handle", "type": "euint128", "description": "The `euint128` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -112,13 +112,13 @@
             "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint256", "description": "The encrypted `euint256` to decrypt." },
+          { "name": "handle", "type": "euint256", "description": "The `euint256` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -130,13 +130,13 @@
             "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "eaddress", "description": "The encrypted `eaddress` to decrypt." },
+          { "name": "handle", "type": "eaddress", "description": "The `eaddress` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -148,13 +148,13 @@
             "description": "The label of the reader's wallet: the account of `makeAddrAndKey(walletLabel)`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "ebool", "description": "The encrypted `ebool` to decrypt." },
+          { "name": "handle", "type": "ebool", "description": "The `ebool` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -162,13 +162,13 @@
           },
           { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
         ],
-        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint8", "description": "The encrypted `euint8` to decrypt." },
+          { "name": "handle", "type": "euint8", "description": "The `euint8` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -176,13 +176,13 @@
           },
           { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
         ],
-        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint16", "description": "The encrypted `euint16` to decrypt." },
+          { "name": "handle", "type": "euint16", "description": "The `euint16` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -190,13 +190,13 @@
           },
           { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
         ],
-        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint32", "description": "The encrypted `euint32` to decrypt." },
+          { "name": "handle", "type": "euint32", "description": "The `euint32` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -204,13 +204,13 @@
           },
           { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
         ],
-        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint64", "description": "The encrypted `euint64` to decrypt." },
+          { "name": "handle", "type": "euint64", "description": "The `euint64` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -218,13 +218,13 @@
           },
           { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
         ],
-        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint128", "description": "The encrypted `euint128` to decrypt." },
+          { "name": "handle", "type": "euint128", "description": "The `euint128` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -232,13 +232,13 @@
           },
           { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
         ],
-        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint256", "description": "The encrypted `euint256` to decrypt." },
+          { "name": "handle", "type": "euint256", "description": "The `euint256` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -246,13 +246,13 @@
           },
           { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
         ],
-        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "eaddress", "description": "The encrypted `eaddress` to decrypt." },
+          { "name": "handle", "type": "eaddress", "description": "The `eaddress` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -260,13 +260,13 @@
           },
           { "name": "userPrivateKey", "type": "uint256", "description": "The private key of the reader." }
         ],
-        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "ebool", "description": "The encrypted `ebool` to decrypt." },
+          { "name": "handle", "type": "ebool", "description": "The `ebool` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -283,13 +283,13 @@
             "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint8", "description": "The encrypted `euint8` to decrypt." },
+          { "name": "handle", "type": "euint8", "description": "The `euint8` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -306,13 +306,13 @@
             "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint16", "description": "The encrypted `euint16` to decrypt." },
+          { "name": "handle", "type": "euint16", "description": "The `euint16` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -329,13 +329,13 @@
             "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint32", "description": "The encrypted `euint32` to decrypt." },
+          { "name": "handle", "type": "euint32", "description": "The `euint32` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -352,13 +352,13 @@
             "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint64", "description": "The encrypted `euint64` to decrypt." },
+          { "name": "handle", "type": "euint64", "description": "The `euint64` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -375,13 +375,13 @@
             "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint128", "description": "The encrypted `euint128` to decrypt." },
+          { "name": "handle", "type": "euint128", "description": "The `euint128` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -398,13 +398,13 @@
             "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "euint256", "description": "The encrypted `euint256` to decrypt." },
+          { "name": "handle", "type": "euint256", "description": "The `euint256` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -421,13 +421,13 @@
             "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
         "stateMutability": "nonpayable",
         "parameters": [
-          { "name": "value", "type": "eaddress", "description": "The encrypted `eaddress` to decrypt." },
+          { "name": "handle", "type": "eaddress", "description": "The `eaddress` handle to decrypt." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -444,7 +444,7 @@
             "description": "The reader's permit, from `signLegacyDecryptionPermit`: it must list `contractAddress`."
           }
         ],
-        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext of `value`." }]
+        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext behind `handle`." }]
       },
       {
         "visibility": "internal",
@@ -943,7 +943,7 @@
           {
             "name": "handles",
             "type": "bytes32[] memory",
-            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(value)`: read value `i` back at index `i`."
+            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(handle)`: read cleartext `i` back at index `i`."
           },
           {
             "name": "contractAddress",
@@ -971,7 +971,7 @@
           {
             "name": "handles",
             "type": "bytes32[] memory",
-            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(value)`: read value `i` back at index `i`."
+            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(handle)`: read cleartext `i` back at index `i`."
           },
           {
             "name": "contractAddress",
@@ -995,7 +995,7 @@
           {
             "name": "handles",
             "type": "bytes32[] memory",
-            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(value)`: read value `i` back at index `i`."
+            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(handle)`: read cleartext `i` back at index `i`."
           },
           {
             "name": "contractAddress",
@@ -1118,7 +1118,7 @@
       },
       {
         "kind": "note",
-        "markdown": "The `bytes32` forms take a value in its raw form, such as `euint32.unwrap(value)`, and do not check its type there: the accessors of `Plaintexts` check it when you read it."
+        "markdown": "The `bytes32` forms take each handle in raw form, such as `euint32.unwrap(handle)`, and do not check the type of the handle. The accessors of `Plaintexts` check the type when you read the cleartext."
       },
       {
         "kind": "note",
@@ -1135,7 +1135,12 @@
       { "title": "As a delegate", "path": "test/examples/decrypt/Decrypt.t.sol", "region": "delegated" }
     ],
     "related": ["decrypt.signLegacyDecryptionPermit", "decrypt.generateTransportKeypair", "types.Plaintexts"],
-    "seeAlso": [],
-    "reviewedApi": "sha256-nlYYdWtQCcZtt4x7PzLpggMwalo6CUwcVISC2B4vFWk="
+    "seeAlso": [
+      {
+        "title": "Handles, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+      }
+    ],
+    "reviewedApi": "sha256-H9D0qPC9zi/MOfDNwfBB4hKs44GBjH89F3n9ynAv/wE="
   }
 }
