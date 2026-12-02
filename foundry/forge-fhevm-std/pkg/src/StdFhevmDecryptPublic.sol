@@ -19,118 +19,118 @@ import {Plaintexts} from "./LibPlaintexts.sol";
 abstract contract StdFhevmDecryptPublic is StdFhevmBase {
     // -- Decrypt single (euintN -> clear) -------------------------------------
 
-    function decryptPublic(ebool value) internal unmetered returns (bool clear) {
-        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(value)).plaintext(value);
+    function decryptPublic(ebool handle) internal unmetered returns (bool clear) {
+        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(handle)).plaintext(handle);
     }
 
-    function decryptPublic(euint8 value) internal unmetered returns (uint8 clear) {
-        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(value)).plaintext(value);
+    function decryptPublic(euint8 handle) internal unmetered returns (uint8 clear) {
+        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(handle)).plaintext(handle);
     }
 
-    function decryptPublic(euint16 value) internal unmetered returns (uint16 clear) {
-        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(value)).plaintext(value);
+    function decryptPublic(euint16 handle) internal unmetered returns (uint16 clear) {
+        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(handle)).plaintext(handle);
     }
 
-    function decryptPublic(euint32 value) internal unmetered returns (uint32 clear) {
-        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(value)).plaintext(value);
+    function decryptPublic(euint32 handle) internal unmetered returns (uint32 clear) {
+        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(handle)).plaintext(handle);
     }
 
-    function decryptPublic(euint64 value) internal unmetered returns (uint64 clear) {
-        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(value)).plaintext(value);
+    function decryptPublic(euint64 handle) internal unmetered returns (uint64 clear) {
+        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(handle)).plaintext(handle);
     }
 
-    function decryptPublic(euint128 value) internal unmetered returns (uint128 clear) {
-        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(value)).plaintext(value);
+    function decryptPublic(euint128 handle) internal unmetered returns (uint128 clear) {
+        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(handle)).plaintext(handle);
     }
 
-    function decryptPublic(euint256 value) internal unmetered returns (uint256 clear) {
-        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(value)).plaintext(value);
+    function decryptPublic(euint256 handle) internal unmetered returns (uint256 clear) {
+        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(handle)).plaintext(handle);
     }
 
-    function decryptPublic(eaddress value) internal unmetered returns (address clear) {
-        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(value)).plaintext(value);
+    function decryptPublic(eaddress handle) internal unmetered returns (address clear) {
+        clear = _decryptPublicOne(LibEncryptedTypes.toBytes32(handle)).plaintext(handle);
     }
 
     // -- Decrypt single (euintN -> clear, proof) ------------------------------
 
-    function decryptPublicWithSignatures(ebool value)
+    function decryptPublicWithSignatures(ebool handle)
         internal
         unmetered
         returns (bool clear, bytes memory decryptionProof)
     {
         Plaintexts memory decrypted;
-        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(value));
-        clear = decrypted.plaintext(value);
+        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(handle));
+        clear = decrypted.plaintext(handle);
     }
 
-    function decryptPublicWithSignatures(euint8 value)
+    function decryptPublicWithSignatures(euint8 handle)
         internal
         unmetered
         returns (uint8 clear, bytes memory decryptionProof)
     {
         Plaintexts memory decrypted;
-        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(value));
-        clear = decrypted.plaintext(value);
+        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(handle));
+        clear = decrypted.plaintext(handle);
     }
 
-    function decryptPublicWithSignatures(euint16 value)
+    function decryptPublicWithSignatures(euint16 handle)
         internal
         unmetered
         returns (uint16 clear, bytes memory decryptionProof)
     {
         Plaintexts memory decrypted;
-        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(value));
-        clear = decrypted.plaintext(value);
+        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(handle));
+        clear = decrypted.plaintext(handle);
     }
 
-    function decryptPublicWithSignatures(euint32 value)
+    function decryptPublicWithSignatures(euint32 handle)
         internal
         unmetered
         returns (uint32 clear, bytes memory decryptionProof)
     {
         Plaintexts memory decrypted;
-        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(value));
-        clear = decrypted.plaintext(value);
+        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(handle));
+        clear = decrypted.plaintext(handle);
     }
 
-    function decryptPublicWithSignatures(euint64 value)
+    function decryptPublicWithSignatures(euint64 handle)
         internal
         unmetered
         returns (uint64 clear, bytes memory decryptionProof)
     {
         Plaintexts memory decrypted;
-        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(value));
-        clear = decrypted.plaintext(value);
+        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(handle));
+        clear = decrypted.plaintext(handle);
     }
 
-    function decryptPublicWithSignatures(euint128 value)
+    function decryptPublicWithSignatures(euint128 handle)
         internal
         unmetered
         returns (uint128 clear, bytes memory decryptionProof)
     {
         Plaintexts memory decrypted;
-        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(value));
-        clear = decrypted.plaintext(value);
+        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(handle));
+        clear = decrypted.plaintext(handle);
     }
 
-    function decryptPublicWithSignatures(euint256 value)
+    function decryptPublicWithSignatures(euint256 handle)
         internal
         unmetered
         returns (uint256 clear, bytes memory decryptionProof)
     {
         Plaintexts memory decrypted;
-        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(value));
-        clear = decrypted.plaintext(value);
+        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(handle));
+        clear = decrypted.plaintext(handle);
     }
 
-    function decryptPublicWithSignatures(eaddress value)
+    function decryptPublicWithSignatures(eaddress handle)
         internal
         unmetered
         returns (address clear, bytes memory decryptionProof)
     {
         Plaintexts memory decrypted;
-        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(value));
-        clear = decrypted.plaintext(value);
+        (decrypted, decryptionProof) = _decryptPublicOneWithProof(LibEncryptedTypes.toBytes32(handle));
+        clear = decrypted.plaintext(handle);
     }
 
     // -- Decrypt multiple (bytes32 a..e -> Plaintexts) ------------------------

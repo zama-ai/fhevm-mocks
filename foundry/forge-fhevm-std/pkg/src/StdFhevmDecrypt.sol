@@ -152,247 +152,247 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
     // -- Decrypt single (euintN -> clear) - wallet label ----------------------
 
     /// @custom:api decrypt.decrypt
-    function decrypt(ebool value, address contractAddress, string memory walletLabel)
+    function decrypt(ebool handle, address contractAddress, string memory walletLabel)
         internal
         unmetered
         returns (bool clear)
     {
-        clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
+        clear = decrypt(handle, contractAddress, _walletPrivateKey(walletLabel));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint8 value, address contractAddress, string memory walletLabel)
+    function decrypt(euint8 handle, address contractAddress, string memory walletLabel)
         internal
         unmetered
         returns (uint8 clear)
     {
-        clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
+        clear = decrypt(handle, contractAddress, _walletPrivateKey(walletLabel));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint16 value, address contractAddress, string memory walletLabel)
+    function decrypt(euint16 handle, address contractAddress, string memory walletLabel)
         internal
         unmetered
         returns (uint16 clear)
     {
-        clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
+        clear = decrypt(handle, contractAddress, _walletPrivateKey(walletLabel));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint32 value, address contractAddress, string memory walletLabel)
+    function decrypt(euint32 handle, address contractAddress, string memory walletLabel)
         internal
         unmetered
         returns (uint32 clear)
     {
-        clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
+        clear = decrypt(handle, contractAddress, _walletPrivateKey(walletLabel));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint64 value, address contractAddress, string memory walletLabel)
+    function decrypt(euint64 handle, address contractAddress, string memory walletLabel)
         internal
         unmetered
         returns (uint64 clear)
     {
-        clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
+        clear = decrypt(handle, contractAddress, _walletPrivateKey(walletLabel));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint128 value, address contractAddress, string memory walletLabel)
+    function decrypt(euint128 handle, address contractAddress, string memory walletLabel)
         internal
         unmetered
         returns (uint128 clear)
     {
-        clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
+        clear = decrypt(handle, contractAddress, _walletPrivateKey(walletLabel));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint256 value, address contractAddress, string memory walletLabel)
+    function decrypt(euint256 handle, address contractAddress, string memory walletLabel)
         internal
         unmetered
         returns (uint256 clear)
     {
-        clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
+        clear = decrypt(handle, contractAddress, _walletPrivateKey(walletLabel));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(eaddress value, address contractAddress, string memory walletLabel)
+    function decrypt(eaddress handle, address contractAddress, string memory walletLabel)
         internal
         unmetered
         returns (address clear)
     {
-        clear = decrypt(value, contractAddress, _walletPrivateKey(walletLabel));
+        clear = decrypt(handle, contractAddress, _walletPrivateKey(walletLabel));
     }
 
     // -- Decrypt single (euintN -> clear) - private key -----------------------
 
     /// @custom:api decrypt.decrypt
-    function decrypt(ebool value, address contractAddress, uint256 userPrivateKey)
+    function decrypt(ebool handle, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
         returns (bool clear)
     {
         (TransportKeypair memory keypair, SignedDecryptionPermit memory permit) =
             _oneShotPermit(contractAddress, userPrivateKey);
-        clear = _decryptValue(ebool.unwrap(value), contractAddress, keypair, permit) != 0;
+        clear = _decryptValue(ebool.unwrap(handle), contractAddress, keypair, permit) != 0;
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint8 value, address contractAddress, uint256 userPrivateKey)
+    function decrypt(euint8 handle, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
         returns (uint8 clear)
     {
         (TransportKeypair memory keypair, SignedDecryptionPermit memory permit) =
             _oneShotPermit(contractAddress, userPrivateKey);
-        clear = uint8(_decryptValue(euint8.unwrap(value), contractAddress, keypair, permit));
+        clear = uint8(_decryptValue(euint8.unwrap(handle), contractAddress, keypair, permit));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint16 value, address contractAddress, uint256 userPrivateKey)
+    function decrypt(euint16 handle, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
         returns (uint16 clear)
     {
         (TransportKeypair memory keypair, SignedDecryptionPermit memory permit) =
             _oneShotPermit(contractAddress, userPrivateKey);
-        clear = uint16(_decryptValue(euint16.unwrap(value), contractAddress, keypair, permit));
+        clear = uint16(_decryptValue(euint16.unwrap(handle), contractAddress, keypair, permit));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint32 value, address contractAddress, uint256 userPrivateKey)
+    function decrypt(euint32 handle, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
         returns (uint32 clear)
     {
         (TransportKeypair memory keypair, SignedDecryptionPermit memory permit) =
             _oneShotPermit(contractAddress, userPrivateKey);
-        clear = uint32(_decryptValue(euint32.unwrap(value), contractAddress, keypair, permit));
+        clear = uint32(_decryptValue(euint32.unwrap(handle), contractAddress, keypair, permit));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint64 value, address contractAddress, uint256 userPrivateKey)
+    function decrypt(euint64 handle, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
         returns (uint64 clear)
     {
         (TransportKeypair memory keypair, SignedDecryptionPermit memory permit) =
             _oneShotPermit(contractAddress, userPrivateKey);
-        clear = uint64(_decryptValue(euint64.unwrap(value), contractAddress, keypair, permit));
+        clear = uint64(_decryptValue(euint64.unwrap(handle), contractAddress, keypair, permit));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint128 value, address contractAddress, uint256 userPrivateKey)
+    function decrypt(euint128 handle, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
         returns (uint128 clear)
     {
         (TransportKeypair memory keypair, SignedDecryptionPermit memory permit) =
             _oneShotPermit(contractAddress, userPrivateKey);
-        clear = uint128(_decryptValue(euint128.unwrap(value), contractAddress, keypair, permit));
+        clear = uint128(_decryptValue(euint128.unwrap(handle), contractAddress, keypair, permit));
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(euint256 value, address contractAddress, uint256 userPrivateKey)
+    function decrypt(euint256 handle, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
         returns (uint256 clear)
     {
         (TransportKeypair memory keypair, SignedDecryptionPermit memory permit) =
             _oneShotPermit(contractAddress, userPrivateKey);
-        clear = _decryptValue(euint256.unwrap(value), contractAddress, keypair, permit);
+        clear = _decryptValue(euint256.unwrap(handle), contractAddress, keypair, permit);
     }
 
     /// @custom:api decrypt.decrypt
-    function decrypt(eaddress value, address contractAddress, uint256 userPrivateKey)
+    function decrypt(eaddress handle, address contractAddress, uint256 userPrivateKey)
         internal
         unmetered
         returns (address clear)
     {
         (TransportKeypair memory keypair, SignedDecryptionPermit memory permit) =
             _oneShotPermit(contractAddress, userPrivateKey);
-        clear = address(uint160(_decryptValue(eaddress.unwrap(value), contractAddress, keypair, permit)));
+        clear = address(uint160(_decryptValue(eaddress.unwrap(handle), contractAddress, keypair, permit)));
     }
 
     // -- Decrypt single (euintN -> clear) - permit ----------------------------
 
     /// @custom:api decrypt.decrypt
     function decrypt(
-        ebool value,
+        ebool handle,
         address contractAddress,
         TransportKeypair memory transportKeypair,
         SignedDecryptionPermit memory permit
     ) internal unmetered returns (bool clear) {
-        clear = _decryptValue(ebool.unwrap(value), contractAddress, transportKeypair, permit) != 0;
+        clear = _decryptValue(ebool.unwrap(handle), contractAddress, transportKeypair, permit) != 0;
     }
 
     /// @custom:api decrypt.decrypt
     function decrypt(
-        euint8 value,
+        euint8 handle,
         address contractAddress,
         TransportKeypair memory transportKeypair,
         SignedDecryptionPermit memory permit
     ) internal unmetered returns (uint8 clear) {
-        clear = uint8(_decryptValue(euint8.unwrap(value), contractAddress, transportKeypair, permit));
+        clear = uint8(_decryptValue(euint8.unwrap(handle), contractAddress, transportKeypair, permit));
     }
 
     /// @custom:api decrypt.decrypt
     function decrypt(
-        euint16 value,
+        euint16 handle,
         address contractAddress,
         TransportKeypair memory transportKeypair,
         SignedDecryptionPermit memory permit
     ) internal unmetered returns (uint16 clear) {
-        clear = uint16(_decryptValue(euint16.unwrap(value), contractAddress, transportKeypair, permit));
+        clear = uint16(_decryptValue(euint16.unwrap(handle), contractAddress, transportKeypair, permit));
     }
 
     /// @custom:api decrypt.decrypt
     function decrypt(
-        euint32 value,
+        euint32 handle,
         address contractAddress,
         TransportKeypair memory transportKeypair,
         SignedDecryptionPermit memory permit
     ) internal unmetered returns (uint32 clear) {
-        clear = uint32(_decryptValue(euint32.unwrap(value), contractAddress, transportKeypair, permit));
+        clear = uint32(_decryptValue(euint32.unwrap(handle), contractAddress, transportKeypair, permit));
     }
 
     /// @custom:api decrypt.decrypt
     function decrypt(
-        euint64 value,
+        euint64 handle,
         address contractAddress,
         TransportKeypair memory transportKeypair,
         SignedDecryptionPermit memory permit
     ) internal unmetered returns (uint64 clear) {
-        clear = uint64(_decryptValue(euint64.unwrap(value), contractAddress, transportKeypair, permit));
+        clear = uint64(_decryptValue(euint64.unwrap(handle), contractAddress, transportKeypair, permit));
     }
 
     /// @custom:api decrypt.decrypt
     function decrypt(
-        euint128 value,
+        euint128 handle,
         address contractAddress,
         TransportKeypair memory transportKeypair,
         SignedDecryptionPermit memory permit
     ) internal unmetered returns (uint128 clear) {
-        clear = uint128(_decryptValue(euint128.unwrap(value), contractAddress, transportKeypair, permit));
+        clear = uint128(_decryptValue(euint128.unwrap(handle), contractAddress, transportKeypair, permit));
     }
 
     /// @custom:api decrypt.decrypt
     function decrypt(
-        euint256 value,
+        euint256 handle,
         address contractAddress,
         TransportKeypair memory transportKeypair,
         SignedDecryptionPermit memory permit
     ) internal unmetered returns (uint256 clear) {
-        clear = _decryptValue(euint256.unwrap(value), contractAddress, transportKeypair, permit);
+        clear = _decryptValue(euint256.unwrap(handle), contractAddress, transportKeypair, permit);
     }
 
     /// @custom:api decrypt.decrypt
     function decrypt(
-        eaddress value,
+        eaddress handle,
         address contractAddress,
         TransportKeypair memory transportKeypair,
         SignedDecryptionPermit memory permit
     ) internal unmetered returns (address clear) {
-        clear = address(uint160(_decryptValue(eaddress.unwrap(value), contractAddress, transportKeypair, permit)));
+        clear = address(uint160(_decryptValue(eaddress.unwrap(handle), contractAddress, transportKeypair, permit)));
     }
 
     // -- Decrypt multiple (bytes32 a..e -> Plaintexts) - wallet label ---------
