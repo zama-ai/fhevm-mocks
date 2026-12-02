@@ -120,7 +120,7 @@ contract DecryptPublicExample is TestFhevm {
         return decryptPublic(vault.secret());
     }
 
-    /// The call is not metered: the call adds no gas to the test.
+    /// The call is not metered: it adds no gas to the test.
     function test_isNotMetered() public {
         euint32 value = vault.eUint32();
         uint256 before = gasleft();

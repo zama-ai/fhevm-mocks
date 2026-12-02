@@ -7,7 +7,7 @@ import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {TestFhevm} from "../../../pkg/src/TestFhevm.sol";
 
 // [!region reveal]
-/// A sealed bid that anyone can reveal, once the cleartext of the bid comes with a valid KMS proof.
+/// A sealed bid that anyone can reveal, once its cleartext comes with a valid KMS proof.
 contract SealedBid is ZamaEthereumConfig {
     euint32 public bid;
     uint32 public revealedBid;
