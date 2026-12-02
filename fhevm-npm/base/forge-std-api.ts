@@ -24,6 +24,8 @@ export const FORGE_STD_API_SOURCES: readonly string[] = [
   'pkg/src/StdFhevmDecrypt.sol',
   // The type that decrypt returns, and the functions attached to it.
   'pkg/src/LibPlaintexts.sol',
+  // Public decryption, which returns the same Plaintexts.
+  'pkg/src/StdFhevmDecryptPublic.sol',
 ];
 
 export type ApiParameter = { readonly name: string; readonly type: string };
