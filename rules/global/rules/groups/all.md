@@ -152,6 +152,8 @@ Check: script.
 
 Checked by: `./fhevm-npm-cli check md-links --offline`
 
+Issues: I-130.
+
 A broken link sends the reader nowhere. A file that moves or is renamed breaks every link to it, and nothing warns the author who moved it.
 
 The rule covers relative links, as `[the guide](GUIDE.md)` or `[step 7](../UPGRADE.md#step-7)`. It does not cover web links: an outside site can move or go down without any change in the repository, so a web link is checked by hand, with `./fhevm-npm-cli check md-links` without `--offline`.
@@ -196,6 +198,9 @@ Checked by: `./fhevm-npm-cli check docs`
 Evidence:
 
 - Gap, loose check: `check docs` asks Prettier and ESLint only. A tsconfig or a foundry.toml whose sources cover docs/ passes it, and so does an fhevm-npm check that reads docs/ without failing on it.
+- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+
+Issues: I-130.
 
 A package that publishes a `pkg/` can document itself in `<package>/docs/`, next to `pkg/`. The folder is optional: `host-contracts-cleartext` has none. A `docs/` folder anywhere else is refused.
 

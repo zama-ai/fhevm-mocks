@@ -29,7 +29,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group                   | Description                                                                                | Issues | Full text                           |
 | ----------------------- | ------------------------------------------------------------------------------------------ | ------ | ----------------------------------- |
-| [Decisions](#decisions) | Each issue waits for a decision from the owner, and says what each answer changes.         | 43     | [decisions.md](groups/decisions.md) |
+| [Decisions](#decisions) | Each issue waits for a decision from the owner, and says what each answer changes.         | 45     | [decisions.md](groups/decisions.md) |
 | [Cleanup](#cleanup)     | Each issue is a change to the rules or the definitions in `rules/`, and needs no decision. | 2      | [cleanup.md](groups/cleanup.md)     |
 | [Code](#code)           | Each issue is a change to the code repository, and a new or tighter check fails first.     | 84     | [code.md](groups/code.md)           |
 
@@ -80,6 +80,8 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [I-127](entries/I-127.md) `[QUESTION]` | The marker of a user-defined value type                      | FR-44 says that a user-defined value type of the API needs another marker than `@custom:api`, because solc keeps no NatSpec for one, and no marker is chosen.                   |            |
 | [I-128](entries/I-128.md) `[QUESTION]` | Whether a custom error or an event is an item of a reference | A test catches the custom errors of the API with `vm.expectRevert`, and no rule says whether an error or an event is an item of the reference, with its own file and check.     |            |
 | [I-129](entries/I-129.md) `[QUESTION]` | The id of a type declared inside a contract                  | The id `types.<Name>` drops the contract of a struct or an enum declared inside one, as `StdFhevmChains.FhevmChain`, so two such types with one name would share an id.         |            |
+| [I-130](entries/I-130.md) `[QUESTION]` | Where the hand-written pages of a product live               | The rules NR-99 to NR-105 ask for hand-written pages that scripts read, R-09 says that no tool reads a docs/ folder, and NR-97 says that a doc site renders the reference only. |            |
+| [I-131](entries/I-131.md) `[QUESTION]` | What the installation page adds to the Foundry model         | The Foundry installation page has no Prerequisites section and no step that verifies the install, and NR-100 follows it.                                                        |            |
 
 ## Cleanup
 

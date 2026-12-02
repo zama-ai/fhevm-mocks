@@ -58,7 +58,8 @@ Issues: I-01, I-07, I-92.
 A payload's `package.json` version; in every
 installation root whose lockfile records the member — its own root, and any root that links it cross-root — the
 `version` npm wrote for it; the version a committed generated file embeds, such as
-`foundry/forge-fhevm-std/pkg/src/StdFhevmVersion.sol`; and the version each isolated consumer
+`foundry/forge-fhevm-std/pkg/src/StdFhevmVersion.sol` or the `pkg/README.md` of [NR-105](../entries/NR-105.md); and the
+version each isolated consumer
 fixture's lockfile pins the payload at ([NR-66](../entries/NR-66.md)). The remedy is `fhevm-npm version apply`:
 edit `versions.json`, preview with `--dry-run`, apply. It accepts a clean worktree or exactly one unstaged change, that
 file; a central version only moves forward; `--allow-downgrade` waives that test whenever it is passed. It is meant for
@@ -595,6 +596,9 @@ Check: missing.
 Evidence:
 
 - Gap, no check: nothing proves that the workspace passes its checks with a doc site deleted, nor that a site reads only its reference and examples. The safeguards are `inventory.exclude` of `npm-manifest.json`, the `.prettierignore` of the product, and a test vector of the review digest. Fix: a check that runs the pre-build checks with the site folder moved away.
+- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+
+Issues: I-130.
 
 A doc site turns the reference of a product ([NR-94](../entries/NR-94.md)) into pages. The reference is the source; the site is
 one way to show it, which can be replaced or deleted without a loss.
@@ -624,6 +628,10 @@ Check: missing.
 Evidence:
 
 - Gap, no check: `publish check` reads neither the reference nor its links, and `Makefile:815` keeps `check-forge-std-doc` off the publish path. `check md-links` exits 0 when `mlc` is not installed, reads no JSON, and checks no `doc.seeAlso` URL. Fix: make `publish check` run the reference check of each package it publishes, and a link check of the reference. Step 3 stays a person's review.
+- Gap, no check: none of the page checks of step 1 exists, nor runs on the publish path: the install lane of NR-100, the block comparison of NR-101, the versions of NR-103, the errors page of NR-104, and the README of NR-105. Fix: run each on the publish path once it exists.
+- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+
+Issues: I-130.
 
 A published package carries the promise that its reference describes ([NR-94](../entries/NR-94.md)). A publication with a stale
 or broken doc gives users a reference that does not match the code they install. Before a package that has a
@@ -631,7 +639,10 @@ reference is published on npmjs, in this order:
 
 1. **The doc checks pass:** every fhevm-npm check of the package's reference, as
    `./fhevm-npm-cli sync forge-std-doc --check` for `@fhevm/forge`, and the package's examples
-   ([NR-95](../entries/NR-95.md)).
+   ([NR-95](../entries/NR-95.md)). The checks of its pages run too: the install lane ([NR-100](../entries/NR-100.md)), the block comparison
+   ([NR-101](../entries/NR-101.md)), the versions ([NR-103](../entries/NR-103.md)), the errors page ([NR-104](../entries/NR-104.md)), and the README
+   ([NR-105](../entries/NR-105.md)). A person runs the blocks that no lane runs: the shell blocks of NR-101, and the "Installing
+   specific versions", "Updating", and "Uninstalling" blocks of NR-100.
 2. **Every link resolves:** `./fhevm-npm-cli check md-links`, online. The run counts only when it reports the files it
    checked: without `mlc` installed, it checks nothing. Each `doc.seeAlso` URL of the reference is opened by hand.
 3. **The review finds nothing open:** the `doc-review` skill runs on every item of the package's reference, and each

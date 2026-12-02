@@ -1312,7 +1312,8 @@ Issues: I-01, I-07, I-92.
 A payload's `package.json` version; in every
 installation root whose lockfile records the member — its own root, and any root that links it cross-root — the
 `version` npm wrote for it; the version a committed generated file embeds, such as
-`foundry/forge-fhevm-std/pkg/src/StdFhevmVersion.sol`; and the version each isolated consumer
+`foundry/forge-fhevm-std/pkg/src/StdFhevmVersion.sol` or the `pkg/README.md` of [NR-105](../entries/NR-105.md); and the
+version each isolated consumer
 fixture's lockfile pins the payload at ([NR-66](../entries/NR-66.md)). The remedy is `fhevm-npm version apply`:
 edit `versions.json`, preview with `--dry-run`, apply. It accepts a clean worktree or exactly one unstaged change, that
 file; a central version only moves forward; `--allow-downgrade` waives that test whenever it is passed. It is meant for
@@ -3776,6 +3777,9 @@ Check: missing.
 Evidence:
 
 - Gap, no check: nothing proves that the workspace passes its checks with a doc site deleted, nor that a site reads only its reference and examples. The safeguards are `inventory.exclude` of `npm-manifest.json`, the `.prettierignore` of the product, and a test vector of the review digest. Fix: a check that runs the pre-build checks with the site folder moved away.
+- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+
+Issues: I-130.
 
 A doc site turns the reference of a product ([NR-94](../entries/NR-94.md)) into pages. The reference is the source; the site is
 one way to show it, which can be replaced or deleted without a loss.
@@ -3805,6 +3809,10 @@ Check: missing.
 Evidence:
 
 - Gap, no check: `publish check` reads neither the reference nor its links, and `Makefile:815` keeps `check-forge-std-doc` off the publish path. `check md-links` exits 0 when `mlc` is not installed, reads no JSON, and checks no `doc.seeAlso` URL. Fix: make `publish check` run the reference check of each package it publishes, and a link check of the reference. Step 3 stays a person's review.
+- Gap, no check: none of the page checks of step 1 exists, nor runs on the publish path: the install lane of NR-100, the block comparison of NR-101, the versions of NR-103, the errors page of NR-104, and the README of NR-105. Fix: run each on the publish path once it exists.
+- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+
+Issues: I-130.
 
 A published package carries the promise that its reference describes ([NR-94](../entries/NR-94.md)). A publication with a stale
 or broken doc gives users a reference that does not match the code they install. Before a package that has a
@@ -3812,7 +3820,10 @@ reference is published on npmjs, in this order:
 
 1. **The doc checks pass:** every fhevm-npm check of the package's reference, as
    `./fhevm-npm-cli sync forge-std-doc --check` for `@fhevm/forge`, and the package's examples
-   ([NR-95](../entries/NR-95.md)).
+   ([NR-95](../entries/NR-95.md)). The checks of its pages run too: the install lane ([NR-100](../entries/NR-100.md)), the block comparison
+   ([NR-101](../entries/NR-101.md)), the versions ([NR-103](../entries/NR-103.md)), the errors page ([NR-104](../entries/NR-104.md)), and the README
+   ([NR-105](../entries/NR-105.md)). A person runs the blocks that no lane runs: the shell blocks of NR-101, and the "Installing
+   specific versions", "Updating", and "Uninstalling" blocks of NR-100.
 2. **Every link resolves:** `./fhevm-npm-cli check md-links`, online. The run counts only when it reports the files it
    checked: without `mlc` installed, it checks nothing. Each `doc.seeAlso` URL of the reference is opened by hand.
 3. **The review finds nothing open:** the `doc-review` skill runs on every item of the package's reference, and each
@@ -3820,3 +3831,278 @@ reference is published on npmjs, in this order:
 
 The pull request that sets the version to publish (`version apply`) says that the three steps ran, with their
 result. A failure stops the publication until it is fixed.
+
+<a id="nr-99"></a>
+
+## NR-99: A product's doc has one set of sections `[VIOLATED]`
+
+> The hand-written pages of @fhevm/forge and @fhevm/hardhat-plugin-v3 come in nine sections, in one order, and each page is in one documentation mode.
+
+Check: missing.
+
+Evidence:
+
+- `foundry/forge-fhevm-std/docs/index.md` is empty (0 bytes), and `hardhat/v3/plugin/docs/` holds only `skills/`: neither product has pages or a `SUMMARY.md`. Fix: write the pages of the Overview, Installation, Quickstart, and Reference sections first.
+- `.claude/skills/doc-review/SKILL.md:3` shows that the skill reviews only the reference, one JSON file per item, so no review checks the mode of a page. Fix: give the skill a section for each kind of hand-written page.
+- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+
+Issues: I-130.
+
+The rules of this group, NR-99 to NR-105, cover two products: `@fhevm/forge` (`foundry/forge-fhevm-std`) and
+`@fhevm/hardhat-plugin-v3` (`hardhat/v3/plugin`). Each has, or will have, a reference ([NR-94](../entries/NR-94.md)), and a set of
+hand-written pages around it. A reader who knows one product finds the same page in the same place in the other.
+
+The sections come in this order, and a section with no page is left out:
+
+1. **Overview**: what the product is, and a link to each section.
+2. **Installation**: one page ([NR-100](../entries/NR-100.md)).
+3. **Quickstart**: one page, the shortest path to one passing test.
+4. **Tutorial**: one project, built over several pages.
+5. **Guides**: one page for each task. A task that both products have has the same title in both.
+6. **Concepts**: what a reader needs to understand the product. A fact of the FHEVM protocol gets one sentence and a
+   link to the protocol docs, not a page of its own.
+7. **Reference**: the generated reference of NR-94, and the hand-written reference pages, such as compatibility and
+   errors ([NR-104](../entries/NR-104.md)).
+8. **Troubleshooting**: one entry for each symptom, with its cause and its fix.
+9. **Migration**: one page for each earlier product or version a user moves from.
+
+`SUMMARY.md` lists every page under one heading for each section, in this order. A page belongs to the section whose
+heading lists it. A check of this rule compares the headings of `SUMMARY.md` with this list, and the pages it lists
+with the pages on disk.
+
+Each page is in one mode of the `technical-writing` skill: tutorial, how-to, reference, or explanation. A page that
+needs a second mode links to a page of that mode instead. No script can tell a mode, so the `doc-review` skill reviews
+it.
+
+<a id="nr-100"></a>
+
+## NR-100: The installation page runs as written `[VIOLATED]`
+
+> The installation page of a product of NR-99 follows a structure adapted from the Foundry installation page, and a test lane runs its install commands as written against the local build.
+
+Check: missing.
+
+Evidence:
+
+- `hardhat/v3/plugin/pkg/README.md:42` and `:63` show two install commands that install different packages, and neither product has an installation page. Fix: write `installation.md`; the README then copies its first method (NR-105).
+- Pending owner decision, issue I-131: Does the installation page add a list of prerequisites and a verify step to the Foundry model?
+
+Issues: I-131.
+
+The installation page is the first page a user runs, and a broken command there stops them before the product does
+anything. Its shape comes from the Foundry installation page
+(https://www.getfoundry.sh/introduction/installation): one section for each install method, then how to install a
+given version and how to update. The sections, their order, one command for each step, and no explanation are this
+rule's own.
+
+The page has these sections, in this order:
+
+1. One section for each released install method, as numbered steps of one command each. A method that is not
+   released, such as a mirror branch still in trial, has no section.
+2. **Installing specific versions**: the commands that install a given version, and a link to the compatibility page
+   for which versions work together.
+3. **Updating**.
+4. **Uninstalling**.
+
+A config file that a step creates is shown whole. The page explains nothing: it links to a page of the Concepts section
+instead.
+
+A test lane of the pull requests checks the install sections. A script reads their command blocks and runs them in a
+fresh project. It changes one thing: the package from the registry becomes the local build, `file:` for npm, a local
+path for `forge install`. Every other command it runs is a block of the page, unchanged. The README copies the first
+install method of this page ([NR-105](../entries/NR-105.md)).
+
+The blocks of "Installing specific versions", "Updating", and "Uninstalling" install other versions than the local
+build, so no lane runs them. A person runs them at each release, as [NR-98](../entries/NR-98.md) says.
+
+<a id="nr-101"></a>
+
+## NR-101: A quickstart, tutorial, or guide page quotes tested code `[GAP]`
+
+> A quickstart, tutorial, or guide page of a product of NR-99 does one thing, quotes every source and config block from a tested region or file, and links each name of the product's API to its reference item.
+
+Check: missing.
+
+Evidence:
+
+- Gap, no check: no script compares a block of a page with the region it names. The NR-95 check of `sync forge-std-doc` does not fit: it reads only the paths that the `doc.examples` of a reference file name, it knows only `//` region markers, and it asks only that a region names its item, without comparing any text. Fix: a script that compares each source and config block, without its path comment, with the region or file that its marker names.
+- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+
+Issues: I-130.
+
+These pages teach by code, so the code on them must be code that runs. A block that was true at one release and was
+never run again goes wrong with no one seeing it.
+
+- **One thing per page.** A guide does one task, and its title is that task as a verb phrase, as "Decrypt a value as a
+  user". A tutorial builds one project, and each of its pages says what the reader sees at its end.
+- **Front matter** with `title` and `description`.
+- **Source and config blocks.** Each one is a region of a tested source ([NR-102](../entries/NR-102.md)), with the indentation
+  of that source, and starts with a comment that gives its file path for the reader. A hidden comment before the
+  block names what it quotes for the script, as `<!-- source: <project>/<path>#<region> -->`, the form of the
+  `<!-- consumer-test: <path> -->` markers of the forge-fhevm-std README. The script compares the block, without its
+  path comment, with that region.
+- **Config files with no comments,** such as `package.json`. The block is the whole file: the sentence before it gives
+  its path, and its hidden comment names no region. In the tested file, the product's own dependency points to the
+  local build, as `file:../../pkg`; on the page it shows `^` followed by the version of the product's
+  `pkg/package.json`, as `^0.14.0` ([NR-103](../entries/NR-103.md)). The script makes that one replacement, the reverse of the one
+  in [NR-100](../entries/NR-100.md), then compares the whole file.
+- **Shell blocks.** A command and its expected output are written by hand. A person runs them at each release.
+- **Names.** Each name of the product's own API that has a reference item links to that item by its id. A name from
+  another package, such as `FHE.allow`, `vm.prank`, or a viem call, is written as code, with no link: its own docs
+  describe it.
+- **No signature tables.** A signature belongs to the reference, which is checked against the source.
+- **Links.** A link points only to a page that exists. A page that has a next page ends with a "Learn more" section.
+
+The text follows the `technical-writing` skill.
+
+<a id="nr-102"></a>
+
+## NR-102: A block of a page comes from a listed source that a lane runs `[GAP]`
+
+> Each source and config block of a page of a product of NR-99 comes from a source that the product lists, and a test lane runs every listed source.
+
+Check: missing.
+
+Evidence:
+
+- Gap, no check: no product lists its sources, and no script compares the paths that the blocks name with such a list, nor the list with the lanes. The NR-95 check covers only the examples of the forge-fhevm-std reference. Fix: a list of sources for each product, and a script that checks both comparisons.
+- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+
+Issues: I-130.
+
+A block that a lane runs breaks the pull request that breaks it, not the user who copies it. Each product lists the
+sources that its pages may quote:
+
+- its examples project, which the pages quote first
+- the projects that show what the examples project cannot, such as an install from the registry, or another test
+  stack
+
+The list lives with the pages, as issue I-130 decides. A script checks that the project that the hidden comment of
+each source and config block names ([NR-101](../entries/NR-101.md)) is a listed source, and that a lane runs each listed source.
+To quote a new project, add it to a lane, then to the list.
+
+Shell blocks are out of scope: [NR-101](../entries/NR-101.md) has a person run them. NR-101 also checks that each block matches
+its region or file.
+
+<a id="nr-103"></a>
+
+## NR-103: No version on a page is written by hand `[VIOLATED]`
+
+> A version number, a version range, or a release branch on a page or the README of a product of NR-99 comes from the file that the build or CI reads for it.
+
+Check: missing.
+
+Evidence:
+
+- `foundry/forge-fhevm-std/pkg/README.md:95` shows `"@fhevm/forge": "^0.13.0"`, and `pkg/package.json:3` is at 0.14.0. Fix: generate the README (NR-105), whose quickstart quotes the whole `package.json` of a tested project, with `^` and the version of `pkg/package.json` for the product, as NR-101 asks.
+- `hardhat/v3/plugin/pkg/README.md:26` links to the `release/0.13.x` branch, and the package is at 0.14.0. Fix: derive the branch from the version of `pkg/package.json`.
+
+A version written by hand is right on the day it is written, and wrong at the next release. Each version on a page
+comes from the file that the build or CI reads for it:
+
+- a `package.json`, `versions.json`, or `npm-manifest.json`
+- a `foundry.toml`
+- a build config that the tests read, such as `hardhat.config.ts`
+- a workflow file
+- a generated source of the package
+
+A release branch is derived from a version: `0.14.0` gives `release/0.14.x`. The script derives it from the version
+of the product's `pkg/package.json`, then compares.
+
+A version inside a source or config block is checked by [NR-101](../entries/NR-101.md): the block equals a tested region or file,
+which holds the version the tests use. The one exception is the product's own dependency, which NR-101 replaces with
+`^` followed by the version of the product's `pkg/package.json`. A version in prose or in a shell block has a hidden
+comment next to it that names its file, and a script compares the value with that file.
+
+A version that no such file holds, such as the minimum version of a tool that nothing tests, is on no page. To document
+it, first put it in a file that the build or CI reads, such as the `engines` field of `package.json`.
+
+<a id="nr-104"></a>
+
+## NR-104: The errors page comes from the code that builds the messages `[GAP]`
+
+> The generated part of the errors page of a product of NR-99 comes from the code of the product, run or read by a script, and a check regenerates it.
+
+Check: missing.
+
+Evidence:
+
+- Gap, no check: neither product has an errors page, and no script runs the message builders, `LibFhevmFail` for `@fhevm/forge` and `internal/errors/` for `@fhevm/hardhat-plugin-v3`, nor reads the literal messages, as `foundry/forge-fhevm-std/pkg/src/StdFhevmDecrypt.sol:57`. Fix: a script that writes the generated part, and fails with `--check` when the committed page differs.
+- Pending owner decision, issue I-128: Is a custom error, or an event, an item of a reference?
+
+Issues: I-128.
+
+A user reaches the errors page with a message in hand, and searches the page for it. A message copied by hand drifts
+from the code at the first change. So the generated part of `reference/errors.md` comes from the code:
+
+- A message that a function builds, such as a builder of `LibFhevmFail`, is produced by running that function with
+  sample values. The page names the sample values as such.
+- A message that the code holds as a literal, such as the string of a `require`, is read from the source.
+- A message built inline, such as the `string.concat` of a `revert` in
+  `foundry/forge-fhevm-std/pkg/src/_host/LibForgeFhevmAnvil.sol:114`, is produced by running the code path that builds
+  it, or the code moves it into a function of the first kind.
+
+The page has two parts. The generated part holds every message of the three kinds above. The hand-written part gives,
+for a message that needs it, the cause and the fix, and links to the troubleshooting entry. The script regenerates the
+first part and leaves the second as it is.
+
+A custom error has a name and parameters, not a message. Whether it is on this page or in the reference waits on
+issue I-128.
+
+<a id="nr-105"></a>
+
+## NR-105: The README is generated from the pages `[VIOLATED]`
+
+> The README that a product of NR-99 publishes is generated from its pages and its tested sources, never written by hand, and a check fails when the committed file differs.
+
+Check: missing.
+
+Evidence:
+
+- `foundry/forge-fhevm-std/pkg/README.md:19` shows a contents list of 17 sections, written by hand, a guide of its own. Fix: a `sync readme` command of fhevm-npm that writes `pkg/README.md` from the four sources of this rule, and fails with `--check` when the committed file differs, as `sync forge-std-doc` does for the reference; then run it from `make generate`, `make check-pre`, and `version apply`.
+- `hardhat/v3/plugin/pkg/README.md:130` calls `network.connect()`, and `hardhat/v3/plugin/docs/skills/fhevm-hardhat3-setup/files/test/FHECounter.ts:9` calls `network.create()`. Fix: generate the quickstart of the README from the regions of `quickstart.md`.
+- Pending owner decision, issue I-130: Where do the hand-written pages of a product live, and which tools read them?
+
+Issues: I-130.
+
+npm shows the README on the page of the package, and for `@fhevm/forge`, `forge install` also puts it in the user's
+`lib/`, so it is often the first doc a user reads. A README written by hand is a second copy of the pages that nothing
+keeps in step. So a command generates it, in four parts, from these sources:
+
+1. **What the product is:** a short hand-written fragment that lives with the pages, so that the README reads well on
+   its own.
+2. **The install block:** the first install method of `installation.md`, the same text ([NR-100](../entries/NR-100.md)).
+3. **The quickstart:** the blocks of `quickstart.md`, resolved from the regions and files that their markers name
+   ([NR-101](../entries/NR-101.md)), with the text between them.
+4. **Links to the pages:** from `SUMMARY.md` ([NR-99](../entries/NR-99.md)).
+
+The README is read away from the repository, on npmjs and in `lib/`, where a relative link resolves to nothing. So
+the generator turns each link to a page into the URL of that page on GitHub, on the release branch of the product's
+version ([NR-103](../entries/NR-103.md)), and each id link of NR-101 into plain code: a reference item has no public URL yet
+(issue I-130). These URLs resolve only once the pages are on that branch, so they must resolve at the online link
+check of [NR-98](../entries/NR-98.md), before the publication, and the release branch of a minor version is cut before its first
+publication.
+
+The generated file is committed in `pkg/`. npm publishes it from there, and the `forge-X.Y.x` mirror branch copies
+`pkg/` as it is, so a README built only at publish time would be missing from the mirror. Never edit `pkg/README.md` by
+hand ([R-02](../../../global/rules/entries/R-02.md)): edit its sources, then regenerate.
+
+- **Generate.** `make generate` runs `sync readme` for both products, so the README is regenerated with every other
+  generated file. When the command is a `generate:` script of the package, its `clean:generated` deletes
+  `pkg/README.md` too ([NR-43b](../entries/NR-43b.md)).
+- **Check.** `sync readme --check` fails when the committed file differs from what it would write. `make check-pre`
+  runs it, so every pull request does, before the mirror copies `pkg/`. The generator formats its output with the
+  package's Prettier config, because the package's `fmt:check` also reads `pkg/README.md`, and the two checks must
+  agree.
+- **Version.** The README embeds the version twice: the range of the quickstart's `package.json` and the release branch
+  of its URLs. So `version apply` runs `sync readme` after it writes the new version ([NR-37](../entries/NR-37.md)).
+- **Commit.** A change to a source of the README and the regenerated `pkg/README.md` go in one commit, because the
+  check fails at a commit that holds only one of them. This is the exception of
+  [R-12](../../../global/rules/entries/R-12.md) for a doc that cannot pass the checks without another file, and the
+  commit message says so.
+
+`scripts/forge-consumer-test.sh` runs two blocks of the installed README of `@fhevm/forge`, which it finds through
+`<!-- consumer-test: <path> -->` markers, and fails unless the markers name exactly `src/Counter.sol` and
+`test/Counter.t.sol`, in that order. So for `@fhevm/forge` only, the generator writes a marker before the two
+quickstart blocks that quote those files, and before no other block. When the quickstart changes these files, the
+script changes with it.
