@@ -403,3 +403,27 @@ When a network group is redeployed, sync the config from the registry, then rege
 # ❌ The config moves alone: every copy still gives the old addresses.
 ./fhevm-npm-cli sync fhevm-chains --latest
 ```
+
+<a id="nr-95"></a>
+
+## NR-95: fhevm-chains.config.json follows the protocol registry `[HOLD]`
+
+> `fhevm-chains.config.json` gives the FHEVM addresses that the protocol registry gives on its `main` head.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli check fhevm-chains-origin`
+
+`fhevm-chains.config.json` is the one source of every deployed FHEVM address in the workspace ([NR-91](../entries/NR-91.md)),
+and the protocol registry, `zama-ai/protocol-registry-internal`, is its source. Write the file with
+`fhevm-npm sync fhevm-chains --latest`, never by hand: `source.commit` then names the registry commit that the
+addresses come from.
+
+`fhevm-npm check fhevm-chains-origin` renders the file again from the registry's `main` head and fails on any
+difference. It reads the head, not the recorded commit, so a registry change to an FHEVM address turns it red until
+the next sync. A registry commit that changes nothing in the file, such as a token or a staking address, keeps it
+green.
+
+The registry is private, so the check needs the network and an authenticated `gh`. That is why neither `check-pre`
+nor `ci` runs it. Run `make check-fhevm-chains` whenever you change a chain address, and before you open a pull
+request that does.

@@ -23,7 +23,7 @@ export async function checkFhevmChainsOrigin(options: {
     command: 'check fhevm-chains-origin',
     checkedPackageKeys: [`./${CHAINS_CONFIG_FILE}`],
     checkedItemLabel: 'chains config file(s)',
-    violations: [{ rule: 'fhevm-chains-origin', packageKey: `./${CHAINS_CONFIG_FILE}`, message }],
+    violations: [{ rule: 'NR-95', packageKey: `./${CHAINS_CONFIG_FILE}`, message }],
   });
 
   if (!existsSync(path)) {
