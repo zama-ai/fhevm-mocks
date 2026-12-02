@@ -1118,7 +1118,7 @@
       },
       {
         "kind": "note",
-        "markdown": "The `bytes32` forms take each handle in raw form, such as `euint32.unwrap(handle)`, and do not check the type of the handle. The accessors of `Plaintexts` check the type when you read the cleartext."
+        "markdown": "The `bytes32` forms take each handle in raw form, such as `euint32.unwrap(handle)`, and do not check its type. The accessors of `Plaintexts` check the type when you read the cleartext."
       },
       {
         "kind": "note",

@@ -117,12 +117,12 @@
           {
             "name": "a",
             "type": "bytes32",
-            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
           },
           {
             "name": "b",
             "type": "bytes32",
-            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
           }
         ],
         "returns": [
@@ -145,17 +145,17 @@
           {
             "name": "a",
             "type": "bytes32",
-            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
           },
           {
             "name": "b",
             "type": "bytes32",
-            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
           },
           {
             "name": "c",
             "type": "bytes32",
-            "description": "The third encrypted value to decrypt, as `bytes32`: read the cleartext back at index 2."
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
           }
         ],
         "returns": [
@@ -178,22 +178,22 @@
           {
             "name": "a",
             "type": "bytes32",
-            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
           },
           {
             "name": "b",
             "type": "bytes32",
-            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
           },
           {
             "name": "c",
             "type": "bytes32",
-            "description": "The third encrypted value to decrypt, as `bytes32`: read the cleartext back at index 2."
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
           },
           {
             "name": "d",
             "type": "bytes32",
-            "description": "The fourth encrypted value to decrypt, as `bytes32`: read the cleartext back at index 3."
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
           }
         ],
         "returns": [
@@ -216,27 +216,27 @@
           {
             "name": "a",
             "type": "bytes32",
-            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
           },
           {
             "name": "b",
             "type": "bytes32",
-            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
           },
           {
             "name": "c",
             "type": "bytes32",
-            "description": "The third encrypted value to decrypt, as `bytes32`: read the cleartext back at index 2."
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
           },
           {
             "name": "d",
             "type": "bytes32",
-            "description": "The fourth encrypted value to decrypt, as `bytes32`: read the cleartext back at index 3."
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
           },
           {
             "name": "e",
             "type": "bytes32",
-            "description": "The fifth encrypted value to decrypt, as `bytes32`: read the cleartext back at index 4."
+            "description": "The fifth encrypted value to decrypt, as `bytes32`: read it back at index 4."
           }
         ],
         "returns": [
@@ -302,7 +302,7 @@
   },
   "doc": {
     "summary": "Decrypts encrypted values that anyone may read, and returns their cleartexts with the KMS proof that a contract checks with `FHE.checkSignatures`.",
-    "description": "Decrypts like `decryptPublic`, and also returns `decryptionProof`: the KMS signatures that prove the cleartexts are right.\n\nCall `decryptPublicWithSignatures` in the test of a contract that accepts the result of a public decryption. The decryption happens off-chain, so the contract receives the cleartext from a caller and cannot trust that cleartext alone. The contract checks the cleartext with `FHE.checkSignatures`, which reverts unless the KMS signed exactly these cleartexts for these encrypted values:\n\n1. The contract marks a value with `FHE.makePubliclyDecryptable`.\n2. Off-chain, the relayer decrypts the value and returns the cleartext and the proof. In a test, `decryptPublicWithSignatures` does that step.\n3. A caller sends both to the contract, which calls `FHE.checkSignatures(handles, cleartexts, decryptionProof)`, then uses the cleartext.\n\nThe arguments of `FHE.checkSignatures`:\n\n- for one typed value: the value as a one-element `bytes32[]`, `abi.encode(clear)`, and `decryptionProof`;\n- for a `Plaintexts`: `decrypted.handles()`, `decrypted.abiEncoded()`, and `decryptionProof`.\n\n`decryptPublicWithSignatures` takes the same values to decrypt as `decryptPublic`, and runs against the same stack.",
+    "description": "Decrypts like `decryptPublic`, and also returns `decryptionProof`: the KMS signatures that prove the cleartexts are right.\n\nCall `decryptPublicWithSignatures` in the test of a contract that accepts the result of a public decryption. The decryption happens off-chain, so the contract receives the cleartext from a caller and cannot trust it alone. The contract checks the cleartext with `FHE.checkSignatures`, which reverts unless the KMS signed exactly these cleartexts for these encrypted values:\n\n1. The contract marks a value with `FHE.makePubliclyDecryptable`.\n2. Off-chain, the relayer decrypts the value and returns the cleartext and the proof. In a test, `decryptPublicWithSignatures` does that step.\n3. A caller sends both to the contract, which calls `FHE.checkSignatures(handles, cleartexts, decryptionProof)`, then uses the cleartext.\n\nThe arguments of `FHE.checkSignatures`:\n\n- for one typed value: the value as a one-element `bytes32[]`, `abi.encode(clear)`, and `decryptionProof`;\n- for a `Plaintexts`: `decrypted.handles()`, `decrypted.abiEncoded()`, and `decryptionProof`.\n\n`decryptPublicWithSignatures` takes the same values to decrypt as `decryptPublic`, and runs against the same stack.",
     "callouts": [
       {
         "kind": "warning",
@@ -310,16 +310,16 @@
       },
       {
         "kind": "note",
-        "markdown": "The `bytes32` forms take each handle in raw form, such as `euint32.unwrap(handle)`, and do not check the type of the handle. The accessors of `Plaintexts` check the type when you read the cleartext."
+        "markdown": "The `bytes32` forms take each handle in raw form, such as `euint32.unwrap(handle)`, and do not check its type. The accessors of `Plaintexts` check the type when you read the cleartext."
       },
       {
         "kind": "note",
-        "markdown": "The call is not metered: Foundry pauses gas metering during the call, so the call adds nothing to the gas of the test."
+        "markdown": "The call is not metered: Foundry pauses gas metering during the call, so it adds nothing to the gas of the test."
       }
     ],
     "examples": [
       {
-        "title": "A contract that checks the proof, and the test of the contract",
+        "title": "A contract that checks the proof, and its test",
         "path": "test/examples/decryptPublic/PublicDecryptionProof.t.sol",
         "region": "reveal"
       },

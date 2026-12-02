@@ -61,12 +61,12 @@
           {
             "name": "a",
             "type": "bytes32",
-            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
           },
           {
             "name": "b",
             "type": "bytes32",
-            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
           }
         ],
         "returns": [
@@ -84,17 +84,17 @@
           {
             "name": "a",
             "type": "bytes32",
-            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
           },
           {
             "name": "b",
             "type": "bytes32",
-            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
           },
           {
             "name": "c",
             "type": "bytes32",
-            "description": "The third encrypted value to decrypt, as `bytes32`: read the cleartext back at index 2."
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
           }
         ],
         "returns": [
@@ -112,22 +112,22 @@
           {
             "name": "a",
             "type": "bytes32",
-            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
           },
           {
             "name": "b",
             "type": "bytes32",
-            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
           },
           {
             "name": "c",
             "type": "bytes32",
-            "description": "The third encrypted value to decrypt, as `bytes32`: read the cleartext back at index 2."
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
           },
           {
             "name": "d",
             "type": "bytes32",
-            "description": "The fourth encrypted value to decrypt, as `bytes32`: read the cleartext back at index 3."
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
           }
         ],
         "returns": [
@@ -145,27 +145,27 @@
           {
             "name": "a",
             "type": "bytes32",
-            "description": "The first encrypted value to decrypt, as `bytes32`: read the cleartext back at index 0."
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
           },
           {
             "name": "b",
             "type": "bytes32",
-            "description": "The second encrypted value to decrypt, as `bytes32`: read the cleartext back at index 1."
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
           },
           {
             "name": "c",
             "type": "bytes32",
-            "description": "The third encrypted value to decrypt, as `bytes32`: read the cleartext back at index 2."
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
           },
           {
             "name": "d",
             "type": "bytes32",
-            "description": "The fourth encrypted value to decrypt, as `bytes32`: read the cleartext back at index 3."
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
           },
           {
             "name": "e",
             "type": "bytes32",
-            "description": "The fifth encrypted value to decrypt, as `bytes32`: read the cleartext back at index 4."
+            "description": "The fifth encrypted value to decrypt, as `bytes32`: read it back at index 4."
           }
         ],
         "returns": [
@@ -224,11 +224,11 @@
       },
       {
         "kind": "note",
-        "markdown": "The `bytes32` forms take each handle in raw form, such as `euint32.unwrap(handle)`, and do not check the type of the handle. The accessors of `Plaintexts` check the type when you read the cleartext."
+        "markdown": "The `bytes32` forms take each handle in raw form, such as `euint32.unwrap(handle)`, and do not check its type. The accessors of `Plaintexts` check the type when you read the cleartext."
       },
       {
         "kind": "note",
-        "markdown": "The call is not metered: Foundry pauses gas metering during the call, so the call adds nothing to the gas of the test."
+        "markdown": "The call is not metered: Foundry pauses gas metering during the call, so it adds nothing to the gas of the test."
       }
     ],
     "examples": [
