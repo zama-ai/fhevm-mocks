@@ -22,6 +22,12 @@ export const DOC_SECTIONS = [
 /** The table of contents of the pages, at the root of a docs folder (NR-99). */
 export const DOCS_SUMMARY = 'SUMMARY.md';
 
+/** The map of each page to its page in zama-ai/fhevm, at the root of a docs folder (NR-106). */
+export const DOCS_EXPORT_MAP = 'export-map.json';
+
+/** The public site of the protocol docs: every page of the `outside` table of a map is on this site. */
+const PROTOCOL_DOCS_SITE = 'https://docs.zama.org/';
+
 const PROBE = join(import.meta.dirname, 'docs-tool-probe.ts');
 const SCAN_EXCLUSIONS = new Set(['.git', 'node_modules', 'dependencies', 'out', 'cache', 'broadcast', 'tarballs']);
 
@@ -39,6 +45,8 @@ export type DocsTools = {
   readonly toolReads: (packageFolder: string, files: readonly string[]) => readonly ToolReads[];
   /** The text of a file, from its absolute path. */
   readonly readFile: (path: string) => string;
+  /** The groups of the reference of a package, the folders of `<package>/reference/`; none without a reference. */
+  readonly listReferenceGroups: (workspaceRoot: string, packageFolder: string) => readonly string[];
 };
 
 export type DocsInspection = {
@@ -76,6 +84,7 @@ export function inspectDocs(
     }
     const files = tools.listFiles(workspaceRoot, packageFolder, docsFolder);
     violations.push(...inspectPages(workspaceRoot, packageFolder, files, tools.readFile));
+    violations.push(...inspectExportMap(workspaceRoot, packageFolder, files, tools));
     if (files.length === 0) continue;
     for (const reads of tools.toolReads(join(workspaceRoot, packageFolder), files)) {
       if (reads.prettier)
@@ -151,6 +160,118 @@ function inspectPages(
   return violations;
 }
 
+/** The pages of a docs folder, relative to the folder: every `.md` file outside `skills/`, SUMMARY.md included. */
+function pagesOf(files: readonly string[]): readonly string[] {
+  const docs = `${DOCS_DIRECTORY}/`;
+  return files
+    .filter((file) => file.startsWith(docs) && file.endsWith('.md'))
+    .map((file) => file.slice(docs.length))
+    .filter((page) => !page.startsWith(`${DOCS_SKILLS_DIRECTORY}/`));
+}
+
+type ExportMap = {
+  readonly target?: unknown;
+  readonly root?: unknown;
+  readonly pages?: unknown;
+  readonly reference?: unknown;
+  readonly referenceOverview?: unknown;
+  readonly outside?: unknown;
+};
+
+const isStringRecord = (value: unknown): value is Readonly<Record<string, string>> =>
+  typeof value === 'object' &&
+  value !== null &&
+  !Array.isArray(value) &&
+  Object.values(value).every((entry) => typeof entry === 'string');
+
+/** A target is a page of the space: a relative `.md` path that stays inside the folder of the space. */
+const isSpacePath = (path: string): boolean =>
+  path.endsWith('.md') && !path.startsWith('/') && !posix.normalize(path).startsWith('..');
+
+/**
+ * NR-106: every page of a docs folder, SUMMARY.md aside, has one target page in zama-ai/fhevm, and so has every group
+ * of the reference of the product. Every target lands under `root`, the one folder of the space that holds the whole
+ * doc of the product: a link to anything else is a relative path of the target tree, computed by the export. No two sources share a target. The `outside` table names the pages that only
+ * zama-ai/fhevm has, by their file in the docs of zama-ai/fhevm, with their public URL.
+ */
+function inspectExportMap(
+  workspaceRoot: string,
+  packageFolder: string,
+  files: readonly string[],
+  tools: DocsTools,
+): Violation[] {
+  const violations: Violation[] = [];
+  const fail = (path: string, message: string): void => {
+    violations.push({ rule: 'NR-106', packageKey: `./${packageFolder}/${path}`, message });
+  };
+  const pages = pagesOf(files);
+  if (pages.length === 0) return violations;
+  const mapFile = `${DOCS_DIRECTORY}/${DOCS_EXPORT_MAP}`;
+  if (!files.includes(mapFile)) {
+    fail(DOCS_DIRECTORY, `it has pages but no ${DOCS_EXPORT_MAP}`);
+    return violations;
+  }
+
+  let map: ExportMap;
+  try {
+    map = JSON.parse(tools.readFile(join(workspaceRoot, packageFolder, mapFile))) as ExportMap;
+  } catch (error) {
+    fail(mapFile, `${DOCS_EXPORT_MAP} is not JSON: ${(error as Error).message}`);
+    return violations;
+  }
+  const atMap = (message: string) => fail(mapFile, message);
+  if (typeof map.target !== 'string' || map.target === '') {
+    atMap('target: the folder of the space in zama-ai/fhevm, as docs/solidity-guides, is missing');
+  }
+  const root = typeof map.root === 'string' && /^[a-z0-9-]+$/.test(map.root) ? map.root : undefined;
+  if (root === undefined) {
+    atMap('root: the folder of the space that holds the whole doc of the product, as foundry, is missing');
+  }
+  const mapped = isStringRecord(map.pages) ? map.pages : {};
+  if (!isStringRecord(map.pages)) atMap('pages: an object from each page to its target');
+  const reference = map.reference === undefined ? {} : isStringRecord(map.reference) ? map.reference : {};
+  if (map.reference !== undefined && !isStringRecord(map.reference))
+    atMap('reference: an object from each group to its target');
+  const outside = isStringRecord(map.outside) ? map.outside : {};
+  if (!isStringRecord(map.outside)) atMap('outside: an object from each file of zama-ai/fhevm to its public URL');
+
+  const sourceOf = new Map<string, string>();
+  const claim = (field: string, source: string, target: string): void => {
+    if (!isSpacePath(target)) {
+      atMap(`${field}: ${target} is not a relative .md path inside the space`);
+      return;
+    }
+    if (root !== undefined && !target.startsWith(`${root}/`)) {
+      atMap(`${field}: ${target} is outside the root ${root}/`);
+      return;
+    }
+    const other = sourceOf.get(target);
+    if (other === undefined) sourceOf.set(target, source);
+    else atMap(`${target} is the target of ${other} and ${source}`);
+  };
+
+  for (const [page, target] of Object.entries(mapped)) {
+    if (!pages.includes(page) || page === DOCS_SUMMARY) atMap(`pages: ${page} is not a page of the docs folder`);
+    claim('pages', page, target);
+  }
+  for (const [group, target] of Object.entries(reference)) claim('reference', `the group ${group}`, target);
+  if (typeof map.referenceOverview === 'string') claim('referenceOverview', 'the overview', map.referenceOverview);
+  for (const [file, url] of Object.entries(outside)) {
+    if (!/^[a-z0-9-]+\/.+\.md$/.test(file)) atMap(`outside: ${file} is not <space>/<file>.md`);
+    if (!url.startsWith(PROTOCOL_DOCS_SITE)) atMap(`outside: ${url} is not a page of ${PROTOCOL_DOCS_SITE}`);
+  }
+
+  for (const page of pages) {
+    if (page !== DOCS_SUMMARY && mapped[page] === undefined) {
+      fail(`${DOCS_DIRECTORY}/${page}`, `${DOCS_EXPORT_MAP} gives it no target`);
+    }
+  }
+  for (const group of tools.listReferenceGroups(workspaceRoot, packageFolder)) {
+    if (reference[group] === undefined) atMap(`reference: the group ${group} has no target`);
+  }
+  return violations;
+}
+
 /** The folders that hold a published `pkg/`, as `hardhat/v3/plugin`. */
 function publishedPackageFolders(manifest: NpmManifest): ReadonlySet<string> {
   const folders = new Set<string>();
@@ -201,6 +322,14 @@ const defaultTools: DocsTools = {
   },
   readFile(path) {
     return readFileSync(path, 'utf8');
+  },
+  listReferenceGroups(workspaceRoot, packageFolder) {
+    const reference = join(workspaceRoot, packageFolder, 'reference');
+    if (!existsSync(reference)) return [];
+    return readdirSync(reference, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
   },
   toolReads(packageFolder, files) {
     const run = spawnSync(process.execPath, [PROBE, ...files], { cwd: packageFolder, encoding: 'utf8' });

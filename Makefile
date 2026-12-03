@@ -198,9 +198,9 @@ test: test-cleartext-v-prev test-cleartext-v-cur $(TEST_SUITES_TAIL) ## Run pack
 
 test-fast: test-cleartext-v-prev test-cleartext-v-cur-fast $(TEST_SUITES_TAIL) ## `test`, with <vN>'s create2 rehearsals swapped for the upgrade's fast lane
 
-check: check-rules check-npm-cli check-forge-std-doc ## Run pre-build checks, build, then post-build checks
+check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains ## Run pre-build checks, build, then post-build checks
 
-check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc ## Run all checks that do not require build output
+check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains ## Run all checks that do not require build output
 
 # Vendored content settles FIRST — and in two steps: common-vendored's own `generate` renders
 # sdk/cleartext-config.json into common-vendored/src, THEN sync fans the sources out into pkg/src and
@@ -212,6 +212,8 @@ generate: ## Write every generated file (then commit the result)
 	$(call run,$(W_CLEARTEXT_V_PREV),generate)
 	$(call run,$(W_CLEARTEXT_V_CUR),generate)
 	$(call run,$(W_FORGE_STD),generate)
+	$(call run-fhevm-npm,sync doc-versions)
+	$(call run-fhevm-npm,sync error-pages)
 
 # Each package's `fmt` owns what formatting means there (prettier, plus forge fmt where it has
 # Solidity). fhevm-npm is a non-member `-w` cannot reach — the one named workspace-level exception.
@@ -732,7 +734,7 @@ compile-hh-v2-e2e: compile-hh-v2-plugin ## Compile the Hardhat v2 e2e suite
 # Check graph
 ########################################################################################################
 
-.PHONY: check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc
+.PHONY: check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains
 
 check-npm-cli: check-npm-cli-post-build # Internal: run every fhevm-npm check in lifecycle order
 
@@ -816,6 +818,15 @@ check-npm-cli-pre-build: # Internal: run fhevm-npm checks that do not require ge
 # run it yet, although NR-98 asks it to. It runs last, so that every other check has already spoken.
 check-forge-std-doc: ## Check the forge-fhevm-std reference against its tagged API (NR-94, NR-95, FR-44)
 	$(call run-fhevm-npm,sync forge-std-doc --check)
+
+check-doc-versions: ## Check the generated version blocks of the doc pages against their templates (NR-103)
+	$(call run-fhevm-npm,sync doc-versions --check)
+
+check-error-pages: ## Check the error pages of @fhevm/forge against the NatSpec of their sources (NR-107)
+	$(call run-fhevm-npm,sync error-pages --check)
+
+check-std-fhevm-chains: ## Check StdFhevmChains.sol, the chain tables of its reference page and the default groups of defaultFhevmGroup against fhevm-chains.config.json
+	cd $(DIR_FORGE_STD) && node internal/cli/generateStdFhevmChains.ts --check
 
 # Not wired into `check-pre` or `ci`: the mirror spec is not implemented yet. Running it today reports 7
 # violations, but they are the spec's gaps rather than real drift — it has not been taught about the

@@ -48,7 +48,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check extraneous': ['NR-65'],
   'check installed-optionals': ['NR-93'],
   'check forge-std-chains': ['NR-91'],
-  'check docs': ['NR-99', 'R-09'],
+  'check docs': ['NR-99', 'NR-106', 'R-09'],
   // NR-91 for the generated copy: `--check` compares common-vendored/src/fhevm-chains.ts with the config.
   'generate chain-constants': ['NR-91'],
   'check consumer-lockfiles': ['NR-66'],
@@ -65,6 +65,8 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'sync pinned': ['NR-21'],
   'sync hh-v2-constants': ['NR-88'], // hh-v2-constants
   'sync forge-std-doc': ['NR-94', 'NR-95', 'FR-44'],
+  'sync doc-versions': ['NR-103'],
+  'sync error-pages': ['NR-107'],
   'bump vendored': ['NR-42a'],
   'version check': ['NR-36', 'NR-37'],
   'version apply': ['NR-36', 'NR-37'],
@@ -90,6 +92,8 @@ export const REQUIRED_OPTIONS: Readonly<Record<string, Readonly<Partial<Record<R
   'generate cleartext-config': { 'NR-90': { given: ['check'] } },
   'generate chain-constants': { 'NR-91': { given: ['check'] } },
   'sync hh-v2-constants': { 'NR-88': { given: ['check'] } }, // hh-v2-constants
+  'sync doc-versions': { 'NR-103': { given: ['check'] } },
+  'sync error-pages': { 'NR-107': { given: ['check'] } },
   // Without --check, the command writes scaffolds and accepted reviews.
   'sync forge-std-doc': {
     'NR-94': { given: ['check'] },

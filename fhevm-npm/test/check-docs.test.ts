@@ -21,13 +21,15 @@ function tools(overrides: Partial<DocsTools> & { folders: readonly string[] }): 
       ((path) => {
         throw new Error(`unexpected read of ${path}`);
       }),
+    listReferenceGroups: overrides.listReferenceGroups ?? (() => []),
   };
 }
 
 /** A docs folder with pages: the files of `pages`, written with these contents, next to one skill. */
-function withPages(pages: Readonly<Record<string, string>>): DocsTools {
+function withPages(pages: Readonly<Record<string, string>>, groups: readonly string[] = []): DocsTools {
   return tools({
     folders: ['lib/plugin/docs'],
+    listReferenceGroups: () => groups,
     listFiles: () => ['docs/skills/setup/SKILL.md', ...Object.keys(pages).map((page) => `docs/${page}`)].sort(),
     readFile: (path) => {
       const page = path.replace(/^\/repo\/lib\/plugin\/docs\//, '');
@@ -128,6 +130,12 @@ test('check docs: pages that SUMMARY.md lists, under sections of NR-99 in their 
       ].join('\n'),
       'index.md': '# Overview\n',
       'guides/encrypt-inputs.md': '# Encrypt inputs\n',
+      'export-map.json': JSON.stringify({
+        target: 'docs/solidity-guides',
+        root: 'plugin',
+        pages: { 'index.md': 'plugin/README.md', 'guides/encrypt-inputs.md': 'plugin/guides/encrypt-inputs.md' },
+        outside: {},
+      }),
     }),
   );
   assert.deepEqual(inspection.violations, []);
@@ -183,5 +191,152 @@ test('check docs: a page that SUMMARY.md does not list, lists twice, lists befor
     ['./lib/plugin/docs/SUMMARY.md', '5: gone.md does not exist'],
     ['./lib/plugin/docs/SUMMARY.md', '6: skills/setup/SKILL.md is not a page: skills/ holds no page'],
     ['./lib/plugin/docs/orphan.md', 'SUMMARY.md does not list it'],
+  ]);
+});
+
+const nr106 = (inspection: ReturnType<typeof inspectDocs>) =>
+  inspection.violations
+    .filter((violation) => violation.rule === 'NR-106')
+    .map(({ packageKey, message }) => [packageKey, message]);
+
+const SUMMARY = ['## Overview', '- [Overview](index.md)', '## Guides', '- [Guide](guides/guide.md)'].join('\n');
+
+test('check docs: pages without export-map.json are refused', () => {
+  const inspection = inspectDocs(
+    ROOT,
+    manifest,
+    withPages({ 'SUMMARY.md': SUMMARY, 'index.md': '# O\n', 'guides/guide.md': '# G\n' }),
+  );
+  assert.deepEqual(nr106(inspection), [['./lib/plugin/docs', 'it has pages but no export-map.json']]);
+});
+
+test('check docs: a complete export map, with the reference and the outside pages, passes', () => {
+  const inspection = inspectDocs(
+    ROOT,
+    manifest,
+    withPages(
+      {
+        'SUMMARY.md': SUMMARY,
+        'index.md': '# O\n',
+        'guides/guide.md': '# G\n',
+        'export-map.json': JSON.stringify({
+          target: 'docs/solidity-guides',
+          root: 'plugin',
+          pages: { 'index.md': 'plugin/README.md', 'guides/guide.md': 'plugin/guides/guide.md' },
+          reference: { decrypt: 'plugin/reference/api/decrypt.md' },
+          referenceOverview: 'plugin/reference/api/README.md',
+          outside: {
+            'solidity-guides/handles.md': 'https://docs.zama.org/protocol/solidity-guides/smart-contract/handles',
+          },
+        }),
+      },
+      ['decrypt'],
+    ),
+  );
+  assert.deepEqual(inspection.violations, []);
+});
+
+test('check docs: a page with no target, a target that is no page, a bad target, or a shared target is refused', () => {
+  const inspection = inspectDocs(
+    ROOT,
+    manifest,
+    withPages(
+      {
+        'SUMMARY.md': SUMMARY,
+        'index.md': '# O\n',
+        'guides/guide.md': '# G\n',
+        'export-map.json': JSON.stringify({
+          target: 'docs/solidity-guides',
+          root: 'plugin',
+          pages: { 'index.md': 'plugin/README.md', 'gone.md': 'plugin/README.md', 'SUMMARY.md': '../out.md' },
+          reference: { encrypt: 'plugin/api.txt' },
+          outside: { 'handles.md': 'http://example.com/handles' },
+        }),
+      },
+      ['decrypt', 'encrypt'],
+    ),
+  );
+  assert.deepEqual(nr106(inspection), [
+    ['./lib/plugin/docs/export-map.json', 'pages: gone.md is not a page of the docs folder'],
+    ['./lib/plugin/docs/export-map.json', 'plugin/README.md is the target of index.md and gone.md'],
+    ['./lib/plugin/docs/export-map.json', 'pages: SUMMARY.md is not a page of the docs folder'],
+    ['./lib/plugin/docs/export-map.json', 'pages: ../out.md is not a relative .md path inside the space'],
+    ['./lib/plugin/docs/export-map.json', 'reference: plugin/api.txt is not a relative .md path inside the space'],
+    ['./lib/plugin/docs/export-map.json', 'outside: handles.md is not <space>/<file>.md'],
+    [
+      './lib/plugin/docs/export-map.json',
+      'outside: http://example.com/handles is not a page of https://docs.zama.org/',
+    ],
+    ['./lib/plugin/docs/guides/guide.md', 'export-map.json gives it no target'],
+    ['./lib/plugin/docs/export-map.json', 'reference: the group decrypt has no target'],
+  ]);
+});
+
+test('check docs: an export map that is not JSON, or has no target folder, is refused', () => {
+  const broken = inspectDocs(
+    ROOT,
+    manifest,
+    withPages({ 'SUMMARY.md': SUMMARY, 'index.md': '# O\n', 'guides/guide.md': '# G\n', 'export-map.json': '{' }),
+  );
+  assert.equal(nr106(broken)[0]?.[1]?.startsWith('export-map.json is not JSON'), true);
+  const noTarget = inspectDocs(
+    ROOT,
+    manifest,
+    withPages({
+      'SUMMARY.md': SUMMARY,
+      'index.md': '# O\n',
+      'guides/guide.md': '# G\n',
+      'export-map.json': JSON.stringify({ root: 'plugin', pages: {}, outside: {} }),
+    }),
+  );
+  assert.deepEqual(nr106(noTarget)[0], [
+    './lib/plugin/docs/export-map.json',
+    'target: the folder of the space in zama-ai/fhevm, as docs/solidity-guides, is missing',
+  ]);
+});
+
+test('check docs: every target lands under the root of the product, and the map names the root', () => {
+  const outsideRoot = inspectDocs(
+    ROOT,
+    manifest,
+    withPages(
+      {
+        'SUMMARY.md': SUMMARY,
+        'index.md': '# O\n',
+        'guides/guide.md': '# G\n',
+        'export-map.json': JSON.stringify({
+          target: 'docs/solidity-guides',
+          root: 'plugin',
+          pages: { 'index.md': 'plugin/README.md', 'guides/guide.md': 'getting-started/guide.md' },
+          reference: { decrypt: 'other/decrypt.md' },
+          outside: {},
+        }),
+      },
+      ['decrypt'],
+    ),
+  );
+  assert.deepEqual(nr106(outsideRoot), [
+    ['./lib/plugin/docs/export-map.json', 'pages: getting-started/guide.md is outside the root plugin/'],
+    ['./lib/plugin/docs/export-map.json', 'reference: other/decrypt.md is outside the root plugin/'],
+  ]);
+  const noRoot = inspectDocs(
+    ROOT,
+    manifest,
+    withPages({
+      'SUMMARY.md': SUMMARY,
+      'index.md': '# O\n',
+      'guides/guide.md': '# G\n',
+      'export-map.json': JSON.stringify({
+        target: 'docs/solidity-guides',
+        pages: { 'index.md': 'plugin/README.md', 'guides/guide.md': 'plugin/guides/guide.md' },
+        outside: {},
+      }),
+    }),
+  );
+  assert.deepEqual(nr106(noRoot), [
+    [
+      './lib/plugin/docs/export-map.json',
+      'root: the folder of the space that holds the whole doc of the product, as foundry, is missing',
+    ],
   ]);
 });

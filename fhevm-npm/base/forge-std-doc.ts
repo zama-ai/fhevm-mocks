@@ -6,12 +6,15 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import { format, resolveConfig } from 'prettier';
 
 import {
+  type ApiConstant,
   type ApiContract,
+  type ApiError,
   type ApiFunction,
   type ApiParameter,
   type ApiType,
   FORGE_STD_PACKAGE,
   type ForgeStdApi,
+  FORGE_STD_EXTERNAL_TYPES,
   forgeStdApi,
 } from './forge-std-api.ts';
 
@@ -37,6 +40,12 @@ export const REFERENCE_SCHEMA = 'function.schema.json';
 
 /** The schema every reference file of a type names, relative to the reference folder. */
 export const TYPE_SCHEMA = 'type.schema.json';
+
+/** The schema every reference file of a custom error names, relative to the reference folder. */
+export const ERROR_SCHEMA = 'error.schema.json';
+
+/** The schema every reference file of a constant names, relative to the reference folder. */
+export const CONSTANT_SCHEMA = 'constant.schema.json';
 
 /** The group of the types: `reference/types/<Name>.json`, id `types.<Name>`. */
 export const TYPES_GROUP = 'types';
@@ -69,7 +78,30 @@ export type ReferenceDoc = {
   readonly examples: readonly { readonly title?: string; readonly path: string; readonly region: string }[];
   readonly related: readonly string[];
   readonly seeAlso: readonly { readonly title: string; readonly url: string }[];
+  /** The flags of the element, ids of `reference/flags.json`, as `sdk-call`. Absent when none. */
+  readonly flags?: readonly string[];
 };
+
+/** The file of the flags, next to the groups of the reference: each flag with its summary and its description. */
+export const FLAGS_FILE = 'flags.json';
+
+/** The flag of a function that pauses gas metering: its source invokes the `unmetered` modifier. */
+export const UNMETERED_FLAG = 'unmetered';
+
+/** A flag: the kinds of element it describes directly, and its text. */
+export type FlagDefinition = {
+  readonly appliesTo: readonly ElementKind[];
+  /** A short warning, shown in an orange box at the top of the section of the flag: the mistake to avoid. */
+  readonly warning?: string;
+  readonly summary: string;
+  readonly description: string;
+};
+
+/** The kinds of element of the reference: what a flag may apply to. */
+export type ElementKind = 'function' | 'type' | 'error' | 'constant';
+
+/** The page that documents the flags, relative to the package: generated from `reference/flags.json`. */
+export const FLAGS_PAGE = 'docs/reference/flags.md';
 
 /**
  * The api of a struct or an enum. A struct's fields that start with `_` are opaque: a test never reads
@@ -83,10 +115,31 @@ export type ReferenceTypeApi = {
   readonly members: readonly { readonly name: string; readonly description: string }[];
 };
 
+/** The api of a custom error: where it is declared, and its parameters. */
+export type ReferenceErrorApi = {
+  readonly kind: 'error';
+  readonly contract: string;
+  readonly source: string;
+  readonly name: string;
+  readonly parameters: readonly ReferenceValue[];
+};
+
+/** The api of a constant: where it is declared, its type and its value, as the source writes them. */
+export type ReferenceConstantApi = {
+  readonly kind: 'constant';
+  readonly contract: string;
+  readonly source: string;
+  readonly name: string;
+  readonly type: string;
+  readonly value: string;
+};
+
+export type AnyReferenceApi = ReferenceApi | ReferenceTypeApi | ReferenceErrorApi | ReferenceConstantApi;
+
 export type ReferenceFile = {
   readonly $schema: string;
   readonly id: string;
-  readonly api: ReferenceApi | ReferenceTypeApi;
+  readonly api: AnyReferenceApi;
   readonly doc: ReferenceDoc;
 };
 
@@ -105,6 +158,8 @@ export const EMPTY_DOC: ReferenceDoc = {
  * drops its `Lib` prefix: `LibEncryptedInput` → `encryptedInput`, the functions of `EncryptedInput`.
  */
 export function groupIdOf(contractName: string): string {
+  // An interface drops its `I`: `IFhevm` → `fhevm`.
+  if (/^I[A-Z]/.test(contractName)) return groupIdOf(contractName.slice(1));
   const prefix = ['StdFhevm', 'Lib'].find((p) => contractName.startsWith(p) && contractName.length > p.length);
   const name = prefix === undefined ? contractName : contractName.slice(prefix.length);
 
@@ -133,6 +188,10 @@ export type PlanInput = {
   readonly contracts: readonly ApiContract[];
   /** The structs and enums the API sources declare. */
   readonly types?: readonly ApiType[];
+  /** The custom errors the API sources declare. */
+  readonly errors?: readonly ApiError[];
+  /** The constants the API sources declare. */
+  readonly constants?: readonly ApiConstant[];
   /** The reference files there are, parsed, by path relative to the reference folder. */
   readonly existing: ReadonlyMap<string, unknown>;
   /** The reference files that do not parse: never planned, so never overwritten. Reported by the caller. */
@@ -141,7 +200,24 @@ export type PlanInput = {
   readonly readExample: (path: string) => string | undefined;
   /** The ids whose doc was reviewed: their `reviewedApi` is set to the digest of their `api`. */
   readonly accept: ReadonlySet<string>;
+  /**
+   * `groups.json` of the reference, parsed: the title of each group, as `{ "encrypt": "Encryption" }`, which the doc
+   * site and the export show instead of the group id. `'missing'` when the file does not exist. Undefined: not checked.
+   */
+  readonly groupTitles?: Readonly<Record<string, unknown>> | 'missing';
+  /**
+   * The pages that `docs/SUMMARY.md` lists, relative to `docs/`. A `docs:<page>` link of the reference must name one.
+   * Undefined: not checked.
+   */
+  readonly docPages?: ReadonlySet<string>;
+  /** The structs of another package that the API may use, by name, with their source there: no tag, no file. */
+  readonly externalTypes?: Readonly<Record<string, string>>;
+  /** `reference/flags.json`, parsed: the flags a doc may name. Undefined: flags are not checked. */
+  readonly flags?: Readonly<Record<string, unknown>>;
 };
+
+/** The file of the titles of the groups, next to the groups of the reference. */
+export const GROUP_TITLES_FILE = 'groups.json';
 
 export type Plan = { readonly files: readonly PlannedFile[]; readonly violations: readonly Violation[] };
 
@@ -153,12 +229,24 @@ export function planReferenceFiles(input: PlanInput): Plan {
   const files: PlannedFile[] = [];
   const unreadable = input.unreadable ?? new Set<string>();
   const tagged = taggedFunctions(input.contracts, violations);
-  const taggedTypeFiles = taggedTypes(input.types ?? [], tagged, violations);
-  const ids = new Set([...tagged.keys(), ...taggedTypeFiles.keys()].map(idOfPath));
+  const taggedTypeFiles = taggedTypes({
+    types: input.types ?? [],
+    tagged,
+    external: input.externalTypes ?? {},
+    violations,
+  });
+  const taggedErrorFiles = taggedItems({ items: input.errors ?? [], what: 'error', violations });
+  const taggedConstantFiles = taggedItems({ items: input.constants ?? [], what: 'constant', violations });
+  const ids = new Set(
+    [...tagged.keys(), ...taggedTypeFiles.keys(), ...taggedErrorFiles.keys(), ...taggedConstantFiles.keys()].map(
+      idOfPath,
+    ),
+  );
   const context = { input, ids, files, violations };
 
   for (const [path, { contract, functions }] of tagged) {
     if (unreadable.has(path)) continue;
+    violations.push(...unmeteredViolations(path, functions, input.existing.get(path)));
     const name = functions[0]?.name ?? '';
     planEntry(context, {
       path,
@@ -186,20 +274,92 @@ export function planReferenceFiles(input: PlanInput): Plan {
     });
   }
 
+  for (const [path, error] of taggedErrorFiles) {
+    if (unreadable.has(path)) continue;
+    planEntry(context, {
+      path,
+      schema: ERROR_SCHEMA,
+      scaffold: () => scaffoldErrorApi(error),
+      apiOf: (api) => (isReferenceErrorApi(api) ? api : undefined),
+      shape: '{ kind, contract, source, name, parameters }',
+      mismatches: (api) => errorMismatches(path, api as ReferenceErrorApi, error),
+      undescribed: (api) =>
+        (api as ReferenceErrorApi).parameters
+          .filter((value) => !nonEmptyText(value.description))
+          .map((value) => ({ file: path, message: `parameter '${value.name}' has no description` })),
+      example: { text: error.name, verb: 'uses', pattern: new RegExp(`(?<![\\w$])${error.name}(?![\\w$])`) },
+    });
+  }
+
+  for (const [path, constant] of taggedConstantFiles) {
+    if (unreadable.has(path)) continue;
+    planEntry(context, {
+      path,
+      schema: CONSTANT_SCHEMA,
+      scaffold: () => scaffoldConstantApi(constant),
+      apiOf: (api) => (isObject(api) && api['kind'] === 'constant' ? (api as ReferenceConstantApi) : undefined),
+      shape: '{ kind, contract, source, name, type, value }',
+      mismatches: (api) => constantMismatches(path, api as ReferenceConstantApi, constant),
+      undescribed: () => [],
+      example: {
+        text: constant.name,
+        verb: 'uses',
+        pattern: new RegExp(`(?<![\\w$])${constant.name}(?![\\w$])`),
+      },
+    });
+  }
+
   for (const id of input.accept) {
-    if (!ids.has(id)) violations.push({ message: `--accept names '${id}', which no tagged API function or type has` });
+    if (!ids.has(id)) violations.push({ message: `--accept names '${id}', which no tagged API element has` });
   }
 
   for (const path of [...input.existing.keys(), ...unreadable]) {
-    if (tagged.has(path) || taggedTypeFiles.has(path)) continue;
-    const what = path.startsWith(`${TYPES_GROUP}/`) ? 'type' : 'function';
+    if (tagged.has(path) || taggedTypeFiles.has(path) || taggedErrorFiles.has(path) || taggedConstantFiles.has(path)) {
+      continue;
+    }
+    const what = path.startsWith(`${TYPES_GROUP}/`) ? 'type' : 'element';
     violations.push({
       file: path,
       message: `no tagged API ${what} of forge-fhevm-std has this id: tag the ${what}, or delete the file (a breaking change)`,
     });
   }
 
+  violations.push(
+    ...groupTitleViolations(
+      input.groupTitles,
+      [...ids].map((id) => id.split('.')[0] ?? ''),
+    ),
+  );
+
   return { files, violations };
+}
+
+/** Every group of the reference has a non-empty title in groups.json, and every title names a group. */
+function groupTitleViolations(titles: PlanInput['groupTitles'], groupsOfIds: readonly string[]): readonly Violation[] {
+  if (titles === undefined) return [];
+  if (titles === 'missing') {
+    return [
+      {
+        file: GROUP_TITLES_FILE,
+        message: 'the file is missing: give each group of the reference a title, as { "encrypt": "Encryption" }',
+      },
+    ];
+  }
+  const groups = [...new Set(groupsOfIds)].sort(byCodePoint);
+  const violations: Violation[] = [];
+  for (const group of groups) {
+    const title = titles[group];
+    if (typeof title !== 'string' || title.trim() === '') {
+      violations.push({ file: GROUP_TITLES_FILE, message: `the group '${group}' has no title` });
+    }
+  }
+  for (const key of Object.keys(titles).sort(byCodePoint)) {
+    if (key === '$schema') continue;
+    if (!groups.includes(key)) {
+      violations.push({ file: GROUP_TITLES_FILE, message: `'${key}' is the title of no group of the reference` });
+    }
+  }
+  return violations;
 }
 
 /**
@@ -220,12 +380,12 @@ type Entry = {
   readonly path: string;
   readonly schema: string;
   /** The api of a new file, from the source, with every description empty. */
-  readonly scaffold: () => ReferenceApi | ReferenceTypeApi;
+  readonly scaffold: () => AnyReferenceApi;
   /** The api of an existing file, when it has the shape the comparison can read. */
-  readonly apiOf: (api: unknown) => ReferenceApi | ReferenceTypeApi | undefined;
+  readonly apiOf: (api: unknown) => AnyReferenceApi | undefined;
   readonly shape: string;
-  readonly mismatches: (api: ReferenceApi | ReferenceTypeApi) => readonly Violation[];
-  readonly undescribed: (api: ReferenceApi | ReferenceTypeApi) => readonly Violation[];
+  readonly mismatches: (api: AnyReferenceApi) => readonly Violation[];
+  readonly undescribed: (api: AnyReferenceApi) => readonly Violation[];
   /** What every example region holds: the call of the function, or the name of the type. */
   readonly example: ExampleMatch;
 };
@@ -282,7 +442,11 @@ function planEntry(context: PlanContext, entry: Entry): void {
   const undescribed = api === undefined ? [] : entry.undescribed(api);
   violations.push(...mismatches, ...undescribed);
 
-  const broken = docViolations({ path, example: entry.example, doc, ids, readExample: input.readExample });
+  const broken = [
+    ...docViolations({ path, example: entry.example, doc, ids, readExample: input.readExample }),
+    ...docLinkViolations(path, doc, input.docPages),
+    ...flagViolations(path, doc, input.flags, kindOf(entry.schema)),
+  ];
 
   let content = existing as unknown as ReferenceFile;
   let change: PlannedFile['change'] = 'none';
@@ -305,21 +469,24 @@ function planEntry(context: PlanContext, entry: Entry): void {
  * The tagged structs and enums, by the path of their reference file. A tag that names another id is a
  * violation. So is a type a tagged function uses with no tag, or that no source of the API declares.
  */
-function taggedTypes(
-  types: readonly ApiType[],
-  tagged: ReadonlyMap<string, TaggedGroup>,
-  violations: Violation[],
-): Map<string, ApiType> {
+function taggedTypes(input: {
+  readonly types: readonly ApiType[];
+  readonly tagged: ReadonlyMap<string, TaggedGroup>;
+  readonly external: Readonly<Record<string, string>>;
+  readonly violations: Violation[];
+}): Map<string, ApiType> {
+  const { types, tagged, violations } = input;
   const usedBy = new Map<string, string[]>();
   for (const [path, { contract, functions }] of tagged) {
     for (const fn of functions) {
       for (const name of fn.usesTypes ?? []) {
         usedBy.set(name, [...new Set([...(usedBy.get(name) ?? []), idOfPath(path)])]);
-        if (!types.some((type) => type.name === name)) {
+        if (!Object.hasOwn(input.external, name) && !types.some((type) => type.name === name)) {
           violations.push({
             message:
               `${contract.source}:${String(fn.line)} ${contract.name}.${fn.name} uses ${name}, ` +
-              'which no source of the API declares: add its source to FORGE_STD_API_SOURCES',
+              'which no public source declares: declare it outside the `_` folders of pkg/src, ' +
+              'or name it in FORGE_STD_EXTERNAL_TYPES',
           });
         }
       }
@@ -332,13 +499,11 @@ function taggedTypes(
     const where = `${type.source}:${String(type.line)} ${type.kind} ${type.name}`;
     if (type.apiTag === undefined) {
       const users = usedBy.get(type.name);
-      if (users !== undefined) {
-        violations.push({
-          message:
-            `${where} is used by ${users.join(', ')}, but has no '/// @custom:api ${id}' tag: ` +
-            'tag it and document it in the reference',
-        });
-      }
+      violations.push({
+        message:
+          `${where} ${users === undefined ? 'is declared in a public source' : `is used by ${users.join(', ')}`}, ` +
+          `but has no '/// @custom:api ${id}' tag: tag it and document it in the reference`,
+      });
       continue;
     }
     if (type.apiTag !== id) {
@@ -349,6 +514,213 @@ function taggedTypes(
   }
 
   return byPath;
+}
+
+/** An error or a constant: what `taggedItems` reads of one. */
+type TaggedItem = {
+  readonly name: string;
+  readonly container?: string;
+  readonly source: string;
+  readonly line: number;
+  readonly apiTag?: string;
+};
+
+/** The group of an error or a constant: the group of its contract, as a function's. */
+function itemGroup(item: TaggedItem, what: 'error' | 'constant'): string {
+  return groupIdOf(item.container ?? (what === 'error' ? 'errors' : 'constants'));
+}
+
+/**
+ * The tagged errors or constants, by the path of their reference file, `<group>/<Name>.json`. One with no tag,
+ * or with the tag of another element, is a violation, and is left out.
+ */
+function taggedItems<T extends TaggedItem>(input: {
+  readonly items: readonly T[];
+  readonly what: 'error' | 'constant';
+  readonly violations: Violation[];
+}): Map<string, T> {
+  const byPath = new Map<string, T>();
+  for (const item of input.items) {
+    const group = itemGroup(item, input.what);
+    const id = `${group}.${item.name}`;
+    const where = `${item.source}:${String(item.line)} ${input.what} ${item.name}`;
+    if (item.apiTag === undefined) {
+      input.violations.push({
+        message: `${where} is in a public source and has no '/// @custom:api ${id}' tag: tag it and document it in the reference`,
+      });
+      continue;
+    }
+    if (item.apiTag !== id) {
+      input.violations.push({
+        message: `${where} is tagged '${item.apiTag}', but its reference id is '${id}': fix the tag`,
+      });
+      continue;
+    }
+    byPath.set(`${group}/${item.name}.json`, item);
+  }
+  return byPath;
+}
+
+/** `a function`, `an error`. */
+const withArticle = (kind: string): string => `${/^[aeiou]/.test(kind) ? 'an' : 'a'} ${kind}`;
+
+/** The kind of element that a reference file of this schema declares. */
+function kindOf(schema: string): ElementKind {
+  if (schema === TYPE_SCHEMA) return 'type';
+  if (schema === ERROR_SCHEMA) return 'error';
+  if (schema === CONSTANT_SCHEMA) return 'constant';
+  return 'function';
+}
+
+/**
+ * A flag of a doc that `reference/flags.json` does not define, a flag named twice, and a flag on a kind of element
+ * that it does not describe directly: a flag says something about the element itself, never about another one.
+ */
+function flagViolations(
+  path: string,
+  doc: Partial<ReferenceDoc>,
+  flags: Readonly<Record<string, unknown>> | undefined,
+  kind: ElementKind,
+): readonly Violation[] {
+  if (flags === undefined || doc.flags === undefined) return [];
+  const violations: Violation[] = [];
+  doc.flags.forEach((flag, index) => {
+    if (!Object.hasOwn(flags, flag)) {
+      violations.push({
+        file: path,
+        message: `flag '${flag}' is not defined in ${FLAGS_FILE}: define it, or remove it`,
+      });
+    } else if (doc.flags?.indexOf(flag) !== index) {
+      violations.push({ file: path, message: `flag '${flag}' is named twice` });
+    } else {
+      const appliesTo = (flags[flag] as Partial<FlagDefinition> | undefined)?.appliesTo ?? [];
+      if (!appliesTo.includes(kind)) {
+        violations.push({
+          file: path,
+          message: `flag '${flag}' describes ${appliesTo.map(withArticle).join(' or ')}, not ${withArticle(kind)}: remove it`,
+        });
+      }
+    }
+  });
+  return violations;
+}
+
+/**
+ * The `unmetered` flag of a function follows its source: the flag is there exactly when every overload invokes the
+ * `unmetered` modifier. Overloads that disagree are a violation too: one page cannot say both.
+ */
+function unmeteredViolations(path: string, functions: readonly ApiFunction[], existing: unknown): readonly Violation[] {
+  const metered = functions.map((fn) => (fn.modifiers ?? []).includes(UNMETERED_FLAG));
+  const doc = isObject(existing) && isObject(existing['doc']) ? existing['doc'] : undefined;
+  const flagged = Array.isArray(doc?.['flags']) && (doc['flags'] as unknown[]).includes(UNMETERED_FLAG);
+  if (metered.some(Boolean) && !metered.every(Boolean)) {
+    return [{ file: path, message: 'some overloads invoke `unmetered` and some do not: make them agree' }];
+  }
+  const inSource = metered.length > 0 && metered.every(Boolean);
+  if (existing === undefined || inSource === flagged) return [];
+  return [
+    {
+      file: path,
+      message: inSource
+        ? `the source invokes \`unmetered\`, but the doc has no '${UNMETERED_FLAG}' flag: add the flag`
+        : `the doc has the '${UNMETERED_FLAG}' flag, but the source does not invoke \`unmetered\`: remove the flag`,
+    },
+  ];
+}
+
+/** The page of the flags, from `reference/flags.json`: one section per flag, which the reference pages link to. */
+export function renderFlagsPage(flags: Readonly<Record<string, FlagDefinition>>): string {
+  const lines = [
+    '# Flags',
+    '',
+    '<!-- Generated by `fhevm-npm sync forge-std-doc` from reference/flags.json. Never edit this page: edit the JSON. -->',
+    '',
+    'A flag marks how a test may call an element of the API. Each reference page lists the flags of its element, after',
+    'its declaration, and links to the section of each flag below.',
+  ];
+  // A `docs:<page>` link of the JSON names a page of docs/: from docs/reference/, that page is one level up.
+  const relative = (markdown: string) => markdown.replace(/\]\(docs:/g, '](../');
+  for (const [id, flag] of Object.entries(flags)) {
+    const appliesTo = `Applies to ${flag.appliesTo.map(withArticle).join(' or ')}.`;
+    const warning = flag.warning === undefined ? [] : ['> [!WARNING]', `> ${relative(flag.warning)}`, ''];
+    lines.push(
+      '',
+      `## \`${id}\``,
+      '',
+      ...warning,
+      relative(flag.summary),
+      '',
+      relative(flag.description),
+      '',
+      appliesTo,
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function scaffoldErrorApi(error: ApiError): ReferenceErrorApi {
+  return {
+    kind: 'error',
+    contract: error.container ?? '',
+    source: error.source,
+    name: error.name,
+    parameters: error.parameters.map(({ name, type }) => ({ name, type, description: '' })),
+  };
+}
+
+function scaffoldConstantApi(constant: ApiConstant): ReferenceConstantApi {
+  return {
+    kind: 'constant',
+    contract: constant.container ?? '',
+    source: constant.source,
+    name: constant.name,
+    type: constant.type,
+    value: constant.value,
+  };
+}
+
+function errorMismatches(path: string, api: ReferenceErrorApi, error: ApiError): readonly Violation[] {
+  const violations: Violation[] = [];
+  const differ = (message: string) => violations.push({ file: path, message });
+  for (const [field, inSource] of [
+    ['contract', error.container ?? ''],
+    ['source', error.source],
+    ['name', error.name],
+  ] as const) {
+    if (api[field] !== inSource)
+      differ(`api.${field} is '${inSource}' in the source, '${String(api[field])}' in the reference`);
+  }
+  valueMismatches(error.parameters, api.parameters, 'parameter').forEach(differ);
+  return violations;
+}
+
+function constantMismatches(path: string, api: ReferenceConstantApi, constant: ApiConstant): readonly Violation[] {
+  const violations: Violation[] = [];
+  for (const [field, inSource] of [
+    ['contract', constant.container ?? ''],
+    ['source', constant.source],
+    ['name', constant.name],
+    ['type', constant.type],
+    ['value', constant.value],
+  ] as const) {
+    if (api[field] !== inSource) {
+      violations.push({
+        file: path,
+        message: `api.${field} is '${inSource}' in the source, '${String(api[field])}' in the reference`,
+      });
+    }
+  }
+  return violations;
+}
+
+/** An error api the comparison can read: its parameters are a list of objects. */
+function isReferenceErrorApi(value: unknown): value is ReferenceErrorApi {
+  return (
+    isObject(value) &&
+    value['kind'] === 'error' &&
+    Array.isArray(value['parameters']) &&
+    value['parameters'].every(isObject)
+  );
 }
 
 /** The api of a new type, from its source: its fields that are not opaque, every description empty. */
@@ -618,7 +990,7 @@ function completenessViolations(input: {
   readonly path: string;
   readonly id: string;
   readonly doc: ReferenceDoc;
-  readonly api: ReferenceApi | ReferenceTypeApi;
+  readonly api: AnyReferenceApi;
 }): readonly Violation[] {
   const { path: file, id, doc } = input;
   const violations: Violation[] = [];
@@ -696,6 +1068,33 @@ type DocViolationsInput = {
  * A link to a function that has no file, or an example that cannot be quoted or does not call the
  * function. The doc is written by hand, so its shape is checked here too, before it is read.
  */
+/**
+ * A `docs:<page>` link names a page of the doc of the product, as `docs:concepts/sdk-functions-and-cheatcodes.md`. The
+ * site and the export turn the link into the URL of the page; the page must be one that `docs/SUMMARY.md` lists.
+ */
+function docLinkViolations(
+  file: string,
+  doc: ReferenceDoc,
+  pages: ReadonlySet<string> | undefined,
+): readonly Violation[] {
+  if (pages === undefined) return [];
+  const callouts: readonly unknown[] = Array.isArray(doc.callouts) ? doc.callouts : [];
+  const texts = [
+    doc.summary,
+    doc.description,
+    ...callouts.map((callout) => (isObject(callout) ? callout['markdown'] : undefined)),
+  ].filter((text): text is string => typeof text === 'string');
+  const violations: Violation[] = [];
+  for (const text of texts) {
+    for (const [, page] of text.matchAll(/\]\(docs:([^)#\s]+)(?:#[^)]*)?\)/g)) {
+      if (page !== undefined && !pages.has(page)) {
+        violations.push({ file, message: `links to docs:${page}, which docs/SUMMARY.md does not list` });
+      }
+    }
+  }
+  return violations;
+}
+
 function docViolations(input: DocViolationsInput): readonly Violation[] {
   const violations: Violation[] = [];
   const { path: file, doc } = input;
@@ -709,6 +1108,18 @@ function docViolations(input: DocViolationsInput): readonly Violation[] {
       violations.push({ file, message: `related names '${id}', which no reference file holds` });
     }
   });
+
+  // A Not OK example shows the wrong call on purpose: it may skip the element, when another example of the page calls it.
+  const isNotOk = (example: unknown) =>
+    isObject(example) && typeof example['title'] === 'string' && example['title'].startsWith('Not OK');
+  const calls = (example: unknown): boolean => {
+    if (!isObject(example) || typeof example['path'] !== 'string' || typeof example['region'] !== 'string')
+      return false;
+    const text = input.readExample(example['path']);
+    const code = text === undefined ? undefined : regionOf(text, example['region']);
+    return code !== undefined && input.example.pattern.test(withoutComments(code));
+  };
+  const anotherCalls = (index: number) => examples.some((other, at) => at !== index && !isNotOk(other) && calls(other));
 
   examples.forEach((example, index) => {
     if (!isObject(example) || typeof example['path'] !== 'string' || typeof example['region'] !== 'string') {
@@ -725,7 +1136,7 @@ function docViolations(input: DocViolationsInput): readonly Violation[] {
         file,
         message: `example '${path}' has no '// [!region ${region}]' … '// [!endregion ${region}]'`,
       });
-    } else if (!input.example.pattern.test(withoutComments(code))) {
+    } else if (!input.example.pattern.test(withoutComments(code)) && !(isNotOk(example) && anotherCalls(index))) {
       violations.push({
         file,
         message: `example '${path}' region '${region}' never ${input.example.verb} ${input.example.text}`,
@@ -801,11 +1212,43 @@ export async function syncForgeStdDoc(input: {
     }
   }
 
+  const titlesFile = join(referenceDirectory, GROUP_TITLES_FILE);
+  let groupTitles: Readonly<Record<string, unknown>> | 'missing' = 'missing';
+  if (existsSync(titlesFile)) {
+    try {
+      const parsed: unknown = JSON.parse(readFileSync(titlesFile, 'utf8'));
+      if (isObject(parsed)) groupTitles = parsed;
+      else violations.push({ file: GROUP_TITLES_FILE, message: 'not an object of titles: fix it by hand' });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      violations.push({ file: GROUP_TITLES_FILE, message: `not valid JSON (${reason}): fix it by hand` });
+      groupTitles = {};
+    }
+  }
+
+  const summary = join(packageDirectory, 'docs', 'SUMMARY.md');
+  const docPages = new Set(
+    existsSync(summary)
+      ? [...readFileSync(summary, 'utf8').matchAll(/\]\(([^)#\s]+\.md)\)/g)].map((match) => match[1] ?? '')
+      : [],
+  );
+
+  const flagsFile = join(referenceDirectory, FLAGS_FILE);
+  const flags = existsSync(flagsFile)
+    ? (JSON.parse(readFileSync(flagsFile, 'utf8')) as Readonly<Record<string, FlagDefinition>>)
+    : undefined;
+
   const plan = planReferenceFiles({
     contracts: api.contracts,
     types: api.types,
+    errors: api.errors ?? [],
+    constants: api.constants ?? [],
+    ...(flags === undefined ? {} : { flags }),
     existing,
     unreadable,
+    groupTitles,
+    docPages,
+    externalTypes: FORGE_STD_EXTERNAL_TYPES,
     accept: new Set(input.check ? [] : input.accept),
     readExample: (path) => {
       const file = join(packageDirectory, path);
@@ -834,6 +1277,17 @@ export async function syncForgeStdDoc(input: {
     mkdirSync(dirname(target), { recursive: true });
     const config = (await resolveConfig(target)) ?? {};
     writeFileSync(target, await format(JSON.stringify(file.content), { ...config, filepath: target }));
+  }
+
+  if (flags !== undefined) {
+    const page = join(packageDirectory, FLAGS_PAGE);
+    const rendered = renderFlagsPage(flags);
+    const current = existsSync(page) ? readFileSync(page, 'utf8') : undefined;
+    if (current !== rendered) {
+      if (input.check)
+        violations.push({ message: `${FORGE_STD_PACKAGE}/${FLAGS_PAGE} is not the generated page: run ${SYNC}` });
+      else writeFileSync(page, rendered);
+    }
   }
 
   return {
@@ -889,7 +1343,13 @@ function schemaViolations(referenceDirectory: string, files: readonly PlannedFil
   };
 
   return files.flatMap((file) => {
-    const schema = file.path.startsWith(`${TYPES_GROUP}/`) ? TYPE_SCHEMA : REFERENCE_SCHEMA;
+    const named = String(file.content.$schema).replace(/^\.\.\//, '');
+    const kinds = [REFERENCE_SCHEMA, TYPE_SCHEMA, ERROR_SCHEMA, CONSTANT_SCHEMA];
+    const schema = kinds.includes(named)
+      ? named
+      : file.path.startsWith(`${TYPES_GROUP}/`)
+        ? TYPE_SCHEMA
+        : REFERENCE_SCHEMA;
     const validate = validatorOf(schema);
     if (validate === undefined) return [{ file: schema, message: 'missing, so no reference file can be validated' }];
     return validate(file.content)

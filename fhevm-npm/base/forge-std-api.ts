@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, join, relative } from 'node:path';
 
 ////////////////////////////////////////////////////////////////////////////////
 // What the listing reads
@@ -15,18 +15,46 @@ import { basename, join } from 'node:path';
 /** The package, relative to the workspace root. */
 export const FORGE_STD_PACKAGE = 'foundry/forge-fhevm-std';
 
-/** The sources whose contracts the listing reads, relative to the package. */
-export const FORGE_STD_API_SOURCES: readonly string[] = [
-  'pkg/src/StdFhevmEncrypt.sol',
-  // The types the encrypt API uses, and the functions attached to EncryptedInput.
-  'pkg/src/TypedValue.sol',
-  'pkg/src/LibEncryptedInput.sol',
-  'pkg/src/StdFhevmDecrypt.sol',
-  // The type that decrypt returns, and the functions attached to it.
-  'pkg/src/LibPlaintexts.sol',
-  // Public decryption, which returns the same Plaintexts.
-  'pkg/src/StdFhevmDecryptPublic.sol',
+/** The folder of the sources, relative to the package. */
+const FORGE_STD_SOURCE_DIRECTORY = 'pkg/src';
+
+/**
+ * The public sources left out of the reference for now, relative to the package. A user may reach them by their
+ * path, but their elements have no tag and no page until the owner decides how to document them.
+ */
+export const FORGE_STD_UNDOCUMENTED_SOURCES: readonly string[] = [
+  // The debug build of ZamaConfig: the `fhevm-debug` profile remaps @fhevm/solidity's ZamaConfig.sol to it.
+  'pkg/src/config/DebugZamaConfig.sol',
 ];
+
+/**
+ * The public sources, relative to the package: every `.sol` file of `pkg/src` outside a folder whose name starts
+ * with `_`, as `_private/` and `_host/` (rules/forge-fhevm-std/PUBLIC_API.md), and not left out of the reference by
+ * FORGE_STD_UNDOCUMENTED_SOURCES. Every element they declare is API.
+ */
+export function forgeStdApiSources(packageDirectory: string): readonly string[] {
+  const root = join(packageDirectory, FORGE_STD_SOURCE_DIRECTORY);
+  const walk = (directory: string): string[] =>
+    existsSync(directory)
+      ? readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+          if (entry.isDirectory()) return entry.name.startsWith('_') ? [] : walk(join(directory, entry.name));
+          return entry.name.endsWith('.sol') ? [relative(packageDirectory, join(directory, entry.name))] : [];
+        })
+      : [];
+
+  return walk(root)
+    .filter((source) => !FORGE_STD_UNDOCUMENTED_SOURCES.includes(source))
+    .sort();
+}
+
+/**
+ * The structs of another package that the API uses, by name, with the source that declares them there. Such a
+ * type has no tag and no reference file: the doc of a function that uses it describes it and links to the source.
+ */
+export const FORGE_STD_EXTERNAL_TYPES: Readonly<Record<string, string>> = {
+  // getCoprocessorConfig returns a copy in pkg/src/_host/shared/, with the same name and the same fields.
+  CoprocessorConfig: '@fhevm/solidity/lib/Impl.sol',
+};
 
 export type ApiParameter = { readonly name: string; readonly type: string };
 
@@ -63,6 +91,10 @@ export type ApiFunction = {
   readonly apiTag?: string;
   /** The structs and enums its parameters and return values use, by name, sorted. Absent when none. */
   readonly usesTypes?: readonly string[];
+  /** True when its NatSpec holds more than its tag: the doc of an API element lives in its reference file. */
+  readonly extraNatSpec?: true;
+  /** The names of the modifiers it invokes, as `unmetered`. Absent when none. */
+  readonly modifiers?: readonly string[];
 };
 
 /**
@@ -80,6 +112,37 @@ export type ApiType = {
   readonly fields: readonly ApiParameter[];
   /** An enum's values. Empty for a struct. */
   readonly members: readonly string[];
+  readonly extraNatSpec?: true;
+};
+
+/** A custom error that a public source declares, in a contract or at the top level. */
+export type ApiError = {
+  readonly name: string;
+  /** The contract or library that declares it; for a top-level error, the first contract of its file. */
+  readonly container?: string;
+  readonly source: string;
+  readonly line: number;
+  readonly apiTag?: string;
+  readonly parameters: readonly ApiParameter[];
+  readonly extraNatSpec?: true;
+};
+
+/**
+ * A constant that a public source declares, in a contract or at the top level. solc keeps no NatSpec for a
+ * top-level constant, so its tag is read from the `///` lines just above it in the source.
+ */
+export type ApiConstant = {
+  readonly name: string;
+  /** The contract or library that declares it; for a top-level constant, the first contract of its file. */
+  readonly container?: string;
+  readonly source: string;
+  readonly line: number;
+  readonly apiTag?: string;
+  /** Its type, as the source writes it: `string`, `address`. */
+  readonly type: string;
+  /** Its value, as the source writes it, on one line. */
+  readonly value: string;
+  readonly extraNatSpec?: true;
 };
 
 export type ApiContract = {
@@ -93,6 +156,8 @@ export type ApiContract = {
 export type SourceApi = {
   readonly contracts: readonly ApiContract[];
   readonly types: readonly ApiType[];
+  readonly errors: readonly ApiError[];
+  readonly constants: readonly ApiConstant[];
   /** One line for each API function named with the `_` prefix. */
   readonly violations: readonly string[];
 };
@@ -101,7 +166,7 @@ export type SourceApi = {
 // From an AST
 ////////////////////////////////////////////////////////////////////////////////
 
-type AstNode = { readonly nodeType?: unknown; readonly [key: string]: unknown };
+export type AstNode = { readonly nodeType?: unknown; readonly [key: string]: unknown };
 
 const API_VISIBILITIES = new Set(['public', 'external', 'internal']);
 
@@ -120,11 +185,28 @@ export function apiOfSourceUnit(input: ApiOfSourceUnitInput): SourceApi {
   const contracts: ApiContract[] = [];
   const violations: string[] = [];
   const types: ApiType[] = [];
+  const errors: ApiError[] = [];
+  const constants: ApiConstant[] = [];
   const isType = (node: AstNode) => node.nodeType === 'StructDefinition' || node.nodeType === 'EnumDefinition';
+  const isError = (node: AstNode) => node.nodeType === 'ErrorDefinition';
+  const isConstant = (node: AstNode) => node.nodeType === 'VariableDeclaration' && node['constant'] === true;
+  const contractNodes = childNodes(input.ast).filter((node) => node.nodeType === 'ContractDefinition');
+  const fileContainer = contractNodes[0] === undefined ? undefined : String(contractNodes[0]['name']);
+  const at = { source: input.sourcePath, lineOf, sourceBytes };
 
   for (const node of childNodes(input.ast).filter(isType)) types.push(typeOf(node, input.sourcePath, lineOf));
-  for (const contract of childNodes(input.ast).filter((node) => node.nodeType === 'ContractDefinition')) {
+  for (const node of childNodes(input.ast).filter(isError)) errors.push(errorOf(node, fileContainer, at));
+  for (const node of childNodes(input.ast).filter(isConstant)) {
+    // A top-level constant: its NatSpec is not in the AST, so read it from the source.
+    constants.push(constantOf(node, fileContainer, at, commentAbove(input.sourceText, lineOf(offsetOf(node['src'])))));
+  }
+  for (const contract of contractNodes) {
+    const container = String(contract['name']);
     for (const node of childNodes(contract).filter(isType)) types.push(typeOf(node, input.sourcePath, lineOf));
+    for (const node of childNodes(contract).filter(isError)) errors.push(errorOf(node, container, at));
+    for (const node of childNodes(contract).filter(isConstant)) {
+      if (node['visibility'] !== 'private') constants.push(constantOf(node, container, at, documentationText(node)));
+    }
   }
 
   for (const contract of childNodes(input.ast).filter((node) => node.nodeType === 'ContractDefinition')) {
@@ -136,6 +218,12 @@ export function apiOfSourceUnit(input: ApiOfSourceUnitInput): SourceApi {
       if (!API_VISIBILITIES.has(visibility)) continue;
 
       const apiFunction = functionOf(node, lineOf, sourceBytes);
+      // A hook, as `_enterUnmetered`: an internal function that a contract must override, which Solidity
+      // cannot make private. Its `_` says it is not API.
+      const hook = apiFunction.name.startsWith('_') && (node['virtual'] === true || node['overrides'] != null);
+      if (hook && visibility === 'internal') continue;
+      // An override is documented by the function it overrides: it is the same element of the API.
+      if (node['overrides'] != null) continue;
       functions.push(apiFunction);
 
       if (apiFunction.name.startsWith('_')) {
@@ -155,7 +243,94 @@ export function apiOfSourceUnit(input: ApiOfSourceUnitInput): SourceApi {
     });
   }
 
-  return { contracts, types, violations };
+  return { contracts, types, errors, constants, violations };
+}
+
+type Where = {
+  readonly source: string;
+  readonly lineOf: (offset: number) => number;
+  readonly sourceBytes: Buffer;
+};
+
+function errorOf(node: AstNode, container: string | undefined, at: Where): ApiError {
+  const text = documentationText(node);
+  return {
+    name: String(node['name']),
+    ...(container === undefined ? {} : { container }),
+    source: at.source,
+    line: at.lineOf(offsetOf(node['src'])),
+    ...apiTagOf(text),
+    parameters: parametersOf(node['parameters'], at.sourceBytes),
+    ...extraNatSpecOf(text),
+  };
+}
+
+function constantOf(node: AstNode, container: string | undefined, at: Where, text: string | undefined): ApiConstant {
+  const typeName = node['typeName'] as AstNode | undefined;
+  const value = node['value'] as AstNode | undefined;
+  const sourceText = (part: AstNode | undefined) => {
+    if (part === undefined) return '';
+    const [start, end] = rangeOf(part['src']);
+    return at.sourceBytes.subarray(start, end).toString('utf8').replace(/\s+/g, ' ').trim();
+  };
+  return {
+    name: String(node['name']),
+    ...(container === undefined ? {} : { container }),
+    source: at.source,
+    line: at.lineOf(offsetOf(node['src'])),
+    ...apiTagOf(text),
+    type: sourceText(typeName),
+    value: sourceText(value),
+    ...extraNatSpecOf(text),
+  };
+}
+
+/** The text of the `///` lines above a line of the source, past any plain `//` lines, without the slashes, or undefined. */
+export function commentAbove(sourceText: string, line: number): string | undefined {
+  const lines = sourceText.split('\n');
+  const comment: string[] = [];
+  for (let index = line - 2; index >= 0; index--) {
+    const trimmed = (lines[index] ?? '').trim();
+    // A plain comment, as a maintainer note or a forge-lint line, may sit between the tag and the declaration, as
+    // solc allows it for the NatSpec it keeps.
+    if (trimmed.startsWith('//') && !trimmed.startsWith('///')) continue;
+    if (!trimmed.startsWith('///')) break;
+    comment.unshift(trimmed.slice(3).trim());
+  }
+  return comment.length === 0 ? undefined : comment.join('\n');
+}
+
+/**
+ * The NatSpec blocks of a source that hold more than `@custom:api` lines, by the line they start on. A public file
+ * keeps no other NatSpec: the doc of the API lives in the reference, and a maintainer note is a plain `//` comment.
+ */
+export function natSpecBlocksBesidesTags(sourceText: string): readonly number[] {
+  const lines = sourceText.split('\n');
+  const found: number[] = [];
+  for (let index = 0; index < lines.length; index++) {
+    const trimmed = (lines[index] ?? '').trim();
+    if (trimmed.startsWith('/**')) {
+      const start = index;
+      let text = trimmed.slice(3);
+      while (!text.includes('*/') && index + 1 < lines.length) text += `\n${(lines[++index] ?? '').trim()}`;
+      if (extraNatSpecOf(text.replace(/\*\/.*$/s, '')).extraNatSpec) found.push(start + 1);
+    } else if (trimmed.startsWith('///')) {
+      const start = index;
+      const block = [trimmed.slice(3)];
+      while ((lines[index + 1] ?? '').trim().startsWith('///')) block.push((lines[++index] ?? '').trim().slice(3));
+      if (extraNatSpecOf(block.join('\n')).extraNatSpec) found.push(start + 1);
+    }
+  }
+  return found;
+}
+
+/** `{ extraNatSpec }` when a NatSpec comment holds anything besides its `@custom:api` line. */
+export function extraNatSpecOf(text: string | undefined): { readonly extraNatSpec?: true } {
+  const rest = (text ?? '')
+    .split('\n')
+    .map((line) => line.replace(/^\s*\*?\s*/, '').trim())
+    .filter((line) => line !== '' && !/^@custom:api\s/.test(line));
+  return rest.length === 0 ? {} : { extraNatSpec: true };
 }
 
 function typeOf(node: AstNode, source: string, lineOf: (offset: number) => number): ApiType {
@@ -168,12 +343,13 @@ function typeOf(node: AstNode, source: string, lineOf: (offset: number) => numbe
     source,
     line: lineOf(offsetOf(node['src'])),
     ...apiTagOf(documentationText(node)),
+    ...extraNatSpecOf(documentationText(node)),
     fields: struct ? members.map((member) => ({ name: String(member['name']), type: typeStringOf(member) })) : [],
     members: struct ? [] : members.map((member) => String(member['name'])),
   };
 }
 
-function typeStringOf(node: AstNode): string {
+export function typeStringOf(node: AstNode): string {
   const descriptions = node['typeDescriptions'];
   const typeString =
     typeof descriptions === 'object' && descriptions !== null ? (descriptions as AstNode)['typeString'] : undefined;
@@ -197,7 +373,7 @@ function usesTypesOf(node: AstNode): { readonly usesTypes?: readonly string[] } 
   return names.size === 0 ? {} : { usesTypes: [...names].sort() };
 }
 
-function childNodes(node: unknown): readonly AstNode[] {
+export function childNodes(node: unknown): readonly AstNode[] {
   if (typeof node !== 'object' || node === null) return [];
   const nodes = (node as AstNode)['nodes'];
 
@@ -226,18 +402,29 @@ function functionOf(node: AstNode, lineOf: (offset: number) => number, sourceByt
     natspec: natSpecOf(documentationText(node)),
     ...apiTagOf(documentationText(node)),
     ...usesTypesOf(node),
+    ...extraNatSpecOf(documentationText(node)),
+    ...modifiersOf(node),
   };
 }
 
+/** `{ modifiers }`: the names of the modifiers a function invokes, as `unmetered`, or nothing. */
+function modifiersOf(node: AstNode): { readonly modifiers?: readonly string[] } {
+  const invocations = Array.isArray(node['modifiers']) ? (node['modifiers'] as AstNode[]) : [];
+  const names = invocations
+    .map((invocation) => (invocation['modifierName'] as AstNode | undefined)?.['name'])
+    .filter((name): name is string => typeof name === 'string');
+  return names.length === 0 ? {} : { modifiers: names };
+}
+
 /** `{ apiTag }` from a `@custom:api <id>` line of a NatSpec comment, or nothing. */
-function apiTagOf(text: string | undefined): { readonly apiTag?: string } {
+export function apiTagOf(text: string | undefined): { readonly apiTag?: string } {
   const tag = /^\s*@custom:api\s+(\S+)\s*$/m.exec(text ?? '')?.[1];
 
   return tag === undefined ? {} : { apiTag: tag };
 }
 
 /** The text of the NatSpec comment of a node, as the AST gives it, or undefined when it has none. */
-function documentationText(node: AstNode): string | undefined {
+export function documentationText(node: AstNode): string | undefined {
   const documentation = node['documentation'];
   if (typeof documentation !== 'object' || documentation === null) return undefined;
   const text = (documentation as AstNode)['text'];
@@ -310,12 +497,12 @@ function parametersOf(list: unknown, sourceBytes?: Buffer): readonly ApiParamete
 }
 
 /** The start of `src`, which the AST writes as `start:length:file`. */
-function offsetOf(src: unknown): number {
+export function offsetOf(src: unknown): number {
   return Number(String(src).split(':')[0]);
 }
 
 /** The start and the end of `src`, in bytes. */
-function rangeOf(src: unknown): readonly [number, number] {
+export function rangeOf(src: unknown): readonly [number, number] {
   const [start = 0, length = 0] = String(src).split(':').map(Number);
   return [start, start + length];
 }
@@ -351,7 +538,7 @@ function declarationOf(node: AstNode, sourceBytes: Buffer): string {
  * The line of a byte offset. The AST counts bytes, so the text is read as UTF-8 bytes, and the lines
  * are counted on those.
  */
-function lineFinder(sourceText: string): (offset: number) => number {
+export function lineFinder(sourceText: string): (offset: number) => number {
   const bytes = Buffer.from(sourceText, 'utf8');
 
   return (offset) => {
@@ -369,6 +556,8 @@ export type ForgeStdApi = {
   readonly package: string;
   readonly contracts: readonly ApiContract[];
   readonly types: readonly ApiType[];
+  readonly errors?: readonly ApiError[];
+  readonly constants?: readonly ApiConstant[];
   readonly violations: readonly string[];
 };
 
@@ -381,18 +570,25 @@ export function forgeStdApi(workspaceRoot: string): ForgeStdApi {
   const scratch = mkdtempSync(join(tmpdir(), 'forge-std-api-'));
   const outDirectory = join(scratch, 'out');
 
+  const sources = forgeStdApiSources(packageDirectory);
+
   try {
     execFileSync(
       'forge',
-      ['build', ...FORGE_STD_API_SOURCES, '--ast', '--out', outDirectory, '--cache-path', join(scratch, 'cache')],
-      { cwd: packageDirectory, stdio: ['ignore', 'ignore', 'inherit'] },
+      ['build', ...sources, '--ast', '--out', outDirectory, '--cache-path', join(scratch, 'cache')],
+      {
+        cwd: packageDirectory,
+        stdio: ['ignore', 'ignore', 'pipe'],
+      },
     );
 
     const contracts: ApiContract[] = [];
     const types: ApiType[] = [];
+    const errors: ApiError[] = [];
+    const constants: ApiConstant[] = [];
     const violations: string[] = [];
 
-    for (const sourcePath of FORGE_STD_API_SOURCES) {
+    for (const sourcePath of sources) {
       const api = apiOfSourceUnit({
         ast: sourceUnitAst(outDirectory, sourcePath),
         sourcePath,
@@ -400,17 +596,25 @@ export function forgeStdApi(workspaceRoot: string): ForgeStdApi {
       });
       contracts.push(...api.contracts);
       types.push(...api.types);
+      errors.push(...api.errors);
+      constants.push(...api.constants);
       violations.push(...api.violations);
+      for (const line of natSpecBlocksBesidesTags(readFileSync(join(packageDirectory, sourcePath), 'utf8'))) {
+        violations.push(
+          `${sourcePath}:${String(line)} NatSpec in a public file holds more than '@custom:api' tags: ` +
+            'move the doc to the reference file, and write a maintainer note as a plain // comment',
+        );
+      }
     }
 
-    return { package: FORGE_STD_PACKAGE, contracts, types, violations };
+    return { package: FORGE_STD_PACKAGE, contracts, types, errors, constants, violations };
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
 }
 
 /** The AST of a source, from any artifact forge wrote for it: each one holds the whole source unit. */
-function sourceUnitAst(outDirectory: string, sourcePath: string): unknown {
+export function sourceUnitAst(outDirectory: string, sourcePath: string): unknown {
   const artifactDirectory = join(outDirectory, basename(sourcePath));
   const artifact = readdirSync(artifactDirectory)
     .filter((file) => file.endsWith('.json'))
