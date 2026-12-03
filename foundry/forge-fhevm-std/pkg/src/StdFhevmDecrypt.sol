@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {StdFhevmBase} from "./StdFhevmBase.sol";
-import {fhevm, FhevmStack} from "./FhevmVm.sol";
+import {_fhevmPrivate, FhevmStack} from "./_private/FhevmVm.sol";
 import {
     ebool,
     euint8,
@@ -22,7 +22,8 @@ import {
     SignerSignaturePair,
     UserDecryptRequestV1
 } from "./_host/shared/LibKmsVerifier.sol";
-import {LibEncryptedTypes} from "./LibEncryptedTypes.sol";
+import {LibEncryptedTypes} from "./_private/LibEncryptedTypes.sol";
+import {PERMIT_VERSION_V1, MAX_USER_DECRYPT_DURATION_DAYS} from "./_private/DecryptPermitsConstants.sol";
 import {Plaintexts} from "./LibPlaintexts.sol";
 
 /// @custom:api types.SignedDecryptionPermit
@@ -43,11 +44,7 @@ struct TransportKeypair {
     bytes privateKey;
 }
 
-uint8 constant PERMIT_VERSION_V1 = 1;
-
 abstract contract StdFhevmDecrypt is StdFhevmBase {
-    uint256 internal constant MAX_USER_DECRYPT_DURATION_DAYS = 365;
-
     // -- Transport Keypair functions ------------------------------------------
 
     /// @custom:api decrypt.generateTransportKeypair
@@ -72,7 +69,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
     ) internal unmetered returns (SignedDecryptionPermit memory signedPermit) {
         uint256 durationDays = _requireWholeDays(durationSeconds);
 
-        bytes32 digest = fhevm.userDecryptDigestV1(
+        bytes32 digest = _fhevmPrivate.userDecryptDigestV1(
             _request(transportKeypair, contractAddresses, startTimestamp, durationDays), address(0)
         );
         (uint8 v, bytes32 r, bytes32 s) = fvm.sign(privateKey, digest);
@@ -100,7 +97,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
     ) internal unmetered returns (SignedDecryptionPermit memory signedPermit) {
         uint256 durationDays = _requireWholeDays(durationSeconds);
 
-        bytes32 digest = fhevm.userDecryptDigestV1(
+        bytes32 digest = _fhevmPrivate.userDecryptDigestV1(
             _request(transportKeypair, contractAddresses, startTimestamp, durationDays), delegatorAddress
         );
         (uint8 v, bytes32 r, bytes32 s) = fvm.sign(privateKey, digest);
@@ -683,7 +680,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
     ) private returns (uint256[] memory clears) {
         // THE KERNEL'S STEP, then this mixin's checks. Prepared, drained and resolved in one frame, with a
         // plaintext source guaranteed; what follows is policy about the caller's arguments, which stays here.
-        FhevmStack memory stack = fhevm.resolveStack(pairs.length != 0 ? pairs[0].contractAddress : address(0));
+        FhevmStack memory stack = _fhevmPrivate.resolveStack(pairs.length != 0 ? pairs[0].contractAddress : address(0));
 
         require(permit.version == PERMIT_VERSION_V1, "StdFhevm: unsupported decryption permit version");
         require(
@@ -706,7 +703,7 @@ abstract contract StdFhevmDecrypt is StdFhevmBase {
         // LOCAL cleartext only. A cleartext stack deployed on a testnet is the same contract, but every
         // call into it is a remote round trip and a user decryption is not a cheap one — on a fork the
         // answer is rebuilt locally instead, from the ACL and plaintext source this config names.
-        bytes memory payload = stack.isCleartext && !fhevm.isForked()
+        bytes memory payload = stack.isCleartext && !_fhevmPrivate.isForked()
             ? _onCleartextStack(stack.kmsVerifier, pairs, request, permit.delegatorAddress, signer)
             : _onForkStack(stack, pairs, request, permit.delegatorAddress, signer);
 

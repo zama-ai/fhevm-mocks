@@ -20,21 +20,26 @@ using LibEncryptedInput for EncryptedInput global;
 
 /// @custom:api types.EncryptedInput
 struct EncryptedInput {
-    /// @dev The external handles, in the order the values were given.
+    // The external handles, in the order the values were given.
     bytes32[] _h;
-    /// @dev The input proof the whole batch shares.
+    // The input proof the whole batch shares.
     bytes _ip;
-    /// @dev The chain the handles were minted for
+    // The chain the handles were minted for
     uint256 _cid;
-    /// @dev The handle version
+    // The handle version
     uint8 _ver;
 }
 
 library LibEncryptedInput {
+    /// @custom:api encryptedInput.IndexOutOfBounds
     error IndexOutOfBounds(uint256 index, uint256 length);
+    /// @custom:api encryptedInput.TypeMismatch
     error TypeMismatch(uint256 index, uint8 expected, uint8 actual);
+    /// @custom:api encryptedInput.IndexMismatch
     error IndexMismatch(uint256 index, uint8 handleIndex);
+    /// @custom:api encryptedInput.ChainIdMismatch
     error ChainIdMismatch(uint256 index, uint256 expected, uint64 actual);
+    /// @custom:api encryptedInput.VersionMismatch
     error VersionMismatch(uint256 index, uint8 expected, uint8 actual);
 
     // -- TYPED ACCESSORS ---------------------------------------------------------
@@ -81,8 +86,6 @@ library LibEncryptedInput {
 
     // -- RAW VIEWS ----------------------------------------------------------------
 
-    /// @notice The input proof the whole batch shares — the second argument of every dApp call that
-    ///         takes an `externalE*`.
     /// @custom:api encryptedInput.inputProof
     function inputProof(EncryptedInput memory self) internal pure returns (bytes memory) {
         return self._ip;
@@ -93,13 +96,11 @@ library LibEncryptedInput {
         return self._cid;
     }
 
-    /// @notice The handle format version
     /// @custom:api encryptedInput.version
     function version(EncryptedInput memory self) internal pure returns (uint8) {
         return self._ver;
     }
 
-    /// @notice How many values were encrypted.
     /// @custom:api encryptedInput.length
     function length(EncryptedInput memory self) internal pure returns (uint256) {
         return self._h.length;

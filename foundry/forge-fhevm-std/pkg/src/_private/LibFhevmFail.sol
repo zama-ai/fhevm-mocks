@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {VmSafe} from "forge-std/Vm.sol";
 
-import {StdFhevmVersion} from "./StdFhevmVersion.sol";
+import {StdFhevmVersion} from "../StdFhevmVersion.sol";
 
 /**
  * @title LibFhevmFail

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
-import {LibCleartextProbe} from "./_host/shared/LibCleartextProbe.sol";
-import {ICleartextFHEVMExecutor} from "./_host/_internal/interfaces/ICleartextFHEVMExecutor.sol";
-import {ICleartextArithmetic} from "./_host/_internal/interfaces/ICleartextArithmetic.sol";
-import {fhevm, FHEVM_VM_ADDRESS, FhevmProtocolConfig} from "./FhevmVm.sol";
+import {LibCleartextProbe} from "../_host/shared/LibCleartextProbe.sol";
+import {ICleartextFHEVMExecutor} from "../_host/_internal/interfaces/ICleartextFHEVMExecutor.sol";
+import {ICleartextArithmetic} from "../_host/_internal/interfaces/ICleartextArithmetic.sol";
+import {_fhevmPrivate, FHEVM_VM_ADDRESS, FhevmProtocolConfig} from "./FhevmVm.sol";
 import {LibFhevmFail} from "./LibFhevmFail.sol";
 
 /// @notice Which FHEVM stack a test is pointed at, and what was discovered about it.
@@ -61,7 +61,7 @@ library LibFhevmProtocol {
         if (FHEVM_VM_ADDRESS.code.length == 0) {
             return FhevmProtocolConfig({acl: address(0), executor: address(0), kmsVerifier: address(0)});
         }
-        return fhevm.protocol();
+        return _fhevmPrivate.protocol();
     }
 
     /// @notice The stack this test is pointed at, with the cleartext layer resolved if there is one.

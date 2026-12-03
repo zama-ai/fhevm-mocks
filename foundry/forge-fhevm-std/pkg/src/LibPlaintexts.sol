@@ -19,16 +19,20 @@ using LibPlaintexts for Plaintexts global;
 
 /// @custom:api types.Plaintexts
 struct Plaintexts {
-    /// @dev The handles that were decrypted, in the order they were given.
+    // The handles that were decrypted, in the order they were given.
     bytes32[] _h;
-    /// @dev One plaintext per handle, at the same index, widened to `uint256`.
+    // One plaintext per handle, at the same index, widened to `uint256`.
     uint256[] _p;
 }
 
 library LibPlaintexts {
+    /// @custom:api plaintexts.IndexOutOfBounds
     error IndexOutOfBounds(uint256 index, uint256 length);
+    /// @custom:api plaintexts.TypeMismatch
     error TypeMismatch(uint256 index, uint8 expected, uint8 actual);
+    /// @custom:api plaintexts.LengthMismatch
     error LengthMismatch(uint256 handles, uint256 plaintexts);
+    /// @custom:api plaintexts.HandleNotFound
     error HandleNotFound(bytes32 handle);
 
     // -- TYPED ACCESSORS ---------------------------------------------------------
@@ -128,15 +132,11 @@ library LibPlaintexts {
         return LibFheType.toString(LibFhevmHandle.typeOf(self._h[index]));
     }
 
-    /// @notice The handles, in the order they were decrypted — the first argument of `FHE.checkSignatures`.
     /// @custom:api plaintexts.handles
     function handles(Plaintexts memory self) internal pure returns (bytes32[] memory) {
         return self._h;
     }
 
-    /// @notice One 32-byte word per value, each clamped to its FHE type — the `abi.encode` of the clear
-    ///         values, and the bytes a KMS public-decryption signature covers: the second argument of
-    ///         `FHE.checkSignatures`.
     /// @custom:api plaintexts.abiEncoded
     function abiEncoded(Plaintexts memory self) internal pure returns (bytes memory) {
         return abi.encodePacked(self._p);

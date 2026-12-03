@@ -3,31 +3,34 @@ pragma solidity ^0.8.24;
 
 import {Vm} from "forge-std/Vm.sol";
 
-import {FORGE_VM_ADDRESS} from "./_host/IForgeVm.sol";
-import {LibForgeFhevmAnvil} from "./_host/LibForgeFhevmAnvil.sol";
-import {LibForgeFhevmStack} from "./_host/LibForgeFhevmStack.sol";
-import {LibForgeFhevmConfig} from "./_host/LibForgeFhevmConfig.sol";
-import {EncryptStack, LibForgeFhevmEncrypt} from "./_host/LibForgeFhevmEncrypt.sol";
-import {LibForgeFhevmPublicDecrypt} from "./_host/LibForgeFhevmPublicDecrypt.sol";
-import {IPlaintexts} from "./_host/shared/interfaces/IPlaintexts.sol";
-import {LibKmsVerifier, UserDecryptRequestV1} from "./_host/shared/LibKmsVerifier.sol";
-import {LibForgeFhevmHCU} from "./_host/LibForgeFhevmHCU.sol";
-import {ICleartextFHEVMExecutor} from "./_host/_internal/interfaces/ICleartextFHEVMExecutor.sol";
-import {LibFhevmHandle} from "./_host/shared/LibFhevmHandle.sol";
-import {LibCleartextProbe} from "./_host/shared/LibCleartextProbe.sol";
-import {LibForgeFhevmUpgrade} from "./_host/LibForgeFhevmUpgrade.sol";
-import {FhevmAddressRole} from "./_host/_internal/LocalHostBytecode.sol";
-import {IACL} from "./_host/_internal/interfaces/IACL.sol";
-import {IFHEVMExecutor} from "./_host/_internal/interfaces/IFHEVMExecutor.sol";
+import {FORGE_VM_ADDRESS} from "../_host/IForgeVm.sol";
+import {LibForgeFhevmAnvil} from "../_host/LibForgeFhevmAnvil.sol";
+import {LibForgeFhevmStack} from "../_host/LibForgeFhevmStack.sol";
+import {LibForgeFhevmConfig} from "../_host/LibForgeFhevmConfig.sol";
+import {EncryptStack, LibForgeFhevmEncrypt} from "../_host/LibForgeFhevmEncrypt.sol";
+import {LibForgeFhevmPublicDecrypt} from "../_host/LibForgeFhevmPublicDecrypt.sol";
+import {IPlaintexts} from "../_host/shared/interfaces/IPlaintexts.sol";
+import {LibKmsVerifier, UserDecryptRequestV1} from "../_host/shared/LibKmsVerifier.sol";
+import {LibForgeFhevmHCU} from "../_host/LibForgeFhevmHCU.sol";
+import {ICleartextFHEVMExecutor} from "../_host/_internal/interfaces/ICleartextFHEVMExecutor.sol";
+import {LibFhevmHandle} from "../_host/shared/LibFhevmHandle.sol";
+import {LibCleartextProbe} from "../_host/shared/LibCleartextProbe.sol";
+import {LibForgeFhevmUpgrade} from "../_host/LibForgeFhevmUpgrade.sol";
+import {FhevmAddressRole} from "../_host/_internal/LocalHostBytecode.sol";
+import {IACL} from "../_host/_internal/interfaces/IACL.sol";
+import {IFHEVMExecutor} from "../_host/_internal/interfaces/IFHEVMExecutor.sol";
 import {FhevmGeneration, HostVersions, LibFhevmVersion} from "./LibFhevmVersion.sol";
 import {
     ACL_ADDRESS,
     FHEVM_EXECUTOR_ADDRESS,
     DEPLOYER_ADDRESS,
     DEPLOYER_START_NONCE
-} from "./_host/_internal/LocalHostAddresses.sol";
-import {FHEVM_LOCAL_GROUP, StdFhevmChains} from "./StdFhevmChains.sol";
+} from "../_host/_internal/LocalHostAddresses.sol";
+import {FHEVM_LOCAL_GROUP, StdFhevmChains} from "../StdFhevmChains.sol";
 import {LibFhevmFail} from "./LibFhevmFail.sol";
+// The supported subset of the handle, and the HCU reading: re-exported, so an import of either from here still works.
+// forge-lint: disable-next-line(unused-import)
+import {IFhevm, FhevmHCUMeter} from "../IFhevm.sol";
 
 /// @dev `keccak256("fhevm cheat code")`, the same derivation forge uses for `vm`.
 address constant FHEVM_VM_ADDRESS = address(uint160(uint256(keccak256("fhevm cheat code"))));
@@ -61,20 +64,6 @@ struct FhevmStack {
     address plaintexts;
     bool isCleartext;
     bool cleartextVerifier;
-}
-
-/**
- * @notice One reading of the HCU meter: what a transaction spent, the way `Vm.Gas` reports gas.
- *
- * @dev `transaction` is the total the last metered transaction cost; `maxHandle` is the deepest single
- *      handle dependency chain inside it, which is the number the DEPTH cap is applied to — so a test
- *      that trips `HCUTransactionDepthLimitExceeded` reads `maxHandle` to see by how much.
- */
-// `HCU` stays upper-case, as it is in every other identifier here; the lint wants `Fhevm Hcu Meter`.
-// forge-lint: disable-next-line(pascal-case-struct)
-struct FhevmHCUMeter {
-    uint256 transaction;
-    uint256 maxHandle;
 }
 
 /**
@@ -159,7 +148,7 @@ struct FhevmHCUMeter {
  *      | `ensureForkPrepared(dApp)`, `setChainTable(...)`, `seedCleartext(...)`, `useFixedUnknownHandles(...)`, `useDeterministicUnknownHandles()`, `disableHCUDepthLimit()`, `disableHCULimits()`, `resetHCU()`, `initialize()`, `enterUnmetered()` / `exitUnmetered()`, `isForkRegistered(id)` | plumbing for the `StdFhevm*` mixins; not for tests |
  *      | `encrypt(...)`, `decryptPublicWithProof(handles)`, `plaintextOf(handle)`, `hasPlaintext(handle)`, `tryPlaintextOf(handle)`, `userDecryptDigestV1(request, delegator)`, `resolveStack(dApp)` | THE PROTOCOL STEPS, handle-shaped (rules.md 2.10): prepare, drain, resolve and act, in one frame; the `StdFhevm*` mixins call these and speak `euint*` on top |
  */
-interface IFhevmVm {
+interface IFhevmVm is IFhevm {
     // Setup failures — fork drift, an unsupported protocol version, a fork registered while inactive, an
     // empty RPC URL — revert with a rendered `LibFhevmFail` message, not a custom error (rules.md 2.11).
 
@@ -223,18 +212,6 @@ interface IFhevmVm {
     // - Create, select, roll --------------------------------------------------
 
     /**
-     * @notice `vm.createSelectFork`, the FHEVM way, with the stack named: pending FHE events are drained,
-     *         the fork is created and selected, and `chain` becomes the current stack — version checked,
-     *         signer sets swapped, replay pointed. Everything a test does afterwards is against it.
-     *
-     *          fhevm.createSelectFork(getFhevmChain("testnet", "sepolia"), 11_743_572);
-     */
-    function createSelectFork(StdFhevmChains.FhevmChain calldata chain) external returns (uint256 forkId);
-    function createSelectFork(StdFhevmChains.FhevmChain calldata chain, uint256 blockNumber)
-        external
-        returns (uint256 forkId);
-
-    /**
      * @notice `vm.createSelectFork` with only a URL: drained and switched like the form above, but the
      *         stack is RESOLVED at the first SDK entry — from the coprocessor config of the dApp that entry
      *         names (`encrypt…(…, contractAddress, …)`, `decrypt(…, contractAddress, …)`), else from the
@@ -247,35 +224,11 @@ interface IFhevmVm {
     function createSelectFork(string calldata urlOrAlias, uint256 blockNumber) external returns (uint256 forkId);
 
     /**
-     * @notice `vm.createFork`, the FHEVM way: creates WITHOUT selecting, so nothing is drained and nothing is
-     *         prepared — the chain form remembers the stack, and `selectFork(id)` prepares and points when
-     *         the fork is first entered. The URL forms leave the stack to be resolved then.
+     * @notice `vm.createFork` with only a URL: creates WITHOUT selecting, and leaves the stack to be resolved
+     *         when the fork is first entered. The chain forms are in `IFhevm`.
      */
-    function createFork(StdFhevmChains.FhevmChain calldata chain) external returns (uint256 forkId);
-    function createFork(StdFhevmChains.FhevmChain calldata chain, uint256 blockNumber) external returns (uint256 forkId);
     function createFork(string calldata urlOrAlias) external returns (uint256 forkId);
     function createFork(string calldata urlOrAlias, uint256 blockNumber) external returns (uint256 forkId);
-
-    /**
-     * @notice `vm.selectFork`, the FHEVM way: the FHE events emitted on the fork being LEFT are replayed
-     *         into the store first, then the switch happens, then the protocol is pointed at the selected
-     *         fork's stack. Use this, never `vm.selectFork`, in a test that decrypts.
-     * @dev WHY THE DRAIN MUST COME FIRST. The recorded-log buffer is one per test across forks, and a
-     *      store answers a handle it never saw by asking its upstream ON THE ACTIVE FORK — so fork A's
-     *      events replayed after moving to fork B would look A's operands up on B's chain.
-     */
-    function selectFork(uint256 forkId) external;
-
-    /**
-     * @notice `vm.rollFork`, the FHEVM way: drain the FHE events first, roll, then treat the fork as a FRESH
-     *         fork at that block — because that is what a roll is. Forge resets the fork's local state, and
-     *         with it this SDK's signer swap AND the fork's replay (a contract created inside the fork, not
-     *         persistent): the fork is prepared again and gets a new processor. Handles announced before the
-     *         roll are unknown to it, as they are to any fresh fork; `forkUnknown` states them again.
-     * @dev The two-argument form rolls another fork; that fork is prepared again when next selected.
-     */
-    function rollFork(uint256 blockNumber) external;
-    function rollFork(uint256 forkId, uint256 blockNumber) external;
 
     /**
      * @notice Points the ACTIVE execution context at a described stack, with the full preparation a fork
@@ -293,71 +246,21 @@ interface IFhevmVm {
 
     // - Queries ---------------------------------------------------------------
 
-    /// @notice `vm.activeFork()`, forwarded — here so a fork test never needs `vm` for the fork family.
-    function activeFork() external view returns (uint256 forkId);
-
-    /// @notice Whether the test executes on a fork — created by `fhevm.createSelectFork`, or by forge itself
-    ///         under `forge test --fork-url` — rather than on the in-memory chain. The question a test asks;
-    ///         `currentForkId()` is for when the id itself is needed.
-    function isForked() external view returns (bool);
-
+    /// @notice The active fork, checked against the one this handle last switched to. Reverts with
+    ///         a rendered FORK DRIFT message when they differ: the test forked or switched through `vm`, not `fhevm`.
     /// @notice The active fork's id, or `NO_FORK` when the test executes on the in-memory chain
     ///         (`vm.activeFork()` reverts there; this does not).
     function currentForkId() external view returns (uint256);
 
-    /// @notice The active fork, checked against the one this handle last switched to. Reverts with
-    ///         a rendered FORK DRIFT message when they differ: the test forked or switched through `vm`, not `fhevm`.
+    /// @notice Whether the RUN configured an RPC URL for `chainAlias` — an `[rpc_endpoints]` entry in
+    ///         `foundry.toml`, or the `<ALIAS>_RPC_URL` environment variable — as opposed to the built-in
+    ///         default `getFhevmChain` would otherwise fall back to.
+    function hasRpcUrlFor(string calldata chainAlias) external view returns (bool);
+
     function activeForkChecked() external view returns (uint256);
 
     /// @notice Whether `forkId` has a stack named (chain form, `registerFork`, or a resolved URL-only fork).
     function isForkRegistered(uint256 forkId) external view returns (bool);
-
-    /**
-     * @notice Whether the RUN configured an RPC URL for `chainAlias` — an `[rpc_endpoints]` entry in
-     *         `foundry.toml`, or the `<ALIAS>_RPC_URL` environment variable — as opposed to the built-in
-     *         default `getFhevmChain` would otherwise fall back to.
-     * @dev THE OPT-IN A FORK TEST CHECKS before forking (rules.md 7.3): the built-in defaults are shared
-     *      public endpoints, good for a quick experiment and the first to answer 429 to a suite, so a test
-     *      that forks only when asked treats "configured" as the asking, either forge-native way. The same
-     *      two places, in the same order, that `getFhevmChain` and forge-std's `getChain` read.
-     */
-    function hasRpcUrlFor(string calldata chainAlias) external view returns (bool);
-
-    // - Snapshots -------------------------------------------------------------
-
-    /**
-     * @notice `vm.snapshotState`, the FHEVM way: the FHE events emitted so far are replayed into the store
-     *         FIRST, so the snapshot captures them, and the context this snapshot belongs to is recorded.
-     *         Use this, never `vm.snapshotState`, in a test that also forks.
-     */
-    function snapshotState() external returns (uint256 snapshotId);
-
-    /**
-     * @notice `vm.revertToState`, the FHEVM way: reverts, then puts the SDK back in the execution context
-     *         the snapshot was taken in — WHICH FORGE DOES NOT DO ON ITS OWN.
-     *
-     * @dev WHAT FORGE DOES, MEASURED. Reverting restores the EVM state, persistent accounts included, and
-     *      for a snapshot taken ON a fork it restores the fork selection too. For one taken BEFORE any
-     *      fork it restores the in-memory chain but leaves `vm.activeFork()` reporting the fork you were
-     *      on: the pointer is not part of the snapshot. Left alone that reads as FORK DRIFT at the next
-     *      SDK call, because the SDK's own bookkeeping WAS reverted and the two no longer agree.
-     *
-     * @dev SO THIS RECONCILES. It remembers the snapshot's context across the revert in a local variable —
-     *      storage and transient storage are both reverted, so neither could carry it — and afterwards
-     *      answers `currentForkId()` from that rather than from forge's stale pointer.
-     *
-     * @dev AND IT DISCARDS PENDING FHE EVENTS. Events emitted after the snapshot describe work the revert
-     *      undid; replaying them later would put values in the store that the chain no longer produced.
-     *      Events from before it are already in the store, and the store is inside the snapshot.
-     */
-    function revertToState(uint256 snapshotId) external returns (bool success);
-
-    // - Anvil -----------------------------------------------------------------
-
-    /// @notice Whether a stack the SDK deploys on an anvil fork is also written onto the node. Default true.
-    ///         Off, the stack exists in the fork only and the node is left untouched.
-    function setAnvilMirror(bool enabled) external;
-    function anvilMirror() external view returns (bool);
 
     // -- Preparation of a URL-only fork ---------------------------------------
 
@@ -547,10 +450,10 @@ interface IFhevmVm {
         returns (bytes32 digest);
 }
 
-/// @dev The handle. Declared here so one import brings the constant and its interface. Lowercase like
-///      forge-std's `vm`, on purpose: it is read as a handle, not as a constant.
+/// @dev The whole handle, for the `StdFhevm*` mixins: internal and unsupported. A test reaches the handle as
+///      `fhevm`, the member of `StdFhevmBase` typed `IFhevm`, which declares only the supported functions.
 // forge-lint: disable-next-line(screaming-snake-case-const)
-IFhevmVm constant fhevm = IFhevmVm(FHEVM_VM_ADDRESS);
+IFhevmVm constant _fhevmPrivate = IFhevmVm(FHEVM_VM_ADDRESS);
 
 /// The runtime behind `fhevm`. Never deployed with `new`: `StdFhevmBase`'s constructor etches
 /// `type(FhevmVm).runtimeCode` at `FHEVM_VM_ADDRESS`.

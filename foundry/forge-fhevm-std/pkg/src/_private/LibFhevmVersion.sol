@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
-import {FhevmGeneration, HostVersions, LibForgeFhevmHostVersions, Version} from "./_host/LibForgeFhevmHostVersions.sol";
+import {
+    FhevmGeneration,
+    HostVersions,
+    LibForgeFhevmHostVersions,
+    Version
+} from "../_host/LibForgeFhevmHostVersions.sol";
 
 /**
  * @title LibFhevmVersion
