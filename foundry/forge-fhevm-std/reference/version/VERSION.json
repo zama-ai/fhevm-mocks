@@ -6,8 +6,7 @@
     "contract": "StdFhevmVersion",
     "source": "pkg/src/StdFhevmVersion.sol",
     "name": "VERSION",
-    "type": "string",
-    "value": "\"0.14.0\""
+    "type": "string"
   },
   "doc": {
     "summary": "The version of `@fhevm/forge` that the test is compiled with, as `major.minor.patch`.",

@@ -19,7 +19,7 @@
       "description": "The constant as the API publishes it, written by hand: `--check` fails when it does not match the source.",
       "type": "object",
       "additionalProperties": false,
-      "required": ["kind", "contract", "source", "name", "type", "value"],
+      "required": ["kind", "contract", "source", "name", "type"],
       "properties": {
         "kind": {
           "const": "constant"
@@ -40,7 +40,7 @@
           "type": "string"
         },
         "value": {
-          "description": "The value, as the source writes it, on one line.",
+          "description": "The value, as the source writes it, on one line. Absent for a constant whose value the build writes, as `VERSION`: the value changes at each release.",
           "type": "string"
         }
       }

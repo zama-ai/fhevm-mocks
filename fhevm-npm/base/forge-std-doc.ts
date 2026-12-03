@@ -14,6 +14,7 @@ import {
   type ApiType,
   FORGE_STD_PACKAGE,
   type ForgeStdApi,
+  FORGE_STD_BUILD_WRITTEN_CONSTANTS,
   FORGE_STD_EXTERNAL_TYPES,
   forgeStdApi,
 } from './forge-std-api.ts';
@@ -131,7 +132,8 @@ export type ReferenceConstantApi = {
   readonly source: string;
   readonly name: string;
   readonly type: string;
-  readonly value: string;
+  /** Absent for a constant whose value the build writes: `FORGE_STD_BUILD_WRITTEN_CONSTANTS`. */
+  readonly value?: string;
 };
 
 export type AnyReferenceApi = ReferenceApi | ReferenceTypeApi | ReferenceErrorApi | ReferenceConstantApi;
@@ -212,6 +214,8 @@ export type PlanInput = {
   readonly docPages?: ReadonlySet<string>;
   /** The structs of another package that the API may use, by name, with their source there: no tag, no file. */
   readonly externalTypes?: Readonly<Record<string, string>>;
+  /** The ids of the constants whose value the build writes: their reference records no value. */
+  readonly buildWrittenConstants?: ReadonlySet<string>;
   /** `reference/flags.json`, parsed: the flags a doc may name. Undefined: flags are not checked. */
   readonly flags?: Readonly<Record<string, unknown>>;
 };
@@ -293,13 +297,14 @@ export function planReferenceFiles(input: PlanInput): Plan {
 
   for (const [path, constant] of taggedConstantFiles) {
     if (unreadable.has(path)) continue;
+    const buildWritten = input.buildWrittenConstants?.has(constant.apiTag ?? '') ?? false;
     planEntry(context, {
       path,
       schema: CONSTANT_SCHEMA,
-      scaffold: () => scaffoldConstantApi(constant),
+      scaffold: () => scaffoldConstantApi({ constant, buildWritten }),
       apiOf: (api) => (isObject(api) && api['kind'] === 'constant' ? (api as ReferenceConstantApi) : undefined),
       shape: '{ kind, contract, source, name, type, value }',
-      mismatches: (api) => constantMismatches(path, api as ReferenceConstantApi, constant),
+      mismatches: (api) => constantMismatches({ path, api: api as ReferenceConstantApi, constant, buildWritten }),
       undescribed: () => [],
       example: {
         text: constant.name,
@@ -668,14 +673,18 @@ function scaffoldErrorApi(error: ApiError): ReferenceErrorApi {
   };
 }
 
-function scaffoldConstantApi(constant: ApiConstant): ReferenceConstantApi {
+function scaffoldConstantApi(input: {
+  readonly constant: ApiConstant;
+  readonly buildWritten: boolean;
+}): ReferenceConstantApi {
+  const { constant } = input;
   return {
     kind: 'constant',
     contract: constant.container ?? '',
     source: constant.source,
     name: constant.name,
     type: constant.type,
-    value: constant.value,
+    ...(input.buildWritten ? {} : { value: constant.value }),
   };
 }
 
@@ -694,15 +703,25 @@ function errorMismatches(path: string, api: ReferenceErrorApi, error: ApiError):
   return violations;
 }
 
-function constantMismatches(path: string, api: ReferenceConstantApi, constant: ApiConstant): readonly Violation[] {
+function constantMismatches(input: {
+  readonly path: string;
+  readonly api: ReferenceConstantApi;
+  readonly constant: ApiConstant;
+  readonly buildWritten: boolean;
+}): readonly Violation[] {
+  const { path, api, constant } = input;
   const violations: Violation[] = [];
-  for (const [field, inSource] of [
+  if (input.buildWritten && api.value !== undefined) {
+    violations.push({ file: path, message: 'api.value must be absent: the build writes the value of this constant' });
+  }
+  const fields: ReadonlyArray<readonly ['contract' | 'source' | 'name' | 'type' | 'value', string]> = [
     ['contract', constant.container ?? ''],
     ['source', constant.source],
     ['name', constant.name],
     ['type', constant.type],
-    ['value', constant.value],
-  ] as const) {
+    ...(input.buildWritten ? [] : [['value', constant.value] as const]),
+  ];
+  for (const [field, inSource] of fields) {
     if (api[field] !== inSource) {
       violations.push({
         file: path,
@@ -1249,6 +1268,7 @@ export async function syncForgeStdDoc(input: {
     groupTitles,
     docPages,
     externalTypes: FORGE_STD_EXTERNAL_TYPES,
+    buildWrittenConstants: new Set(FORGE_STD_BUILD_WRITTEN_CONSTANTS),
     accept: new Set(input.check ? [] : input.accept),
     readExample: (path) => {
       const file = join(packageDirectory, path);

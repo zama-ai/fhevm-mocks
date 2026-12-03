@@ -56,6 +56,15 @@ export const FORGE_STD_EXTERNAL_TYPES: Readonly<Record<string, string>> = {
   CoprocessorConfig: '@fhevm/solidity/lib/Impl.sol',
 };
 
+/**
+ * The constants whose value the build writes from another file, by id. The value changes at each release, so the
+ * reference records no value for them, and the check never compares one.
+ */
+export const FORGE_STD_BUILD_WRITTEN_CONSTANTS: readonly string[] = [
+  // internal/generateVersion.ts writes it from the version of pkg/package.json.
+  'version.VERSION',
+];
+
 export type ApiParameter = { readonly name: string; readonly type: string };
 
 /** The NatSpec of a function or a contract. A field is present only when the source writes it. */

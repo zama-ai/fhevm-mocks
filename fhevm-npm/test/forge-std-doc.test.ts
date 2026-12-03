@@ -114,6 +114,7 @@ function plan(input: {
   readonly externalTypes?: Readonly<Record<string, string>>;
   readonly errors?: readonly ApiError[];
   readonly constants?: readonly ApiConstant[];
+  readonly buildWrittenConstants?: readonly string[];
   readonly flags?: Readonly<Record<string, unknown>>;
 }) {
   return planReferenceFiles({
@@ -129,6 +130,9 @@ function plan(input: {
     ...(input.groupTitles === undefined ? {} : { groupTitles: input.groupTitles }),
     ...(input.docPages === undefined ? {} : { docPages: new Set(input.docPages) }),
     ...(input.externalTypes === undefined ? {} : { externalTypes: input.externalTypes }),
+    ...(input.buildWrittenConstants === undefined
+      ? {}
+      : { buildWrittenConstants: new Set(input.buildWrittenConstants) }),
   });
 }
 
@@ -1105,6 +1109,64 @@ test('an error whose source changed fails against its reference file', () => {
       'plaintexts/IndexOutOfBounds.json: 2 parameter(s) in the source, 1 in the reference',
     ),
   );
+});
+
+const versionConstant = (value: string) =>
+  apiConstant({
+    name: 'VERSION',
+    container: 'StdFhevmVersion',
+    source: 'pkg/src/StdFhevmVersion.sol',
+    line: 8,
+    apiTag: 'version.VERSION',
+    value,
+  });
+
+const versionReference = (api: Record<string, unknown>) => ({
+  $schema: '../constant.schema.json',
+  id: 'version.VERSION',
+  api: {
+    kind: 'constant',
+    contract: 'StdFhevmVersion',
+    source: 'pkg/src/StdFhevmVersion.sol',
+    name: 'VERSION',
+    type: 'string',
+    ...api,
+  },
+  doc: EMPTY_DOC,
+});
+
+test('a release changes the value that the build writes, and the reference of that constant still matches', () => {
+  const existing = withDoc(new Map());
+  existing.set('version/VERSION.json', versionReference({}));
+
+  const result = plan({
+    existing,
+    constants: [versionConstant('"0.15.0"')],
+    buildWrittenConstants: ['version.VERSION'],
+  });
+
+  assert.deepEqual(
+    messages(result).filter((message) => message.startsWith('version/VERSION.json: api.')),
+    [],
+  );
+});
+
+test('the reference of a constant that the build writes records no value', () => {
+  const existing = withDoc(new Map());
+  existing.set('version/VERSION.json', versionReference({ value: '"0.14.0"' }));
+
+  assert.ok(
+    messages(
+      plan({ existing, constants: [versionConstant('"0.14.0"')], buildWrittenConstants: ['version.VERSION'] }),
+    ).includes('version/VERSION.json: api.value must be absent: the build writes the value of this constant'),
+  );
+
+  const scaffold = plan({
+    existing: withDoc(new Map()),
+    constants: [versionConstant('"0.14.0"')],
+    buildWrittenConstants: ['version.VERSION'],
+  }).files.find((file) => file.path === 'version/VERSION.json');
+  assert.equal('value' in (scaffold?.content.api ?? {}), false);
 });
 
 ////////////////////////////////////////////////////////////////////////////////
