@@ -13,3 +13,5 @@ cache-lint
 snapshots
 out-zama-config-release-0.14.x
 cache-zama-config-release-0.14.x
+out-zama-config-main
+cache-zama-config-main

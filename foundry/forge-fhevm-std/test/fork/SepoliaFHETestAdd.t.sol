@@ -5,6 +5,7 @@ import {euint32, externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
+import {FHETestFixtures} from "../shared/FHETestFixtures.sol";
 
 /// The slice of Sepolia's deployed `FHETest` (fhevm/sdk/js-sdk/contracts/src/FHETest.sol) this test drives.
 interface IFHETest {
@@ -15,12 +16,12 @@ interface IFHETest {
 /**
  * @notice Fork Sepolia, add an encrypted value to one `FHETest` already holds, decrypt the sum.
  *
- *          SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com forge test --match-contract SepoliaFHETestAdd
+ *         SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com forge test --match-contract SepoliaFHETestAdd
  */
 contract SepoliaFHETestAddTest is TestFhevm {
     /// @dev A deployed `FHETest`, and an address that set a euint32 on it long before any block this test forks at.
-    IFHETest internal constant FHE_TEST = IFHETest(0x6Bc47f6A33c0E04235f79e1Fc9A3cCD6e7Bbb5fc);
-    address internal constant SENDER = 0x37AC010c1c566696326813b840319B58Bb5840E4;
+    IFHETest internal constant FHE_TEST = IFHETest(FHETestFixtures.SEPOLIA);
+    address internal constant SENDER = FHETestFixtures.SENDER;
 
     bool internal forked;
 
@@ -34,7 +35,7 @@ contract SepoliaFHETestAddTest is TestFhevm {
         // One line: fork, and name the stack the fork is on. The SDK prepares it (signers, replay,
         // protocol) at the first call below; nothing else to set up.
         FhevmChain memory sepolia = ForkBlocks.withPrivateRpc(getFhevmChain("testnet", "sepolia"), "sepolia");
-        fhevm.createSelectFork(sepolia, ForkBlocks.recent(sepolia.rpcUrl));
+        fhevm.createSelectFork(sepolia, ForkBlocks.pinnedOrRecent(sepolia.rpcUrl, "SEPOLIA_FORK_BLOCK"));
         // [!endregion forkSepolia]
         forked = true;
     }

@@ -19,7 +19,7 @@ Call `fhevm.createSelectFork` with the chain that `getFhevmChain` returns:
 // One line: fork, and name the stack the fork is on. The SDK prepares it (signers, replay,
 // protocol) at the first call below; nothing else to set up.
 FhevmChain memory sepolia = ForkBlocks.withPrivateRpc(getFhevmChain("testnet", "sepolia"), "sepolia");
-fhevm.createSelectFork(sepolia, ForkBlocks.recent(sepolia.rpcUrl));
+fhevm.createSelectFork(sepolia, ForkBlocks.pinnedOrRecent(sepolia.rpcUrl, "SEPOLIA_FORK_BLOCK"));
 ```
 
 `getFhevmChain("testnet", "sepolia")` returns the Sepolia stack: the chain id, the RPC URL, and the addresses of the

@@ -10,6 +10,10 @@ const RPC_VARIABLE_OF_CHAIN_ID: ReadonlyMap<number, string> = new Map([
   [11155111, 'SEPOLIA_RPC_URL'],
   [1, 'MAINNET_RPC_URL'],
   [42161, 'ARBITRUM_RPC_URL'],
+  // The aliases of chains 56 and 97 in the chain table of @fhevm/forge are bnb_smart_chain and
+  // bnb_smart_chain_testnet, and the library reads the URL of an alias from `<ALIAS>_RPC_URL`.
+  [56, 'BNB_SMART_CHAIN_RPC_URL'],
+  [97, 'BNB_SMART_CHAIN_TESTNET_RPC_URL'],
 ]);
 
 /** The environment of a process, as Node.js gives it. */
