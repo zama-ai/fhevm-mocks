@@ -2,8 +2,8 @@
 pragma solidity ^0.8.24;
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {LibFhevmProtocol} from "../../pkg/src/LibFhevmProtocol.sol";
-import {FHEVM_VM_ADDRESS, fhevm} from "../../pkg/src/FhevmVm.sol";
+import {LibFhevmProtocol} from "../../pkg/src/_private/LibFhevmProtocol.sol";
+import {FHEVM_VM_ADDRESS, _fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
 import {externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 import {FHECounterPublicDecrypt} from "../examples/contracts/FHECounterPublicDecrypt.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
@@ -12,13 +12,13 @@ import {ForkBlocks} from "../shared/ForkBlocks.sol";
 contract FhevmVmTest is TestFhevm {
     function test_isEtchedAndInitializedAfterSetUp() public view {
         assertGt(FHEVM_VM_ADDRESS.code.length, 0, "etched");
-        assertTrue(fhevm.initialized(), "initialized");
+        assertTrue(_fhevmPrivate.initialized(), "initialized");
         assertTrue(vm.isPersistent(FHEVM_VM_ADDRESS), "persistent");
     }
 
     function test_initializeTwiceIsANoOp() public {
-        fhevm.initialize();
-        assertTrue(fhevm.initialized());
+        _fhevmPrivate.initialize();
+        assertTrue(_fhevmPrivate.initialized());
     }
 
     /// The whole point of a persistent account: the same instance, with its state, after a fork, after a
@@ -33,13 +33,13 @@ contract FhevmVmTest is TestFhevm {
         (uint256 blockA, uint256 blockB) = ForkBlocks.recentPair(sepolia.rpcUrl);
 
         uint256 forkA = vm.createSelectFork(sepolia.rpcUrl, blockA);
-        assertTrue(fhevm.initialized(), "carried into fork A");
+        assertTrue(_fhevmPrivate.initialized(), "carried into fork A");
 
         uint256 forkB = vm.createSelectFork(sepolia.rpcUrl, blockB);
-        assertTrue(fhevm.initialized(), "carried into fork B");
+        assertTrue(_fhevmPrivate.initialized(), "carried into fork B");
 
         vm.selectFork(forkA);
-        assertTrue(fhevm.initialized(), "still there back on fork A");
+        assertTrue(_fhevmPrivate.initialized(), "still there back on fork A");
         assertTrue(forkA != forkB, "two forks");
     }
 
@@ -80,21 +80,21 @@ contract FhevmVmTest is TestFhevm {
     /// On the local cleartext stack the verifier is asked directly, unless the run forces the rebuilt path.
     /// Forced through the setter, never `vm.setEnv` (rules.md 7.5).
     function test_useCleartextVerifierFollowsTheStackAndTheFlag() public {
-        assertTrue(fhevm.useCleartextVerifier(), "local cleartext: ask it");
+        assertTrue(_fhevmPrivate.useCleartextVerifier(), "local cleartext: ask it");
 
-        fhevm.setForceProductionPath(true);
-        assertFalse(fhevm.useCleartextVerifier(), "forced: rebuild");
-        fhevm.setForceProductionPath(false);
-        assertTrue(fhevm.useCleartextVerifier(), "and back");
+        _fhevmPrivate.setForceProductionPath(true);
+        assertFalse(_fhevmPrivate.useCleartextVerifier(), "forced: rebuild");
+        _fhevmPrivate.setForceProductionPath(false);
+        assertTrue(_fhevmPrivate.useCleartextVerifier(), "and back");
 
-        fhevm.setProtocol(makeAddr("acl"), makeAddr("production-executor"), makeAddr("kms"));
-        assertFalse(fhevm.useCleartextVerifier(), "a stack that is not cleartext is never asked directly");
+        _fhevmPrivate.setProtocol(makeAddr("acl"), makeAddr("production-executor"), makeAddr("kms"));
+        assertFalse(_fhevmPrivate.useCleartextVerifier(), "a stack that is not cleartext is never asked directly");
     }
 
     /// The rebuilt path WORKS on the cleartext stack too: forced, encrypt and public decrypt still agree —
     /// the cleartext stack registers the cleartext signers this package holds, so the rebuilt proofs pass.
     function test_theRebuiltPathWorksOnTheCleartextStack() public {
-        fhevm.setForceProductionPath(true);
+        _fhevmPrivate.setForceProductionPath(true);
         FHECounterPublicDecrypt counter = new FHECounterPublicDecrypt();
         address alice = makeAddr("alice");
         (externalEuint32 v, bytes memory proof) = encryptUint32(9, address(counter), alice);

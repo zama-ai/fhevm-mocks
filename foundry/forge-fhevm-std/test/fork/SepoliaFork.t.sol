@@ -6,7 +6,6 @@ import {euint32, euint64} from "encrypted-types/EncryptedTypes.sol";
 
 import {StdFhevmCheatsSafe} from "../../pkg/src/StdFhevmCheats.sol";
 import {StdFhevmChains} from "../../pkg/src/StdFhevmChains.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
 
 /// The slice of the deployed `FHETest` this suite drives.

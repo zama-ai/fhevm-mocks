@@ -4,7 +4,6 @@ pragma solidity ^0.8.24;
 import {euint32, externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
 
 /// The slice of Sepolia's deployed `FHETest` (fhevm/sdk/js-sdk/contracts/src/FHETest.sol) this test drives.
@@ -31,13 +30,16 @@ contract SepoliaFHETestAddTest is TestFhevm {
         // network. Offline the test skips, per rules.md §7.3.
         if (!ForkBlocks.enabled("sepolia")) return; // opt in: [rpc_endpoints] sepolia, or SEPOLIA_RPC_URL
 
+        // [!region forkSepolia]
         // One line: fork, and name the stack the fork is on. The SDK prepares it (signers, replay,
         // protocol) at the first call below; nothing else to set up.
         FhevmChain memory sepolia = ForkBlocks.withPrivateRpc(getFhevmChain("testnet", "sepolia"), "sepolia");
         fhevm.createSelectFork(sepolia, ForkBlocks.recent(sepolia.rpcUrl));
+        // [!endregion forkSepolia]
         forked = true;
     }
 
+    // [!region addAndDecrypt]
     function test_addToAnExistingValueAndDecrypt() public {
         vm.skip(!forked);
 
@@ -56,4 +58,5 @@ contract SepoliaFHETestAddTest is TestFhevm {
         // 5. Decrypt the sum.
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337);
     }
+    // [!endregion addAndDecrypt]
 }

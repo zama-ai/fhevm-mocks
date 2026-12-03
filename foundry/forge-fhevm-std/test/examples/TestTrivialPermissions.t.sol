@@ -10,20 +10,22 @@ import {TestTrivialPermissions} from "./contracts/TestTrivialPermissions.sol";
 contract TestTrivialPermissionsTest is TestFhevm {
     bytes4 internal constant ACL_NOT_ALLOWED = bytes4(keccak256("ACLNotAllowed(bytes32,address)"));
 
-    TestTrivialPermissions internal trivial;
+    TestTrivialPermissions internal testTrivialPermissions;
     address internal carol;
 
     function setUp() public override {
         super.setUp();
         vm.prank(makeAddr("alice"));
-        trivial = new TestTrivialPermissions();
+        testTrivialPermissions = new TestTrivialPermissions();
         carol = makeAddr("carol");
     }
 
     /// hardhat: 'should fail because missing ACL permission'
+    // [!region missingPermission]
     function test_failsWithoutAclPermission() public {
         vm.expectPartialRevert(ACL_NOT_ALLOWED);
         vm.prank(carol);
-        trivial.computeFheAdd();
+        testTrivialPermissions.computeFheAdd();
     }
+    // [!endregion missingPermission]
 }

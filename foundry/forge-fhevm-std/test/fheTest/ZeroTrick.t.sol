@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
+import {_fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
 import {ebool, euint8, euint32, euint64} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
 
 import {FHETest} from "./FHETest.sol";
 
@@ -104,14 +104,14 @@ contract ZeroTrickTest is TestFhevm {
     }
 
     function plaintextOf8(bytes32 handle) private returns (uint256) {
-        return fhevm.plaintextOf(handle);
+        return _fhevmPrivate.plaintextOf(handle);
     }
 
     function plaintextOf32(bytes32 handle) private returns (uint256) {
-        return fhevm.plaintextOf(handle);
+        return _fhevmPrivate.plaintextOf(handle);
     }
 
     function plaintextOf64(bytes32 handle) private returns (uint256) {
-        return fhevm.plaintextOf(handle);
+        return _fhevmPrivate.plaintextOf(handle);
     }
 }

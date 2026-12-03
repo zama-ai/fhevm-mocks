@@ -22,6 +22,7 @@ contract HasPlaintextTest is TestFhevm {
 
     /// The zero word: not initialized, so the stack holds nothing for it — and reading it is refused BY NAME,
     /// not as a chain mismatch (the zero word carries chain id 0, which is what it used to fail on).
+    // [!region zeroWord]
     function test_theZeroWordHasNoPlaintextAndReadsAreRefusedByName() public {
         euint64 never = euint64.wrap(bytes32(0));
         assertFalse(FHE.isInitialized(never), "what the dApp can check on chain");
@@ -31,7 +32,10 @@ contract HasPlaintextTest is TestFhevm {
         this.plaintextOfExternally(never);
     }
 
+    // [!endregion zeroWord]
+
     /// A value the stack computed is known, and reads back.
+    // [!region storedValue]
     function test_aStoredValueHasAPlaintext() public {
         (externalEuint64 input, bytes memory proof) = encryptUint64(7, address(vault), alice);
         vm.prank(alice);
@@ -40,6 +44,8 @@ contract HasPlaintextTest is TestFhevm {
         assertTrue(hasPlaintext(vault.eUint64()));
         assertEq(plaintextOf(vault.eUint64()), 7);
     }
+
+    // [!endregion storedValue]
 
     /// A well-formed handle this stack never computed: initialized as far as the dApp can tell, unknown here.
     function test_anUnknownButWellFormedHandleHasNoPlaintext() public {

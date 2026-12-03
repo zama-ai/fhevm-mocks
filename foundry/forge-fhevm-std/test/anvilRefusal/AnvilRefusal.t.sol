@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
+import {_fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
 
 /**
  * @notice A FIXTURE, not a suite. One test that does the only thing the refusal paths need: fork the node
@@ -24,7 +24,7 @@ contract AnvilRefusalTest is TestFhevm {
     bool internal hasNode;
 
     function setUp() public override {
-        if (!fhevm.hasRpcUrlFor("anvil")) return;
+        if (!_fhevmPrivate.hasRpcUrlFor("anvil")) return;
         anvil = getFhevmChain("local", "anvil");
         hasNode = true;
     }

@@ -4,9 +4,9 @@ pragma solidity ^0.8.24;
 import {euint32, externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {LibFhevmProtocol} from "../../pkg/src/LibFhevmProtocol.sol";
-import {fhevm, NO_FORK} from "../../pkg/src/FhevmVm.sol";
-import {LibFhevmFail} from "../../pkg/src/LibFhevmFail.sol";
+import {LibFhevmProtocol} from "../../pkg/src/_private/LibFhevmProtocol.sol";
+import {NO_FORK, _fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
+import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
 
 interface IFHETest {
@@ -71,13 +71,14 @@ contract TwoForksTest is TestFhevm {
     }
 
     /// Same stack on two forks: persistence, and a signer swap per fork.
+    // [!region two-forks]
     function test_decryptOnTheFirstForkAfterVisitingTheSecond() public {
         vm.skip(!forked);
 
         assertTrue(LibFhevmProtocol.currentConfig().isCleartext, "the local stack, before any fork");
 
         uint256 forkA = fhevm.createSelectFork(sepolia, blockA);
-        assertEq(fhevm.currentForkId(), forkA, "A is active");
+        assertEq(fhevm.activeFork(), forkA, "A is active");
         assertEq(block.number, blockA, "at A's block");
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "A's stack is current, at once");
         assertEq(
@@ -89,7 +90,7 @@ contract TwoForksTest is TestFhevm {
 
         uint256 forkB = fhevm.createSelectFork(sepolia, blockB);
         assertTrue(forkA != forkB, "two forks");
-        assertEq(fhevm.currentForkId(), forkB, "B is active");
+        assertEq(fhevm.activeFork(), forkB, "B is active");
         assertEq(block.number, blockB, "at B's block");
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "same stack on B");
         // B has its OWN replay: the pre-existing value seeded on A is not known here, so state it again.
@@ -98,7 +99,7 @@ contract TwoForksTest is TestFhevm {
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1005, "on B");
 
         fhevm.selectFork(forkA);
-        assertEq(fhevm.currentForkId(), forkA, "back on A");
+        assertEq(fhevm.activeFork(), forkA, "back on A");
         assertEq(block.number, blockA, "at A's block again");
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "A's stack is current again");
         assertEq(decryptPublic(sumA), 1337, "on A, after B");
@@ -106,6 +107,8 @@ contract TwoForksTest is TestFhevm {
             euint32.unwrap(FHE_TEST.getEuint32Of(SENDER)), euint32.unwrap(sumA), "A's state is A's: B's add is not here"
         );
     }
+
+    // [!endregion two-forks]
 
     /// Two DIFFERENT stacks: the protocol must be re-pointed on the way back, or A's handle is checked
     /// against mainnet's ACL.
@@ -120,7 +123,7 @@ contract TwoForksTest is TestFhevm {
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "sepolia on A");
 
         uint256 forkC = fhevm.createSelectFork(mainnet);
-        assertEq(fhevm.currentForkId(), forkC, "C is active");
+        assertEq(_fhevmPrivate.currentForkId(), forkC, "C is active");
         assertEq(block.chainid, 1, "on mainnet");
         assertEq(LibFhevmProtocol.currentConfig().acl, mainnet.acl, "mainnet on C, at once");
         assertEq(LibFhevmProtocol.currentConfig().executor, mainnet.fhevmExecutor);
@@ -129,7 +132,7 @@ contract TwoForksTest is TestFhevm {
         forkUnknown(current, 1); // an entry on C: fine, nothing more to prepare
 
         fhevm.selectFork(forkA);
-        assertEq(fhevm.currentForkId(), forkA, "back on A");
+        assertEq(_fhevmPrivate.currentForkId(), forkA, "back on A");
         assertEq(block.chainid, 11155111, "on sepolia");
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "sepolia again, at once");
         assertEq(
@@ -150,6 +153,7 @@ contract TwoForksTest is TestFhevm {
 
     /// A switch through `vm.selectFork` between two forks the SDK knows is drift too: the fork being left
     /// was not drained, and the SDK will not guess that it was harmless.
+    // [!region switched-outside-fhevm]
     function test_RevertIf_SwitchedOutsideFhevm() public {
         vm.skip(!forked);
         uint256 forkA = fhevm.createSelectFork(sepolia, blockA);
@@ -164,7 +168,10 @@ contract TwoForksTest is TestFhevm {
         forkUnknown(current, 1);
     }
 
+    // [!endregion switched-outside-fhevm]
+
     /// `createFork` remembers the stack without touching the fork; the first `selectFork` prepares and points.
+    // [!region create-fork-then-select]
     function test_createForkThenSelectFork() public {
         vm.skip(!forked);
         uint256 forkA = fhevm.createFork(sepolia, blockA);
@@ -177,6 +184,8 @@ contract TwoForksTest is TestFhevm {
         _add(337); // prepared on first selection: the proof is accepted
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337);
     }
+
+    // [!endregion create-fork-then-select]
 
     /// ISOLATION. A handle announced on fork A does not exist on fork B (same chain, other block), and B's
     /// replay does not know it either: the stores are per context now. Back on A it is 1337.
@@ -201,6 +210,7 @@ contract TwoForksTest is TestFhevm {
 
     /// `rollFork` IS a fresh fork at another block: the signer swap is redone (the encrypt is accepted),
     /// the replay is a new one (the pre-roll handle is unknown), and the flow works at the new block.
+    // [!region roll-fork]
     function test_rollForkIsAFreshForkAtAnotherBlock() public {
         vm.skip(!forked);
         fhevm.createSelectFork(sepolia, blockA);
@@ -222,19 +232,24 @@ contract TwoForksTest is TestFhevm {
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337);
     }
 
+    // [!endregion roll-fork]
+
     /// `useStack` is the pointing half of `createSelectFork(chain, …)`, callable on the active context.
+    // [!region use-stack]
     function test_useStackOnAForkIsTheChainFormMinusTheFork() public {
         vm.skip(!forked);
-        fhevm.createSelectFork(sepolia.rpcUrl, blockA); // URL only: no stack yet
+        _fhevmPrivate.createSelectFork(sepolia.rpcUrl, blockA); // URL only: no stack yet
         assertFalse(LibFhevmProtocol.hasProtocol(), "unknown");
 
-        fhevm.useStack(sepolia);
+        _fhevmPrivate.useStack(sepolia);
 
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "pointed and prepared");
         forkUnknown(FHE_TEST.getEuint32Of(SENDER), 1000);
         _add(337);
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337);
     }
+
+    // [!endregion use-stack]
 
     /// DRAIN BEFORE SWITCH, proven. Events emitted on A and NOT yet replayed when the test moves to B must
     /// land in A's replay, not B's: `fhevm.selectFork` drains A first. Without that drain, A's add would be

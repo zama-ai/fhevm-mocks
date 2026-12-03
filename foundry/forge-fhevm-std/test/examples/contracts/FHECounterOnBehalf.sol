@@ -5,7 +5,9 @@ import {FHE, euint32, externalEuint32, FheType} from "@fhevm/solidity/lib/FHE.so
 import {CoprocessorConfig, IFHEVMExecutor, IACL} from "@fhevm/solidity/lib/Impl.sol";
 import {ZamaEthereumConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 
-contract TestACL is ZamaEthereumConfig {
+/// A counter of encrypted inputs. `increment1` adds an input that the sender encrypted to `_count`; `increment2`
+/// adds an input that the sender relays on behalf of another user, and lets both decrypt `_count`.
+contract FHECounterOnBehalf is ZamaEthereumConfig {
     euint32 private _count;
 
     /// keccak256(abi.encode(uint256(keccak256("confidential.storage.config")) - 1)) & ~bytes32(uint256(0xff))

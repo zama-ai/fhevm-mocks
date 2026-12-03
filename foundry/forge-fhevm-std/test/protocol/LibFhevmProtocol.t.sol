@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
+import {_fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
 import {FHE, euint32} from "@fhevm/solidity/lib/FHE.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
-import {LibFhevmProtocol} from "../../pkg/src/LibFhevmProtocol.sol";
+import {LibFhevmProtocol} from "../../pkg/src/_private/LibFhevmProtocol.sol";
 import {ACL_ADDRESS, FHEVM_EXECUTOR_ADDRESS, KMS_VERIFIER_ADDRESS} from "../../pkg/src/_host/ForgeFhevmDeploy.sol";
 import {CLEARTEXT_ARITHMETIC_ADDRESS, CLEARTEXT_DB_ADDRESS} from "../../pkg/src/_host/ForgeFhevmDeploy.sol";
 
@@ -67,7 +67,7 @@ contract LibFhevmProtocolTest is TestFhevm {
 
     /// Pointing the harness elsewhere is a declaration, and a non-cleartext stack resolves no store.
     function test_theStackCanBeRedeclared() public {
-        fhevm.setProtocol(makeAddr("acl"), makeAddr("executor"), makeAddr("kms"));
+        _fhevmPrivate.setProtocol(makeAddr("acl"), makeAddr("executor"), makeAddr("kms"));
 
         assertEq(LibFhevmProtocol.currentConfig().executor, makeAddr("executor"));
         assertFalse(LibFhevmProtocol.currentConfig().isCleartext, "an address with no IS_CLEARTEXT");

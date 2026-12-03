@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {euint32, euint64, externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {LibFhevmFail} from "../../pkg/src/LibFhevmFail.sol";
+import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
 import {LibFhevmHandle} from "../../pkg/src/_host/shared/LibFhevmHandle.sol";
 
 import {FHETest} from "../fheTest/FHETest.sol";
@@ -32,6 +32,7 @@ contract HandleConversionTest is TestFhevm {
     }
 
     /// The ordinary case: a handle this stack minted, converted as what it is, still reads correctly.
+    // [!region ownType]
     function test_aHandleConvertsToItsOwnType() public {
         resetHCU();
         bytes32 raw = euint32.unwrap(dapp.setClearEuint32(7, false));
@@ -40,6 +41,8 @@ contract HandleConversionTest is TestFhevm {
 
         assertEq(plaintextOf(typed), 7, "the value survives the round trip through bytes32");
     }
+
+    // [!endregion ownType]
 
     /// Every type has one, and each accepts only its own.
     function test_eachTypeAcceptsItsOwn() public {
@@ -53,6 +56,7 @@ contract HandleConversionTest is TestFhevm {
     }
 
     /// THE POINT: asking for the wrong type is refused, and the message names both sides.
+    // [!region wrongType]
     function test_RevertIf_theHandleIsAnotherType() public {
         resetHCU();
         bytes32 raw32 = euint32.unwrap(dapp.setClearEuint32(7, false));
@@ -60,6 +64,8 @@ contract HandleConversionTest is TestFhevm {
         vm.expectRevert(bytes(LibFhevmFail.handleTypeMismatch(raw32, "euint64", "euint32")));
         this.toEuint64Externally(raw32);
     }
+
+    // [!endregion wrongType]
 
     /// The zero word is uninitialised, not "chain 0" -- the stack's own distinction, reported as its own.
     function test_RevertIf_theHandleIsUninitialized() public {

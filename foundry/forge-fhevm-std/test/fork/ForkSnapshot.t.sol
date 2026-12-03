@@ -4,10 +4,10 @@ pragma solidity ^0.8.24;
 import {euint32, externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {LibFhevmProtocol} from "../../pkg/src/LibFhevmProtocol.sol";
-import {LibFhevmVersion} from "../../pkg/src/LibFhevmVersion.sol";
-import {LibFhevmFail} from "../../pkg/src/LibFhevmFail.sol";
-import {fhevm, NO_FORK} from "../../pkg/src/FhevmVm.sol";
+import {LibFhevmProtocol} from "../../pkg/src/_private/LibFhevmProtocol.sol";
+import {LibFhevmVersion} from "../../pkg/src/_private/LibFhevmVersion.sol";
+import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
+import {NO_FORK, _fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
 
 import {FHECounterPublicDecrypt} from "../examples/contracts/FHECounterPublicDecrypt.sol";
@@ -73,7 +73,7 @@ contract ForkSnapshotTest is TestFhevm {
         assertTrue(fhevm.revertToState(snap));
 
         assertFalse(fhevm.isForked(), "still in memory");
-        assertEq(fhevm.currentForkId(), NO_FORK);
+        assertEq(_fhevmPrivate.currentForkId(), NO_FORK);
         assertTrue(LibFhevmProtocol.currentConfig().isCleartext, "the local stack survived");
         // and it still works: the counter above is gone with the revert, so a fresh one decrypts fine
         FHECounterPublicDecrypt fresh = new FHECounterPublicDecrypt();
@@ -97,6 +97,7 @@ contract ForkSnapshotTest is TestFhevm {
     }
 
     /// Nested snapshots, reverted innermost first and then outermost.
+    // [!region nested-snapshots]
     function test_inMemory_nestedSnapshots() public {
         FHECounterPublicDecrypt counter = new FHECounterPublicDecrypt();
         _increment(counter, 1);
@@ -113,6 +114,8 @@ contract ForkSnapshotTest is TestFhevm {
         assertEq(decryptPublic(counter.getCount()), 1, "back to the outer one");
     }
 
+    // [!endregion nested-snapshots]
+
     /// A snapshot forge never handed out, or one taken with `vm` rather than `fhevm`, is refused by name.
     function test_RevertIf_SnapshotIsNotOurs() public {
         uint256 raw = vm.snapshotState(); // the raw pair: fhevm never saw it
@@ -126,6 +129,7 @@ contract ForkSnapshotTest is TestFhevm {
     /// the fork would put the test back on the in-memory chain in name only: forge restores just the
     /// storage slots this test happened to read beforehand, so the local stack comes back missing most
     /// of itself. Nothing here tries to reconcile that; the SDK says so and stops.
+    // [!region snapshot-predates-fork]
     function test_RevertIf_TheSnapshotPredatesTheFork() public {
         vm.skip(!forked);
         uint256 snap = fhevm.snapshotState();
@@ -141,6 +145,8 @@ contract ForkSnapshotTest is TestFhevm {
         _add(337);
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337, "the fork still works");
     }
+
+    // [!endregion snapshot-predates-fork]
 
     /// Creating a fork without selecting it does not move the test, so a snapshot from before it is
     /// still reachable. The refusal is about crossing the boundary, not about a fork existing.
@@ -172,6 +178,7 @@ contract ForkSnapshotTest is TestFhevm {
     }
 
     /// Snapshot ON a fork, move to a second fork, come back to the first.
+    // [!region snapshot-from-another-fork]
     function test_fork_revertToAForkSnapshotFromAnotherFork() public {
         vm.skip(!forked);
         uint256 forkA = fhevm.createSelectFork(sepolia, blockA);
@@ -186,11 +193,13 @@ contract ForkSnapshotTest is TestFhevm {
 
         fhevm.revertToState(snap);
 
-        assertEq(fhevm.currentForkId(), forkA, "back on A");
+        assertEq(fhevm.activeFork(), forkA, "back on A");
         assertEq(block.number, blockA, "at A's block");
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl);
         assertEq(decryptPublic(sumA), 1337, "A's replay is intact");
     }
+
+    // [!endregion snapshot-from-another-fork]
 
     /// Snapshot on a fork and revert without leaving it: the work in between is undone, the stack is not.
     function test_fork_revertWithoutLeavingTheFork() public {
@@ -204,7 +213,7 @@ contract ForkSnapshotTest is TestFhevm {
 
         fhevm.revertToState(snap);
 
-        assertEq(fhevm.currentForkId(), 0, "still on the fork");
+        assertEq(_fhevmPrivate.currentForkId(), 0, "still on the fork");
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl);
         _add(5); // the add was undone, so from 1000 again
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1005, "the add was undone, the seed was not");
@@ -255,7 +264,7 @@ contract ForkSnapshotTest is TestFhevm {
 
         assertTrue(fhevm.revertToState(onA), "a snapshot on A, from B");
         assertEq(block.number, blockA);
-        assertTrue(forkB != fhevm.currentForkId());
+        assertTrue(forkB != _fhevmPrivate.currentForkId());
 
         fhevm.selectFork(forkB);
         assertEq(block.number, blockB, "and B is still reachable");
@@ -291,7 +300,7 @@ contract ForkSnapshotTest is TestFhevm {
             _add(i);
             assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1000 + i, "the add landed");
             fhevm.revertToState(snap);
-            assertEq(fhevm.currentForkId(), 0, "still on the fork");
+            assertEq(_fhevmPrivate.currentForkId(), 0, "still on the fork");
             assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1000, "and it was undone");
         }
     }
@@ -315,7 +324,7 @@ contract ForkSnapshotTest is TestFhevm {
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 2007);
 
         fhevm.revertToState(atA);
-        assertEq(fhevm.currentForkId(), forkA, "back on A");
+        assertEq(_fhevmPrivate.currentForkId(), forkA, "back on A");
         assertEq(block.number, blockA);
         _add(337);
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337, "A's own seed, A's own replay");
@@ -330,10 +339,10 @@ contract ForkSnapshotTest is TestFhevm {
         fhevm.revertToState(snap); // back on A, forge agrees, no override
 
         fhevm.selectFork(forkB);
-        assertEq(fhevm.currentForkId(), forkB, "B is reachable: nothing was stale");
+        assertEq(_fhevmPrivate.currentForkId(), forkB, "B is reachable: nothing was stale");
         assertEq(block.number, blockB);
         fhevm.selectFork(forkA);
-        assertEq(fhevm.currentForkId(), forkA);
+        assertEq(_fhevmPrivate.currentForkId(), forkA);
     }
 
     // -- External wrappers, so `vm.expectRevert` has a call frame to catch ---------------------------

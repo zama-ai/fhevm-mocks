@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
+import {_fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
 import {Vm} from "forge-std/Vm.sol";
 
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
 import {StdFhevmChains} from "../../pkg/src/StdFhevmChains.sol";
 
 /**
@@ -78,7 +78,7 @@ library ForkBlocks {
      */
     function enabled(string memory chainAlias) internal view returns (bool) {
         if (VM.envOr(SKIP_VAR, false)) return false;
-        return fhevm.hasRpcUrlFor(chainAlias);
+        return _fhevmPrivate.hasRpcUrlFor(chainAlias);
     }
 
     /**

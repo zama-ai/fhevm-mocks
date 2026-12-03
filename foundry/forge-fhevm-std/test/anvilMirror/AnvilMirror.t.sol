@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
+import {_fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
 import {externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
 import {ACL_ADDRESS, DEPLOYER_ADDRESS} from "../../pkg/src/_host/_internal/LocalHostAddresses.sol";
 
 import {FHECounterPublicDecrypt} from "../examples/contracts/FHECounterPublicDecrypt.sol";
@@ -30,7 +30,7 @@ contract AnvilMirrorTest is TestFhevm {
     bool internal hasNode;
 
     function setUp() public override {
-        if (!fhevm.hasRpcUrlFor("anvil")) return; // opt in: [rpc_endpoints] anvil, or ANVIL_RPC_URL
+        if (!_fhevmPrivate.hasRpcUrlFor("anvil")) return; // opt in: [rpc_endpoints] anvil, or ANVIL_RPC_URL
         anvil = getFhevmChain("local", "anvil");
         alice = makeAddr("alice");
         hasNode = true;
@@ -41,6 +41,7 @@ contract AnvilMirrorTest is TestFhevm {
      * next fork finds no stack and mirrors again -- the second mirror of the session, from a deployer at
      * nonce zero, which is the only way the addresses can come out the same.
      */
+    // [!region resetNode]
     function test_aSecondMirrorAfterTheNodeIsResetSurvives() public {
         vm.skip(!hasNode);
 
@@ -60,6 +61,8 @@ contract AnvilMirrorTest is TestFhevm {
         counter.increment(v, proof);
         assertEq(decryptPublic(counter.getCount()), 5, "the twice-mirrored stack computes");
     }
+
+    // [!endregion resetNode]
 
     // NOT TESTED HERE, AND DELIBERATELY NOT LEFT AS A RED TEST: a node that kept its deployer's advanced
     // nonce but lost its stack. The refusal for it exists -- `localStackCannotDeploy` in `FhevmVm`, and

@@ -5,8 +5,7 @@ import {euint32, externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
 import {LibCleartextProbe} from "../../pkg/src/_host/shared/LibCleartextProbe.sol";
-import {LibFhevmProtocol} from "../../pkg/src/LibFhevmProtocol.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
+import {LibFhevmProtocol} from "../../pkg/src/_private/LibFhevmProtocol.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
 
 interface IFHETest {
@@ -50,6 +49,7 @@ contract ForkCleartextReadsTest is TestFhevm {
         forked = true;
     }
 
+    // [!region fork-unknown]
     function test_aForkComputesAndDecryptsWithNoReplay() public {
         vm.skip(!forked);
 
@@ -68,4 +68,5 @@ contract ForkCleartextReadsTest is TestFhevm {
 
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1005, "the stated base plus what was encrypted");
     }
+    // [!endregion fork-unknown]
 }

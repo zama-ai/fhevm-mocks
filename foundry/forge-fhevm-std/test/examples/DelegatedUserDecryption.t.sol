@@ -52,6 +52,7 @@ contract DelegatedUserDecryptionTest is TestFhevm {
     }
 
     /// `timestampNowAdjusted() + 86400`: the latest block's timestamp, plus 100, plus a day.
+    // [!region walletDelegates]
     function _delegate(address delegateAddress) private {
         vm.prank(bob);
         smartWallet.delegateUserDecryption(delegateAddress, address(counter), uint64(block.timestamp + 100 + 86400));
@@ -72,6 +73,8 @@ contract DelegatedUserDecryptionTest is TestFhevm {
         _delegate(bob);
         assertEq(_readAsDelegate(counter.getCount(), bobKey), 7);
     }
+
+    // [!endregion walletDelegates]
 
     /// hardhat: 'smartWallet owner delegates a third EOA to decrypt the smartWallet count'
     function test_ownerDelegatesAThirdEoa() public {
