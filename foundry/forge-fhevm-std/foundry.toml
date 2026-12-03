@@ -35,6 +35,13 @@ out = "out-zama-config-release-0.14.x"
 cache_path = "cache-zama-config-release-0.14.x"
 remappings = ["@fhevm/solidity/config/ZamaConfig.sol=test/fheTest/zama-config/release-0.14.x/ZamaConfig.sol"]
 
+# The same against fhevm main's ZamaConfig.sol (adds BSC, chain 56), for
+# `test/fheTest/deploy.sh --zama-config main`.
+[profile.zama-config-main]
+out = "out-zama-config-main"
+cache_path = "cache-zama-config-main"
+remappings = ["@fhevm/solidity/config/ZamaConfig.sol=test/fheTest/zama-config/main/ZamaConfig.sol"]
+
 # LINT runs here, and nowhere near the shared artifacts. `forge lint` writes a compilation cache of its
 # own shape, and a `cache/solidity-files-cache.json` left behind by it makes every later `forge test`
 # report "No tests found in project!" -- and exit 0, so a whole test tier passes having run nothing.

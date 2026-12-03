@@ -11,6 +11,13 @@ struct FhevmHCUMeter {
     uint256 maxHandle;
 }
 
+/// @custom:api types.FhevmProtocolConfig
+struct FhevmProtocolConfig {
+    address acl;
+    address executor;
+    address kmsVerifier;
+}
+
 interface IFhevm {
     // -- Forks ----------------------------------------------------------------
 
@@ -41,6 +48,14 @@ interface IFhevm {
 
     /// @custom:api fhevm.isForked
     function isForked() external view returns (bool);
+
+    // -- The current stack ----------------------------------------------------
+
+    /// @custom:api fhevm.protocol
+    function protocol() external view returns (FhevmProtocolConfig memory);
+
+    /// @custom:api fhevm.hasProtocol
+    function hasProtocol() external view returns (bool);
 
     // -- Snapshots ------------------------------------------------------------
 

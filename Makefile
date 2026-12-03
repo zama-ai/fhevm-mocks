@@ -137,7 +137,7 @@ run-prettier-rules = npx --no-install prettier $(1) "rules/**/*.md"
 # Aggregates
 ########################################################################################################
 
-.PHONY: help graph build compile rebuild ci ci-legacy ci-test-engine ci-fast ci-local build-ci build-ci-test-engine ci-from-scratch distclean regenerate-package-lock lint test check check-pre generate fmt fmt-check clean clean-build-output clean-generated install install-fast install-ci install-npm-cli sync-pinned update-dependencies check-safechain publish-rehearse
+.PHONY: help graph build compile rebuild ci ci-legacy ci-test-engine test-live test-live-pinned test-live-latest ci-fast ci-local build-ci build-ci-test-engine ci-from-scratch distclean regenerate-package-lock lint test check check-pre generate fmt fmt-check clean clean-build-output clean-generated install install-fast install-ci install-npm-cli sync-pinned update-dependencies check-safechain publish-rehearse
 
 help: ## List the targets
 	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) \
@@ -513,6 +513,32 @@ FHEVM_TEST_MAX_LANES ?= 4
 ci-test-engine: ## `ci-legacy` with the tests run by the test engine, in FHEVM_TEST_MAX_LANES lanes (default 4)
 	rm -rf ./test-logs
 	$(call run-fhevm-npm,test-engine run --ci --verbose --max-lanes $(FHEVM_TEST_MAX_LANES) --build "make build-ci-test-engine")
+
+# The tests of ALL_TESTS.json that reach a live chain, in the two groups the workflows run. Both need the
+# packages compiled (`make compile`) and the RPC URL of each chain, from the environment or from `.env`:
+# SEPOLIA_RPC_URL, MAINNET_RPC_URL, ARBITRUM_RPC_URL, BNB_SMART_CHAIN_RPC_URL and
+# BNB_SMART_CHAIN_TESTNET_RPC_URL. A test whose URL is missing is "unavailable": the run warns and goes on.
+# `--no-wallet` leaves out the tests that send transactions and spend the funds of an account.
+#
+#   test-live-pinned  the forks at a pinned block (`"block"` in ALL_TESTS.json): what a pull request runs
+#                     on the live chains. Only this repository can change the result. The RPC must serve
+#                     the state of old blocks (an archive node).
+#   test-live-latest  the forks at the latest block, and the remote chains: what the night run runs. A
+#                     chain that moved can change the result.
+#   test-live         both.
+#
+# FHEVM_TEST_STRICT=1 fails the run before any test starts when a URL is missing, as the night run does.
+# `make test-live-pinned FHEVM_TEST_LIST_ONLY=1` prints the selection and runs nothing.
+FHEVM_TEST_LIVE_COMMAND = $(if $(FHEVM_TEST_LIST_ONLY),list,run --verbose --max-lanes $(FHEVM_TEST_MAX_LANES) $(if $(FHEVM_TEST_STRICT),--strict,))
+
+test-live-pinned: ## Run the live-chain tests that fork a pinned block, as a pull request does
+	$(call run-fhevm-npm,test-engine $(FHEVM_TEST_LIVE_COMMAND) --inventory ALL_TESTS.json --pinned --no-wallet)
+
+test-live-latest: ## Run the live-chain tests at the latest block, as the night run does
+	$(call run-fhevm-npm,test-engine $(FHEVM_TEST_LIVE_COMMAND) --inventory ALL_TESTS.json --latest --no-wallet)
+
+test-live: ## Run every live-chain test that spends no funds: pinned blocks and latest blocks
+	$(call run-fhevm-npm,test-engine $(FHEVM_TEST_LIVE_COMMAND) --inventory ALL_TESTS.json --live --no-wallet)
 
 # The lane for a working tree you are still editing: every gate that reads the tree as it is, none that
 # rewrites or wipes it, and none of the create2 rehearsals. Dropped, and why:

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 #
-# Deploy the FHETest.sol beside this script to Sepolia (or BSC Testnet), and seed its encrypted values.
+# Deploy the FHETest.sol beside this script to Sepolia (or BSC Testnet, BSC or Ethereum mainnet), and seed
+# its encrypted values. BSC and Ethereum mainnet are MAINNETS: the deployment and the seeding spend real
+# BNB or ETH.
 #
 # NO CONFIG CALL. `FHETest is ZamaMultiChainConfig`, whose constructor picks the stack from `block.chainid`
 # -- Sepolia gets `_getSepoliaConfig()`, the TESTNET stack -- so the contract is wired the moment it is
@@ -11,7 +13,9 @@
 # no BSC. `--zama-config release-0.14.x` compiles it against zama-config/release-0.14.x/ZamaConfig.sol
 # instead (fhevm release/0.14.x, which adds chain 97), through foundry.toml's `zama-config-release-0-14-x`
 # profile, whose own `out`/`cache` leave the test build's artifacts alone. BSC Testnet needs it: with the
-# installed file the constructor reverts with `ZamaProtocolUnsupported()`.
+# installed file the constructor reverts with `ZamaProtocolUnsupported()`. `--zama-config main` does the
+# same with zama-config/main/ZamaConfig.sol (fhevm main, which adds chain 56 as well), through the
+# `zama-config-main` profile. BSC needs that one: no release/0.14.x file knows chain 56.
 #
 # THE SEEDING IS THE SECOND STEP. A fresh FHETest holds nothing; `initFheTest` mints one publicly
 # decryptable handle per type FOR msg.sender. The deployer therefore becomes the account the fork tests
@@ -31,10 +35,16 @@
 #   ./test/fheTest/deploy.sh --account fhevm-deployer
 #   ./test/fheTest/deploy.sh --network bsc-testnet --zama-config release-0.14.x --account fhevm-deployer --dry-run
 #   ./test/fheTest/deploy.sh --network bsc-testnet --zama-config release-0.14.x --account fhevm-deployer
+#   ./test/fheTest/deploy.sh --network bsc --zama-config main --account fhevm-deployer --dry-run
+#   ./test/fheTest/deploy.sh --network bsc --zama-config main --account fhevm-deployer
+#   ./test/fheTest/deploy.sh --network mainnet --account fhevm-deployer --dry-run
+#   ./test/fheTest/deploy.sh --network mainnet --account fhevm-deployer
 #
-# THE RPC: $SEPOLIA_RPC_URL / $BSC_TESTNET_RPC_URL from the environment, else the same variable from the
-# repository's `.env` (read, never sourced), else a publicnode default. Only its host is printed, and it
-# reaches forge and cast as ETH_RPC_URL, not as `--rpc-url`, so an API key in it stays off command lines.
+# THE RPC: $SEPOLIA_RPC_URL / $BNB_SMART_CHAIN_TESTNET_RPC_URL / $BNB_SMART_CHAIN_RPC_URL /
+# $MAINNET_RPC_URL from the environment, else the same variable from the repository's `.env` (read, never
+# sourced), else a publicnode default. These are the names the fork tests read. Only the host of the URL is
+# printed, and it reaches forge and cast as ETH_RPC_URL, not as `--rpc-url`, so an API key in it stays off
+# command lines.
 #
 # --dry-run builds the contract and simulates its creation (eth_estimateGas) on the target chain, so a
 # constructor that would revert says so before anything is sent. With a wallet, it also unlocks it, so a
@@ -44,7 +54,7 @@ set -euo pipefail
 
 usage() {
   cat >&2 <<EOF
-usage: $0 [--dry-run] [--network sepolia|bsc-testnet] [--zama-config installed|release-0.14.x]
+usage: $0 [--dry-run] [--network sepolia|bsc-testnet|bsc|mainnet] [--zama-config installed|release-0.14.x|main]
           [--account NAME | --keystore PATH] [--password-file PATH]
 EOF
   exit 2
@@ -117,11 +127,24 @@ case "$NETWORK" in
   sepolia)
     resolve_rpc_url SEPOLIA_RPC_URL https://ethereum-sepolia-rpc.publicnode.com
     CHAIN_ID=11155111
+    STACK=testnet
     HOST=ethereum_sepolia ;;
   bsc-testnet)
-    resolve_rpc_url BSC_TESTNET_RPC_URL https://bsc-testnet-rpc.publicnode.com
+    resolve_rpc_url BNB_SMART_CHAIN_TESTNET_RPC_URL https://bsc-testnet-rpc.publicnode.com
     CHAIN_ID=97
+    STACK=testnet
     HOST=bsc_testnet ;;
+  bsc)
+    resolve_rpc_url BNB_SMART_CHAIN_RPC_URL https://bsc-rpc.publicnode.com
+    CHAIN_ID=56
+    STACK=mainnet
+    HOST=bsc ;;
+  mainnet)
+    # Ethereum mainnet. The installed ZamaConfig.sol knows chain 1, so any --zama-config works.
+    resolve_rpc_url MAINNET_RPC_URL https://ethereum-rpc.publicnode.com
+    CHAIN_ID=1
+    STACK=mainnet
+    HOST=ethereum ;;
   *) echo "unknown network: $NETWORK" >&2; usage ;;
 esac
 
@@ -135,12 +158,19 @@ case "$ZAMA_CONFIG" in
     # `--remappings` on the command line: that REPLACES the project's remappings instead of adding one.
     ZAMA_CONFIG_FILE="$HERE/zama-config/release-0.14.x/ZamaConfig.sol"
     PROFILE=zama-config-release-0-14-x ;;
+  main)
+    ZAMA_CONFIG_FILE="$HERE/zama-config/main/ZamaConfig.sol"
+    PROFILE=zama-config-main ;;
   *) echo "unknown zama config: $ZAMA_CONFIG" >&2; usage ;;
 esac
 export FOUNDRY_PROFILE="$PROFILE"
 
-if [[ "$NETWORK" == bsc-testnet && "$ZAMA_CONFIG" != release-0.14.x ]]; then
-  echo "bsc-testnet needs --zama-config release-0.14.x: the installed ZamaConfig.sol has no chain 97" >&2
+if [[ "$NETWORK" == bsc-testnet && "$ZAMA_CONFIG" == installed ]]; then
+  echo "bsc-testnet needs --zama-config release-0.14.x (or main): the installed ZamaConfig.sol has no chain 97" >&2
+  exit 1
+fi
+if [[ "$NETWORK" == bsc && "$ZAMA_CONFIG" != main ]]; then
+  echo "bsc needs --zama-config main: only fhevm main's ZamaConfig.sol has chain 56" >&2
   exit 1
 fi
 
@@ -194,7 +224,7 @@ fi
 # What the constructor WILL choose, according to the generated chain table.
 read -r ACL EXECUTOR KMS_VERIFIER <<<"$(node -e '
   const h = require("'"$ROOT"'/fhevm-chains.config.json")
-    .networks.testnet.hosts["'"$HOST"'"].contracts;
+    .networks["'"$STACK"'"].hosts["'"$HOST"'"].contracts;
   console.log(h.acl.address, h.fhevmExecutor.address, h.kmsVerifier.address);
 ')"
 
@@ -216,7 +246,7 @@ echo "rpc           $(show_url "$RPC_URL")   ($RPC_SOURCE)"
 echo "contract      $HERE/FHETest.sol"
 echo "zama config   $ZAMA_CONFIG_FILE"
 echo "version       $(grep -oE 'CONTRACT_NAME = "[^"]+"' "$HERE/FHETest.sol" | head -1)"
-echo "expected acl  $ACL   (testnet, from the chain table)"
+echo "expected acl  $ACL   ($STACK, from the chain table)"
 DEPLOYER=""
 if [[ -n "$WALLET" ]]; then
   # Unlocks a keystore: a wrong password fails here, before anything is built or sent.
@@ -279,6 +309,6 @@ cast send "$ADDRESS" "initFheTest(bool)" true "${WALLET_ARGS[@]}" >/dev/null
 
 echo
 echo "deployed and seeded: $ADDRESS"
-echo "the fork tests need BOTH:"
-echo "  FHE_TEST = IFHETest($ADDRESS)"
-echo "  SENDER   = $DEPLOYER   # initFheTest seeded ITS handles"
+echo "the fork tests need BOTH, in test/shared/FHETestFixtures.sol:"
+echo "  the address of this chain = $ADDRESS"
+echo "  SENDER                    = $DEPLOYER   # initFheTest seeded ITS handles"

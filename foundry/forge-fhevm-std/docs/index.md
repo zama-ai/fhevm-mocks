@@ -38,6 +38,23 @@ keeps each value in cleartext, so a test can check what an encrypted computation
 A passing test proves that the logic and the permissions of your contract are right. A passing test doesn't measure
 the cost of real FHE work, and doesn't prove that the real KMS answers.
 
+## What the package supports
+
+The supported API of `@fhevm/forge` is the set of functions, types, errors and constants that the
+[API reference](../reference/) lists. A test imports them from the files at the root of the package, as
+`@fhevm/forge/TestFhevm.sol`.
+
+> [!CAUTION]
+> The folders `_host/` and `_private/` of `@fhevm/forge` hold the internal code of the package, and that code is not
+> supported. An import from either folder, as `@fhevm/forge/_private/FhevmVm.sol`, and a call to a function that
+> either folder declares, are outside the supported API. An internal file can change, move, or be removed in any
+> version, with no notice and no migration path. A test that depends on an internal file can stop compiling, or can
+> change behaviour, when the package is updated.
+
+When a test needs a function that only an internal file declares, open an issue on
+[zama-ai/fhevm-mocks](https://github.com/zama-ai/fhevm-mocks/issues) and describe the need, so that the function can
+join the supported API.
+
 ## Where to go next
 
 - [Installation](installation.md): add `@fhevm/forge` to a Foundry project.
@@ -47,3 +64,4 @@ the cost of real FHE work, and doesn't prove that the real KMS answers.
 - [Concepts](concepts/cleartext-stack.md): what the cleartext stack replaces, and what stays the same.
 - [API reference](../reference/): every function of `TestFhevm`, with tested examples.
 - [Troubleshooting](troubleshooting.md): a symptom, the cause, and the fix.
+- [Changelog](changelog.md): the changes of each version that break a test, and the line to change.

@@ -10,6 +10,7 @@ import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
 import {SignedDecryptionPermit, TransportKeypair} from "../../pkg/src/StdFhevmDecrypt.sol";
 import {DEPLOYER_ADDRESS} from "../../pkg/src/_host/_internal/LocalHostAddresses.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
+import {FHETestFixtures} from "../shared/FHETestFixtures.sol";
 
 interface IFHETest {
     function getEuint32Of(address account) external view returns (euint32);
@@ -38,8 +39,8 @@ interface IFHETest {
  *      plain `forge test` every test here skips: there is no fork to be born on.
  */
 contract ForkUrlTest is TestFhevm {
-    IFHETest internal constant FHE_TEST = IFHETest(0x6Bc47f6A33c0E04235f79e1Fc9A3cCD6e7Bbb5fc);
-    address internal constant SENDER = 0x37AC010c1c566696326813b840319B58Bb5840E4;
+    IFHETest internal constant FHE_TEST = IFHETest(FHETestFixtures.SEPOLIA);
+    address internal constant SENDER = FHETestFixtures.SENDER;
 
     modifier onlyForkUrl() {
         vm.skip(!fhevm.isForked() || block.chainid != 11155111);

@@ -108,6 +108,19 @@ library ForkBlocks {
         return chain;
     }
 
+    /**
+     * @notice The block `blockVariable` pins, else one recent block.
+     *
+     * @dev `<ALIAS>_FORK_BLOCK`, as in `BNB_SMART_CHAIN_FORK_BLOCK`. The test engine sets it when the
+     *      inventory pins the fork of the chain to a block (`"block"` in ALL_TESTS.json), and only then.
+     *      Pinned, the run cannot fail because the live chain moved, and it needs an endpoint with
+     *      archive state. Unset or zero, the block is `recent(rpcUrl)`.
+     */
+    function pinnedOrRecent(string memory rpcUrl, string memory blockVariable) internal returns (uint256) {
+        uint256 pinned = VM.envOr(blockVariable, uint256(0));
+        return pinned == 0 ? recent(rpcUrl) : pinned;
+    }
+
     /// @notice One recent block, for a suite that forks a single time.
     function recent(string memory rpcUrl) internal returns (uint256) {
         uint256 newest = head(rpcUrl) - LAG;

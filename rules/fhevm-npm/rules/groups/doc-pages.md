@@ -8,7 +8,7 @@ Read these rules before you write or change a hand-written page of a product, or
 
 ## NR-99: A product's doc has one set of sections `[VIOLATED]`
 
-> The hand-written pages of @fhevm/forge and @fhevm/hardhat-plugin-v3 come in nine sections, in one order, and each page is in one documentation mode.
+> The hand-written pages of @fhevm/forge and @fhevm/hardhat-plugin-v3 come in seven sections, in one order, and each page is in one documentation mode.
 
 Check: script.
 
@@ -16,7 +16,7 @@ Checked by: `./fhevm-npm-cli check docs`
 
 Evidence:
 
-- `foundry/forge-fhevm-std/docs/SUMMARY.md:1` lists 30 pages that are all stubs ("This page is not written yet."), and `hardhat/v3/plugin/docs/` holds only `skills/`, with no page and no `SUMMARY.md`. Fix: write the pages of the Overview, Installation, Quickstart, and Reference sections first, for both products.
+- `foundry/forge-fhevm-std/docs/SUMMARY.md:1` lists 30 pages that are all stubs ("This page is not written yet."), and `hardhat/v3/plugin/docs/` holds only `skills/`, with no page and no `SUMMARY.md`. Fix: write the pages of the Introduction and Reference sections first, for both products.
 - `.claude/skills/doc-review/SKILL.md:3` shows that the skill reviews only the reference, one JSON file per item, so no review checks the mode of a page. Fix: give the skill a section for each kind of hand-written page.
 
 The rules of this group, NR-99 to NR-108, cover two products: `@fhevm/forge` (`foundry/forge-fhevm-std`) and
@@ -25,17 +25,17 @@ hand-written pages around it. A reader who knows one product finds the same page
 
 The sections come in this order, and a section with no page is left out:
 
-1. **Overview**: what the product is, and a link to each section.
-2. **Installation**: one page ([NR-100](../entries/NR-100.md)).
-3. **Quickstart**: one page, the shortest path to one passing test.
-4. **Tutorial**: one project, built over several pages.
-5. **Guides**: one page for each task. A task that both products have has the same title in both.
-6. **Concepts**: what a reader needs to understand the product. A fact of the FHEVM protocol gets one sentence and a
+1. **Introduction**: the pages that a new reader opens first, in this order: the overview, which says what the
+   product is and links to each section; the installation page ([NR-100](../entries/NR-100.md)); the page for agents, when the
+   product has one; and the quickstart, the shortest path to one passing test.
+2. **Tutorial**: one project, built over several pages.
+3. **Guides**: one page for each task. A task that both products have has the same title in both.
+4. **Concepts**: what a reader needs to understand the product. A fact of the FHEVM protocol gets one sentence and a
    link to the protocol docs, not a page of its own.
-7. **Reference**: the generated reference of NR-94, and the hand-written reference pages, such as compatibility, and
+5. **Reference**: the generated reference of NR-94, and the hand-written reference pages, such as compatibility, and
    the generated error pages ([NR-107](../entries/NR-107.md)).
-8. **Troubleshooting**: one entry for each symptom, with its cause and its fix.
-9. **Migration**: one page for each earlier product or version a user moves from.
+6. **Troubleshooting**: one entry for each symptom, with its cause and its fix.
+7. **Migration**: one page for each earlier product or version a user moves from.
 
 The pages and their `SUMMARY.md` live in the docs folder of the product, as `foundry/forge-fhevm-std/docs/`, next to
 `skills/` ([R-09](../../../global/rules/entries/R-09.md)). Paths in these rules are relative to that folder.

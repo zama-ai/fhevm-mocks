@@ -393,6 +393,118 @@
       }
     ]
   },
+  "test-forge-std-fork-sepolia": {
+    "command": "npm run --silent test-engine:fork-sepolia -w @fhevm/forge-std-dev",
+    "list": "FHEVM_TEST_LIST=1 npm run --silent test-engine:fork-sepolia -w @fhevm/forge-std-dev",
+    "package": "forge-fhevm-std",
+    "duration": "slow",
+    "ci": true,
+    "chains": [
+      {
+        "chainid": 11155111,
+        "fhevm": "testnet",
+        "runtime": "forge-fork",
+        "block": 12019645
+      }
+    ]
+  },
+  "test-forge-std-fork-sepolia-latest": {
+    "command": "npm run --silent test-engine:fork-sepolia-latest -w @fhevm/forge-std-dev",
+    "package": "forge-fhevm-std",
+    "duration": "slow",
+    "ci": false,
+    "chains": [
+      {
+        "chainid": 11155111,
+        "fhevm": "testnet",
+        "runtime": "forge-fork"
+      }
+    ]
+  },
+  "test-forge-std-fork-bnb-testnet": {
+    "command": "npm run --silent test-engine:fork-bnb-testnet -w @fhevm/forge-std-dev",
+    "list": "FHEVM_TEST_LIST=1 npm run --silent test-engine:fork-bnb-testnet -w @fhevm/forge-std-dev",
+    "package": "forge-fhevm-std",
+    "duration": "slow",
+    "ci": true,
+    "chains": [
+      {
+        "chainid": 97,
+        "fhevm": "testnet",
+        "runtime": "forge-fork",
+        "block": 146370000
+      }
+    ]
+  },
+  "test-forge-std-fork-bnb-testnet-latest": {
+    "command": "npm run --silent test-engine:fork-bnb-testnet-latest -w @fhevm/forge-std-dev",
+    "package": "forge-fhevm-std",
+    "duration": "slow",
+    "ci": false,
+    "chains": [
+      {
+        "chainid": 97,
+        "fhevm": "testnet",
+        "runtime": "forge-fork"
+      }
+    ]
+  },
+  "test-forge-std-fork-bnb-mainnet": {
+    "command": "npm run --silent test-engine:fork-bnb-mainnet -w @fhevm/forge-std-dev",
+    "list": "FHEVM_TEST_LIST=1 npm run --silent test-engine:fork-bnb-mainnet -w @fhevm/forge-std-dev",
+    "package": "forge-fhevm-std",
+    "duration": "slow",
+    "ci": true,
+    "chains": [
+      {
+        "chainid": 56,
+        "fhevm": "mainnet",
+        "runtime": "forge-fork",
+        "block": 137240000
+      }
+    ]
+  },
+  "test-forge-std-fork-bnb-mainnet-latest": {
+    "command": "npm run --silent test-engine:fork-bnb-mainnet-latest -w @fhevm/forge-std-dev",
+    "package": "forge-fhevm-std",
+    "duration": "slow",
+    "ci": false,
+    "chains": [
+      {
+        "chainid": 56,
+        "fhevm": "mainnet",
+        "runtime": "forge-fork"
+      }
+    ]
+  },
+  "test-forge-std-fork-mainnet": {
+    "command": "npm run --silent test-engine:fork-mainnet -w @fhevm/forge-std-dev",
+    "list": "FHEVM_TEST_LIST=1 npm run --silent test-engine:fork-mainnet -w @fhevm/forge-std-dev",
+    "package": "forge-fhevm-std",
+    "duration": "slow",
+    "ci": true,
+    "chains": [
+      {
+        "chainid": 1,
+        "fhevm": "mainnet",
+        "runtime": "forge-fork",
+        "block": 26551600
+      }
+    ]
+  },
+  "test-forge-std-fork-mainnet-latest": {
+    "command": "npm run --silent test-engine:fork-mainnet-latest -w @fhevm/forge-std-dev",
+    "package": "forge-fhevm-std",
+    "duration": "slow",
+    "ci": false,
+    "chains": [
+      {
+        "chainid": 1,
+        "fhevm": "mainnet",
+        "runtime": "forge-fork"
+      }
+    ]
+  },
   "test-forge-std-fork-resolve-mainnet": {
     "command": "npm run --silent test-engine:fork-resolve-mainnet -w @fhevm/forge-std-dev",
     "list": "FHEVM_TEST_LIST=1 npm run --silent test-engine:fork-resolve-mainnet -w @fhevm/forge-std-dev",

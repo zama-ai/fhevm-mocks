@@ -5,6 +5,7 @@ import {euint32, externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../../pkg/src/TestFhevm.sol";
 import {ForkBlocks} from "../../shared/ForkBlocks.sol";
+import {FHETestFixtures} from "../../shared/FHETestFixtures.sol";
 
 /// @notice A contract deployed on Sepolia that stores one public `euint32` per account.
 interface IFHETest {
@@ -15,10 +16,10 @@ interface IFHETest {
 /// @notice The examples of the cheats for the values from before a fork: quoted from their regions. Each test forks
 ///         Sepolia, and is skipped when `SEPOLIA_RPC_URL` is not set.
 contract ForkUnknownExample is TestFhevm {
-    IFHETest internal constant FHE_TEST = IFHETest(0x6Bc47f6A33c0E04235f79e1Fc9A3cCD6e7Bbb5fc);
+    IFHETest internal constant FHE_TEST = IFHETest(FHETestFixtures.SEPOLIA);
 
     /// @dev An account that stored an `euint32` in `FHE_TEST` long before the fork.
-    address internal constant SENDER = 0x37AC010c1c566696326813b840319B58Bb5840E4;
+    address internal constant SENDER = FHETestFixtures.SENDER;
 
     FhevmChain internal sepolia;
     uint256 internal blockA;

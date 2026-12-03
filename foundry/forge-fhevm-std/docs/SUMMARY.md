@@ -1,16 +1,10 @@
 # Summary
 
-## Overview
+## Introduction
 
 - [Overview](index.md)
-- [Documentation for agents](agents.md)
-
-## Installation
-
 - [Installation](installation.md)
-
-## Quickstart
-
+- [Documentation for agents](agents.md)
 - [Quickstart](quickstart.md)
 
 ## Tutorial
@@ -60,3 +54,7 @@
 ## Troubleshooting
 
 - [Troubleshooting](troubleshooting.md)
+
+## Migration
+
+- [Changelog](changelog.md)
