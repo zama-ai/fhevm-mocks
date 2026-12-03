@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
-import {
-    ebool,
-    euint8,
-    euint16,
-    euint32,
-    euint64,
-    euint128,
-    euint256,
-    eaddress
-} from "encrypted-types/EncryptedTypes.sol";
+import {euint8} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm, EncryptedInput, Plaintexts} from "../../../pkg/src/TestFhevm.sol";
 import {UserVault} from "../../decryptUser/UserVault.sol";
