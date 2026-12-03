@@ -18,6 +18,7 @@
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInputErrors.t.sol", "region": "indexMismatch" }],
     "related": ["types.EncryptedInput", "encrypt.encryptValues"],
     "seeAlso": [],
-    "flags": ["hand-written-value"]
+    "flags": ["hand-written-value"],
+    "reviewedApi": "sha256-6Z9qJYADvW0VOXrr2quX7VksKvVbonNyS5wm/GSa/ZA="
   }
 }

@@ -86,6 +86,7 @@
     ],
     "related": ["cheatsSafe.plaintextOf", "cheatsSafe.tryPlaintextOf"],
     "seeAlso": [],
-    "flags": ["unmetered"]
+    "flags": ["unmetered"],
+    "reviewedApi": "sha256-TYaPrmDZ5vFr1s7PSgypMAZS5biuaF41VrTVezytxuE="
   }
 }

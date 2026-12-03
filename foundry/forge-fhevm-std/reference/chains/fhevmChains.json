@@ -26,6 +26,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "listChains" }],
     "related": ["chains.getFhevmChains", "chains.getFhevmChain"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-GiaAobEFfqHiFpxyZqRs4HEbzDr9dJpaUfZpWruyu/s="
   }
 }

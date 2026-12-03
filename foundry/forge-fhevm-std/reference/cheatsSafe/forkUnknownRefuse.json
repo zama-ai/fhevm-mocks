@@ -18,6 +18,7 @@
       "cheatsSafe.resetForkUnknown"
     ],
     "seeAlso": [],
-    "flags": ["sdk-call", "fork-only", "unmetered"]
+    "flags": ["sdk-call", "fork-only", "unmetered"],
+    "reviewedApi": "sha256-zMT7Epv5KKCaEpWY50R5DotTMFLmnzjM0cxJaDShay8="
   }
 }

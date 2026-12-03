@@ -19,6 +19,7 @@
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInputErrors.t.sol", "region": "chainIdMismatch" }],
     "related": ["types.EncryptedInput", "encryptedInput.chainId"],
     "seeAlso": [],
-    "flags": ["hand-written-value"]
+    "flags": ["hand-written-value"],
+    "reviewedApi": "sha256-S9oDZpZB1jbV0csNDV7ZC2ZtH/z87bnGAIXrsxThaNs="
   }
 }

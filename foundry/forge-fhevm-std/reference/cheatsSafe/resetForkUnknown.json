@@ -119,6 +119,7 @@
     ],
     "related": ["cheatsSafe.forkUnknown", "cheatsSafe.forkUnknownRefuse"],
     "seeAlso": [],
-    "flags": ["sdk-call", "fork-only", "unmetered"]
+    "flags": ["sdk-call", "fork-only", "unmetered"],
+    "reviewedApi": "sha256-0qvqJOyWRtIIMLG2vxdLoyhLjheta/XG3kLJaZ1B3iM="
   }
 }

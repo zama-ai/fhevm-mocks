@@ -129,6 +129,7 @@
       "cheatsSafe.plaintextOf"
     ],
     "seeAlso": [],
-    "flags": ["sdk-call", "fork-only", "unmetered"]
+    "flags": ["sdk-call", "fork-only", "unmetered"],
+    "reviewedApi": "sha256-n4hH1wy0GgPntpHcJ1dV08v3DdLB6vNzNCipU6/Oh5s="
   }
 }

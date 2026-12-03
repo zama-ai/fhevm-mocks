@@ -15,6 +15,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/base/Fhevm.t.sol", "region": "fhevm" }],
     "related": ["fhevm.createSelectFork", "fhevm.selectFork", "fhevm.snapshotState", "fhevm.isForked"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-he4GyYUbLv/pnGhVJwvMd0jSxMDlcWOPPTgUOW73NYE="
   }
 }

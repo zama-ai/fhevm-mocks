@@ -19,6 +19,7 @@
         "url": "https://docs.zama.org/protocol/solidity-guides/development-guide/hcu"
       }
     ],
-    "flags": ["unmetered"]
+    "flags": ["unmetered"],
+    "reviewedApi": "sha256-ETh64GFVmTHb65LFbMEsGGqPKJJjYm8G+X/Vet3b5S4="
   }
 }

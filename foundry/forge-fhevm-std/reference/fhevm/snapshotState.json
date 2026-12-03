@@ -26,6 +26,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/fhevm/InMemory.t.sol", "region": "snapshots" }],
     "related": ["fhevm.revertToState"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-yPqX1hFXb4ct2b4TROr0opzGiRHyvrm9H+ydgRui0Ew="
   }
 }

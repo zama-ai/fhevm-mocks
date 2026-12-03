@@ -35,13 +35,10 @@
         "path": "test/examples/fhevm/AnvilMirror.t.sol",
         "region": "mirrorOff"
       },
-      {
-        "title": "Read the setting",
-        "path": "test/examples/fhevm/InMemory.t.sol",
-        "region": "anvilMirror"
-      }
+      { "title": "Read the setting", "path": "test/examples/fhevm/InMemory.t.sol", "region": "anvilMirror" }
     ],
     "related": ["fhevm.anvilMirror", "fhevm.createSelectFork"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-ds+9ux5QR4hiNkrjGyUeNGVoJzJ8W54G/rYhbntD3d0="
   }
 }

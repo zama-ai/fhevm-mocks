@@ -126,6 +126,7 @@
     ],
     "related": ["cheatsSafe.plaintextOf", "cheatsSafe.hasPlaintext"],
     "seeAlso": [],
-    "flags": ["unmetered"]
+    "flags": ["unmetered"],
+    "reviewedApi": "sha256-XEiSi5n3xTxlE5cziXG3M9jJYf5Ep0BmDGoo23RQLY8="
   }
 }

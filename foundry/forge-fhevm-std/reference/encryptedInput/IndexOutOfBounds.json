@@ -17,6 +17,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInputErrors.t.sol", "region": "indexOutOfBounds" }],
     "related": ["types.EncryptedInput", "encryptedInput.length", "encryptedInput.externalEuint32At"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-z4enZ3CBRhJPZN0Ireb40YgkxqjzzLUoN0rAHEzOo0M="
   }
 }

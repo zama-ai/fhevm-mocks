@@ -59,6 +59,7 @@
       }
     ],
     "related": ["chains.getFhevmChain", "types.FhevmChain", "types.FhevmChainData"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-LgSbiWtRIYvfwEMdQO+8Jh5FeKaTwFP4/GWqvnXf3sI="
   }
 }

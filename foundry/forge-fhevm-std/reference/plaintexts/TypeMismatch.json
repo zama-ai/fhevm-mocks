@@ -22,6 +22,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/plaintexts/PlaintextsErrors.t.sol", "region": "typeMismatch" }],
     "related": ["types.Plaintexts", "plaintexts.typeNameAt", "plaintexts.uint32At"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-2yMJptDK2aIj2WAIvM5Hbe/Yp5sOEuCM+kwMJVmOKfw="
   }
 }

@@ -16,6 +16,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/plaintexts/PlaintextsErrors.t.sol", "region": "handleNotFound" }],
     "related": ["plaintexts.plaintext", "plaintexts.handles", "types.Plaintexts"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-hEGM70C1eqD+T44gNMmZUmpXPVdhxDcxb69oDLFKnxA="
   }
 }

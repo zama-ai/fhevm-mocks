@@ -21,6 +21,7 @@
     ],
     "related": ["cheatsSafe.forkUnknownDefaultEuint32", "cheatsSafe.forkUnknownRefuse", "cheatsSafe.forkUnknown"],
     "seeAlso": [],
-    "flags": ["sdk-call", "fork-only", "unmetered"]
+    "flags": ["sdk-call", "fork-only", "unmetered"],
+    "reviewedApi": "sha256-e2+CZCepQ5VuQQM3mEtEd96IACHFTM76ErBEJ8PWBxQ="
   }
 }

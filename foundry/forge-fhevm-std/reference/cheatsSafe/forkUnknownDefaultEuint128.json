@@ -31,6 +31,7 @@
       "cheatsSafe.forkUnknownDeterministic"
     ],
     "seeAlso": [],
-    "flags": ["sdk-call", "fork-only", "unmetered"]
+    "flags": ["sdk-call", "fork-only", "unmetered"],
+    "reviewedApi": "sha256-g+paJ8XWTzDVS+FZmPBGS3RkBW91D/fwbS17kvogopU="
   }
 }

@@ -30,6 +30,7 @@
         "title": "HCU, in the FHEVM Solidity guides",
         "url": "https://docs.zama.org/protocol/solidity-guides/development-guide/hcu"
       }
-    ]
+    ],
+    "reviewedApi": "sha256-3a4xuhEv9L5JEQHOwCOhB9DFwmeTFVpEDSDM770jUT0="
   }
 }

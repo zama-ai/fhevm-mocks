@@ -31,6 +31,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "defaultGroup" }],
     "related": ["chains.defaultFhevmGroup", "chains.getFhevmChain"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-0ujGZUh1UxQC8+aUJ94BzfWqrbqoxLfo/sCiJ/UbO/g="
   }
 }

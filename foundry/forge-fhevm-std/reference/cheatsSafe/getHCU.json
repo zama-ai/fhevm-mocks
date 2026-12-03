@@ -128,6 +128,7 @@
         "url": "https://docs.zama.org/protocol/solidity-guides/development-guide/hcu"
       }
     ],
-    "flags": ["sdk-call", "unmetered", "forge-stack-only"]
+    "flags": ["sdk-call", "unmetered", "forge-stack-only"],
+    "reviewedApi": "sha256-GIFSgG1Pu275WAaVOPywAIF7nJUcbbZ3eZpPPCxaAOQ="
   }
 }

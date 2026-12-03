@@ -71,6 +71,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "setFhevmChainData" }],
     "related": ["chains.setFhevmChain", "types.FhevmChain"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-pssPMlmGllDP8huFWmX3rxM5dJVf10VqbFgfTrisoX0="
   }
 }

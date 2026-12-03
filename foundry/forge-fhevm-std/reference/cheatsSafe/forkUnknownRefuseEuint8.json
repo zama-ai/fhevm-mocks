@@ -14,6 +14,7 @@
     "examples": [{ "path": "test/examples/cheatsSafe/ForkUnknown.t.sol", "region": "refuseEachType" }],
     "related": ["cheatsSafe.forkUnknownDefaultEuint8", "cheatsSafe.forkUnknownRefuse", "cheatsSafe.resetForkUnknown"],
     "seeAlso": [],
-    "flags": ["sdk-call", "fork-only", "unmetered"]
+    "flags": ["sdk-call", "fork-only", "unmetered"],
+    "reviewedApi": "sha256-v87qPJYJr5sMAU5UYoqIzRHTX97Et4EHx5+BVc4CmBU="
   }
 }

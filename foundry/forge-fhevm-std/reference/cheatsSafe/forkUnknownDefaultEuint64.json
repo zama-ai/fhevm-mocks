@@ -27,6 +27,7 @@
     "examples": [{ "path": "test/examples/cheatsSafe/ForkUnknown.t.sol", "region": "typeDefaults" }],
     "related": ["cheatsSafe.forkUnknownRefuseEuint64", "cheatsSafe.forkUnknown", "cheatsSafe.forkUnknownDeterministic"],
     "seeAlso": [],
-    "flags": ["sdk-call", "fork-only", "unmetered"]
+    "flags": ["sdk-call", "fork-only", "unmetered"],
+    "reviewedApi": "sha256-V4oBekfjdgLsdqpEqWb5pW53P0a4rF5uJe1U/9oMXmE="
   }
 }

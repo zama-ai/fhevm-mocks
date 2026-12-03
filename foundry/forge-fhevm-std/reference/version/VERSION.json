@@ -14,6 +14,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/version/Version.t.sol", "region": "version" }],
     "related": [],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-WCkdnc02g0UYnuf1pCsx5v06dnniPNvjgXbP/yT2rqU="
   }
 }

@@ -88,6 +88,7 @@
         "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
       }
     ],
-    "flags": ["sdk-call", "unmetered"]
+    "flags": ["sdk-call", "unmetered"],
+    "reviewedApi": "sha256-lT65XL1mO9acH8Y/JZr3Imhv4snsbZua6fBfZC77nps="
   }
 }

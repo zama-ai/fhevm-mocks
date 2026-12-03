@@ -30,6 +30,7 @@
     ],
     "related": ["fhevm.createFork", "fhevm.createSelectFork"],
     "seeAlso": [],
-    "flags": ["fork-cheatcode"]
+    "flags": ["fork-cheatcode"],
+    "reviewedApi": "sha256-S84UG0L04oRPwqdI02YQJIXSW/zeNpABOnnfXi4T8kQ="
   }
 }

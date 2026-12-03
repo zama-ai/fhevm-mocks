@@ -17,6 +17,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/plaintexts/PlaintextsErrors.t.sol", "region": "indexOutOfBounds" }],
     "related": ["types.Plaintexts", "plaintexts.length", "plaintexts.uint32At"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-Mlr9mgwHExvggDHrFaJo6BUy4GXYpHDCAHpnienpqzg="
   }
 }

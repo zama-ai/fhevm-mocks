@@ -22,6 +22,7 @@
     "callouts": [],
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInputErrors.t.sol", "region": "typeMismatch" }],
     "related": ["types.EncryptedInput", "encryptedInput.typeNameAt", "encryptedInput.externalEuint32At"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-zIXpplJRodjpFSPTr9c0x4KLnryrHK2KwJ+QfHk/7hE="
   }
 }

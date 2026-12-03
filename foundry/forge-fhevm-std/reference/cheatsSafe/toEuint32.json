@@ -26,6 +26,7 @@
         "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
       }
     ],
-    "flags": ["sdk-call"]
+    "flags": ["sdk-call"],
+    "reviewedApi": "sha256-8xk749WhYFsYUbLg8VTH7iLz23XdQyh5LQ8fta2aG2Q="
   }
 }

@@ -18,6 +18,7 @@
     "examples": [{ "path": "test/examples/plaintexts/PlaintextsErrors.t.sol", "region": "lengthMismatch" }],
     "related": ["types.Plaintexts", "decrypt.decrypt", "decryptPublic.decryptPublic"],
     "seeAlso": [],
-    "flags": ["hand-written-value"]
+    "flags": ["hand-written-value"],
+    "reviewedApi": "sha256-/yME4s+p7hBDWTQX+9C5nzaHpsWIWnWh+9bafxzNdMM="
   }
 }
