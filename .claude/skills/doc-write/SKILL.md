@@ -13,6 +13,7 @@ win over this skill:
 - **NR-96**: the conventions of the text;
 - **NR-97**: the doc site, which nothing depends on;
 - **NR-98**: the doc is validated before a publication;
+- **NR-108**: the writing standard of the owner, the dos and don'ts of every doc text;
 - **R-12**: the doc of each product is committed apart, after its code and tests;
 - the rule of the product, which [PRODUCTS.md](PRODUCTS.md) names with its paths and commands.
 
@@ -48,7 +49,8 @@ Read the source of each item, not only its signature, then write, as NR-96 asks:
 4. `doc.callouts`, for the real traps only, each with what to do instead;
 5. `doc.related`, the ids a reader reaches for next.
 
-Apply the `technical-writing` skill. Claim nothing that the source does not show: read the code path, or prove the
+Apply NR-108, then the `technical-writing` skill. When the owner objects to a text, fix the text and add the
+objection to NR-108, as the rule asks. Claim nothing that the source does not show: read the code path, or prove the
 claim with a test.
 
 ## 4. Write the examples

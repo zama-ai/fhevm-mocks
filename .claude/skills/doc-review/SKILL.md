@@ -45,7 +45,7 @@ Read the file, its `api`, and the source at `api.source`, then check:
    callouts and outside links as entries, a summary that stands alone, one-line value descriptions, real names,
    "cleartext" for a value only when it is the result of a decryption, a type page that says what the type holds and
    which functions build and take it, opaque types described as such.
-7. **Style**: apply the `technical-writing` skill.
+7. **Style**: apply every do and don't of NR-108, then the `technical-writing` skill.
 
 ## 3. Report, then let the user accept
 
