@@ -203,14 +203,26 @@ function localChainOf(template: string): DocChain {
   return { group: 'local', alias: match[1] ?? '', chainId: Number(match[2]), rpcUrl: match[3] ?? '', contracts: [] };
 }
 
-/** The default group of each alias: the `setDefaultFhevmGroup("<alias>", FHEVM_<GROUP>_GROUP)` calls of the template. */
-function defaultGroupsOf(template: string): ReadonlyMap<string, string> {
+/** The `setDefaultFhevmGroup("<alias>", FHEVM_<GROUP>_GROUP)` calls of the template. */
+function explicitDefaultGroupsOf(template: string): ReadonlyMap<string, string> {
   return new Map(
     [...template.matchAll(/setDefaultFhevmGroup\("(\w+)", FHEVM_(\w+)_GROUP\);/g)].map((match) => [
       match[1] ?? '',
       (match[2] ?? '').toLowerCase(),
     ]),
   );
+}
+
+/**
+ * The default group of each alias, as the compiled table sets it: `setFhevmChain` makes the first group that
+ * registers an alias its default, and a `setDefaultFhevmGroup` call of the template, made after every chain,
+ * replaces it. In the order in which the aliases are registered.
+ */
+function defaultGroupsOf(chains: readonly DocChain[], template: string): ReadonlyMap<string, string> {
+  const defaults = new Map<string, string>();
+  for (const chain of chains) if (!defaults.has(chain.alias)) defaults.set(chain.alias, chain.group);
+  for (const [alias, group] of explicitDefaultGroupsOf(template)) defaults.set(alias, group);
+  return defaults;
 }
 
 function networkChainsOf(config: ChainsConfig, aliases: ChainAliases): readonly DocChain[] {
@@ -242,8 +254,8 @@ function networkChainsOf(config: ChainsConfig, aliases: ChainAliases): readonly 
 /** The tables between the markers of the page: the chains, the relayer of each group, the addresses of each chain. */
 export function renderChainsDoc(template: string, config: ChainsConfig, aliases: ChainAliases): string {
   const code = (value: string) => `\`${value}\``;
-  const defaults = defaultGroupsOf(template);
   const chains = [localChainOf(template), ...networkChainsOf(config, aliases)];
+  const defaults = defaultGroupsOf(chains, template);
 
   const out: string[] = [DOC_BEGIN, '', '### Built-in chains', ''];
   out.push(
@@ -282,9 +294,10 @@ export function renderChainsPage(page: string, block: string): string {
   return `${page.slice(0, begin)}${block}${page.slice(end + DOC_END.length)}`;
 }
 
-/** The table of the default group of each alias, in the order of the `setDefaultFhevmGroup` calls of the template. */
-export function renderDefaultGroupsTable(template: string): string {
-  const rows = [...defaultGroupsOf(template)].map(([alias, group]) => `| \`${alias}\` | \`${group}\` |`);
+/** The table of the default group of each alias, as the compiled table sets it, in the order in which the aliases are registered. */
+export function renderDefaultGroupsTable(template: string, config: ChainsConfig, aliases: ChainAliases): string {
+  const chains = [localChainOf(template), ...networkChainsOf(config, aliases)];
+  const rows = [...defaultGroupsOf(chains, template)].map(([alias, group]) => `| \`${alias}\` | \`${group}\` |`);
   if (rows.length === 0) fail(`${TEMPLATE_PATH} has no setDefaultFhevmGroup("<alias>", FHEVM_<GROUP>_GROUP) call`);
   return ['| Alias | Default group |', '| --- | --- |', ...rows].join('\n');
 }
@@ -322,7 +335,10 @@ export function generateStdFhevmChains(options: { readonly check: boolean }): 'w
   const outputs: ReadonlyArray<readonly [string, string]> = [
     [OUTPUT_PATH, renderStdFhevmChains(template, config, aliases)],
     [DOC_PAGE_PATH, renderChainsPage(page, renderChainsDoc(template, config, aliases))],
-    [DEFAULT_GROUPS_REFERENCE_PATH, renderDefaultGroupsReference(reference, renderDefaultGroupsTable(template))],
+    [
+      DEFAULT_GROUPS_REFERENCE_PATH,
+      renderDefaultGroupsReference(reference, renderDefaultGroupsTable(template, config, aliases)),
+    ],
   ];
 
   const stale = outputs.filter(([path, rendered]) => {
