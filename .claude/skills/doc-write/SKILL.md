@@ -22,17 +22,17 @@ stop, and say what its rule must decide first.
 
 ## 1. Mark the API in the source
 
-1. Add the source to the product's list of sources read, the "Sources read" row of `PRODUCTS.md`. A source that the
-   list does not name is not checked. This is a tooling change.
-2. Run the check. It must fail on every function of that source that is not private: that shows it reads the
-   source.
-3. Add the product's marker to every function of the source that is not private, one per overload: each gets a
-   page. Making a function private instead removes it from the published API, a breaking change: only the user
-   decides it, and it goes in commits of its own (R-11). A function that is not API and cannot be private, as a
-   `virtual` or `override` hook, or a helper that another contract of the package calls, is a case the product's rule
-   may not cover: stop, take the source out of the list again, and raise it.
-4. A type that a marked function takes or returns is API too: mark it, and add the source that declares it to the
-   list, with the functions attached to it.
+1. Find the elements to document: the "Sources read" row of `PRODUCTS.md` says which files the check reads. For
+   `@fhevm/forge`, every file of `pkg/src` outside a `_` folder is public, and every element of a public file is API
+   (FR-44). A new public file, or a file moved out of `_private/`, adds to the published API: only the user decides
+   it.
+2. Run the check. It must fail on every element that carries no marker: that shows it reads the source.
+3. Add the product's marker to every element, one per overload: each gets a page. A hook (FR-44) and an override carry no
+   marker. A helper that is not API moves to `_private/`, and making an
+   element private removes it from the published API, a breaking change: only the user decides it, and it goes in
+   commits of its own (R-11).
+4. A type that a marked function takes or returns is API too: mark it. A type that another package declares is listed
+   in `FORGE_STD_EXTERNAL_TYPES` of `fhevm-npm/base/forge-std-api.ts` instead, and gets no page.
 
 ## 2. Scaffold
 
@@ -49,8 +49,8 @@ Read the source of each item, not only its signature, then write, as NR-96 asks:
 4. `doc.callouts`, for the real traps only, each with what to do instead;
 5. `doc.related`, the ids a reader reaches for next.
 
-Apply NR-108, then the `technical-writing` skill. When the owner objects to a text, fix the text and add the
-objection to NR-108, as the rule asks. Claim nothing that the source does not show: read the code path, or prove the
+Apply NR-108, then the `technical-writing` skill. When the owner objects to a text, fix the text and propose the
+objection as an entry of NR-108, for the owner to approve, as the rule asks. Claim nothing that the source does not show: read the code path, or prove the
 claim with a test.
 
 ## 4. Write the examples
