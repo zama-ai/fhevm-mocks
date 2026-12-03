@@ -382,3 +382,39 @@ any other exception.
 
 No script checks it, on purpose for now. Agents load the rule at the start of every session, through the
 `commit-published-apart` skill in `.claude/skills/`, and the review checks it.
+
+<a id="r-13"></a>
+
+## R-13: A new version brings its doc up to date, and a doc changes alone `[GAP]`
+
+> A new version of a published package comes with its doc brought up to date, a fix to the doc needs no new version, and no check ties the two both ways.
+
+Check: missing.
+
+Evidence:
+
+- Gap, no check: nothing fails when a published package gets a new version and its doc is not brought up to date for it; `fhevm-npm/commands/version-apply.ts` only rewrites the versions on the pages (NR-103). Fix: once I-133 decides what "up to date" means and which new versions count, a check that fails when the version of `pkg/package.json` is newer than the version the doc was last brought up to date for.
+
+Issues: I-133.
+
+The doc and the code of a published package do not change at the same pace. A new version changes what users get, so
+the doc must follow it. A mistake in the doc, a missing guide, or an unclear page can be fixed at any time, and a reader
+gets the fix without waiting for a release.
+
+The doc of a published package is what [R-12](../entries/R-12.md) calls it: every file that documents the package outside its
+payload directory. A doc file inside the payload, as `pkg/README.md`, ships in the package. npm never publishes a
+version twice, so a fix to that file reaches users only with a new version.
+
+1. When a published package gets a new version, bring its doc up to date for that version.
+2. A fix or an edit of the doc alone needs no new version of the package and no change to its code.
+3. So the link between the doc and the code goes one way. A check of fhevm-npm may fail when the code changes and the
+   doc does not follow, as `sync doc-versions --check` ([NR-103](../../../fhevm-npm/rules/entries/NR-103.md)) and the
+   review digest of [NR-94](../../../fhevm-npm/rules/entries/NR-94.md) do. No check fails when the doc changes and the
+   code does not: none asks for a new version because the doc changed, and none holds a change to the doc until a
+   release.
+
+#### How it is checked
+
+No check covers point 1 yet: [I-133](../../../__issues__/entries/I-133.md) must first decide what it asks. Point 2
+follows from point 3. Point 3 limits the checks themselves, so the review of every new or changed check of fhevm-npm
+checks it.
