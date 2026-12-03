@@ -1,0 +1,12 @@
+{
+  "target": "docs/solidity-guides",
+  "root": "hardhat",
+  "pages": {
+    "reference/cleartext-constants.md": "hardhat/reference/cleartext-constants.md"
+  },
+  "outside": {
+    "solidity-guides/handles.md": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles",
+    "solidity-guides/decryption/oracle.md": "https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle",
+    "solidity-guides/contract_addresses.md": "https://docs.zama.org/protocol/solidity-guides/smart-contract/configure/contract_addresses"
+  }
+}
