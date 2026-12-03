@@ -37,6 +37,7 @@ chain is the endpoint that `getFhevmChain` uses when you give none.
 | --- | --- | --- | --- | --- |
 | `local` | `anvil` | 31337 | Yes | http://127.0.0.1:8545 |
 | `mainnet` | `mainnet` | 1 | Yes | https://eth.llamarpc.com |
+| `mainnet` | `bnb_smart_chain` | 56 | Yes | https://bsc-dataseed1.binance.org |
 | `mainnet` | `polygon` | 137 | Yes | https://polygon-rpc.com |
 | `testnet` | `sepolia` | 11155111 | Yes | https://sepolia.infura.io/v3/b9794ad1ddf84dfb8c34d6bb5dca2001 |
 | `testnet` | `polygon_amoy` | 80002 | Yes | https://rpc-amoy.polygon.technology |
@@ -66,6 +67,18 @@ chain is the endpoint that `getFhevmChain` uses when you give none.
 | `kmsVerifier` | `0x77627828a55156b04Ac0DC0eb30467f1a552BB03` |
 | `protocolConfig` | `0xD8236B57394f90726b26aB25D38CeAC776E1a7C4` |
 | `kmsGeneration` | `0xf102cC9A9D2174630c394f5b7B7D63104E348daa` |
+| `decryption` | `0x0f6024a97684f7d90ddb0fAAD79cB15F2C888D24` |
+| `inputVerification` | `0xcB1bB072f38bdAF0F328CdEf1Fc6eDa1DF029287` |
+
+#### `mainnet`, `bnb_smart_chain`
+
+| Field | Address |
+| --- | --- |
+| `acl` | `0xf54F39596A0CADd7b6f3611053e710CC334f5bc9` |
+| `fhevmExecutor` | `0x2bD8708Aab9DE5D65f52E351893878e4D6a0db25` |
+| `inputVerifier` | `0x0F2F81FCE830d920B83fF67BA0b3CB2F1eD05104` |
+| `kmsVerifier` | `0x38956e8Cf7Fd93C1EC70740b14Ba81CB75cFa06F` |
+| `protocolConfig` | `0xe66Ce856Eb5206237b3F5e6bC33B76aeEE05D839` |
 | `decryption` | `0x0f6024a97684f7d90ddb0fAAD79cB15F2C888D24` |
 | `inputVerification` | `0xcB1bB072f38bdAF0F328CdEf1Fc6eDa1DF029287` |
 
