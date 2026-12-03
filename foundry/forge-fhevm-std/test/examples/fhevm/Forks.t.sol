@@ -6,7 +6,7 @@ import {externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 import {TestFhevm} from "../../../pkg/src/TestFhevm.sol";
 import {ForkBlocks} from "../../shared/ForkBlocks.sol";
 
-/// @notice The examples of the fork functions of the `fhevm` handle: quoted from their regions. Each test forks
+/// @notice The examples of the fork functions of the `fhevm` cheatcodes: quoted from their regions. Each test forks
 ///         Sepolia, and skips when the run gives no RPC URL for Sepolia.
 contract FhevmForksExample is TestFhevm {
     FhevmChain internal sepolia;
@@ -94,6 +94,25 @@ contract FhevmForksExample is TestFhevm {
     }
 
     // [!endregion ok]
+
+    // [!region createForkNotOk]
+    function test_notOk_createForkThroughVm() public {
+        vm.skip(!forked);
+
+        // Not OK: vm creates the fork from a URL, and the library never learns which stack of Sepolia it holds.
+        uint256 forkId = vm.createFork(sepolia.rpcUrl, older);
+        fhevm.selectFork(forkId);
+
+        // Sepolia runs two FHEVM stacks, testnet and devnet: the next SDK call cannot tell which one the test is on.
+        try this.encryptUint32Externally(5) {
+            fail();
+        } catch (bytes memory reason) {
+            // vm.indexOf returns type(uint256).max when the text is not found.
+            assertTrue(vm.indexOf(string(reason), "AMBIGUOUS FHEVM GROUP") != type(uint256).max);
+        }
+    }
+
+    // [!endregion createForkNotOk]
 
     // [!region notOk]
     function test_notOk_forkThroughVm() public {

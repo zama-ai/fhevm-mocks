@@ -3,7 +3,7 @@ pragma solidity ^0.8.24;
 
 import {TestFhevm} from "../../../pkg/src/TestFhevm.sol";
 
-/// @notice The example of the `fhevm` handle: quoted from its region.
+/// @notice The example of the `fhevm` cheatcodes: quoted from its region.
 contract FhevmHandleExample is TestFhevm {
     // [!region fhevm]
     function test_theFhevmHandleNeedsNoImport() public {

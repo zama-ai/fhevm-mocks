@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {TestFhevm} from "../../../pkg/src/TestFhevm.sol";
 import {EncryptedValues} from "../contracts/EncryptedValues.sol";
 
-/// @notice The examples of the `fhevm` handle on the in-memory stack: quoted from their regions. No network.
+/// @notice The examples of the `fhevm` cheatcodes on the in-memory stack: quoted from their regions. No network.
 contract FhevmInMemoryExample is TestFhevm {
     EncryptedValues internal values;
 
