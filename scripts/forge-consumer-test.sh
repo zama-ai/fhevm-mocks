@@ -14,13 +14,21 @@
 # compiles), the remapping must point at lib/, both README blocks must be found and non-empty, and the test
 # run must report exactly one passing test_increment.
 #
-# Usage: ./scripts/forge-consumer-test.sh <repo> <commit> [--work-dir DIR] [--keep]
+# Usage: ./scripts/forge-consumer-test.sh <repo> <commit> [--backfill TAG] [--work-dir DIR] [--keep]
 #
 #   <repo>          `owner/name` on GitHub, installed with `forge install … @rev=<commit>` — what CI does.
 #                   A local directory instead emulates forge install with a git submodule at <commit>,
 #                   for testing a branch that has not been pushed. forge install itself can't read a path.
 #   <commit>        full commit SHA of the ready-to-mirror branch. Never a branch name: a ref with a `/`
 #                   is misparsed by forge install, and a branch moves while the test runs.
+#   --backfill TAG  test a release tagged before the README had its consumer-test markers (v0.13.0,
+#                   v0.13.1), for backfilling it into the mirror. A tagged release can't be changed, so:
+#                   - the dependency versions are read from TAG, not from this checkout;
+#                   - the README quickstart is skipped: the old README has no markers;
+#                   - instead, the installed commit's tree must equal TAG:foundry/forge-fhevm-std/pkg,
+#                     so the commit holds exactly that release.
+#                   The install, the remapping guards and the build of every shipped file still run.
+#                   TAG must exist in this checkout (git fetch --tags).
 #   --work-dir DIR  build the project in DIR, which must not exist (default: a new temporary directory).
 #                   It must be outside this checkout and outside a local <repo>: a consumer test runs
 #                   outside every workspace.
@@ -28,13 +36,13 @@
 #   -h, --help      print this header and exit.
 #
 # The user-side dependencies are installed with Foundry's own tools only, never npm, at the versions
-# forge-fhevm-std is built with:
+# forge-fhevm-std is built with (with --backfill, as of that tag):
 # - forge-std, at the version in foundry/forge-fhevm-std/foundry.toml, with `forge install` into lib/;
 # - encrypted-types, at the floor of its range in foundry/forge-fhevm-std/package.json, with `forge install`
 #   from its git repository (see encrypted_types_ref for which git ref holds which npm version);
 # - @fhevm/solidity, at the floor of its range in that package.json, with `forge soldeer install` of the
 #   Soldeer package @fhevm-solidity into dependencies/. Its lib/ and config/ are identical to the npm
-#   package's (checked for 0.13.4).
+#   package's (checked for 0.13.3 and 0.13.4).
 #
 # Example:
 #   ./scripts/forge-consumer-test.sh zama-ai/fhevm-mocks "$(git ls-remote origin refs/heads/forge-0.14.x | cut -f1)"
@@ -69,10 +77,12 @@ repo=""
 commit=""
 work_dir=""
 keep=0
+backfill=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h | --help) usage; exit 0 ;;
     --work-dir) [[ $# -ge 2 ]] || fail "--work-dir needs a value"; work_dir="$2"; shift 2 ;;
+    --backfill) [[ $# -ge 2 ]] || fail "--backfill needs a tag"; backfill="$2"; shift 2 ;;
     --keep) keep=1; shift ;;
     -*) fail "unknown option $1 (see --help)" ;;
     *)
@@ -83,20 +93,43 @@ while [[ $# -gt 0 ]]; do
       shift ;;
   esac
 done
-[[ -n "$repo" && -n "$commit" ]] || fail "usage: $0 <repo> <commit> [--work-dir DIR] [--keep]"
+[[ -n "$repo" && -n "$commit" ]] || fail "usage: $0 <repo> <commit> [--backfill TAG] [--work-dir DIR] [--keep]"
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "<commit> must be a full 40-character commit SHA, got '$commit'"
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-std_dir="$root/foundry/forge-fhevm-std"
+readonly STD_PATH=foundry/forge-fhevm-std
 
 # --- the user-side versions, from what forge-fhevm-std is built with --------------------------------------
-solidity_range="$(node -p "require('$std_dir/package.json').devDependencies['@fhevm/solidity'] ?? ''")"
+# From this checkout, or with --backfill from the tag: an old release was built with its own versions.
+if [[ -n "$backfill" ]]; then
+  git -C "$root" rev-parse -q --verify "refs/tags/$backfill^{commit}" > /dev/null \
+    || fail "--backfill $backfill: no such tag in $root (git fetch --tags)"
+  backfill_tree="$(git -C "$root" rev-parse -q --verify "refs/tags/$backfill:$STD_PATH/pkg")" \
+    || fail "--backfill $backfill: the tag has no $STD_PATH/pkg"
+  versions_from="tag $backfill"
+else
+  versions_from="$root"
+fi
+std_file() { # <file under foundry/forge-fhevm-std> → its content, from this checkout or from the tag
+  if [[ -n "$backfill" ]]; then
+    git -C "$root" show "refs/tags/$backfill:$STD_PATH/$1" || fail "no $STD_PATH/$1 in tag $backfill"
+  else
+    cat "$root/$STD_PATH/$1"
+  fi
+}
+dev_dependency() { # <package name> → its range in devDependencies of foundry/forge-fhevm-std/package.json
+  std_file package.json | node -e '
+    const pkg = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    console.log(pkg.devDependencies?.[process.argv[1]] ?? "");
+  ' "$1"
+}
+solidity_range="$(dev_dependency @fhevm/solidity)"
 solidity_version="${solidity_range#[~^]}"
-types_range="$(node -p "require('$std_dir/package.json').devDependencies['encrypted-types'] ?? ''")"
-forge_std_version="$(sed -n 's/^forge-std = "\([0-9.]*\)"$/\1/p' "$std_dir/foundry.toml")"
-[[ -n "$solidity_range" ]] || fail "no @fhevm/solidity in $std_dir/package.json"
-[[ -n "$types_range" ]] || fail "no encrypted-types in $std_dir/package.json"
-[[ -n "$forge_std_version" ]] || fail "no forge-std version in $std_dir/foundry.toml"
+types_range="$(dev_dependency encrypted-types)"
+forge_std_version="$(std_file foundry.toml | sed -n 's/^forge-std = "\([0-9.]*\)"$/\1/p')"
+[[ -n "$solidity_range" ]] || fail "no @fhevm/solidity in $STD_PATH/package.json ($versions_from)"
+[[ -n "$types_range" ]] || fail "no encrypted-types in $STD_PATH/package.json ($versions_from)"
+[[ -n "$forge_std_version" ]] || fail "no forge-std version in $STD_PATH/foundry.toml ($versions_from)"
 types_version="${types_range#[~^]}"
 types_ref="$(encrypted_types_ref "$types_version")" \
   || fail "no git ref known for encrypted-types $types_version (from '$types_range'); add one to encrypted_types_ref"
@@ -155,6 +188,7 @@ mkdir -p "$(dirname "$work_dir")"
 
 echo "==> project:  $work_dir"
 echo "==> install:  $repo @ $commit"
+[[ -z "$backfill" ]] || echo "==> backfill: release $backfill, no README quickstart; the tree must equal $backfill:$STD_PATH/pkg"
 echo "==> user deps: forge-std v$forge_std_version, encrypted-types $types_version ($types_ref), @fhevm/solidity $solidity_version (Soldeer)"
 
 forge init --empty --offline "$work_dir" > /dev/null
@@ -197,6 +231,11 @@ else
 fi
 [[ -d "lib/$ALIAS" ]] || fail "forge install did not put $ALIAS in lib/"
 [[ "$(git -C "lib/$ALIAS" rev-parse HEAD)" == "$commit" ]] || fail "lib/$ALIAS is not at $commit"
+if [[ -n "$backfill" ]]; then
+  installed_tree="$(git -C "lib/$ALIAS" rev-parse "HEAD^{tree}")"
+  [[ "$installed_tree" == "$backfill_tree" ]] \
+    || fail "$commit has tree $installed_tree, but $backfill:$STD_PATH/pkg is $backfill_tree: it is not release $backfill"
+fi
 
 # --- @fhevm/solidity from Soldeer, last ------------------------------------------------------------------
 forge soldeer install "@fhevm-solidity~$solidity_version" < /dev/null
@@ -224,6 +263,9 @@ done
   || fail "more than one encrypted-types/ remapping: two copies would make two incompatible euint* types"
 
 # --- the README's HelloWorld -----------------------------------------------------------------------------
+if [[ -n "$backfill" ]]; then
+  echo "==> backfill: README quickstart skipped (the README of $backfill has no consumer-test markers)"
+else
 # Each `<!-- consumer-test: <path> -->` marker in the installed README is followed by one fenced code
 # block: that block is the file <path>. Exactly two are expected.
 readme="lib/$ALIAS/README.md"
@@ -260,8 +302,13 @@ node -e '
   }
   console.log("[PASS] " + passed[0] + ": exactly 1 passed");
 ' || fail "the test run did not report exactly one passing test_increment"
+fi
 
 echo "==> forge build lib/$ALIAS/src (every shipped file)"
 forge build "lib/$ALIAS/src" || fail "a file of lib/$ALIAS/src does not compile with the documented dependencies"
 
-echo "==> OK: $repo @ $commit installs, runs the README quickstart, and compiles"
+if [[ -n "$backfill" ]]; then
+  echo "==> OK: $repo @ $commit is release $backfill, installs, and compiles"
+else
+  echo "==> OK: $repo @ $commit installs, runs the README quickstart, and compiles"
+fi
