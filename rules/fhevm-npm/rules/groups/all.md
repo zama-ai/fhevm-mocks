@@ -4325,6 +4325,10 @@ protocol, and not how a plugin of that tool works.
   holds a handle is named `handle`; a parameter that holds a number to encrypt is named `value`.
   - Not OK: `plaintexts.plaintext(value)`, which reads as if `value` were `1`, `2` or `3`.
   - OK: `plaintexts.plaintext(handle)`.
+- **Don't** use "handle" for anything else than the reference to an encrypted value. The word is reserved: `fhevm` is
+  the member that gives a test the `fhevm` cheatcodes, not a handle.
+  - Not OK: "The `fhevm` handle", "Fork through the `fhevm` handle".
+  - OK: "The `fhevm` cheatcodes", "Fork through the `fhevm` cheatcodes".
 - **Do** use the term that the reader would search for: "an archive node", not "an endpoint that serves the state of
   old blocks too".
 - **Do** state a limit as a fact of the specification, not as an order.

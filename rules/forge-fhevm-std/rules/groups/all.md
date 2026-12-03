@@ -353,7 +353,7 @@ Evidence:
 Issues: I-34.
 
 Everything that can go wrong because a
-test is SET UP wrong — the `fhevm` handle missing, a fork entered through `vm` instead of `fhevm` (drift),
+test is SET UP wrong — the `fhevm` cheatcodes missing, a fork entered through `vm` instead of `fhevm` (drift),
 a fork whose stack was never named, a chain running a protocol version this SDK does not vendor, a
 deployer nonce that is not where the local deploy expects it, a cheat called on the wrong kind of stack —
 reverts with an ASCII-decorated, multi-line message that says WHAT happened, WHY it is refused, and the
