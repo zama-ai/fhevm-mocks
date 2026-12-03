@@ -47,6 +47,7 @@ contract ChainsExample is TestFhevm {
         assertEq(defaultFhevmGroup("polygon_amoy"), FHEVM_TESTNET_GROUP);
         assertEq(defaultFhevmGroup("bnb_smart_chain_testnet"), FHEVM_TESTNET_GROUP);
         assertEq(defaultFhevmGroup("hoodi"), FHEVM_DEVNET_GROUP);
+        assertEq(defaultFhevmGroup("bnb_smart_chain"), FHEVM_MAINNET_GROUP);
 
         // An alias that the table does not hold has no default group.
         assertEq(defaultFhevmGroup("arbitrum"), "");
