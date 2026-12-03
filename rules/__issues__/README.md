@@ -29,7 +29,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group                   | Description                                                                                | Issues | Full text                           |
 | ----------------------- | ------------------------------------------------------------------------------------------ | ------ | ----------------------------------- |
-| [Decisions](#decisions) | Each issue waits for a decision from the owner, and says what each answer changes.         | 46     | [decisions.md](groups/decisions.md) |
+| [Decisions](#decisions) | Each issue waits for a decision from the owner, and says what each answer changes.         | 47     | [decisions.md](groups/decisions.md) |
 | [Cleanup](#cleanup)     | Each issue is a change to the rules or the definitions in `rules/`, and needs no decision. | 2      | [cleanup.md](groups/cleanup.md)     |
 | [Code](#code)           | Each issue is a change to the code repository, and a new or tighter check fails first.     | 84     | [code.md](groups/code.md)           |
 
@@ -83,6 +83,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [I-130](entries/I-130.md) `[RETIRED]`  | Where the hand-written pages of a product live                     | Merged into I-132.                                                                                                                                                                                                   |            |
 | [I-131](entries/I-131.md) `[QUESTION]` | What the installation page adds to the Foundry model               | The Foundry installation page has no Prerequisites section and no step that verifies the install, and NR-100 follows it.                                                                                             |            |
 | [I-132](entries/I-132.md) `[QUESTION]` | The links between pages and the reference, and the list of sources | The pages live in the docs folder of the product, and three points still wait for a decision, how a page links a name to its reference item, how a reference item links to a page, and where the list of sources is. |            |
+| [I-133](entries/I-133.md) `[QUESTION]` | What a new version asks of the doc                                 | R-13 asks the doc to follow each new version of its package, and two points wait for a decision, what "up to date" means and which new versions count.                                                               |            |
 
 ## Cleanup
 

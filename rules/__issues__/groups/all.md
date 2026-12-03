@@ -2508,3 +2508,27 @@ Affects [NR-94](../../fhevm-npm/rules/entries/NR-94.md), [NR-96](../../fhevm-npm
 [NR-97](../../fhevm-npm/rules/entries/NR-97.md), [NR-101](../../fhevm-npm/rules/entries/NR-101.md),
 [NR-102](../../fhevm-npm/rules/entries/NR-102.md), [NR-105](../../fhevm-npm/rules/entries/NR-105.md),
 [R-07](../../global/rules/entries/R-07.md).
+
+<a id="i-133"></a>
+
+## I-133: What a new version asks of the doc `[QUESTION]`
+
+> R-13 asks the doc to follow each new version of its package, and two points wait for a decision, what "up to date" means and which new versions count.
+
+**What "up to date" means.**
+
+- **The generated versions only:** `version apply` already rewrites them
+  ([NR-103](../../fhevm-npm/rules/entries/NR-103.md)). R-13 needs no new check, and a page whose text is wrong for the
+  new version still passes.
+- **A review recorded against the version:** the doc records the version it was last reviewed for, as a reference item
+  records `doc.reviewedApi` ([NR-94](../../fhevm-npm/rules/entries/NR-94.md)), and a check fails when
+  `pkg/package.json` is newer. R-13 gets a check that can fail, and every new version needs a review of the doc. The
+  record may be one per page or one per doc.
+
+**Which new versions count.** The doc lives on `release/X.Y.x` branches.
+
+- **Every new version, a patch included.**
+- **A new minor or major version only:** a patch, as 0.14.1 to 0.14.2, leaves the doc as it is, and one doc serves the
+  whole `X.Y.x` line.
+
+Affects [R-13](../../global/rules/entries/R-13.md).
