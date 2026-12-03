@@ -467,10 +467,9 @@ Evidence:
 
 - `hardhat/v3/plugin/pkg/package.json:2` shows `@fhevm/hardhat-plugin-v3`, a published API with no reference. Fix: give it a reference and a check that holds it equal to its source, under a rule of its own.
 - `fhevm-npm/base/forge-std-doc.ts:699` shows that the check reads the text of `doc` and of the value descriptions only to see that it is not empty: a text with MDX, JSX, or a URL to another item of the reference passes. Fix: check those strings.
-- Pending owner decision, issue I-128: Is a custom error, or an event, an item of a reference?
 - Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
-Issues: I-128, I-132.
+Issues: I-132.
 
 A package that publishes an API keeps a reference of that API in its own folder: the source of truth of what the
 package promises. A reader of the source cannot tell a promised entry point from one that only happens to be
@@ -482,7 +481,7 @@ reachable, and a change to the reference is a change to the API that a reviewer 
 
 #### What a reference holds
 
-- One JSON file per item of the API: a function with all its overloads, or a type. A site renders each file as one
+- One JSON file per item of the API: a function with all its overloads, a type, a custom error, or a constant. A site renders each file as one
   page, and nothing in the file is specific to a site generator: prose is plain Markdown, and a link to another item
   is its id.
 - `api` declares the item: its signature, and a one-line description of each parameter, return value, and field. It
@@ -553,10 +552,9 @@ Check: missing.
 Evidence:
 
 - Gap, no check: nothing reads the text of a reference for callout syntax such as `:::note`, or for a link out of the reference that is not in `doc.seeAlso`, although a script could. The content and the words can only be reviewed. Fix: a check over the strings of `doc` and of the value descriptions.
-- Pending owner decision, issue I-126: How does a reference treat a type from another package, as `externalEbool`?
 - Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
-Issues: I-126, I-132.
+Issues: I-132.
 
 The text of a reference ([NR-94](../entries/NR-94.md)) is read by a test author, often a beginner, on whatever site renders it.
 NR-94 says that the text is plain Markdown and that a link to another item is its id; it is public text, so
@@ -566,7 +564,8 @@ NR-94 says that the text is plain Markdown and that a link to another item is it
 #### Form
 
 - A callout is an entry of `doc.callouts`, never syntax in the text. Its kind is `warning` for a mistake that fails,
-  `note` for a limit, `tip` for a better way, and `danger` only for a loss of funds or secrets.
+  `note` for a limit, `tip` for a better way, and `danger` only for a misuse that makes a test pass while it proves nothing, or for a loss of funds or
+  secrets.
 - A link out of the reference is an entry of `doc.seeAlso`.
 
 #### Content
@@ -579,6 +578,8 @@ NR-94 says that the text is plain Markdown and that a link to another item is it
   gets, not only its type. The same name means the same thing in every overload of an item.
 - `related` names the items that a reader of the page reaches for next, not every sibling.
 - The page of a struct or an enum says what it holds, which functions build it, and which take it.
+- A struct that another package declares gets no page. The reference names the package that declares it, as
+  `CoprocessorConfig` of `@fhevm/solidity`, from `FORGE_STD_EXTERNAL_TYPES` of `fhevm-npm/base/forge-std-api.ts`.
 
 #### Words
 
@@ -635,7 +636,7 @@ Check: missing.
 Evidence:
 
 - Gap, no check: `publish check` reads neither the reference nor its links, and `Makefile:815` keeps `check-forge-std-doc` off the publish path. `check md-links` exits 0 when `mlc` is not installed, reads no JSON, and checks no `doc.seeAlso` URL. Fix: make `publish check` run the reference check of each package it publishes, and a link check of the reference. Step 3 stays a person's review.
-- Gap, no check: none of the page checks of step 1 exists, nor runs on the publish path: the install lane of NR-100, the block comparison of NR-101, the versions of NR-103, the errors page of NR-104, and the README of NR-105. Fix: run each on the publish path once it exists.
+- Gap, no check: no page check of step 1 runs on the publish path. The checks of NR-103 (`sync doc-versions --check`), NR-106 (`check docs`) and NR-107 (`sync error-pages --check`) run in `make check` and `make check-pre`, not on the publish path; the install lane of NR-100, the block comparison of NR-101, the quoted messages of NR-104, and the README of NR-105 have no check yet. Fix: run each on the publish path once it exists.
 
 A published package carries the promise that its reference describes ([NR-94](../entries/NR-94.md)). A publication with a stale
 or broken doc gives users a reference that does not match the code they install. Before a package that has a
@@ -644,8 +645,8 @@ reference is published on npmjs, in this order:
 1. **The doc checks pass:** every fhevm-npm check of the package's reference, as
    `./fhevm-npm-cli sync forge-std-doc --check` for `@fhevm/forge`, and the package's examples
    ([NR-95](../entries/NR-95.md)). The checks of its pages run too: the install lane ([NR-100](../entries/NR-100.md)), the block comparison
-   ([NR-101](../entries/NR-101.md)), the versions ([NR-103](../entries/NR-103.md)), the errors page ([NR-104](../entries/NR-104.md)), and the README
-   ([NR-105](../entries/NR-105.md)). A person runs the blocks that no lane runs: the shell blocks of NR-101, and the "Installing
+   ([NR-101](../entries/NR-101.md)), the versions ([NR-103](../entries/NR-103.md)), the quoted messages ([NR-104](../entries/NR-104.md)), the README
+   ([NR-105](../entries/NR-105.md)), the export map ([NR-106](../entries/NR-106.md)), and the error pages ([NR-107](../entries/NR-107.md)). A person runs the blocks that no lane runs: the shell blocks of NR-101, and the "Installing
    specific versions", "Updating", and "Uninstalling" blocks of NR-100.
 2. **Every link resolves:** `./fhevm-npm-cli check md-links`, online. The run counts only when it reports the files it
    checked: without `mlc` installed, it checks nothing. Each `doc.seeAlso` URL of the reference is opened by hand.

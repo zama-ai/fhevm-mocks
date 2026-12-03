@@ -90,7 +90,7 @@ Check: missing.
 Evidence:
 
 - Conflicts with FR-19b.
-- The heading of FR-19b states the lead of this rule again: a value is read from the executor. The code agrees with both at `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:1265`. Fix: keep one statement.
+- The heading of FR-19b states the lead of this rule again: a value is read from the executor. The code agrees with both at `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol`. Fix: keep one statement.
 - Pending owner decision, issue I-35: Is an accurate history passage, such as the removed event replay, a retired passage or acceptable rationale?
 - Pending owner decision, issue I-36: Does a rule that repeats one sentence of another rule count as `[CONFLICT]`?
 
@@ -229,7 +229,7 @@ Check: missing.
 Evidence:
 
 - `host-contracts-cleartext/v14/pkg/forge/src/LibForgeFhevmHostVersions.sol:108-121` shows the floors and ceilings of the previous line, which the rule places in `LibFhevmVersion`. Fix: name `LibForgeFhevmHostVersions`.
-- `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:935` shows `_upgradeCleartextIfOneGenerationBehind`, which also upgrades a cleartext stack one generation back, through `host-contracts-cleartext/v14/pkg/forge/src/LibForgeFhevmUpgrade.sol:292`. Fix: add the cleartext case.
+- `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol:838` shows `_upgradeCleartextIfOneGenerationBehind`, which also upgrades a cleartext stack one generation back, through `host-contracts-cleartext/v14/pkg/forge/src/LibForgeFhevmUpgrade.sol:292`. Fix: add the cleartext case.
 
 Issues: I-21.
 
@@ -299,7 +299,7 @@ Evidence:
 
 - Conflicts with FR-25.
 - FR-25 states this rule again for a handle minted before the fork: the test states its value or picks a per-type policy. Fix: merge FR-25 into this rule.
-- `foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:312` shows `forkUnknown(euint32 value, uint32 clear)`, and the rule writes `forkUnknown(handle, value)`. Fix: write `forkUnknown(value, clear)`.
+- `foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:358` shows `forkUnknown(euint32 value, uint32 clear)`, and the rule writes `forkUnknown(handle, value)`. Fix: write `forkUnknown(handle, clear)`, as FR-31 names the parameter.
 
 Issues: I-13, I-21.
 
@@ -406,8 +406,8 @@ Check: missing.
 
 Evidence:
 
-- `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:857` calls `LibForgeFhevmStack.defineCleartextContexts`. `LibForgeFhevmContexts`, which the rule names, does not exist. Fix: name `LibForgeFhevmStack`.
-- `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:829-833` shows that a roll resets only `_forkPrepared`. No fork replay exists. Fix: remove the replay from the roll sentence.
+- `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol:760` calls `LibForgeFhevmStack.defineCleartextContexts`. `LibForgeFhevmContexts`, which the rule names, does not exist. Fix: name `LibForgeFhevmStack`.
+- `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol:733-736` shows that a roll resets only `_forkPrepared`. No fork replay exists. Fix: remove the replay from the roll sentence.
 - `host-contracts-cleartext/v14/pkg/forge/src/LibForgeFhevmStack.sol:532-552` shows that the KMS signer swap needs committee confirmations and an epoch activation after the owner's proposal, so both levers are not only `onlyACLOwner`. Fix: describe the v14 steps.
 
 A production `InputVerifier` is
@@ -432,7 +432,7 @@ Evidence:
 
 - Conflicts with FR-19c.
 - FR-19c states the same rule: a test states the value of a handle the stack did not compute, or picks a per-type policy. Fix: merge this rule into FR-19c.
-- `foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:377-457` shows the policy API `forkUnknownDefaultE*`, `forkUnknownRefuse*` and `forkUnknownDeterministic`. `useRandomUnknownHandles` exists nowhere, and `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:392` names `useFixedUnknownHandle`. Fix: use the names of the user API.
+- `foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:377-457` shows the policy API `forkUnknownDefaultE*`, `forkUnknownRefuse*` and `forkUnknownDeterministic`. `useRandomUnknownHandles` exists nowhere, and `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol:295` names `useFixedUnknownHandle`. Fix: use the names of the user API.
 
 Issues: I-13.
 

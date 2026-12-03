@@ -74,9 +74,9 @@ keeps hitting.
 
 <a id="fr-12"></a>
 
-## FR-12: A user never hears the word handle `[VIOLATED]`
+## FR-12: A user never handles a `bytes32` `[VIOLATED]`
 
-> The public API speaks in encrypted types and clear values, never in `bytes32` handles.
+> The public API takes and returns encrypted types and clear values, never a `bytes32` handle.
 
 Old number: 2.8.
 
@@ -84,10 +84,9 @@ Check: missing.
 
 Evidence:
 
-- Ten user-visible messages in `LibFhevmFail.sol` use the word handle. Lines not recorded. Fix: reword the messages.
 - Pending owner decision, issue I-33: Are the 25 `bytes32` batch overloads of `decrypt` and `decryptPublic` the rule's "type cannot be known" exception?
 
-Issues: I-12, I-33.
+Issues: I-33.
 
 The public API speaks in encrypted types — `euint32`,
 `ebool`, `eaddress` — and in clear values. A `bytes32` handle is how the stack stores a value, not how
@@ -96,6 +95,9 @@ An entry point that takes or returns a `bytes32` is a leak, and the fix is a typ
 comment — the only exception is a case where the type genuinely cannot be known at the call site, and
 that case says so in its name. `unwrap` in a test is the symptom; a `seedCleartext(bytes32, uint256)`
 with no typed overload is what this rule was written after.
+
+The rule is about the type, not the word. The doc calls an encrypted value a handle, and a parameter of an encrypted
+type is named `handle` ([FR-31](../entries/FR-31.md)).
 
 <a id="fr-14"></a>
 
@@ -136,9 +138,9 @@ Check: missing.
 
 Evidence:
 
-- `foundry/forge-fhevm-std/pkg/src/LibFhevmFail.sol:65` shows the FORK DRIFT message, which tells the user that the FHE events were not drained. Nothing drains since the replay was removed (`foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:599-603`). Fix: correct the FORK DRIFT text.
+- `foundry/forge-fhevm-std/pkg/src/_private/LibFhevmFail.sol:65` shows the FORK DRIFT message, which tells the user that the FHE events were not drained. Nothing drains since the replay was removed (`foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol`). Fix: correct the FORK DRIFT text.
 - `foundry/forge-fhevm-std/internal/StdFhevmChains.sol.template:153,157,164,181,187,255,260` (generated into `pkg/src/StdFhevmChains.sol`) show that a wrong chain alias reverts with a plain `require` string, not through `LibFhevmFail`. Fix: render the chain-table failures through `LibFhevmFail`.
-- `foundry/forge-fhevm-std/pkg/src/LibFhevmFail.sol:342-349` shows the NO PLAINTEXT SOURCE message, which names a replay and can no longer fire, because `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:1265` always sets the plaintext source. Fix: delete `noPlaintextsSource`.
+- `foundry/forge-fhevm-std/pkg/src/_private/LibFhevmFail.sol:346-355` shows the NO PLAINTEXT SOURCE message, which names a replay and can no longer fire, because `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol` always sets the plaintext source. Fix: delete `noPlaintextsSource`.
 
 Issues: I-34.
 
@@ -209,17 +211,22 @@ Take the words from the vocabulary already in the stack: `plaintexts`, `handle`,
 
 <a id="fr-31"></a>
 
-## FR-31: A handle is always a `bytes32` `[HOLD]`
+## FR-31: A handle is always a `bytes32`, and a parameter that holds one is a `handle` `[VIOLATED]`
 
-> A handle is always a `bytes32`, and a parameter of an encrypted type is a `value`.
+> A handle is always a `bytes32`, a parameter of an encrypted type is named `handle`, and a parameter that holds a number to encrypt is named `value`.
 
 Old number: 5.3.
 
 Check: missing.
 
-Issues: I-14.
+Evidence:
 
-A parameter of an encrypted type is a `value`.
+- `foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:41-589` names `value` the encrypted parameter of `plaintextOf`, `tryPlaintextOf`, `hasPlaintext`, `forkUnknown`, `resetForkUnknown` and `getHCU`, 48 functions in all, while `StdFhevmDecrypt.sol`, `StdFhevmDecryptPublic.sol` and `LibPlaintexts.sol` name it `handle`. Fix: rename the parameter `handle`, then update their reference files.
+
+A parameter of an encrypted type, as `euint32`, holds a handle: the 32-byte reference to an encrypted value, not a
+number. The parameter is named `handle`, and the doc calls it a handle
+([NR-108](../../../fhevm-npm/rules/entries/NR-108.md)). A parameter that holds a number to encrypt is named `value`, so
+a reader never takes a handle for the number it stands for.
 
 <a id="fr-32"></a>
 
@@ -311,7 +318,8 @@ Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
 
 Evidence:
 
-- 82 reference files have a doc never reviewed against their api: `cheatsSafe` (45), `chains` (12), `fhevm` (10), `encryptedInput` (5), `plaintexts` (4), `types` (3), `testFhevm` (1), `version` (1), `base` (1). Fix: review each doc, then accept it.
+- `foundry/forge-fhevm-std/reference/` shows 82 files with no `doc.reviewedApi` that matches their api: `cheatsSafe` (45), `chains` (12), `fhevm` (10), `encryptedInput` (5), `plaintexts` (4), `types` (3), `testFhevm` (1), `version` (1), `base` (1). Fix: review each doc, then accept it.
+- `fhevm-npm/base/forge-std-api.ts:226` skips every override before the tag test and the `_` test: a tagged override, or an `external` override named `_x`, passes the check. Fix: test the tag and the name of an override before skipping it.
 - Pending owner decision, issue I-127: Which marker does a user-defined value type of the API use?
 - Pending owner decision, issue I-129: How is a type declared inside a contract named, as `StdFhevmChains.FhevmChain`?
 
@@ -325,9 +333,10 @@ marked. A test inherits the abstract contracts of the package, so it can call ev
 #### What the rule asks
 
 - **A public file is a file of `pkg/src` outside a folder whose name starts with `_`**, as `_private/` and `_host/`
-  ([PUBLIC_API.md](../PUBLIC_API.md)). For now, `config/DebugZamaConfig.sol` stays outside the reference: users
+  ([PUBLIC_API.md](../../PUBLIC_API.md)). For now, `config/DebugZamaConfig.sol` stays outside the reference: users
   reach it by its path, in the remapping of the `fhevm-debug` profile, but its elements carry no tag and have no page
-  until the owner decides how to document them (`FORGE_STD_UNDOCUMENTED_SOURCES`). Every element of a public file is API: each function that is not `private`,
+  until the owner decides how to document them (`FORGE_STD_UNDOCUMENTED_SOURCES`). Until then, the check reads
+  neither its tags nor its NatSpec. Every element of a public file is API: each function that is not `private`,
   each struct and enum, each custom error, and each constant that is not `private`.
 - **Each element carries `/// @custom:api <group>.<name>`, and a public file holds no other NatSpec**: not on an
   element, not on a contract, library or interface, not on a private function or a state variable. The doc of an

@@ -1,7 +1,7 @@
 # Public and internal files of forge-fhevm-std
 
 Paths are relative to `foundry/forge-fhevm-std/pkg/src/`. This table says which files are public, for the text
-rules. The functions and types of the published API are declared item by item in `foundry/forge-fhevm-std/reference/`,
+rules. The elements of the published API, its functions, types, errors and constants, are declared item by item in `foundry/forge-fhevm-std/reference/`,
 by the `/// @custom:api` tags of the sources ([FR-44](rules/entries/FR-44.md)), and every file that holds such an
 item is public.
 
@@ -15,5 +15,5 @@ outside the promise of the package: the file can change or move in any version.
 | Public   | `StdFhevm*.sol`: `StdFhevm.sol`, `StdFhevmBase.sol`, `StdFhevmChains.sol`, `StdFhevmCheats.sol`, `StdFhevmDecrypt.sol`, `StdFhevmDecryptPublic.sol`, `StdFhevmEncrypt.sol`, `StdFhevmVersion.sol` |
 | Public   | `IFhevm.sol`, `LibEncryptedInput.sol`, `LibPlaintexts.sol`, `TypedValue.sol`                                                                                                                      |
 | Public   | `config/DebugZamaConfig.sol`                                                                                                                                                                      |
-| Internal | `_private/`: `FhevmVm.sol`, `LibEncryptedTypes.sol`, `LibFhevmFail.sol`, `LibFhevmProtocol.sol`, `LibFhevmVersion.sol`                                                                            |
+| Internal | `_private/`, all files                                                                                                                                                                            |
 | Internal | `_host/`, all files                                                                                                                                                                               |

@@ -161,13 +161,13 @@ Affects [NR-46](../../fhevm-npm/rules/entries/NR-46.md).
 
 ## I-12: Fixes written by the port agent `[QUESTION]`
 
-> The port agent wrote the fix part of the evidence of six forge rules, and nobody reviewed those fixes.
+> The port agent wrote the fix part of the evidence of five forge rules, and nobody reviewed those fixes.
 
 Old number: F2.
 
-Confirm or correct the "Fix:" part of the evidence of FR-07, FR-08, FR-12, FR-17, FR-19, and FR-19b.
+Confirm or correct the "Fix:" part of the evidence of FR-07, FR-08, FR-17, FR-19, and FR-19b.
 
-Affects [FR-07](../../forge-fhevm-std/rules/entries/FR-07.md), [FR-08](../../forge-fhevm-std/rules/entries/FR-08.md), [FR-12](../../forge-fhevm-std/rules/entries/FR-12.md), [FR-17](../../forge-fhevm-std/rules/entries/FR-17.md), [FR-19](../../forge-fhevm-std/rules/entries/FR-19.md), [FR-19b](../../forge-fhevm-std/rules/entries/FR-19b.md).
+Affects [FR-07](../../forge-fhevm-std/rules/entries/FR-07.md), [FR-08](../../forge-fhevm-std/rules/entries/FR-08.md), [FR-17](../../forge-fhevm-std/rules/entries/FR-17.md), [FR-19](../../forge-fhevm-std/rules/entries/FR-19.md), [FR-19b](../../forge-fhevm-std/rules/entries/FR-19b.md).
 
 <a id="i-13"></a>
 
@@ -193,13 +193,13 @@ Affects [FR-03](../../forge-fhevm-std/rules/entries/FR-03.md), [FR-05](../../for
 
 ## I-14: Rules that hold with no check `[QUESTION]`
 
-> Eleven rules are tagged `HOLD` with `check: missing`, and an enforceable rule with no check is a `GAP`.
+> Ten rules are tagged `HOLD` with `check: missing`, and an enforceable rule with no check is a `GAP`.
 
 Old number: F5, G3.
 
 For each rule: name the check that exists, and set `check: script`, or change the tag to `GAP`. R-02 and R-03 could be checked by regenerating the index and comparing.
 
-Affects [FR-18](../../forge-fhevm-std/rules/entries/FR-18.md), [FR-23](../../forge-fhevm-std/rules/entries/FR-23.md), [FR-27](../../forge-fhevm-std/rules/entries/FR-27.md), [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [FR-31](../../forge-fhevm-std/rules/entries/FR-31.md), [FR-39](../../forge-fhevm-std/rules/entries/FR-39.md), [FR-40](../../forge-fhevm-std/rules/entries/FR-40.md), [FR-42](../../forge-fhevm-std/rules/entries/FR-42.md), [R-02](../../global/rules/entries/R-02.md), [R-03](../../global/rules/entries/R-03.md), [R-04](../../global/rules/entries/R-04.md).
+Affects [FR-18](../../forge-fhevm-std/rules/entries/FR-18.md), [FR-23](../../forge-fhevm-std/rules/entries/FR-23.md), [FR-27](../../forge-fhevm-std/rules/entries/FR-27.md), [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [FR-39](../../forge-fhevm-std/rules/entries/FR-39.md), [FR-40](../../forge-fhevm-std/rules/entries/FR-40.md), [FR-42](../../forge-fhevm-std/rules/entries/FR-42.md), [R-02](../../global/rules/entries/R-02.md), [R-03](../../global/rules/entries/R-03.md), [R-04](../../global/rules/entries/R-04.md).
 
 <a id="i-15"></a>
 
@@ -546,14 +546,14 @@ nothing fails, but the first one added to the API has no way to be marked or che
 Which marker does a user-defined value type of the API use?
 
 - **A list in the tooling:** `fhevm-npm/base/forge-std-api.ts` names each such type of the API, next to
-  `FORGE_STD_API_SOURCES`. The check reads its declaration from the AST. A change to the API is then a change to the
+  `FORGE_STD_EXTERNAL_TYPES`. The check reads its declaration from the AST. A change to the API is then a change to the
   tooling too.
 - **A comment the check reads from the source text:** the same `/// @custom:api types.<Name>` line above the
   declaration, found by the byte offsets of the AST, since solc drops it. The marker looks the same for every kind.
 - **None allowed:** the API uses no user-defined value type of its own; a struct with one field replaces it. FR-44
   says so, and the check fails on one in a signature.
 
-The answer also decides whether I-126 can choose "a page of its own".
+The answer also decides whether a user-defined value type gets a reference page of its own.
 
 Affects [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md).
 

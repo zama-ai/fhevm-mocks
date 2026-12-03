@@ -3652,10 +3652,9 @@ Evidence:
 
 - `hardhat/v3/plugin/pkg/package.json:2` shows `@fhevm/hardhat-plugin-v3`, a published API with no reference. Fix: give it a reference and a check that holds it equal to its source, under a rule of its own.
 - `fhevm-npm/base/forge-std-doc.ts:699` shows that the check reads the text of `doc` and of the value descriptions only to see that it is not empty: a text with MDX, JSX, or a URL to another item of the reference passes. Fix: check those strings.
-- Pending owner decision, issue I-128: Is a custom error, or an event, an item of a reference?
 - Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
-Issues: I-128, I-132.
+Issues: I-132.
 
 A package that publishes an API keeps a reference of that API in its own folder: the source of truth of what the
 package promises. A reader of the source cannot tell a promised entry point from one that only happens to be
@@ -3667,7 +3666,7 @@ reachable, and a change to the reference is a change to the API that a reviewer 
 
 #### What a reference holds
 
-- One JSON file per item of the API: a function with all its overloads, or a type. A site renders each file as one
+- One JSON file per item of the API: a function with all its overloads, a type, a custom error, or a constant. A site renders each file as one
   page, and nothing in the file is specific to a site generator: prose is plain Markdown, and a link to another item
   is its id.
 - `api` declares the item: its signature, and a one-line description of each parameter, return value, and field. It
@@ -3738,10 +3737,9 @@ Check: missing.
 Evidence:
 
 - Gap, no check: nothing reads the text of a reference for callout syntax such as `:::note`, or for a link out of the reference that is not in `doc.seeAlso`, although a script could. The content and the words can only be reviewed. Fix: a check over the strings of `doc` and of the value descriptions.
-- Pending owner decision, issue I-126: How does a reference treat a type from another package, as `externalEbool`?
 - Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
-Issues: I-126, I-132.
+Issues: I-132.
 
 The text of a reference ([NR-94](../entries/NR-94.md)) is read by a test author, often a beginner, on whatever site renders it.
 NR-94 says that the text is plain Markdown and that a link to another item is its id; it is public text, so
@@ -3751,7 +3749,8 @@ NR-94 says that the text is plain Markdown and that a link to another item is it
 #### Form
 
 - A callout is an entry of `doc.callouts`, never syntax in the text. Its kind is `warning` for a mistake that fails,
-  `note` for a limit, `tip` for a better way, and `danger` only for a loss of funds or secrets.
+  `note` for a limit, `tip` for a better way, and `danger` only for a misuse that makes a test pass while it proves nothing, or for a loss of funds or
+  secrets.
 - A link out of the reference is an entry of `doc.seeAlso`.
 
 #### Content
@@ -3764,6 +3763,8 @@ NR-94 says that the text is plain Markdown and that a link to another item is it
   gets, not only its type. The same name means the same thing in every overload of an item.
 - `related` names the items that a reader of the page reaches for next, not every sibling.
 - The page of a struct or an enum says what it holds, which functions build it, and which take it.
+- A struct that another package declares gets no page. The reference names the package that declares it, as
+  `CoprocessorConfig` of `@fhevm/solidity`, from `FORGE_STD_EXTERNAL_TYPES` of `fhevm-npm/base/forge-std-api.ts`.
 
 #### Words
 
@@ -3820,7 +3821,7 @@ Check: missing.
 Evidence:
 
 - Gap, no check: `publish check` reads neither the reference nor its links, and `Makefile:815` keeps `check-forge-std-doc` off the publish path. `check md-links` exits 0 when `mlc` is not installed, reads no JSON, and checks no `doc.seeAlso` URL. Fix: make `publish check` run the reference check of each package it publishes, and a link check of the reference. Step 3 stays a person's review.
-- Gap, no check: none of the page checks of step 1 exists, nor runs on the publish path: the install lane of NR-100, the block comparison of NR-101, the versions of NR-103, the errors page of NR-104, and the README of NR-105. Fix: run each on the publish path once it exists.
+- Gap, no check: no page check of step 1 runs on the publish path. The checks of NR-103 (`sync doc-versions --check`), NR-106 (`check docs`) and NR-107 (`sync error-pages --check`) run in `make check` and `make check-pre`, not on the publish path; the install lane of NR-100, the block comparison of NR-101, the quoted messages of NR-104, and the README of NR-105 have no check yet. Fix: run each on the publish path once it exists.
 
 A published package carries the promise that its reference describes ([NR-94](../entries/NR-94.md)). A publication with a stale
 or broken doc gives users a reference that does not match the code they install. Before a package that has a
@@ -3829,8 +3830,8 @@ reference is published on npmjs, in this order:
 1. **The doc checks pass:** every fhevm-npm check of the package's reference, as
    `./fhevm-npm-cli sync forge-std-doc --check` for `@fhevm/forge`, and the package's examples
    ([NR-95](../entries/NR-95.md)). The checks of its pages run too: the install lane ([NR-100](../entries/NR-100.md)), the block comparison
-   ([NR-101](../entries/NR-101.md)), the versions ([NR-103](../entries/NR-103.md)), the errors page ([NR-104](../entries/NR-104.md)), and the README
-   ([NR-105](../entries/NR-105.md)). A person runs the blocks that no lane runs: the shell blocks of NR-101, and the "Installing
+   ([NR-101](../entries/NR-101.md)), the versions ([NR-103](../entries/NR-103.md)), the quoted messages ([NR-104](../entries/NR-104.md)), the README
+   ([NR-105](../entries/NR-105.md)), the export map ([NR-106](../entries/NR-106.md)), and the error pages ([NR-107](../entries/NR-107.md)). A person runs the blocks that no lane runs: the shell blocks of NR-101, and the "Installing
    specific versions", "Updating", and "Uninstalling" blocks of NR-100.
 2. **Every link resolves:** `./fhevm-npm-cli check md-links`, online. The run counts only when it reports the files it
    checked: without `mlc` installed, it checks nothing. Each `doc.seeAlso` URL of the reference is opened by hand.
@@ -3855,7 +3856,7 @@ Evidence:
 - `foundry/forge-fhevm-std/docs/SUMMARY.md:1` lists 30 pages that are all stubs ("This page is not written yet."), and `hardhat/v3/plugin/docs/` holds only `skills/`, with no page and no `SUMMARY.md`. Fix: write the pages of the Overview, Installation, Quickstart, and Reference sections first, for both products.
 - `.claude/skills/doc-review/SKILL.md:3` shows that the skill reviews only the reference, one JSON file per item, so no review checks the mode of a page. Fix: give the skill a section for each kind of hand-written page.
 
-The rules of this group, NR-99 to NR-105, cover two products: `@fhevm/forge` (`foundry/forge-fhevm-std`) and
+The rules of this group, NR-99 to NR-108, cover two products: `@fhevm/forge` (`foundry/forge-fhevm-std`) and
 `@fhevm/hardhat-plugin-v3` (`hardhat/v3/plugin`). Each has, or will have, a reference ([NR-94](../entries/NR-94.md)), and a set of
 hand-written pages around it. A reader who knows one product finds the same page in the same place in the other.
 
@@ -3868,8 +3869,8 @@ The sections come in this order, and a section with no page is left out:
 5. **Guides**: one page for each task. A task that both products have has the same title in both.
 6. **Concepts**: what a reader needs to understand the product. A fact of the FHEVM protocol gets one sentence and a
    link to the protocol docs, not a page of its own.
-7. **Reference**: the generated reference of NR-94, and the hand-written reference pages, such as compatibility and
-   errors ([NR-104](../entries/NR-104.md)).
+7. **Reference**: the generated reference of NR-94, and the hand-written reference pages, such as compatibility, and
+   the generated error pages ([NR-107](../entries/NR-107.md)).
 8. **Troubleshooting**: one entry for each symptom, with its cause and its fix.
 9. **Migration**: one page for each earlier product or version a user moves from.
 
@@ -4009,6 +4010,7 @@ Evidence:
 
 - `foundry/forge-fhevm-std/pkg/README.md:95` shows `"@fhevm/forge": "^0.13.0"`, and `pkg/package.json:3` is at 0.14.0. Fix: generate the README (NR-105), whose quickstart quotes the whole `package.json` of a tested project, with `^` and the version of `pkg/package.json` for the product, as NR-101 asks.
 - `hardhat/v3/plugin/pkg/README.md:26` links to the `release/0.13.x` branch, and the package is at 0.14.0. Fix: derive the branch from the version of `pkg/package.json`.
+- `fhevm-npm/base/doc-versions.ts:23` shows that the check reads only the blocks of `docs/` that follow a `<!-- generated: -->` marker: a version in a README, in prose, or in a block with no marker passes the check, as the two lines above show. Fix: a scan of the pages and READMEs that fails on a version or a release branch outside a generated block.
 
 A version written by hand is right on the day it is written, and wrong at the next release. Each version on a page
 comes from the file that the build or CI reads for it:
@@ -4019,8 +4021,7 @@ comes from the file that the build or CI reads for it:
 - a workflow file
 - a generated source of the package
 
-A release branch is derived from a version: `0.14.0` gives `release/0.14.x`. The script derives it from the version
-of the product's `pkg/package.json`, then compares.
+A release branch is derived from a version: `0.14.0` gives `release/0.14.x`. No script derives it yet.
 
 A version inside a source or config block is checked by [NR-101](../entries/NR-101.md): the block equals a tested region or file,
 which holds the version the tests use. The one exception is the product's own dependency, which NR-101 replaces with
@@ -4037,26 +4038,29 @@ of the product's `foundry.toml`.
 `make generate` and `version apply` run the command, and `make check-pre` runs `--check`. A version in prose cannot be
 generated: the prose points to a block instead.
 
+The check reads only the blocks that follow a marker, in the `docs/` folder. It does not see a version written by hand
+in a README, in prose, or in a block with no marker.
+
 A version that no such file holds, such as the minimum version of a tool that nothing tests, is on no page. To document
 it, first put it in a file that the build or CI reads, such as the `engines` field of `package.json`.
 
 <a id="nr-104"></a>
 
-## NR-104: The errors page comes from the code that builds the messages `[GAP]`
+## NR-104: A message quoted by a page comes from the code that builds it `[GAP]`
 
-> The generated part of the errors page of a product of NR-99 comes from the code of the product, run or read by a script, and a check regenerates it.
+> A page of a product of NR-99 that quotes a revert message of the product, as the title of a message box, quotes the text that the code builds, and a check compares the two.
 
 Check: missing.
 
 Evidence:
 
-- Gap, no check: neither product has an errors page, and no script runs the message builders, `LibFhevmFail` for `@fhevm/forge` and `internal/errors/` for `@fhevm/hardhat-plugin-v3`, nor reads the literal messages, as `foundry/forge-fhevm-std/pkg/src/StdFhevmDecrypt.sol:57`. Fix: a script that writes the generated part, and fails with `--check` when the committed page differs.
-- Pending owner decision, issue I-128: Is a custom error, or an event, an item of a reference?
+- Gap, no check: `foundry/forge-fhevm-std/docs/troubleshooting.md` quotes the titles `FORK DRIFT`, `NO RPC URL FOR ALIAS` and `UNSUPPORTED PROTOCOL VERSION` by hand, and no script compares them with the builders of `foundry/forge-fhevm-std/pkg/src/_private/LibFhevmFail.sol`, nor with the literal messages, as `foundry/forge-fhevm-std/pkg/src/StdFhevmDecrypt.sol:54`. Fix: a script that collects the messages from the code and fails when a page quotes a message that the code does not build.
 
-Issues: I-128.
+A user reaches a page with a message in hand, and searches the page for it. A message copied by hand drifts from the
+code at the first change. A revert message is a text, not a custom error: the custom errors have their own generated
+pages ([NR-107](../entries/NR-107.md)), and the messages stay out of them.
 
-A user reaches the errors page with a message in hand, and searches the page for it. A message copied by hand drifts
-from the code at the first change. So the generated part of `reference/errors.md` comes from the code:
+A page that quotes a message, as an entry of the troubleshooting page, quotes the text that the code builds:
 
 - A message that a function builds, such as a builder of `LibFhevmFail`, is produced by running that function with
   sample values. The page names the sample values as such.
@@ -4065,12 +4069,7 @@ from the code at the first change. So the generated part of `reference/errors.md
   `foundry/forge-fhevm-std/pkg/src/_host/LibForgeFhevmAnvil.sol:114`, is produced by running the code path that builds
   it, or the code moves it into a function of the first kind.
 
-The page has two parts. The generated part holds every message of the three kinds above. The hand-written part gives,
-for a message that needs it, the cause and the fix, and links to the troubleshooting entry. The script regenerates the
-first part and leaves the second as it is.
-
-A custom error has a name and parameters, not a message. Whether it is on this page or in the reference waits on
-issue I-128.
+The cause and the fix around the quote stay hand-written.
 
 <a id="nr-105"></a>
 
@@ -4185,7 +4184,7 @@ page, a target outside the space, outside `root`, or not a `.md` file, a shared 
 
 <a id="nr-107"></a>
 
-## NR-107: The error pages come from the NatSpec of the sources `[HOLD]`
+## NR-107: The error pages are generated from the reference and the host NatSpec `[HOLD]`
 
 > The two error pages of `@fhevm/forge` are generated, the page of the package from its reference and the page of the host contracts from their NatSpec; no error is described by hand, and no error of a private file is listed.
 
@@ -4221,7 +4220,7 @@ files.
 
 ## NR-108: The docs follow the writing standard of the owner `[HOLD]`
 
-> Every text of the doc of a product follows the dos and don'ts below, and each new objection of the owner to a doc text becomes one more entry of this rule.
+> Every text of the doc of a product follows the dos and don'ts of this rule, and each new objection of the owner to a doc text becomes one more entry of it, once the owner approves the entry.
 
 Check: impossible.
 
@@ -4230,16 +4229,17 @@ reference ([NR-94](../entries/NR-94.md), [NR-96](../entries/NR-96.md)), its READ
 Each entry below comes from an objection of the owner to a real page. The `technical-writing` and `unslop` skills give
 the general style. This rule adds what the owner asked for, and wins where the two differ.
 
-No script can judge clarity. The `doc-write` and `doc-review` skills apply this rule to every page they write or
-review.
+No script can judge clarity. The `doc-write` and `doc-review` skills apply this rule to the reference that they write
+and review. A hand-written page has no review skill yet: whoever writes or changes a page applies this rule by hand.
 
 #### Keep this rule current
 
 When the owner objects to the wording, the structure, the logic, or the presentation of a doc text, fix the text and,
-in the same change, add the objection here as a do or a don't, with an OK and a Not OK example when the point needs
+in the same change, propose the objection here as a do or a don't, with an OK and a Not OK example when the point needs
 one. Write the entry in general terms, not in terms of the page: a fresh agent must be able to apply it to a page that
 does not exist yet. Before you add an entry, search this rule for one that already covers the point, and sharpen that
-entry instead.
+entry instead. A new or changed entry is a change to a rule: the owner approves it before it is committed, as
+[rules/global/README.md](../../../global/README.md) asks.
 
 #### The reader
 
@@ -4259,11 +4259,9 @@ protocol, and not how a plugin of that tool works.
 - **Do** write for the tool of the product first. A Forge guide installs with forge install and runs `forge test`; npm,
   Soldeer, and other methods come after, in one short note.
 - **Don't** document an element that is not public. [PUBLIC_API.md](../../../forge-fhevm-std/PUBLIC_API.md) of the
-  package decides what is public, and only the owner adds to it. An internal library, a debug configuration, or an
-  environment variable that only the tests of the repository read stays out of the doc, even when the code is
-  reachable.
-- **Don't** document an element that is not ready to explain. Remove the entry, and tell the owner, rather than publish a
-  page that the reader cannot understand.
+  package decides what is public, and only the owner adds to it. An internal library, or an environment variable that
+  only the tests of the repository read, stays out of the doc, even when the code is reachable.
+- **Don't** document an element that is not ready to explain, even a public one. Remove the entry, and tell the owner, rather than publish a page that the reader cannot understand.
 - **Don't** show a command of the repository on a public page, as
   `forge test --match-path test/examples/encrypt/EncryptValues.t.sol`. The reader has no such file.
 
@@ -4271,7 +4269,7 @@ protocol, and not how a plugin of that tool works.
 
 - **Do** open a reference page on its own element: the first sentence says what the element does or is. The context,
   the problem, and the other elements come after.
-  - OK: "`cleartextChain(alias)` describes a chain that runs no FHEVM protocol, so that a test can fork the chain with
+  - OK: "`cleartextChain(chainAlias)` describes a chain that runs no FHEVM protocol, so that a test can fork the chain with
     the cleartext stack of the library."
   - Not OK: "`getFhevmChain` reads the table of the chains that run the protocol…" on the page of `cleartextChain`.
 - **Do** define a concept before you use it. A concept enters through a situation, then its definition, then its use.
@@ -4283,7 +4281,7 @@ protocol, and not how a plugin of that tool works.
 - **Do** give one mode to each page: a reference describes, a guide gives steps for one task, a concept explains. A
   troubleshooting entry gives the symptom as the tool prints it, then the cause, then the fix.
 - **Do** present a problem, then its solution, on one example that shows both.
-- **Do** explain a mechanism, as the proof of a public decryption, in numbered steps, with one tested example that
+- **Do** explain a mechanism of the product, as how a test checks the proof of a public decryption, in numbered steps, with one tested example that
   shows every step, the contract side included.
 - **Do** explain a term, a flag, or an option before the first code that uses it, not in a later section.
 - **Do** keep every part of a page consistent with every other part. A workflow shows the setup that the page
@@ -4313,8 +4311,8 @@ protocol, and not how a plugin of that tool works.
   the function, its argument, or its result.
   - Not OK: "It returns the chain of its default group. It reverts when it is not in the table, and it then names
     it."
-  - OK: "`getFhevmChain(alias)` returns the chain of the default group of `alias`. The function reverts when the table
-    does not hold `alias`, and the message names the alias."
+  - OK: "`getFhevmChain(chainAlias)` returns the chain of the default group of `chainAlias`. The function reverts when
+    the table does not hold `chainAlias`, and the message names the alias."
 - **Do** name the actor of each action.
   - OK: "Call `decryptPublicWithSignatures` in the test of a contract that checks the proof."
   - Not OK: "Use this function to test that path."
@@ -4370,13 +4368,14 @@ protocol, and not how a plugin of that tool works.
 
 #### Callouts and flags
 
-- **Do** choose the color of a callout by its consequence. A mistake that makes a test fail is a warning, orange. Red
-  is kept for a misuse that makes a test pass while it proves nothing, as a stated value picked to make an assertion
-  pass, and for a loss of funds or secrets.
+- **Do** choose the kind of a callout by its consequence. A mistake that makes a test fail is a `warning`, shown
+  orange. `danger`, shown red, is kept for a misuse that makes a test pass while it proves nothing, as a stated value
+  picked to make an assertion pass, and for a loss of funds or secrets ([NR-96](../entries/NR-96.md)).
 - **Do** turn an action that cannot be undone into a warning: "Nobody can undo the call."
 - **Do** warn about a setup that fails silently, as a CI fork job whose secret is missing: every fork test skips, and
   the job passes.
 - **Do** put a flag on an element only when the flag describes that element directly, and only when the flag changes
   how a test uses the element. An error that an accessor raises does not carry the flag of the accessor.
-- **Do** give a concept of the protocol, as a handle or public decryption, one sentence and a link to the protocol
-  docs, never a copy.
+- **Do** give a concept of the protocol, as a handle or public decryption itself, one sentence and a link to the
+  protocol docs, never a copy. How the product lets a test use the concept is the product's own mechanism, explained
+  in steps as the Structure section says.
