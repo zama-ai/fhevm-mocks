@@ -91,10 +91,27 @@ library LibForgeFhevmEncrypt {
     /// @dev Trailing byte of every handle. `FHEVM_HANDLE_CURRENT_CIPHERTEXT_VERSION`.
     uint8 private constant HANDLE_VERSION = 0;
 
+    /// @notice Returned if an encryption gets a different number of types and values.
+    /// @param typeIds The number of types.
+    /// @param values The number of values.
     error InputLengthMismatch(uint256 typeIds, uint256 values);
+
+    /// @notice Returned if an encryption gets no value, or more than 254 values: one input holds 1 to 254 values.
+    /// @param count The number of values.
     error TooManyInputs(uint256 count);
+
+    /// @notice Returned if the values of one encryption hold more than 2048 bits in total, the most that a real
+    ///         client packs into one input.
+    /// @param bits The total bit width of the values.
     error TooManyBits(uint256 bits);
+
+    /// @notice Returned if the `abi.encode` of type-value pairs given to an encryption is empty, or is not made of
+    ///         whole pairs of two 32-byte words.
+    /// @param length The length of the encoded pairs, in bytes.
     error MalformedTypeValuePairs(uint256 length);
+
+    /// @notice Returned if a type-value pair given to an encryption names a type id that does not fit in a `uint8`.
+    /// @param typeId The type id of the pair.
     error InvalidFheTypeId(uint256 typeId);
 
     /**

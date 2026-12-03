@@ -62,7 +62,13 @@ library LibForgeFhevmUpgrade {
     ///      behind another's proxy.
     uint256 internal constant OP_COUNT = 6;
 
+    /// @notice Returned if a step of the upgrade of a forked stack is asked for by an index past the last step.
+    /// @param index The index asked for.
     error UpgradeIndexOutOfRange(uint256 index);
+
+    /// @notice Returned if the upgrade of a forked stack fails to deploy the cleartext implementation of a
+    ///         contract.
+    /// @param index The step of the upgrade that deploys the implementation.
     error ImplementationDeployFailed(uint256 index);
 
     /// @notice Which proxy op `index` re-points, named by role so the address comes from the caller.
