@@ -13,7 +13,7 @@
           {
             "name": "blockNumber",
             "type": "uint256",
-            "description": "The block to fork at. With no block, the fork starts at the latest block of the chain."
+            "description": "The block to move the fork to."
           }
         ],
         "returns": []
@@ -30,7 +30,7 @@
           {
             "name": "blockNumber",
             "type": "uint256",
-            "description": "The block to fork at. With no block, the fork starts at the latest block of the chain."
+            "description": "The block to move the fork to."
           }
         ],
         "returns": []
@@ -41,7 +41,12 @@
     "summary": "Moves a fork to another block, and prepares the fork again, as a new fork.",
     "description": "`fhevm.rollFork(blockNumber)` rolls the active fork; `fhevm.rollFork(forkId, blockNumber)` rolls the fork `forkId`, which the library prepares again when the test selects it.\n\nForge resets the state of a rolled fork, so the library treats the fork as a new fork at the new block. The cleartexts that the test stated with `forkUnknown` before the roll are gone: state them again.",
     "callouts": [],
-    "examples": [{ "path": "test/examples/fhevm/Forks.t.sol", "region": "rollFork" }],
+    "examples": [
+      {
+        "path": "test/examples/fhevm/Forks.t.sol",
+        "region": "rollFork"
+      }
+    ],
     "related": ["fhevm.createSelectFork", "cheatsSafe.forkUnknown"],
     "seeAlso": [],
     "flags": ["fork-cheatcode"]

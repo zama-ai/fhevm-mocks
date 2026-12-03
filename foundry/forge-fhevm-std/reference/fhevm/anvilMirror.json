@@ -22,9 +22,14 @@
   },
   "doc": {
     "summary": "Returns whether the anvil mirror is on: whether the library writes the FHEVM contracts that it deploys on an anvil fork onto the anvil node too.",
-    "description": "`true` by default. `fhevm.setAnvilMirror` changes the setting, and its page explains the anvil mirror: why the library writes onto the node, and when to turn the mirror off.",
+    "description": "`fhevm.anvilMirror()` returns `true` when the anvil mirror is on, the default. `fhevm.setAnvilMirror` changes the setting, and its page explains the anvil mirror: why the library writes onto the node, and when to turn the mirror off.",
     "callouts": [],
-    "examples": [{ "path": "test/examples/fhevm/InMemory.t.sol", "region": "anvilMirror" }],
+    "examples": [
+      {
+        "path": "test/examples/fhevm/InMemory.t.sol",
+        "region": "anvilMirror"
+      }
+    ],
     "related": ["fhevm.setAnvilMirror"],
     "seeAlso": []
   }

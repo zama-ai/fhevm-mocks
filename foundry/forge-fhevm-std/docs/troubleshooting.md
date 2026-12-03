@@ -58,7 +58,7 @@ to.
 through `fhevm`. The library did not prepare the FHEVM contracts of that fork, and does not know them: it refuses to
 encrypt against them or to decrypt from them.
 
-**Fix.** Fork, switch and roll through the [`fhevm` handle](reference/flags.md#fork-cheatcode):
+**Fix.** Fork, switch and roll through the [`fhevm` cheatcodes](reference/flags.md#fork-cheatcode):
 `fhevm.createSelectFork(getFhevmChain("testnet", "sepolia"), block)` instead of `vm.createSelectFork(url, block)`, and
 `fhevm.selectFork(id)` instead of `vm.selectFork(id)`. Use `vm` for everything else.
 [Local and forked stacks](concepts/local-and-forked-stacks.md) explains why the library must see each fork.

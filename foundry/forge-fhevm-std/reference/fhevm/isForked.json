@@ -22,11 +22,17 @@
   },
   "doc": {
     "summary": "Returns whether the test runs on a fork.",
-    "description": "`fhevm.isForked()` is `true` after `fhevm.createSelectFork` or `fhevm.selectFork`, and in a test that `forge test --fork-url` runs. It is `false` on the in-memory stack.",
+    "description": "`fhevm.isForked()` is `true` after `fhevm.createSelectFork` or `fhevm.selectFork`, and in a test that `forge test --fork-url` runs. On the in-memory stack, `fhevm.isForked()` is `false`.",
     "callouts": [],
     "examples": [
-      { "path": "test/examples/fhevm/InMemory.t.sol", "region": "notForked" },
-      { "path": "test/examples/fhevm/Forks.t.sol", "region": "createSelectFork" }
+      {
+        "path": "test/examples/fhevm/InMemory.t.sol",
+        "region": "notForked"
+      },
+      {
+        "path": "test/examples/fhevm/Forks.t.sol",
+        "region": "createSelectFork"
+      }
     ],
     "related": ["fhevm.activeFork"],
     "seeAlso": []

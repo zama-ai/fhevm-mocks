@@ -1,6 +1,6 @@
 {
   "testFhevm": "Test contract",
-  "base": "The fhevm handle",
+  "base": "The fhevm cheatcodes",
   "encrypt": "Encryption",
   "decrypt": "User decryption",
   "decryptPublic": "Public decryption",

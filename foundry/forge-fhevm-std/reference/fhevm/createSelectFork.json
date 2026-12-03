@@ -13,11 +13,15 @@
           {
             "name": "chain",
             "type": "StdFhevmChains.FhevmChain calldata",
-            "description": "The chain to fork, as `getFhevmChain(\"testnet\", \"sepolia\")` returns, or `cleartextChain(alias)` for a chain with no FHEVM protocol."
+            "description": "The chain to fork, as `getFhevmChain(\"testnet\", \"sepolia\")` returns, or `cleartextChain(\"arbitrum\")` for a chain with no FHEVM protocol."
           }
         ],
         "returns": [
-          { "name": "forkId", "type": "uint256", "description": "The id of the new fork, for `fhevm.selectFork`." }
+          {
+            "name": "forkId",
+            "type": "uint256",
+            "description": "The id of the new fork, for `fhevm.selectFork`."
+          }
         ]
       },
       {
@@ -27,7 +31,7 @@
           {
             "name": "chain",
             "type": "StdFhevmChains.FhevmChain calldata",
-            "description": "The chain to fork, as `getFhevmChain(\"testnet\", \"sepolia\")` returns, or `cleartextChain(alias)` for a chain with no FHEVM protocol."
+            "description": "The chain to fork, as `getFhevmChain(\"testnet\", \"sepolia\")` returns, or `cleartextChain(\"arbitrum\")` for a chain with no FHEVM protocol."
           },
           {
             "name": "blockNumber",
@@ -36,19 +40,35 @@
           }
         ],
         "returns": [
-          { "name": "forkId", "type": "uint256", "description": "The id of the new fork, for `fhevm.selectFork`." }
+          {
+            "name": "forkId",
+            "type": "uint256",
+            "description": "The id of the new fork, for `fhevm.selectFork`."
+          }
         ]
       }
     ]
   },
   "doc": {
     "summary": "Forks a chain, selects the fork, and points the library at the FHEVM stack of the chain.",
-    "description": "`fhevm.createSelectFork(chain)` forks a chain, selects the fork, and prepares the FHEVM contracts of the fork, so that the test can encrypt, compute and decrypt on the fork. The steps below explain why Forge's `vm.createSelectFork` is not enough.\n\n`vm.createSelectFork` alone gives a test a copy of the chain that it cannot use for FHE. On a real chain, the encrypted values are computed off-chain, by coprocessors, and their cleartexts never reach the chain. The contracts of the chain also accept only the proofs that the real coprocessors and the real KMS sign, with keys that nobody outside the protocol holds. So on a plain fork, a test can neither read a value, nor send an encrypted input that the contracts accept.\n\n`fhevm.createSelectFork` forks the chain as `vm.createSelectFork` does, then makes the fork usable for the test:\n\n1. It checks the version of the FHEVM contracts of the chain, and refuses a version that the library does not support.\n2. It registers the signers of the library in the fork, so that the contracts accept the input proofs and the decryption proofs that the test builds.\n3. It upgrades the FHEVM contracts of the fork to the cleartext stack, which computes each value in clear next to its handle. Their storage stays: the permissions and the handles of the chain are the real ones.\n4. It points the SDK functions of the test, as `encryptUint32` and `decrypt`, at the contracts of the fork.\n\nFrom then on, the test encrypts, computes and decrypts on the fork as on the in-memory stack. The values that the chain computed before the fork have no cleartext in the test: [Unknown handles on a fork](docs:concepts/unknown-handles-on-a-fork.md) explains how to give them one.\n\nFor a chain that runs no FHEVM protocol, pass `cleartextChain(alias)`: the library deploys the cleartext stack into the fork.\n\nThe call reverts with a `NO RPC URL` message when `chain` has no RPC URL, and with an `UNSUPPORTED PROTOCOL VERSION` message when the chain runs a version of the protocol that the library does not support. [Fork a public chain](docs:guides/where-tests-run/fork-a-public-chain.md) shows a complete fork test.",
+    "description": "`fhevm.createSelectFork(chain)` forks a chain, selects the fork, and prepares the FHEVM contracts of the fork, so that the test can encrypt, compute and decrypt on the fork. The steps below explain why Forge's `vm.createSelectFork` is not enough.\n\n`vm.createSelectFork` alone gives a test a copy of the chain that it cannot use for FHE. On a real chain, the encrypted values are computed off-chain, by coprocessors, and their cleartexts never reach the chain. The contracts of the chain also accept only the proofs that the real coprocessors and the real KMS sign, with keys that nobody outside the protocol holds. So on a plain fork, a test can neither read a value, nor send an encrypted input that the contracts accept.\n\n`fhevm.createSelectFork` forks the chain as `vm.createSelectFork` does, then makes the fork usable for the test:\n\n1. The library checks the version of the FHEVM contracts of the chain: it upgrades contracts one generation behind, and refuses any other version that it does not support.\n2. The library registers the signers of the library in the fork, so that the contracts accept the input proofs and the decryption proofs that the test builds.\n3. The library upgrades the FHEVM contracts of the fork to the cleartext stack, which computes each value in clear next to its handle. Their storage stays: the permissions and the handles of the chain are the real ones.\n4. The library points the SDK functions of the test, as `encryptUint32` and `decrypt`, at the contracts of the fork.\n\nFrom then on, the test encrypts, computes and decrypts on the fork as on the in-memory stack. The values that the chain computed before the fork have no cleartext in the test: [Unknown handles on a fork](docs:concepts/unknown-handles-on-a-fork.md) explains how to give them one.\n\nFor a chain that runs no FHEVM protocol, pass `cleartextChain(\"arbitrum\")`: the library deploys the cleartext stack into the fork.\n\nThe call reverts with a `NO RPC URL` message when `chain` has no RPC URL, and with an `UNSUPPORTED PROTOCOL VERSION` message when the chain runs a version of the protocol that the library does not support. [Fork a public chain](docs:guides/where-tests-run/fork-a-public-chain.md) shows a complete fork test.",
     "callouts": [],
     "examples": [
-      { "title": "OK: fork through `fhevm`", "path": "test/examples/fhevm/Forks.t.sol", "region": "ok" },
-      { "title": "Not OK: fork through `vm`", "path": "test/examples/fhevm/Forks.t.sol", "region": "notOk" },
-      { "title": "Fork at a block", "path": "test/examples/fhevm/Forks.t.sol", "region": "createSelectFork" }
+      {
+        "title": "OK: fork through `fhevm`",
+        "path": "test/examples/fhevm/Forks.t.sol",
+        "region": "ok"
+      },
+      {
+        "title": "Not OK: fork through `vm`",
+        "path": "test/examples/fhevm/Forks.t.sol",
+        "region": "notOk"
+      },
+      {
+        "title": "Fork at a block",
+        "path": "test/examples/fhevm/Forks.t.sol",
+        "region": "createSelectFork"
+      }
     ],
     "related": ["fhevm.createFork", "fhevm.selectFork", "chains.getFhevmChain", "chains.cleartextChain"],
     "seeAlso": [],
