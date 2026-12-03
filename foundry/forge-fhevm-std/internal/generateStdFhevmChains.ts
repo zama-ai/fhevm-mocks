@@ -253,7 +253,7 @@ function networkChainsOf(config: ChainsConfig, aliases: ChainAliases): readonly 
 
 /** The tables between the markers of the page: the chains, the relayer of each group, the addresses of each chain. */
 export function renderChainsDoc(template: string, config: ChainsConfig, aliases: ChainAliases): string {
-  const code = (value: string) => `\`${value}\``;
+  const code = (value: string): string => `\`${value}\``;
   const chains = [localChainOf(template), ...networkChainsOf(config, aliases)];
   const defaults = defaultGroupsOf(chains, template);
 
@@ -288,7 +288,7 @@ export function renderChainsDoc(template: string, config: ChainsConfig, aliases:
 export function renderChainsPage(page: string, block: string): string {
   const begin = page.indexOf(DOC_BEGIN);
   const end = page.indexOf(DOC_END);
-  if (begin === -1 || end < begin || page.indexOf(DOC_BEGIN, begin + 1) !== -1) {
+  if (begin === -1 || end < begin || page.includes(DOC_BEGIN, begin + 1)) {
     fail(`${DOC_PAGE_PATH} must hold "${DOC_BEGIN}" once, then "${DOC_END}"`);
   }
   return `${page.slice(0, begin)}${block}${page.slice(end + DOC_END.length)}`;
@@ -307,10 +307,10 @@ export function renderDefaultGroupsTable(template: string, config: ChainsConfig,
  * the raw text, not on a parsed object, so the layout of the file stays as Prettier wrote it.
  */
 export function renderDefaultGroupsReference(reference: string, table: string): string {
-  const escape = (value: string) => JSON.stringify(value).slice(1, -1);
+  const escape = (value: string): string => JSON.stringify(value).slice(1, -1);
   const intro = `${escape(DEFAULT_GROUPS_INTRO)}${escape('\n\n')}`;
   const start = reference.indexOf(intro);
-  if (start === -1 || reference.indexOf(intro, start + 1) !== -1) {
+  if (start === -1 || reference.includes(intro, start + 1)) {
     fail(`${DEFAULT_GROUPS_REFERENCE_PATH} must hold "${DEFAULT_GROUPS_INTRO}" once, followed by a blank line`);
   }
   const tableStart = start + intro.length;
