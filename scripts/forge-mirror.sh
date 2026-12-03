@@ -5,134 +5,115 @@
 # are done, does one thing (or, with --dry-run, says what it would do), and checks its own result.
 #
 # THE MODEL (forge-std's). Release-line branches carry several versions, and one tag per version is what
-# users install. A line branch is release/X.Y.x, as in zama-ai/fhevm; each of its commits holds exactly
+# users install. A line branch is release/X.Y.x, as in zama-ai/fhevm; each release on it holds exactly
 # foundry/forge-fhevm-std/pkg of a release tag of this repository, nothing else: no copy of @fhevm/solidity,
-# encrypted-types or forge-std, which the user installs. The default branch, main, holds a README only.
+# encrypted-types or forge-std, which the user installs. The default branch, main, is an empty commit; its
+# README comes later.
 #
-# THIS SCRIPT CREATES NO TAG AND PUBLISHES NOTHING. Its last step creates a DRAFT GitHub release, which has
-# no tag. Publishing it creates the tag vX.Y.Z on the mirror, which can never be deleted or moved: that is
-# left to a person (`gh release edit vX.Y.Z --repo OWNER/NAME --draft=false`, or "Publish release").
+# NPM FIRST. `push`, `draft-release` and `publish` start with the `npm` check: npm must have this exact
+# version, its tarball must match the integrity npm records, and its files must be exactly pkg/ at the tag.
+# Nothing is written to the mirror for a version npm does not have.
+#
+# ONLY `publish` CREATES A TAG. `draft-release` creates a DRAFT GitHub release, which has no tag. Publishing
+# it creates the tag vX.Y.Z on the mirror, which can never be deleted or moved: `publish` first checks that
+# the tag is absent or already on the release commit. A person can stop at the draft and publish later.
+#
+# MANUAL OR CI. The steps are the same. A person runs them one by one with their own git and gh credentials,
+# looking at the preview on GitHub on the way (preview-push, preview-test). CI sets FHEVM_MIRROR_TOKEN, merges
+# the mirror PR itself (push --merge-pr), then runs publish and final-check. Every step can be run again: it
+# reads the mirror first and skips what is done, so a failed run resumes where it stopped.
 #
 # Usage: ./scripts/forge-mirror.sh <step> [--dry-run] <tag> [options]
 #
 #   <tag>   a release tag of this repository, vX.Y.Z: a tag whose foundry/forge-fhevm-std/pkg/package.json
 #           says version X.Y.Z (pre-release tags such as v0.13.0-1 are not releases).
 #
-# Steps, in order (`status` tells which one is next):
-#   build           create the local preview branch forge-<tag>: exactly what the mirror's line branch will
-#                   hold once <tag> is mirrored. One commit per release of the line, up to <tag>, in version
-#                   order, each holding exactly pkg/ of its tag; author, committer and dates come from the
-#                   tag's commit (committer = its author), so the same releases always give the same commits.
+# Steps, in order (`status` says which one is next):
+#   build           create the local preview branch forge-<tag>: what the mirror's line will hold once <tag>
+#                   is mirrored. With no line on the mirror, one commit with no parent (<tag> must be the
+#                   line's first release); otherwise the line's tip, which must hold the previous release,
+#                   plus one commit for <tag>. Author, committer (the author) and dates come from the tag's
+#                   commit, so the same tag on the same tip always gives the same commit.
 #                   Fails if forge-<tag> exists: `delete` it first.
-#   verify          read-only: forge-<tag> was made by `build`, every commit holds exactly pkg/ of its tag, in
-#                   version order, and the tip is <tag>. Every later step runs it first.
-#   test            the consumer test on forge-<tag>, installed from this repository (local mode).
-#   preview-push    push forge-<tag> to --source (default: origin) so it can be browsed and installed there.
-#                   Refuses a different forge-<tag> already there: `preview-delete` it first.
-#   preview-test    the consumer test on forge-<tag>, installed from GitHub (--source), as a user would.
-#   main            give an empty mirror its default branch: one commit with no files on main (in an empty
-#                   repository the first branch pushed becomes the default). Nothing to do if main exists.
-#   push            push forge-<tag> to the mirror, after the consumer test:
-#                   - the line branch does not exist → push it as the line's first commit;
-#                   - the line already holds <tag>   → nothing to push;
-#                   - otherwise → push it, on top of the line's tip, to the PR branch mirror-<tag>; open a PR
-#                     and merge it with a merge commit (squash and rebase write a commit that was not tested).
-#   draft-release   once the line holds <tag>: create the draft GitHub release <tag> on the mirror, titled
-#                   <tag> (as forge-std and OpenZeppelin do), targeting the exact release commit, with generic
-#                   notes. Nothing to do if a release <tag> exists. Then, the mirroring being done, it asks
-#                   whether to delete the temporary branch forge-<tag> locally and on --source (`delete` and
-#                   `preview-delete`); without a terminal it only prints those two commands.
-#   status          read-only: where each step stands, and the next one.
-#   delete          delete the local preview branch forge-<tag> (only one that `build` made).
-#   preview-delete  delete forge-<tag> on --source (only one that `build` made).
+#   verify          read-only: forge-<tag> is exactly what `build` makes, rebuilt and compared commit for
+#                   commit. Every later step that uses the preview runs it first.
+#   test            the consumer test on forge-<tag>, installed from this repository.
+#   preview-push    push forge-<tag> to --source (default origin), to look at it on GitHub.
+#   preview-test    the consumer test on forge-<tag>, installed from GitHub (--source).
+#   npm             read-only: npm has <tag>'s version, with exactly the files of pkg/ at <tag>.
+#   main            give an empty mirror its default branch: an empty commit on main (in an empty repository
+#                   the first branch pushed becomes the default). Nothing to do if main exists.
+#   push            after the npm check and the consumer test:
+#                   - no line on the mirror      → push forge-<tag> as the line's first commit;
+#                   - the line holds <tag>       → nothing to push;
+#                   - otherwise → push it to the PR branch mirror-<tag>, then open a PR and merge it with a
+#                     merge commit, by hand or with --merge-pr (squash and rebase write an untested commit).
+#   draft-release   create the draft GitHub release <tag>, titled <tag>, targeting the commit of the line that
+#                   holds <tag>. Nothing to do if a release <tag> with that target exists.
+#   publish         publish the draft, which CREATES THE TAG <tag> on the mirror, for good. Works for any
+#                   release of the line, also after newer ones landed. Nothing to do if already published.
+#   final-check     read-only: the mirror's tag <tag> holds exactly pkg/ of <tag> and is on the line, its
+#                   release is published, npm agrees, and the consumer test installs it from the mirror.
+#   status          read-only: where each step stands, and the next one to run.
+#   delete          delete the local forge-<tag> (only one that `build` makes).
+#   preview-delete  delete forge-<tag> on --source (only one that `build` makes).
 #
 # Options:
-#   --dry-run       do every check and compute the result, but write nothing: print what the step would do.
-#                   (`build` still writes its commits into the object store, as unreferenced objects.)
-#   --mirror REPO   the mirror on GitHub, owner/name (default zama-ai/fhevm-forge). Read and written with your
-#                   own git credentials; `draft-release` uses the gh CLI.
-#   --remote URL    the git URL of the mirror instead of github.com/<mirror> (testing: a local bare
-#                   repository). The GitHub repository --mirror still names the release of `draft-release`.
-#   --source REPO   where `preview-push` and `preview-test` publish the preview: a git remote name of this
-#                   repository (default origin); it must point to GitHub for `preview-test`.
+#   --dry-run       run every check, write nothing: print each write instead. (`build` and `main` still write
+#                   commit objects to the object store, unreferenced.)
+#   --mirror REPO   the mirror on GitHub, owner/name (default zama-ai/fhevm-forge). The gh steps (push
+#                   --merge-pr, draft-release, publish, final-check, status) act on it.
+#   --remote URL    the git URL of the mirror instead of github.com/<mirror>, for testing (a local bare
+#                   repository). The gh steps then refuse to run unless --mirror names another repository
+#                   than the default: a test must never reach the live mirror's releases.
+#   --source REMOTE the git remote of this repository where the preview goes and the source tag is checked
+#                   (default origin).
 #   --branch NAME   the line branch on the mirror (default release/X.Y.x). Users install a tag, never this
 #                   branch: Forge misreads a plain `@release/X.Y.x` ref, because of the `/`.
-#   --backfill      run the consumer test with --backfill <tag>, for a release whose README predates the
-#                   consumer-test markers (v0.13.0, v0.13.1).
+#   --backfill      the consumer test skips the README quickstart and reads the dependency versions from the
+#                   tag: for releases whose README predates the consumer-test markers. Automatic for v0.13.0
+#                   and v0.13.1; any other release without markers fails unless the option is given.
+#   --merge-pr      `push`, for a later release: open the PR mirror-<tag> → the line (or reuse the open one)
+#                   and merge it with a merge commit pinned to the tested commit.
 #   -h, --help      print this header and exit.
 #
-# Example, for a first release of a line:
-#   for s in build test preview-push preview-test main push draft-release; do
-#     ./scripts/forge-mirror.sh $s --dry-run v0.13.0 --backfill    # look, then run it without --dry-run
-#   done
+# Environment:
+#   FHEVM_MIRROR_TOKEN  a token that may write to the mirror (CI: a GitHub App token). When set, it reaches only
+#                   the git commands on the mirror's URL (as an HTTP header in their environment, never in a
+#                   URL or an argument) and gh (as GH_TOKEN). It is removed from the consumer test.
+#
+# Error contract (for whoever edits this file): a function that can `fail` is called only as a statement or
+# in an assignment on its own line (`x="$(f)"`, with `local x` on a line before), never inside `[[ ]]`, an
+# argument, a condition or a pipeline: bash does not stop a script on a failure there.
+#
+# Example, by hand, for v0.13.2 (each step: first with --dry-run, then without):
+#   ./scripts/forge-mirror.sh build v0.13.2        # local only; then look at forge-v0.13.2
+#   ./scripts/forge-mirror.sh test v0.13.2
+#   ./scripts/forge-mirror.sh push --dry-run v0.13.2
+#   ./scripts/forge-mirror.sh push v0.13.2         # then merge the PR (merge commit) and run push again
+#   ./scripts/forge-mirror.sh draft-release v0.13.2
+#   ./scripts/forge-mirror.sh publish v0.13.2      # creates the tag v0.13.2 on the mirror, for good
 #
 set -euo pipefail
 
 readonly PKG=foundry/forge-fhevm-std/pkg
 readonly SUBJECT_PREFIX='@fhevm/forge '
+readonly DEFAULT_MIRROR="zama-ai/fhevm-forge"
+readonly MARKER='<!-- consumer-test: '
+readonly PRE_MARKER_RELEASES="v0.13.0 v0.13.1"
+readonly STEPS="build verify test preview-push preview-test npm main push draft-release publish final-check status delete preview-delete"
+
+# =========================================================================================================
+# Helpers: output
+# =========================================================================================================
 
 usage() {
   sed -n '2,/^set -euo pipefail$/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//; $d'
 }
 
-fail() {
+fail() { # <message>: stop the script
   echo "forge-mirror: $*" >&2
   exit 1
-}
-
-# --- arguments -------------------------------------------------------------------------------------------
-[[ "${1:-}" != "-h" && "${1:-}" != "--help" ]] || { usage; exit 0; }
-[[ $# -ge 1 ]] || fail "usage: $0 <step> [--dry-run] <tag> [options] (see --help)"
-step="$1"
-shift
-tag=""
-dry_run=0
-mirror="zama-ai/fhevm-forge"
-remote=""
-source_remote="origin"
-branch=""
-backfill=0
-while [[ $# -gt 0 ]]; do
-  case "$1" in
-    -h | --help) usage; exit 0 ;;
-    --dry-run) dry_run=1; shift ;;
-    --mirror) [[ $# -ge 2 ]] || fail "--mirror needs a value"; mirror="$2"; shift 2 ;;
-    --remote) [[ $# -ge 2 ]] || fail "--remote needs a value"; remote="$2"; shift 2 ;;
-    --source) [[ $# -ge 2 ]] || fail "--source needs a value"; source_remote="$2"; shift 2 ;;
-    --branch) [[ $# -ge 2 ]] || fail "--branch needs a value"; branch="$2"; shift 2 ;;
-    --backfill) backfill=1; shift ;;
-    -*) fail "unknown option $1 (see --help)" ;;
-    *) [[ -z "$tag" ]] || fail "unexpected argument $1 (see --help)"; tag="$1"; shift ;;
-  esac
-done
-case "$step" in
-  build | verify | test | preview-push | preview-test | main | push | draft-release | status | delete | preview-delete) ;;
-  *) fail "unknown step '$step' (see --help)" ;;
-esac
-[[ -n "$tag" ]] || fail "usage: $0 $step [--dry-run] <tag> [options] (see --help)"
-[[ "$tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || fail "<tag> must be a release tag vX.Y.Z, got '$tag'"
-version="${tag#v}"
-line_prefix="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}."
-branch="${branch:-release/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x}"
-git check-ref-format --branch "$branch" > /dev/null 2>&1 || fail "--branch: '$branch' is not a valid branch name"
-[[ "$mirror" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "--mirror must be owner/name, got '$mirror'"
-url="${remote:-https://github.com/${mirror}.git}"
-preview="forge-${tag}"
-pr_branch="mirror-${tag}"
-
-root="$(git rev-parse --show-toplevel)"
-cd "$root"
-
-# --- helpers ---------------------------------------------------------------------------------------------
-would() { # <description> <command...>: run the write, or only print it with --dry-run
-  local what="$1"
-  shift
-  if [[ "$dry_run" -eq 1 ]]; then
-    echo "DRY RUN, would: $what"
-  else
-    "$@"
-    echo "$what: done"
-  fi
 }
 
 checked() { # <description>: a check that passed
@@ -143,7 +124,22 @@ next() { # <text>: what to run next
   echo "next: $*"
 }
 
-json_field() { # <field>: read a field of the JSON on stdin
+would() { # <description> <command...>: THE dry-run gate: run the write, or only print it
+  local what="$1"
+  shift
+  if [[ "$dry_run" -eq 1 ]]; then
+    echo "DRY RUN, would: $what"
+    return 0
+  fi
+  "$@"
+  echo "$what: done"
+}
+
+# =========================================================================================================
+# Helpers: git, JSON and versions
+# =========================================================================================================
+
+json_field() { # <field>: a field of the JSON on stdin, empty if absent
   node -e '
     try { console.log(JSON.parse(require("fs").readFileSync(0, "utf8"))[process.argv[1]] ?? ""); } catch { console.log(""); }
   ' "$1"
@@ -153,78 +149,125 @@ pkg_version() { # <tag> → the version in its pkg/package.json, empty if it has
   git show "refs/tags/$1:${PKG}/package.json" 2> /dev/null | json_field version
 }
 
-releases() { # → the releases of the line of <tag>, up to and including it, in version order
+tag_tree() { # <tag> → the tree of its pkg/
+  git rev-parse "refs/tags/$1:${PKG}"
+}
+
+tree_of() { # <commit> → its tree
+  git rev-parse "$1^{tree}"
+}
+
+basic_auth() { # → the Authorization header value for FHEVM_MIRROR_TOKEN
+  printf 'AUTHORIZATION: basic %s' "$(printf 'x-access-token:%s' "$FHEVM_MIRROR_TOKEN" | base64 | tr -d '\n')"
+}
+
+# =========================================================================================================
+# Helpers: the release line and its commits
+# =========================================================================================================
+
+line_releases() { # → every release of the line of <tag>, in version order
   local t
-  # `|| true`: no tag of the line is not an error here; the caller says so.
-  { git tag --list "${line_prefix}*" | grep -E "^${line_prefix//./\\.}[0-9]+$" || true; } | sort -V | while read -r t; do
-    if [[ "$(pkg_version "$t")" != "${t#v}" ]]; then
-      echo "forge-mirror: skipping $t: its $PKG/package.json is not version ${t#v}" >&2
-    elif [[ "$(printf '%s\n%s\n' "$t" "$tag" | sort -V | tail -1)" == "$tag" ]]; then
-      echo "$t"
-    fi
+  for t in $({ git tag --list "${line_prefix}*" | grep -E "^${line_prefix//./\\.}[0-9]+$" || true; } | sort -V); do
+    [[ "$(pkg_version "$t")" != "${t#v}" ]] || echo "$t"
   done
 }
 
-build_commit() { # <tag> <parent or empty> → the release commit
-  local t="$1" source_sha tree parent=()
+previous_release() { # → the release of the line just before <tag>, empty if <tag> is the first
+  local t prev=""
+  for t in $(line_releases); do
+    [[ "$t" != "$tag" ]] || break
+    prev="$t"
+  done
+  echo "$prev"
+}
+
+identity_of() { # <commit> <git format: %an %ae %aI %cI> → that field
+  git log -1 --format="$2" "$1"
+}
+
+build_commit() { # <tag> <parent or empty> → the release commit of <tag>, the same every time
+  local t="$1" source_sha parent=()
   source_sha="$(git rev-parse "refs/tags/${t}^{commit}")"
-  tree="$(git rev-parse "refs/tags/${t}:${PKG}")"
   [[ -z "$2" ]] || parent=(-p "$2")
   # Author and both dates from the tag's commit; the committer is that commit's AUTHOR: a release merged on
   # GitHub has the committer `GitHub <noreply@github.com>`, whose signature a rebuilt commit can't carry.
-  GIT_AUTHOR_NAME="$(git log -1 --format=%an "$source_sha")" \
-  GIT_AUTHOR_EMAIL="$(git log -1 --format=%ae "$source_sha")" \
-  GIT_AUTHOR_DATE="$(git log -1 --format=%aI "$source_sha")" \
-  GIT_COMMITTER_NAME="$(git log -1 --format=%an "$source_sha")" \
-  GIT_COMMITTER_EMAIL="$(git log -1 --format=%ae "$source_sha")" \
-  GIT_COMMITTER_DATE="$(git log -1 --format=%cI "$source_sha")" \
-  git commit-tree "$tree" "${parent[@]}" -m "${SUBJECT_PREFIX}${t#v}" -m "${PKG} of zama-ai/fhevm-mocks ${t} (${source_sha})."
+  GIT_AUTHOR_NAME="$(identity_of "$source_sha" %an)" GIT_AUTHOR_EMAIL="$(identity_of "$source_sha" %ae)" \
+  GIT_AUTHOR_DATE="$(identity_of "$source_sha" %aI)" \
+  GIT_COMMITTER_NAME="$(identity_of "$source_sha" %an)" GIT_COMMITTER_EMAIL="$(identity_of "$source_sha" %ae)" \
+  GIT_COMMITTER_DATE="$(identity_of "$source_sha" %cI)" \
+    git commit-tree "$(tag_tree "$t")" ${parent[@]+"${parent[@]}"} -m "${SUBJECT_PREFIX}${t#v}" \
+      -m "${PKG} of zama-ai/fhevm-mocks ${t} (${source_sha})."
 }
 
-made_by_build() { # <commit> → true if every commit of its history has a `@fhevm/forge ` subject
-  [[ -z "$(git log --format=%s "$1" | grep -v "^${SUBJECT_PREFIX}")" ]]
+is_build_of() { # <commit> <tag> → true if <commit> is exactly what build makes for <tag> on its own parent
+  local parents rebuilt
+  parents="$(git log -1 --format=%P "$1")"
+  [[ "$(wc -w <<< "$parents" | tr -d ' ')" -le 1 ]] || return 1
+  rebuilt="$(build_commit "$2" "$parents")" || return 1
+  [[ "$rebuilt" == "$1" ]]
 }
 
-# The release itself, checked once for every step.
-release_sha="$(git rev-parse -q --verify "refs/tags/${tag}^{commit}")" || fail "no tag $tag here (git fetch --tags)"
-release_tree="$(git rev-parse -q --verify "refs/tags/${tag}:${PKG}")" || fail "$tag has no $PKG: not a release of @fhevm/forge"
-[[ "$(pkg_version "$tag")" == "$version" ]] || fail "$tag:$PKG/package.json is not version $version: not a release"
+# =========================================================================================================
+# Helpers: remotes, and the token
+# =========================================================================================================
 
-preview_sha() { git rev-parse -q --verify "refs/heads/${preview}" || true; }
-
-verify_preview() { # every later step starts here: forge-<tag> exists and is exactly the release line up to <tag>
-  local sha tags expected commits t c i
-  sha="$(preview_sha)"
-  [[ -n "$sha" ]] || fail "no local branch $preview: run '$0 build $tag' first"
-  made_by_build "$sha" || fail "$preview was not made by the build step: look at it, then delete it by hand (git branch -D $preview)"
-  tags=($(releases))
-  commits=($(git rev-list --reverse "$sha"))
-  [[ "${#commits[@]}" -eq "${#tags[@]}" ]] \
-    || fail "$preview has ${#commits[@]} commit(s), but the line has ${#tags[@]} release(s) up to $tag (${tags[*]}): delete it and build it again"
-  for i in "${!tags[@]}"; do
-    t="${tags[$i]}"
-    c="${commits[$i]}"
-    [[ "$(git log -1 --format=%s "$c")" == "${SUBJECT_PREFIX}${t#v}" ]] \
-      || fail "commit $((i + 1)) of $preview is not ${SUBJECT_PREFIX}${t#v}: delete it and build it again"
-    [[ "$(git rev-parse "${c}^{tree}")" == "$(git rev-parse "refs/tags/${t}:${PKG}")" ]] \
-      || fail "commit $((i + 1)) of $preview ($c) does not hold exactly $PKG of $t: delete it and build it again"
-  done
-  [[ "$(git rev-parse "${sha}^{tree}")" == "$release_tree" ]] || fail "$preview does not end on $tag"
-  checked "$preview = $sha: ${#tags[@]} commit(s), each exactly $PKG of ${tags[*]}"
-  checked "its files: $(git ls-tree --name-only "$sha" | tr '\n' ' ')($(git ls-tree -r "$sha" | wc -l | tr -d ' ') files)"
-  preview_commit="$sha"
-  preview_parent="$(git log -1 --format=%P "$sha")"
+mirror_git() { # <git arguments...>: git on the mirror; FHEVM_MIRROR_TOKEN reaches the mirror's URL only
+  if [[ -z "${FHEVM_MIRROR_TOKEN:-}" || "$url" != https://github.com/* ]]; then
+    git "$@"
+    return
+  fi
+  # Through the environment, not an argument (no token in `ps`); scoped to the mirror's URL; the first value
+  # empties any extraheader a checkout persisted, so exactly one Authorization header is sent.
+  GIT_CONFIG_COUNT=2 \
+  GIT_CONFIG_KEY_0="http.${url}.extraheader" GIT_CONFIG_VALUE_0="" \
+  GIT_CONFIG_KEY_1="http.${url}.extraheader" GIT_CONFIG_VALUE_1="$(basic_auth)" \
+    git "$@"
 }
 
-consumer_test() { # <repo: a local path or owner/name> <commit>
-  local args=("$1" "$2")
-  [[ "$backfill" -eq 0 ]] || args+=(--backfill "$tag")
-  echo "==> consumer test of $2 from $1"
-  "$root/scripts/forge-consumer-test.sh" "${args[@]}" || fail "the consumer test failed on $2"
-  checked "consumer test of $2 from $1"
+mirror_gh() { # <gh arguments...>: gh on the mirror repository, with FHEVM_MIRROR_TOKEN when it is set
+  if [[ -n "${FHEVM_MIRROR_TOKEN:-}" ]]; then
+    GH_TOKEN="$FHEVM_MIRROR_TOKEN" gh "$@"
+  else
+    gh "$@"
+  fi
 }
 
-source_url() { git remote get-url "$source_remote" 2> /dev/null || fail "no git remote '$source_remote' (--source)"; }
+require_gh() { # the gh steps: gh exists, and a test (--remote) never reaches the live mirror's releases
+  command -v gh > /dev/null || fail "this step needs the gh CLI"
+  [[ -z "$remote" || "$mirror" != "$DEFAULT_MIRROR" ]] \
+    || fail "--remote is for testing: this step uses gh on $mirror; name a test repository with --mirror"
+}
+
+list_refs() { # <url> → its refs, as git ls-remote prints them; fails if the remote can't be read
+  if [[ "$1" == "$url" ]]; then
+    mirror_git ls-remote "$1" || fail "cannot read $1 (check your git credentials or FHEVM_MIRROR_TOKEN)"
+  else
+    git ls-remote "$1" || fail "cannot read $1 (check your git credentials)"
+  fi
+}
+
+ref_in() { # <refs as listed> <ref> → its commit (a tag peeled to its commit), empty if absent
+  local peeled
+  peeled="$(awk -v ref="$2^{}" '$2 == ref { print $1 }' <<< "$1")"
+  if [[ -n "$peeled" ]]; then
+    echo "$peeled"
+  else
+    awk -v ref="$2" '$2 == ref { print $1 }' <<< "$1"
+  fi
+}
+
+fetch_commit() { # <url or remote> <ref> <commit>: fetch <ref>, and require it to still be <commit>
+  if [[ "$1" == "$url" ]]; then
+    mirror_git fetch -q "$1" "$2" || fail "cannot fetch $2 from $1"
+  else
+    git fetch -q "$1" "$2" || fail "cannot fetch $2 from $1"
+  fi
+  [[ "$(git rev-parse FETCH_HEAD)" == "$3" ]] || fail "$2 on $1 moved while this step ran: run it again"
+}
+
+source_url() {
+  git remote get-url "$source_remote" 2> /dev/null || fail "no git remote '$source_remote' (--source)"
+}
 
 source_slug() { # → owner/name of --source on GitHub
   local u
@@ -233,293 +276,552 @@ source_slug() { # → owner/name of --source on GitHub
   echo "${BASH_REMATCH[1]%.git}"
 }
 
-remote_ref() { # <url> <ref> → its commit on that remote, empty if absent
+# =========================================================================================================
+# State: read once per step. Each reader sets only the variables it names, and fails if it can't read.
+# =========================================================================================================
+
+read_mirror() { # sets mirror_main, mirror_tip, mirror_tip_tree, mirror_pr, mirror_tag, mirror_highest_tag
+  local refs
+  refs="$(list_refs "$url")"
+  mirror_main="$(ref_in "$refs" refs/heads/main)"
+  mirror_tip="$(ref_in "$refs" "refs/heads/${branch}")"
+  mirror_pr="$(ref_in "$refs" "refs/heads/${pr_branch}")"
+  mirror_tag="$(ref_in "$refs" "refs/tags/${tag}")"
+  mirror_highest_tag="$(awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ { sub("refs/tags/", "", $2); print $2 }' <<< "$refs" | sort -V | tail -1)"
+  mirror_tip_tree=""
+  if [[ -n "$mirror_tip" ]]; then
+    fetch_commit "$url" "refs/heads/${branch}" "$mirror_tip"
+    mirror_tip_tree="$(tree_of "$mirror_tip")"
+  fi
+}
+
+read_preview() { # sets preview_commit and preview_parent from the local forge-<tag>, verified by a rebuild
+  preview_commit="$(git rev-parse -q --verify "refs/heads/${preview}" || true)"
+  [[ -n "$preview_commit" ]] || fail "no local branch $preview: run '$0 build $tag' first"
+  is_build_of "$preview_commit" "$tag" \
+    || fail "$preview is not what build makes for $tag: look at it, delete it, and build it again"
+  preview_parent="$(git log -1 --format=%P "$preview_commit")"
+  checked "$preview = $preview_commit is the build of $tag on ${preview_parent:-no parent}"
+}
+
+read_release_view() { # sets release_draft (true|false) and release_target; both empty when there is no release
   local out
-  out="$(git ls-remote "$1" "$2")" || fail "cannot read $1 (private? check your git credentials)"
-  awk -v ref="$2" '$2 == ref { print $1 }' <<< "$out"
-}
-
-mirror_refs() { git ls-remote "$url" || fail "cannot read $url (private? check your git credentials)"; }
-
-release_view() { # → "draft=<bool> target=<sha>" of the GitHub release <tag> on the mirror, empty if none
-  command -v gh > /dev/null || fail "this step needs the gh CLI"
-  gh release view "$tag" --repo "$mirror" --json isDraft,targetCommitish \
-    --jq '"draft=\(.isDraft) target=\(.targetCommitish)"' 2> /dev/null || true
-}
-
-# --- steps -----------------------------------------------------------------------------------------------
-step_build() {
-  local tags t parent="" commit
-  tags="$(releases)"
-  [[ " $(echo $tags) " == *" $tag "* ]] || fail "$tag is not a release here (git fetch --tags)"
-  if [[ -n "$(preview_sha)" ]]; then
-    made_by_build "$(preview_sha)" \
-      || fail "branch $preview exists and was not made by this script: look at it, then delete it by hand (git branch -D $preview)"
-    fail "branch $preview already exists ($(git log -1 --format='%h %s' "$preview")): run '$0 delete $tag' first"
+  release_draft="" release_target=""
+  if ! out="$(mirror_gh release view "$tag" --repo "$mirror" --json isDraft,targetCommitish \
+    --jq '"\(.isDraft) \(.targetCommitish)"' 2>&1)"; then
+    [[ "$out" == *"release not found"* ]] && return 0
+    fail "cannot read the release $tag on $mirror: $out"
   fi
-  for t in $tags; do
-    commit="$(build_commit "$t" "$parent")"
-    echo "$t → $commit (tree $(git rev-parse "${commit}^{tree}"))"
-    parent="$commit"
+  read -r release_draft release_target <<< "$out"
+}
+
+release_commit_on_line() { # → the commit of the line (first-parent history) that holds <tag>, empty if none
+  local c
+  [[ -n "$mirror_tip" ]] || return 0
+  for c in $(git rev-list --first-parent "$mirror_tip"); do
+    if [[ "$(tree_of "$c")" == "$release_tree" ]]; then
+      echo "$c"
+      return 0
+    fi
   done
-  would "create $preview at $commit" git branch "$preview" "$commit"
-  if [[ "$dry_run" -eq 0 ]]; then
-    verify_preview
+}
+
+# =========================================================================================================
+# Checks shared by several steps
+# =========================================================================================================
+
+require_source_tag() { # the tag <tag> of --source is the local one (a stale or local-only tag stops here)
+  local refs there
+  refs="$(list_refs "$(source_url)")"
+  there="$(ref_in "$refs" "refs/tags/${tag}")"
+  [[ "$there" == "$release_sha" ]] || fail "$tag here is $release_sha, but on $source_remote it is '${there:-absent}'"
+  checked "$tag = $release_sha here and on $source_remote"
+}
+
+require_npm_published() { # npm has <tag>'s version, matching its recorded integrity, with exactly pkg/ at <tag>
+  local name meta tarball integrity work
+  name="$(git show "refs/tags/${tag}:${PKG}/package.json" | json_field name)"
+  if ! meta="$(npm view "${name}@${version}" dist.tarball dist.integrity --json 2>&1)"; then
+    [[ "$meta" == *E404* ]] && fail "npm has no ${name}@${version}: publish it first; nothing was written"
+    fail "cannot ask npm about ${name}@${version}: $meta"
   fi
-  next "review $preview (git ls-tree -r --name-only $preview), then '$0 test $tag'"
+  tarball="$(json_field dist.tarball <<< "$meta")"
+  integrity="$(json_field dist.integrity <<< "$meta")"
+  [[ -n "$tarball" && -n "$integrity" ]] || fail "npm gave no tarball or integrity for ${name}@${version}"
+  work="$(mktemp -d)"
+  npm_tarball_matches "$work" "$tarball" "$integrity" || { rm -rf "$work"; fail "npm ${name}@${version} does not hold exactly $PKG of $tag (or its tarball does not match its integrity)"; }
+  rm -rf "$work"
+  checked "npm ${name}@${version} holds exactly $PKG of $tag"
+}
+
+npm_tarball_matches() { # <work dir> <tarball url> <integrity> → true if it matches the integrity and pkg/ at <tag>
+  curl -fsSL "$2" -o "$1/npm.tgz" || return 1
+  [[ "sha512-$(openssl dgst -sha512 -binary "$1/npm.tgz" | base64 | tr -d '\n')" == "$3" ]] || return 1
+  mkdir "$1/npm" "$1/tag"
+  tar -xzf "$1/npm.tgz" -C "$1/npm" || return 1
+  git archive "refs/tags/${tag}:${PKG}" | tar -x -C "$1/tag" || return 1
+  diff -rq "$1/npm/package" "$1/tag" > /dev/null
+}
+
+choose_backfill() { # sets backfill: given, automatic for the pre-marker releases, otherwise markers required
+  local readme
+  [[ "$backfill" -eq 0 ]] || return 0
+  readme="$(git show "refs/tags/${tag}:${PKG}/README.md")"
+  ! grep -qF "$MARKER" <<< "$readme" || return 0
+  [[ " $PRE_MARKER_RELEASES " == *" $tag "* ]] \
+    || fail "the README of $tag has no consumer-test marker: give --backfill if that is intended"
+  backfill=1
+  echo "  note: $tag predates the consumer-test markers: the consumer test runs with --backfill $tag"
+}
+
+consumer_test() { # <repo: a local path or owner/name> <commit>: never with the mirror's token in its env
+  local args=("$1" "$2")
+  choose_backfill
+  [[ "$backfill" -eq 0 ]] || args+=(--backfill "$tag")
+  echo "==> consumer test of $2 from $1"
+  env -u FHEVM_MIRROR_TOKEN -u GH_TOKEN "$root/scripts/forge-consumer-test.sh" "${args[@]}" \
+    || fail "the consumer test failed on $2"
+  checked "consumer test of $2 from $1"
+}
+
+require_tag_free_or_at() { # <commit>: the mirror's tag <tag> is absent, or already on <commit>
+  [[ -z "$mirror_tag" || "$mirror_tag" == "$1" ]] \
+    || fail "the mirror already has the tag $tag on $mirror_tag, not on $1: a tag can't be moved; look at it"
+}
+
+require_release_on_line() { # → the commit of the line that holds <tag>; fails if the line doesn't hold it
+  local commit
+  [[ -n "$mirror_tip" ]] || fail "the mirror has no $branch: run '$0 push $tag' first"
+  commit="$(release_commit_on_line)"
+  [[ -n "$commit" ]] || fail "$branch ($mirror_tip) does not hold $tag: run '$0 push $tag' (and merge its PR) first"
+  echo "$commit"
+}
+
+# =========================================================================================================
+# Steps: the preview
+# =========================================================================================================
+
+step_build() {
+  local prev on_line parent="" commit
+  [[ -z "$(git rev-parse -q --verify "refs/heads/${preview}" || true)" ]] \
+    || fail "branch $preview already exists: run '$0 delete $tag' first"
+  read_mirror
+  prev="$(previous_release)"
+  on_line="$(release_commit_on_line)"
+  [[ -z "$on_line" ]] || fail "$branch already holds $tag (at $on_line): nothing to build; next: '$0 draft-release $tag'"
+  if [[ -z "$mirror_tip" ]]; then
+    [[ -z "$prev" ]] || fail "$branch is not on the mirror yet: mirror its first release before $tag"
+  else
+    [[ -n "$prev" && "$mirror_tip_tree" == "$(tag_tree "$prev")" ]] \
+      || fail "$branch ($mirror_tip) does not hold ${prev:-the previous release}: mirror the releases in order"
+    parent="$mirror_tip"
+  fi
+  commit="$(build_commit "$tag" "$parent")"
+  echo "$tag → $commit (tree $(tree_of "$commit")) on ${parent:-no parent}"
+  would "create $preview at $commit" git branch "$preview" "$commit"
+  next "look at $preview (git ls-tree -r --name-only $preview), then '$0 test $tag'"
 }
 
 step_verify() {
-  verify_preview
+  read_preview
   next "'$0 test $tag'"
 }
 
 step_test() {
-  verify_preview
-  if [[ "$dry_run" -eq 1 ]]; then
-    echo "DRY RUN, would: run the consumer test of $preview_commit from $root"
-  else
-    consumer_test "$root" "$preview_commit"
-  fi
-  next "'$0 preview-push $tag' to look at it on GitHub, or '$0 main $tag'"
+  read_preview
+  consumer_test "$root" "$preview_commit"
+  next "'$0 preview-push $tag' to look at it on GitHub, or '$0 push $tag'"
 }
 
 step_preview_push() {
-  local u there
-  verify_preview
+  local u refs there
+  read_preview
   u="$(source_url)"
-  there="$(remote_ref "$u" "refs/heads/${preview}")"
+  refs="$(list_refs "$u")"
+  there="$(ref_in "$refs" "refs/heads/${preview}")"
   if [[ "$there" == "$preview_commit" ]]; then
-    checked "$source_remote already has $preview = $preview_commit: nothing to push"
+    checked "$source_remote already has $preview = $preview_commit"
   else
     [[ -z "$there" ]] || fail "$source_remote has another $preview ($there): run '$0 preview-delete $tag' first"
-    would "push $preview to $source_remote ($u)" git push -q "$source_remote" "${preview_commit}:refs/heads/${preview}"
-    if [[ "$dry_run" -eq 0 ]]; then
-      [[ "$(remote_ref "$u" "refs/heads/${preview}")" == "$preview_commit" ]] || fail "$source_remote does not show $preview = $preview_commit after the push"
-      checked "$source_remote has $preview = $preview_commit"
-    fi
+    would "push $preview to $source_remote" \
+      git push -q --force-with-lease="refs/heads/${preview}:" "$source_remote" "${preview_commit}:refs/heads/${preview}"
   fi
   [[ "$u" != *github.com* ]] || echo "  browse: https://github.com/$(source_slug)/tree/${preview}"
   next "'$0 preview-test $tag'"
 }
 
 step_preview_test() {
-  local slug
-  verify_preview
+  local slug refs
+  read_preview
   slug="$(source_slug)"
-  if [[ "$dry_run" -eq 1 ]]; then
-    # A dry run of the whole chain has pushed nothing: say what would be tested once it is.
-    [[ "$(remote_ref "$(source_url)" "refs/heads/${preview}")" == "$preview_commit" ]] \
-      || echo "  (not pushed yet: '$0 preview-push $tag' comes first)"
-    echo "DRY RUN, would: run the consumer test of $preview_commit from $slug"
-  else
-    [[ "$(remote_ref "$(source_url)" "refs/heads/${preview}")" == "$preview_commit" ]] \
-      || fail "$slug has no $preview = $preview_commit: run '$0 preview-push $tag' first"
-    consumer_test "$slug" "$preview_commit"
-  fi
-  next "'$0 main $tag'"
+  refs="$(list_refs "$(source_url)")"
+  [[ "$(ref_in "$refs" "refs/heads/${preview}")" == "$preview_commit" ]] \
+    || fail "$slug has no $preview = $preview_commit: run '$0 preview-push $tag' first"
+  consumer_test "$slug" "$preview_commit"
+  next "'$0 push $tag'"
+}
+
+# =========================================================================================================
+# Steps: npm, main, push
+# =========================================================================================================
+
+step_npm() {
+  require_npm_published
+  next "'$0 push $tag'"
 }
 
 step_main() {
-  local refs main empty commit
-  refs="$(mirror_refs)"
-  main="$(awk '$2 == "refs/heads/main" { print $1 }' <<< "$refs")"
-  if [[ -n "$main" ]]; then
-    checked "the mirror has main = $main: nothing to do"
+  local refs empty commit
+  refs="$(list_refs "$url")"
+  if [[ -n "$(ref_in "$refs" refs/heads/main)" ]]; then
+    checked "the mirror has main: nothing to do"
   else
-    [[ -z "$refs" ]] \
-      || fail "the mirror has refs but no main: its default branch is already something else; ask a repository admin"
+    [[ -z "$refs" ]] || fail "the mirror has refs but no main: its default branch is something else; ask a repository admin"
     empty="$(git hash-object -t tree /dev/null)"
     commit="$(git commit-tree "$empty" -m "Initial commit" \
       -m "The default branch of the forge mirror of @fhevm/forge. Releases are on the release/X.Y.x branches and the vX.Y.Z tags.")"
-    would "push an empty main ($commit) to $url" git push -q "$url" "${commit}:refs/heads/main"
-    if [[ "$dry_run" -eq 0 ]]; then
-      [[ "$(remote_ref "$url" refs/heads/main)" == "$commit" ]] || fail "the mirror does not show main = $commit after the push"
-      checked "the mirror has main = $commit"
-    fi
+    would "push an empty main ($commit) to $url" \
+      mirror_git push -q --force-with-lease=refs/heads/main: "$url" "${commit}:refs/heads/main"
   fi
   next "'$0 push $tag'"
 }
 
 step_push() {
-  local refs tip tip_version old_pr
-  verify_preview
-  refs="$(mirror_refs)"
-  [[ -n "$(awk '$2 == "refs/heads/main" { print $1 }' <<< "$refs")" ]] || fail "the mirror has no main: run '$0 main $tag' first"
-  tip="$(awk -v ref="refs/heads/${branch}" '$2 == ref { print $1 }' <<< "$refs")"
-
-  # 1. No line branch yet: the release is its first commit.
-  if [[ -z "$tip" ]]; then
-    [[ -z "$preview_parent" ]] \
-      || fail "$branch does not exist on the mirror, but $preview has history before $tag: mirror the earlier releases of the line first"
-    echo "==> step: $preview as the first commit of $branch"
-    [[ "$dry_run" -eq 1 ]] || consumer_test "$root" "$preview_commit"
-    would "push $preview_commit as the new branch $branch" git push -q "$url" "${preview_commit}:refs/heads/${branch}"
-    if [[ "$dry_run" -eq 0 ]]; then
-      [[ "$(remote_ref "$url" "refs/heads/${branch}")" == "$preview_commit" ]] || fail "the mirror does not show $branch = $preview_commit after the push"
-      checked "the mirror has $branch = $preview_commit"
-    fi
+  read_preview
+  require_source_tag
+  require_npm_published
+  read_mirror
+  [[ -n "$mirror_main" ]] || fail "the mirror has no main: run '$0 main $tag' first"
+  if [[ -z "$mirror_tip" ]]; then
+    push_first_commit
+  elif [[ "$mirror_tip_tree" == "$release_tree" ]]; then
+    git merge-base --is-ancestor "$preview_commit" "$mirror_tip" \
+      || fail "$branch holds $tag's files, but not the tested commit $preview_commit (squash or rebase merge?): look at it"
+    checked "$branch ($mirror_tip) already holds $tag: nothing to push"
     next "'$0 draft-release $tag'"
-    return 0
+  else
+    push_pr_branch
   fi
-
-  # No --depth: a shallow fetch would turn a full clone into a shallow one.
-  git fetch -q "$url" "refs/heads/${branch}"
-
-  # 2. The line already holds the release (first push done, or its PR merged).
-  if [[ "$(git rev-parse 'FETCH_HEAD^{tree}')" == "$release_tree" ]]; then
-    checked "$branch ($tip) already holds $tag: nothing to push"
-    next "'$0 draft-release $tag'"
-    return 0
-  fi
-
-  # 3. A new release on the line: never older than what the line holds, and through a PR.
-  tip_version="$(git show "FETCH_HEAD:package.json" | json_field version)"
-  [[ -n "$tip_version" ]] || fail "$branch ($tip) has no package.json version"
-  [[ "$tip_version" != "$version" ]] || fail "$branch ($tip) says version $version but does not hold $PKG of $tag: look at it"
-  [[ "$(printf '%s\n%s\n' "$tip_version" "$version" | sort -V | tail -1)" == "$version" ]] \
-    || fail "$branch holds $tip_version, newer than $tag: a line only moves forward"
-  [[ "$preview_parent" == "$tip" ]] \
-    || fail "$preview is built on ${preview_parent:-nothing}, not on the mirror's $branch tip $tip: delete it and build it again"
-  echo "==> step: $tag on top of $branch ($tip, $tip_version), through the PR branch $pr_branch"
-  [[ "$dry_run" -eq 1 ]] || consumer_test "$root" "$preview_commit"
-  old_pr="$(awk -v ref="refs/heads/${pr_branch}" '$2 == ref { print $1 }' <<< "$refs")"
-  would "push $preview_commit to $pr_branch (lease: ${old_pr:-must not exist})" \
-    git push -q --force-with-lease="refs/heads/${pr_branch}:${old_pr}" "$url" "${preview_commit}:refs/heads/${pr_branch}"
-  if [[ "$dry_run" -eq 0 ]]; then
-    [[ "$(remote_ref "$url" "refs/heads/${pr_branch}")" == "$preview_commit" ]] || fail "the mirror does not show $pr_branch = $preview_commit after the push"
-    checked "the mirror has $pr_branch = $preview_commit"
-  fi
-  next "open a PR $pr_branch → $branch on $mirror, merge it with a merge commit, then '$0 push $tag' again (it then finds the line holds $tag)"
 }
+
+push_first_commit() { # no line yet: the preview, with no parent, is its first commit
+  [[ -z "$preview_parent" ]] || fail "$branch is not on the mirror, but $preview has a parent: delete it and build it again"
+  consumer_test "$root" "$preview_commit"
+  would "push $preview_commit as the new branch $branch" \
+    mirror_git push -q --force-with-lease="refs/heads/${branch}:" "$url" "${preview_commit}:refs/heads/${branch}"
+  [[ "$dry_run" -eq 1 ]] || require_mirror_branch_at "$branch" "$preview_commit"
+  next "'$0 draft-release $tag'"
+}
+
+push_pr_branch() { # a later release: the preview, built on the line's tip, goes through a PR
+  [[ "$preview_parent" == "$mirror_tip" ]] \
+    || fail "$preview is built on ${preview_parent:-nothing}, but $branch is now at $mirror_tip: delete it and build it again"
+  consumer_test "$root" "$preview_commit"
+  would "push $preview_commit to $pr_branch (lease: ${mirror_pr:-must not exist})" \
+    mirror_git push -q --force-with-lease="refs/heads/${pr_branch}:${mirror_pr}" "$url" "${preview_commit}:refs/heads/${pr_branch}"
+  [[ "$dry_run" -eq 1 ]] || require_mirror_branch_at "$pr_branch" "$preview_commit"
+  if [[ "$merge_pr" -eq 0 ]]; then
+    next "open a PR $pr_branch → $branch on $mirror, merge it with a merge commit, then '$0 push $tag' again"
+    return 0
+  fi
+  merge_pr_branch
+}
+
+require_mirror_branch_at() { # <branch> <commit>: after a push, the mirror shows it
+  local refs
+  refs="$(list_refs "$url")"
+  [[ "$(ref_in "$refs" "refs/heads/$1")" == "$2" ]] || fail "the mirror does not show $1 = $2 after the push"
+  checked "the mirror has $1 = $2"
+}
+
+merge_pr_branch() { # --merge-pr: the PR, merged with a merge commit pinned to the tested commit
+  local pr
+  require_gh
+  pr="$(open_pr)"
+  would "merge $pr with a merge commit pinned to $preview_commit" \
+    mirror_gh pr merge "$pr" --repo "$mirror" --merge --match-head-commit "$preview_commit"
+  [[ "$dry_run" -eq 0 ]] || return 0
+  read_mirror
+  [[ "$mirror_tip_tree" == "$release_tree" ]] || fail "$branch does not hold $tag after merging $pr"
+  git merge-base --is-ancestor "$preview_commit" "$mirror_tip" || fail "$branch does not contain the tested commit after merging $pr"
+  checked "$branch = $mirror_tip holds $tag, with the tested commit"
+  next "'$0 draft-release $tag'"
+}
+
+open_pr() { # → the URL of the open PR mirror-<tag> → the line, created if there is none (a dry run: a placeholder)
+  local pr
+  pr="$(mirror_gh pr list --repo "$mirror" --head "$pr_branch" --base "$branch" --state open --json url --jq '.[0].url // ""')" \
+    || fail "cannot list the PRs of $mirror"
+  if [[ -n "$pr" ]]; then
+    echo "  ok: reuse the open PR $pr" >&2
+  elif [[ "$dry_run" -eq 1 ]]; then
+    echo "DRY RUN, would: open the PR $pr_branch → $branch on $mirror" >&2
+    pr="(the new PR)"
+  else
+    pr="$(mirror_gh pr create --repo "$mirror" --base "$branch" --head "$pr_branch" --title "$tag" \
+      --body "Mirror of @fhevm/forge $version: $PKG of zama-ai/fhevm-mocks $tag ($release_sha). Merge it with a merge commit, so the tested commit stays in the history unchanged.")" \
+      || fail "cannot open the PR $pr_branch → $branch on $mirror"
+    pr="$(tail -1 <<< "$pr")"
+    [[ "$pr" == http* ]] || fail "gh gave no PR URL for $pr_branch → $branch (got '$pr')"
+    echo "open the PR $pr: done" >&2
+  fi
+  echo "$pr"
+}
+
+# =========================================================================================================
+# Steps: the release
+# =========================================================================================================
 
 step_draft_release() {
-  local tip existing name title notes view
-  verify_preview
-  tip="$(remote_ref "$url" "refs/heads/${branch}")"
-  [[ -n "$tip" ]] || fail "the mirror has no $branch: run '$0 push $tag' first"
-  git fetch -q "$url" "refs/heads/${branch}"
-  [[ "$(git rev-parse 'FETCH_HEAD^{tree}')" == "$release_tree" ]] \
-    || fail "$branch ($tip) does not hold $tag yet: run '$0 push $tag' (and merge its PR) first"
-  [[ -z "$(remote_ref "$url" "refs/tags/${tag}")" ]] || checked "the mirror already has the tag $tag"
-  existing="$(release_view)"
-  if [[ -n "$existing" ]]; then
-    checked "release $tag already exists on $mirror ($existing): nothing to create"
+  local commit
+  require_gh
+  require_source_tag
+  require_npm_published
+  read_mirror
+  commit="$(require_release_on_line)"
+  require_tag_free_or_at "$commit"
+  read_release_view
+  if [[ -z "$release_draft" ]]; then
+    create_draft_release "$commit"
+  elif [[ "$release_target" == "$commit" || ( "$release_draft" == false && "$mirror_tag" == "$commit" ) ]]; then
+    checked "release $tag on $mirror exists (draft=$release_draft, on $commit): nothing to create"
   else
-    name="$(git show "${tip}:package.json" | json_field name)"
-    [[ -n "$name" ]] || fail "$tip has no package.json name"
-    title="$tag" # the tag itself, as forge-std and OpenZeppelin title their releases
-    # Generic: nothing in it is specific to one release, beyond its name, version, mirror and source.
-    notes="$(printf '%s\n\n%s\n\n%s\n\n%s\n' \
-      "Foundry release of \`$name\` $version: the files of the package, for \`forge install\`." \
-      "    forge install ${mirror}@${tag}" \
-      "Install the package's own dependencies in your project, and add its remappings; see the README." \
-      "Source: $(git log -1 --format=%b "$preview_commit" | head -1)")"
-    echo "==> draft release $tag on $mirror, target $tip, title \"$title\", notes:"
-    sed 's/^/    | /' <<< "$notes"
-    would "create the draft release $tag on $mirror" \
-      gh release create "$tag" --repo "$mirror" --target "$tip" --title "$title" --notes "$notes" --draft
-    if [[ "$dry_run" -eq 0 ]]; then
-      view="$(release_view)"
-      [[ "$view" == "draft=true target=$tip" ]] || fail "release $tag on $mirror is '$view', expected a draft targeting $tip"
-      checked "release $tag on $mirror is a draft targeting $tip; no tag was created"
-    fi
+    fail "release $tag on $mirror targets $release_target, not $commit: delete it (gh release delete $tag --repo $mirror) and run this again"
   fi
-  next "(yours) review the draft, then publish it, which creates the tag $tag for good:"
-  echo "    gh release edit $tag --repo $mirror --draft=false"
-  offer_cleanup
+  next "'$0 publish $tag' (creates the tag $tag for good), or stop here and publish later"
+  echo "  the temporary branch $preview can go when you are done: $0 delete $tag && $0 preview-delete $tag"
 }
 
-offer_cleanup() { # the mirroring of <tag> is done: offer to delete the temporary preview branch, never silently
-  local answer
-  echo
-  echo "The mirror holds $tag; the temporary branch $preview is no longer needed."
-  if [[ "$dry_run" -eq 1 ]]; then
-    echo "DRY RUN, would: ask whether to delete $preview locally and on $source_remote"
-    return 0
-  fi
-  if [[ ! -t 0 || ! -t 1 ]]; then
-    echo "No terminal to ask: delete it yourself when you are done:"
-    echo "    $0 delete $tag && $0 preview-delete $tag"
-    return 0
-  fi
-  # End of input counts as "no": nothing is deleted without an explicit yes.
-  read -r -p "Delete $preview locally and on $source_remote now? [y/N] " answer || answer=""
-  if [[ "$answer" == [yY] || "$answer" == [yY][eE][sS] ]]; then
-    step_delete
-    step_preview_delete
-  else
-    echo "Kept $preview. Later: $0 delete $tag && $0 preview-delete $tag"
-  fi
+create_draft_release() { # <commit>: titled with the tag, as forge-std and OpenZeppelin title theirs
+  local name notes
+  name="$(git show "refs/tags/${tag}:${PKG}/package.json" | json_field name)"
+  notes="$(printf '%s\n\n%s\n\n%s\n\n%s\n' \
+    "Foundry release of \`$name\` $version: the files of the package, for \`forge install\`." \
+    "    forge install ${mirror}@${tag}" \
+    "Install the package's own dependencies in your project, and add its remappings; see the README." \
+    "Source: $PKG of zama-ai/fhevm-mocks $tag ($release_sha).")"
+  echo "==> draft release $tag on $mirror, target $1, title \"$tag\", notes:"
+  sed 's/^/    | /' <<< "$notes"
+  would "create the draft release $tag on $mirror" \
+    mirror_gh release create "$tag" --repo "$mirror" --target "$1" --title "$tag" --notes "$notes" --draft
+  [[ "$dry_run" -eq 0 ]] || return 0
+  read_release_view
+  [[ "$release_draft" == true && "$release_target" == "$1" ]] \
+    || fail "release $tag on $mirror is draft=$release_draft target=$release_target, expected a draft targeting $1"
+  checked "release $tag on $mirror is a draft targeting $1; no tag was created"
 }
 
-either() { # <value> <text if set, with %s for the value> <text if empty>
-  if [[ -n "$1" ]]; then printf "$2\n" "$1"; else echo "$3"; fi
+step_publish() {
+  local commit latest=false
+  require_gh
+  require_source_tag
+  require_npm_published
+  read_mirror
+  commit="$(require_release_on_line)"
+  require_tag_free_or_at "$commit"
+  read_release_view
+  [[ -n "$release_draft" ]] || fail "no release $tag on $mirror: run '$0 draft-release $tag' first"
+  if [[ "$release_draft" == false ]]; then
+    [[ "$mirror_tag" == "$commit" ]] || fail "release $tag is published, but the tag is on '${mirror_tag:-nothing}', not $commit"
+    checked "release $tag on $mirror is already published, tag on $commit: nothing to do"
+  else
+    [[ "$release_target" == "$commit" ]] || fail "the draft $tag targets $release_target, not $commit: delete it and run '$0 draft-release $tag'"
+    # "Latest" goes to the highest version only: a patch of an older line must not take it.
+    [[ "$(printf '%s\n%s\n' "$tag" "$mirror_highest_tag" | sort -V | tail -1)" != "$tag" ]] || latest=true
+    would "publish the release $tag (latest=$latest), which creates the tag $tag on $commit for good" \
+      mirror_gh release edit "$tag" --repo "$mirror" --draft=false --latest="$latest"
+    [[ "$dry_run" -eq 1 ]] || require_published_at "$commit"
+  fi
+  next "'$0 final-check $tag'"
 }
+
+require_published_at() { # <commit>: after publishing, the release is published and the tag is on <commit>
+  read_mirror
+  [[ "$mirror_tag" == "$1" ]] || fail "the mirror shows the tag $tag on '${mirror_tag:-nothing}', expected $1"
+  read_release_view
+  [[ "$release_draft" == false ]] || fail "release $tag on $mirror is still a draft"
+  checked "release $tag is published, and the mirror has the tag $tag = $1"
+}
+
+step_final_check() {
+  require_gh
+  require_npm_published
+  read_mirror
+  [[ -n "$mirror_tag" ]] || fail "no tag $tag on the mirror: run '$0 publish $tag' first"
+  [[ -n "$mirror_tip" ]] || fail "the mirror has no $branch"
+  fetch_commit "$url" "refs/tags/${tag}" "$mirror_tag"
+  [[ "$(tree_of "$mirror_tag")" == "$release_tree" ]] || fail "the mirror's tag $tag ($mirror_tag) does not hold exactly $PKG of $tag"
+  checked "the mirror's tag $tag = $mirror_tag holds exactly $PKG of $tag"
+  git merge-base --is-ancestor "$mirror_tag" "$mirror_tip" || fail "the mirror's tag $tag ($mirror_tag) is not on $branch"
+  checked "the tag $tag is on $branch"
+  read_release_view
+  [[ "$release_draft" == false ]] || fail "release $tag on $mirror is not published (draft='$release_draft')"
+  checked "release $tag on $mirror is published"
+  consumer_test_from_mirror
+  next "nothing: $tag is mirrored and published"
+}
+
+consumer_test_from_mirror() { # install the tag from the mirror; a private mirror needs the token for the clone
+  local private args
+  if [[ -n "$remote" ]]; then
+    consumer_test "$url" "$mirror_tag"
+    return 0
+  fi
+  private="$(mirror_gh api "repos/${mirror}" --jq .private)" || fail "cannot read the visibility of $mirror"
+  if [[ "$private" != true || -z "${FHEVM_MIRROR_TOKEN:-}" ]]; then
+    consumer_test "$mirror" "$mirror_tag"
+    return 0
+  fi
+  # A private mirror with a token: the clone needs it, scoped to the mirror's URL as in mirror_git.
+  choose_backfill
+  args=("$mirror" "$mirror_tag")
+  [[ "$backfill" -eq 0 ]] || args+=(--backfill "$tag")
+  GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0="http.${url}.extraheader" GIT_CONFIG_VALUE_0="" \
+  GIT_CONFIG_KEY_1="http.${url}.extraheader" GIT_CONFIG_VALUE_1="$(basic_auth)" \
+    env -u FHEVM_MIRROR_TOKEN -u GH_TOKEN "$root/scripts/forge-consumer-test.sh" "${args[@]}" \
+    || fail "the consumer test failed on $mirror_tag from $mirror"
+  checked "consumer test of $mirror_tag from $mirror"
+}
+
+# =========================================================================================================
+# Steps: status and deletes
+# =========================================================================================================
 
 step_status() {
-  local sha u there refs main tip view tagged
+  local local_preview refs there line commit step_next=build
+  local_preview="$(git rev-parse -q --verify "refs/heads/${preview}" || true)"
+  refs="$(list_refs "$(source_url)")"
+  there="$(ref_in "$refs" "refs/heads/${preview}")"
+  read_mirror
+  commit="$(release_commit_on_line)"
   echo "release $tag: commit $release_sha, $PKG tree $release_tree"
-  sha="$(preview_sha)"
-  if [[ -z "$sha" ]]; then
-    echo "  build:          no local $preview"
+  echo "  preview:        local ${local_preview:-none}; on $source_remote ${there:-none}"
+  echo "  mirror main:    ${mirror_main:-none}"
+  if [[ -z "$mirror_tip" ]]; then
+    line="no $branch"
+  elif [[ -n "$commit" ]]; then
+    line="$branch = $mirror_tip holds $tag at $commit"
   else
-    echo "  build:          local $preview = $sha"
+    line="$branch = $mirror_tip does not hold $tag${mirror_pr:+; PR branch $pr_branch = $mirror_pr}"
   fi
-  u="$(source_url)"
-  there="$(remote_ref "$u" "refs/heads/${preview}")"
-  echo "  preview-push:   $(either "$there" "$source_remote has $preview = %s" "$source_remote has no $preview")"
-  refs="$(mirror_refs)"
-  main="$(awk '$2 == "refs/heads/main" { print $1 }' <<< "$refs")"
-  tip="$(awk -v ref="refs/heads/${branch}" '$2 == ref { print $1 }' <<< "$refs")"
-  echo "  main:           $(either "$main" "the mirror has main = %s" "the mirror has no main")"
-  if [[ -z "$tip" ]]; then
-    echo "  push:           the mirror has no $branch"
-  else
-    git fetch -q "$url" "refs/heads/${branch}"
-    if [[ "$(git rev-parse 'FETCH_HEAD^{tree}')" == "$release_tree" ]]; then
-      echo "  push:           $branch = $tip holds $tag"
-    else
-      echo "  push:           $branch = $tip does not hold $tag$(awk -v ref="refs/heads/${pr_branch}" '$2 == ref { print "; PR branch " ref " = " $1 }' <<< "$refs")"
-    fi
+  echo "  mirror line:    $line"
+  echo "  mirror tag:     ${mirror_tag:-none}"
+  release_draft=""
+  if command -v gh > /dev/null && [[ -z "$remote" || "$mirror" != "$DEFAULT_MIRROR" ]]; then
+    read_release_view
+    echo "  release:        ${release_draft:+draft=$release_draft target=$release_target}${release_draft:-none}"
   fi
-  view="$(release_view)"
-  echo "  draft-release:  $(either "$view" "release $tag: %s" "no release $tag")"
-  tagged="$(awk -v ref="refs/tags/${tag}" '$2 == ref { print $1 }' <<< "$refs")"
-  echo "  tag:            $(either "$tagged" "$tag on the mirror = %s (published; never touched by this script)" "no tag $tag on the mirror")"
+  [[ -n "$mirror_main" ]] || step_next=main
+  [[ -z "$local_preview" ]] || step_next=push
+  [[ -z "$commit" ]] || step_next=draft-release
+  [[ "$release_draft" != true ]] || step_next=publish
+  [[ -z "$mirror_tag" ]] || step_next=final-check
+  next "'$0 $step_next $tag'"
 }
 
 step_delete() {
   local sha
-  sha="$(preview_sha)"
+  sha="$(git rev-parse -q --verify "refs/heads/${preview}" || true)"
   [[ -n "$sha" ]] || { checked "$preview does not exist: nothing to delete"; return 0; }
-  made_by_build "$sha" || fail "$preview was not made by the build step: refusing to delete it"
+  is_build_of "$sha" "$tag" || fail "$preview is not what build makes for $tag: refusing to delete it (git branch -D $preview)"
   # -D: the branch is never merged anywhere, by design. git itself refuses to delete a checked-out branch.
   would "delete the local $preview (was $sha)" git branch -q -D "$preview"
 }
 
 step_preview_delete() {
-  local u there
+  local u refs there
   u="$(source_url)"
-  there="$(remote_ref "$u" "refs/heads/${preview}")"
+  refs="$(list_refs "$u")"
+  there="$(ref_in "$refs" "refs/heads/${preview}")"
   [[ -n "$there" ]] || { checked "$source_remote has no $preview: nothing to delete"; return 0; }
-  git fetch -q "$source_remote" "refs/heads/${preview}"
-  made_by_build FETCH_HEAD || fail "$preview on $source_remote was not made by the build step: refusing to delete it"
+  fetch_commit "$source_remote" "refs/heads/${preview}" "$there"
+  is_build_of "$there" "$tag" || fail "$preview on $source_remote is not what build makes for $tag: refusing to delete it"
   would "delete $preview on $source_remote (was $there)" \
     git push -q --force-with-lease="refs/heads/${preview}:${there}" "$source_remote" ":refs/heads/${preview}"
 }
 
+# =========================================================================================================
+# Main flow
+# =========================================================================================================
+
+parse_args() { # <arguments...>: sets step, tag and the options
+  [[ "${1:-}" != "-h" && "${1:-}" != "--help" ]] || { usage; exit 0; }
+  [[ $# -ge 1 ]] || fail "usage: $0 <step> [--dry-run] <tag> [options] (see --help)"
+  step="$1"
+  shift
+  tag="" dry_run=0 mirror="$DEFAULT_MIRROR" remote="" source_remote="origin" branch="" backfill=0 merge_pr=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -h | --help) usage; exit 0 ;;
+      --dry-run) dry_run=1; shift ;;
+      --mirror) [[ $# -ge 2 ]] || fail "--mirror needs a value"; mirror="$2"; shift 2 ;;
+      --remote) [[ $# -ge 2 ]] || fail "--remote needs a value"; remote="$2"; shift 2 ;;
+      --source) [[ $# -ge 2 ]] || fail "--source needs a value"; source_remote="$2"; shift 2 ;;
+      --branch) [[ $# -ge 2 ]] || fail "--branch needs a value"; branch="$2"; shift 2 ;;
+      --backfill) backfill=1; shift ;;
+      --merge-pr) merge_pr=1; shift ;;
+      -*) fail "unknown option $1 (see --help)" ;;
+      *) [[ -z "$tag" ]] || fail "unexpected argument $1 (see --help)"; tag="$1"; shift ;;
+    esac
+  done
+  # A local path given as --remote is made absolute now: the script moves to the repository root below.
+  if [[ -n "$remote" && -e "$remote" ]]; then
+    remote="$(cd "$remote" && pwd -P)"
+  fi
+}
+
+derive_names() { # from the tag and the options: version, line, branches, mirror URL
+  [[ " $STEPS " == *" $step "* ]] || fail "unknown step '$step' (see --help)"
+  [[ -n "$tag" ]] || fail "usage: $0 $step [--dry-run] <tag> [options] (see --help)"
+  [[ "$tag" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]] || fail "<tag> must be a release tag vX.Y.Z, got '$tag'"
+  version="${tag#v}"
+  line_prefix="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}."
+  branch="${branch:-release/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x}"
+  git check-ref-format --branch "$branch" > /dev/null 2>&1 || fail "--branch: '$branch' is not a valid branch name"
+  [[ "$mirror" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || fail "--mirror must be owner/name, got '$mirror'"
+  url="${remote:-https://github.com/${mirror}.git}"
+  preview="forge-${tag}"
+  pr_branch="mirror-${tag}"
+}
+
+read_release() { # the tag exists here and is a release of @fhevm/forge: sets release_sha and release_tree
+  release_sha="$(git rev-parse -q --verify "refs/tags/${tag}^{commit}" || true)"
+  [[ -n "$release_sha" ]] || fail "no tag $tag here (git fetch --tags)"
+  release_tree="$(git rev-parse -q --verify "refs/tags/${tag}:${PKG}" || true)"
+  [[ -n "$release_tree" ]] || fail "$tag has no $PKG: not a release of @fhevm/forge"
+  [[ "$(pkg_version "$tag")" == "$version" ]] || fail "$tag:$PKG/package.json is not version $version: not a release"
+}
+
+# ---------------------------------------------------------------------------------------------------------
+# 1. Arguments
+#    The step first, then the options and the tag in any order. Every name the steps use is derived here
+#    once: the version, the line (release/X.Y.x), the preview branch (forge-vX.Y.Z), the PR branch
+#    (mirror-vX.Y.Z) and the mirror's URL.
+# ---------------------------------------------------------------------------------------------------------
+parse_args "$@"
+derive_names
+
+# ---------------------------------------------------------------------------------------------------------
+# 2. Repository
+#    Every git command runs from the root of this repository, wherever the script is called from: the
+#    release tags, the preview branch and forge-consumer-test.sh all live here.
+# ---------------------------------------------------------------------------------------------------------
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+# ---------------------------------------------------------------------------------------------------------
+# 3. Release
+#    The tag must be a release of @fhevm/forge before any step runs: it exists here, it has the package
+#    folder, and its package.json says the tag's version. A pre-release or a tag of another package stops
+#    here, before anything is read from or written to a remote.
+# ---------------------------------------------------------------------------------------------------------
+read_release
+
+# ---------------------------------------------------------------------------------------------------------
+# 4. Step
+#    Exactly one step runs. Each checks that the steps before it are done, does its one thing (or, with
+#    --dry-run, prints the write instead: `would` is the only gate), checks its own result, and ends with
+#    the next step to run. Only `publish` creates a tag.
+# ---------------------------------------------------------------------------------------------------------
 [[ "$dry_run" -eq 0 ]] || echo "(dry run: nothing is written)"
-case "$step" in
-  build) step_build ;;
-  verify) step_verify ;;
-  test) step_test ;;
-  preview-push) step_preview_push ;;
-  preview-test) step_preview_test ;;
-  main) step_main ;;
-  push) step_push ;;
-  draft-release) step_draft_release ;;
-  status) step_status ;;
-  delete) step_delete ;;
-  preview-delete) step_preview_delete ;;
-esac
+"step_${step//-/_}"

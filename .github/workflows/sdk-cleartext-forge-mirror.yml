@@ -1,0 +1,326 @@
+name: sdk-cleartext-forge-mirror
+
+# DRAFT (2026-12-02), not wired yet: see FORGE-MIRROR-PLAN.md §5.3.
+#
+# Mirrors one release of @fhevm/forge into zama-ai/fhevm-forge, so that a Foundry user can
+# `forge install zama-ai/fhevm-forge@vX.Y.Z`. Every step is scripts/forge-mirror.sh (see its header); this
+# workflow only orders them, gives them a token, and decides how far to go.
+#
+# NPM FIRST, ALWAYS. The mirror is written only once npm has this exact version, and its files are
+# byte-identical to foundry/forge-fhevm-std/pkg at the source tag vX.Y.Z (step 2 of `prepare`). A version npm
+# does not have, or has with other files, stops the run before anything is written to the mirror.
+#
+# THE REVERSE: NPM PUBLISHED, MIRROR NOT DONE. Every mirror step is idempotent and starts by reading the
+# mirror's state: a failed or cancelled run is resumed by running this workflow again (workflow_dispatch) with
+# the same tag; it skips what is done and continues. The tag on the mirror, the only write that can't be
+# undone, comes last (`publish`), after every check passed.
+#
+# HOW FAR: stop_at = draft stops at the draft release (no tag; a person publishes it), stop_at = release goes
+# on to publish it (the tag vX.Y.Z is created on the mirror, for good) and to the final check.
+#
+# Triggers:
+#   workflow_call      from the npm publish workflow of @fhevm/forge, once its publish succeeded (not wired yet:
+#                      that workflow must first create the source tag vX.Y.Z, see the plan).
+#   workflow_dispatch  by hand: reruns, resumes after a failure, backfills. dry_run is on by default.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'the release tag vX.Y.Z of this repository to mirror'
+        required: true
+        type: string
+      stop_at:
+        description: 'draft: stop at the draft release; release: publish it (creates the tag on the mirror)'
+        required: false
+        default: 'release'
+        type: string
+      dry_run:
+        description: 'run every check, write nothing to the mirror'
+        required: false
+        default: false
+        type: boolean
+    secrets:
+      FHEVM_MIRROR_APP_PRIVATE_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'the release tag vX.Y.Z of this repository to mirror'
+        required: true
+        type: string
+      stop_at:
+        description: 'draft: stop at the draft release; release: publish it (creates the tag on the mirror)'
+        required: true
+        default: 'draft'
+        type: choice
+        options:
+          - draft
+          - release
+      dry_run:
+        description: 'run every check, write nothing to the mirror'
+        required: false
+        default: true
+        type: boolean
+
+# No permissions at the workflow level — each job declares only what it needs.
+permissions: {}
+
+# One mirror, one writer: two releases never write to zama-ai/fhevm-forge at the same time. A newer run waits;
+# none is cancelled, so a half-done mirroring always finishes or fails on its own.
+concurrency:
+  group: sdk-cleartext-forge-mirror
+  cancel-in-progress: false
+
+jobs:
+  # Two jobs, so that no third-party code runs next to the mirror's credentials:
+  #   prepare  holds no secret: it checks npm, builds the preview, and runs the consumer test (which installs
+  #            forge-std, encrypted-types and @fhevm/solidity from the network).
+  #   mirror   holds the App token: it writes to the mirror, from the preview prepare tested.
+  prepare:
+    name: sdk-cleartext-forge-mirror/prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: 'read' # Required to checkout repository code
+    outputs:
+      tag: ${{ steps.gate.outputs.tag }}
+    steps:
+      # -----------------------------------------------------------------------
+      # 0. Gate
+      #    The tag is vX.Y.Z, and the run is on its own release line
+      #    (release/X.Y.x): a tag of another line, a pre-release or any other
+      #    ref is refused before checkout, so nothing from it is fetched.
+      # -----------------------------------------------------------------------
+      - name: Refuse anything but a release tag of this release line
+        id: gate
+        env:
+          TAG: ${{ inputs.tag }}
+          REF: ${{ github.ref }}
+          STOP_AT: ${{ inputs.stop_at }}
+        run: |
+          if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "::error::tag must be vX.Y.Z, got '${TAG}'"
+            exit 1
+          fi
+          line="refs/heads/release/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x"
+          if [[ "$REF" != "$line" ]]; then
+            echo "::error::${TAG} is mirrored from ${line#refs/heads/}; this run is on ${REF}"
+            exit 1
+          fi
+          if [[ "$STOP_AT" != draft && "$STOP_AT" != release ]]; then
+            echo "::error::stop_at must be draft or release, got '${STOP_AT}'"
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+
+      # -----------------------------------------------------------------------
+      # 1. Checkout
+      #    The release branch (the script and the consumer test come from here,
+      #    not from the tag: v0.13.x tags predate the script), with the whole
+      #    history and every tag: `build` rebuilds each earlier release of the
+      #    line from its own tag. persist-credentials: false keeps the token out
+      #    of the git config.
+      # -----------------------------------------------------------------------
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '>=22.23.4 <23'
+          package-manager-cache: 'false' # nothing is installed from npm here
+
+      # -----------------------------------------------------------------------
+      # 2. npm first
+      #    npm must already have this exact version, and its tarball must hold
+      #    exactly pkg/ at the source tag, byte for byte: what the mirror
+      #    publishes is what npm published. Read-only: npm view and the
+      #    registry tarball, checked against the integrity npm records.
+      # -----------------------------------------------------------------------
+      - name: Refuse to mirror what npm has not published
+        env:
+          TAG: ${{ steps.gate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          pkg=foundry/forge-fhevm-std/pkg
+          git rev-parse -q --verify "refs/tags/${TAG}^{commit}" > /dev/null \
+            || { echo "::error::no source tag ${TAG} in this repository"; exit 1; }
+          name="$(git show "${TAG}:${pkg}/package.json" | node -p 'JSON.parse(require("fs").readFileSync(0,"utf8")).name')"
+          version="${TAG#v}"
+          meta="$(npm view "${name}@${version}" dist.tarball dist.integrity --json 2> /dev/null)" \
+            || { echo "::error::npm has no ${name}@${version}: publish it first"; exit 1; }
+          tarball="$(node -p 'JSON.parse(process.argv[1])["dist.tarball"]' "$meta")"
+          integrity="$(node -p 'JSON.parse(process.argv[1])["dist.integrity"]' "$meta")"
+          work="$(mktemp -d)"
+          curl -fsSL "$tarball" -o "$work/npm.tgz"
+          actual="sha512-$(openssl dgst -sha512 -binary "$work/npm.tgz" | base64 | tr -d '\n')"
+          [[ "$actual" == "$integrity" ]] \
+            || { echo "::error::the npm tarball does not match the integrity npm records"; exit 1; }
+          mkdir "$work/npm" "$work/tag"
+          tar -xzf "$work/npm.tgz" -C "$work/npm"
+          git archive "${TAG}:${pkg}" | tar -x -C "$work/tag"
+          diff -r "$work/npm/package" "$work/tag" \
+            || { echo "::error::npm ${name}@${version} does not hold exactly ${pkg} of ${TAG}"; exit 1; }
+          echo "npm ${name}@${version} is exactly ${pkg} of ${TAG}"
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        with:
+          version: v1.5.1
+
+      # -----------------------------------------------------------------------
+      # 3. Build, verify and test the preview
+      #    forge-vX.Y.Z exists only in this runner. The consumer test installs it
+      #    as a Foundry user would and builds every shipped file.
+      # -----------------------------------------------------------------------
+      - name: Build, verify and test forge-vX.Y.Z
+        env:
+          TAG: ${{ steps.gate.outputs.tag }}
+        run: |
+          ./scripts/forge-mirror.sh build "$TAG"
+          ./scripts/forge-mirror.sh test "$TAG"
+
+      # -----------------------------------------------------------------------
+      # 4. Hand the tested preview to the mirror job
+      #    A git bundle of forge-vX.Y.Z: the mirror job pushes these very
+      #    commits, never a rebuild.
+      # -----------------------------------------------------------------------
+      - name: Bundle the preview
+        env:
+          TAG: ${{ steps.gate.outputs.tag }}
+        run: ./scripts/forge-mirror.sh bundle "$TAG" --file "${RUNNER_TEMP}/preview.bundle"
+
+      - name: Upload the preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: forge-mirror-preview
+          path: ${{ runner.temp }}/preview.bundle
+          retention-days: 1
+          if-no-files-found: error
+
+  mirror:
+    name: sdk-cleartext-forge-mirror/mirror
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The App's private key lives in this environment only, restricted to the release branches.
+    environment: forge-mirror
+    permissions:
+      contents: 'read' # Required to checkout repository code
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '>=22.23.4 <23'
+          package-manager-cache: 'false'
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        with:
+          version: v1.5.1
+
+      # -----------------------------------------------------------------------
+      # 1. The tested preview
+      #    Restored from prepare's bundle, then verified again.
+      # -----------------------------------------------------------------------
+      - name: Download the preview
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: forge-mirror-preview
+          path: ${{ runner.temp }}
+
+      - name: Restore forge-vX.Y.Z
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+        run: ./scripts/forge-mirror.sh unbundle "$TAG" --file "${RUNNER_TEMP}/preview.bundle"
+
+      # -----------------------------------------------------------------------
+      # 2. A token for the mirror, and only for it
+      #    The workflow's own token can't write to another repository. The App
+      #    is installed on zama-ai/fhevm-forge only; its token lives for this
+      #    job and reaches the script through FHEVM_MIRROR_TOKEN, which sends it
+      #    as an HTTP header, never in a URL.
+      # -----------------------------------------------------------------------
+      - name: Create the mirror token
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.FHEVM_MIRROR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.FHEVM_MIRROR_APP_PRIVATE_KEY }}
+          owner: zama-ai
+          repositories: fhevm-forge
+          permission-contents: write # push the line and PR branches, create and publish the release
+          permission-pull-requests: write # open and merge the PR of a later release
+
+      # -----------------------------------------------------------------------
+      # 3. Push, then the draft release
+      #    main (nothing to do once it exists); push: a line's first release, or
+      #    the PR branch, the PR and its merge commit; then the draft release
+      #    (no tag). A dry run stops after push: the later steps need what push
+      #    writes.
+      # -----------------------------------------------------------------------
+      - name: Push the release to the mirror
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          FHEVM_MIRROR_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          dry=()
+          [[ "$DRY_RUN" != true ]] || dry=(--dry-run)
+          ./scripts/forge-mirror.sh main "${dry[@]}" "$TAG"
+          ./scripts/forge-mirror.sh push "${dry[@]}" "$TAG" --merge-pr
+
+      - name: Create the draft release
+        if: ${{ !inputs.dry_run }}
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          FHEVM_MIRROR_TOKEN: ${{ steps.app.outputs.token }}
+        run: ./scripts/forge-mirror.sh draft-release "$TAG"
+
+      # -----------------------------------------------------------------------
+      # 4. Publish (stop_at = release only)
+      #    The one write that can't be undone: it creates the tag vX.Y.Z on the
+      #    mirror. Last, after every check above passed; then the final check
+      #    installs the tag from the mirror itself.
+      # -----------------------------------------------------------------------
+      - name: Publish the release (creates the tag)
+        if: ${{ !inputs.dry_run && inputs.stop_at == 'release' }}
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          FHEVM_MIRROR_TOKEN: ${{ steps.app.outputs.token }}
+        run: ./scripts/forge-mirror.sh publish "$TAG"
+
+      - name: Final check
+        if: ${{ !inputs.dry_run && inputs.stop_at == 'release' }}
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          FHEVM_MIRROR_TOKEN: ${{ steps.app.outputs.token }}
+        run: ./scripts/forge-mirror.sh final-check "$TAG"
+
+      # -----------------------------------------------------------------------
+      # 5. Summary
+      #    Where every step stands, whatever happened above: the starting point
+      #    of a rerun.
+      # -----------------------------------------------------------------------
+      - name: Summary
+        if: ${{ always() }}
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
+          FHEVM_MIRROR_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          {
+            echo "## forge mirror: ${TAG}"
+            echo '```'
+            ./scripts/forge-mirror.sh status "$TAG" --source origin 2>&1 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
