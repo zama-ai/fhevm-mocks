@@ -9,7 +9,7 @@ A reference declares and documents the published API of a product, one JSON file
 win over this skill:
 
 - **NR-94**: what a reference holds, and that a check holds it equal to the source;
-- **NR-95**: every example is a region of a test that runs;
+- **NR-109**: every example is a region of a test that runs;
 - **NR-96**: the conventions of the text;
 - **NR-97**: the doc site, which nothing depends on;
 - **NR-98**: the doc is validated before a publication;
@@ -55,7 +55,7 @@ claim with a test.
 
 ## 4. Write the examples
 
-Write the examples as tests in the product's examples folder, with regions, as NR-95 asks, and name them in
+Write the examples as tests in the product's examples folder, with regions, as NR-109 asks, and name them in
 `doc.examples`. Run them: each passes.
 
 ## 5. Check and preview

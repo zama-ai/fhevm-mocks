@@ -3672,7 +3672,7 @@ reachable, and a change to the reference is a change to the API that a reviewer 
 - `api` declares the item: its signature, and a one-line description of each parameter, return value, and field. It
   is written by hand. A tool may write it once, as the scaffold of a new item, and never rewrites it.
 - `doc` documents the item: a summary, a description, and at least one example, which
-  [NR-95](../entries/NR-95.md) governs. [NR-96](../entries/NR-96.md) gives the conventions of the text.
+  [NR-109](../entries/NR-109.md) governs. [NR-96](../entries/NR-96.md) gives the conventions of the text.
 - `doc.reviewedApi` is the digest of the signature in `api` that a person reviewed the doc against. A change of a
   name or a type needs a new review.
 - `groups.json`, next to the groups: the title of each group, as `{ "decrypt": "User decryption" }`, in the order a
@@ -3699,32 +3699,27 @@ have.
 
 <a id="nr-95"></a>
 
-## NR-95: Every example of a reference is a test that runs `[GAP]`
+## NR-95: fhevm-chains.config.json follows the protocol registry `[HOLD]`
 
-> An example on a reference page is a region of a test that the package's suite runs, and it uses the item it documents.
+> `fhevm-chains.config.json` gives the FHEVM addresses that the protocol registry gives on its `main` head.
 
 Check: script.
 
-Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
+Checked by: `./fhevm-npm-cli check fhevm-chains-origin`
 
-Evidence:
+`fhevm-chains.config.json` is the one source of every deployed FHEVM address in the workspace ([NR-91](../entries/NR-91.md)),
+and the protocol registry, `zama-ai/protocol-registry-internal`, is its source. Write the file with
+`fhevm-npm sync fhevm-chains --latest`, never by hand: `source.commit` then names the registry commit that the
+addresses come from.
 
-- Gap, loose check: `sync forge-std-doc --check` accepts a region that holds no test function, such as a helper or an abstract contract, and a region that names the item only in a string literal. Fix: require one `function test…(` in each region, and leave string literals out of the match.
+`fhevm-npm check fhevm-chains-origin` renders the file again from the registry's `main` head and fails on any
+difference. It reads the head, not the recorded commit, so a registry change to an FHEVM address turns it red until
+the next sync. A registry commit that changes nothing in the file, such as a token or a staking address, keeps it
+green.
 
-An example that no test runs drifts from the code without a sign, and a reader copies code that no longer compiles.
-So a page of a reference ([NR-94](../entries/NR-94.md)) never holds its example as text: `doc.examples` names a test file and a
-region of it, and the site quotes that region.
-
-- The test file lives in the package's examples folder, one folder deep: `test/examples/<group>/<File>.t.sol` in
-  forge-fhevm-std. The package's test suite runs it.
-- A region is the lines between `// [!region <name>]` and `// [!endregion <name>]`. It holds one test function,
-  written to be read: it shows the item in a realistic call, and asserts the values that the doc promises.
-- A function's region calls the function; a type's region names the type. A comment does not count.
-- Setup that a reader does not need stays outside the region, in `setUp` or a helper.
-
-`./fhevm-npm-cli sync forge-std-doc --check` fails on an example whose file or region is missing, or whose region,
-outside its comments, does not call the function or name the type. The package's suite fails on an example that does
-not compile or pass.
+The registry is private, so the check needs the network and an authenticated `gh`. That is why neither `check-pre`
+nor `ci` runs it. Run `make check-fhevm-chains` whenever you change a chain address, and before you open a pull
+request that does.
 
 <a id="nr-96"></a>
 
@@ -3829,7 +3824,7 @@ reference is published on npmjs, in this order:
 
 1. **The doc checks pass:** every fhevm-npm check of the package's reference, as
    `./fhevm-npm-cli sync forge-std-doc --check` for `@fhevm/forge`, and the package's examples
-   ([NR-95](../entries/NR-95.md)). The checks of its pages run too: the install lane ([NR-100](../entries/NR-100.md)), the block comparison
+   ([NR-109](../entries/NR-109.md)). The checks of its pages run too: the install lane ([NR-100](../entries/NR-100.md)), the block comparison
    ([NR-101](../entries/NR-101.md)), the versions ([NR-103](../entries/NR-103.md)), the quoted messages ([NR-104](../entries/NR-104.md)), the README
    ([NR-105](../entries/NR-105.md)), the export map ([NR-106](../entries/NR-106.md)), and the error pages ([NR-107](../entries/NR-107.md)). A person runs the blocks that no lane runs: the shell blocks of NR-101, and the "Installing
    specific versions", "Updating", and "Uninstalling" blocks of NR-100.
@@ -3937,7 +3932,7 @@ Check: missing.
 
 Evidence:
 
-- Gap, no check: no script compares a block of a page with the region it names. The NR-95 check of `sync forge-std-doc` does not fit: it reads only the paths that the `doc.examples` of a reference file name, it knows only `//` region markers, and it asks only that a region names its item, without comparing any text. Fix: a script that compares each source and config block, without its path comment, with the region or file that its marker names.
+- Gap, no check: no script compares a block of a page with the region it names. The NR-109 check of `sync forge-std-doc` does not fit: it reads only the paths that the `doc.examples` of a reference file name, it knows only `//` region markers, and it asks only that a region names its item, without comparing any text. Fix: a script that compares each source and config block, without its path comment, with the region or file that its marker names.
 - Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
 Issues: I-132.
@@ -3977,7 +3972,7 @@ Check: missing.
 
 Evidence:
 
-- Gap, no check: no product lists its sources, and no script compares the paths that the blocks name with such a list, nor the list with the lanes. The NR-95 check covers only the examples of the forge-fhevm-std reference. Fix: a list of sources for each product, and a script that checks both comparisons.
+- Gap, no check: no product lists its sources, and no script compares the paths that the blocks name with such a list, nor the list with the lanes. The NR-109 check covers only the examples of the forge-fhevm-std reference. Fix: a list of sources for each product, and a script that checks both comparisons.
 - Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
 Issues: I-132.
@@ -4347,7 +4342,7 @@ protocol, and not how a plugin of that tool works.
 - **Do** make the code of a guide complete and copyable: every name declared, the base contract named, and only the
   public API of the product. A helper of the repository, as `ForkBlocks`, never appears in a guide; at most one line
   says that the repository wraps the same steps in a helper. A reference example is a fragment that shows the call
-  ([NR-95](../entries/NR-95.md)).
+  ([NR-109](../entries/NR-109.md)).
 - **Do** show a trap with an OK example and a Not OK example, each titled so, and put a comment on the line of the
   problem.
 
@@ -4383,3 +4378,32 @@ protocol, and not how a plugin of that tool works.
 - **Do** give a concept of the protocol, as a handle or public decryption itself, one sentence and a link to the
   protocol docs, never a copy. How the product lets a test use the concept is the product's own mechanism, explained
   in steps as the Structure section says.
+
+<a id="nr-109"></a>
+
+## NR-109: Every example of a reference is a test that runs `[GAP]`
+
+> An example on a reference page is a region of a test that the package's suite runs, and it uses the item it documents.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
+
+Evidence:
+
+- Gap, loose check: `sync forge-std-doc --check` accepts a region that holds no test function, such as a helper or an abstract contract, and a region that names the item only in a string literal. Fix: require one `function test…(` in each region, and leave string literals out of the match.
+
+An example that no test runs drifts from the code without a sign, and a reader copies code that no longer compiles.
+So a page of a reference ([NR-94](../entries/NR-94.md)) never holds its example as text: `doc.examples` names a test file and a
+region of it, and the site quotes that region.
+
+- The test file lives in the package's examples folder, one folder deep: `test/examples/<group>/<File>.t.sol` in
+  forge-fhevm-std. The package's test suite runs it.
+- A region is the lines between `// [!region <name>]` and `// [!endregion <name>]`. It holds one test function,
+  written to be read: it shows the item in a realistic call, and asserts the values that the doc promises.
+- A function's region calls the function; a type's region names the type. A comment does not count.
+- Setup that a reader does not need stays outside the region, in `setUp` or a helper.
+
+`./fhevm-npm-cli sync forge-std-doc --check` fails on an example whose file or region is missing, or whose region,
+outside its comments, does not call the function or name the type. The package's suite fails on an example that does
+not compile or pass.

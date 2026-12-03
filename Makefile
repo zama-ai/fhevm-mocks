@@ -812,11 +812,11 @@ check-npm-cli-pre-build: # Internal: run fhevm-npm checks that do not require ge
 	$(call run-fhevm-npm,check deployments)
 	$(call run-fhevm-npm,sync vendored --check)
 
-# NR-94, NR-95 and FR-44: the forge-fhevm-std reference matches the tagged API, its examples resolve, and every
+# NR-94, NR-109 and FR-44: the forge-fhevm-std reference matches the tagged API, its examples resolve, and every
 # doc was reviewed. A target of its own, needed by `check` and `check-pre` only: a doc waiting for its review
 # fails the checks, never a compile or a test run, which depend on check-npm-cli-pre-build. A publish does not
 # run it yet, although NR-98 asks it to. It runs last, so that every other check has already spoken.
-check-forge-std-doc: ## Check the forge-fhevm-std reference against its tagged API (NR-94, NR-95, FR-44)
+check-forge-std-doc: ## Check the forge-fhevm-std reference against its tagged API (NR-94, NR-109, FR-44)
 	$(call run-fhevm-npm,sync forge-std-doc --check)
 
 check-doc-versions: ## Check the generated version blocks of the doc pages against their templates (NR-103)

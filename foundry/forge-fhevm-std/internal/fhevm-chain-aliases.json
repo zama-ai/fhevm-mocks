@@ -6,6 +6,7 @@
   ],
   "mainnet": {
     "ethereum": { "alias": "mainnet", "rpcUrl": "https://eth.llamarpc.com" },
+    "bsc": { "alias": "bnb_smart_chain", "rpcUrl": "https://bsc-dataseed1.binance.org" },
     "polygon": { "alias": "polygon", "rpcUrl": "https://polygon-rpc.com" }
   },
   "testnet": {

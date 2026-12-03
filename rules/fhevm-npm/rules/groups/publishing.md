@@ -487,7 +487,7 @@ reachable, and a change to the reference is a change to the API that a reviewer 
 - `api` declares the item: its signature, and a one-line description of each parameter, return value, and field. It
   is written by hand. A tool may write it once, as the scaffold of a new item, and never rewrites it.
 - `doc` documents the item: a summary, a description, and at least one example, which
-  [NR-95](../entries/NR-95.md) governs. [NR-96](../entries/NR-96.md) gives the conventions of the text.
+  [NR-109](../entries/NR-109.md) governs. [NR-96](../entries/NR-96.md) gives the conventions of the text.
 - `doc.reviewedApi` is the digest of the signature in `api` that a person reviewed the doc against. A change of a
   name or a type needs a new review.
 - `groups.json`, next to the groups: the title of each group, as `{ "decrypt": "User decryption" }`, in the order a
@@ -511,35 +511,6 @@ signature and record the review.
 Never change `api` only to make the check pass, and never record the review of a doc you did not read. Either one
 records a review that did not happen, and the published reference then describes an API that the package does not
 have.
-
-<a id="nr-95"></a>
-
-## NR-95: Every example of a reference is a test that runs `[GAP]`
-
-> An example on a reference page is a region of a test that the package's suite runs, and it uses the item it documents.
-
-Check: script.
-
-Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
-
-Evidence:
-
-- Gap, loose check: `sync forge-std-doc --check` accepts a region that holds no test function, such as a helper or an abstract contract, and a region that names the item only in a string literal. Fix: require one `function test…(` in each region, and leave string literals out of the match.
-
-An example that no test runs drifts from the code without a sign, and a reader copies code that no longer compiles.
-So a page of a reference ([NR-94](../entries/NR-94.md)) never holds its example as text: `doc.examples` names a test file and a
-region of it, and the site quotes that region.
-
-- The test file lives in the package's examples folder, one folder deep: `test/examples/<group>/<File>.t.sol` in
-  forge-fhevm-std. The package's test suite runs it.
-- A region is the lines between `// [!region <name>]` and `// [!endregion <name>]`. It holds one test function,
-  written to be read: it shows the item in a realistic call, and asserts the values that the doc promises.
-- A function's region calls the function; a type's region names the type. A comment does not count.
-- Setup that a reader does not need stays outside the region, in `setUp` or a helper.
-
-`./fhevm-npm-cli sync forge-std-doc --check` fails on an example whose file or region is missing, or whose region,
-outside its comments, does not call the function or name the type. The package's suite fails on an example that does
-not compile or pass.
 
 <a id="nr-96"></a>
 
@@ -644,7 +615,7 @@ reference is published on npmjs, in this order:
 
 1. **The doc checks pass:** every fhevm-npm check of the package's reference, as
    `./fhevm-npm-cli sync forge-std-doc --check` for `@fhevm/forge`, and the package's examples
-   ([NR-95](../entries/NR-95.md)). The checks of its pages run too: the install lane ([NR-100](../entries/NR-100.md)), the block comparison
+   ([NR-109](../entries/NR-109.md)). The checks of its pages run too: the install lane ([NR-100](../entries/NR-100.md)), the block comparison
    ([NR-101](../entries/NR-101.md)), the versions ([NR-103](../entries/NR-103.md)), the quoted messages ([NR-104](../entries/NR-104.md)), the README
    ([NR-105](../entries/NR-105.md)), the export map ([NR-106](../entries/NR-106.md)), and the error pages ([NR-107](../entries/NR-107.md)). A person runs the blocks that no lane runs: the shell blocks of NR-101, and the "Installing
    specific versions", "Updating", and "Uninstalling" blocks of NR-100.
@@ -655,3 +626,32 @@ reference is published on npmjs, in this order:
 
 The pull request that sets the version to publish (`version apply`) says that the three steps ran, with their
 result. A failure stops the publication until it is fixed.
+
+<a id="nr-109"></a>
+
+## NR-109: Every example of a reference is a test that runs `[GAP]`
+
+> An example on a reference page is a region of a test that the package's suite runs, and it uses the item it documents.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
+
+Evidence:
+
+- Gap, loose check: `sync forge-std-doc --check` accepts a region that holds no test function, such as a helper or an abstract contract, and a region that names the item only in a string literal. Fix: require one `function test…(` in each region, and leave string literals out of the match.
+
+An example that no test runs drifts from the code without a sign, and a reader copies code that no longer compiles.
+So a page of a reference ([NR-94](../entries/NR-94.md)) never holds its example as text: `doc.examples` names a test file and a
+region of it, and the site quotes that region.
+
+- The test file lives in the package's examples folder, one folder deep: `test/examples/<group>/<File>.t.sol` in
+  forge-fhevm-std. The package's test suite runs it.
+- A region is the lines between `// [!region <name>]` and `// [!endregion <name>]`. It holds one test function,
+  written to be read: it shows the item in a realistic call, and asserts the values that the doc promises.
+- A function's region calls the function; a type's region names the type. A comment does not count.
+- Setup that a reader does not need stays outside the region, in `setUp` or a helper.
+
+`./fhevm-npm-cli sync forge-std-doc --check` fails on an example whose file or region is missing, or whose region,
+outside its comments, does not call the function or name the type. The package's suite fails on an example that does
+not compile or pass.

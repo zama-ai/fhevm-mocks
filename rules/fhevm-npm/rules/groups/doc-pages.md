@@ -100,7 +100,7 @@ Check: missing.
 
 Evidence:
 
-- Gap, no check: no script compares a block of a page with the region it names. The NR-95 check of `sync forge-std-doc` does not fit: it reads only the paths that the `doc.examples` of a reference file name, it knows only `//` region markers, and it asks only that a region names its item, without comparing any text. Fix: a script that compares each source and config block, without its path comment, with the region or file that its marker names.
+- Gap, no check: no script compares a block of a page with the region it names. The NR-109 check of `sync forge-std-doc` does not fit: it reads only the paths that the `doc.examples` of a reference file name, it knows only `//` region markers, and it asks only that a region names its item, without comparing any text. Fix: a script that compares each source and config block, without its path comment, with the region or file that its marker names.
 - Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
 Issues: I-132.
@@ -140,7 +140,7 @@ Check: missing.
 
 Evidence:
 
-- Gap, no check: no product lists its sources, and no script compares the paths that the blocks name with such a list, nor the list with the lanes. The NR-95 check covers only the examples of the forge-fhevm-std reference. Fix: a list of sources for each product, and a script that checks both comparisons.
+- Gap, no check: no product lists its sources, and no script compares the paths that the blocks name with such a list, nor the list with the lanes. The NR-109 check covers only the examples of the forge-fhevm-std reference. Fix: a list of sources for each product, and a script that checks both comparisons.
 - Pending owner decision, issue I-132: How does a page link a name to its reference item, how does a reference item link to a page, and where is the list of sources?
 
 Issues: I-132.
@@ -510,7 +510,7 @@ protocol, and not how a plugin of that tool works.
 - **Do** make the code of a guide complete and copyable: every name declared, the base contract named, and only the
   public API of the product. A helper of the repository, as `ForkBlocks`, never appears in a guide; at most one line
   says that the repository wraps the same steps in a helper. A reference example is a fragment that shows the call
-  ([NR-95](../entries/NR-95.md)).
+  ([NR-109](../entries/NR-109.md)).
 - **Do** show a trap with an OK example and a Not OK example, each titled so, and put a comment on the line of the
   problem.
 

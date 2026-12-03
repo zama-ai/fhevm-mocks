@@ -286,6 +286,7 @@ function readTsFiles(folder: string, relative: string): readonly string[] {
 const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/consumer-lockfiles.ts': ['check consumer-lockfiles'],
   'commands/check-cleartext-config.ts': ['check cleartext-config'],
+  'commands/check-fhevm-chains-origin.ts': ['check fhevm-chains-origin'],
   'base/checks/dependencies.ts': ['check dependencies'],
   'base/checks/docs.ts': ['check docs'],
   'base/checks/env-vars.ts': ['check env-vars'],

@@ -435,6 +435,23 @@ abstract contract StdFhevmChains {
             })
         );
         setFhevmChainWithDefaultRpcUrl(
+            "bnb_smart_chain",
+            FhevmChainData({
+                fhevmGroup: FHEVM_MAINNET_GROUP,
+                chainId: 56,
+                rpcUrl: "https://bsc-dataseed1.binance.org",
+                relayerUrl: "https://relayer.mainnet.zama.org",
+                acl: 0xf54F39596A0CADd7b6f3611053e710CC334f5bc9,
+                fhevmExecutor: 0x2bD8708Aab9DE5D65f52E351893878e4D6a0db25,
+                inputVerifier: 0x0F2F81FCE830d920B83fF67BA0b3CB2F1eD05104,
+                kmsVerifier: 0x38956e8Cf7Fd93C1EC70740b14Ba81CB75cFa06F,
+                protocolConfig: 0xe66Ce856Eb5206237b3F5e6bC33B76aeEE05D839,
+                kmsGeneration: address(0),
+                decryption: 0x0f6024a97684f7d90ddb0fAAD79cB15F2C888D24,
+                inputVerification: 0xcB1bB072f38bdAF0F328CdEf1Fc6eDa1DF029287
+            })
+        );
+        setFhevmChainWithDefaultRpcUrl(
             "polygon",
             FhevmChainData({
                 fhevmGroup: FHEVM_MAINNET_GROUP,

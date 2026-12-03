@@ -131,6 +131,7 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
             "devnet sepolia"
         );
 
+        assertEq(getFhevmChain("mainnet", "bnb_smart_chain").kmsGeneration, address(0), "mainnet bnb has none");
         assertEq(getFhevmChain("mainnet", "polygon").kmsGeneration, address(0), "polygon has none");
         assertEq(getFhevmChain("testnet", "polygon_amoy").kmsGeneration, address(0), "amoy has none");
         assertEq(getFhevmChain("testnet", "bnb_smart_chain_testnet").kmsGeneration, address(0), "testnet bnb has none");
@@ -138,16 +139,16 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
         assertEq(getFhevmChain("devnet", "hoodi").kmsGeneration, address(0), "hoodi has none");
     }
 
-    /// The table can be walked: the nine defaults, then whatever a test adds, in order.
+    /// The table can be walked: the ten defaults, then whatever a test adds, in order.
     function test_fhevmChainsWalksTheWholeTable() public {
-        assertEq(fhevmChains().length, 10, "the defaults: nine network stacks and anvil");
+        assertEq(fhevmChains().length, 11, "the defaults: ten network stacks and anvil");
         setFhevmChain("custom_chain", _data("devnet", 123456789, "https://custom.chain/"));
         FhevmChain[] memory all = fhevmChains();
-        assertEq(all.length, 11, "plus the override");
-        assertEq(all[10].chainAlias, "custom_chain", "appended last");
+        assertEq(all.length, 12, "plus the override");
+        assertEq(all[11].chainAlias, "custom_chain", "appended last");
         // Re-setting an existing key does not grow the table.
         setFhevmChain("custom_chain", _data("devnet", 123456790, "https://custom.chain/"));
-        assertEq(fhevmChains().length, 11, "same key, same row");
+        assertEq(fhevmChains().length, 12, "same key, same row");
     }
 
     /// By chain id, across groups: Sepolia serves two stacks, mainnet one, an unknown chain none.
@@ -158,6 +159,7 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
         assertEq(sepolia[1].fhevmGroup, "devnet");
         assertNotEq(sepolia[0].fhevmExecutor, sepolia[1].fhevmExecutor, "two different stacks");
         assertEq(getFhevmChains(1).length, 1);
+        assertEq(getFhevmChains(56).length, 1, "BNB Smart Chain: mainnet only");
         assertEq(getFhevmChains(97).length, 2, "BNB Smart Chain testnet: testnet and devnet");
         assertEq(getFhevmChains(424242).length, 0);
     }
