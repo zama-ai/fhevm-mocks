@@ -4,8 +4,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import type { ApiContract, ApiFunction, ApiType } from '../base/forge-std-api.ts';
-import { EMPTY_DOC, apiDigest, groupIdOf, planReferenceFiles, syncForgeStdDoc } from '../base/forge-std-doc.ts';
+import type { ApiConstant, ApiContract, ApiError, ApiFunction, ApiType } from '../base/forge-std-api.ts';
+import {
+  EMPTY_DOC,
+  type FlagDefinition,
+  apiDigest,
+  groupIdOf,
+  planReferenceFiles,
+  renderFlagsPage,
+  syncForgeStdDoc,
+} from '../base/forge-std-doc.ts';
 import { syncForgeStdDocCommand } from '../commands/sync-forge-std-doc.ts';
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -101,14 +109,30 @@ function plan(input: {
   readonly unreadable?: readonly string[];
   readonly examples?: Readonly<Record<string, string>>;
   readonly accept?: readonly string[];
+  readonly groupTitles?: Readonly<Record<string, unknown>> | 'missing';
+  readonly docPages?: readonly string[];
+  readonly externalTypes?: Readonly<Record<string, string>>;
+  readonly errors?: readonly ApiError[];
+  readonly constants?: readonly ApiConstant[];
+  readonly buildWrittenConstants?: readonly string[];
+  readonly flags?: Readonly<Record<string, unknown>>;
 }) {
   return planReferenceFiles({
     contracts: [contract(input.functions ?? [apiFunction()])],
     types: input.types ?? [],
+    errors: input.errors ?? [],
+    constants: input.constants ?? [],
+    ...(input.flags === undefined ? {} : { flags: input.flags }),
     existing: input.existing ?? new Map(),
     unreadable: new Set(input.unreadable ?? []),
     readExample: (path) => (input.examples ?? (EXAMPLES as Readonly<Record<string, string>>))[path],
     accept: new Set(input.accept ?? []),
+    ...(input.groupTitles === undefined ? {} : { groupTitles: input.groupTitles }),
+    ...(input.docPages === undefined ? {} : { docPages: new Set(input.docPages) }),
+    ...(input.externalTypes === undefined ? {} : { externalTypes: input.externalTypes }),
+    ...(input.buildWrittenConstants === undefined
+      ? {}
+      : { buildWrittenConstants: new Set(input.buildWrittenConstants) }),
   });
 }
 
@@ -153,7 +177,7 @@ test('a reference file with no tagged function behind it is a violation, and is 
 
   assert.ok(
     messages(result).includes(
-      `${PATH}: no tagged API function of forge-fhevm-std has this id: tag the function, or delete the file (a breaking change)`,
+      `${PATH}: no tagged API element of forge-fhevm-std has this id: tag the element, or delete the file (a breaking change)`,
     ),
   );
   assert.deepEqual(result.files, []);
@@ -367,7 +391,7 @@ test('--accept on a file with no api object is refused, not thrown on', () => {
 test('accepting an id that no tagged function has is a violation', () => {
   assert.ok(
     messages(plan({ accept: ['encrypt.nothing'] })).includes(
-      "--accept names 'encrypt.nothing', which no tagged API function or type has",
+      "--accept names 'encrypt.nothing', which no tagged API element has",
     ),
   );
 });
@@ -524,7 +548,7 @@ test('sync scaffolds a missing file; --check says it is missing; paths are from 
     assert.equal(scaffold.id, 'encrypt.encryptBool');
 
     const accept = await syncForgeStdDoc({ workspaceRoot: root, check: false, accept: ['encrypt.nothing'], readApi });
-    assert.ok(accept.violations.includes("--accept names 'encrypt.nothing', which no tagged API function or type has"));
+    assert.ok(accept.violations.includes("--accept names 'encrypt.nothing', which no tagged API element has"));
   });
 });
 
@@ -691,23 +715,39 @@ test('a documented type that matches its source passes, and its file is left alo
   assert.equal(result.files.find((file) => file.path === TYPE_PATH)?.change, 'none');
 });
 
-test('an untagged type is a violation when a tagged function uses it, and ignored otherwise', () => {
+test('an untagged type of a public source is a violation, whether a tagged function uses it or not', () => {
   const user = apiFunction({ usesTypes: ['TypedValue'] });
 
   assert.deepEqual(messages(typePlan({ types: [untaggedType()], functions: [user] })), [
     `${TYPE_SOURCE}:4 struct TypedValue is used by encrypt.encryptBool, but has no '/// @custom:api types.TypedValue' tag: ` +
       'tag it and document it in the reference',
   ]);
-  assert.deepEqual(messages(typePlan({ types: [untaggedType()] })), []);
+  assert.deepEqual(messages(typePlan({ types: [untaggedType()] })), [
+    `${TYPE_SOURCE}:4 struct TypedValue is declared in a public source, but has no '/// @custom:api types.TypedValue' tag: ` +
+      'tag it and document it in the reference',
+  ]);
 });
 
 test('a function that uses a type no API source declares is a violation', () => {
   const result = typePlan({ types: [], functions: [apiFunction({ usesTypes: ['Missing'] })] });
 
   assert.deepEqual(messages(result), [
-    `${SOURCE}:23 StdFhevmEncrypt.encryptBool uses Missing, which no source of the API declares: ` +
-      'add its source to FORGE_STD_API_SOURCES',
+    `${SOURCE}:23 StdFhevmEncrypt.encryptBool uses Missing, which no public source declares: ` +
+      'declare it outside the `_` folders of pkg/src, or name it in FORGE_STD_EXTERNAL_TYPES',
   ]);
+});
+
+test('a function may use an external type: a type of another package, with no source and no reference file', () => {
+  const user = apiFunction({ usesTypes: ['CoprocessorConfig'] });
+  const external = { CoprocessorConfig: '@fhevm/solidity/lib/Impl.sol' };
+
+  const result = plan({ functions: [user], existing: withFile(documented()), externalTypes: external });
+
+  assert.deepEqual(messages(result), []);
+  assert.equal(
+    result.files.some((file) => file.path.startsWith('types/')),
+    false,
+  );
 });
 
 test('a type tag must name its reference id; a type file with no tagged type behind it is a violation', () => {
@@ -907,4 +947,292 @@ test('sync --accept writes nothing for a file that does not match its schema', a
       );
     },
   );
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// The titles of the groups: groups.json
+////////////////////////////////////////////////////////////////////////////////
+
+const titleMessages = (result: ReturnType<typeof plan>) => messages(result).filter((m) => m.includes('groups.json'));
+
+test('every group of the reference has a title in groups.json', () => {
+  const documentedFile = withFile(documented());
+  assert.deepEqual(titleMessages(plan({ existing: documentedFile, groupTitles: { encrypt: 'Encryption' } })), []);
+});
+
+test('a missing groups.json, a group with no title, an empty title, or a title of no group is a violation', () => {
+  const documentedFile = withFile(documented());
+  assert.deepEqual(titleMessages(plan({ existing: documentedFile, groupTitles: 'missing' })), [
+    'groups.json: the file is missing: give each group of the reference a title, as { "encrypt": "Encryption" }',
+  ]);
+  assert.deepEqual(titleMessages(plan({ existing: documentedFile, groupTitles: { decrypt: 'User decryption' } })), [
+    "groups.json: the group 'encrypt' has no title",
+    "groups.json: 'decrypt' is the title of no group of the reference",
+  ]);
+  assert.deepEqual(titleMessages(plan({ existing: documentedFile, groupTitles: { encrypt: ' ' } })), [
+    "groups.json: the group 'encrypt' has no title",
+  ]);
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// Links from the reference to the pages of the doc: docs:<page>
+////////////////////////////////////////////////////////////////////////////////
+
+const PAGE = 'concepts/sdk-functions-and-cheatcodes.md';
+const withCallout = (markdown: string) =>
+  withFile(documented(referenceApi(), { ...writtenDoc(referenceApi()), callouts: [{ kind: 'warning', markdown }] }));
+const docLinkMessages = (result: ReturnType<typeof plan>) => messages(result).filter((m) => m.includes('docs:'));
+
+test('a docs: link of the reference names a page that SUMMARY.md lists', () => {
+  const existing = withCallout(`See [SDK functions and cheatcodes](docs:${PAGE}#why).`);
+  assert.deepEqual(docLinkMessages(plan({ existing, docPages: [PAGE] })), []);
+});
+
+test('a docs: link to a page that SUMMARY.md does not list is a violation', () => {
+  const existing = withCallout('See [a page](docs:concepts/gone.md).');
+  assert.deepEqual(docLinkMessages(plan({ existing, docPages: [PAGE] })), [
+    `${PATH}: links to docs:concepts/gone.md, which docs/SUMMARY.md does not list`,
+  ]);
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// Every element of a public source: errors, constants, and NatSpec besides the tag
+////////////////////////////////////////////////////////////////////////////////
+
+const LIB_SOURCE = 'pkg/src/LibPlaintexts.sol';
+
+function apiError(overrides: Partial<ApiError> = {}): ApiError {
+  return {
+    name: 'IndexOutOfBounds',
+    container: 'LibPlaintexts',
+    source: LIB_SOURCE,
+    line: 30,
+    apiTag: 'plaintexts.IndexOutOfBounds',
+    parameters: [
+      { name: 'index', type: 'uint256' },
+      { name: 'length', type: 'uint256' },
+    ],
+    ...overrides,
+  };
+}
+
+function apiConstant(overrides: Partial<ApiConstant> = {}): ApiConstant {
+  return {
+    name: 'FHEVM_TESTNET_GROUP',
+    container: 'StdFhevmChains',
+    source: 'pkg/src/StdFhevmChains.sol',
+    line: 27,
+    apiTag: 'chains.FHEVM_TESTNET_GROUP',
+    type: 'string',
+    value: '"testnet"',
+    ...overrides,
+  };
+}
+
+const withDoc = (existing: Map<string, unknown>) => {
+  existing.set(PATH, documented());
+  return existing;
+};
+
+test('the group of an interface drops its I: IFhevm is fhevm', () => {
+  assert.equal(groupIdOf('IFhevm'), 'fhevm');
+  assert.equal(groupIdOf('ZamaConfig'), 'zamaConfig');
+});
+
+test('an untagged error or constant of a public source is a violation, and gets no reference file', () => {
+  const result = plan({
+    existing: withDoc(new Map()),
+    errors: [apiError({ apiTag: undefined })],
+    constants: [apiConstant({ apiTag: undefined })],
+  });
+
+  assert.deepEqual(messages(result), [
+    `${LIB_SOURCE}:30 error IndexOutOfBounds is in a public source and has no '/// @custom:api plaintexts.IndexOutOfBounds' tag: ` +
+      'tag it and document it in the reference',
+    "pkg/src/StdFhevmChains.sol:27 constant FHEVM_TESTNET_GROUP is in a public source and has no '/// @custom:api " +
+      "chains.FHEVM_TESTNET_GROUP' tag: tag it and document it in the reference",
+  ]);
+  assert.equal(
+    result.files.some((file) => file.path !== PATH),
+    false,
+  );
+});
+
+test('a tagged error or constant gets a scaffold of its kind, in the group of its contract', () => {
+  const result = plan({ existing: withDoc(new Map()), errors: [apiError()], constants: [apiConstant()] });
+
+  const error = result.files.find((file) => file.path === 'plaintexts/IndexOutOfBounds.json');
+  assert.deepEqual(error?.content, {
+    $schema: '../error.schema.json',
+    id: 'plaintexts.IndexOutOfBounds',
+    api: {
+      kind: 'error',
+      contract: 'LibPlaintexts',
+      source: LIB_SOURCE,
+      name: 'IndexOutOfBounds',
+      parameters: [
+        { name: 'index', type: 'uint256', description: '' },
+        { name: 'length', type: 'uint256', description: '' },
+      ],
+    },
+    doc: EMPTY_DOC,
+  });
+  const constant = result.files.find((file) => file.path === 'chains/FHEVM_TESTNET_GROUP.json');
+  assert.deepEqual(constant?.content.api, {
+    kind: 'constant',
+    contract: 'StdFhevmChains',
+    source: 'pkg/src/StdFhevmChains.sol',
+    name: 'FHEVM_TESTNET_GROUP',
+    type: 'string',
+    value: '"testnet"',
+  });
+  assert.ok(messages(result).includes("plaintexts/IndexOutOfBounds.json: parameter 'index' has no description"));
+});
+
+test('an error whose source changed fails against its reference file', () => {
+  const existing = withDoc(new Map());
+  existing.set('plaintexts/IndexOutOfBounds.json', {
+    $schema: '../error.schema.json',
+    id: 'plaintexts.IndexOutOfBounds',
+    api: {
+      kind: 'error',
+      contract: 'LibPlaintexts',
+      source: LIB_SOURCE,
+      name: 'IndexOutOfBounds',
+      parameters: [{ name: 'index', type: 'uint8', description: 'The index.' }],
+    },
+    doc: EMPTY_DOC,
+  });
+
+  assert.ok(
+    messages(plan({ existing, errors: [apiError()] })).includes(
+      'plaintexts/IndexOutOfBounds.json: 2 parameter(s) in the source, 1 in the reference',
+    ),
+  );
+});
+
+const versionConstant = (value: string) =>
+  apiConstant({
+    name: 'VERSION',
+    container: 'StdFhevmVersion',
+    source: 'pkg/src/StdFhevmVersion.sol',
+    line: 8,
+    apiTag: 'version.VERSION',
+    value,
+  });
+
+const versionReference = (api: Record<string, unknown>) => ({
+  $schema: '../constant.schema.json',
+  id: 'version.VERSION',
+  api: {
+    kind: 'constant',
+    contract: 'StdFhevmVersion',
+    source: 'pkg/src/StdFhevmVersion.sol',
+    name: 'VERSION',
+    type: 'string',
+    ...api,
+  },
+  doc: EMPTY_DOC,
+});
+
+test('a release changes the value that the build writes, and the reference of that constant still matches', () => {
+  const existing = withDoc(new Map());
+  existing.set('version/VERSION.json', versionReference({}));
+
+  const result = plan({
+    existing,
+    constants: [versionConstant('"0.15.0"')],
+    buildWrittenConstants: ['version.VERSION'],
+  });
+
+  assert.deepEqual(
+    messages(result).filter((message) => message.startsWith('version/VERSION.json: api.')),
+    [],
+  );
+});
+
+test('the reference of a constant that the build writes records no value', () => {
+  const existing = withDoc(new Map());
+  existing.set('version/VERSION.json', versionReference({ value: '"0.14.0"' }));
+
+  assert.ok(
+    messages(
+      plan({ existing, constants: [versionConstant('"0.14.0"')], buildWrittenConstants: ['version.VERSION'] }),
+    ).includes('version/VERSION.json: api.value must be absent: the build writes the value of this constant'),
+  );
+
+  const scaffold = plan({
+    existing: withDoc(new Map()),
+    constants: [versionConstant('"0.14.0"')],
+    buildWrittenConstants: ['version.VERSION'],
+  }).files.find((file) => file.path === 'version/VERSION.json');
+  assert.equal('value' in (scaffold?.content.api ?? {}), false);
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// Flags
+////////////////////////////////////////////////////////////////////////////////
+
+const FLAGS: Readonly<Record<string, FlagDefinition>> = {
+  'sdk-call': { appliesTo: ['function'], summary: 'An SDK call.', description: 'See [the page](docs:concepts/x.md).' },
+  unmetered: { appliesTo: ['function'], summary: 'Not metered.', description: 'No gas.' },
+  'hand-written-value': { appliesTo: ['error'], summary: 'Hand-written.', description: 'Never write fields.' },
+};
+
+const withFlags = (flags: readonly string[]) =>
+  withFile(documented(referenceApi(), { ...writtenDoc(referenceApi()), flags }));
+const flagMessages = (result: Parameters<typeof messages>[0]) =>
+  messages(result).filter((message) => message.includes('flag') || message.includes('unmetered'));
+
+test('a flag must be defined in flags.json, and named once', () => {
+  const result = plan({ existing: withFlags(['sdk-call', 'nope', 'sdk-call']), flags: FLAGS });
+
+  assert.deepEqual(flagMessages(result), [
+    `${PATH}: flag 'nope' is not defined in flags.json: define it, or remove it`,
+    `${PATH}: flag 'sdk-call' is named twice`,
+  ]);
+});
+
+test('the unmetered flag follows the unmetered modifier of the source, in both directions', () => {
+  const metered = apiFunction({ modifiers: ['unmetered'] });
+
+  assert.deepEqual(flagMessages(plan({ functions: [metered], existing: withFlags([]), flags: FLAGS })), [
+    `${PATH}: the source invokes \`unmetered\`, but the doc has no 'unmetered' flag: add the flag`,
+  ]);
+  assert.deepEqual(flagMessages(plan({ existing: withFlags(['unmetered']), flags: FLAGS })), [
+    `${PATH}: the doc has the 'unmetered' flag, but the source does not invoke \`unmetered\`: remove the flag`,
+  ]);
+  assert.deepEqual(flagMessages(plan({ functions: [metered], existing: withFlags(['unmetered']), flags: FLAGS })), []);
+});
+
+test('the flags page has one section per flag, with its docs: links made relative to docs/reference/', () => {
+  const page = renderFlagsPage(FLAGS);
+
+  assert.match(page, /^# Flags\n/);
+  assert.match(page, /## `sdk-call`\n\nAn SDK call\.\n\nSee \[the page\]\(\.\.\/concepts\/x\.md\)\./);
+  assert.match(page, /## `unmetered`\n\nNot metered\.\n\nNo gas\.\n\nApplies to a function\.\n/);
+});
+
+test('a flag describes its element directly: on another kind of element, it is a violation', () => {
+  assert.deepEqual(flagMessages(plan({ existing: withFlags(['hand-written-value']), flags: FLAGS })), [
+    `${PATH}: flag 'hand-written-value' describes an error, not a function: remove it`,
+  ]);
+});
+
+test('a Not OK example may skip the element when another example calls it; alone, it may not', () => {
+  const notOk = { title: 'Not OK: the wrong call', path: 'test/examples/encrypt/Good.t.sol', region: 'other' };
+  const examples = {
+    'test/examples/encrypt/Good.t.sol': `${EXAMPLE}\n// [!region other]\nnothingHere();\n// [!endregion other]\n`,
+  };
+  const doc = (list: readonly unknown[]) => ({ ...writtenDoc(referenceApi()), examples: list });
+  const ok = writtenDoc(referenceApi()).examples[0];
+
+  const withOk = plan({ existing: withFile(documented(referenceApi(), doc([notOk, ok]))), examples });
+  assert.equal(
+    messages(withOk).some((message) => message.includes("region 'other' never calls")),
+    false,
+  );
+
+  const alone = plan({ existing: withFile(documented(referenceApi(), doc([notOk]))), examples });
+  assert.ok(messages(alone).some((message) => message.includes("region 'other' never calls")));
 });

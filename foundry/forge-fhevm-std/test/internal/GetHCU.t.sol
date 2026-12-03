@@ -41,6 +41,7 @@ contract GetHCUTest is TestFhevm {
     }
 
     /// The reading belongs to the HANDLE, not to the last thing that happened.
+    // [!region perHandle]
     function test_eachValueKeepsItsOwnCost() public {
         euint32 first = _mint32(1);
         uint256 costOfFirst = getHCU(first);
@@ -50,6 +51,8 @@ contract GetHCUTest is TestFhevm {
         assertEq(getHCU(first), costOfFirst, "the first value's cost did not move");
         assertGt(getHCU(second), 0, "and the second has one of its own");
     }
+
+    // [!endregion perHandle]
 
     /// Every type answers, and a wider one never costs less than a narrower one.
     function test_everyTypeAnswers() public {
@@ -76,6 +79,7 @@ contract GetHCUTest is TestFhevm {
     }
 
     /// A handle this stack never minted reads as zero -- the case the whole reading exists to separate.
+    // [!region notFromHere]
     function test_aHandleFromNowhereReadsAsZero() public {
         euint32 mine = _mint32(7);
         euint32 foreign = euint32.wrap(keccak256("a handle this stack never minted"));
@@ -83,4 +87,5 @@ contract GetHCUTest is TestFhevm {
         assertGt(getHCU(mine), 0, "this one is ours");
         assertEq(getHCU(foreign), 0, "and this one is not, which is what zero says");
     }
+    // [!endregion notFromHere]
 }

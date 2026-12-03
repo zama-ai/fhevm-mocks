@@ -252,9 +252,9 @@ keeps hitting.
 
 <a id="fr-12"></a>
 
-## FR-12: A user never hears the word handle `[VIOLATED]`
+## FR-12: A user never handles a `bytes32` `[VIOLATED]`
 
-> The public API speaks in encrypted types and clear values, never in `bytes32` handles.
+> The public API takes and returns encrypted types and clear values, never a `bytes32` handle.
 
 Old number: 2.8.
 
@@ -262,10 +262,9 @@ Check: missing.
 
 Evidence:
 
-- Ten user-visible messages in `LibFhevmFail.sol` use the word handle. Lines not recorded. Fix: reword the messages.
 - Pending owner decision, issue I-33: Are the 25 `bytes32` batch overloads of `decrypt` and `decryptPublic` the rule's "type cannot be known" exception?
 
-Issues: I-12, I-33.
+Issues: I-33.
 
 The public API speaks in encrypted types — `euint32`,
 `ebool`, `eaddress` — and in clear values. A `bytes32` handle is how the stack stores a value, not how
@@ -274,6 +273,9 @@ An entry point that takes or returns a `bytes32` is a leak, and the fix is a typ
 comment — the only exception is a case where the type genuinely cannot be known at the call site, and
 that case says so in its name. `unwrap` in a test is the symptom; a `seedCleartext(bytes32, uint256)`
 with no typed overload is what this rule was written after.
+
+The rule is about the type, not the word. The doc calls an encrypted value a handle, and a parameter of an encrypted
+type is named `handle` ([FR-31](../entries/FR-31.md)).
 
 <a id="fr-13"></a>
 
@@ -288,7 +290,7 @@ Check: missing.
 Evidence:
 
 - Conflicts with FR-19b.
-- The heading of FR-19b states the lead of this rule again: a value is read from the executor. The code agrees with both at `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:1265`. Fix: keep one statement.
+- The heading of FR-19b states the lead of this rule again: a value is read from the executor. The code agrees with both at `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol`. Fix: keep one statement.
 - Pending owner decision, issue I-35: Is an accurate history passage, such as the removed event replay, a retired passage or acceptable rationale?
 - Pending owner decision, issue I-36: Does a rule that repeats one sentence of another rule count as `[CONFLICT]`?
 
@@ -344,14 +346,14 @@ Check: missing.
 
 Evidence:
 
-- `foundry/forge-fhevm-std/pkg/src/LibFhevmFail.sol:65` shows the FORK DRIFT message, which tells the user that the FHE events were not drained. Nothing drains since the replay was removed (`foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:599-603`). Fix: correct the FORK DRIFT text.
+- `foundry/forge-fhevm-std/pkg/src/_private/LibFhevmFail.sol:65` shows the FORK DRIFT message, which tells the user that the FHE events were not drained. Nothing drains since the replay was removed (`foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol`). Fix: correct the FORK DRIFT text.
 - `foundry/forge-fhevm-std/internal/StdFhevmChains.sol.template:153,157,164,181,187,255,260` (generated into `pkg/src/StdFhevmChains.sol`) show that a wrong chain alias reverts with a plain `require` string, not through `LibFhevmFail`. Fix: render the chain-table failures through `LibFhevmFail`.
-- `foundry/forge-fhevm-std/pkg/src/LibFhevmFail.sol:342-349` shows the NO PLAINTEXT SOURCE message, which names a replay and can no longer fire, because `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:1265` always sets the plaintext source. Fix: delete `noPlaintextsSource`.
+- `foundry/forge-fhevm-std/pkg/src/_private/LibFhevmFail.sol:346-355` shows the NO PLAINTEXT SOURCE message, which names a replay and can no longer fire, because `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol` always sets the plaintext source. Fix: delete `noPlaintextsSource`.
 
 Issues: I-34.
 
 Everything that can go wrong because a
-test is SET UP wrong — the `fhevm` handle missing, a fork entered through `vm` instead of `fhevm` (drift),
+test is SET UP wrong — the `fhevm` cheatcodes missing, a fork entered through `vm` instead of `fhevm` (drift),
 a fork whose stack was never named, a chain running a protocol version this SDK does not vendor, a
 deployer nonce that is not where the local deploy expects it, a cheat called on the wrong kind of stack —
 reverts with an ASCII-decorated, multi-line message that says WHAT happened, WHY it is refused, and the
@@ -485,7 +487,7 @@ Check: missing.
 Evidence:
 
 - `host-contracts-cleartext/v14/pkg/forge/src/LibForgeFhevmHostVersions.sol:108-121` shows the floors and ceilings of the previous line, which the rule places in `LibFhevmVersion`. Fix: name `LibForgeFhevmHostVersions`.
-- `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:935` shows `_upgradeCleartextIfOneGenerationBehind`, which also upgrades a cleartext stack one generation back, through `host-contracts-cleartext/v14/pkg/forge/src/LibForgeFhevmUpgrade.sol:292`. Fix: add the cleartext case.
+- `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol:838` shows `_upgradeCleartextIfOneGenerationBehind`, which also upgrades a cleartext stack one generation back, through `host-contracts-cleartext/v14/pkg/forge/src/LibForgeFhevmUpgrade.sol:292`. Fix: add the cleartext case.
 
 Issues: I-21.
 
@@ -555,7 +557,7 @@ Evidence:
 
 - Conflicts with FR-25.
 - FR-25 states this rule again for a handle minted before the fork: the test states its value or picks a per-type policy. Fix: merge FR-25 into this rule.
-- `foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:312` shows `forkUnknown(euint32 value, uint32 clear)`, and the rule writes `forkUnknown(handle, value)`. Fix: write `forkUnknown(value, clear)`.
+- `foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:358` shows `forkUnknown(euint32 value, uint32 clear)`, and the rule writes `forkUnknown(handle, value)`. Fix: write `forkUnknown(handle, clear)`, as FR-31 names the parameter.
 
 Issues: I-13, I-21.
 
@@ -713,8 +715,8 @@ Check: missing.
 
 Evidence:
 
-- `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:857` calls `LibForgeFhevmStack.defineCleartextContexts`. `LibForgeFhevmContexts`, which the rule names, does not exist. Fix: name `LibForgeFhevmStack`.
-- `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:829-833` shows that a roll resets only `_forkPrepared`. No fork replay exists. Fix: remove the replay from the roll sentence.
+- `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol:760` calls `LibForgeFhevmStack.defineCleartextContexts`. `LibForgeFhevmContexts`, which the rule names, does not exist. Fix: name `LibForgeFhevmStack`.
+- `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol:733-736` shows that a roll resets only `_forkPrepared`. No fork replay exists. Fix: remove the replay from the roll sentence.
 - `host-contracts-cleartext/v14/pkg/forge/src/LibForgeFhevmStack.sol:532-552` shows that the KMS signer swap needs committee confirmations and an epoch activation after the owner's proposal, so both levers are not only `onlyACLOwner`. Fix: describe the v14 steps.
 
 A production `InputVerifier` is
@@ -739,7 +741,7 @@ Evidence:
 
 - Conflicts with FR-19c.
 - FR-19c states the same rule: a test states the value of a handle the stack did not compute, or picks a per-type policy. Fix: merge this rule into FR-19c.
-- `foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:377-457` shows the policy API `forkUnknownDefaultE*`, `forkUnknownRefuse*` and `forkUnknownDeterministic`. `useRandomUnknownHandles` exists nowhere, and `foundry/forge-fhevm-std/pkg/src/FhevmVm.sol:392` names `useFixedUnknownHandle`. Fix: use the names of the user API.
+- `foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:377-457` shows the policy API `forkUnknownDefaultE*`, `forkUnknownRefuse*` and `forkUnknownDeterministic`. `useRandomUnknownHandles` exists nowhere, and `foundry/forge-fhevm-std/pkg/src/_private/FhevmVm.sol:295` names `useFixedUnknownHandle`. Fix: use the names of the user API.
 
 Issues: I-13.
 
@@ -924,17 +926,22 @@ Take the words from the vocabulary already in the stack: `plaintexts`, `handle`,
 
 <a id="fr-31"></a>
 
-## FR-31: A handle is always a `bytes32` `[HOLD]`
+## FR-31: A handle is always a `bytes32`, and a parameter that holds one is a `handle` `[VIOLATED]`
 
-> A handle is always a `bytes32`, and a parameter of an encrypted type is a `value`.
+> A handle is always a `bytes32`, a parameter of an encrypted type is named `handle`, and a parameter that holds a number to encrypt is named `value`.
 
 Old number: 5.3.
 
 Check: missing.
 
-Issues: I-14.
+Evidence:
 
-A parameter of an encrypted type is a `value`.
+- `foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:41-589` names `value` the encrypted parameter of `plaintextOf`, `tryPlaintextOf`, `hasPlaintext`, `forkUnknown`, `resetForkUnknown` and `getHCU`, 48 functions in all, while `StdFhevmDecrypt.sol`, `StdFhevmDecryptPublic.sol` and `LibPlaintexts.sol` name it `handle`. Fix: rename the parameter `handle`, then update their reference files.
+
+A parameter of an encrypted type, as `euint32`, holds a handle: the 32-byte reference to an encrypted value, not a
+number. The parameter is named `handle`, and the doc calls it a handle
+([NR-108](../../../fhevm-npm/rules/entries/NR-108.md)). A parameter that holds a number to encrypt is named `value`, so
+a reader never takes a handle for the number it stands for.
 
 <a id="fr-32"></a>
 
@@ -1158,9 +1165,9 @@ import {VmSafe} from "forge-std/Vm.sol";
 
 <a id="fr-44"></a>
 
-## FR-44: Every API entry is tagged and declared in reference/ `[VIOLATED]`
+## FR-44: Every element of a public file is tagged, and documented in reference/ only `[VIOLATED]`
 
-> Every function that a test can call, and every struct and enum that the API uses, carries `/// @custom:api <id>`, and its file in `reference/` declares it, as NR-94 asks.
+> Every function, struct, enum, custom error and constant of a public file carries `/// @custom:api <id>` and no other NatSpec, and its file in `reference/` declares and documents it, as NR-94 asks.
 
 Check: script.
 
@@ -1168,33 +1175,77 @@ Checked by: `./fhevm-npm-cli sync forge-std-doc --check`
 
 Evidence:
 
-- `fhevm-npm/base/forge-std-api.ts:19` shows that `FORGE_STD_API_SOURCES` lists only `StdFhevmEncrypt.sol`, `StdFhevmDecrypt.sol` and the sources of the types they use, so the functions of the other `StdFhevm*.sol` contracts, and the types they use, have no tag and no reference file. Fix: tag and document them, then add their sources to the list.
+- `foundry/forge-fhevm-std/reference/` shows 82 files with no `doc.reviewedApi` that matches their api: `cheatsSafe` (45), `chains` (12), `fhevm` (10), `encryptedInput` (5), `plaintexts` (4), `types` (3), `testFhevm` (1), `version` (1), `base` (1). Fix: review each doc, then accept it.
+- `fhevm-npm/base/forge-std-api.ts:226` skips every override before the tag test and the `_` test: a tagged override, or an `external` override named `_x`, passes the check. Fix: test the tag and the name of an override before skipping it.
+- Pending owner decision, issue I-127: Which marker does a user-defined value type of the API use?
+- Pending owner decision, issue I-129: How is a type declared inside a contract named, as `StdFhevmChains.FhevmChain`?
+
+Issues: I-127, I-129.
 
 The reference of forge-fhevm-std is `foundry/forge-fhevm-std/reference/`, and [NR-94](../../../fhevm-npm/rules/entries/NR-94.md)
-says what it holds and how it is reviewed. This rule says how the Solidity sources mark the API it declares. A test
-inherits the abstract contracts of the package, so it can call every `public`, `external`, and `internal` function
-of them: Solidity visibility does not say what the package promises. The tag does.
+says what it holds and how it is reviewed. This rule says which elements of the sources are API, and how they are
+marked. A test inherits the abstract contracts of the package, so it can call every `public`, `external` and
+`internal` function of them: Solidity visibility does not say what the package promises. The folder and the tag do.
 
 #### What the rule asks
 
-- In a source of the API, every function that is not `private` carries `/// @custom:api <group>.<function>`, one tag
-  per overload. `<group>` is the contract name without its `StdFhevm` prefix, or a library name without its `Lib`
-  prefix, starting in lower case: `encrypt.encryptBool`, or `encryptedInput.inputProof` for a function of
-  `LibEncryptedInput`, which is attached to `EncryptedInput`. Any other function is `private` and starts with `_`.
-- Every struct and enum that the signature of a tagged function uses carries `/// @custom:api types.<Name>`, and a
-  source of the API declares it.
-- A function's file is `reference/<group>/<function>.json`, with all its overloads; a type's file is
-  `reference/types/<Name>.json`, with its kind, its source, its fields that do not start with `_`, and an enum's
-  values. A field that starts with `_` is opaque: a test never reads it, and the reference leaves it out.
-- An example of a function calls it; an example of a type names it. Examples live under `test/examples/`, one folder deep.
+- **A public file is a file of `pkg/src` outside a folder whose name starts with `_`**, as `_private/` and `_host/`
+  ([PUBLIC_API.md](../../PUBLIC_API.md)). For now, `config/DebugZamaConfig.sol` stays outside the reference: users
+  reach it by its path, in the remapping of the `fhevm-debug` profile, but its elements carry no tag and have no page
+  until the owner decides how to document them (`FORGE_STD_UNDOCUMENTED_SOURCES`). Until then, the check reads
+  neither its tags nor its NatSpec. Every element of a public file is API: each function that is not `private`,
+  each struct and enum, each custom error, and each constant that is not `private`.
+- **Each element carries `/// @custom:api <group>.<name>`, and a public file holds no other NatSpec**: not on an
+  element, not on a contract, library or interface, not on a private function or a state variable. The doc of an
+  element lives in its reference file only, so the source and the page can never say different things. A note for the
+  maintainers is a plain `//` comment. A function has one tag per overload. A struct or an enum is in the group
+  `types`: `types.TypedValue`.
+- **`<group>` is the name of the contract, library or interface that declares the element**, without its `StdFhevm`
+  or `Lib` prefix, or an interface's `I`, starting in lower case: `encrypt.encryptBool`, `encryptedInput.inputProof`
+  for a function of `LibEncryptedInput`, `plaintexts.IndexOutOfBounds` for an error of `LibPlaintexts`,
+  `fhevm.selectFork` for a function of `IFhevm`. An element declared at the top level of a file takes the group of the
+  first contract of that file: `chains.FHEVM_TESTNET_GROUP`.
+- **The file of an element is `reference/<group>/<name>.json`**, with its `api`, held equal to the source, and its
+  `doc`:
+  - a function: all its overloads;
+  - a type, in `reference/types/<Name>.json`: its kind, its source, its fields that do not start with `_`, and an
+    enum's values. A field that starts with `_` is opaque: a test never reads it, and the reference leaves it out;
+  - a custom error: its contract, its source and its parameters, each with a description;
+  - a constant: its contract, its source, its type and its value, as the source writes them.
+- **The examples of the reference**, as [NR-109](../../../fhevm-npm/rules/entries/NR-109.md) asks, live in
+  `test/examples/<group>/<File>.t.sol`. An example of an error or a constant uses its name.
+- **A hook is not API.** A function whose name starts with `_` is `private`, except a hook: an `internal` function
+  that is `virtual` or `override`, as `_enterUnmetered`, which another contract of the package must override and which
+  Solidity therefore cannot make `private`. A hook carries no tag.
+- **An override is the element it overrides.** A function marked `override`, as `setFhevmChain` of `StdFhevm`, carries
+  no tag: the page of the function it overrides documents it.
+- **A helper that is not API lives in `_private/`**, as `PERMIT_VERSION_V1` in `_private/DecryptPermitsConstants.sol`,
+  even when only a public file uses it.
 
-A user-defined value type, as `type Price is uint256`, cannot carry the tag: solc keeps no NatSpec for one. The
-package declares none today; one added to the API needs another marker first.
+Two kinds of type cannot follow the rule as it is:
+
+- **A type of another package**, as `CoprocessorConfig` of `@fhevm/solidity`, has no tag and no reference file.
+  `FORGE_STD_EXTERNAL_TYPES`, in `fhevm-npm/base/forge-std-api.ts`, names it with its source there, and the doc of each
+  function that uses it describes it and links to that source.
+- **A user-defined value type**, as `type Price is uint256`, cannot carry the tag: solc keeps no NatSpec for one. The
+  package declares none today; one added to the API needs another marker first (I-127).
+
+solc also keeps no NatSpec for a constant declared at the top level of a file. The check reads its tag from the `///`
+lines just above the declaration in the source.
 
 #### How it is checked
 
-`./fhevm-npm-cli sync forge-std-doc --check` reads the sources listed in `FORGE_STD_API_SOURCES`, in
-`fhevm-npm/base/forge-std-api.ts`, through the compiler's AST. Besides what NR-94 asks, it fails on a function that
-is not `private` and has no tag, a tag that names another id, a type that a tagged function uses with no tag or
-from no source of the list, and a file that does not match `reference/function.schema.json`, or
-`reference/type.schema.json` for a type. A function of a source that the list does not name is not checked.
+`./fhevm-npm-cli sync forge-std-doc --check` reads every public file through the compiler's AST. Besides what NR-94
+and NR-109 ask, it fails on:
+
+- an element of a public file with no tag, or a tag that names another id;
+- a NatSpec block of a public file that holds more than `@custom:api` lines;
+- a type that a tagged function uses and that no public file declares, unless `FORGE_STD_EXTERNAL_TYPES` names it;
+- a `public`, `external` or `internal` function whose name starts with `_` and that is not a hook;
+- a flag of a doc that `reference/flags.json` does not define, and a function whose `unmetered` flag disagrees with
+  the `unmetered` modifier of its source: the flags of an element, as `sdk-call`, replace the callouts that the pages
+  repeated, and `docs/reference/flags.md`, generated from `flags.json`, defines each one;
+- a reference file that does not match its schema: `function.schema.json`, `type.schema.json`, `error.schema.json`
+  or `constant.schema.json`, in `reference/`.
+
+`./fhevm-npm-cli sync forge-std-doc` writes the scaffold of each tagged element that has no file yet.

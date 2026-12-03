@@ -1,0 +1,21 @@
+{
+  "$schema": "../constant.schema.json",
+  "id": "chains.FHEVM_LOCAL_GROUP",
+  "api": {
+    "kind": "constant",
+    "contract": "StdFhevmChains",
+    "source": "pkg/src/StdFhevmChains.sol",
+    "name": "FHEVM_LOCAL_GROUP",
+    "type": "string",
+    "value": "\"local\""
+  },
+  "doc": {
+    "summary": "The name of the local group: the cleartext stack of `@fhevm/forge`, on the in-memory stack, on anvil, and on a chain that runs no FHEVM protocol.",
+    "description": "A group is one deployment of the protocol, and the table names each chain by its group and its alias: [Groups and aliases](docs:reference/chains-and-rpc.md#groups-and-aliases) explains both. The local group has no gateway and no relayer. Pass the constant as the group of `getFhevmChain`, as `getFhevmChain(FHEVM_TESTNET_GROUP, \"sepolia\")`. Import it from `@fhevm/forge/StdFhevmChains.sol`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "groups" }],
+    "related": ["chains.getFhevmChain", "chains.defaultFhevmGroup"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-2Y0j5T6KHlWXq8AWXdKDTiS5Vi9vELZzKIu4SshMB/w="
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "chains.setFallbackToDefaultFhevmRpcUrls",
+  "api": {
+    "contract": "StdFhevmChains",
+    "source": "pkg/src/StdFhevmChains.sol",
+    "name": "setFallbackToDefaultFhevmRpcUrls",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "useDefault",
+            "type": "bool",
+            "description": "`false` to turn the built-in RPC URLs off, `true` to turn them back on."
+          }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Turns the built-in RPC URLs of the table on or off.",
+    "description": "On by default: when the run gives no URL for an alias, `getFhevmChain` uses the built-in URL of the alias, a public endpoint. Off, `getFhevmChain` and `cleartextChain` revert instead, so a test never forks through a public endpoint by mistake. [Find the RPC URL](docs:reference/chains-and-rpc.md#find-the-rpc-url) gives the order in which the library looks for a URL.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "fallback" }],
+    "related": ["chains.getFhevmChain"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-x9KnpF/hhpwuszE7M5hvqpvL2r4u/jjlc5L2PS6OMik="
+  }
+}

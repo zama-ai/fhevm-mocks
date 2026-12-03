@@ -24,6 +24,7 @@ contract FHECounterDebuggerTest is TestFhevm {
     }
 
     /// hardhat: 'reads a count nobody is allowed to decrypt'
+    // [!region readWithoutPermission]
     function test_readsACountNobodyIsAllowedToDecrypt() public {
         (externalEuint32 five, bytes memory proof) = encryptUint32(5, address(counter), alice);
         vm.prank(alice);
@@ -42,4 +43,5 @@ contract FHECounterDebuggerTest is TestFhevm {
     function decryptPublicExternally(euint32 value) external returns (uint32) {
         return decryptPublic(value);
     }
+    // [!endregion readWithoutPermission]
 }

@@ -72,15 +72,15 @@ contract EncryptInputLimitsTest is Test, StdFhevm {
     /// 254 values is the most an input holds; 255 is refused, with its count.
     function test_moreThan254ValuesReverts() public {
         TypedValue[] memory batch = new TypedValue[](255);
-        for (uint256 i = 0; i < 255; i++) {
-            batch[i] = tvUint8(uint8(i));
+        for (uint8 i = 0; i < 255; i++) {
+            batch[i] = tvUint8(i);
         }
         vm.expectRevert(abi.encodeWithSignature("TooManyInputs(uint256)", 255));
         this.encryptBatch(batch, address(vault), alice);
 
         TypedValue[] memory most = new TypedValue[](254);
-        for (uint256 i = 0; i < 254; i++) {
-            most[i] = tvUint8(uint8(i));
+        for (uint8 i = 0; i < 254; i++) {
+            most[i] = tvUint8(i);
         }
         assertEq(this.encryptBatch(most, address(vault), alice).length(), 254);
     }

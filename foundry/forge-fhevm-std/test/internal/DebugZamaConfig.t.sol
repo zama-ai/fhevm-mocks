@@ -9,7 +9,7 @@ import {
 } from "../../pkg/src/config/DebugZamaConfig.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {LibFhevmFail} from "../../pkg/src/LibFhevmFail.sol";
+import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
 import {ACL_ADDRESS} from "../../pkg/src/_host/_internal/LocalHostAddresses.sol";
 
 /// A dApp compiled against the DEBUG config by direct import, so these hold under every profile.

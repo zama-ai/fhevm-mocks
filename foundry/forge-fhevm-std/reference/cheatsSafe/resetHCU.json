@@ -1,0 +1,25 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.resetHCU",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "resetHCU",
+    "overloads": [{ "visibility": "internal", "stateMutability": "nonpayable", "parameters": [], "returns": [] }]
+  },
+  "doc": {
+    "summary": "Sets the HCU meter of the stack to zero, so that the next call is measured on its own.",
+    "description": "A Forge test function runs as one transaction. The meter clears at the first FHE operation of the test, then adds the HCU of every later call: without a reset, a reading after the second call includes the first call. Call `resetHCU()` before each call that you measure, then read the meter with `lastHCU()`.\n\n`resetHCU` does not change the readings of `getHCU`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/MeasureHcu.t.sol", "region": "resetHCU" }],
+    "related": ["cheatsSafe.lastHCU", "cheatsSafe.getHCU"],
+    "seeAlso": [
+      {
+        "title": "HCU, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/development-guide/hcu"
+      }
+    ],
+    "flags": ["sdk-call", "unmetered", "forge-stack-only"],
+    "reviewedApi": "sha256-Q/CPYjfTbM3DTB3UpWoRa3s8fIIbuubqmPrT+7amfFU="
+  }
+}

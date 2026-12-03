@@ -19,16 +19,20 @@ using LibPlaintexts for Plaintexts global;
 
 /// @custom:api types.Plaintexts
 struct Plaintexts {
-    /// @dev The handles that were decrypted, in the order they were given.
+    // The handles that were decrypted, in the order they were given.
     bytes32[] _h;
-    /// @dev One plaintext per handle, at the same index, widened to `uint256`.
+    // One plaintext per handle, at the same index, widened to `uint256`.
     uint256[] _p;
 }
 
 library LibPlaintexts {
+    /// @custom:api plaintexts.IndexOutOfBounds
     error IndexOutOfBounds(uint256 index, uint256 length);
+    /// @custom:api plaintexts.TypeMismatch
     error TypeMismatch(uint256 index, uint8 expected, uint8 actual);
+    /// @custom:api plaintexts.LengthMismatch
     error LengthMismatch(uint256 handles, uint256 plaintexts);
+    /// @custom:api plaintexts.HandleNotFound
     error HandleNotFound(bytes32 handle);
 
     // -- TYPED ACCESSORS ---------------------------------------------------------
@@ -76,43 +80,43 @@ library LibPlaintexts {
     // -- TYPED ACCESSORS, BY ENCRYPTED VALUE -------------------------------------
 
     /// @custom:api plaintexts.plaintext
-    function plaintext(Plaintexts memory self, ebool value) internal pure returns (bool) {
-        return _checkedByHandle(self, ebool.unwrap(value), FheType.Bool) != 0;
+    function plaintext(Plaintexts memory self, ebool handle) internal pure returns (bool) {
+        return _checkedByHandle(self, ebool.unwrap(handle), FheType.Bool) != 0;
     }
 
     /// @custom:api plaintexts.plaintext
-    function plaintext(Plaintexts memory self, euint8 value) internal pure returns (uint8) {
-        return uint8(_checkedByHandle(self, euint8.unwrap(value), FheType.Uint8));
+    function plaintext(Plaintexts memory self, euint8 handle) internal pure returns (uint8) {
+        return uint8(_checkedByHandle(self, euint8.unwrap(handle), FheType.Uint8));
     }
 
     /// @custom:api plaintexts.plaintext
-    function plaintext(Plaintexts memory self, euint16 value) internal pure returns (uint16) {
-        return uint16(_checkedByHandle(self, euint16.unwrap(value), FheType.Uint16));
+    function plaintext(Plaintexts memory self, euint16 handle) internal pure returns (uint16) {
+        return uint16(_checkedByHandle(self, euint16.unwrap(handle), FheType.Uint16));
     }
 
     /// @custom:api plaintexts.plaintext
-    function plaintext(Plaintexts memory self, euint32 value) internal pure returns (uint32) {
-        return uint32(_checkedByHandle(self, euint32.unwrap(value), FheType.Uint32));
+    function plaintext(Plaintexts memory self, euint32 handle) internal pure returns (uint32) {
+        return uint32(_checkedByHandle(self, euint32.unwrap(handle), FheType.Uint32));
     }
 
     /// @custom:api plaintexts.plaintext
-    function plaintext(Plaintexts memory self, euint64 value) internal pure returns (uint64) {
-        return uint64(_checkedByHandle(self, euint64.unwrap(value), FheType.Uint64));
+    function plaintext(Plaintexts memory self, euint64 handle) internal pure returns (uint64) {
+        return uint64(_checkedByHandle(self, euint64.unwrap(handle), FheType.Uint64));
     }
 
     /// @custom:api plaintexts.plaintext
-    function plaintext(Plaintexts memory self, euint128 value) internal pure returns (uint128) {
-        return uint128(_checkedByHandle(self, euint128.unwrap(value), FheType.Uint128));
+    function plaintext(Plaintexts memory self, euint128 handle) internal pure returns (uint128) {
+        return uint128(_checkedByHandle(self, euint128.unwrap(handle), FheType.Uint128));
     }
 
     /// @custom:api plaintexts.plaintext
-    function plaintext(Plaintexts memory self, euint256 value) internal pure returns (uint256) {
-        return _checkedByHandle(self, euint256.unwrap(value), FheType.Uint256);
+    function plaintext(Plaintexts memory self, euint256 handle) internal pure returns (uint256) {
+        return _checkedByHandle(self, euint256.unwrap(handle), FheType.Uint256);
     }
 
     /// @custom:api plaintexts.plaintext
-    function plaintext(Plaintexts memory self, eaddress value) internal pure returns (address) {
-        return address(uint160(_checkedByHandle(self, eaddress.unwrap(value), FheType.Uint160)));
+    function plaintext(Plaintexts memory self, eaddress handle) internal pure returns (address) {
+        return address(uint160(_checkedByHandle(self, eaddress.unwrap(handle), FheType.Uint160)));
     }
 
     // -- RAW VIEWS ----------------------------------------------------------------
@@ -128,15 +132,11 @@ library LibPlaintexts {
         return LibFheType.toString(LibFhevmHandle.typeOf(self._h[index]));
     }
 
-    /// @notice The handles, in the order they were decrypted — the first argument of `FHE.checkSignatures`.
     /// @custom:api plaintexts.handles
     function handles(Plaintexts memory self) internal pure returns (bytes32[] memory) {
         return self._h;
     }
 
-    /// @notice One 32-byte word per value, each clamped to its FHE type — the `abi.encode` of the clear
-    ///         values, and the bytes a KMS public-decryption signature covers: the second argument of
-    ///         `FHE.checkSignatures`.
     /// @custom:api plaintexts.abiEncoded
     function abiEncoded(Plaintexts memory self) internal pure returns (bytes memory) {
         return abi.encodePacked(self._p);

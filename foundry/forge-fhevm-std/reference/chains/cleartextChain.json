@@ -1,0 +1,49 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "chains.cleartextChain",
+  "api": {
+    "contract": "StdFhevmChains",
+    "source": "pkg/src/StdFhevmChains.sol",
+    "name": "cleartextChain",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "chainAlias",
+            "type": "string memory",
+            "description": "The alias of the chain, as `sepolia`: its name in `[rpc_endpoints]` of `foundry.toml`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "chain",
+            "type": "FhevmChain memory",
+            "description": "The chain: the `local` group, the addresses of the cleartext stack, the RPC URL of the alias, and a chain id of `0`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns a chain that runs no FHEVM protocol, as Arbitrum, so that a test can fork the chain and still use FHE: the fork gets the cleartext stack of the library.",
+    "description": "`cleartextChain(alias)` lets a test fork a chain that runs no FHEVM protocol, as Arbitrum, and still encrypt and decrypt on the fork.\n\nThe problem: the table of the library lists only the chains that run the FHEVM protocol, as Sepolia. On Arbitrum, no FHEVM contract exists, so `getFhevmChain(\"arbitrum\")` reverts: the table has no stack to return.\n\nThe solution: `cleartextChain(\"arbitrum\")` returns a chain with the addresses of the cleartext stack of the library, in the group `local`, with the RPC URL of the alias, found in the order that [Find the RPC URL](docs:reference/chains-and-rpc.md#find-the-rpc-url) gives. Its chain id is `0`: the fork gives the real chain id. Pass the chain to `fhevm.createSelectFork`. The library finds no FHEVM contracts on the fork at those addresses, and deploys the cleartext stack there. The fork keeps the chain id of Arbitrum, and the test encrypts and decrypts as on the in-memory stack.\n\nA contract that inherits `ZamaEthereumConfig` refuses a chain id that it does not know, as the one of Arbitrum: [Test on a chain without FHEVM](docs:guides/where-tests-run/test-on-a-chain-without-fhevm.md) shows how to deploy such a contract on the fork.\n\nThe call reverts with a `NO RPC URL FOR ALIAS` message box when the run gives no URL for the alias, as when `ARBITRUM_RPC_URL` is not set: [Troubleshooting](docs:troubleshooting.md#a-fork-has-no-rpc-url) gives the fix.",
+    "callouts": [],
+    "examples": [
+      {
+        "title": "Not OK: Arbitrum is not in the table",
+        "path": "test/examples/chains/CleartextChain.t.sol",
+        "region": "notOk"
+      },
+      {
+        "title": "OK: fork Arbitrum with the cleartext stack",
+        "path": "test/examples/chains/CleartextChain.t.sol",
+        "region": "ok"
+      }
+    ],
+    "related": ["fhevm.createSelectFork", "chains.getFhevmChain", "chains.FHEVM_LOCAL_GROUP"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-rbhGjbt8ggC5kbgrWZXYob96nSOxpoJfbphezYNTNTw="
+  }
+}

@@ -15,9 +15,19 @@ interface ICleartextDB {
     /// @notice Emitted when an address's write access is revoked.
     event RemoveWriter(address indexed account);
 
+    /// @notice Returned if the zero address is given as a writer of the cleartext store.
     error CleartextErrorInvalidNullWriter();
+
+    /// @notice Returned if an account that already writes to the cleartext store is added as a writer.
+    /// @param account The account.
     error CleartextErrorAccountAlreadyWriter(address account);
+
+    /// @notice Returned if an account that does not write to the cleartext store is removed as a writer.
+    /// @param account The account.
     error CleartextErrorAccountNotWriter(address account);
+
+    /// @notice Returned if an account that is not a writer writes to the cleartext store.
+    /// @param account The account.
     error CleartextErrorNotWriter(address account);
 
     /// @notice Returns the cleartext value stored for `handle` (0 if unset).

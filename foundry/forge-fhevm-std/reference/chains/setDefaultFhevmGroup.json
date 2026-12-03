@@ -1,0 +1,37 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "chains.setDefaultFhevmGroup",
+  "api": {
+    "contract": "StdFhevmChains",
+    "source": "pkg/src/StdFhevmChains.sol",
+    "name": "setDefaultFhevmGroup",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "chainAlias",
+            "type": "string memory",
+            "description": "The alias of the chain, as `sepolia`: its name in `[rpc_endpoints]` of `foundry.toml`."
+          },
+          {
+            "name": "fhevmGroup",
+            "type": "string memory",
+            "description": "The group: `mainnet`, `testnet`, `devnet`, or `local` for the cleartext stack of the library."
+          }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Makes a group the default group of an alias, the group that `getFhevmChain(alias)` reads.",
+    "description": "After `setDefaultFhevmGroup(\"sepolia\", \"devnet\")`, `getFhevmChain(\"sepolia\")` returns the Sepolia stack of the devnet. [Groups and aliases](docs:reference/chains-and-rpc.md#groups-and-aliases) explains groups and aliases. The change lasts for the test. The call reverts when the group does not serve the alias.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "defaultGroup" }],
+    "related": ["chains.defaultFhevmGroup", "chains.getFhevmChain"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-0ujGZUh1UxQC8+aUJ94BzfWqrbqoxLfo/sCiJ/UbO/g="
+  }
+}

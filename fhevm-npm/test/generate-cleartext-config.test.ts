@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -307,5 +307,64 @@ test('rejects a malformed source of truth instead of emitting a wrong face', () 
     } finally {
       rmSync(workspace, { recursive: true, force: true });
     }
+  }
+});
+
+test('renders the doc page of each product with a docs folder: chain, addresses, deployer, every constant', () => {
+  const workspace = makeWorkspace(CONSTANTS, {
+    appliesTo: { generations: ['v13', 'v14'] },
+    localhost: {
+      ...LOCALHOST,
+      chainId: { value: '31337' },
+      DEPLOYER_ADDRESS: { ...LOCALHOST.DEPLOYER_ADDRESS, derivation: "the account at m/44'/60'/0'/0/5 of MNEMONIC" },
+      generations: {
+        '0.14.0': {
+          nonces: {
+            primary: [{ nonce: 1, address: '0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D', role: 'ACL_ADDRESS' }],
+            secondary: [
+              { nonce: 9, address: '0xded0D2a71268DC12622BdD1b55d68a1CB5662327', role: 'CLEARTEXT_ARITHMETIC_ADDRESS' },
+            ],
+          },
+        },
+      },
+    },
+  });
+  try {
+    for (const [folder, name] of [
+      ['foundry/forge-fhevm-std', '@fhevm/forge'],
+      ['hardhat/v3/plugin', '@fhevm/hardhat-plugin-v3'],
+    ] as const) {
+      mkdirSync(join(workspace, folder, 'docs'), { recursive: true });
+      mkdirSync(join(workspace, folder, 'pkg'), { recursive: true });
+      writeFileSync(join(workspace, folder, 'pkg', 'package.json'), JSON.stringify({ name }));
+    }
+    const faces = renderCleartextConfigFaces(workspace);
+    const page = (folder: string) =>
+      faces.find((face) => face.path === join(workspace, folder, 'docs', 'reference', 'cleartext-constants.md'))
+        ?.content;
+
+    const forge = page('foundry/forge-fhevm-std');
+    assert.ok(forge !== undefined, 'the forge page is a face');
+    assert.match(forge, /^# Cleartext constants\n/);
+    assert.match(forge, /`@fhevm\/forge`/);
+    assert.match(forge, /\| Chain ID \| `31337` \|/);
+    assert.match(forge, /\| `ACL_ADDRESS` \| `0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D` \| 1 \|/);
+    assert.match(forge, /\| `CLEARTEXT_ARITHMETIC_ADDRESS` \| `0xded0D2a71268DC12622BdD1b55d68a1CB5662327` \| 9 \|/);
+    assert.match(forge, /\| `KMSVerifierAddress` \| `0x901F8942346f7AB3a01F6D7613119Bca447Bb030` \|/);
+    assert.match(forge, /\| `DEPLOYER_ADDRESS` \| `0x8B8f5091f8b9817EF69cFC1E8B2f721BafF60DF4` \|/);
+    assert.match(forge, /\| `URL_ALIAS` \| Same as `URL` \| An alias\. \|/);
+    assert.match(forge, /\| `CHAIN_ID` \| `100733346448153` \| The chain id\. Derived as `uint48\(/);
+    assert.match(page('hardhat/v3/plugin') ?? '', /`@fhevm\/hardhat-plugin-v3`/);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('a product with no docs folder gets no doc page', () => {
+  const workspace = makeWorkspace(CONSTANTS);
+  try {
+    assert.ok(renderCleartextConfigFaces(workspace).every((face) => !face.path.endsWith('cleartext-constants.md')));
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
   }
 });

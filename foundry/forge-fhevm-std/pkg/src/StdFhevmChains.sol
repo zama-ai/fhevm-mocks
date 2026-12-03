@@ -7,7 +7,8 @@ pragma solidity ^0.8.24;
 
 import {VmSafe} from "forge-std/Vm.sol";
 
-import {LibFhevmFail} from "./LibFhevmFail.sol";
+import {FhevmChainKey} from "./_private/FhevmChainKeyStruct.sol";
+import {LibFhevmFail} from "./_private/LibFhevmFail.sol";
 
 import {
     ACL_ADDRESS,
@@ -19,68 +20,29 @@ import {
 } from "./_host/_internal/LocalHostAddresses.sol";
 import {LocalHostBootstrap} from "./_host/_internal/LocalHostBootstrap.sol";
 
+/// @custom:api chains.FHEVM_MAINNET_GROUP
 // The FHEVM NETWORK GROUPS: one gateway deployment each, with the host chains it serves and one relayer. The
 // closed set of `fhevm-network-groups.config.json` at the root of the repository; a table entry's `fhevmGroup`
 // is always one of these three, or `FHEVM_LOCAL_GROUP`.
 string constant FHEVM_MAINNET_GROUP = "mainnet";
+/// @custom:api chains.FHEVM_TESTNET_GROUP
 string constant FHEVM_TESTNET_GROUP = "testnet";
+/// @custom:api chains.FHEVM_DEVNET_GROUP
 string constant FHEVM_DEVNET_GROUP = "devnet";
 
+/// @custom:api chains.FHEVM_LOCAL_GROUP
 // The FHEVM group of the SDK's own cleartext stack: the local run, anvil, and any chain that has no FHEVM
 // protocol and gets a cleartext stack from the SDK on first contact. Not a network group: no gateway, no
 // relayer, and the one group a live stack is never listed under.
 string constant FHEVM_LOCAL_GROUP = "local";
 
-/**
- * StdFhevmChains provides information about the chains an FHEVM stack is deployed on, that can be
- * used in scripts/tests. It follows forge-std's `StdChains` exactly, with one difference: a chain
- * here is not identified by a name but by the FHEVM NETWORK GROUP it belongs to. A group is one
- * gateway deployment with the host chains it serves, and one relayer serves each group; the
- * supported groups are the closed set `mainnet`, `testnet` and `devnet` (see
- * `fhevm-network-groups.config.json` at the root of the repository).
- *
- * The same host chain may be served by several groups — Sepolia carries both a `testnet` and a
- * `devnet` FHEVM stack — so a chain is keyed by (group, alias) and (group, chain ID) rather than by
- * alias and chain ID alone. The alias is what identifies the host chain, and is the same as the
- * alias in the `[rpc_endpoints]` section of the `foundry.toml` file: for best UX, ensure the alias
- * in the `foundry.toml` file matches the alias used in this contract, which can be found as the
- * first argument to the `setFhevmChainWithDefaultRpcUrl` call in the `initializeStdFhevmChains`
- * function. Aliases are deliberately those of forge-std's `StdChains`, so that one `[rpc_endpoints]`
- * entry serves both `getChain("sepolia")` and `getFhevmChain("testnet", "sepolia")`.
- *
- * There are two main ways to use this contract:
- *   1. Set a chain with `setFhevmChain(string memory chainAlias, FhevmChainData memory chain)` or
- *      `setFhevmChain(string memory chainAlias, FhevmChain memory chain)`
- *   2. Get a chain with `getFhevmChain(string memory fhevmGroup, string memory chainAlias)` or
- *      `getFhevmChain(string memory fhevmGroup, uint256 chainId)`.
- *
- * The first time either of those are used, chains are initialized with the default set of RPC URLs.
- * This is done in `initializeStdFhevmChains`, which uses `setFhevmChainWithDefaultRpcUrl`. Defaults
- * are recorded in `defaultRpcUrls`.
- *
- * The `setFhevmChain` function is straightforward, and it simply saves off the given chain data.
- *
- * The `getFhevmChain` methods use `getFhevmChainWithUpdatedRpcUrl` to return a chain. For example,
- * let's say we want to retrieve the RPC URL for the `testnet` stack on `sepolia`:
- *   - If you have specified data with `setFhevmChain`, it will return that.
- *   - If you have configured a sepolia RPC URL in `foundry.toml`, it will return the URL, provided it
- *     is valid (e.g. a URL is specified, or an environment variable is given and exists).
- *   - If neither of the above conditions is met, the default data is returned.
- *
- * Summarizing the above, the prioritization hierarchy is `setFhevmChain` -> `foundry.toml` -> environment variable -> defaults.
- *
- * Two helpers name a chain for `fhevm.createSelectFork`: `getFhevmChain(group, alias)` names a chain that HAS
- * an FHEVM stack and points at it — `getFhevmChain(alias)` alone resolves in the alias's DECLARED default group,
- * so `getFhevmChain("sepolia")` is Sepolia's `testnet` stack (`setDefaultFhevmGroup` moves the label);
- * `cleartextChain(alias)` names a chain that has NONE and gets this package's cleartext stack on first contact
- * (rules.md 2.17).
- */
 abstract contract StdFhevmChains {
     // forge-lint: disable-next-line(screaming-snake-case-const)
     VmSafe private constant vm = VmSafe(address(uint160(uint256(keccak256("hevm cheat code")))));
 
     bool private stdFhevmChainsInitialized;
 
+    /// @custom:api types.FhevmChainData
     struct FhevmChainData {
         string fhevmGroup;
         uint256 chainId;
@@ -96,6 +58,7 @@ abstract contract StdFhevmChains {
         address inputVerification;
     }
 
+    /// @custom:api types.FhevmChain
     struct FhevmChain {
         // The FHEVM network group this stack belongs to: `mainnet`, `testnet` or `devnet`.
         string fhevmGroup;
@@ -126,11 +89,6 @@ abstract contract StdFhevmChains {
         address inputVerification;
     }
 
-    struct FhevmChainKey {
-        string fhevmGroup;
-        string chainAlias;
-    }
-
     // Maps from the FHEVM group, then the chain's alias (matching the alias in the `foundry.toml` file) to chain data.
     mapping(string => mapping(string => FhevmChain)) private chains;
     // Every (group, alias) ever set, in insertion order, so the table can be walked: mappings cannot be.
@@ -145,6 +103,7 @@ abstract contract StdFhevmChains {
 
     bool private fallbackToDefaultRpcUrls = true;
 
+    /// @custom:api chains.getFhevmChain
     function getFhevmChain(string memory fhevmGroup, string memory chainAlias)
         internal
         virtual
@@ -177,6 +136,7 @@ abstract contract StdFhevmChains {
         chain = getFhevmChainWithUpdatedRpcUrl(chainAlias, chain);
     }
 
+    /// @custom:api chains.getFhevmChain
     function getFhevmChain(string memory chainAlias) internal virtual returns (FhevmChain memory) {
         require(
             bytes(chainAlias).length != 0,
@@ -197,11 +157,13 @@ abstract contract StdFhevmChains {
         return getFhevmChain(group, chainAlias);
     }
 
+    /// @custom:api chains.defaultFhevmGroup
     function defaultFhevmGroup(string memory chainAlias) internal virtual returns (string memory) {
         initializeStdFhevmChains();
         return defaultGroupOfAlias[chainAlias];
     }
 
+    /// @custom:api chains.setDefaultFhevmGroup
     function setDefaultFhevmGroup(string memory chainAlias, string memory fhevmGroup) internal virtual {
         initializeStdFhevmChains();
         require(
@@ -219,6 +181,7 @@ abstract contract StdFhevmChains {
         defaultGroupOfAlias[chainAlias] = fhevmGroup;
     }
 
+    /// @custom:api chains.getFhevmChain
     function getFhevmChain(string memory fhevmGroup, uint256 chainId)
         internal
         virtual
@@ -250,6 +213,7 @@ abstract contract StdFhevmChains {
         chain = getFhevmChainWithUpdatedRpcUrl(chainAlias, chain);
     }
 
+    /// @custom:api chains.setFhevmChain
     // set chain info, with priority to argument's rpcUrl field.
     function setFhevmChain(string memory chainAlias, FhevmChainData memory chain) internal virtual {
         require(
@@ -306,6 +270,7 @@ abstract contract StdFhevmChains {
         idToAlias[chain.fhevmGroup][chain.chainId] = chainAlias;
     }
 
+    /// @custom:api chains.setFhevmChain
     // set chain info, with priority to argument's rpcUrl field.
     function setFhevmChain(string memory chainAlias, FhevmChain memory chain) internal virtual {
         setFhevmChain(
@@ -327,6 +292,7 @@ abstract contract StdFhevmChains {
         );
     }
 
+    /// @custom:api chains.fhevmChains
     function fhevmChains() internal virtual returns (FhevmChain[] memory all) {
         initializeStdFhevmChains();
         all = new FhevmChain[](chainKeys.length);
@@ -335,6 +301,7 @@ abstract contract StdFhevmChains {
         }
     }
 
+    /// @custom:api chains.getFhevmChains
     function getFhevmChains(uint256 chainId) internal virtual returns (FhevmChain[] memory matching) {
         FhevmChain[] memory all = fhevmChains();
         uint256 n;
@@ -384,6 +351,7 @@ abstract contract StdFhevmChains {
         return chain;
     }
 
+    /// @custom:api chains.cleartextChain
     function cleartextChain(string memory chainAlias) internal virtual returns (FhevmChain memory chain) {
         require(
             bytes(chainAlias).length != 0,
@@ -420,6 +388,7 @@ abstract contract StdFhevmChains {
         return vm.toString(err);
     }
 
+    /// @custom:api chains.setFallbackToDefaultFhevmRpcUrls
     function setFallbackToDefaultFhevmRpcUrls(bool useDefault) internal {
         fallbackToDefaultRpcUrls = useDefault;
     }

@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {FhevmHCUMeter} from "../../pkg/src/FhevmVm.sol";
+import {FhevmHCUMeter} from "../../pkg/src/_private/FhevmVm.sol";
 
 import {FHECounterPublicDecrypt} from "../examples/contracts/FHECounterPublicDecrypt.sol";
 
@@ -48,6 +48,7 @@ contract ResetHCUTest is TestFhevm {
      * like with like -- and the difference is small enough (125032 against 125000) that a test written
      * without it would look like a rounding quirk rather than a real one.
      */
+    // [!region resetBetweenCalls]
     function test_aResetMakesEachCallMeasurableOnItsOwn() public {
         _increment(1); // warm-up: initialises the counter, so the measured calls do equal work
 
@@ -62,6 +63,8 @@ contract ResetHCUTest is TestFhevm {
         assertGt(first, 0, "something was measured");
         assertEq(second, first, "the same work costs the same, once each is measured alone");
     }
+
+    // [!endregion resetBetweenCalls]
 
     /// A reset with nothing after it reads zero -- it clears rather than merely re-arming.
     function test_aResetLeavesTheMeterAtZero() public {

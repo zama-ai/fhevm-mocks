@@ -67,6 +67,8 @@ export type CliOptions = {
     | 'sync-hh-v2-constants' // hh-v2-constants
     | 'sync-vendored'
     | 'sync-forge-std-doc'
+    | 'sync-doc-versions'
+    | 'sync-error-pages'
     | 'sync-pinned'
     | 'bump-vendored'
     | 'test-consumer'
@@ -134,6 +136,8 @@ export type CliOptions = {
   | { readonly command: 'sync-hh-v2-constants'; readonly check: boolean } // hh-v2-constants
   | { readonly command: 'sync-vendored'; readonly check: boolean; readonly digest: boolean; readonly ci: boolean }
   | { readonly command: 'sync-forge-std-doc'; readonly check: boolean; readonly accept: readonly string[] }
+  | { readonly command: 'sync-doc-versions'; readonly check: boolean }
+  | { readonly command: 'sync-error-pages'; readonly check: boolean }
   | { readonly command: 'sync-pinned'; readonly check: boolean }
   | {
       readonly command: 'bump-vendored';
@@ -323,6 +327,8 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
     | undefined;
   let syncVendored: { readonly check: boolean; readonly digest: boolean; readonly ci: boolean } | undefined;
   let syncForgeStdDoc: { readonly check: boolean; readonly accept: readonly string[] } | undefined;
+  let syncDocVersions: { readonly check: boolean } | undefined;
+  let syncErrorPages: { readonly check: boolean } | undefined;
   let syncPinned: { readonly check: boolean } | undefined;
   let bumpVendored:
     | {
@@ -665,6 +671,27 @@ Why:
     .option('--accept <ids...>', 'record that the doc of these functions was reviewed against their current api', [])
     .action((options: { readonly check: boolean; readonly accept: readonly string[] }) => {
       syncForgeStdDoc = { check: options.check, accept: options.accept };
+    });
+  sync
+    .command('doc-versions')
+    .description(
+      'Write each generated code block of the pages of a product from the template of its hidden marker, ' +
+        "`<!-- generated: ... -->`: {{version}} is the version of the product's pkg/package.json, {{solidity}} the " +
+        'floor of its @fhevm/solidity range (NR-103).',
+    )
+    .option('--check', 'write nothing, and fail on a block that differs from its template', false)
+    .action((options: { readonly check: boolean }) => {
+      syncDocVersions = { check: options.check };
+    });
+  sync
+    .command('error-pages')
+    .description(
+      'Write the error pages of @fhevm/forge from the NatSpec of the sources: the errors of the package, its ' +
+        'tagged setup failures, and the errors of the host contracts that its stack deploys (NR-107).',
+    )
+    .option('--check', 'write nothing, and fail on a page that differs, or an error with no @notice', false)
+    .action((options: { readonly check: boolean }) => {
+      syncErrorPages = { check: options.check };
     });
   sync
     .command('pinned')
@@ -1013,6 +1040,8 @@ Why:
     testConsumer === undefined &&
     syncVendored === undefined &&
     syncForgeStdDoc === undefined &&
+    syncDocVersions === undefined &&
+    syncErrorPages === undefined &&
     syncPinned === undefined &&
     bumpVendored === undefined &&
     generateExports === undefined &&
@@ -1039,6 +1068,26 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       ...syncPinned,
+    };
+  }
+  if (syncErrorPages !== undefined) {
+    return {
+      command: 'sync-error-pages',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+      ...syncErrorPages,
+    };
+  }
+  if (syncDocVersions !== undefined) {
+    return {
+      command: 'sync-doc-versions',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+      ...syncDocVersions,
     };
   }
   if (syncForgeStdDoc !== undefined) {

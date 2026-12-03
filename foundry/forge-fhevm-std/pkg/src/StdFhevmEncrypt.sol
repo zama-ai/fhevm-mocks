@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {StdFhevmBase} from "./StdFhevmBase.sol";
-import {fhevm} from "./FhevmVm.sol";
+import {_fhevmPrivate} from "./_private/FhevmVm.sol";
 import {
     externalEbool,
     externalEuint8,
@@ -238,7 +238,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         return encryptValues(values, contractAddress, userAddress);
     }
 
-    /// @dev FIVE is the ceiling, and it is solc's, not a taste call. `via_ir = false` here.
+    // FIVE is the ceiling, and it is solc's, not a taste call. `via_ir = false` here.
     /// @custom:api encrypt.encryptValues
     function encryptValues(
         TypedValue memory a,
@@ -270,7 +270,7 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
         values[0] = value;
 
         bytes32[] memory handles;
-        (handles, inputProof,,) = fhevm.encrypt(typeIds, values, contractAddress, userAddress);
+        (handles, inputProof,,) = _fhevmPrivate.encrypt(typeIds, values, contractAddress, userAddress);
         externalHandle = handles[0];
     }
 
@@ -285,13 +285,13 @@ abstract contract StdFhevmEncrypt is StdFhevmBase {
             typeIds[i] = values[i]._t;
             clear[i] = values[i]._v;
         }
-        (e._h, e._ip, e._cid, e._ver) = fhevm.encrypt(typeIds, clear, contractAddress, userAddress);
+        (e._h, e._ip, e._cid, e._ver) = _fhevmPrivate.encrypt(typeIds, clear, contractAddress, userAddress);
     }
 
     function _encryptValues(bytes memory abiTypeValuePairs, address contractAddress, address userAddress)
         private
         returns (EncryptedInput memory e)
     {
-        (e._h, e._ip, e._cid, e._ver) = fhevm.encrypt(abiTypeValuePairs, contractAddress, userAddress);
+        (e._h, e._ip, e._cid, e._ver) = _fhevmPrivate.encrypt(abiTypeValuePairs, contractAddress, userAddress);
     }
 }

@@ -1,0 +1,20 @@
+{
+  "$schema": "../constant.schema.json",
+  "id": "version.VERSION",
+  "api": {
+    "kind": "constant",
+    "contract": "StdFhevmVersion",
+    "source": "pkg/src/StdFhevmVersion.sol",
+    "name": "VERSION",
+    "type": "string"
+  },
+  "doc": {
+    "summary": "The version of `@fhevm/forge` that the test is compiled with, as `major.minor.patch`.",
+    "description": "`StdFhevmVersion.VERSION` is the version of the release of `@fhevm/forge` that the project installed, as `major.minor.patch`. The build writes the constant from the `version` of the `package.json` of the package. A test can log the constant, or check it, to know which release it runs with. Import `StdFhevmVersion` from `@fhevm/forge/StdFhevmVersion.sol`, and read `StdFhevmVersion.VERSION`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/version/Version.t.sol", "region": "version" }],
+    "related": [],
+    "seeAlso": [],
+    "reviewedApi": "sha256-WCkdnc02g0UYnuf1pCsx5v06dnniPNvjgXbP/yT2rqU="
+  }
+}

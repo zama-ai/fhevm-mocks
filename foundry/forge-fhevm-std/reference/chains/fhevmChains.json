@@ -1,0 +1,32 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "chains.fhevmChains",
+  "api": {
+    "contract": "StdFhevmChains",
+    "source": "pkg/src/StdFhevmChains.sol",
+    "name": "fhevmChains",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [],
+        "returns": [
+          {
+            "name": "all",
+            "type": "FhevmChain[] memory",
+            "description": "Every chain of the table. The `rpcUrl` of a built-in chain is empty."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns every chain of the table.",
+    "description": "The chains come in the order they were added: the built-in chains, then the chains that the test added with `setFhevmChain`. The `rpcUrl` of a built-in chain is empty in this list: `getFhevmChain` fills in the URL when it returns one chain.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "listChains" }],
+    "related": ["chains.getFhevmChains", "chains.getFhevmChain"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-GiaAobEFfqHiFpxyZqRs4HEbzDr9dJpaUfZpWruyu/s="
+  }
+}

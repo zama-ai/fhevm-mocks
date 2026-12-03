@@ -1,0 +1,36 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "fhevm.selectFork",
+  "api": {
+    "contract": "IFhevm",
+    "source": "pkg/src/IFhevm.sol",
+    "name": "selectFork",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "forkId",
+            "type": "uint256",
+            "description": "The id of the fork, as `fhevm.createFork` or `fhevm.createSelectFork` returns."
+          }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Selects a fork that `fhevm` created, and points the library at the FHEVM stack of that fork.",
+    "description": "`fhevm.selectFork` does what `vm.selectFork` does, then points the SDK functions at the stack of the selected fork. A fork that `fhevm.createFork` created is prepared the first time the test selects it.\n\nForge has no way back to the in-memory stack: once a test runs on a fork, it selects only forks. [Switch forks and snapshots](docs:guides/where-tests-run/switch-forks-and-snapshots.md) shows several forks in one test.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/fhevm/Forks.t.sol", "region": "selectFork" },
+      { "path": "test/examples/fhevm/Forks.t.sol", "region": "createFork" }
+    ],
+    "related": ["fhevm.createFork", "fhevm.createSelectFork"],
+    "seeAlso": [],
+    "flags": ["fork-cheatcode"],
+    "reviewedApi": "sha256-S84UG0L04oRPwqdI02YQJIXSW/zeNpABOnnfXi4T8kQ="
+  }
+}

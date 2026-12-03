@@ -1,0 +1,25 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "encryptedInput.ChainIdMismatch",
+  "api": {
+    "kind": "error",
+    "contract": "LibEncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "name": "ChainIdMismatch",
+    "parameters": [
+      { "name": "index", "type": "uint256", "description": "The index that the accessor reads." },
+      { "name": "expected", "type": "uint256", "description": "The chain id of the input, as `chainId()` returns." },
+      { "name": "actual", "type": "uint64", "description": "The chain id that the handle at `index` carries." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts an accessor of an `EncryptedInput` whose handle carries another chain id than the input.",
+    "description": "`ChainIdMismatch` is the revert of an accessor of an `EncryptedInput` when the handle carries another chain id than the input: the chain id of the input was changed by hand. `encryptValues` encrypts for the chain that the test runs on, and every handle of the input carries that chain id.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encryptedInput/EncryptedInputErrors.t.sol", "region": "chainIdMismatch" }],
+    "related": ["types.EncryptedInput", "encryptedInput.chainId"],
+    "seeAlso": [],
+    "flags": ["hand-written-value"],
+    "reviewedApi": "sha256-S9oDZpZB1jbV0csNDV7ZC2ZtH/z87bnGAIXrsxThaNs="
+  }
+}

@@ -277,10 +277,6 @@
       {
         "kind": "note",
         "markdown": "Read value `i` with the accessor of its type: another type reverts with `TypeMismatch`, and an index past the last value with `IndexOutOfBounds`."
-      },
-      {
-        "kind": "note",
-        "markdown": "The encryption is not metered: Foundry gas metering is paused during the call, so it adds nothing to the gas of the test."
       }
     ],
     "examples": [
@@ -300,6 +296,7 @@
       "encrypt.encryptUint32"
     ],
     "seeAlso": [],
-    "reviewedApi": "sha256-V5fJyCX6dfPG640g9O2NDwi6Eo9dwrSgePveG48BdBI="
+    "reviewedApi": "sha256-V5fJyCX6dfPG640g9O2NDwi6Eo9dwrSgePveG48BdBI=",
+    "flags": ["sdk-call", "unmetered"]
   }
 }

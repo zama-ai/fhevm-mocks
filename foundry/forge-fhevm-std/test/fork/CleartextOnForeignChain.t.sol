@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
+import {_fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
 import {euint32, euint64, externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 import {FHE} from "@fhevm/solidity/lib/FHE.sol";
 // Under the default profile this is upstream's config; under `fhevm-debug` the remapping makes it this
@@ -15,9 +16,8 @@ import {
 import {ZamaEthereumConfig as UpstreamEthereumConfig} from "@fhevm/solidity-upstream/config/ZamaConfig.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {LibFhevmFail} from "../../pkg/src/LibFhevmFail.sol";
-import {LibFhevmProtocol} from "../../pkg/src/LibFhevmProtocol.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
+import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
+import {LibFhevmProtocol} from "../../pkg/src/_private/LibFhevmProtocol.sol";
 import {ACL_ADDRESS, DEPLOYER_ADDRESS} from "../../pkg/src/_host/_internal/LocalHostAddresses.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
 import {FHECounterPublicDecrypt} from "../examples/contracts/FHECounterPublicDecrypt.sol";
@@ -70,14 +70,27 @@ contract CleartextOnForeignChainTest is TestFhevm {
 
     /// One line names the chain; the fork keeps its real chain id; the stack is there, cleartext, at the
     /// canonical addresses, deployed by the bootstrap deployer.
+    // [!region provision]
     function test_theCleartextStackIsProvisionedOnFirstContact() public {
+        vm.skip(!forked);
+        FhevmChain memory arbitrum = cleartextChain("arbitrum");
+        fhevm.createSelectFork(arbitrum);
+
+        assertEq(block.chainid, 42161, "Arbitrum's chain id, untouched");
+        assertGt(arbitrum.acl.code.length, 0, "the cleartext stack is deployed in the fork");
+    }
+
+    // [!endregion provision]
+
+    /// The same fork, from the inside: the stack the library points at is the cleartext one, at the canonical
+    /// addresses, deployed by the bootstrap deployer.
+    function test_theProvisionedStackIsTheCleartextOne() public {
         vm.skip(!forked);
         fhevm.createSelectFork(cleartextChain("arbitrum"));
 
-        assertEq(block.chainid, 42161, "Arbitrum's chain id, untouched");
         assertGt(ACL_ADDRESS.code.length, 0, "provisioned in the fork, no anvil anywhere");
         assertTrue(LibFhevmProtocol.currentConfig().isCleartext, "and it is the cleartext one");
-        assertEq(fhevm.protocol().acl, ACL_ADDRESS);
+        assertEq(_fhevmPrivate.protocol().acl, ACL_ADDRESS);
         assertGt(vm.getNonce(DEPLOYER_ADDRESS), 0, "the bootstrap deployer deployed it");
     }
 
@@ -94,6 +107,7 @@ contract CleartextOnForeignChainTest is TestFhevm {
 
     /// DEBUG profile, Arbitrum only: the production counter with plain `new`, then everything a test does on
     /// the stack, under the real chain id — and the handles say so.
+    // [!region debugFlow]
     function test_debug_encryptComputeAndDecryptUnderTheRealChainId() public {
         vm.skip(!forked || !debugBuild);
         fhevm.createSelectFork(cleartextChain("arbitrum"));
@@ -106,6 +120,8 @@ contract CleartextOnForeignChainTest is TestFhevm {
         assertEq(decryptPublic(counter.getCount()), 5, "encrypt, compute, public decrypt");
         assertEq(uint64(uint256(euint32.unwrap(counter.getCount())) >> 16), 42161, "handle chain-id bytes");
     }
+
+    // [!endregion debugFlow]
 
     // -- §1.2: the guards, broken on purpose (rules.md 7.1) -------------------------------------------------
 
@@ -123,6 +139,7 @@ contract CleartextOnForeignChainTest is TestFhevm {
 
     /// The direct form of the same mistake: naming mainnet AS a cleartext chain. The alias resolves — mainnet
     /// has a URL — and the fork is created, but the stack is refused by name before anything is deployed.
+    // [!region mainnetRefused]
     function test_namingMainnetAsACleartextChainIsRefused() public {
         vm.skip(!mainnetToo);
         FhevmChain memory pretender = cleartextChain("mainnet");
@@ -132,11 +149,13 @@ contract CleartextOnForeignChainTest is TestFhevm {
         this.forkExternally(pretender);
     }
 
+    // [!endregion mainnetRefused]
+
     /// The deployer's nonce must be fresh: the stack's addresses come from its sequence.
     function test_aUsedDeployerAccountRefusesTheDeploy() public {
         vm.skip(!forked);
         FhevmChain memory arbitrum = cleartextChain("arbitrum");
-        fhevm.createSelectFork(arbitrum.rpcUrl); // URL only: no stack named, nothing prepared yet
+        _fhevmPrivate.createSelectFork(arbitrum.rpcUrl); // URL only: no stack named, nothing prepared yet
         vm.setNonce(DEPLOYER_ADDRESS, 1);
 
         vm.expectRevert(bytes(LibFhevmFail.localStackCannotDeploy(DEPLOYER_ADDRESS, 0, 1)));
@@ -147,6 +166,7 @@ contract CleartextOnForeignChainTest is TestFhevm {
 
     /// DEFAULT profile: upstream's config has no entry for 42161, so the production dApp refuses the chain.
     /// This is the existing behaviour, kept asserted; it is why the debug profile exists.
+    // [!region defaultRefuses]
     function test_default_theProductionConfigRefusesTheChain() public {
         vm.skip(!forked || debugBuild);
         fhevm.createSelectFork(cleartextChain("arbitrum"));
@@ -154,6 +174,8 @@ contract CleartextOnForeignChainTest is TestFhevm {
         vm.expectRevert(ProfileConfig.ZamaProtocolUnsupported.selector);
         this.deployCounterExternally();
     }
+
+    // [!endregion defaultRefuses]
 
     /// DEBUG profile: the same source, compiled against `DebugZamaConfig.sol`, deploys with plain `new` and
     /// resolves the stack the SDK provisioned.
@@ -191,6 +213,7 @@ contract CleartextOnForeignChainTest is TestFhevm {
 
     /// DEFAULT profile, the guard broken on purpose (rules.md 7.1): a debug-built dApp reached by direct import
     /// from a build that is NOT the debug profile reverts by name — forge is present, the profile is wrong.
+    // [!region debugOutsideProfile]
     function test_default_aDebugBuiltDappRefusesAnyOtherProfile() public {
         vm.skip(debugBuild);
         vm.expectRevert(
@@ -202,6 +225,8 @@ contract CleartextOnForeignChainTest is TestFhevm {
         );
         this.deployAlwaysDebugExternally();
     }
+
+    // [!endregion debugOutsideProfile]
 
     /// BOTH profiles, both directions in every run: the marker is in a dApp's bytecode IF the debug config
     /// compiled it (always, by direct import), and ONLY IF (never, compiled against upstream by path); the
@@ -229,7 +254,7 @@ contract CleartextOnForeignChainTest is TestFhevm {
     }
 
     function useStackExternally(FhevmChain memory chain) external {
-        fhevm.useStack(chain);
+        _fhevmPrivate.useStack(chain);
     }
 
     function _contains(bytes memory hay, bytes memory needle) private pure returns (bool) {

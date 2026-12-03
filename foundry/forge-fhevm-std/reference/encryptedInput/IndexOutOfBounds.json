@@ -1,0 +1,23 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "encryptedInput.IndexOutOfBounds",
+  "api": {
+    "kind": "error",
+    "contract": "LibEncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "name": "IndexOutOfBounds",
+    "parameters": [
+      { "name": "index", "type": "uint256", "description": "The index that the accessor reads." },
+      { "name": "length", "type": "uint256", "description": "The number of values in the input." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts an accessor of `EncryptedInput` that reads past the last value of the input.",
+    "description": "`IndexOutOfBounds` is the revert of an accessor of `EncryptedInput`, as `externalEuint32At(i)` or `typeNameAt(i)`, when `i` is `length()` or more. An `EncryptedInput` holds one encrypted value per value given to `encryptValues`, at the index `0` to `length() - 1`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encryptedInput/EncryptedInputErrors.t.sol", "region": "indexOutOfBounds" }],
+    "related": ["types.EncryptedInput", "encryptedInput.length", "encryptedInput.externalEuint32At"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-z4enZ3CBRhJPZN0Ireb40YgkxqjzzLUoN0rAHEzOo0M="
+  }
+}

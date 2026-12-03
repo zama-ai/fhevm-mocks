@@ -38,6 +38,7 @@
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "inspect" }],
     "related": ["encryptedInput.length", "types.EncryptedInput"],
     "seeAlso": [],
-    "reviewedApi": "sha256-a5P/B4pb6n1Ot9rkZPrff44sSYxU7M16s2hgBhenM30="
+    "reviewedApi": "sha256-a5P/B4pb6n1Ot9rkZPrff44sSYxU7M16s2hgBhenM30=",
+    "flags": ["internal-revert"]
   }
 }

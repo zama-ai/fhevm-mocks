@@ -1,0 +1,25 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.disableHCUDepthLimit",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "disableHCUDepthLimit",
+    "overloads": [{ "visibility": "internal", "stateMutability": "nonpayable", "parameters": [], "returns": [] }]
+  },
+  "doc": {
+    "summary": "Lifts the HCU depth cap of the current stack; the transaction and block caps still apply.",
+    "description": "The protocol caps the HCU of a block, of a transaction, and of the deepest chain of dependent operations in a transaction (the depth). A chain that is too deep reverts with `HCUTransactionDepthLimitExceeded()`.\n\nAfter `disableHCUDepthLimit()`, the depth cap equals the transaction cap, so the depth cap no longer limits a transaction on its own. The transaction and block caps still apply, and the meter still runs. The call works on the in-memory stack and on a fork.\n\nTry `disableHCUDepthLimit` before `disableHCULimits`: it changes the least.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/MeasureHcu.t.sol", "region": "disableHCUDepthLimit" }],
+    "related": ["cheatsSafe.disableHCULimits", "cheatsSafe.lastHCU"],
+    "seeAlso": [
+      {
+        "title": "HCU, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/development-guide/hcu"
+      }
+    ],
+    "flags": ["unmetered"],
+    "reviewedApi": "sha256-tv3XyoR2RWecBM3y/t0ZlI/YlXxYKtDuBvrEc3a9Vxs="
+  }
+}

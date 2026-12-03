@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {FhevmHCUMeter} from "../../pkg/src/FhevmVm.sol";
+import {FhevmHCUMeter} from "../../pkg/src/_private/FhevmVm.sol";
 import {
     FHEVM_EXECUTOR_ADDRESS,
     ICleartextFHEVMExecutor,
@@ -40,11 +40,15 @@ contract DisableHCUDepthLimitTest is TestFhevm {
         limit = ICleartextHCULimit(ICleartextFHEVMExecutor(FHEVM_EXECUTOR_ADDRESS).getHCULimitAddress());
     }
 
+    // [!region depthCapTrips]
     function test_theLocalStackCapsDepth() public {
         vm.expectRevert(DEPTH_EXCEEDED);
         chain.run(TOO_DEEP);
     }
 
+    // [!endregion depthCapTrips]
+
+    // [!region disableDepth]
     function test_disableHCUDepthLimitLetsTheChainThrough() public {
         disableHCUDepthLimit();
 
@@ -56,7 +60,10 @@ contract DisableHCUDepthLimitTest is TestFhevm {
         chain.run(TOO_DEEP * 3); // > 20M in one call: the transaction cap still meters
     }
 
+    // [!endregion disableDepth]
+
     /// The blunt form: every cap to the ceiling, so even a chain past the transaction cap goes through.
+    // [!region disableAll]
     function test_disableHCULimitsLiftsEverything() public {
         disableHCULimits();
 
@@ -66,9 +73,12 @@ contract DisableHCUDepthLimitTest is TestFhevm {
         assertTrue(chain.run(TOO_DEEP * 3) != bytes32(0), "> 20M in one call, no longer refused");
     }
 
+    // [!endregion disableAll]
+
     /// The meter reads what the call actually cost. Asserted as a RELATION, not a constant: the exact
     /// figure is the HCU table's to change, but one handle's chain can never cost more than the whole
     /// transaction it is part of.
+    // [!region lastHCU]
     function test_lastHCUReadsWhatTheCallCost() public {
         chain.run(10);
 
@@ -78,6 +88,8 @@ contract DisableHCUDepthLimitTest is TestFhevm {
         assertGt(hcu.maxHandle, 0, "and so did its deepest handle");
         assertLe(hcu.maxHandle, hcu.transaction, "one chain cannot cost more than the whole transaction");
     }
+
+    // [!endregion lastHCU]
 
     /// `maxHandle` IS the number the depth cap is applied to, shown against the cap this suite already
     /// proves trips: at `TOO_DEEP` the reading is past 5_000_000, which is why `test_theLocalStackCapsDepth`

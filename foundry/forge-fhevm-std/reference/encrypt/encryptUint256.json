@@ -44,15 +44,12 @@
       {
         "kind": "warning",
         "markdown": "The proof is bound to `contractAddress` and `userAddress`: the contract's `FHE.fromExternal` accepts it only when `userAddress` makes the call. Send it with `vm.prank(userAddress)`, or the input verifier refuses it."
-      },
-      {
-        "kind": "note",
-        "markdown": "The encryption is not metered: Foundry gas metering is paused during the call, so it adds nothing to the gas of the test."
       }
     ],
     "examples": [{ "path": "test/examples/encrypt/EncryptSingleValue.t.sol", "region": "encryptUint256" }],
     "related": ["encrypt.encryptValues", "encrypt.tvUint256"],
     "seeAlso": [],
-    "reviewedApi": "sha256-8fGO1blsmltWvzxZx90SaMGe2XE8cNe6ckcRMrwBsc4="
+    "reviewedApi": "sha256-8fGO1blsmltWvzxZx90SaMGe2XE8cNe6ckcRMrwBsc4=",
+    "flags": ["unmetered"]
   }
 }

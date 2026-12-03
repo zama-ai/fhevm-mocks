@@ -1,0 +1,27 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.forkUnknownDeterministic",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "forkUnknownDeterministic",
+    "overloads": [{ "visibility": "internal", "stateMutability": "nonpayable", "parameters": [], "returns": [] }]
+  },
+  "doc": {
+    "summary": "Makes every unknown value of the current fork read as a value derived from its handle.",
+    "description": "Sets the [fork unknown policy](docs:concepts/unknown-handles-on-a-fork.md#fork-unknown-policies) of every type on the current fork. A read of a value from before the fork, with no stated value, returns a value derived from the handle and cut to the type of the value. The same handle reads the same value every time.\n\nUse `forkUnknownDeterministic` when the test needs a value for each unknown handle, and the value does not matter. A value stated with `forkUnknown` comes first. `forkUnknownRefuse`, or `forkUnknownRefuseEuint32` and the others for one type, set the policy back to a revert.\n\n[Unknown handles on a fork](docs:concepts/unknown-handles-on-a-fork.md) explains in which order the fork answers a read.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/cheatsSafe/ForkUnknown.t.sol", "region": "forkUnknownDeterministic" },
+      {
+        "title": "Back to a revert, type by type",
+        "path": "test/examples/cheatsSafe/ForkUnknown.t.sol",
+        "region": "refuseEachType"
+      }
+    ],
+    "related": ["cheatsSafe.forkUnknownDefaultEuint32", "cheatsSafe.forkUnknownRefuse", "cheatsSafe.forkUnknown"],
+    "seeAlso": [],
+    "flags": ["sdk-call", "fork-only", "unmetered"],
+    "reviewedApi": "sha256-e2+CZCepQ5VuQQM3mEtEd96IACHFTM76ErBEJ8PWBxQ="
+  }
+}

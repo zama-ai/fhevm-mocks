@@ -353,11 +353,8 @@ test (encrypt, call, decrypt) stays the same.
 | mainnet, Sepolia                          | `fhevm.createSelectFork(getFhevmChain("mainnet"))`   | the **real** deployed protocol               | §11     |
 
 Always fork through **`fhevm.createSelectFork`**, not `vm.createSelectFork`. The rule is: fork and read logs
-through `fhevm`, and do everything else through `vm`. Import the handle with:
-
-```solidity
-import {fhevm} from "@fhevm/forge/FhevmVm.sol";
-```
+through `fhevm`, and do everything else through `vm`. `fhevm` is a member of the test contract, as `vm` is: a test
+that inherits `TestFhevm` needs no import.
 
 ## 8. Run on a local `anvil` node
 
@@ -373,8 +370,6 @@ anvil
 **Step 2: fork it in `setUp`.** This is the only change from the in-memory test:
 
 ```solidity
-import {fhevm} from "@fhevm/forge/FhevmVm.sol";
-
 function setUp() public override {
     super.setUp();
     fhevm.createSelectFork(getFhevmChain("anvil")); // the stack is ready when this returns
@@ -551,7 +546,6 @@ A self-contained, runnable version, using a made-up handle to stand in for a rea
 ```solidity
 import {euint64} from "encrypted-types/EncryptedTypes.sol";
 import {TestFhevm} from "@fhevm/forge/TestFhevm.sol";
-import {fhevm} from "@fhevm/forge/FhevmVm.sol";
 
 contract ForkUnknownTest is TestFhevm {
     function test_forkUnknown() public {
@@ -597,7 +591,7 @@ test trips (a loop of forty `FHE.add`s, for example), and this cheat changes the
 Assert on HCU the way you assert on gas:
 
 ```solidity
-import {FhevmHCUMeter} from "@fhevm/forge/FhevmVm.sol";
+import {FhevmHCUMeter} from "@fhevm/forge/IFhevm.sol";
 
 vm.prank(alice);
 counter.increment(v, proof); // the call under test

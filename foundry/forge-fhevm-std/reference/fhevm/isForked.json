@@ -1,0 +1,35 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "fhevm.isForked",
+  "api": {
+    "contract": "IFhevm",
+    "source": "pkg/src/IFhevm.sol",
+    "name": "isForked",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "view",
+        "parameters": [],
+        "returns": [
+          {
+            "name": "",
+            "type": "bool",
+            "description": "`true` when the test runs on a fork, `false` on the in-memory stack."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns whether the test runs on a fork.",
+    "description": "`fhevm.isForked()` is `true` after `fhevm.createSelectFork` or `fhevm.selectFork`, and in a test that `forge test --fork-url` runs. On the in-memory stack, `fhevm.isForked()` is `false`.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/fhevm/InMemory.t.sol", "region": "notForked" },
+      { "path": "test/examples/fhevm/Forks.t.sol", "region": "createSelectFork" }
+    ],
+    "related": ["fhevm.activeFork"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-P+3FidIxAch5HmDClRfqp26lUl6KSJojzefQUk/QQ70="
+  }
+}

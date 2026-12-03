@@ -4,8 +4,7 @@ pragma solidity ^0.8.24;
 import {externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {LibFhevmProtocol} from "../../pkg/src/LibFhevmProtocol.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
+import {LibFhevmProtocol} from "../../pkg/src/_private/LibFhevmProtocol.sol";
 import {ACL_ADDRESS, DEPLOYER_ADDRESS} from "../../pkg/src/_host/_internal/LocalHostAddresses.sol";
 
 import {FHECounterPublicDecrypt} from "../examples/contracts/FHECounterPublicDecrypt.sol";
@@ -30,14 +29,18 @@ contract AnvilForkTest is TestFhevm {
     address internal alice;
     bool internal hasNode;
 
+    // [!region anvilSetUp]
     function setUp() public override {
-        if (!fhevm.hasRpcUrlFor("anvil")) return; // opt in: [rpc_endpoints] anvil, or ANVIL_RPC_URL
+        if (bytes(vm.envOr("ANVIL_RPC_URL", string(""))).length == 0) return; // opt in: ANVIL_RPC_URL
         anvil = getFhevmChain("local", "anvil"); // ANVIL_RPC_URL resolves through the alias
         alice = makeAddr("alice");
         hasNode = true;
     }
 
+    // [!endregion anvilSetUp]
+
     /// Fork anvil, and the stack is there: found, or deployed and mirrored. Then the counter just works.
+    // [!region forkAnvil]
     function test_forkAnvilAndTheStackIsThere() public {
         vm.skip(!hasNode);
 
@@ -56,8 +59,11 @@ contract AnvilForkTest is TestFhevm {
         assertEq(decryptPublic(counter.getCount()), 5, "encrypt, call, decrypt: on anvil");
     }
 
+    // [!endregion forkAnvil]
+
     /// A second fork of the same node FINDS the stack the first one mirrored: nothing is deployed again,
     /// the deployer's nonce on the node does not move, and the stack works on the second fork too.
+    // [!region secondFork]
     function test_aSecondForkFindsTheStack() public {
         vm.skip(!hasNode);
 
@@ -77,10 +83,13 @@ contract AnvilForkTest is TestFhevm {
         assertEq(decryptPublic(counter.getCount()), 7);
     }
 
+    // [!endregion secondFork]
+
     /// With the mirror off the stack exists in the fork only: the SDK deploys it there and touches the node
     /// with no setter. Asserted on the FORK and on the switch, not on the node's code: forge runs the tests
     /// of one contract in parallel, so the node's state at any instant belongs to whichever test got there
     /// first, and an assertion on it races (it did).
+    // [!region mirrorOff]
     function test_mirrorOffLeavesTheNodeUntouched() public {
         vm.skip(!hasNode);
         fhevm.setAnvilMirror(false);
@@ -92,6 +101,8 @@ contract AnvilForkTest is TestFhevm {
         assertTrue(LibFhevmProtocol.currentConfig().isCleartext, "and it is the cleartext one");
         assertEq(fvm.getNonce(DEPLOYER_ADDRESS), 13, "deployed in the fork by the canonical sequence");
     }
+
+    // [!endregion mirrorOff]
 
     /// @dev Read from the NODE, not the fork: the rpc cheat is a raw request to the endpoint behind the
     ///      active fork. Called low-level, because the cheat encodes a JSON quantity as one 32-byte word

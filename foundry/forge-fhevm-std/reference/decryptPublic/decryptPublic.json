@@ -1,0 +1,258 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "decryptPublic.decryptPublic",
+  "api": {
+    "contract": "StdFhevmDecryptPublic",
+    "source": "pkg/src/StdFhevmDecryptPublic.sol",
+    "name": "decryptPublic",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "ebool", "description": "The `ebool` handle to decrypt." }],
+        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext behind `handle`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint8", "description": "The `euint8` handle to decrypt." }],
+        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext behind `handle`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint16", "description": "The `euint16` handle to decrypt." }],
+        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext behind `handle`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint32", "description": "The `euint32` handle to decrypt." }],
+        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext behind `handle`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint64", "description": "The `euint64` handle to decrypt." }],
+        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext behind `handle`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint128", "description": "The `euint128` handle to decrypt." }],
+        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext behind `handle`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "euint256", "description": "The `euint256` handle to decrypt." }],
+        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext behind `handle`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "handle", "type": "eaddress", "description": "The `eaddress` handle to decrypt." }],
+        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext behind `handle`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "bytes32",
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "a",
+            "type": "bytes32",
+            "description": "The first encrypted value to decrypt, as `bytes32`: read it back at index 0."
+          },
+          {
+            "name": "b",
+            "type": "bytes32",
+            "description": "The second encrypted value to decrypt, as `bytes32`: read it back at index 1."
+          },
+          {
+            "name": "c",
+            "type": "bytes32",
+            "description": "The third encrypted value to decrypt, as `bytes32`: read it back at index 2."
+          },
+          {
+            "name": "d",
+            "type": "bytes32",
+            "description": "The fourth encrypted value to decrypt, as `bytes32`: read it back at index 3."
+          },
+          {
+            "name": "e",
+            "type": "bytes32",
+            "description": "The fifth encrypted value to decrypt, as `bytes32`: read it back at index 4."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "handles",
+            "type": "bytes32[] memory",
+            "description": "The encrypted values to decrypt, each as `bytes32`, such as `euint32.unwrap(handle)`: read cleartext `i` back at index `i`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "abiEncryptedValues",
+            "type": "bytes memory",
+            "description": "`abi.encode` of the encrypted values to decrypt, such as `abi.encode(a, b)`: read value `i` back at index `i`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "decrypted",
+            "type": "Plaintexts memory",
+            "description": "The cleartexts, one per encrypted value, in the order given: read them with the accessors of `Plaintexts`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Decrypts encrypted values that anyone may read, and returns their cleartexts.",
+    "description": "Public decryption: no reader, no key and no permit. `decryptPublic` returns the cleartext of values that a contract opened to everyone with `FHE.makePubliclyDecryptable`, against the current stack: the local one, or the stack of the forked chain.\n\nWhat to decrypt:\n\n- one encrypted value, `ebool` to `euint256` or `eaddress`: `decryptPublic` returns the cleartext, typed;\n- two to five values as `bytes32`, a `bytes32[]` array, or `abi.encode` of the values: `decryptPublic` returns a `Plaintexts`, the cleartexts in the order given.\n\nTo also get the proof that a contract checks with `FHE.checkSignatures`, call `decryptPublicWithSignatures`.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "Each value must be publicly decryptable: the contract calls `FHE.makePubliclyDecryptable(handle)` on the value. Otherwise the call reverts with `CleartextErrorHandleNotAllowedForPublicDecryption`. A value that only some accounts may read is read with `decrypt` instead."
+      },
+      {
+        "kind": "note",
+        "markdown": "The `bytes32` forms take each handle in raw form, such as `euint32.unwrap(handle)`, and do not check its type. The accessors of `Plaintexts` check the type when you read the cleartext."
+      }
+    ],
+    "examples": [
+      { "title": "One value", "path": "test/examples/decryptPublic/DecryptPublic.t.sol", "region": "one" },
+      {
+        "title": "Several values, as an array",
+        "path": "test/examples/decryptPublic/DecryptPublic.t.sol",
+        "region": "array"
+      },
+      {
+        "title": "Two to five values",
+        "path": "test/examples/decryptPublic/DecryptPublic.t.sol",
+        "region": "positional"
+      },
+      {
+        "title": "An abi-encoded list",
+        "path": "test/examples/decryptPublic/DecryptPublic.t.sol",
+        "region": "abiEncoded"
+      }
+    ],
+    "related": ["decryptPublic.decryptPublicWithSignatures", "types.Plaintexts", "decrypt.decrypt"],
+    "seeAlso": [
+      {
+        "title": "Handles, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+      }
+    ],
+    "reviewedApi": "sha256-S+rEUKN/3FK4eaterl5Cdt3YAH0RzTWKZan555tuk6s=",
+    "flags": ["sdk-call", "unmetered"]
+  }
+}

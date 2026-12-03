@@ -9,7 +9,7 @@ check: missing
 evidence:
   - Conflicts with FR-25.
   - 'FR-25 states this rule again for a handle minted before the fork: the test states its value or picks a per-type policy. Fix: merge FR-25 into this rule.'
-  - '`foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:312` shows `forkUnknown(euint32 value, uint32 clear)`, and the rule writes `forkUnknown(handle, value)`. Fix: write `forkUnknown(value, clear)`.'
+  - '`foundry/forge-fhevm-std/pkg/src/StdFhevmCheats.sol:358` shows `forkUnknown(euint32 value, uint32 clear)`, and the rule writes `forkUnknown(handle, value)`. Fix: write `forkUnknown(handle, clear)`, as FR-31 names the parameter.'
 issues:
   - I-13
   - I-21

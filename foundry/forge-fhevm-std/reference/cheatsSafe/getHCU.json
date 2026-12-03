@@ -1,0 +1,134 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.getHCU",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "getHCU",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "ebool", "description": "The `ebool` value whose cost to read." }],
+        "returns": [
+          {
+            "name": "",
+            "type": "uint256",
+            "description": "The HCU that the stack recorded for `value` when it computed the value, or 0 when the stack did not compute `value`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint8", "description": "The `euint8` value whose cost to read." }],
+        "returns": [
+          {
+            "name": "",
+            "type": "uint256",
+            "description": "The HCU that the stack recorded for `value` when it computed the value, or 0 when the stack did not compute `value`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint16", "description": "The `euint16` value whose cost to read." }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "uint256",
+            "description": "The HCU that the stack recorded for `value` when it computed the value, or 0 when the stack did not compute `value`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint32", "description": "The `euint32` value whose cost to read." }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "uint256",
+            "description": "The HCU that the stack recorded for `value` when it computed the value, or 0 when the stack did not compute `value`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint64", "description": "The `euint64` value whose cost to read." }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "uint256",
+            "description": "The HCU that the stack recorded for `value` when it computed the value, or 0 when the stack did not compute `value`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint128", "description": "The `euint128` value whose cost to read." }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "uint256",
+            "description": "The HCU that the stack recorded for `value` when it computed the value, or 0 when the stack did not compute `value`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "euint256", "description": "The `euint256` value whose cost to read." }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "uint256",
+            "description": "The HCU that the stack recorded for `value` when it computed the value, or 0 when the stack did not compute `value`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "eaddress", "description": "The `eaddress` value whose cost to read." }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "uint256",
+            "description": "The HCU that the stack recorded for `value` when it computed the value, or 0 when the stack did not compute `value`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the HCU that the stack recorded for one encrypted value.",
+    "description": "Each FHE operation costs homomorphic complexity units (HCU). `getHCU(value)` returns the HCU that the stack recorded for `value`. `lastHCU` loses its readings at the end of the transaction, and `resetHCU` clears them; the reading of `getHCU` stays with the value. Later calls do not change it.\n\n0 does not mean free: every FHE operation costs HCU. `getHCU` returns 0 for a value that the stack did not compute, as a value from before a fork. [Measure HCU](docs:guides/testing/measure-hcu.md) shows each HCU function.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/MeasureHcu.t.sol", "region": "getHCU" }],
+    "related": ["cheatsSafe.lastHCU", "cheatsSafe.resetHCU"],
+    "seeAlso": [
+      {
+        "title": "HCU, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/development-guide/hcu"
+      }
+    ],
+    "flags": ["sdk-call", "unmetered", "forge-stack-only"],
+    "reviewedApi": "sha256-GIFSgG1Pu275WAaVOPywAIF7nJUcbbZ3eZpPPCxaAOQ="
+  }
+}

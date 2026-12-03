@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
+import {MAX_USER_DECRYPT_DURATION_DAYS} from "../../pkg/src/_private/DecryptPermitsConstants.sol";
 import {TestFhevm, SignedDecryptionPermit, TransportKeypair} from "../../pkg/src/TestFhevm.sol";
 
 /// Signing a permit: the fields it carries, and the three duration rules it enforces up front.

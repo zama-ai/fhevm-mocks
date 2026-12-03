@@ -32,11 +32,30 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
     ///         consumer can probe it to tell a cleartext stack from a production deployment.
     bool public constant IS_CLEARTEXT = true;
 
+    /// @notice Returned if the cleartext stack is asked for a binary FHE operation that it does not compute.
+    /// @param op The operation.
     error CleartextErrorUnsupportedBinaryOp(Operators op);
+
+    /// @notice Returned if the cleartext stack is asked for a unary FHE operation that it does not compute.
+    /// @param op The operation.
     error CleartextErrorUnsupportedUnaryOp(Operators op);
+
+    /// @notice Returned if the cleartext stack is asked for a ternary FHE operation other than `fheIfThenElse`.
+    /// @param op The operation.
     error CleartextErrorUnsupportedTernaryOp(Operators op);
+
+    /// @notice Returned if the cleartext stack is asked for an FHE operation on a list of values that it does not
+    ///         compute.
+    /// @param op The operation.
     error CleartextErrorUnsupportedNaryOp(Operators op);
+
+    /// @notice Returned if an `ebool` is encrypted from a value other than 0 or 1.
+    /// @param value The value.
     error CleartextErrorNotABoolean(uint256 value);
+
+    /// @notice Returned if a value is encrypted as a type too narrow to hold it, as 300 as an `euint8`.
+    /// @param value The value.
+    /// @param fheType The type that the value is encrypted as.
     error CleartextErrorPlaintextTooWide(uint256 value, FheType fheType);
 
     /// @inheritdoc IPlaintexts

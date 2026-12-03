@@ -161,13 +161,13 @@ Affects [NR-46](../../fhevm-npm/rules/entries/NR-46.md).
 
 ## I-12: Fixes written by the port agent `[QUESTION]`
 
-> The port agent wrote the fix part of the evidence of six forge rules, and nobody reviewed those fixes.
+> The port agent wrote the fix part of the evidence of five forge rules, and nobody reviewed those fixes.
 
 Old number: F2.
 
-Confirm or correct the "Fix:" part of the evidence of FR-07, FR-08, FR-12, FR-17, FR-19, and FR-19b.
+Confirm or correct the "Fix:" part of the evidence of FR-07, FR-08, FR-17, FR-19, and FR-19b.
 
-Affects [FR-07](../../forge-fhevm-std/rules/entries/FR-07.md), [FR-08](../../forge-fhevm-std/rules/entries/FR-08.md), [FR-12](../../forge-fhevm-std/rules/entries/FR-12.md), [FR-17](../../forge-fhevm-std/rules/entries/FR-17.md), [FR-19](../../forge-fhevm-std/rules/entries/FR-19.md), [FR-19b](../../forge-fhevm-std/rules/entries/FR-19b.md).
+Affects [FR-07](../../forge-fhevm-std/rules/entries/FR-07.md), [FR-08](../../forge-fhevm-std/rules/entries/FR-08.md), [FR-17](../../forge-fhevm-std/rules/entries/FR-17.md), [FR-19](../../forge-fhevm-std/rules/entries/FR-19.md), [FR-19b](../../forge-fhevm-std/rules/entries/FR-19b.md).
 
 <a id="i-13"></a>
 
@@ -193,13 +193,13 @@ Affects [FR-03](../../forge-fhevm-std/rules/entries/FR-03.md), [FR-05](../../for
 
 ## I-14: Rules that hold with no check `[QUESTION]`
 
-> Eleven rules are tagged `HOLD` with `check: missing`, and an enforceable rule with no check is a `GAP`.
+> Ten rules are tagged `HOLD` with `check: missing`, and an enforceable rule with no check is a `GAP`.
 
 Old number: F5, G3.
 
 For each rule: name the check that exists, and set `check: script`, or change the tag to `GAP`. R-02 and R-03 could be checked by regenerating the index and comparing.
 
-Affects [FR-18](../../forge-fhevm-std/rules/entries/FR-18.md), [FR-23](../../forge-fhevm-std/rules/entries/FR-23.md), [FR-27](../../forge-fhevm-std/rules/entries/FR-27.md), [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [FR-31](../../forge-fhevm-std/rules/entries/FR-31.md), [FR-39](../../forge-fhevm-std/rules/entries/FR-39.md), [FR-40](../../forge-fhevm-std/rules/entries/FR-40.md), [FR-42](../../forge-fhevm-std/rules/entries/FR-42.md), [R-02](../../global/rules/entries/R-02.md), [R-03](../../global/rules/entries/R-03.md), [R-04](../../global/rules/entries/R-04.md).
+Affects [FR-18](../../forge-fhevm-std/rules/entries/FR-18.md), [FR-23](../../forge-fhevm-std/rules/entries/FR-23.md), [FR-27](../../forge-fhevm-std/rules/entries/FR-27.md), [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [FR-39](../../forge-fhevm-std/rules/entries/FR-39.md), [FR-40](../../forge-fhevm-std/rules/entries/FR-40.md), [FR-42](../../forge-fhevm-std/rules/entries/FR-42.md), [R-02](../../global/rules/entries/R-02.md), [R-03](../../global/rules/entries/R-03.md), [R-04](../../global/rules/entries/R-04.md).
 
 <a id="i-15"></a>
 
@@ -2354,3 +2354,133 @@ git grep -nE "RULES [0-9]|§ ?[0-9]|rule [0-9]+\.[0-9]|rules?\.md [0-9§]" -- '*
 #### Fix
 
 Rewrite each citation as the ID of the rule. Three citations sit in public files, where R-01 forbids any citation: issue I-124 replaces those with the reason instead. The labels that the checks print, such as `'3.4.7'`, are issue I-07.
+
+<a id="i-127"></a>
+
+## I-127: The marker of a user-defined value type `[QUESTION]`
+
+> FR-44 says that a user-defined value type of the API needs another marker than `@custom:api`, because solc keeps no NatSpec for one, and no marker is chosen.
+
+FR-44 marks a struct or an enum with `/// @custom:api types.<Name>`. A user-defined value type, as
+`type Price is uint256`, cannot carry it: solc keeps no NatSpec for one. forge-fhevm-std declares none today, so
+nothing fails, but the first one added to the API has no way to be marked or checked.
+
+Which marker does a user-defined value type of the API use?
+
+- **A list in the tooling:** `fhevm-npm/base/forge-std-api.ts` names each such type of the API, next to
+  `FORGE_STD_EXTERNAL_TYPES`. The check reads its declaration from the AST. A change to the API is then a change to the
+  tooling too.
+- **A comment the check reads from the source text:** the same `/// @custom:api types.<Name>` line above the
+  declaration, found by the byte offsets of the AST, since solc drops it. The marker looks the same for every kind.
+- **None allowed:** the API uses no user-defined value type of its own; a struct with one field replaces it. FR-44
+  says so, and the check fails on one in a signature.
+
+The answer also decides whether a user-defined value type gets a reference page of its own.
+
+Affects [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md).
+
+<a id="i-129"></a>
+
+## I-129: The id of a type declared inside a contract `[QUESTION]`
+
+> The id `types.<Name>` drops the contract of a struct or an enum declared inside one, as `StdFhevmChains.FhevmChain`, so two such types with one name would share an id.
+
+`foundry/forge-fhevm-std/pkg/src/StdFhevmChains.sol:84`, `:99` and `:129` declare `FhevmChainData`, `FhevmChain` and
+`FhevmChainKey` inside the contract, and `getFhevmChain` at `:180` returns one. `fhevm-npm/base/forge-std-api.ts:121`
+reads such types, and `:190` keeps only the last part of the name, so the id is `types.FhevmChain`. FR-44 says
+nothing about them: no collision happens today, but none is prevented, and a reader of `types.FhevmChain` does not
+learn that the code names it `StdFhevmChains.FhevmChain`.
+
+How is a type declared inside a contract named in a reference?
+
+- **Qualified id:** `types.StdFhevmChains.FhevmChain`, and the page shows the name the code uses. FR-44, the schema
+  and the check change; file-level types keep `types.<Name>`.
+- **Short id, unique names:** the id stays `types.<Name>`. FR-44 asks every type of the API to have a name no other
+  type of it uses, and the check fails on a collision. The page still shows the qualified name.
+- **Not allowed:** a type of the API is declared at file level. Moving the three structs is a breaking change for a
+  test that names them `StdFhevmChains.FhevmChain`, so it goes in commits of its own.
+
+Affects [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md).
+
+<a id="i-131"></a>
+
+## I-131: What the installation page adds to the Foundry model `[QUESTION]`
+
+> The Foundry installation page has no Prerequisites section and no step that verifies the install, and NR-100 follows it.
+
+The Foundry page names a requirement only inside the method that needs it, such as Rust for a build from source. An
+FHEVM product installs into a project that already needs Node.js, Foundry or Hardhat, and peer packages, and a user who
+skips one finds out at the first test, far from the cause.
+
+Does the installation page add to the model?
+
+- **Yes:** a "Prerequisites" list before the first method, with each version taken from its file (NR-103), a verify
+  step at the end of each method, such as `forge build` or `npx hardhat compile`, and the expected result after each
+  step. The test lane of NR-100 runs the verify step too.
+- **No:** the page follows the Foundry model as it is. Each method names the requirement it needs, and nothing
+  verifies the install.
+
+Affects [NR-100](../../fhevm-npm/rules/entries/NR-100.md).
+
+<a id="i-132"></a>
+
+## I-132: The links between pages and the reference, and the list of sources `[QUESTION]`
+
+> The pages live in the docs folder of the product, and three points still wait for a decision, how a page links a name to its reference item, how a reference item links to a page, and where the list of sources is.
+
+The owner decided on 2026-12-02 that the pages of a product live in its docs folder, next to `skills/` (R-09). Three
+points still wait for a decision.
+
+**The id link of NR-101.** A page links a name of the API to its reference item by its id, as
+`encrypt.encryptValues`.
+
+- **A Markdown link to the id (recommended):** the site resolves it to the item's page. R-07 changes: `check md-links`
+  accepts a relative link that names no file only when it is an id of the product's reference. On GitHub, the link
+  does not resolve.
+- **A plain code name with no link:** NR-101 changes instead.
+
+Either way, the README of NR-105 shows the id as plain code until a reference item has a public URL; once the site
+gives it one, the README can link to that URL.
+
+**A link from a reference item to a page.** A reference item often has a page that explains its use, as the
+guide `guides/testing/decrypt-publicly.md` for `decryptPublic.decryptPublicWithSignatures`. Today the item cannot link
+to it: `doc.seeAlso` takes web URLs only (NR-96), and a site path such as `/guides/testing/decrypt-publicly` puts site
+syntax in the reference, which NR-97 forbids.
+
+- **A field `doc.pages` (recommended):** the paths of the pages, relative to the docs folder, as
+  `guides/testing/decrypt-publicly.md`. The site generator turns each path into the URL of the page, and
+  `sync forge-std-doc --check` fails on a path that `SUMMARY.md` does not list. NR-94 and NR-96 change, and so do the
+  schema, the check, and the generator.
+- **No link from the reference:** only the page links to the item. The reader of an item page does not find the guide.
+
+**The list of sources of NR-102.** The recommendation is a file next to `SUMMARY.md` that lists the projects the pages
+may quote.
+
+Affects [NR-94](../../fhevm-npm/rules/entries/NR-94.md), [NR-96](../../fhevm-npm/rules/entries/NR-96.md),
+[NR-97](../../fhevm-npm/rules/entries/NR-97.md), [NR-101](../../fhevm-npm/rules/entries/NR-101.md),
+[NR-102](../../fhevm-npm/rules/entries/NR-102.md), [NR-105](../../fhevm-npm/rules/entries/NR-105.md),
+[R-07](../../global/rules/entries/R-07.md).
+
+<a id="i-133"></a>
+
+## I-133: What a new version asks of the doc `[QUESTION]`
+
+> R-13 asks the doc to follow each new version of its package, and two points wait for a decision, what "up to date" means and which new versions count.
+
+**What "up to date" means.**
+
+- **The generated versions only:** `version apply` already rewrites them
+  ([NR-103](../../fhevm-npm/rules/entries/NR-103.md)). R-13 needs no new check, and a page whose text is wrong for the
+  new version still passes.
+- **A review recorded against the version:** the doc records the version it was last reviewed for, as a reference item
+  records `doc.reviewedApi` ([NR-94](../../fhevm-npm/rules/entries/NR-94.md)), and a check fails when
+  `pkg/package.json` is newer. R-13 gets a check that can fail, and every new version needs a review of the doc. The
+  record may be one per page or one per doc.
+
+**Which new versions count.** The doc lives on `release/X.Y.x` branches.
+
+- **Every new version, a patch included.**
+- **A new minor or major version only:** a patch, as 0.14.1 to 0.14.2, leaves the doc as it is, and one doc serves the
+  whole `X.Y.x` line.
+
+Affects [R-13](../../global/rules/entries/R-13.md).

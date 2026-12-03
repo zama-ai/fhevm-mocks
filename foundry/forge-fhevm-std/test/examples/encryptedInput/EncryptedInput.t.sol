@@ -93,7 +93,7 @@ contract EncryptedInputExample is TestFhevm {
         bytes memory packed = input.abiEncoded();
 
         assertEq(packed.length, 32 * input.length());
-        assertEq(bytes32(packed), externalEuint32.unwrap(input.externalEuint32At(0)));
+        assertEq(abi.decode(packed, (bytes32)), externalEuint32.unwrap(input.externalEuint32At(0)));
     }
     // [!endregion abiEncoded]
 }

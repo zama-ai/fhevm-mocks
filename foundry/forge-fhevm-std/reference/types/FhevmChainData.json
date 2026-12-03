@@ -1,0 +1,77 @@
+{
+  "$schema": "../type.schema.json",
+  "id": "types.FhevmChainData",
+  "api": {
+    "kind": "struct",
+    "name": "FhevmChainData",
+    "source": "pkg/src/StdFhevmChains.sol",
+    "fields": [
+      {
+        "name": "fhevmGroup",
+        "type": "string",
+        "description": "The group of the chain: `mainnet`, `testnet`, `devnet`, or `local` for the cleartext stack of the library."
+      },
+      {
+        "name": "chainId",
+        "type": "uint256",
+        "description": "The chain id. `0` in a chain that `cleartextChain` returns: the fork gives the chain id."
+      },
+      { "name": "rpcUrl", "type": "string", "description": "The RPC URL of the chain." },
+      {
+        "name": "relayerUrl",
+        "type": "string",
+        "description": "The URL of the relayer of the group. Empty for the `local` group."
+      },
+      {
+        "name": "acl",
+        "type": "address",
+        "description": "The address of the `ACL` contract, which records who may use each handle."
+      },
+      {
+        "name": "fhevmExecutor",
+        "type": "address",
+        "description": "The address of the `FHEVMExecutor` contract, which runs the FHE operations."
+      },
+      {
+        "name": "inputVerifier",
+        "type": "address",
+        "description": "The address of the `InputVerifier` contract, which checks the proofs of encrypted inputs."
+      },
+      {
+        "name": "kmsVerifier",
+        "type": "address",
+        "description": "The address of the `KMSVerifier` contract, which checks the proofs of decryptions."
+      },
+      {
+        "name": "protocolConfig",
+        "type": "address",
+        "description": "The address of the `ProtocolConfig` contract of the chain."
+      },
+      {
+        "name": "kmsGeneration",
+        "type": "address",
+        "description": "The address of the `KMSGeneration` contract of the chain, or the zero address on a chain that has none."
+      },
+      {
+        "name": "decryption",
+        "type": "address",
+        "description": "The address of the `Decryption` contract of the gateway that serves the group."
+      },
+      {
+        "name": "inputVerification",
+        "type": "address",
+        "description": "The address of the `InputVerification` contract of the gateway that serves the group."
+      }
+    ],
+    "members": []
+  },
+  "doc": {
+    "summary": "The fields of a chain that `setFhevmChain` adds to the table: the fields of `FhevmChain`, without the alias.",
+    "description": "`FhevmChainData` holds the fields of a chain that `setFhevmChain(alias, data)` adds to the table under `alias`: the fields of `FhevmChain`, without the alias. [Chains and RPC](docs:reference/chains-and-rpc.md) describes the table.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "setFhevmChainData" }],
+    "related": ["chains.setFhevmChain", "types.FhevmChain"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-pssPMlmGllDP8huFWmX3rxM5dJVf10VqbFgfTrisoX0="
+  }
+}

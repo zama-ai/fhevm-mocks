@@ -1,0 +1,65 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "chains.setFhevmChain",
+  "api": {
+    "contract": "StdFhevmChains",
+    "source": "pkg/src/StdFhevmChains.sol",
+    "name": "setFhevmChain",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "chainAlias",
+            "type": "string memory",
+            "description": "The alias of the chain, as `sepolia`: its name in `[rpc_endpoints]` of `foundry.toml`."
+          },
+          {
+            "name": "chain",
+            "type": "FhevmChainData memory",
+            "description": "The chain: its group, its chain id, its RPC URL and the addresses of its contracts."
+          }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "chainAlias",
+            "type": "string memory",
+            "description": "The alias of the chain, as `sepolia`: its name in `[rpc_endpoints]` of `foundry.toml`."
+          },
+          {
+            "name": "chain",
+            "type": "FhevmChain memory",
+            "description": "The chain, as `getFhevmChain` returns it. Its `chainAlias` is ignored: the alias is the `chainAlias` argument."
+          }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Adds a chain to the table, or replaces the chain of the same group and alias.",
+    "description": "`setFhevmChain(alias, chain)` adds a chain to the table under `alias`, or replaces the chain of the same group and alias. The group comes from `chain.fhevmGroup`. A chain set with a URL in `rpcUrl` keeps that URL: `getFhevmChain` returns it before any other, as [Find the RPC URL](docs:reference/chains-and-rpc.md#find-the-rpc-url) says. To use an endpoint of your own for a built-in chain, read the chain with `getFhevmChain`, change its `rpcUrl`, and set it back.\n\nThe first group set for an alias becomes the default group of the alias. The call reverts when the alias or the group is empty, when the chain id is `0`, and when another alias of the group already has the chain id. The `FhevmChain` form ignores `chain.chainAlias`: the alias is `chainAlias`.",
+    "callouts": [],
+    "examples": [
+      {
+        "title": "Use an endpoint of your own",
+        "path": "test/examples/chains/Chains.t.sol",
+        "region": "setFhevmChain"
+      },
+      {
+        "title": "Add a chain to the table",
+        "path": "test/examples/chains/Chains.t.sol",
+        "region": "setFhevmChainData"
+      }
+    ],
+    "related": ["chains.getFhevmChain", "types.FhevmChain", "types.FhevmChainData"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-LgSbiWtRIYvfwEMdQO+8Jh5FeKaTwFP4/GWqvnXf3sI="
+  }
+}

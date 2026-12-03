@@ -1,6 +1,7 @@
 import type { NpmManifest } from '../manifest.ts';
 import { loadPackages } from '../base/npm.ts';
 import { applyPlan, formatPlan, guardNpmjs, planVersionApply } from '../base/version-apply.ts';
+import { syncDocVersions } from '../base/doc-versions.ts';
 
 export type VersionApplyOptions = {
   readonly dryRun: boolean;
@@ -21,6 +22,11 @@ export async function versionApply(
   if (options.checkNpmjs) await guardNpmjs(plan.transitions, packages, registryFetch);
   if (options.dryRun || plan.writes.length === 0) return;
   applyPlan(workspaceRoot, manifest, plan);
+  // The doc pages show the new version in their generated blocks (NR-103, NR-37).
+  const docs = syncDocVersions({ workspaceRoot, check: false });
+  for (const page of docs.changed) console.log(`✏️ ${page}`);
+  for (const violation of docs.violations) console.error(`❌ ${violation}`);
+  if (docs.violations.length > 0) process.exitCode = 1;
   console.log(
     `✅ ${String(plan.transitions.length)} central edit(s); ${String(plan.writes.length)} derived write(s) ` +
       'reconciled; version check passed.',

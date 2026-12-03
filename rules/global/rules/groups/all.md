@@ -152,11 +152,16 @@ Check: script.
 
 Checked by: `./fhevm-npm-cli check md-links --offline`
 
+Issues: I-132.
+
 A broken link sends the reader nowhere. A file that moves or is renamed breaks every link to it, and nothing warns the author who moved it.
 
 The rule covers relative links, as `[the guide](GUIDE.md)` or `[step 7](../UPGRADE.md#step-7)`. It does not cover web links: an outside site can move or go down without any change in the repository, so a web link is checked by hand, with `./fhevm-npm-cli check md-links` without `--offline`.
 
 The files of the previous generation are exempt. [R-04](../entries/R-04.md) freezes them, so a broken link there is fixed on that generation's release branch, never in place. `check md-links` skips every folder that `npm-manifest.json#generations` names as `previous`, and says how many files it skipped.
+
+The `skills/` folder of a docs folder is exempt too: [R-09](../entries/R-09.md) says that no tool reads it. The pages next to it
+are not exempt.
 
 Vendored copies are exempt too. A vendored folder copies another repository's files, as `npm-manifest.json` declares, and `sync vendored` rewrites it from that source. A broken link there is fixed at the source, then synced, never in place.
 
@@ -185,9 +190,9 @@ No script can check the rule, because no script can tell whether an issue is ser
 
 <a id="r-09"></a>
 
-## R-09: A docs folder holds skills, and no tool reads it `[GAP]`
+## R-09: A docs folder holds skills and pages, and only the doc tools read the pages `[GAP]`
 
-> A published package may have a docs/ folder next to its pkg/, which holds a skills/ folder, is committed, and is read by no tool of the workspace.
+> A published package may have a docs/ folder next to its pkg/, which holds a skills/ folder that no tool of the workspace reads and, for a product of NR-99, the pages that only the doc checks and the doc site read.
 
 Check: script.
 
@@ -195,15 +200,19 @@ Checked by: `./fhevm-npm-cli check docs`
 
 Evidence:
 
-- Gap, loose check: `check docs` asks Prettier and ESLint only. A tsconfig or a foundry.toml whose sources cover docs/ passes it, and so does an fhevm-npm check that reads docs/ without failing on it.
+- Gap, loose check: `check docs` asks Prettier and ESLint only. A tsconfig or a foundry.toml whose sources cover docs/ passes it, and so does an fhevm-npm check that reads docs/skills/ without failing on it.
+- Gap, no check: nothing proves that only the doc checks and the doc site read the pages of docs/. Fix: let `check docs` list the readers of the pages and fail on any other.
 
 A package that publishes a `pkg/` can document itself in `<package>/docs/`, next to `pkg/`. The folder is optional: `host-contracts-cleartext` has none. A `docs/` folder anywhere else is refused.
 
-Every docs folder holds a `skills/` folder. Git tracks files, not folders, so an empty `skills/` needs a file to survive a clone.
+Every docs folder holds a `skills/` folder. Git tracks files, not folders, so an empty `skills/` needs a file to survive a clone. The docs folder of a product of [NR-99](../../../fhevm-npm/rules/entries/NR-99.md) also holds its hand-written pages, their `SUMMARY.md`, and their export map `export-map.json` ([NR-106](../../../fhevm-npm/rules/entries/NR-106.md)), next to `skills/`.
 
-The folder is committed, and no tool of the workspace reads it: no formatter, linter, compiler, test runner, link checker, or `fhevm-npm` check. Its files are written for a user of the package, in the layout of the user's project, so the rules of this workspace do not apply to them. npm never publishes the folder, because it is outside `pkg/`.
+The folder is committed, and npm never publishes it, because it is outside `pkg/`. Who reads it depends on the part:
 
-`fhevm-npm check docs` checks the location and the `skills/` folder, that git does not ignore the folder, and that Prettier and ESLint, run from the package, read none of its files.
+- **`skills/`**: no tool of the workspace reads it: no formatter, linter, compiler, test runner, link checker, or `fhevm-npm` check. Its files are written for a user of the package, in the layout of the user's project, so the rules of this workspace do not apply to them.
+- **The pages**: only the doc checks of NR-94 to NR-107, `check md-links` ([R-07](../entries/R-07.md)), and the doc site of the product ([NR-97](../../../fhevm-npm/rules/entries/NR-97.md)) read them. No build, test, or publish reads them. With the pages deleted, the build and the tests pass, and only those doc checks fail, the reference check included, which compares the flags page. Prettier and ESLint read none of them: the pages are written to be read as rendered, and the doc checks own their form.
+
+`fhevm-npm check docs` checks the location and the `skills/` folder, that git does not ignore the folder, and that Prettier and ESLint, run from the package, read none of its files. It also reads the pages, to compare them with their `SUMMARY.md` ([NR-99](../../../fhevm-npm/rules/entries/NR-99.md)) and with their export map (NR-106), and `check md-links` checks their links.
 
 <a id="r-10"></a>
 
@@ -373,3 +382,39 @@ any other exception.
 
 No script checks it, on purpose for now. Agents load the rule at the start of every session, through the
 `commit-published-apart` skill in `.claude/skills/`, and the review checks it.
+
+<a id="r-13"></a>
+
+## R-13: A new version brings its doc up to date, and a doc changes alone `[GAP]`
+
+> A new version of a published package comes with its doc brought up to date, a fix to the doc needs no new version, and no check ties the two both ways.
+
+Check: missing.
+
+Evidence:
+
+- Gap, no check: nothing fails when a published package gets a new version and its doc is not brought up to date for it; `fhevm-npm/commands/version-apply.ts` only rewrites the versions on the pages (NR-103). Fix: once I-133 decides what "up to date" means and which new versions count, a check that fails when the version of `pkg/package.json` is newer than the version the doc was last brought up to date for.
+
+Issues: I-133.
+
+The doc and the code of a published package do not change at the same pace. A new version changes what users get, so
+the doc must follow it. A mistake in the doc, a missing guide, or an unclear page can be fixed at any time, and a reader
+gets the fix without waiting for a release.
+
+The doc of a published package is what [R-12](../entries/R-12.md) calls it: every file that documents the package outside its
+payload directory. A doc file inside the payload, as `pkg/README.md`, ships in the package. npm never publishes a
+version twice, so a fix to that file reaches users only with a new version.
+
+1. When a published package gets a new version, bring its doc up to date for that version.
+2. A fix or an edit of the doc alone needs no new version of the package and no change to its code.
+3. So the link between the doc and the code goes one way. A check of fhevm-npm may fail when the code changes and the
+   doc does not follow, as `sync doc-versions --check` ([NR-103](../../../fhevm-npm/rules/entries/NR-103.md)) and the
+   review digest of [NR-94](../../../fhevm-npm/rules/entries/NR-94.md) do. No check fails when the doc changes and the
+   code does not: none asks for a new version because the doc changed, and none holds a change to the doc until a
+   release.
+
+#### How it is checked
+
+No check covers point 1 yet: [I-133](../../../__issues__/entries/I-133.md) must first decide what it asks. Point 2
+follows from point 3. Point 3 limits the checks themselves, so the review of every new or changed check of fhevm-npm
+checks it.

@@ -43,6 +43,7 @@
     "examples": [{ "path": "test/examples/encryptedInput/EncryptedInput.t.sol", "region": "uintAccessors" }],
     "related": ["encryptedInput.inputProof", "encryptedInput.typeNameAt", "types.EncryptedInput"],
     "seeAlso": [],
-    "reviewedApi": "sha256-L9UapcCboR8ZFOT6z83IpK0XJouEdA7MUpgJVtQXslw="
+    "reviewedApi": "sha256-L9UapcCboR8ZFOT6z83IpK0XJouEdA7MUpgJVtQXslw=",
+    "flags": ["internal-revert"]
   }
 }

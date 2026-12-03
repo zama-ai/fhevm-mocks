@@ -4,7 +4,6 @@ pragma solidity ^0.8.24;
 import {euint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
 
 interface IFHETest {
@@ -38,6 +37,7 @@ contract ForkResetUnknownTest is TestFhevm {
     uint256 internal blockA;
     bool internal forked;
 
+    // [!region rpc-gate]
     function setUp() public override {
         if (!ForkBlocks.enabled("sepolia")) return;
         sepolia = ForkBlocks.withPrivateRpc(getFhevmChain("testnet", "sepolia"), "sepolia");
@@ -45,7 +45,10 @@ contract ForkResetUnknownTest is TestFhevm {
         forked = true;
     }
 
+    // [!endregion rpc-gate]
+
     /// THE ROUND TRIP, through the stack's own answer: stated, read, taken back, and the TYPE answers.
+    // [!region type-default]
     function test_theTypesDefaultTakesOverOnceTheStatementIsGone() public {
         vm.skip(!forked);
         fhevm.createSelectFork(sepolia, blockA);
@@ -60,7 +63,10 @@ contract ForkResetUnknownTest is TestFhevm {
         assertEq(decryptPublic(inherited), 777, "and the type answers once it does not");
     }
 
+    // [!endregion type-default]
+
     /// With no policy behind it, the handle is genuinely unknown again rather than quietly zero.
+    // [!region reset-fork-unknown]
     function test_withNoPolicyTheHandleIsUnknownAgain() public {
         vm.skip(!forked);
         fhevm.createSelectFork(sepolia, blockA);
@@ -75,12 +81,15 @@ contract ForkResetUnknownTest is TestFhevm {
         this.decryptPublicExternally(inherited);
     }
 
+    // [!endregion reset-fork-unknown]
+
     /**
      * EACH FORK HAS ITS OWN STORE, and this is what proves the library finds the right one. Both forks
      * are upgraded independently and each gets a `CleartextDB` of its own, so a reset on the second must
      * leave the first exactly as it was. A library that resolved the store once, or cached it, would pass
      * every local test in this repository and fail here.
      */
+    // [!region one-store-per-fork]
     function test_aResetOnOneForkLeavesTheOtherAlone() public {
         vm.skip(!forked);
         // Two blocks the endpoint still serves: a block counted back by hand falls out of its window.
@@ -107,6 +116,8 @@ contract ForkResetUnknownTest is TestFhevm {
         fhevm.selectFork(forkA);
         assertEq(decryptPublic(onA), 1000, "and A never heard about it");
     }
+
+    // [!endregion one-store-per-fork]
 
     /// External so `vm.expectRevert` has a call frame to catch.
     function decryptPublicExternally(euint32 value) external returns (uint32) {

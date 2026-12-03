@@ -5,10 +5,15 @@ import {Vm} from "forge-std/Vm.sol";
 
 import {ForgeVmBase} from "./_host/ForgeVmBase.sol";
 import {FORGE_VM_ADDRESS} from "./_host/IForgeVm.sol";
-import {FhevmVm, FHEVM_VM_ADDRESS, fhevm} from "./FhevmVm.sol";
-import {LibFhevmFail} from "./LibFhevmFail.sol";
+import {FhevmVm, FHEVM_VM_ADDRESS, _fhevmPrivate} from "./_private/FhevmVm.sol";
+import {IFhevm} from "./IFhevm.sol";
+import {LibFhevmFail} from "./_private/LibFhevmFail.sol";
 
 abstract contract StdFhevmBase is ForgeVmBase {
+    /// @custom:api base.fhevm
+    // forge-lint: disable-next-line(screaming-snake-case-const)
+    IFhevm internal constant fhevm = IFhevm(FHEVM_VM_ADDRESS);
+
     constructor() {
         _setUpFhevmVm();
     }
@@ -24,17 +29,17 @@ abstract contract StdFhevmBase is ForgeVmBase {
         // which arms the log recorder.
         forgeVm.allowCheatcodes(FHEVM_VM_ADDRESS);
         forgeVm.makePersistent(FHEVM_VM_ADDRESS);
-        fhevm.initialize();
+        _fhevmPrivate.initialize();
     }
 
     function _enterUnmetered() internal virtual override {
         // Cannot happen after this contract's constructor ran — the handle is etched and persistent — unless
         // a test wiped it. Said loudly, not repaired quietly. Free: metering is paused.
         if (FHEVM_VM_ADDRESS.code.length == 0) revert(LibFhevmFail.handleMissing());
-        fhevm.enterUnmetered();
+        _fhevmPrivate.enterUnmetered();
     }
 
     function _exitUnmetered() internal virtual override returns (bool wasOutermost) {
-        return fhevm.exitUnmetered();
+        return _fhevmPrivate.exitUnmetered();
     }
 }

@@ -2,9 +2,9 @@
 pragma solidity ^0.8.24;
 
 import {Test, console} from "forge-std/Test.sol";
-import {LibFhevmFail} from "../../pkg/src/LibFhevmFail.sol";
+import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
 import {StdFhevmVersion} from "../../pkg/src/StdFhevmVersion.sol";
-import {NO_FORK} from "../../pkg/src/FhevmVm.sol";
+import {NO_FORK} from "../../pkg/src/_private/FhevmVm.sol";
 
 /// Every setup-error message, rendered once so a human can read them (`forge test --match-contract
 /// LibFhevmFail -vv`), and the shape a user relies on: a title bar, the facts, then a `FIX` line.

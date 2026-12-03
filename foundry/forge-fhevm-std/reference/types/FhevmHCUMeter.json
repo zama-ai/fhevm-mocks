@@ -1,0 +1,36 @@
+{
+  "$schema": "../type.schema.json",
+  "id": "types.FhevmHCUMeter",
+  "api": {
+    "kind": "struct",
+    "name": "FhevmHCUMeter",
+    "source": "pkg/src/IFhevm.sol",
+    "fields": [
+      {
+        "name": "transaction",
+        "type": "uint256",
+        "description": "The HCU of every FHE operation since the meter last cleared."
+      },
+      {
+        "name": "maxHandle",
+        "type": "uint256",
+        "description": "The HCU of the deepest chain of dependent operations: the number that the depth cap applies to."
+      }
+    ],
+    "members": []
+  },
+  "doc": {
+    "summary": "One reading of the HCU meter: the HCU of the transaction, and of its deepest chain of dependent operations.",
+    "description": "`lastHCU()` returns an `FhevmHCUMeter`. `transaction` is never smaller than `maxHandle`: one chain of operations cannot cost more than the whole transaction.\n\nImport the struct from `@fhevm/forge/IFhevm.sol`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/MeasureHcu.t.sol", "region": "lastHCU" }],
+    "related": ["cheatsSafe.lastHCU", "cheatsSafe.resetHCU"],
+    "seeAlso": [
+      {
+        "title": "HCU, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/development-guide/hcu"
+      }
+    ],
+    "reviewedApi": "sha256-3a4xuhEv9L5JEQHOwCOhB9DFwmeTFVpEDSDM770jUT0="
+  }
+}

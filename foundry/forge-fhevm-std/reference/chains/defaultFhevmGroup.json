@@ -1,0 +1,41 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "chains.defaultFhevmGroup",
+  "api": {
+    "contract": "StdFhevmChains",
+    "source": "pkg/src/StdFhevmChains.sol",
+    "name": "defaultFhevmGroup",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "chainAlias",
+            "type": "string memory",
+            "description": "The alias of the chain, as `sepolia`: its name in `[rpc_endpoints]` of `foundry.toml`."
+          }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "string memory",
+            "description": "The default group of `chainAlias`, or an empty string for an alias that the table does not hold."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the default group of an alias: the group that `getFhevmChain(alias)` reads.",
+    "description": "`defaultFhevmGroup(alias)` returns the default group of `alias`: the group that `getFhevmChain(alias)` reads when the test names no group. An alias can have a chain in more than one group, as `sepolia`, which has a chain in `testnet` and one in `devnet`. For an alias that the table does not hold, as `arbitrum`, the function returns an empty string.\n\nEach test starts with these default groups:\n\n| Alias | Default group |\n| --- | --- |\n| `anvil` | `local` |\n| `mainnet` | `mainnet` |\n| `bnb_smart_chain` | `mainnet` |\n| `polygon` | `mainnet` |\n| `sepolia` | `testnet` |\n| `polygon_amoy` | `testnet` |\n| `bnb_smart_chain_testnet` | `testnet` |\n| `hoodi` | `devnet` |\n\n`setDefaultFhevmGroup` changes the default group of an alias, until the end of the test. A chain that `setFhevmChain` adds under a new alias makes its group the default group of that alias. [Groups and aliases](docs:reference/chains-and-rpc.md#groups-and-aliases) explains groups and aliases, and [The table](docs:reference/chains-and-rpc.md#the-table) lists every chain with its group.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/chains/Chains.t.sol", "region": "initialDefaultGroups" },
+      { "path": "test/examples/chains/Chains.t.sol", "region": "defaultGroup" }
+    ],
+    "related": ["chains.setDefaultFhevmGroup", "chains.getFhevmChain"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-CjZSrnr0JV6T5+uvtFjeT2+76OwTHxH9DkORGE4VdHI="
+  }
+}

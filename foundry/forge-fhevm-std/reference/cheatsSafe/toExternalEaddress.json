@@ -1,0 +1,34 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.toExternalEaddress",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "toExternalEaddress",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "view",
+        "parameters": [{ "name": "handle", "type": "bytes32", "description": "The raw input handle, as `bytes32`." }],
+        "returns": [
+          { "name": "", "type": "externalEaddress", "description": "The same handle, as an `externalEaddress`." }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Converts a raw `bytes32` input handle to an `externalEaddress`, after checking that the handle is an input handle of an `eaddress`.",
+    "description": "`toExternalEaddress(handle)` turns a raw `bytes32` handle of an encrypted input, as `encryptAddress` returns, into an `externalEaddress`: the type that a contract takes, and checks with `FHE.fromExternal`. The function first checks that the handle is an input handle of an `eaddress`.\n\nThe conversion reverts when:\n\n- the handle is the zero handle;\n- the handle comes from another chain;\n- the handle holds another type than `eaddress`: the message names the type of the handle;\n- the handle is a handle that the stack computed: convert it with `toEaddress`.\n\nThe conversion does not check the input proof: the contract checks the proof when it calls `FHE.fromExternal`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/ConvertHandles.t.sol", "region": "toExternal" }],
+    "related": ["cheatsSafe.toEaddress", "encrypt.encryptValues"],
+    "seeAlso": [
+      {
+        "title": "Handles, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+      }
+    ],
+    "flags": ["sdk-call"],
+    "reviewedApi": "sha256-AzS/fOIrV2bsCnTF+p0jPHC1b5n381yl2Ptlv4EgkAQ="
+  }
+}

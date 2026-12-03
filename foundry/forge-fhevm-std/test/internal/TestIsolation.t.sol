@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
+import {_fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
 import {euint32, externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 
-import {LibFhevmProtocol} from "../../pkg/src/LibFhevmProtocol.sol";
+import {LibFhevmProtocol} from "../../pkg/src/_private/LibFhevmProtocol.sol";
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {fhevm} from "../../pkg/src/FhevmVm.sol";
 import {FHEVM_EXECUTOR_ADDRESS} from "../../pkg/src/_host/_internal/LocalHostAddresses.sol";
 
 import {FHECounterPublicDecrypt} from "../examples/contracts/FHECounterPublicDecrypt.sol";
@@ -37,7 +37,7 @@ contract TestIsolationTest is TestFhevm {
 
     function _assertPristine() private view {
         assertEq(euint32.unwrap(counter.getCount()), bytes32(0), "the dApp's state is as constructed");
-        assertTrue(fhevm.useCleartextVerifier(), "fhevm's own storage is as constructed (no force flag)");
+        assertTrue(_fhevmPrivate.useCleartextVerifier(), "fhevm's own storage is as constructed (no force flag)");
         assertEq(
             LibFhevmProtocol.currentConfig().executor,
             FHEVM_EXECUTOR_ADDRESS,
@@ -53,7 +53,7 @@ contract TestIsolationTest is TestFhevm {
         counter.increment(v, proof);
         assertEq(decryptPublic(counter.getCount()), value, "dirtied through the whole stack");
 
-        fhevm.setForceProductionPath(true);
-        assertFalse(fhevm.useCleartextVerifier(), "fhevm's storage dirtied");
+        _fhevmPrivate.setForceProductionPath(true);
+        assertFalse(_fhevmPrivate.useCleartextVerifier(), "fhevm's storage dirtied");
     }
 }

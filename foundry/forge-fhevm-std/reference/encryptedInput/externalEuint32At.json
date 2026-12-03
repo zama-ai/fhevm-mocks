@@ -43,6 +43,7 @@
     "examples": [{ "path": "test/examples/encrypt/EncryptValues.t.sol", "region": "example" }],
     "related": ["encryptedInput.inputProof", "encryptedInput.typeNameAt", "types.EncryptedInput"],
     "seeAlso": [],
-    "reviewedApi": "sha256-6HvIdDEoO1kILSjcxCyse8crVLx6GlEQK2B77C8Q7Qc="
+    "reviewedApi": "sha256-6HvIdDEoO1kILSjcxCyse8crVLx6GlEQK2B77C8Q7Qc=",
+    "flags": ["internal-revert"]
   }
 }

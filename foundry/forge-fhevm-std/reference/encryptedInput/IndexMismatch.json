@@ -1,0 +1,24 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "encryptedInput.IndexMismatch",
+  "api": {
+    "kind": "error",
+    "contract": "LibEncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "name": "IndexMismatch",
+    "parameters": [
+      { "name": "index", "type": "uint256", "description": "The index that the accessor reads." },
+      { "name": "handleIndex", "type": "uint8", "description": "The position that the handle at `index` carries." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts an accessor of an `EncryptedInput` whose handle at an index carries another position.",
+    "description": "`IndexMismatch` is the revert of an accessor of an `EncryptedInput` when the handle at the index carries another position: the handles of the input were moved by hand. Each handle of an input carries its position in the input, and `encryptValues` puts the handle of position `i` at the index `i`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encryptedInput/EncryptedInputErrors.t.sol", "region": "indexMismatch" }],
+    "related": ["types.EncryptedInput", "encrypt.encryptValues"],
+    "seeAlso": [],
+    "flags": ["hand-written-value"],
+    "reviewedApi": "sha256-6Z9qJYADvW0VOXrr2quX7VksKvVbonNyS5wm/GSa/ZA="
+  }
+}

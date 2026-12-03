@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "constant.schema.json",
+  "title": "One constant of forge-fhevm-std, as a site-agnostic reference",
+  "description": "One file per constant of a public file. `api` declares the constant and `doc` documents it, both written by hand; `fhevm-npm sync forge-std-doc` writes only the scaffold of a new constant, and checks that the constant in the sources carries `/// @custom:api <group>.<NAME>` and matches `api`. Prose is plain Markdown, links are ids, and nothing is specific to a site generator.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "id", "api", "doc"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "description": "`<group>.<NAME>`, such as `chains.FHEVM_TESTNET_GROUP`.",
+      "type": "string",
+      "pattern": "^[a-z][A-Za-z0-9]*\\.[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "api": {
+      "description": "The constant as the API publishes it, written by hand: `--check` fails when it does not match the source.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "contract", "source", "name", "type"],
+      "properties": {
+        "kind": {
+          "const": "constant"
+        },
+        "contract": {
+          "description": "The contract or library that declares the constant, or for a top-level constant the first contract of its file.",
+          "type": "string"
+        },
+        "source": {
+          "description": "The file that declares the constant, relative to the package.",
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "description": "The type, as the source writes it.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The value, as the source writes it, on one line. Absent for a constant whose value the build writes, as `VERSION`: the value changes at each release.",
+          "type": "string"
+        }
+      }
+    },
+    "doc": {
+      "description": "Written by hand. Markdown strings; an empty string or list means not written yet.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["summary", "description", "callouts", "examples", "related", "seeAlso"],
+      "properties": {
+        "reviewedApi": {
+          "description": "The digest of the api this doc was last reviewed against. Set by `fhevm-npm sync forge-std-doc --accept <id>`, never by hand.",
+          "type": "string",
+          "pattern": "^sha256-[A-Za-z0-9+/]+=*$"
+        },
+        "summary": {
+          "description": "One sentence: what the function does.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Markdown.",
+          "type": "string"
+        },
+        "callouts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "markdown"],
+            "properties": {
+              "kind": {
+                "enum": ["note", "tip", "warning", "danger"]
+              },
+              "markdown": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "examples": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["path", "region"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "path": {
+                "description": "A compiled example, relative to the package, under test/examples/.",
+                "type": "string",
+                "pattern": "^test/examples/[^/]+/[^/]+\\.t\\.sol$"
+              },
+              "region": {
+                "description": "The part quoted: between `// [!region <name>]` and `// [!endregion <name>]`.",
+                "type": "string"
+              }
+            }
+          }
+        },
+        "related": {
+          "description": "Function and type ids.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "seeAlso": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "url"],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "flags": {
+          "description": "The flags of the element: ids of `flags.json`, as `sdk-call`. The reference page lists them after the declaration, each linked to its definition.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z-]*$"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "value": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "description"],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "description": {
+          "description": "One line, plain Markdown: what the value is, as the caller sees it. Required: `--check` fails on an empty one.",
+          "type": "string"
+        }
+      }
+    }
+  }
+}

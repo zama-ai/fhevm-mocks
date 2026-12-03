@@ -1,0 +1,125 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.resetForkUnknown",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "resetForkUnknown",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "value", "type": "ebool", "description": "The `ebool` value whose stated cleartext to take back." }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint8",
+            "description": "The `euint8` value whose stated cleartext to take back."
+          }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint16",
+            "description": "The `euint16` value whose stated cleartext to take back."
+          }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint32",
+            "description": "The `euint32` value whose stated cleartext to take back."
+          }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint64",
+            "description": "The `euint64` value whose stated cleartext to take back."
+          }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint128",
+            "description": "The `euint128` value whose stated cleartext to take back."
+          }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint256",
+            "description": "The `euint256` value whose stated cleartext to take back."
+          }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "eaddress",
+            "description": "The `eaddress` value whose stated cleartext to take back."
+          }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Takes back the cleartext that `forkUnknown` stated for a value.",
+    "description": "After `resetForkUnknown(value)`, the value is unknown again on the current fork. A read of `value` gets the [fork unknown policy](docs:concepts/unknown-handles-on-a-fork.md#fork-unknown-policies) of its type: a revert with `CleartextErrorUnknownHandle` by default, or the value that `forkUnknownDefaultEuint32` or `forkUnknownDeterministic` set. The other forks keep their statements.\n\n[Unknown handles on a fork](docs:concepts/unknown-handles-on-a-fork.md) explains in which order the fork answers a read.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "Call `resetForkUnknown` only for a value from before the fork. For a value that the fork computed, the stack treats the missing cleartext as a fault: a read afterwards reverts with `CleartextErrorUnrecordedResult`, and no policy answers."
+      }
+    ],
+    "examples": [
+      { "path": "test/examples/cheatsSafe/ForkUnknown.t.sol", "region": "resetForkUnknown" },
+      {
+        "title": "The policy answers after the reset",
+        "path": "test/examples/cheatsSafe/ForkUnknown.t.sol",
+        "region": "forkUnknownRefuse"
+      }
+    ],
+    "related": ["cheatsSafe.forkUnknown", "cheatsSafe.forkUnknownRefuse"],
+    "seeAlso": [],
+    "flags": ["sdk-call", "fork-only", "unmetered"],
+    "reviewedApi": "sha256-0qvqJOyWRtIIMLG2vxdLoyhLjheta/XG3kLJaZ1B3iM="
+  }
+}

@@ -2,7 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {FhevmProtocol, LibFhevmProtocol} from "../../pkg/src/LibFhevmProtocol.sol";
+import {FhevmProtocol, LibFhevmProtocol} from "../../pkg/src/_private/LibFhevmProtocol.sol";
 
 /**
  * Does each arm of the diamond see the same stack, or does it carry its own?

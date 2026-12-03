@@ -137,6 +137,15 @@
               }
             }
           }
+        },
+        "flags": {
+          "description": "The flags of the element: ids of `flags.json`, as `sdk-call`. The reference page lists them after the declaration, each linked to its definition.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z-]*$"
+          }
         }
       }
     }

@@ -31,12 +31,41 @@ import {LibFhevmCleartextConfig} from "./shared/LibFhevmCleartextConfig.sol";
 library LibForgeFhevmSigners {
     IForgeVm private constant fvm = IForgeVm(FORGE_VM_ADDRESS);
 
+    /// @notice Returned if a proof needs more signatures than the stack has signers.
+    /// @param threshold The number of signatures needed.
+    /// @param signers The number of signers of the stack.
     error ThresholdExceedsSigners(uint256 threshold, uint256 signers);
+
+    /// @notice Returned if a coprocessor signer is asked for by an index past the last registered one.
+    /// @param index The index asked for.
+    /// @param signers The number of registered coprocessor signers.
     error CoprocessorIndexOutOfRange(uint256 index, uint256 signers);
+
+    /// @notice Returned if a key is asked for an address that is not a coprocessor signer of the stack.
+    /// @param signer The address asked for.
     error UnknownCoprocessorSigner(address signer);
+
+    /// @notice Returned if the key derived for coprocessor signer `index` does not match the signer that the
+    ///         stack registered: the stack and the mnemonic of the library disagree.
+    /// @param index The index of the signer.
+    /// @param derived The address of the derived key.
+    /// @param registered The address that the stack registered.
     error CoprocessorKeyMismatch(uint256 index, address derived, address registered);
+
+    /// @notice Returned if a KMS signer is asked for by an index past the last registered one.
+    /// @param index The index asked for.
+    /// @param signers The number of registered KMS signers.
     error KmsNodeIndexOutOfRange(uint256 index, uint256 signers);
+
+    /// @notice Returned if a key is asked for an address that is not a KMS signer of the stack.
+    /// @param signer The address asked for.
     error UnknownKmsSigner(address signer);
+
+    /// @notice Returned if the key derived for KMS signer `index` does not match the signer that the stack
+    ///         registered: the stack and the mnemonic of the library disagree.
+    /// @param index The index of the signer.
+    /// @param derived The address of the derived key.
+    /// @param registered The address that the stack registered.
     error KmsNodeKeyMismatch(uint256 index, address derived, address registered);
 
     // ---------------------------------------------------------------------------------------------

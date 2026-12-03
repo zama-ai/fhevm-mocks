@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { apiOfSourceUnit, natSpecOf } from '../base/forge-std-api.ts';
+import {
+  apiOfSourceUnit,
+  commentAbove,
+  extraNatSpecOf,
+  natSpecBlocksBesidesTags,
+  natSpecOf,
+} from '../base/forge-std-api.ts';
 
 ////////////////////////////////////////////////////////////////////////////////
 // A source unit as `forge build --ast` writes it, reduced to the fields the listing reads
@@ -345,4 +351,46 @@ test('a function names the structs and enums its parameters and return values us
 
   assert.deepEqual(functions?.[0]?.usesTypes, ['Color', 'EncryptedInput', 'TypedValue']);
   assert.equal(Object.hasOwn(functions?.[1] ?? {}, 'usesTypes'), false, 'no key when it uses none');
+});
+
+test('extra NatSpec: anything besides the @custom:api line counts, the tag alone does not', () => {
+  assert.deepEqual(extraNatSpecOf(' @custom:api plaintexts.boolAt'), {});
+  assert.deepEqual(extraNatSpecOf(undefined), {});
+  assert.deepEqual(extraNatSpecOf(' @notice Returns the value.\n @custom:api plaintexts.boolAt'), {
+    extraNatSpec: true,
+  });
+  assert.deepEqual(extraNatSpecOf(' Returned if the index is past the end.\n @custom:api x.Y'), { extraNatSpec: true });
+});
+
+test('a top-level constant takes its tag from the /// lines just above it: solc keeps none in the AST', () => {
+  const text = [
+    'import {X} from "./X.sol";',
+    '/// @custom:api chains.FHEVM_MAINNET_GROUP',
+    '// A maintainer note, between the tag and the constant.',
+    '// forge-lint: disable-next-line(screaming-snake-case-const)',
+    'string constant FHEVM_MAINNET_GROUP = "mainnet";',
+    'string constant FHEVM_TESTNET_GROUP = "testnet";',
+  ].join('\n');
+
+  assert.equal(commentAbove(text, 5), '@custom:api chains.FHEVM_MAINNET_GROUP');
+  assert.equal(commentAbove(text, 6), undefined);
+});
+
+test('a public file keeps no NatSpec but tags: each block with more is found, by the line it starts on', () => {
+  const source = [
+    '/// @custom:api plaintexts.boolAt',
+    'function boolAt() {}',
+    '/// @notice Returns a value.',
+    '/// @custom:api plaintexts.uint8At',
+    'function uint8At() {}',
+    '// A plain comment is a maintainer note.',
+    '/**',
+    ' * @title A library',
+    ' */',
+    'library L {}',
+    '/** @custom:api types.T */',
+    'struct T { uint256 a; }',
+  ].join('\n');
+
+  assert.deepEqual(natSpecBlocksBesidesTags(source), [3, 7]);
 });

@@ -1,0 +1,22 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "plaintexts.HandleNotFound",
+  "api": {
+    "kind": "error",
+    "contract": "LibPlaintexts",
+    "source": "pkg/src/LibPlaintexts.sol",
+    "name": "HandleNotFound",
+    "parameters": [
+      { "name": "handle", "type": "bytes32", "description": "The handle that `plaintext` was given, as `bytes32`." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts `plaintext(value)` of a `Plaintexts` when the list holds no cleartext for `value`.",
+    "description": "`HandleNotFound` is the revert of `plaintext(value)` of a `Plaintexts` when the list holds no cleartext for `value`: the decryption that built the list was not given `value`. `plaintext(value)` looks for the handle of `value` among the values that the list decrypted.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/plaintexts/PlaintextsErrors.t.sol", "region": "handleNotFound" }],
+    "related": ["plaintexts.plaintext", "plaintexts.handles", "types.Plaintexts"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-hEGM70C1eqD+T44gNMmZUmpXPVdhxDcxb69oDLFKnxA="
+  }
+}

@@ -24,7 +24,7 @@
   },
   "doc": {
     "summary": "Returns the input proof that covers every value of an `EncryptedInput`.",
-    "description": "Every value read from the input with an `externalE<type>At` accessor goes with this same proof. It is bound to the contract and the user that the input was encrypted for.",
+    "description": "`inputProof()` returns the input proof of the input: one proof for every value of the input, bound to the contract and the user that the input was encrypted for. Pass the proof with each value that an `externalE<type>At` accessor reads.",
     "callouts": [],
     "examples": [{ "path": "test/examples/encrypt/EncryptValues.t.sol", "region": "example" }],
     "related": ["encryptedInput.externalEuint64At", "types.EncryptedInput", "encrypt.encryptValues"],

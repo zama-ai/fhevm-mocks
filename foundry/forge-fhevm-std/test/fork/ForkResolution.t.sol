@@ -4,10 +4,10 @@ pragma solidity ^0.8.24;
 import {euint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {LibFhevmProtocol} from "../../pkg/src/LibFhevmProtocol.sol";
-import {FhevmGeneration, LibFhevmVersion} from "../../pkg/src/LibFhevmVersion.sol";
-import {fhevm, NO_FORK} from "../../pkg/src/FhevmVm.sol";
-import {LibFhevmFail} from "../../pkg/src/LibFhevmFail.sol";
+import {LibFhevmProtocol} from "../../pkg/src/_private/LibFhevmProtocol.sol";
+import {FhevmGeneration, LibFhevmVersion} from "../../pkg/src/_private/LibFhevmVersion.sol";
+import {NO_FORK, _fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
+import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
 
 interface IFHETest {
@@ -56,9 +56,10 @@ contract ForkResolutionTest is TestFhevm {
 
     /// THE DAPP DECIDES. Sepolia carries two stacks; the first entry names a dApp, and that dApp's own
     /// coprocessor config says which one — the same address it calls itself, so it cannot be wrong.
+    // [!region dapp-picks-the-stack]
     function test_theDappNamedByTheFirstEntryPicksTheStack() public {
         vm.skip(!forked);
-        fhevm.createSelectFork(sepolia.rpcUrl, blockA); // URL only
+        _fhevmPrivate.createSelectFork(sepolia.rpcUrl, blockA); // URL only
 
         encryptUint32(1, address(FHE_TEST), SENDER); // first entry, names the dApp
 
@@ -66,10 +67,12 @@ contract ForkResolutionTest is TestFhevm {
         assertEq(LibFhevmProtocol.currentConfig().executor, sepolia.fhevmExecutor, "and the executor with it");
     }
 
+    // [!endregion dapp-picks-the-stack]
+
     /// WITHOUT A DAPP, SEPOLIA IS AMBIGUOUS, and the SDK says so rather than picking one.
     function test_RevertIf_TwoGroupsAndNoDapp() public {
         vm.skip(!forked);
-        fhevm.createSelectFork(sepolia.rpcUrl, blockA);
+        _fhevmPrivate.createSelectFork(sepolia.rpcUrl, blockA);
         euint32 current = FHE_TEST.getEuint32Of(SENDER);
 
         string[] memory groups = new string[](2);
@@ -82,7 +85,7 @@ contract ForkResolutionTest is TestFhevm {
     /// ONE GROUP, NO DAPP NEEDED: mainnet resolves by chain id alone.
     function test_aChainInOneGroupResolvesByChainId() public {
         vm.skip(!mainnetToo);
-        fhevm.createSelectFork(mainnet.rpcUrl); // URL only
+        _fhevmPrivate.createSelectFork(mainnet.rpcUrl); // URL only
 
         forkUnknown(euint32.wrap(bytes32(uint256(1))), 1); // any entry, no dApp
 
@@ -196,9 +199,9 @@ contract ForkResolutionTest is TestFhevm {
         super.setUp();
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "unchanged by super.setUp()");
         assertTrue(LibFhevmProtocol.currentConfig().isCleartext, "still the fork's stack");
-        assertTrue(fhevm.currentForkId() != NO_FORK, "and still a fork, which is what tells them apart");
+        assertTrue(_fhevmPrivate.currentForkId() != NO_FORK, "and still a fork, which is what tells them apart");
 
-        fhevm.createSelectFork(sepolia.rpcUrl, blockA); // URL only
+        _fhevmPrivate.createSelectFork(sepolia.rpcUrl, blockA); // URL only
         assertFalse(LibFhevmProtocol.hasProtocol(), "unknown until resolved: not sepolia, not anything");
     }
 

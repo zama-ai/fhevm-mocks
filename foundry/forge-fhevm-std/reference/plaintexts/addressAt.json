@@ -37,6 +37,7 @@
     "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "byIndex" }],
     "related": ["plaintexts.plaintext", "plaintexts.typeNameAt", "types.Plaintexts"],
     "seeAlso": [],
-    "reviewedApi": "sha256-NXMKSVf8ruMefKFON5uZtKgScmTRjT7bVfgEwaGfrLU="
+    "reviewedApi": "sha256-NXMKSVf8ruMefKFON5uZtKgScmTRjT7bVfgEwaGfrLU=",
+    "flags": ["internal-revert"]
   }
 }

@@ -53,6 +53,8 @@ import { publishOrder } from './commands/publish-order.ts';
 import { publishPack } from './commands/publish-pack.ts';
 import { publishRehearse } from './commands/publish-rehearse.ts';
 import { publishRender } from './commands/publish-render.ts';
+import { syncDocVersionsCommand } from './commands/sync-doc-versions.ts';
+import { syncErrorPagesCommand } from './commands/sync-error-pages.ts';
 import { syncForgeStdDocCommand } from './commands/sync-forge-std-doc.ts';
 import { syncVendoredCommand } from './commands/sync-vendored.ts';
 import { syncPinnedCommand } from './commands/sync-pinned.ts';
@@ -186,6 +188,14 @@ async function run(options: ParsedRun): Promise<void> {
     });
     printReport(report, options.verbosity);
     if (report.violations.length > 0) process.exitCode = 1;
+    return;
+  }
+  if (options.command === 'sync-error-pages') {
+    syncErrorPagesCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
+    return;
+  }
+  if (options.command === 'sync-doc-versions') {
+    syncDocVersionsCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
     return;
   }
   if (options.command === 'sync-forge-std-doc') {
