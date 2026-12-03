@@ -1,0 +1,131 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.tryPlaintextOf",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "tryPlaintextOf",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "ebool", "description": "The `ebool` value to read." }],
+        "returns": [
+          { "name": "exists", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." },
+          {
+            "name": "clear",
+            "type": "bool",
+            "description": "The cleartext behind `value`, or `false` when `exists` is `false`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint8", "description": "The `euint8` value to read." }],
+        "returns": [
+          { "name": "exists", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." },
+          {
+            "name": "clear",
+            "type": "uint8",
+            "description": "The cleartext behind `value`, or `0` when `exists` is `false`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint16", "description": "The `euint16` value to read." }],
+        "returns": [
+          { "name": "exists", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." },
+          {
+            "name": "clear",
+            "type": "uint16",
+            "description": "The cleartext behind `value`, or `0` when `exists` is `false`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint32", "description": "The `euint32` value to read." }],
+        "returns": [
+          { "name": "exists", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." },
+          {
+            "name": "clear",
+            "type": "uint32",
+            "description": "The cleartext behind `value`, or `0` when `exists` is `false`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint64", "description": "The `euint64` value to read." }],
+        "returns": [
+          { "name": "exists", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." },
+          {
+            "name": "clear",
+            "type": "uint64",
+            "description": "The cleartext behind `value`, or `0` when `exists` is `false`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint128", "description": "The `euint128` value to read." }],
+        "returns": [
+          { "name": "exists", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." },
+          {
+            "name": "clear",
+            "type": "uint128",
+            "description": "The cleartext behind `value`, or `0` when `exists` is `false`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint256", "description": "The `euint256` value to read." }],
+        "returns": [
+          { "name": "exists", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." },
+          {
+            "name": "clear",
+            "type": "uint256",
+            "description": "The cleartext behind `value`, or `0` when `exists` is `false`."
+          }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "eaddress", "description": "The `eaddress` value to read." }],
+        "returns": [
+          { "name": "exists", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." },
+          {
+            "name": "clear",
+            "type": "address",
+            "description": "The cleartext behind `value`, or `address(0)` when `exists` is `false`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns whether the current stack holds the cleartext of an encrypted value, and that cleartext.",
+    "description": "`tryPlaintextOf(value)` returns, in one call, whether the current stack holds the cleartext of `value`, as `exists`, and that cleartext, as `clear`. The call never reverts, and checks no permission. When the stack holds no cleartext for the value, `exists` is `false` and `clear` is the zero value of the type. `hasPlaintext` and `plaintextOf` give the same answers in two calls, and `plaintextOf` reverts when the value is missing.\n\nA stored zero and a missing value both give a `clear` of zero: read `exists` to tell them apart.\n\nOn a fork, `exists` is `false` for an unknown handle even when a [fork unknown policy](docs:concepts/unknown-handles-on-a-fork.md#fork-unknown-policies) answers the read: `tryPlaintextOf` asks the store only, as `hasPlaintext` does.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/cheatsSafe/ReadValues.t.sol", "region": "tryPlaintextOf" },
+      {
+        "title": "On a fork, a policy answers a read but stores nothing",
+        "path": "test/examples/cheatsSafe/ForkUnknown.t.sol",
+        "region": "policyStoresNothing"
+      }
+    ],
+    "related": ["cheatsSafe.plaintextOf", "cheatsSafe.hasPlaintext"],
+    "seeAlso": [],
+    "flags": ["unmetered"]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "encryptedInput.TypeMismatch",
+  "api": {
+    "kind": "error",
+    "contract": "LibEncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "name": "TypeMismatch",
+    "parameters": [
+      { "name": "index", "type": "uint256", "description": "The index that the accessor reads." },
+      {
+        "name": "expected",
+        "type": "uint8",
+        "description": "The type id that the accessor reads, as `4` for `externalEuint32At`."
+      },
+      { "name": "actual", "type": "uint8", "description": "The type id of the value at `index`." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts an accessor of `EncryptedInput` that reads a value as another type than the type it was encrypted as.",
+    "description": "`TypeMismatch` is the revert of an accessor of `EncryptedInput` that reads a value as another type than the type it was encrypted as, as `externalEuint32At` on an `ebool`. Each value of an `EncryptedInput` keeps the type it was encrypted as, and each accessor reads one type: `externalEuint32At` reads an `euint32`, `externalEboolAt` an `ebool`. `typeNameAt(i)` names the type of value `i`.\n\nThe type ids are those of the FHE types of the protocol: `ebool` 0, `euint8` 2, `euint16` 3, `euint32` 4, `euint64` 5, `euint128` 6, `eaddress` 7, `euint256` 8.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encryptedInput/EncryptedInputErrors.t.sol", "region": "typeMismatch" }],
+    "related": ["types.EncryptedInput", "encryptedInput.typeNameAt", "encryptedInput.externalEuint32At"],
+    "seeAlso": []
+  }
+}

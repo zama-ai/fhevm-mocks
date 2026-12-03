@@ -152,6 +152,7 @@
         "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
       }
     ],
-    "reviewedApi": "sha256-xyfzIAlcj/QgdzKYaXp92wl9IVU5aJkc03IEkBdWRRQ="
+    "reviewedApi": "sha256-xyfzIAlcj/QgdzKYaXp92wl9IVU5aJkc03IEkBdWRRQ=",
+    "flags": ["internal-revert"]
   }
 }

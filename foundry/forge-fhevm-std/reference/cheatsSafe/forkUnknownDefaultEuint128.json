@@ -1,0 +1,36 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.forkUnknownDefaultEuint128",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "forkUnknownDefaultEuint128",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "clear",
+            "type": "uint128",
+            "description": "The value that every unknown `euint128` handle reads as."
+          }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Sets the value that every unknown `euint128` handle of the current fork reads as.",
+    "description": "Sets the [fork unknown policy](docs:concepts/unknown-handles-on-a-fork.md#fork-unknown-policies) of `euint128` on the current fork. A read of an `euint128` value from before the fork, with no value stated with `forkUnknown`, returns `clear`. A value stated with `forkUnknown` comes first.\n\nOne function exists per type, because a default belongs to one type: `forkUnknownDefaultEbool` to `forkUnknownDefaultEaddress`. `forkUnknownRefuseEuint128` sets the policy of `euint128` back to a revert. [Handle values from before the fork](docs:guides/where-tests-run/handle-values-from-before-the-fork.md) compares the policies.\n\n[Unknown handles on a fork](docs:concepts/unknown-handles-on-a-fork.md) explains in which order the fork answers a read.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/ForkUnknown.t.sol", "region": "typeDefaults" }],
+    "related": [
+      "cheatsSafe.forkUnknownRefuseEuint128",
+      "cheatsSafe.forkUnknown",
+      "cheatsSafe.forkUnknownDeterministic"
+    ],
+    "seeAlso": [],
+    "flags": ["sdk-call", "fork-only", "unmetered"]
+  }
+}

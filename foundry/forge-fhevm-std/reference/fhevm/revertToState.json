@@ -1,0 +1,33 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "fhevm.revertToState",
+  "api": {
+    "contract": "IFhevm",
+    "source": "pkg/src/IFhevm.sol",
+    "name": "revertToState",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "snapshotId",
+            "type": "uint256",
+            "description": "The id of the snapshot, as `fhevm.snapshotState` returns."
+          }
+        ],
+        "returns": [
+          { "name": "success", "type": "bool", "description": "`true` when Forge reverted the state to the snapshot." }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts the state of the test to a snapshot that `fhevm.snapshotState` took.",
+    "description": "`fhevm.revertToState(snapshotId)` does what `vm.revertToState` does, and puts the library back on the stack that the snapshot was taken on.\n\nThe call reverts with an `UNKNOWN SNAPSHOT` message for a snapshot that `fhevm.snapshotState` did not take, and with a `CANNOT REVERT PAST A FORK` message for a snapshot taken on the in-memory stack while the test runs on a fork: Forge cannot return to the in-memory stack.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/fhevm/InMemory.t.sol", "region": "snapshots" }],
+    "related": ["fhevm.snapshotState"],
+    "seeAlso": []
+  }
+}

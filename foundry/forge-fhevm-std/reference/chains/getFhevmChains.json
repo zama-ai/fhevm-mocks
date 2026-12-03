@@ -1,0 +1,33 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "chains.getFhevmChains",
+  "api": {
+    "contract": "StdFhevmChains",
+    "source": "pkg/src/StdFhevmChains.sol",
+    "name": "getFhevmChains",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "chainId", "type": "uint256", "description": "The chain id, as `11155111` for Sepolia." }
+        ],
+        "returns": [
+          {
+            "name": "matching",
+            "type": "FhevmChain[] memory",
+            "description": "The chains with the chain id `chainId`, one for each group. Empty when the table has none."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the chains of the table with a chain id: one for each group that serves the chain.",
+    "description": "Sepolia runs two stacks, so `getFhevmChains(11155111)` returns two chains: the testnet one and the devnet one. The `rpcUrl` of a built-in chain is empty in this list: `getFhevmChain` fills in the URL when it returns one chain.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "listChains" }],
+    "related": ["chains.getFhevmChain", "chains.fhevmChains"],
+    "seeAlso": []
+  }
+}

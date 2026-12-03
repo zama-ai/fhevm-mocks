@@ -1,0 +1,20 @@
+{
+  "$schema": "../constant.schema.json",
+  "id": "chains.FHEVM_TESTNET_GROUP",
+  "api": {
+    "kind": "constant",
+    "contract": "StdFhevmChains",
+    "source": "pkg/src/StdFhevmChains.sol",
+    "name": "FHEVM_TESTNET_GROUP",
+    "type": "string",
+    "value": "\"testnet\""
+  },
+  "doc": {
+    "summary": "The name of the testnet group: the public test deployment of the protocol, as on Sepolia.",
+    "description": "A group is one deployment of the protocol, and the table names each chain by its group and its alias: [Groups and aliases](docs:reference/chains-and-rpc.md#groups-and-aliases) explains both. Pass the constant as the group of `getFhevmChain`, as `getFhevmChain(FHEVM_TESTNET_GROUP, \"sepolia\")`. Import it from `@fhevm/forge/StdFhevmChains.sol`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "groups" }],
+    "related": ["chains.getFhevmChain", "chains.defaultFhevmGroup"],
+    "seeAlso": []
+  }
+}

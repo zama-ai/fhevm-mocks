@@ -1,0 +1,33 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.toExternalEuint32",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "toExternalEuint32",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "view",
+        "parameters": [{ "name": "handle", "type": "bytes32", "description": "The raw input handle, as `bytes32`." }],
+        "returns": [
+          { "name": "", "type": "externalEuint32", "description": "The same handle, as an `externalEuint32`." }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Converts a raw `bytes32` input handle to an `externalEuint32`, after checking that the handle is an input handle of an `euint32`.",
+    "description": "`toExternalEuint32(handle)` turns a raw `bytes32` handle of an encrypted input, as `encryptUint32` returns, into an `externalEuint32`: the type that a contract takes, and checks with `FHE.fromExternal`. The function first checks that the handle is an input handle of an `euint32`.\n\nThe conversion reverts when:\n\n- the handle is the zero handle;\n- the handle comes from another chain;\n- the handle holds another type than `euint32`: the message names the type of the handle;\n- the handle is a handle that the stack computed: convert it with `toEuint32`.\n\nThe conversion does not check the input proof: the contract checks the proof when it calls `FHE.fromExternal`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/ConvertHandles.t.sol", "region": "toExternal" }],
+    "related": ["cheatsSafe.toEuint32", "encrypt.encryptValues"],
+    "seeAlso": [
+      {
+        "title": "Handles, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+      }
+    ],
+    "flags": ["sdk-call"]
+  }
+}

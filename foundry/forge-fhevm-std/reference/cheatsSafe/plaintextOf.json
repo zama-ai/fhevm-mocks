@@ -1,0 +1,93 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.plaintextOf",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "plaintextOf",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "ebool", "description": "The `ebool` value to read." }],
+        "returns": [{ "name": "clear", "type": "bool", "description": "The cleartext behind `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint8", "description": "The `euint8` value to read." }],
+        "returns": [{ "name": "clear", "type": "uint8", "description": "The cleartext behind `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint16", "description": "The `euint16` value to read." }],
+        "returns": [{ "name": "clear", "type": "uint16", "description": "The cleartext behind `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint32", "description": "The `euint32` value to read." }],
+        "returns": [{ "name": "clear", "type": "uint32", "description": "The cleartext behind `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint64", "description": "The `euint64` value to read." }],
+        "returns": [{ "name": "clear", "type": "uint64", "description": "The cleartext behind `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint128", "description": "The `euint128` value to read." }],
+        "returns": [{ "name": "clear", "type": "uint128", "description": "The cleartext behind `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint256", "description": "The `euint256` value to read." }],
+        "returns": [{ "name": "clear", "type": "uint256", "description": "The cleartext behind `value`." }]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "eaddress", "description": "The `eaddress` value to read." }],
+        "returns": [{ "name": "clear", "type": "address", "description": "The cleartext behind `value`." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the cleartext of an encrypted value, with no permission and no decryption.",
+    "description": "A cheat: `plaintextOf` reads the cleartext that the current stack holds for a handle, as no user can. The ACL is not checked, so the test can read a value that no account may decrypt, as a value that a contract keeps for itself.\n\nThe in-memory stack holds the cleartext of every value that it computed. A fork holds the cleartext of each value that the fork computed, and of each value that the test stated with `forkUnknown`. A value that the chain computed before the fork is read through the [fork unknown policy](docs:concepts/unknown-handles-on-a-fork.md#fork-unknown-policies) of its type, set with `forkUnknownDefaultEuint32` and the others.\n\nThe type of the result follows the type of the value: `uint32` for an `euint32`, `bool` for an `ebool`, `address` for an `eaddress`. [Read values without permission](docs:guides/testing/read-values-without-permission.md) shows each read function.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "`plaintextOf` reverts when the stack holds no cleartext for the value: for the zero handle, with `CleartextErrorHandleUninitialized`, or on a fork, for a value from before the fork that no statement and no policy answers for, with `CleartextErrorUnknownHandle`. To check first with no revert, call `hasPlaintext` or `tryPlaintextOf`."
+      },
+      {
+        "kind": "note",
+        "markdown": "`plaintextOf` proves a computation, not a permission. To test that an account may read a value, decrypt the value with `decrypt` or `decryptPublic`."
+      }
+    ],
+    "examples": [
+      {
+        "title": "Read values that no account may decrypt",
+        "path": "test/examples/cheatsSafe/ReadValues.t.sol",
+        "region": "plaintextOf"
+      },
+      {
+        "title": "Expect a revert",
+        "path": "test/examples/cheatsSafe/ReadValues.t.sol",
+        "region": "plaintextOfReverts"
+      }
+    ],
+    "related": ["cheatsSafe.tryPlaintextOf", "cheatsSafe.hasPlaintext", "cheatsSafe.forkUnknown", "decrypt.decrypt"],
+    "seeAlso": [
+      {
+        "title": "Handles, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+      }
+    ],
+    "flags": ["sdk-call", "unmetered"]
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "fhevm.snapshotState",
+  "api": {
+    "contract": "IFhevm",
+    "source": "pkg/src/IFhevm.sol",
+    "name": "snapshotState",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "nonpayable",
+        "parameters": [],
+        "returns": [
+          {
+            "name": "snapshotId",
+            "type": "uint256",
+            "description": "The id of the snapshot, for `fhevm.revertToState`."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Takes a snapshot of the state of the test, for `fhevm.revertToState`.",
+    "description": "`fhevm.snapshotState()` does what `vm.snapshotState()` does, and records the stack that the test runs on. The cleartexts that the FHEVM contracts computed are part of the state, so the snapshot holds them too.\n\nTake the snapshots of a test that forks with `fhevm.snapshotState()`: `fhevm.revertToState` refuses a snapshot that `vm.snapshotState()` took.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/fhevm/InMemory.t.sol", "region": "snapshots" }],
+    "related": ["fhevm.revertToState"],
+    "seeAlso": []
+  }
+}

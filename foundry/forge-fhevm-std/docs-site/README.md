@@ -15,6 +15,7 @@ This site renders; it holds no content of its own.
   It is the source of truth of the published API: its `api` part declares the API, its `doc` part documents it,
   both written by hand. `fhevm-npm sync forge-std-doc --check` holds it equal to the functions of the sources
   tagged `/// @custom:api <id>`.
+- `../reference/groups.json`: the title of each group, in the order of the overview and the sidebar.
 - `../test/examples/`: the compiled examples, which the offline suite runs; a page quotes their regions.
 - `../docs/SUMMARY.md` and the pages it lists: the hand-written pages, in their sections and their order. The site
   never reads `../docs/skills/`.

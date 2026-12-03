@@ -1,0 +1,91 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.hasPlaintext",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "hasPlaintext",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "ebool", "description": "The `ebool` value to check." }],
+        "returns": [
+          { "name": "", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint8", "description": "The `euint8` value to check." }],
+        "returns": [
+          { "name": "", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint16", "description": "The `euint16` value to check." }],
+        "returns": [
+          { "name": "", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint32", "description": "The `euint32` value to check." }],
+        "returns": [
+          { "name": "", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint64", "description": "The `euint64` value to check." }],
+        "returns": [
+          { "name": "", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint128", "description": "The `euint128` value to check." }],
+        "returns": [
+          { "name": "", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "euint256", "description": "The `euint256` value to check." }],
+        "returns": [
+          { "name": "", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." }
+        ]
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [{ "name": "value", "type": "eaddress", "description": "The `eaddress` value to check." }],
+        "returns": [
+          { "name": "", "type": "bool", "description": "`true` when the stack holds the cleartext of `value`." }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns whether the current stack holds the cleartext of an encrypted value.",
+    "description": "`hasPlaintext(value)` returns whether the current stack holds the cleartext of `value`, and never reverts. The function returns `false` for the zero handle, for a handle of another chain, and for a handle that the stack never computed and that the test never stated with `forkUnknown`. As `plaintextOf`, `hasPlaintext` is a cheat: no permission is checked.\n\n`hasPlaintext` asks the store of the stack only. On a fork, a [fork unknown policy](docs:concepts/unknown-handles-on-a-fork.md#fork-unknown-policies) set with `forkUnknownDefaultEuint32` or `forkUnknownDeterministic` answers a read of an unknown handle, but stores nothing: `hasPlaintext` still returns `false` for that handle, while `plaintextOf` returns the value of the policy. [Unknown handles on a fork](docs:concepts/unknown-handles-on-a-fork.md) explains the difference.\n\nCall `hasPlaintext` before `plaintextOf` to avoid a revert, or call `tryPlaintextOf` to get the answer and the value in one call.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/cheatsSafe/ReadValues.t.sol", "region": "hasPlaintext" },
+      {
+        "title": "On a fork, a policy answers a read but stores nothing",
+        "path": "test/examples/cheatsSafe/ForkUnknown.t.sol",
+        "region": "policyStoresNothing"
+      }
+    ],
+    "related": ["cheatsSafe.plaintextOf", "cheatsSafe.tryPlaintextOf"],
+    "seeAlso": [],
+    "flags": ["unmetered"]
+  }
+}

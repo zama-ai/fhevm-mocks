@@ -1,0 +1,43 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "fhevm.setAnvilMirror",
+  "api": {
+    "contract": "IFhevm",
+    "source": "pkg/src/IFhevm.sol",
+    "name": "setAnvilMirror",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "enabled",
+            "type": "bool",
+            "description": "`true` to write the stack onto the anvil node, `false` to keep the stack in the fork only."
+          }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Sets whether the library writes the FHEVM contracts that it deploys on a fork of a local anvil node onto the node itself, so that the node keeps them after the test.",
+    "description": "`fhevm.setAnvilMirror(enabled)` sets whether the library writes the FHEVM contracts that it deploys on a fork of a local anvil node onto the node itself, so that the node keeps them after the test. The mirror is on by default.\n\nA test can fork a local anvil node, the node that the `anvil` command starts. A new anvil node holds no FHEVM contracts, so `fhevm.createSelectFork` deploys them into the fork: the cleartext stack, the contracts that let the test encrypt and decrypt.\n\nA fork is a copy of the node inside the test. What the test writes into the fork stays in the test: the node never sees it. So, by default, the library also writes the stack onto the node itself, with the RPC methods of anvil, as `anvil_setCode`. This is the anvil mirror. The node then keeps the stack after the test: the next fork of the node finds the stack and deploys nothing, and so does a script, an app or a teammate that uses the node directly. Each of them finds the contracts at the same addresses.\n\n`fhevm.setAnvilMirror(false)` turns the mirror off. The stack is then deployed into the fork only, and the node stays as it was. Turn the mirror off on a node that you do not own, or when each test must start from an empty node. Call `fhevm.setAnvilMirror` before `fhevm.createSelectFork`.\n\nThe mirror writes only to a node that answers the RPC methods of anvil, and only when the node holds no stack yet. A node that already holds the stack, and a fork of any other chain, are never written to. [Fork anvil or a cleartext node](docs:guides/where-tests-run/fork-anvil-or-a-cleartext-node.md) shows a complete test on anvil.",
+    "callouts": [],
+    "examples": [
+      {
+        "title": "Mirror on, the default: the node keeps the stack",
+        "path": "test/examples/fhevm/AnvilMirror.t.sol",
+        "region": "mirrorOn"
+      },
+      {
+        "title": "Mirror off: the node stays as it was",
+        "path": "test/examples/fhevm/AnvilMirror.t.sol",
+        "region": "mirrorOff"
+      },
+      { "title": "Read the setting", "path": "test/examples/fhevm/InMemory.t.sol", "region": "anvilMirror" }
+    ],
+    "related": ["fhevm.anvilMirror", "fhevm.createSelectFork"],
+    "seeAlso": []
+  }
+}

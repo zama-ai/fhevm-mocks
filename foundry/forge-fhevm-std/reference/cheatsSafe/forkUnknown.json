@@ -1,0 +1,134 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.forkUnknown",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "forkUnknown",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "ebool",
+            "description": "The `ebool` value that the chain computed before the fork."
+          },
+          { "name": "clear", "type": "bool", "description": "The cleartext to state for `value`." }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint8",
+            "description": "The `euint8` value that the chain computed before the fork."
+          },
+          { "name": "clear", "type": "uint8", "description": "The cleartext to state for `value`." }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint16",
+            "description": "The `euint16` value that the chain computed before the fork."
+          },
+          { "name": "clear", "type": "uint16", "description": "The cleartext to state for `value`." }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint32",
+            "description": "The `euint32` value that the chain computed before the fork."
+          },
+          { "name": "clear", "type": "uint32", "description": "The cleartext to state for `value`." }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint64",
+            "description": "The `euint64` value that the chain computed before the fork."
+          },
+          { "name": "clear", "type": "uint64", "description": "The cleartext to state for `value`." }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint128",
+            "description": "The `euint128` value that the chain computed before the fork."
+          },
+          { "name": "clear", "type": "uint128", "description": "The cleartext to state for `value`." }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "euint256",
+            "description": "The `euint256` value that the chain computed before the fork."
+          },
+          { "name": "clear", "type": "uint256", "description": "The cleartext to state for `value`." }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "value",
+            "type": "eaddress",
+            "description": "The `eaddress` value that the chain computed before the fork."
+          },
+          { "name": "clear", "type": "address", "description": "The cleartext to state for `value`." }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "States the cleartext of a value that the forked chain computed before the fork.",
+    "description": "On a fork, the test knows the cleartext of each value that the fork computes, but not of a value that the chain computed before the fork: a read of that value reverts. `forkUnknown(value, clear)` states the cleartext. From then on, every read of `value` returns `clear`, and every value that the fork computes from `value` is known too.\n\nA stated value comes before the [fork unknown policy](docs:concepts/unknown-handles-on-a-fork.md#fork-unknown-policies) of its type, set with `forkUnknownDefaultEuint32` and the others. `resetForkUnknown` takes the statement back.\n\nEach fork keeps its own statements. A value stated on one fork is unknown on another fork, and `fhevm.rollFork` starts the fork with no statement: state the values again. [Handle values from before the fork](docs:guides/where-tests-run/handle-values-from-before-the-fork.md) shows each case.\n\n[Unknown handles on a fork](docs:concepts/unknown-handles-on-a-fork.md) explains in which order the fork answers a read.",
+    "callouts": [
+      {
+        "kind": "danger",
+        "markdown": "A stated value is a fact that the test assumes. State only a value that you can justify, as a balance read on a block explorer, a value decrypted off-chain, or the amount you sent to a new wallet. Never pick a value to make an assertion pass."
+      }
+    ],
+    "examples": [{ "path": "test/examples/cheatsSafe/ForkUnknown.t.sol", "region": "forkUnknown" }],
+    "related": [
+      "cheatsSafe.resetForkUnknown",
+      "cheatsSafe.forkUnknownDefaultEuint32",
+      "cheatsSafe.forkUnknownDeterministic",
+      "cheatsSafe.plaintextOf"
+    ],
+    "seeAlso": [],
+    "flags": ["sdk-call", "fork-only", "unmetered"]
+  }
+}

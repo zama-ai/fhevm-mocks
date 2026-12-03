@@ -1,0 +1,53 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "fhevm.createFork",
+  "api": {
+    "contract": "IFhevm",
+    "source": "pkg/src/IFhevm.sol",
+    "name": "createFork",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "chain",
+            "type": "StdFhevmChains.FhevmChain calldata",
+            "description": "The chain to fork, as `getFhevmChain(\"testnet\", \"sepolia\")` returns, or `cleartextChain(alias)` for a chain with no FHEVM protocol."
+          }
+        ],
+        "returns": [
+          { "name": "forkId", "type": "uint256", "description": "The id of the new fork, for `fhevm.selectFork`." }
+        ]
+      },
+      {
+        "visibility": "external",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "chain",
+            "type": "StdFhevmChains.FhevmChain calldata",
+            "description": "The chain to fork, as `getFhevmChain(\"testnet\", \"sepolia\")` returns, or `cleartextChain(alias)` for a chain with no FHEVM protocol."
+          },
+          {
+            "name": "blockNumber",
+            "type": "uint256",
+            "description": "The block to fork at. With no block, the fork starts at the latest block of the chain."
+          }
+        ],
+        "returns": [
+          { "name": "forkId", "type": "uint256", "description": "The id of the new fork, for `fhevm.selectFork`." }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Creates a fork of a chain without selecting the fork: the test stays on its current stack.",
+    "description": "`fhevm.createFork` does what `vm.createFork` does, and remembers the FHEVM stack of `chain`. The test stays where it runs. `fhevm.selectFork(forkId)` enters the fork later, and prepares the FHEVM contracts of the fork then, as `fhevm.createSelectFork` does.\n\nThe call reverts with a `NO RPC URL` message when `chain` has no RPC URL.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/fhevm/Forks.t.sol", "region": "createFork" }],
+    "related": ["fhevm.selectFork", "fhevm.createSelectFork"],
+    "seeAlso": [],
+    "flags": ["fork-cheatcode"]
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "testFhevm.setUp",
+  "api": {
+    "contract": "TestFhevm",
+    "source": "pkg/src/TestFhevm.sol",
+    "name": "setUp",
+    "overloads": [{ "visibility": "public", "stateMutability": "nonpayable", "parameters": [], "returns": [] }]
+  },
+  "doc": {
+    "summary": "The `setUp` of a test that inherits `TestFhevm`: empty, so that the test overrides it and calls `super.setUp()`, as with forge-std's `Test`.",
+    "description": "`TestFhevm` deploys the cleartext stack in its constructor, before Forge calls `setUp`. So `setUp` has nothing to do, and a test that overrides `setUp` starts on a ready stack, whether it calls `super.setUp()` or not. Call `super.setUp()` anyway, as with forge-std's `Test`, so that a later release can add work there.\n\nA test that forks in its `setUp`, with `fhevm.createSelectFork`, starts from the in-memory stack and leaves it.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/testFhevm/SetUp.t.sol", "region": "setUp" }],
+    "related": ["base.fhevm", "fhevm.createSelectFork"],
+    "seeAlso": []
+  }
+}

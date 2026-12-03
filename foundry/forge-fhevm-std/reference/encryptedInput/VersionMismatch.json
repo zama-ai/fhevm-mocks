@@ -1,0 +1,28 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "encryptedInput.VersionMismatch",
+  "api": {
+    "kind": "error",
+    "contract": "LibEncryptedInput",
+    "source": "pkg/src/LibEncryptedInput.sol",
+    "name": "VersionMismatch",
+    "parameters": [
+      { "name": "index", "type": "uint256", "description": "The index that the accessor reads." },
+      {
+        "name": "expected",
+        "type": "uint8",
+        "description": "The format version of the input, as `version()` returns."
+      },
+      { "name": "actual", "type": "uint8", "description": "The format version that the handle at `index` carries." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts an accessor of an `EncryptedInput` whose handle carries another format version than the input.",
+    "description": "`VersionMismatch` is the revert of an accessor of an `EncryptedInput` when the handle carries another format version than the input: the version of the input was changed by hand. Every handle of an input carries the format version of the input.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/encryptedInput/EncryptedInputErrors.t.sol", "region": "versionMismatch" }],
+    "related": ["types.EncryptedInput", "encryptedInput.version"],
+    "seeAlso": [],
+    "flags": ["hand-written-value"]
+  }
+}

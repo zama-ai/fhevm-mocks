@@ -1,0 +1,20 @@
+{
+  "$schema": "../constant.schema.json",
+  "id": "base.fhevm",
+  "api": {
+    "kind": "constant",
+    "contract": "StdFhevmBase",
+    "source": "pkg/src/StdFhevmBase.sol",
+    "name": "fhevm",
+    "type": "IFhevm",
+    "value": "IFhevm(FHEVM_VM_ADDRESS)"
+  },
+  "doc": {
+    "summary": "The `fhevm` handle of a test: the supported functions that fork, switch, roll and snapshot the chain with the library.",
+    "description": "`fhevm` is a member of every contract that inherits `TestFhevm`, as `vm` is a member of forge-std's `Test`: a test calls `fhevm.createSelectFork(...)` with no import. Its type, `IFhevm`, declares the supported functions, from `fhevm.createSelectFork` to `fhevm.revertToState`.\n\nFork, switch, roll and take snapshots through `fhevm`, so that the library follows each change of chain; use `vm` for everything else. [Local and forked stacks](docs:concepts/local-and-forked-stacks.md) explains why the library must see each fork.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/base/Fhevm.t.sol", "region": "fhevm" }],
+    "related": ["fhevm.createSelectFork", "fhevm.selectFork", "fhevm.snapshotState", "fhevm.isForked"],
+    "seeAlso": []
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.toEuint64",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "toEuint64",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "view",
+        "parameters": [{ "name": "handle", "type": "bytes32", "description": "The raw handle, as `bytes32`." }],
+        "returns": [{ "name": "", "type": "euint64", "description": "The same handle, as an `euint64`." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Converts a raw `bytes32` handle to an `euint64`, after checking that the handle holds an `euint64` that the stack computed.",
+    "description": "`toEuint64(handle)` turns a raw `bytes32` handle into an `euint64`, the type that the SDK functions and the contracts take, after it checks that the handle holds an `euint64` that the stack computed. A handle that a test reads from storage, decodes from an event or copies from a trace is a `bytes32`.\n\nThe conversion reverts when:\n\n- the handle is the zero handle;\n- the handle comes from another chain;\n- the handle holds another type than `euint64`: the message names the type of the handle;\n- the handle is an input handle, as `encryptUint64` returns: convert an input handle with `toExternalEuint64`.\n\nThe conversion does not read the value: a handle from before a fork converts, and reading the value afterwards may still revert.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/cheatsSafe/ConvertHandles.t.sol", "region": "toEncrypted" },
+      {
+        "title": "A handle of another type",
+        "path": "test/examples/cheatsSafe/ConvertHandles.t.sol",
+        "region": "wrongType"
+      }
+    ],
+    "related": ["cheatsSafe.toExternalEuint64", "cheatsSafe.plaintextOf"],
+    "seeAlso": [
+      {
+        "title": "Handles, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+      }
+    ],
+    "flags": ["sdk-call"]
+  }
+}

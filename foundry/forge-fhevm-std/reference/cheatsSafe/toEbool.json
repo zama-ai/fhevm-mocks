@@ -1,0 +1,31 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.toEbool",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "toEbool",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "view",
+        "parameters": [{ "name": "handle", "type": "bytes32", "description": "The raw handle, as `bytes32`." }],
+        "returns": [{ "name": "", "type": "ebool", "description": "The same handle, as an `ebool`." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Converts a raw `bytes32` handle to an `ebool`, after checking that the handle holds an `ebool` that the stack computed.",
+    "description": "`toEbool(handle)` turns a raw `bytes32` handle into an `ebool`, the type that the SDK functions and the contracts take, after it checks that the handle holds an `ebool` that the stack computed. A handle that a test reads from storage, decodes from an event or copies from a trace is a `bytes32`.\n\nThe conversion reverts when:\n\n- the handle is the zero handle;\n- the handle comes from another chain;\n- the handle holds another type than `ebool`: the message names the type of the handle;\n- the handle is an input handle, as `encryptBool` returns: convert an input handle with `toExternalEbool`.\n\nThe conversion does not read the value: a handle from before a fork converts, and reading the value afterwards may still revert.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/ConvertHandles.t.sol", "region": "toEncrypted" }],
+    "related": ["cheatsSafe.toExternalEbool", "cheatsSafe.plaintextOf"],
+    "seeAlso": [
+      {
+        "title": "Handles, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+      }
+    ],
+    "flags": ["sdk-call"]
+  }
+}

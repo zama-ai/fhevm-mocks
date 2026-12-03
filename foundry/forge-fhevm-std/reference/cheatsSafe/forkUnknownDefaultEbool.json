@@ -1,0 +1,28 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.forkUnknownDefaultEbool",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "forkUnknownDefaultEbool",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          { "name": "clear", "type": "bool", "description": "The value that every unknown `ebool` handle reads as." }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Sets the value that every unknown `ebool` handle of the current fork reads as.",
+    "description": "Sets the [fork unknown policy](docs:concepts/unknown-handles-on-a-fork.md#fork-unknown-policies) of `ebool` on the current fork. A read of an `ebool` value from before the fork, with no value stated with `forkUnknown`, returns `clear`. A value stated with `forkUnknown` comes first.\n\nOne function exists per type, because a default belongs to one type: `forkUnknownDefaultEbool` to `forkUnknownDefaultEaddress`. `forkUnknownRefuseEbool` sets the policy of `ebool` back to a revert. [Handle values from before the fork](docs:guides/where-tests-run/handle-values-from-before-the-fork.md) compares the policies.\n\n[Unknown handles on a fork](docs:concepts/unknown-handles-on-a-fork.md) explains in which order the fork answers a read.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/ForkUnknown.t.sol", "region": "typeDefaults" }],
+    "related": ["cheatsSafe.forkUnknownRefuseEbool", "cheatsSafe.forkUnknown", "cheatsSafe.forkUnknownDeterministic"],
+    "seeAlso": [],
+    "flags": ["sdk-call", "fork-only", "unmetered"]
+  }
+}

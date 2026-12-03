@@ -1,0 +1,25 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "fhevm.activeFork",
+  "api": {
+    "contract": "IFhevm",
+    "source": "pkg/src/IFhevm.sol",
+    "name": "activeFork",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "view",
+        "parameters": [],
+        "returns": [{ "name": "forkId", "type": "uint256", "description": "The id of the active fork." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the id of the active fork, as `vm.activeFork()` does.",
+    "description": "`fhevm.activeFork()` forwards `vm.activeFork()`, so a fork test needs no `vm` call for the fork functions. On the in-memory stack, `fhevm.activeFork()` reverts, as `vm.activeFork()` does: check `fhevm.isForked()` first.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/fhevm/Forks.t.sol", "region": "createSelectFork" }],
+    "related": ["fhevm.isForked"],
+    "seeAlso": []
+  }
+}

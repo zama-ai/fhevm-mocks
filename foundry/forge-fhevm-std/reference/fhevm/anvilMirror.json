@@ -1,0 +1,31 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "fhevm.anvilMirror",
+  "api": {
+    "contract": "IFhevm",
+    "source": "pkg/src/IFhevm.sol",
+    "name": "anvilMirror",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "view",
+        "parameters": [],
+        "returns": [
+          {
+            "name": "",
+            "type": "bool",
+            "description": "`true` when the library writes the stack onto the anvil node, the default."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns whether the anvil mirror is on: whether the library writes the FHEVM contracts that it deploys on an anvil fork onto the anvil node too.",
+    "description": "`true` by default. `fhevm.setAnvilMirror` changes the setting, and its page explains the anvil mirror: why the library writes onto the node, and when to turn the mirror off.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/fhevm/InMemory.t.sol", "region": "anvilMirror" }],
+    "related": ["fhevm.setAnvilMirror"],
+    "seeAlso": []
+  }
+}

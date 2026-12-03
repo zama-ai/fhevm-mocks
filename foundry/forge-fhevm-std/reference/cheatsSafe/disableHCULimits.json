@@ -1,0 +1,24 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.disableHCULimits",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "disableHCULimits",
+    "overloads": [{ "visibility": "internal", "stateMutability": "nonpayable", "parameters": [], "returns": [] }]
+  },
+  "doc": {
+    "summary": "Lifts every HCU cap of the current stack: block, transaction and depth.",
+    "description": "Sets the block cap, the transaction cap and the depth cap of the current stack to the largest `uint48`. The meter still runs: `lastHCU` and `getHCU` still read the HCU of each call. The call works on the in-memory stack and on a fork.\n\nUse `disableHCULimits` when the setup of the test, not the code under test, hits the transaction cap. To keep the transaction cap, call `disableHCUDepthLimit` instead.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/MeasureHcu.t.sol", "region": "disableHCULimits" }],
+    "related": ["cheatsSafe.disableHCUDepthLimit", "cheatsSafe.lastHCU"],
+    "seeAlso": [
+      {
+        "title": "HCU, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/development-guide/hcu"
+      }
+    ],
+    "flags": ["unmetered"]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.forkUnknownRefuseEaddress",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "forkUnknownRefuseEaddress",
+    "overloads": [{ "visibility": "internal", "stateMutability": "nonpayable", "parameters": [], "returns": [] }]
+  },
+  "doc": {
+    "summary": "Makes a read of an unknown `eaddress` handle on the current fork revert again.",
+    "description": "Clears the [fork unknown policy](docs:concepts/unknown-handles-on-a-fork.md#fork-unknown-policies) that `forkUnknownDefaultEaddress` or `forkUnknownDeterministic` set for `eaddress` on the current fork. A read of an `eaddress` value from before the fork, with no stated value, then reverts with `CleartextErrorUnknownHandle`, as at the start of the fork.\n\n`forkUnknownRefuseEaddress` clears the policy, not the store: a value stated with `forkUnknown` still reads as stated. `forkUnknownRefuse` clears the policy of every type.\n\n[Unknown handles on a fork](docs:concepts/unknown-handles-on-a-fork.md) explains in which order the fork answers a read.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/ForkUnknown.t.sol", "region": "refuseEachType" }],
+    "related": ["cheatsSafe.forkUnknownDefaultEaddress", "cheatsSafe.forkUnknownRefuse", "cheatsSafe.resetForkUnknown"],
+    "seeAlso": [],
+    "flags": ["sdk-call", "fork-only", "unmetered"]
+  }
+}

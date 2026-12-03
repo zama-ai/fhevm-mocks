@@ -10,7 +10,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { mdx } from './markdown.mjs';
+import { convertAlerts, mdx, vocsAlert } from './markdown.mjs';
 import { writeTree } from './output.mjs';
 
 const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -103,7 +103,7 @@ function render(path) {
   const markdown = readFileSync(file, 'utf8')
     .replace(/<!--[\s\S]*?-->\n?/g, '')
     .replace(/\]\(([^)\s]+)\)/g, (_, target) => `](${siteLink(path, target)})`);
-  return mdx(markdown).replace(/\n{3,}/g, '\n\n');
+  return mdx(convertAlerts(markdown, vocsAlert)).replace(/\n{3,}/g, '\n\n');
 }
 
 ////////////////////////////////////////////////////////////////////////////////

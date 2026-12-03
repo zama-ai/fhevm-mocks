@@ -1,0 +1,22 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "plaintexts.IndexOutOfBounds",
+  "api": {
+    "kind": "error",
+    "contract": "LibPlaintexts",
+    "source": "pkg/src/LibPlaintexts.sol",
+    "name": "IndexOutOfBounds",
+    "parameters": [
+      { "name": "index", "type": "uint256", "description": "The index that the accessor reads." },
+      { "name": "length", "type": "uint256", "description": "The number of cleartexts in the list." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts an accessor of `Plaintexts` that reads past the last cleartext of the list.",
+    "description": "`IndexOutOfBounds` is the revert of an accessor of `Plaintexts`, as `uint32At(i)` or `typeNameAt(i)`, when `i` is `length()` or more. A `Plaintexts` holds one cleartext per decrypted value, at the index `0` to `length() - 1`.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/plaintexts/PlaintextsErrors.t.sol", "region": "indexOutOfBounds" }],
+    "related": ["types.Plaintexts", "plaintexts.length", "plaintexts.uint32At"],
+    "seeAlso": []
+  }
+}

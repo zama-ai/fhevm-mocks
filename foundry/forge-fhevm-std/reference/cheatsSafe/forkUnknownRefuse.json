@@ -1,0 +1,23 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.forkUnknownRefuse",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "forkUnknownRefuse",
+    "overloads": [{ "visibility": "internal", "stateMutability": "nonpayable", "parameters": [], "returns": [] }]
+  },
+  "doc": {
+    "summary": "Makes a read of an unknown handle of any type on the current fork revert again.",
+    "description": "Clears the [fork unknown policy](docs:concepts/unknown-handles-on-a-fork.md#fork-unknown-policies) that `forkUnknownDefaultEuint32` and the others, or `forkUnknownDeterministic`, set on the current fork. A read of a value from before the fork, with no stated value, then reverts with `CleartextErrorUnknownHandle`, as at the start of the fork.\n\n`forkUnknownRefuse` clears the policies, not the store: a value stated with `forkUnknown` still reads as stated. To take a statement back, call `resetForkUnknown`.\n\n[Unknown handles on a fork](docs:concepts/unknown-handles-on-a-fork.md) explains in which order the fork answers a read.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/ForkUnknown.t.sol", "region": "forkUnknownRefuse" }],
+    "related": [
+      "cheatsSafe.forkUnknownRefuseEuint32",
+      "cheatsSafe.forkUnknownDeterministic",
+      "cheatsSafe.resetForkUnknown"
+    ],
+    "seeAlso": [],
+    "flags": ["sdk-call", "fork-only", "unmetered"]
+  }
+}

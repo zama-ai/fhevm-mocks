@@ -24,7 +24,7 @@
   },
   "doc": {
     "summary": "Returns the cleartexts of a `Plaintexts`, abi-encoded.",
-    "description": "One 32-byte word per cleartext, in order, each clamped to its type: the `abi.encode` of the clear values, so `abi.decode(clears.abiEncoded(), (uint8, uint32))` reads them back.",
+    "description": "One 32-byte word per cleartext, in order, each clamped to its type: the `abi.encode` of the clear values, so `abi.decode(clears.abiEncoded(), (uint8, uint32))` reads them back.\n\nA contract that checks a public decryption takes these bytes as the second argument of `FHE.checkSignatures`.",
     "callouts": [],
     "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "raw" }],
     "related": ["plaintexts.handles", "types.Plaintexts"],

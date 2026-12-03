@@ -1,0 +1,38 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.getCoprocessorConfig",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "getCoprocessorConfig",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "view",
+        "parameters": [
+          { "name": "contractAddress", "type": "address", "description": "The contract whose configuration to read." }
+        ],
+        "returns": [
+          {
+            "name": "config",
+            "type": "CoprocessorConfig memory",
+            "description": "The addresses that `contractAddress` stored: `ACLAddress`, `CoprocessorAddress`, the FHEVM executor, and `KMSVerifierAddress`. All zero when the contract stored no configuration."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the FHEVM addresses that a contract stored in its configuration: the ACL, the FHEVM executor and the KMS verifier.",
+    "description": "`getCoprocessorConfig(contractAddress)` returns the addresses of the FHEVM contracts that a contract stored in its configuration, read from the storage of the contract, with no call to the contract. A contract that inherits a configuration of `@fhevm/solidity`, as `ZamaEthereumConfig`, stores those addresses at construction. An address with no configuration, as an account or a contract that inherits no configuration, reads as three zero addresses.\n\nThe result is a `CoprocessorConfig`, the struct that [`lib/Impl.sol`](https://github.com/zama-ai/fhevm/blob/release/0.14.x/library-solidity/lib/Impl.sol) of `@fhevm/solidity` declares, with three fields: `ACLAddress`, `CoprocessorAddress` (the FHEVM executor) and `KMSVerifierAddress`.",
+    "callouts": [
+      {
+        "kind": "warning",
+        "markdown": "`getCoprocessorConfig` returns a copy of the `CoprocessorConfig` struct of `@fhevm/solidity`, with the same name and fields, and Solidity treats the two as different types. With `CoprocessorConfig` imported from `@fhevm/solidity/lib/Impl.sol`, `CoprocessorConfig memory config = getCoprocessorConfig(a);` does not compile. Read the fields directly, as `getCoprocessorConfig(a).ACLAddress`."
+      }
+    ],
+    "examples": [{ "path": "test/examples/cheatsSafe/CoprocessorConfig.t.sol", "region": "getCoprocessorConfig" }],
+    "related": [],
+    "seeAlso": []
+  }
+}

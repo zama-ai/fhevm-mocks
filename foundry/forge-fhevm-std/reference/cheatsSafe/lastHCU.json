@@ -1,0 +1,44 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.lastHCU",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "lastHCU",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "nonpayable",
+        "parameters": [],
+        "returns": [
+          {
+            "name": "",
+            "type": "FhevmHCUMeter memory",
+            "description": "The reading of the meter: `transaction`, the HCU of the transaction, and `maxHandle`, the HCU of its deepest chain of dependent operations."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the HCU that the test spent since the meter last cleared: in total, and in its deepest chain of operations.",
+    "description": "`lastHCU()` reads the HCU meter of the stack, as a gas reading: `transaction` is the HCU of every FHE operation since the meter cleared, and `maxHandle` the HCU of the deepest chain of dependent operations, the number that the depth cap applies to.\n\nA Forge test function runs as one transaction, so the meter adds the HCU of every call of the test. To measure one call, call `resetHCU()` before the call. Import `FhevmHCUMeter` from `@fhevm/forge/IFhevm.sol`.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/cheatsSafe/MeasureHcu.t.sol", "region": "lastHCU" },
+      {
+        "title": "Measure each call on its own",
+        "path": "test/examples/cheatsSafe/MeasureHcu.t.sol",
+        "region": "resetHCU"
+      }
+    ],
+    "related": ["types.FhevmHCUMeter", "cheatsSafe.resetHCU", "cheatsSafe.getHCU"],
+    "seeAlso": [
+      {
+        "title": "HCU, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/development-guide/hcu"
+      }
+    ],
+    "flags": ["sdk-call", "unmetered", "forge-stack-only"]
+  }
+}

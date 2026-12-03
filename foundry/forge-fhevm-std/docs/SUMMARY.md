@@ -3,6 +3,7 @@
 ## Overview
 
 - [Overview](index.md)
+- [Documentation for agents](agents.md)
 
 ## Installation
 
@@ -26,7 +27,7 @@
 - Testing
   - [Encrypt inputs](guides/testing/encrypt-inputs.md)
   - [Decrypt as a user](guides/testing/decrypt-as-a-user.md)
-  - [Decrypt publicly](guides/testing/decrypt-publicly.md)
+  - [Decrypt a public value](guides/testing/decrypt-publicly.md)
   - [Test permissions and reverts](guides/testing/test-permissions-and-reverts.md)
   - [Read values without permission](guides/testing/read-values-without-permission.md)
   - [Measure HCU](guides/testing/measure-hcu.md)
@@ -37,13 +38,14 @@
   - [Switch forks and snapshots](guides/where-tests-run/switch-forks-and-snapshots.md)
   - [Handle values from before the fork](guides/where-tests-run/handle-values-from-before-the-fork.md)
 - [Run in CI](guides/run-in-ci.md)
-- [Build with AI](guides/build-with-ai.md)
 
 ## Concepts
 
 - [Cleartext stack](concepts/cleartext-stack.md)
 - [Local and forked stacks](concepts/local-and-forked-stacks.md)
+- [Unknown handles on a fork](concepts/unknown-handles-on-a-fork.md)
 - [Handles, inputs and the ACL](concepts/handles-inputs-and-the-acl.md)
+- [SDK functions and cheatcodes](concepts/sdk-functions-and-cheatcodes.md)
 
 ## Reference
 
@@ -51,12 +53,10 @@
 - [Compatibility](reference/compatibility.md)
 - [Chains and RPC](reference/chains-and-rpc.md)
 - [Cleartext constants](reference/cleartext-constants.md)
-- [Errors](reference/errors.md)
+- [Errors of @fhevm/forge](reference/errors.md)
+- [Errors of the host contracts](reference/host-contract-errors.md)
+- [Flags](reference/flags.md)
 
 ## Troubleshooting
 
 - [Troubleshooting](troubleshooting.md)
-
-## Migration
-
-- [Migrate from the Hardhat plugin](migrate-from-the-hardhat-plugin.md)

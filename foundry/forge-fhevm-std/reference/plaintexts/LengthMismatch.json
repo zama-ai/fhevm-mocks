@@ -1,0 +1,23 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "plaintexts.LengthMismatch",
+  "api": {
+    "kind": "error",
+    "contract": "LibPlaintexts",
+    "source": "pkg/src/LibPlaintexts.sol",
+    "name": "LengthMismatch",
+    "parameters": [
+      { "name": "handles", "type": "uint256", "description": "The number of handles in the list." },
+      { "name": "plaintexts", "type": "uint256", "description": "The number of cleartexts in the list." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts an accessor of a `Plaintexts` that holds a different number of handles and cleartexts.",
+    "description": "`LengthMismatch` is the revert of every accessor of a `Plaintexts` that holds a different number of handles and cleartexts. `decrypt` and `decryptPublic` build a list with one cleartext per handle, so such a list was written by hand.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/plaintexts/PlaintextsErrors.t.sol", "region": "lengthMismatch" }],
+    "related": ["types.Plaintexts", "decrypt.decrypt", "decryptPublic.decryptPublic"],
+    "seeAlso": [],
+    "flags": ["hand-written-value"]
+  }
+}

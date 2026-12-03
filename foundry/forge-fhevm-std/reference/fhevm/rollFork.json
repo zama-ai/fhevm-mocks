@@ -1,0 +1,49 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "fhevm.rollFork",
+  "api": {
+    "contract": "IFhevm",
+    "source": "pkg/src/IFhevm.sol",
+    "name": "rollFork",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "blockNumber",
+            "type": "uint256",
+            "description": "The block to fork at. With no block, the fork starts at the latest block of the chain."
+          }
+        ],
+        "returns": []
+      },
+      {
+        "visibility": "external",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "forkId",
+            "type": "uint256",
+            "description": "The id of the fork, as `fhevm.createFork` or `fhevm.createSelectFork` returns."
+          },
+          {
+            "name": "blockNumber",
+            "type": "uint256",
+            "description": "The block to fork at. With no block, the fork starts at the latest block of the chain."
+          }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Moves a fork to another block, and prepares the fork again, as a new fork.",
+    "description": "`fhevm.rollFork(blockNumber)` rolls the active fork; `fhevm.rollFork(forkId, blockNumber)` rolls the fork `forkId`, which the library prepares again when the test selects it.\n\nForge resets the state of a rolled fork, so the library treats the fork as a new fork at the new block. The cleartexts that the test stated with `forkUnknown` before the roll are gone: state them again.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/fhevm/Forks.t.sol", "region": "rollFork" }],
+    "related": ["fhevm.createSelectFork", "cheatsSafe.forkUnknown"],
+    "seeAlso": [],
+    "flags": ["fork-cheatcode"]
+  }
+}

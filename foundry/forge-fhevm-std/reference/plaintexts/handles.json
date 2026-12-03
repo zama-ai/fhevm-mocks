@@ -24,7 +24,7 @@
   },
   "doc": {
     "summary": "Returns the encrypted values of a `Plaintexts`, as `bytes32`, in order.",
-    "description": "The encrypted values that `decrypt` was given, each as `bytes32`, in the order it was given them.",
+    "description": "The encrypted values that `decrypt` was given, each as `bytes32`, in the order it was given them.\n\nA contract that checks a public decryption takes this list as the first argument of `FHE.checkSignatures`.",
     "callouts": [],
     "examples": [{ "path": "test/examples/plaintexts/Plaintexts.t.sol", "region": "raw" }],
     "related": ["plaintexts.abiEncoded", "types.Plaintexts"],

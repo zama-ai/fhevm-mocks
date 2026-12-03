@@ -181,10 +181,6 @@
       {
         "kind": "warning",
         "markdown": "A permit works only with the keypair it names: `decrypt` with another one reverts with `StdFhevm: transport keypair does not match the permit`. A delegated permit is refused while the delegator has not delegated to the signer."
-      },
-      {
-        "kind": "note",
-        "markdown": "It is not metered: Foundry gas metering is paused during the call, so it adds nothing to the gas of the test."
       }
     ],
     "examples": [
@@ -193,6 +189,7 @@
     ],
     "related": ["decrypt.decrypt", "decrypt.generateTransportKeypair"],
     "seeAlso": [],
-    "reviewedApi": "sha256-81ElnlrcgVvKQr+7kUKzRCxStYfFisHjraGsiLTreSI="
+    "reviewedApi": "sha256-81ElnlrcgVvKQr+7kUKzRCxStYfFisHjraGsiLTreSI=",
+    "flags": ["sdk-call", "unmetered"]
   }
 }

@@ -1,0 +1,31 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.toEaddress",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "toEaddress",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "view",
+        "parameters": [{ "name": "handle", "type": "bytes32", "description": "The raw handle, as `bytes32`." }],
+        "returns": [{ "name": "", "type": "eaddress", "description": "The same handle, as an `eaddress`." }]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Converts a raw `bytes32` handle to an `eaddress`, after checking that the handle holds an `eaddress` that the stack computed.",
+    "description": "`toEaddress(handle)` turns a raw `bytes32` handle into an `eaddress`, the type that the SDK functions and the contracts take, after it checks that the handle holds an `eaddress` that the stack computed. A handle that a test reads from storage, decodes from an event or copies from a trace is a `bytes32`.\n\nThe conversion reverts when:\n\n- the handle is the zero handle;\n- the handle comes from another chain;\n- the handle holds another type than `eaddress`: the message names the type of the handle;\n- the handle is an input handle, as `encryptAddress` returns: convert an input handle with `toExternalEaddress`.\n\nThe conversion does not read the value: a handle from before a fork converts, and reading the value afterwards may still revert.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/cheatsSafe/ConvertHandles.t.sol", "region": "toEncrypted" }],
+    "related": ["cheatsSafe.toExternalEaddress", "cheatsSafe.plaintextOf"],
+    "seeAlso": [
+      {
+        "title": "Handles, in the FHEVM Solidity guides",
+        "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+      }
+    ],
+    "flags": ["sdk-call"]
+  }
+}

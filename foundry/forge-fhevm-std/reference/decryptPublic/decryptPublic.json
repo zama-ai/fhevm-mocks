@@ -225,10 +225,6 @@
       {
         "kind": "note",
         "markdown": "The `bytes32` forms take each handle in raw form, such as `euint32.unwrap(handle)`, and do not check its type. The accessors of `Plaintexts` check the type when you read the cleartext."
-      },
-      {
-        "kind": "note",
-        "markdown": "The call is not metered: Foundry pauses gas metering during the call, so it adds nothing to the gas of the test."
       }
     ],
     "examples": [
@@ -256,6 +252,7 @@
         "url": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
       }
     ],
-    "reviewedApi": "sha256-S+rEUKN/3FK4eaterl5Cdt3YAH0RzTWKZan555tuk6s="
+    "reviewedApi": "sha256-S+rEUKN/3FK4eaterl5Cdt3YAH0RzTWKZan555tuk6s=",
+    "flags": ["sdk-call", "unmetered"]
   }
 }
