@@ -533,28 +533,6 @@ Is `setProtocol` a user path, or internal?
 
 Affects [FR-16](../../forge-fhevm-std/rules/entries/FR-16.md), [FR-33](../../forge-fhevm-std/rules/entries/FR-33.md).
 
-<a id="i-126"></a>
-
-## I-126: How a reference treats a type from another package `[QUESTION]`
-
-> The signatures of the API use types that another package declares, as `externalEbool`, and no rule says whether the reference declares them, links to them, or leaves them out.
-
-`foundry/forge-fhevm-std/pkg/src/StdFhevmEncrypt.sol:27` shows `encryptBool` returning `externalEbool`, which
-`encrypted-types/EncryptedTypes.sol` declares. Every encrypt function returns such a type, and a decrypt function
-takes one. `fhevm-npm/base/forge-std-api.ts:190` reads only `struct` and `enum` names from a signature, so the check
-never sees these types: no rule asks for them, and nothing fails without them.
-
-How does a reference treat a type that another package declares?
-
-- **A page of its own:** the reference declares the type, as `reference/types/externalEbool.json`, with what it holds
-  and which functions build and take it. FR-44 and the check change to read user-defined value types from a source
-  outside the package; that also needs the marker of I-127.
-- **A link out:** the type has no page. The page of each function that uses it names where the type is declared, and
-  `doc.seeAlso` links to its documentation. NR-96 says how; the check stays as it is.
-- **Nothing:** the type name in the signature is enough. NR-96 says so, so a reviewer does not ask.
-
-Affects [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md), [NR-96](../../fhevm-npm/rules/entries/NR-96.md).
-
 <a id="i-127"></a>
 
 ## I-127: The marker of a user-defined value type `[QUESTION]`
@@ -578,32 +556,6 @@ Which marker does a user-defined value type of the API use?
 The answer also decides whether I-126 can choose "a page of its own".
 
 Affects [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md).
-
-<a id="i-128"></a>
-
-## I-128: Whether a custom error or an event is an item of a reference `[QUESTION]`
-
-> A test catches the custom errors of the API with `vm.expectRevert`, and no rule says whether an error or an event is an item of the reference, with its own file and check.
-
-forge-fhevm-std declares twelve custom errors, as `TypeMismatch` and `IndexOutOfBounds` in
-`foundry/forge-fhevm-std/pkg/src/LibEncryptedInput.sol:34-38` and `LibPlaintexts.sol:29-32`. A test that expects a
-revert names one with `vm.expectRevert(LibPlaintexts.TypeMismatch.selector)`, so its name and its parameters are part
-of what the package promises. Today the pages name them only in prose, and the check reads neither errors nor events.
-Two libraries declare an error with the same name, so an id of the form `types.<Name>` would collide.
-
-Is a custom error, or an event, an item of a reference?
-
-- **Yes, both:** NR-94 counts them as items. Each gets a file with its declaration and a description of each
-  parameter, under an id that names its contract or library, as `errors.plaintexts.TypeMismatch`. FR-44 marks them,
-  and the check holds them equal to the source. The page of a function lists the errors it reverts with.
-- **Errors only:** as above, for errors; the package emits no event that a test reads.
-- **No:** NR-96 asks the description and the callouts of a function to name each error it reverts with, and its
-  library. Nothing checks the names.
-
-The answer also holds for the Hardhat v3 plugin, whose errors a test catches too.
-
-Affects [NR-94](../../fhevm-npm/rules/entries/NR-94.md), [NR-104](../../fhevm-npm/rules/entries/NR-104.md),
-[FR-44](../../forge-fhevm-std/rules/entries/FR-44.md).
 
 <a id="i-129"></a>
 

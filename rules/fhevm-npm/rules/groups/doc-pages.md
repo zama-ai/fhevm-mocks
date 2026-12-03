@@ -165,7 +165,9 @@ its region or file.
 
 > A version number, a version range, or a release branch on a page or the README of a product of NR-99 comes from the file that the build or CI reads for it.
 
-Check: missing.
+Check: script.
+
+Checked by: `./fhevm-npm-cli sync doc-versions --check`
 
 Evidence:
 
@@ -186,8 +188,18 @@ of the product's `pkg/package.json`, then compares.
 
 A version inside a source or config block is checked by [NR-101](../entries/NR-101.md): the block equals a tested region or file,
 which holds the version the tests use. The one exception is the product's own dependency, which NR-101 replaces with
-`^` followed by the version of the product's `pkg/package.json`. A version in prose or in a shell block has a hidden
-comment next to it that names its file, and a script compares the value with that file.
+`^` followed by the version of the product's `pkg/package.json`.
+
+A version in a shell block comes from a template: a hidden marker before the block, as
+`<!-- generated: npm install @fhevm/forge@{{version}} -->`, holds the text of the block with its variables.
+`fhevm-npm sync doc-versions` writes each block from its template, and fails with `--check` when a block differs.
+The variables are `{{version}}`, the version of the product's `pkg/package.json`; `{{solidity}}` and
+`{{encryptedTypes}}`, the floors of the `@fhevm/solidity` and `encrypted-types` ranges of the product's `package.json`;
+`{{encryptedTypesTag}}`, the git tag that holds that `encrypted-types` version, from the `encrypted_types_ref` table of
+`scripts/forge-consumer-test.sh`; and `{{forgeStd}}` and `{{solc}}`, the `forge-std` version and the `solc_version`
+of the product's `foundry.toml`.
+`make generate` and `version apply` run the command, and `make check-pre` runs `--check`. A version in prose cannot be
+generated: the prose points to a block instead.
 
 A version that no such file holds, such as the minimum version of a tool that nothing tests, is on no page. To document
 it, first put it in a file that the build or CI reads, such as the `engines` field of `package.json`.
@@ -281,3 +293,254 @@ hand ([R-02](../../../global/rules/entries/R-02.md)): edit its sources, then reg
 `test/Counter.t.sol`, in that order. So for `@fhevm/forge` only, the generator writes a marker before the two
 quickstart blocks that quote those files, and before no other block. When the quickstart changes these files, the
 script changes with it.
+
+<a id="nr-106"></a>
+
+## NR-106: Each page maps to one page of the target `[GAP]`
+
+> The export map of a product of NR-99 gives each page of its docs folder, and each group of its reference, one target page in the docs of zama-ai/fhevm, and lists the outside pages that the doc links with their public URL.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli check docs`
+
+Evidence:
+
+- Gap, loose check: `check docs` reads the `outside` table only for its form. A file of the table that zama-ai/fhevm does not have on the target branch passes, and so does a public URL that answers 404. Fix: compare the table with the tree of the release branch of zama-ai/fhevm, and request each URL in the online link check of NR-98.
+
+The doc of a product lands in the docs of zama-ai/fhevm, as GitBook pages, on the release branch of the version. The
+export map says where each page lands. It is the file `export-map.json` at the root of the docs folder of the
+product, next to `SUMMARY.md` ([NR-99](../entries/NR-99.md)):
+
+```json
+{
+  "target": "docs/solidity-guides",
+  "root": "foundry",
+  "pages": { "index.md": "foundry/README.md", "installation.md": "foundry/setup.md" },
+  "reference": { "decrypt": "foundry/reference/api/decrypt.md" },
+  "referenceOverview": "foundry/reference/api/README.md",
+  "outside": {
+    "solidity-guides/handles.md": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles"
+  }
+}
+```
+
+- `target`: the folder of the GitBook space in zama-ai/fhevm. Every target path is relative to the folder.
+- `root`: the one folder of the space that holds the whole doc of the product, as `foundry` for `@fhevm/forge` and
+  `hardhat` for `@fhevm/hardhat-plugin-v3`. Every target lands under `root`, and `root/README.md` is the entry point of
+  the doc. A link from a page of the product to anything outside `root` is a relative path of the target tree, which
+  the export computes from the two places.
+- `pages`: each page of the docs folder, `SUMMARY.md` aside, and the page that the page becomes. `SUMMARY.md` becomes
+  entries of the `SUMMARY.md` of the space, not a page.
+- `reference` and `referenceOverview`: the page of each group of the reference of the product ([NR-94](../entries/NR-94.md)),
+  and the page of the overview.
+- `outside`: the pages that only zama-ai/fhevm has and that the doc links, by their file in the `docs/` folder of
+  zama-ai/fhevm, with their public URL. GitBook builds the URL from the nesting of the `SUMMARY.md` of the space, so
+  the URL cannot be computed from the file.
+
+Each source has one target, and no two sources share a target, so the export never writes one page over another. A
+target is a relative `.md` path that stays inside the space. A target file that another page of the space already
+links keeps its name, as `foundry/setup.md`.
+
+`fhevm-npm check docs` fails on a docs folder with pages and no map, a map with no `root`, a page with no target, a map entry that is no
+page, a target outside the space, outside `root`, or not a `.md` file, a shared target, a group of the reference with no target, and an
+`outside` entry that is not `<space>/<file>.md` or whose URL is not on https://docs.zama.org/. A docs folder with only
+`skills/` needs no map.
+
+<a id="nr-107"></a>
+
+## NR-107: The error pages come from the NatSpec of the sources `[HOLD]`
+
+> The two error pages of `@fhevm/forge` are generated, the page of the package from its reference and the page of the host contracts from their NatSpec; no error is described by hand, and no error of a private file is listed.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli sync error-pages --check`
+
+A test of `@fhevm/forge` meets two kinds of errors: the errors of the package, and the errors of the FHEVM contracts
+that its stack deploys. Each kind has a page in `foundry/forge-fhevm-std/docs/reference/`:
+
+- `errors.md`: the custom errors of the public files of the package, read from their reference files,
+  `reference/<group>/<Name>.json` ([FR-44](../../../forge-fhevm-std/rules/entries/FR-44.md)). An error of a private file,
+  as in `_private/` or `_host/`, carries no promise from one version to the next, so it is never documented;
+- `host-contract-errors.md`: the errors of `ACL`, `FHEVMExecutor`, `InputVerifier`, `KMSVerifier` and `HCULimit`, then
+  the errors of the cleartext layer, read from the current generation of `host-contracts-cleartext`
+  (`npm-manifest.json#generations`).
+
+The pages are generated, and never edited:
+
+- for the package, everything about an error comes from its reference file: its declaration, its summary and its
+  description, and the description of each parameter. FR-44 holds each file equal to the source;
+- for the host contracts, everything comes from the compiler's AST of the source: the declaration, its `@notice`, and
+  the `@param` of each parameter.
+
+The script fails on an error of the host contracts with no `@notice`, and on a page that differs from the page that
+the script writes. A parameter with no `@param` is shown with its type and no description. The upstream contracts,
+which the repository mirrors and never edits, miss a few, so the rule does not require one.
+
+Run `./fhevm-npm-cli sync error-pages` to write the pages, and `make generate` to write them with the other generated
+files.
+
+<a id="nr-108"></a>
+
+## NR-108: The docs follow the writing standard of the owner `[HOLD]`
+
+> Every text of the doc of a product follows the dos and don'ts below, and each new objection of the owner to a doc text becomes one more entry of this rule.
+
+Check: impossible.
+
+This rule is the writing standard of the doc of every product: the pages of its `docs/` folder, the text of its
+reference ([NR-94](../entries/NR-94.md), [NR-96](../entries/NR-96.md)), its README, and the comments of the tested files that a page quotes.
+Each entry below comes from an objection of the owner to a real page. The `technical-writing` and `unslop` skills give
+the general style. This rule adds what the owner asked for, and wins where the two differ.
+
+No script can judge clarity. The `doc-write` and `doc-review` skills apply this rule to every page they write or
+review.
+
+#### Keep this rule current
+
+When the owner objects to the wording, the structure, the logic, or the presentation of a doc text, fix the text and,
+in the same change, add the objection here as a do or a don't, with an OK and a Not OK example when the point needs
+one. Write the entry in general terms, not in terms of the page: a fresh agent must be able to apply it to a page that
+does not exist yet. Before you add an entry, search this rule for one that already covers the point, and sharpen that
+entry instead.
+
+#### The reader
+
+The reader is an engineer who knows Solidity and the tool of the product, as Forge or Hardhat, but not the FHEVM
+protocol, and not how a plugin of that tool works.
+
+- **Do** read the page cold, as that reader, before you call it done. A page that needs knowledge from another session,
+  another page, or the repository is not done.
+- **Do** say why an element exists: the problem it solves, and what goes wrong without it. When the element wraps a
+  tool the reader already knows, say why the known tool is not enough.
+  - OK: "`fhevm.createSelectFork` forks a chain, selects the fork, and prepares the FHEVM contracts of the fork.
+    `vm.createSelectFork` forks the chain only: the next call to the library, as `encryptUint32`, reverts with
+    `FORK DRIFT`."
+  - Not OK: "`fhevm.createSelectFork` creates and selects a fork." The reader then asks why `vm` is not enough.
+- **Do** state the default and the initial state of each setting: what a test starts with, as the default group of each
+  alias, or a mirror that is on by default.
+- **Do** write for the tool of the product first. A Forge guide installs with forge install and runs `forge test`; npm,
+  Soldeer, and other methods come after, in one short note.
+- **Don't** document an element that is not public. [PUBLIC_API.md](../../../forge-fhevm-std/PUBLIC_API.md) of the
+  package decides what is public, and only the owner adds to it. An internal library, a debug configuration, or an
+  environment variable that only the tests of the repository read stays out of the doc, even when the code is
+  reachable.
+- **Don't** document an element that is not ready to explain. Remove the entry, and tell the owner, rather than publish a
+  page that the reader cannot understand.
+- **Don't** show a command of the repository on a public page, as
+  `forge test --match-path test/examples/encrypt/EncryptValues.t.sol`. The reader has no such file.
+
+#### Structure
+
+- **Do** open a reference page on its own element: the first sentence says what the element does or is. The context,
+  the problem, and the other elements come after.
+  - OK: "`cleartextChain(alias)` describes a chain that runs no FHEVM protocol, so that a test can fork the chain with
+    the cleartext stack of the library."
+  - Not OK: "`getFhevmChain` reads the table of the chains that run the protocol…" on the page of `cleartextChain`.
+- **Do** define a concept before you use it. A concept enters through a situation, then its definition, then its use.
+  A concept that another page defines is linked at its first mention on the page.
+  - OK: "When the fork did not compute the handle and the store holds no value for it, the handle is unknown, and the
+    read returns what the fork unknown policy of its type says." The next paragraph starts: "A fork unknown policy
+    is…"
+  - Not OK: "…and no policy answers." The reader has never met a policy.
+- **Do** give one mode to each page: a reference describes, a guide gives steps for one task, a concept explains. A
+  troubleshooting entry gives the symptom as the tool prints it, then the cause, then the fix.
+- **Do** present a problem, then its solution, on one example that shows both.
+- **Do** explain a mechanism, as the proof of a public decryption, in numbered steps, with one tested example that
+  shows every step, the contract side included.
+- **Do** explain a term, a flag, or an option before the first code that uses it, not in a later section.
+- **Do** keep every part of a page consistent with every other part. A workflow shows the setup that the page
+  recommends. Two pieces of advice never contradict each other, as "pin the block" and "a public endpoint serves recent
+  blocks only".
+- **Do** keep one meaning for each term on a page. "Every test" and "every test file" are two claims; pick the one
+  that is true and use it everywhere.
+- **Do** say what the doc covers. Don't list what it leaves out.
+- **Don't** repeat. A list that the page already gives does not come back in its related links. A trap that many
+  elements share gets one flag on each element and one page that explains the trap, not the same callout on every
+  page.
+- **Don't** start a page, or a section, with something that is not its subject. A reader who opens the page of
+  `cleartextChain` and first reads about `getFhevmChain` does not know which element the page describes. Another
+  element comes in only after the subject, and only when the subject needs it, as the problem that the subject solves.
+- **Don't** leave a vague sentence. Each sentence says who does what, and with what result.
+  - Not OK: "`resetForkUnknown` on a handle that the fork computed leads here."
+  - OK: "`resetForkUnknown` deletes the value of a handle. When the fork computed that handle, the next read finds no
+    value and reverts with `CleartextErrorUnrecordedResult`." Put the sentence where the page explains resetting, not
+    in an unrelated list.
+
+#### Words
+
+- **Do** name the thing when a reader could hesitate over "it" or "its": a sentence that names two things before the
+  pronoun, a pronoun far from its noun, a sentence that starts with "It", or an "it" that could be the function or its
+  result. Keep "it" where the referent is obvious, so that the text does not repeat a name too often.
+- **Don't** chain "it" from sentence to sentence. After two or three "it", the reader no longer knows whether "it" is
+  the function, its argument, or its result.
+  - Not OK: "It returns the chain of its default group. It reverts when it is not in the table, and it then names
+    it."
+  - OK: "`getFhevmChain(alias)` returns the chain of the default group of `alias`. The function reverts when the table
+    does not hold `alias`, and the message names the alias."
+- **Do** name the actor of each action.
+  - OK: "Call `decryptPublicWithSignatures` in the test of a contract that checks the proof."
+  - Not OK: "Use this function to test that path."
+- **Do** write the real name: the contract name for the contract (`FHECounter`), the variable name for the value
+  (`_count`), the instance name for the instance in a test (`counter`). A generic noun, as "counter", only describes
+  the kind of contract: "a counter whose value stays encrypted".
+- **Do** use the words of the API. A value that `FHE.makePubliclyDecryptable` opens is "publicly decryptable", not
+  "open to everyone". Pair the words of a contrast, as off-chain and on-chain.
+- **Do** call an encrypted value a handle: the 32-byte reference to an encrypted value, not a number. A parameter that
+  holds a handle is named `handle`; a parameter that holds a number to encrypt is named `value`.
+  - Not OK: `plaintexts.plaintext(value)`, which reads as if `value` were `1`, `2` or `3`.
+  - OK: `plaintexts.plaintext(handle)`.
+- **Do** use the term that the reader would search for: "an archive node", not "an endpoint that serves the state of
+  old blocks too".
+- **Do** state a limit as a fact of the specification, not as an order.
+  - OK: "The fields of `TypedValue` are internal, can change in any version, and are not supported."
+  - Not OK: "Never build it by hand, and never read its fields."
+- **Do** keep an analogy short and direct, as one line of code: "TypeScript analogy: a tagged union,
+  `{ type: 'euint32'; value: bigint } | { type: 'ebool'; value: boolean }`."
+- **Do** write text that stays true across versions: `<vN>` and `<vN+1>` rather than a version number, unless the page
+  is about that version.
+- **Do** capitalize a person in prose and in comments, as Alice and Bob. Code keeps its spelling: `alice`,
+  `makeAddr("alice")`.
+- **Don't** call a value "cleartext" unless it is the result of a decryption ([NR-96](../entries/NR-96.md)).
+
+#### Examples
+
+- **Do** make the code of a guide complete and copyable: every name declared, the base contract named, and only the
+  public API of the product. A helper of the repository, as `ForkBlocks`, never appears in a guide; at most one line
+  says that the repository wraps the same steps in a helper. A reference example is a fragment that shows the call
+  ([NR-95](../entries/NR-95.md)).
+- **Do** show a trap with an OK example and a Not OK example, each titled so, and put a comment on the line of the
+  problem.
+
+  ```solidity
+  // Not OK: getFhevmChain returns only the chains that run the FHEVM protocol. Arbitrum runs none.
+  vm.expectRevert(bytes("StdFhevmChains getFhevmChain(string): Chain with alias \"arbitrum\" not found in any FHEVM group."));
+  this.getFhevmChainExternally("arbitrum");
+  ```
+
+- **Do** make the example show what the text talks about. A text about Arbitrum has an example on Arbitrum, not on
+  anvil.
+- **Do** follow a quoted code block with one or two plain sentences: the rule, then what happens in this case.
+  - OK: "An encrypted input belongs to the account it was encrypted for. Here the input is encrypted for Alice, but Bob
+    sends the input, so `FHE.fromExternal` rejects the input with `InvalidSigner`."
+  - Not OK: a list of the helpers, constants, and variables of the test. Rename an unclear name in the test instead.
+- **Do** give a test a name that says what it shows, and add a comment when the case is rare, as a test that reads a
+  value with the accessor of another type.
+- **Don't** name a variable after a protocol contract that the variable does not hold: a counter instance is
+  `counter`, never `acl`.
+- **Don't** put `#` comments inside a block of commands. Give one copyable block for each command, with the
+  explanation in the text around the blocks.
+
+#### Callouts and flags
+
+- **Do** choose the color of a callout by its consequence. A mistake that makes a test fail is a warning, orange. Red
+  is kept for a misuse that makes a test pass while it proves nothing, as a stated value picked to make an assertion
+  pass, and for a loss of funds or secrets.
+- **Do** turn an action that cannot be undone into a warning: "Nobody can undo the call."
+- **Do** warn about a setup that fails silently, as a CI fork job whose secret is missing: every fork test skips, and
+  the job passes.
+- **Do** put a flag on an element only when the flag describes that element directly, and only when the flag changes
+  how a test uses the element. An error that an accessor raises does not carry the flag of the accessor.
+- **Do** give a concept of the protocol, as a handle or public decryption, one sentence and a link to the protocol
+  docs, never a copy.

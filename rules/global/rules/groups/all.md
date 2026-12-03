@@ -205,14 +205,14 @@ Evidence:
 
 A package that publishes a `pkg/` can document itself in `<package>/docs/`, next to `pkg/`. The folder is optional: `host-contracts-cleartext` has none. A `docs/` folder anywhere else is refused.
 
-Every docs folder holds a `skills/` folder. Git tracks files, not folders, so an empty `skills/` needs a file to survive a clone. The docs folder of a product of [NR-99](../../../fhevm-npm/rules/entries/NR-99.md) also holds its hand-written pages and their `SUMMARY.md`, next to `skills/`.
+Every docs folder holds a `skills/` folder. Git tracks files, not folders, so an empty `skills/` needs a file to survive a clone. The docs folder of a product of [NR-99](../../../fhevm-npm/rules/entries/NR-99.md) also holds its hand-written pages, their `SUMMARY.md`, and their export map `export-map.json` ([NR-106](../../../fhevm-npm/rules/entries/NR-106.md)), next to `skills/`.
 
 The folder is committed, and npm never publishes it, because it is outside `pkg/`. Who reads it depends on the part:
 
 - **`skills/`**: no tool of the workspace reads it: no formatter, linter, compiler, test runner, link checker, or `fhevm-npm` check. Its files are written for a user of the package, in the layout of the user's project, so the rules of this workspace do not apply to them.
 - **The pages**: only the doc checks of NR-98 to NR-105, `check md-links` ([R-07](../entries/R-07.md)), and the doc site of the product ([NR-97](../../../fhevm-npm/rules/entries/NR-97.md)) read them. No build, test, or publish reads them, so the workspace passes its checks with the pages deleted. Prettier and ESLint read none of them: the pages are written to be read as rendered, and the doc checks own their form.
 
-`fhevm-npm check docs` checks the location and the `skills/` folder, that git does not ignore the folder, and that Prettier and ESLint, run from the package, read none of its files. It also reads the pages, to compare them with their `SUMMARY.md` ([NR-99](../../../fhevm-npm/rules/entries/NR-99.md)), and `check md-links` checks their links.
+`fhevm-npm check docs` checks the location and the `skills/` folder, that git does not ignore the folder, and that Prettier and ESLint, run from the package, read none of its files. It also reads the pages, to compare them with their `SUMMARY.md` ([NR-99](../../../fhevm-npm/rules/entries/NR-99.md)) and with their export map (NR-106), and `check md-links` checks their links.
 
 <a id="r-10"></a>
 
