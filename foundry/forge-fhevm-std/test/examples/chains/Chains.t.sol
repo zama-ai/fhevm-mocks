@@ -119,11 +119,11 @@ contract ChainsExample is TestFhevm {
 
     // [!region fallback]
     function test_turnTheBuiltInRpcUrlsOff() public {
-        // polygon_amoy has a built-in RPC URL, and the run gives none of its own.
+        // bnb_smart_chain_testnet has a built-in RPC URL, and the run gives none of its own.
         setFallbackToDefaultFhevmRpcUrls(false);
 
         vm.expectRevert();
-        this.getFhevmChainExternally("testnet", "polygon_amoy");
+        this.getFhevmChainExternally("testnet", "bnb_smart_chain_testnet");
     }
 
     function getFhevmChainExternally(string memory group, string memory chainAlias)
