@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
+import {FhevmProtocolConfig} from "../../../pkg/src/IFhevm.sol";
 import {TestFhevm} from "../../../pkg/src/TestFhevm.sol";
 import {EncryptedValues} from "../contracts/EncryptedValues.sol";
 
@@ -21,6 +22,27 @@ contract FhevmInMemoryExample is TestFhevm {
     }
 
     // [!endregion notForked]
+
+    // [!region protocol]
+    function test_theContractUsesTheFhevmContractsOfTheTest() public view {
+        FhevmProtocolConfig memory config = fhevm.protocol();
+
+        // EncryptedValues stored the addresses of its FHEVM contracts in its constructor: the same three addresses.
+        assertEq(getCoprocessorConfig(address(values)).ACLAddress, config.acl);
+        assertEq(getCoprocessorConfig(address(values)).CoprocessorAddress, config.executor);
+        assertEq(getCoprocessorConfig(address(values)).KMSVerifierAddress, config.kmsVerifier);
+    }
+
+    // [!endregion protocol]
+
+    // [!region hasProtocol]
+    function test_theInMemoryStackIsKnownFromTheStart() public view {
+        // TestFhevm deployed the in-memory stack in its constructor: the test knows its FHEVM contracts.
+        assertTrue(fhevm.hasProtocol());
+        assertTrue(fhevm.protocol().acl != address(0));
+    }
+
+    // [!endregion hasProtocol]
 
     // [!region snapshots]
     function test_revertToASnapshot() public {

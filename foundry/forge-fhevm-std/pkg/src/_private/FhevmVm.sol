@@ -28,9 +28,10 @@ import {
 } from "../_host/_internal/LocalHostAddresses.sol";
 import {FHEVM_LOCAL_GROUP, StdFhevmChains} from "../StdFhevmChains.sol";
 import {LibFhevmFail} from "./LibFhevmFail.sol";
-// The supported subset of the handle, and the HCU reading: re-exported, so an import of either from here still works.
+// The supported subset of the handle, the HCU reading and the current stack's three addresses: re-exported, so an
+// import of any of them from here still works.
 // forge-lint: disable-next-line(unused-import)
-import {IFhevm, FhevmHCUMeter} from "../IFhevm.sol";
+import {IFhevm, FhevmHCUMeter, FhevmProtocolConfig} from "../IFhevm.sol";
 
 /// @dev `keccak256("fhevm cheat code")`, the same derivation forge uses for `vm`.
 address constant FHEVM_VM_ADDRESS = address(uint160(uint256(keccak256("fhevm cheat code"))));
@@ -38,13 +39,6 @@ address constant FHEVM_VM_ADDRESS = address(uint160(uint256(keccak256("fhevm che
 /// @dev What `currentForkId()` answers when no fork is active. Fork ids count from 0, so 0 cannot mean
 ///      "none"; this can, since forge will never hand out 2^256-1 of them.
 uint256 constant NO_FORK = type(uint256).max;
-
-/// @notice The three addresses a dApp is configured with — the stack this test is pointed at.
-struct FhevmProtocolConfig {
-    address acl;
-    address executor;
-    address kmsVerifier;
-}
 
 /**
  * @notice The stack this test is pointed at, RESOLVED: the three declared addresses plus everything the
@@ -180,9 +174,9 @@ interface IFhevmVm is IFhevm {
 
     // -- The current stack ----------------------------------------------------
 
-    /// @notice The stack this test is pointed at: the local cleartext one by default, the fork's after a
-    ///         fork operation on this handle. All zero before `StdFhevm`'s constructor ran.
-    function protocol() external view returns (FhevmProtocolConfig memory);
+    // `protocol()` and `hasProtocol()` are declared by `IFhevm`: the stack this test is pointed at (the local
+    // cleartext one by default, the fork's after a fork operation on this handle, all zero while it is unknown),
+    // and whether there is one.
 
     /// @notice Points the test at a stack, and the replay at that stack's executor. The local run calls it
     ///         with the local addresses; a fork operation calls it with the fork's; a test may call it to
@@ -529,6 +523,10 @@ contract FhevmVm is IFhevmVm {
 
     function protocol() external view returns (FhevmProtocolConfig memory) {
         return _protocol;
+    }
+
+    function hasProtocol() external view returns (bool) {
+        return _protocol.executor != address(0);
     }
 
     function setProtocol(address acl, address executor, address kmsVerifier) external {

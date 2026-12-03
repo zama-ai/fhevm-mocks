@@ -1,0 +1,35 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "fhevm.hasProtocol",
+  "api": {
+    "contract": "IFhevm",
+    "source": "pkg/src/IFhevm.sol",
+    "name": "hasProtocol",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "view",
+        "parameters": [],
+        "returns": [
+          {
+            "name": "",
+            "type": "bool",
+            "description": "`true` when the library knows the stack that the test is on, `false` when `fhevm.protocol()` returns three zero addresses."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns whether the library knows the FHEVM contracts that the test currently runs against.",
+    "description": "`fhevm.hasProtocol()` returns `true` when the library knows the stack that the test is on, and `false` when the library does not. A stack is one deployment of the FHEVM contracts, and [Local and forked stacks](docs:concepts/local-and-forked-stacks.md) describes the two kinds of stack that a test runs on. `fhevm.hasProtocol()` never reverts.\n\n`fhevm.hasProtocol()` is `true` in a test that inherits `TestFhevm` and runs no fork, from the constructor on, and after `fhevm.createSelectFork(chain)`.\n\n`fhevm.hasProtocol()` is `false` on a fork that only a URL describes, until the first SDK call finds the stack: in a run that `forge test --fork-url <url>` starts, and after `fhevm.selectFork(forkId)` for a fork that `vm.createFork(url)` created. `fhevm.protocol()` then returns three zero addresses instead of a revert, and the page of `fhevm.protocol` explains when the situation ends.\n\nCall `fhevm.hasProtocol()` before a test reads `fhevm.protocol()` on such a fork, so that the test fails on a clear assertion and not on a call to the zero address.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/fhevm/InMemory.t.sol", "region": "hasProtocol" },
+      { "path": "test/examples/fhevm/Forks.t.sol", "region": "noProtocol" }
+    ],
+    "related": ["fhevm.protocol", "fhevm.isForked"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-0f9mEnbxsJAtp040CYtUZbBhBhgOgNFDLROld83q0jM="
+  }
+}

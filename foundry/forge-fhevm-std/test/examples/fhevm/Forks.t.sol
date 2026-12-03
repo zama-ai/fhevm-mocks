@@ -114,6 +114,41 @@ contract FhevmForksExample is TestFhevm {
 
     // [!endregion createForkNotOk]
 
+    // [!region noProtocol]
+    function test_aForkCreatedThroughVmHasNoKnownProtocol() public {
+        vm.skip(!forked);
+
+        // On the in-memory stack, the test knows its FHEVM contracts.
+        assertTrue(fhevm.hasProtocol());
+
+        // vm creates the fork from a URL, and the library never learns which stack of Sepolia the fork holds.
+        uint256 forkId = vm.createFork(sepolia.rpcUrl, older);
+        fhevm.selectFork(forkId);
+
+        // No revert: hasProtocol answers false, and protocol returns three zero addresses.
+        assertFalse(fhevm.hasProtocol());
+        assertEq(fhevm.protocol().acl, address(0));
+        assertEq(fhevm.protocol().executor, address(0));
+        assertEq(fhevm.protocol().kmsVerifier, address(0));
+    }
+
+    // [!endregion noProtocol]
+
+    // [!region protocolOnAFork]
+    function test_aForkOfAChainHasTheProtocolOfThatChain() public {
+        vm.skip(!forked);
+
+        fhevm.createSelectFork(sepolia, older);
+
+        // The chain form names the stack: the test knows the FHEVM contracts of the fork at once.
+        assertTrue(fhevm.hasProtocol());
+        assertEq(fhevm.protocol().acl, sepolia.acl);
+        assertEq(fhevm.protocol().executor, sepolia.fhevmExecutor);
+        assertEq(fhevm.protocol().kmsVerifier, sepolia.kmsVerifier);
+    }
+
+    // [!endregion protocolOnAFork]
+
     // [!region notOk]
     function test_notOk_forkThroughVm() public {
         vm.skip(!forked);
