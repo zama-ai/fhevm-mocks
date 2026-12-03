@@ -18,7 +18,7 @@
   ],
   "source": {
     "repository": "https://github.com/zama-ai/protocol-registry-internal",
-    "commit": "1e18f68e73c2059dfc60df9eb5c24b67b13c6fe6",
+    "commit": "a51a065144b6461db1ec17af4ab5c898292fcc0f",
     "files": ["dist/mainnet.json", "dist/testnet.json", "dist/devnet.json"]
   },
   "networks": {
@@ -49,6 +49,18 @@
             "kmsVerifier": { "address": "0x77627828a55156b04Ac0DC0eb30467f1a552BB03" },
             "pauserSet": { "address": "0xbBfE1680b4a63ED05f7F80CE330BED7C992A586C" },
             "protocolConfig": { "address": "0xD8236B57394f90726b26aB25D38CeAC776E1a7C4" }
+          }
+        },
+        "bsc": {
+          "id": 56,
+          "contracts": {
+            "acl": { "address": "0xf54F39596A0CADd7b6f3611053e710CC334f5bc9" },
+            "fhevmExecutor": { "address": "0x2bD8708Aab9DE5D65f52E351893878e4D6a0db25" },
+            "hcuLimit": { "address": "0x583C297C7A03F2Ed75fA66116CE4765CCe5A4A27" },
+            "inputVerifier": { "address": "0x0F2F81FCE830d920B83fF67BA0b3CB2F1eD05104" },
+            "kmsVerifier": { "address": "0x38956e8Cf7Fd93C1EC70740b14Ba81CB75cFa06F" },
+            "pauserSet": { "address": "0xdAB627aD1163E9494d62a37643DEc8AAA5a8C3D6" },
+            "protocolConfig": { "address": "0xe66Ce856Eb5206237b3F5e6bC33B76aeEE05D839" }
           }
         },
         "polygon": {

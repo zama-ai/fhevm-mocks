@@ -48,6 +48,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check extraneous': ['NR-65'],
   'check installed-optionals': ['NR-93'],
   'check forge-std-chains': ['NR-91'],
+  'check fhevm-chains-origin': ['NR-95'],
   'check docs': ['R-09'],
   // NR-91 for the generated copy: `--check` compares common-vendored/src/fhevm-chains.ts with the config.
   'generate chain-constants': ['NR-91'],
