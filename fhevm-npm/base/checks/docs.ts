@@ -8,9 +8,7 @@ import { DOCS_DIRECTORY, DOCS_SKILLS_DIRECTORY } from '../paths.ts';
 
 /** The sections of the pages of a product, in their order (NR-99). A section with no page is left out. */
 export const DOC_SECTIONS = [
-  'Overview',
-  'Installation',
-  'Quickstart',
+  'Introduction',
   'Tutorial',
   'Guides',
   'Concepts',

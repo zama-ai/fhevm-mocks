@@ -64,3 +64,4 @@ join the supported API.
 - [Concepts](concepts/cleartext-stack.md): what the cleartext stack replaces, and what stays the same.
 - [API reference](../reference/): every function of `TestFhevm`, with tested examples.
 - [Troubleshooting](troubleshooting.md): a symptom, the cause, and the fix.
+- [Changelog](changelog.md): the changes of each version that break a test, and the line to change.

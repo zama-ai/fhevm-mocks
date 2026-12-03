@@ -114,7 +114,7 @@ test('check docs: pages that SUMMARY.md lists, under sections of NR-99 in their 
       'SUMMARY.md': [
         '# Summary',
         '',
-        '## Overview',
+        '## Introduction',
         '',
         '- [Overview](index.md)',
         '',
@@ -156,12 +156,12 @@ test('check docs: a section heading outside NR-99, twice, or out of its order is
     ROOT,
     manifest,
     withPages({
-      'SUMMARY.md': ['## Guides', '## Overview', '## Recipes', '## Guides', '- [Overview](index.md)'].join('\n'),
+      'SUMMARY.md': ['## Guides', '## Introduction', '## Recipes', '## Guides', '- [Overview](index.md)'].join('\n'),
       'index.md': '# Overview\n',
     }),
   );
   assert.deepEqual(nr99(inspection), [
-    ['./lib/plugin/docs/SUMMARY.md', '2: the section Overview comes after Guides, against the order of NR-99'],
+    ['./lib/plugin/docs/SUMMARY.md', '2: the section Introduction comes after Guides, against the order of NR-99'],
     ['./lib/plugin/docs/SUMMARY.md', '3: Recipes is not a section of NR-99'],
     ['./lib/plugin/docs/SUMMARY.md', '4: the section Guides comes twice'],
   ]);
@@ -174,7 +174,7 @@ test('check docs: a page that SUMMARY.md does not list, lists twice, lists befor
     withPages({
       'SUMMARY.md': [
         '- [Early](early.md)',
-        '## Overview',
+        '## Introduction',
         '- [Overview](index.md)',
         '- [Again](index.md)',
         '- [Gone](gone.md)',
@@ -199,7 +199,7 @@ const nr106 = (inspection: ReturnType<typeof inspectDocs>) =>
     .filter((violation) => violation.rule === 'NR-106')
     .map(({ packageKey, message }) => [packageKey, message]);
 
-const SUMMARY = ['## Overview', '- [Overview](index.md)', '## Guides', '- [Guide](guides/guide.md)'].join('\n');
+const SUMMARY = ['## Introduction', '- [Overview](index.md)', '## Guides', '- [Guide](guides/guide.md)'].join('\n');
 
 test('check docs: pages without export-map.json are refused', () => {
   const inspection = inspectDocs(

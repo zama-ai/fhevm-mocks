@@ -3,6 +3,7 @@
   "root": "foundry",
   "pages": {
     "agents.md": "foundry/agents.md",
+    "changelog.md": "foundry/changelog.md",
     "concepts/cleartext-stack.md": "foundry/concepts/cleartext-stack.md",
     "concepts/handles-inputs-and-the-acl.md": "foundry/concepts/handles-inputs-and-the-acl.md",
     "concepts/local-and-forked-stacks.md": "foundry/concepts/local-and-forked-stacks.md",
