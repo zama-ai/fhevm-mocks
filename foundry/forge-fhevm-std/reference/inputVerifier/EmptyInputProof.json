@@ -1,0 +1,24 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "inputVerifier.EmptyInputProof",
+  "api": {
+    "kind": "error",
+    "contract": "IInputVerifier",
+    "source": "pkg/src/interfaces/IInputVerifier.sol",
+    "name": "EmptyInputProof",
+    "parameters": []
+  },
+  "doc": {
+    "summary": "Reverts the verification of an input when the proof is empty.",
+    "description": "`EmptyInputProof` is the revert of the input verifier when a dApp asks it to verify a handle with an empty proof, by a direct call to `FHEVMExecutor.verifyInput`. `FHE.fromExternal` never reaches it: on an empty proof, it checks that the caller is allowed on the handle instead, and reverts with `SenderNotAllowedToUseHandle` of the FHE library.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol",
+        "region": "emptyInputProof"
+      }
+    ],
+    "related": ["inputVerifier.DeserializingInputProofFail"],
+    "seeAlso": []
+  }
+}
