@@ -2,6 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
+import {IHCULimit} from "../../pkg/src/interfaces/IHCULimit.sol";
 import {FhevmHCUMeter} from "../../pkg/src/_private/FhevmVm.sol";
 import {
     FHEVM_EXECUTOR_ADDRESS,
@@ -27,8 +28,6 @@ contract DeepChain {
 /// `disableHCUDepthLimit` is a cheat on the CURRENT stack's HCULimit, applied through `fhevm` as the ACL
 /// owner. Proven the way rule 7.1 asks: the cap trips live first, then the same chain goes through.
 contract DisableHCUDepthLimitTest is TestFhevm {
-    /// `HCULimit.HCUTransactionDepthLimitExceeded()`, spelled as a selector: the test must not import the host source.
-    bytes4 internal constant DEPTH_EXCEEDED = bytes4(keccak256("HCUTransactionDepthLimitExceeded()"));
     uint256 internal constant TOO_DEEP = 40;
 
     DeepChain internal chain;
@@ -42,7 +41,7 @@ contract DisableHCUDepthLimitTest is TestFhevm {
 
     // [!region depthCapTrips]
     function test_theLocalStackCapsDepth() public {
-        vm.expectRevert(DEPTH_EXCEEDED);
+        vm.expectRevert(IHCULimit.HCUTransactionDepthLimitExceeded.selector);
         chain.run(TOO_DEEP);
     }
 

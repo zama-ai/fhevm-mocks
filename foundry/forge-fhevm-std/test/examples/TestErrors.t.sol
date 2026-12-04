@@ -2,17 +2,12 @@
 pragma solidity ^0.8.24;
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
+import {IFHEVMExecutor} from "../../pkg/src/interfaces/IFHEVMExecutor.sol";
 
 import {TestErrors} from "./contracts/TestErrors.sol";
 
 /// Port of hardhat/v3/e2e/test/internal/TestErrors.test.ts.
-///
-/// `ACLNotAllowed` is declared by the stack's FHEVMExecutor, which this test never imports (golden
-/// rule: nothing from `_host`). The hardhat suite hands chai a bare ABI fragment for the same reason;
-/// here the selector is computed from the same signature.
 contract TestErrorsTest is TestFhevm {
-    bytes4 internal constant ACL_NOT_ALLOWED = bytes4(keccak256("ACLNotAllowed(bytes32,address)"));
-
     TestErrors internal testErrors;
     address internal alice;
 
@@ -32,7 +27,7 @@ contract TestErrorsTest is TestFhevm {
 
     /// hardhat: 'Test ACL error permissions'
     function test_aclErrorPermissions() public {
-        vm.expectPartialRevert(ACL_NOT_ALLOWED);
+        vm.expectPartialRevert(IFHEVMExecutor.ACLNotAllowed.selector);
         vm.prank(alice);
         testErrors.add(456);
     }
