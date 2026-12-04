@@ -1,0 +1,45 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "acl.ExpirationDateAlreadySetToSameValue",
+  "api": {
+    "kind": "error",
+    "contract": "IACL",
+    "source": "pkg/src/interfaces/IACL.sol",
+    "name": "ExpirationDateAlreadySetToSameValue",
+    "parameters": [
+      {
+        "name": "delegator",
+        "type": "address",
+        "description": "The contract that asked for the delegation: the caller of the ACL."
+      },
+      {
+        "name": "delegate",
+        "type": "address",
+        "description": "The account that the delegation names as the delegate."
+      },
+      {
+        "name": "contractAddress",
+        "type": "address",
+        "description": "The contract whose values the delegation covers."
+      },
+      {
+        "name": "expirationDate",
+        "type": "uint256",
+        "description": "The expiration date that the delegation already has."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts `FHE.delegateUserDecryption` when the delegation already has this expiration date.",
+    "description": "`ExpirationDateAlreadySetToSameValue` is the revert of the ACL when a contract delegates again, in a later block, with the expiration date that the delegation already has.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/acl/AclErrors.t.sol",
+        "region": "expirationDateAlreadySetToSameValue"
+      }
+    ],
+    "related": ["acl.AlreadyDelegatedOrRevokedInSameBlock"],
+    "seeAlso": []
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "fhevmExecutor.ACLNotAllowed",
+  "api": {
+    "kind": "error",
+    "contract": "IFHEVMExecutor",
+    "source": "pkg/src/interfaces/IFHEVMExecutor.sol",
+    "name": "ACLNotAllowed",
+    "parameters": [
+      {
+        "name": "handle",
+        "type": "bytes32",
+        "description": "The handle of the operand that the caller may not use."
+      },
+      {
+        "name": "account",
+        "type": "address",
+        "description": "The contract that called the operation."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts an FHE operation when the calling contract is not allowed to use one of its operands.",
+    "description": "`ACLNotAllowed` is the revert of the FHEVM executor when an operand of an FHE operation is a handle that the ACL does not allow the calling contract to use, neither persistently nor for the transaction. A contract gets that permission from `FHE.allowThis` or `FHE.allow` of the contract that owns the value.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/fhevmExecutor/FhevmExecutorErrors.t.sol",
+        "region": "aclNotAllowed"
+      }
+    ],
+    "related": ["acl.SenderNotAllowed"],
+    "seeAlso": []
+  }
+}

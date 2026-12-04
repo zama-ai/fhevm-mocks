@@ -1,0 +1,24 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "fhevmExecutor.NotPowerOfTwo",
+  "api": {
+    "kind": "error",
+    "contract": "IFHEVMExecutor",
+    "source": "pkg/src/interfaces/IFHEVMExecutor.sol",
+    "name": "NotPowerOfTwo",
+    "parameters": []
+  },
+  "doc": {
+    "summary": "Reverts `FHE.randEuintX(upperBound)` when the bound is not a power of two.",
+    "description": "`NotPowerOfTwo` is the revert of the FHEVM executor when the upper bound of a bounded random value is not a power of two. `FHE.randEuint8(3)` reverts; `FHE.randEuint8(4)` draws a value in [0, 4).",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/fhevmExecutor/FhevmExecutorErrors.t.sol",
+        "region": "notPowerOfTwo"
+      }
+    ],
+    "related": [],
+    "seeAlso": []
+  }
+}

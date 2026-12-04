@@ -1,0 +1,24 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "hcuLimit.HCUTransactionDepthLimitExceeded",
+  "api": {
+    "kind": "error",
+    "contract": "IHCULimit",
+    "source": "pkg/src/interfaces/IHCULimit.sol",
+    "name": "HCUTransactionDepthLimitExceeded",
+    "parameters": []
+  },
+  "doc": {
+    "summary": "Reverts an FHE operation when a chain of dependent operations passes the depth cap of the transaction.",
+    "description": "`HCUTransactionDepthLimitExceeded` is the revert of the HCU limit when the HCU of the longest chain of dependent FHE operations of one transaction pass the depth cap. Each operation on the result of the previous one adds to the depth. `disableHCUDepthLimit` lifts the cap on the local stack.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/hcuLimit/HcuLimitErrors.t.sol",
+        "region": "hcuTransactionDepthLimitExceeded"
+      }
+    ],
+    "related": ["hcuLimit.HCUTransactionLimitExceeded", "cheatsSafe.disableHCUDepthLimit"],
+    "seeAlso": []
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "acl.SenderCannotBeDelegate",
+  "api": {
+    "kind": "error",
+    "contract": "IACL",
+    "source": "pkg/src/interfaces/IACL.sol",
+    "name": "SenderCannotBeDelegate",
+    "parameters": [
+      {
+        "name": "delegate",
+        "type": "address",
+        "description": "The delegate: the calling contract itself."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts `FHE.delegateUserDecryption` when the calling contract names itself as the delegate.",
+    "description": "`SenderCannotBeDelegate` is the revert of the ACL when the delegate of a delegation of user decryption is the contract that asks for it.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/acl/AclErrors.t.sol",
+        "region": "senderCannotBeDelegate"
+      }
+    ],
+    "related": ["acl.SenderCannotBeContractAddress"],
+    "seeAlso": []
+  }
+}

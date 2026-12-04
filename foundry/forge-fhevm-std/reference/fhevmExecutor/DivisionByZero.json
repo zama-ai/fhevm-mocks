@@ -1,0 +1,24 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "fhevmExecutor.DivisionByZero",
+  "api": {
+    "kind": "error",
+    "contract": "IFHEVMExecutor",
+    "source": "pkg/src/interfaces/IFHEVMExecutor.sol",
+    "name": "DivisionByZero",
+    "parameters": []
+  },
+  "doc": {
+    "summary": "Reverts `FHE.div` and `FHE.rem` by the scalar 0.",
+    "description": "`DivisionByZero` is the revert of the FHEVM executor when `FHE.div` or `FHE.rem` divides by the scalar 0. The divisor of these operations is always a cleartext scalar, so the executor checks it before computing.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/fhevmExecutor/FhevmExecutorErrors.t.sol",
+        "region": "divisionByZero"
+      }
+    ],
+    "related": [],
+    "seeAlso": []
+  }
+}
