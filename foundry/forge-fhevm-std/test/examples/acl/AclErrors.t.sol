@@ -113,4 +113,30 @@ contract AclErrorsExample is TestFhevm {
     }
 
     // [!endregion notDelegatedYet]
+
+    // [!region delegatedForUserDecryption]
+    function test_delegationEmitsDelegatedForUserDecryption() public {
+        uint64 expirationDate = uint64(block.timestamp + 1 days);
+
+        // The first delegation of the triple: counter 1, no previous expiration date.
+        vm.expectEmit(address(fhevm.protocol().acl));
+        emit IACL.DelegatedForUserDecryption(address(probe), bob, address(other), 1, 0, expirationDate);
+        probe.delegate(bob, address(other), expirationDate);
+    }
+
+    // [!endregion delegatedForUserDecryption]
+
+    // [!region revokedDelegationForUserDecryption]
+    function test_revocationEmitsRevokedDelegationForUserDecryption() public {
+        uint64 expirationDate = uint64(block.timestamp + 1 days);
+        probe.delegate(bob, address(other), expirationDate);
+        vm.roll(block.number + 1);
+
+        // The revocation is the second change of the triple: counter 2.
+        vm.expectEmit(address(fhevm.protocol().acl));
+        emit IACL.RevokedDelegationForUserDecryption(address(probe), bob, address(other), 2, expirationDate);
+        probe.revoke(bob, address(other));
+    }
+
+    // [!endregion revokedDelegationForUserDecryption]
 }

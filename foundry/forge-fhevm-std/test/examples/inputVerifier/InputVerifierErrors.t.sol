@@ -6,6 +6,7 @@ import {externalEuint32} from "encrypted-types/EncryptedTypes.sol";
 import {TestFhevm, EncryptedInput} from "../../../pkg/src/TestFhevm.sol";
 import {IInputVerifier} from "../../../pkg/src/interfaces/IInputVerifier.sol";
 import {PublicVault} from "../contracts/PublicVault.sol";
+import {HostErrors} from "../contracts/HostErrors.sol";
 
 /// @notice The examples of the errors of `IInputVerifier`: quoted from their regions. Each test hands the vault an
 ///         encrypted value that `FHE.fromExternal` refuses, and catches the revert of the `InputVerifier`.
@@ -87,4 +88,18 @@ contract InputVerifierErrorsExample is TestFhevm {
     }
 
     // [!endregion deserializingInputProofFail]
+
+    // [!region emptyInputProof]
+    function test_verifyAnInputWithAnEmptyProof() public {
+        HostErrors dApp = new HostErrors();
+        (externalEuint32 value,) = encryptUint32(42, address(dApp), alice);
+        address executor = fhevm.protocol().executor;
+
+        // `FHE.fromExternal` skips the verifier on an empty proof; a dApp that calls the executor does not.
+        vm.expectRevert(IInputVerifier.EmptyInputProof.selector);
+        vm.prank(alice);
+        dApp.verifyInputDirectly(executor, externalEuint32.unwrap(value), "");
+    }
+
+    // [!endregion emptyInputProof]
 }

@@ -60,4 +60,15 @@ contract FhevmExecutorErrorsExample is TestFhevm {
     }
 
     // [!endregion invalidType]
+
+    // [!region incompatibleTypes]
+    function test_addValuesOfTwoTypes() public {
+        address executor = fhevm.protocol().executor;
+
+        // An euint32 plus an euint64, sent straight to the executor.
+        vm.expectRevert(IFHEVMExecutor.IncompatibleTypes.selector);
+        probe.addMixedTypesDirectly(executor);
+    }
+
+    // [!endregion incompatibleTypes]
 }
