@@ -1039,6 +1039,13 @@ test('the group of an interface drops its I: IFhevm is fhevm', () => {
   assert.equal(groupIdOf('ZamaConfig'), 'zamaConfig');
 });
 
+test('a leading acronym is one word, all in lower case: IACL is acl, IFHEVMExecutor is fhevmExecutor', () => {
+  assert.equal(groupIdOf('IACL'), 'acl');
+  assert.equal(groupIdOf('IFHEVMExecutor'), 'fhevmExecutor');
+  assert.equal(groupIdOf('IHCULimit'), 'hcuLimit');
+  assert.equal(groupIdOf('IInputVerifier'), 'inputVerifier');
+});
+
 test('an untagged error or constant of a public source is a violation, and gets no reference file', () => {
   const result = plan({
     existing: withDoc(new Map()),
