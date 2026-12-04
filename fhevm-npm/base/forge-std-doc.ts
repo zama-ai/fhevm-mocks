@@ -165,6 +165,10 @@ export function groupIdOf(contractName: string): string {
   const prefix = ['StdFhevm', 'Lib'].find((p) => contractName.startsWith(p) && contractName.length > p.length);
   const name = prefix === undefined ? contractName : contractName.slice(prefix.length);
 
+  // A leading acronym is one word: `ACL` → `acl`, `FHEVMExecutor` → `fhevmExecutor`, `HCULimit` → `hcuLimit`.
+  const acronym = /^[A-Z]+(?=[A-Z][a-z]|$)/.exec(name)?.[0];
+  if (acronym !== undefined && acronym.length > 1) return `${acronym.toLowerCase()}${name.slice(acronym.length)}`;
+
   return `${name.charAt(0).toLowerCase()}${name.slice(1)}`;
 }
 
