@@ -622,17 +622,37 @@ export function forgeStdApi(workspaceRoot: string): ForgeStdApi {
   }
 }
 
-/** The AST of a source, from any artifact forge wrote for it: each one holds the whole source unit. */
+/**
+ * The AST of a source, from any artifact forge wrote for it: each one holds the whole source unit.
+ *
+ * Two sources with the same file name, as `interfaces/IInputVerifier.sol` and
+ * `_host/_internal/interfaces/IInputVerifier.sol`, share artifact directories: forge resolves the clash
+ * artifact by artifact, so `out/IInputVerifier.sol/` can hold the `IInputVerifier.json` of one source next
+ * to the `FHEVMExecutor.json` of the other. So an artifact is chosen by the `absolutePath` of its AST, never
+ * by its directory alone.
+ */
 export function sourceUnitAst(outDirectory: string, sourcePath: string): unknown {
-  const artifactDirectory = join(outDirectory, basename(sourcePath));
-  const artifact = readdirSync(artifactDirectory)
-    .filter((file) => file.endsWith('.json'))
-    .sort()[0];
+  const candidates: string[] = [];
+  const walk = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const full = join(directory, entry.name);
+      if (entry.name === basename(sourcePath)) candidates.push(full);
+      else if (!entry.name.endsWith('.sol')) walk(full);
+    }
+  };
+  walk(outDirectory);
 
-  if (artifact === undefined) throw new Error(`forge wrote no artifact for ${sourcePath} in ${artifactDirectory}.`);
+  for (const artifactDirectory of candidates) {
+    for (const artifact of readdirSync(artifactDirectory)
+      .filter((file) => file.endsWith('.json'))
+      .sort()) {
+      const ast = (JSON.parse(readFileSync(join(artifactDirectory, artifact), 'utf8')) as { readonly ast?: unknown })
+        .ast as { readonly absolutePath?: unknown } | undefined;
+      if (ast === undefined) throw new Error(`The artifact ${artifact} of ${sourcePath} holds no AST.`);
+      if (typeof ast.absolutePath === 'string' && ast.absolutePath.endsWith(sourcePath)) return ast;
+    }
+  }
 
-  const ast = (JSON.parse(readFileSync(join(artifactDirectory, artifact), 'utf8')) as { readonly ast?: unknown }).ast;
-  if (ast === undefined) throw new Error(`The artifact ${artifact} of ${sourcePath} holds no AST.`);
-
-  return ast;
+  throw new Error(`forge wrote no artifact for ${sourcePath} in ${outDirectory}.`);
 }
