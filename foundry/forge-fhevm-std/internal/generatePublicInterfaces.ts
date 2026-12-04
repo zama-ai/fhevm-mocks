@@ -24,23 +24,26 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HOST_INTERFACES_DIR = join(ROOT, 'pkg', 'src', '_host', '_internal', 'interfaces');
 const DEST_DIR = join(ROOT, 'pkg', 'src', 'interfaces');
 
-/** The public errors of one host interface. */
+/** The public errors and events of one host interface. */
 export interface PublicInterface {
   /** The host interface they are copied from, in pkg/src/_host/_internal/interfaces/. */
   readonly from: string;
-  /** Their names, in the order of the public file. */
+  /** The names of its errors, in the order of the public file. */
   readonly errors: readonly string[];
+  /** The names of its events, written after the errors. A test names an event in `vm.expectEmit`. */
+  readonly events?: readonly string[];
 }
 
 /**
- * The public interfaces, by name. An error belongs here when a test can meet it through the public API
- * or through the FHE library, not because the host contract declares it. Each one is reached by an
+ * The public interfaces, by name. An error belongs here when the test of a dApp can meet it, not because
+ * the host contract declares it. A dApp reaches the host three ways: through the FHE library, by a direct
+ * call to a host contract (as `FHEVMExecutor.verifyInput`), and with a raw handle wrapped as another type
+ * (as `euint64.wrap(h)`), which the types of the FHE library cannot check. Each error is reached by an
  * example of test/examples/<group>/.
  */
 export const PUBLIC_ERRORS: Readonly<Record<string, PublicInterface>> = {
-  // Reached by `FHE.fromExternal(handle, proof)`, through `FHEVMExecutor` into `InputVerifier.verifyInput`.
-  // Not `EmptyInputProof`: with an empty proof, `FHE.fromExternal` checks the ACL instead of calling
-  // `verifyInput`, and reverts with `SenderNotAllowedToUseHandle`.
+  // Reached by `FHE.fromExternal(handle, proof)`, or by a direct `FHEVMExecutor.verifyInput`, into
+  // `InputVerifier.verifyInput`.
   IInputVerifier: {
     from: 'IInputVerifier',
     errors: [
@@ -54,11 +57,14 @@ export const PUBLIC_ERRORS: Readonly<Record<string, PublicInterface>> = {
       'InvalidIndex',
       // The proof is shorter than its header says.
       'DeserializingInputProofFail',
+      // The proof is empty. Not through `FHE.fromExternal`, which checks the ACL instead of the proof on an
+      // empty proof; through a direct `FHEVMExecutor.verifyInput`.
+      'EmptyInputProof',
     ],
   },
-  // Reached by every FHE operation. Not `UpperBoundAboveMaxTypeValue`: the typed bound of `FHE.randEuintX`
-  // cannot exceed the type, and `NotPowerOfTwo` is checked first. Not `IsNotScalar`, `IncompatibleTypes`,
-  // `UnsupportedType`: the types of the FHE library rule them out.
+  // Reached by every FHE operation. Not yet seen in a dApp test, so not listed: `UpperBoundAboveMaxTypeValue`,
+  // `IsNotScalar`, `UnsupportedType`. A direct call to the executor can reach each of them; add one when a
+  // dApp test meets it.
   IFHEVMExecutor: {
     from: 'IFHEVMExecutor',
     errors: [
@@ -70,6 +76,10 @@ export const PUBLIC_ERRORS: Readonly<Record<string, PublicInterface>> = {
       'NotPowerOfTwo',
       // `FHE.fromExternal` of a handle wrapped as another encrypted type.
       'InvalidType',
+      // The operands of one operation are of two types. Through a direct call to the executor, or through a
+      // handle wrapped as another type with an FHE library older than 0.13.4; from 0.13.4, the library checks
+      // the type of a handle first, and the same wrap reverts with `InvalidType`.
+      'IncompatibleTypes',
     ],
   },
   // Reached by every FHE operation, through `FHEVMExecutor`. The host interface is the cleartext one: no
@@ -109,6 +119,12 @@ export const PUBLIC_ERRORS: Readonly<Record<string, PublicInterface>> = {
       // `FHE.revokeUserDecryptionDelegation` of a delegation that does not exist.
       'NotDelegatedYet',
     ],
+    events: [
+      // Emitted by `FHE.delegateUserDecryption`.
+      'DelegatedForUserDecryption',
+      // Emitted by `FHE.revokeUserDecryptionDelegation`.
+      'RevokedDelegationForUserDecryption',
+    ],
   },
 };
 
@@ -126,21 +142,46 @@ function _group(interfaceName: string): string {
   return bare.charAt(0).toLowerCase() + bare.slice(1);
 }
 
-/** Every `error Name(...);` of a host interface, by name, as written there. */
-function _hostErrors(source: string): Map<string, string> {
-  const errors = new Map<string, string>();
-  for (const match of source.matchAll(/^\s*(?<declaration>error\s+(?<name>\w+)\s*\([^)]*\)\s*;)/gm)) {
+/** The kind of a declaration this generator copies. */
+type DeclarationKind = 'error' | 'event';
+
+/** Every `<kind> Name(...);` of a host interface, by name, as written there. */
+function _hostDeclarations(source: string, kind: DeclarationKind): Map<string, string> {
+  const declarations = new Map<string, string>();
+  const pattern = new RegExp(`^\\s*(?<declaration>${kind}\\s+(?<name>\\w+)\\s*\\([^)]*\\)\\s*;)`, 'gm');
+  for (const match of source.matchAll(pattern)) {
     const { declaration, name } = match.groups ?? {};
     if (declaration === undefined || name === undefined) continue;
-    errors.set(name, declaration.replace(/\s+/g, ' '));
+    declarations.set(name, declaration.replace(/\s+/g, ' '));
   }
-  return errors;
+  return declarations;
 }
 
-/** One public error: its name and its declaration, as the host interface writes it. */
+/** One public error or event: its name and its declaration, as the host interface writes it. */
 interface PublicError {
   readonly name: string;
   readonly declaration: string;
+}
+
+/** The declarations of `names`, in their order; throws on any name the host interface does not declare. */
+function _pick(input: {
+  readonly hostPath: string;
+  readonly source: string;
+  readonly kind: DeclarationKind;
+  readonly names: readonly string[];
+}): PublicError[] {
+  const host = _hostDeclarations(input.source, input.kind);
+  const picked: PublicError[] = [];
+  const missing: string[] = [];
+  for (const name of input.names) {
+    const declaration = host.get(name);
+    if (declaration === undefined) missing.push(name);
+    else picked.push({ name, declaration });
+  }
+  if (missing.length > 0) {
+    throw new Error(`${input.hostPath}: no longer declares ${input.kind} ${missing.join(', ')}; update PUBLIC_ERRORS`);
+  }
+  return picked;
 }
 
 function _render(interfaceName: string, from: string, declarations: readonly PublicError[]): string {
@@ -152,7 +193,7 @@ function _render(interfaceName: string, from: string, declarations: readonly Pub
 pragma solidity ^0.8.24;
 
 // AUTOGENERATED by \`npm run generate:public-interfaces\` from pkg/src/_host/_internal/interfaces/${from}.sol.
-// DO NOT EDIT — your changes will be overwritten. The list of errors is in internal/generatePublicInterfaces.ts.
+// DO NOT EDIT — your changes will be overwritten. The list of errors and events is in internal/generatePublicInterfaces.ts.
 
 interface ${interfaceName} {
 ${body}
@@ -164,6 +205,7 @@ ${body}
 
 export interface PublicInterfacesResult {
   readonly interfaces: number;
+  /** The errors and events written, together. */
   readonly errors: number;
 }
 
@@ -172,21 +214,16 @@ export function writePublicInterfaces(): PublicInterfacesResult {
   const rendered = new Map<string, string>();
   let errors = 0;
 
-  for (const [interfaceName, { from, errors: names }] of Object.entries(PUBLIC_ERRORS)) {
-    const hostPath = join(HOST_INTERFACES_DIR, `${from}.sol`);
-    const hostErrors = _hostErrors(readFileSync(hostPath, 'utf8'));
-    const declarations: PublicError[] = [];
-    const missing: string[] = [];
-    for (const name of names) {
-      const declaration = hostErrors.get(name);
-      if (declaration === undefined) missing.push(name);
-      else declarations.push({ name, declaration });
-    }
-    if (missing.length > 0) {
-      throw new Error(`${hostPath}: no longer declares ${missing.join(', ')}; update PUBLIC_ERRORS`);
-    }
-    rendered.set(interfaceName, _render(interfaceName, from, declarations));
-    errors += names.length;
+  for (const [interfaceName, publicInterface] of Object.entries(PUBLIC_ERRORS)) {
+    const hostPath = join(HOST_INTERFACES_DIR, `${publicInterface.from}.sol`);
+    const source = readFileSync(hostPath, 'utf8');
+    const declarations: PublicError[] = [
+      ..._pick({ hostPath, source, kind: 'error', names: publicInterface.errors }),
+      ..._pick({ hostPath, source, kind: 'event', names: publicInterface.events ?? [] }),
+    ];
+
+    rendered.set(interfaceName, _render(interfaceName, publicInterface.from, declarations));
+    errors += declarations.length;
   }
 
   // Rendered in full before anything is wiped, so a failing allowlist leaves the committed files alone.
