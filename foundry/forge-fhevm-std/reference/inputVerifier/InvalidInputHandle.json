@@ -1,0 +1,24 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "inputVerifier.InvalidInputHandle",
+  "api": {
+    "kind": "error",
+    "contract": "IInputVerifier",
+    "source": "pkg/src/interfaces/IInputVerifier.sol",
+    "name": "InvalidInputHandle",
+    "parameters": []
+  },
+  "doc": {
+    "summary": "Reverts `FHE.fromExternal` when the handle is not the handle that the proof holds at its index.",
+    "description": "`InvalidInputHandle` is the revert of the input verifier when the proof is valid but holds another handle at the index of the given handle. It is the revert of a value sent with the proof of another encryption.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol",
+        "region": "invalidInputHandle"
+      }
+    ],
+    "related": ["inputVerifier.InvalidIndex"],
+    "seeAlso": []
+  }
+}
