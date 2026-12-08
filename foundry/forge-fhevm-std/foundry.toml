@@ -98,7 +98,8 @@ cache_path = "cache-lint"
 [lint]
 # test/ops/fixtures is GENERATED upstream (gen-op-dapp.py): one wrapper per FHE.sol overload, named
 # `<op>_e<L>_e<R>` so the vector tests can compute the name from operand widths — snake_case by design.
-ignore = ["pkg/src/_host/**/*.sol", "test/**/contracts/**/*.sol", "test/ops/fixtures/**/*.sol"]
+# test/spec: the default build skips it (`skip` above), so the lint has no AST for it.
+ignore = ["pkg/src/_host/**/*.sol", "test/**/contracts/**/*.sol", "test/ops/fixtures/**/*.sol", "test/spec/**/*.sol"]
 exclude_lints = ["unsafe-cheatcode"]
 
 [dependencies]
