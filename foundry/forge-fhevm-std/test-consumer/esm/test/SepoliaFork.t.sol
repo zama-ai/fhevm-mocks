@@ -27,3 +27,21 @@ contract SepoliaForkTest is TestFhevm {
         assertGt(sepolia.acl.code.length, 0, "the ACL of the testnet is deployed on the fork");
     }
 }
+
+/// A user cannot choose how the library prepares a fork (owner, 2026-12-08): the engine decides alone, and no
+/// environment variable changes it, neither the former switch nor the test build's. On a stack the release supports
+/// the fork is swapped, so its KMS verifier is the library's cleartext one.
+contract NoUserSwitchTest is TestFhevm {
+    function test_noEnvironmentVariableChangesHowAForkIsPrepared() public {
+        if (vm.envOr("SKIP_FORK_TESTS", false)) vm.skip(true);
+        if (bytes(vm.envOr("SEPOLIA_RPC_URL", string(""))).length == 0) vm.skip(true);
+        vm.setEnv("FHEVM_FORK_WRAPPER", "true");
+        vm.setEnv("FHEVM_TEST_FORCE_NEWER_PATH", "true");
+
+        FhevmChain memory sepolia = getFhevmChain("testnet", "sepolia");
+        fhevm.createSelectFork(sepolia);
+
+        (bool ok, bytes memory answer) = sepolia.kmsVerifier.staticcall(abi.encodeWithSignature("IS_CLEARTEXT()"));
+        assertTrue(ok && answer.length == 32 && abi.decode(answer, (bool)), "an environment variable changed the way");
+    }
+}

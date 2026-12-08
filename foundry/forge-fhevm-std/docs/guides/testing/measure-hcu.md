@@ -182,3 +182,5 @@ Try `disableHCUDepthLimit()` first: it changes the least, and a test that measur
 - [HCU](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu), in the protocol docs: the caps and the
   cost of each operation.
 - [Read values without permission](read-values-without-permission.md): read the result of the calls that you measure.
+- [The HCU allowlist is off](../where-tests-run/fork-a-public-chain.md#the-hcu-allowlist-is-off): why every contract
+  computes in your tests, and what that does not prove on the real chain.

@@ -4,7 +4,13 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 
-import { FORGE_STD_CHAINS_FILE, inspectForgeStdChains, parseChainTable } from '../base/checks/forge-std-chains.ts';
+import {
+  FORGE_STD_CHAINS_FILE,
+  PRIVATE_CHAINS_FILE,
+  PRIVATE_GROUPS_FILE,
+  inspectForgeStdChains,
+  parseChainTable,
+} from '../base/checks/forge-std-chains.ts';
 
 const A = (n: number): string => `0x${n.toString(16).padStart(40, '0')}`;
 
@@ -58,6 +64,7 @@ function table(...entries: readonly string[]): string {
   return [
     'string constant FHEVM_TESTNET_GROUP = "testnet";',
     'string constant FHEVM_LOCAL_GROUP = "local";',
+    'string constant FHEVM_DEVNET_GROUP = "devnet";',
     'contract StdFhevmChains {',
     '  function init() internal {',
     ...entries,
@@ -66,11 +73,24 @@ function table(...entries: readonly string[]): string {
   ].join('\n');
 }
 
-function inspect(source: string, config: unknown = CONFIG): ReturnType<typeof inspectForgeStdChains> {
+function inspect(
+  source: string,
+  config: unknown = CONFIG,
+  fixture?: string,
+  privateGroups?: string,
+): ReturnType<typeof inspectForgeStdChains> {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-forge-std-chains-'));
   try {
     mkdirSync(dirname(join(root, FORGE_STD_CHAINS_FILE)), { recursive: true });
     writeFileSync(join(root, FORGE_STD_CHAINS_FILE), source);
+    if (fixture !== undefined) {
+      mkdirSync(dirname(join(root, PRIVATE_CHAINS_FILE)), { recursive: true });
+      writeFileSync(join(root, PRIVATE_CHAINS_FILE), fixture);
+    }
+    if (privateGroups !== undefined) {
+      mkdirSync(dirname(join(root, PRIVATE_GROUPS_FILE)), { recursive: true });
+      writeFileSync(join(root, PRIVATE_GROUPS_FILE), privateGroups);
+    }
     writeFileSync(join(root, 'fhevm-chains.config.json'), JSON.stringify(config));
     return inspectForgeStdChains(root);
   } finally {
@@ -134,4 +154,111 @@ test('the parser reads the group through the file own constants, and keeps strin
   assert.equal(parsed?.chainId, 97);
   assert.equal(parsed?.fields.get('relayerUrl'), 'https://relayer.testnet.example');
   assert.equal(parsed?.fields.get('kmsGeneration'), 'address(0)');
+});
+
+/** CONFIG plus one devnet host (chain 11155111), with its own gateway and relayer. */
+const WITH_DEVNET = {
+  networks: {
+    ...CONFIG.networks,
+    devnet: {
+      relayerUrl: 'https://relayer.devnet.example',
+      gateway: { contracts: { decryption: { address: A(30) }, inputVerification: { address: A(31) } } },
+      hosts: {
+        ethereum_sepolia: {
+          id: 11155111,
+          contracts: {
+            acl: { address: A(21) },
+            fhevmExecutor: { address: A(22) },
+            inputVerifier: { address: A(23) },
+            kmsVerifier: { address: A(24) },
+            protocolConfig: { address: A(25) },
+          },
+        },
+      },
+    },
+  },
+};
+
+const DEVNET_FIELDS: Overrides = {
+  relayerUrl: '"https://relayer.devnet.example"',
+  acl: A(21),
+  fhevmExecutor: A(22),
+  inputVerifier: A(23),
+  kmsVerifier: A(24),
+  protocolConfig: A(25),
+  decryption: A(30),
+  inputVerification: A(31),
+};
+
+/** The fixture: a library of `StdFhevmChains.FhevmChainData({ ... })` literals, its group constants imported. */
+function fixture(...entries: readonly string[]): string {
+  return ['library DevnetChains {', '  function at(uint256 i) internal pure {', ...entries, '  }', '}'].join('\n');
+}
+
+// fix proposal FP-9: devnet is not for the public. Its hosts follow the config in the test-side fixture,
+// and the published table holds none.
+test('devnet hosts are compared in the test-side fixture, and the published table needs none', () => {
+  const result = inspect(
+    table(entry('FHEVM_TESTNET_GROUP', 97)),
+    WITH_DEVNET,
+    fixture(entry('FHEVM_DEVNET_GROUP', 11155111, DEVNET_FIELDS)),
+  );
+  assert.deepEqual(messages(result), []);
+  assert.deepEqual(result.checkedKeys, ['devnet:11155111', 'testnet:97']);
+});
+
+test('a devnet entry in the published table is reported', () => {
+  const found = messages(
+    inspect(
+      table(entry('FHEVM_TESTNET_GROUP', 97), entry('FHEVM_DEVNET_GROUP', 11155111, DEVNET_FIELDS)),
+      WITH_DEVNET,
+      fixture(entry('FHEVM_DEVNET_GROUP', 11155111, DEVNET_FIELDS)),
+    ),
+  );
+  assert.equal(found.length, 1);
+  assert.match(found[0] ?? '', /devnet chain 11155111 .*: devnet is kept out of the published table/);
+});
+
+test('a devnet address in the fixture is compared, and a devnet host missing from it is reported', () => {
+  const wrong = inspect(
+    table(entry('FHEVM_TESTNET_GROUP', 97)),
+    WITH_DEVNET,
+    fixture(entry('FHEVM_DEVNET_GROUP', 11155111, { ...DEVNET_FIELDS, acl: A(99) })),
+  );
+  assert.equal(wrong.violations.length, 1);
+  assert.match(wrong.violations[0]?.message ?? '', /`acl` is .* but fhevm-chains.config.json has/);
+  assert.equal(wrong.violations[0]?.packageKey, `./${PRIVATE_CHAINS_FILE}`);
+
+  const missing = messages(inspect(table(entry('FHEVM_TESTNET_GROUP', 97)), WITH_DEVNET, fixture()));
+  assert.equal(missing.length, 1);
+  assert.match(missing[0] ?? '', /lists devnet host ethereum_sepolia \(chain 11155111\), and the fixture has no entry/);
+});
+
+test('a published group in the fixture is reported', () => {
+  const found = messages(
+    inspect(
+      table(entry('FHEVM_TESTNET_GROUP', 97)),
+      WITH_DEVNET,
+      fixture(entry('FHEVM_DEVNET_GROUP', 11155111, DEVNET_FIELDS), entry('FHEVM_TESTNET_GROUP', 97)),
+    ),
+  );
+  assert.equal(found.length, 1);
+  assert.match(found[0] ?? '', /testnet chain 97 .*: testnet belongs in the published table/);
+});
+
+// FR-45: `FHEVM_DEVNET_GROUP` is not public. It lives in `_private/`, and the fixture imports it from there.
+test('the fixture resolves a group constant declared in the private groups file, not in the table', () => {
+  const publicTable = table(entry('FHEVM_TESTNET_GROUP', 97)).replace(
+    'string constant FHEVM_DEVNET_GROUP = "devnet";\n',
+    '',
+  );
+  assert.ok(!publicTable.includes('FHEVM_DEVNET_GROUP'));
+  const result = inspect(
+    publicTable,
+    WITH_DEVNET,
+    fixture(entry('FHEVM_DEVNET_GROUP', 11155111, DEVNET_FIELDS)),
+    'string constant FHEVM_DEVNET_GROUP = "devnet";\n',
+  );
+  assert.deepEqual(messages(result), []);
+  assert.deepEqual(result.checkedKeys, ['devnet:11155111', 'testnet:97']);
 });

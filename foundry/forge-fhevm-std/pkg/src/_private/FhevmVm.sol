@@ -16,6 +16,11 @@ import {ICleartextFHEVMExecutor} from "../_host/_internal/interfaces/ICleartextF
 import {LibFhevmHandle} from "../_host/shared/LibFhevmHandle.sol";
 import {LibCleartextProbe} from "../_host/shared/LibCleartextProbe.sol";
 import {LibForgeFhevmUpgrade} from "../_host/LibForgeFhevmUpgrade.sol";
+import {LibForkWrapper} from "./LibForkWrapper.sol";
+import {LibForkPath} from "./LibForkPath.sol";
+import {LibHack} from "./LibHack.sol";
+import {HackCheckStack, LibHackCheck} from "./LibHackCheck.sol";
+import {ForkExecutorWrapper} from "./ForkExecutorWrapper.sol";
 import {FhevmAddressRole} from "../_host/_internal/LocalHostBytecode.sol";
 import {IACL} from "../_host/_internal/interfaces/IACL.sol";
 import {IFHEVMExecutor} from "../_host/_internal/interfaces/IFHEVMExecutor.sol";
@@ -28,6 +33,7 @@ import {
 } from "../_host/_internal/LocalHostAddresses.sol";
 import {FHEVM_LOCAL_GROUP, StdFhevmChains} from "../StdFhevmChains.sol";
 import {LibFhevmFail} from "./LibFhevmFail.sol";
+import {LibFhevmCanonicalChains} from "./LibFhevmCanonicalChains.sol";
 // The supported subset of the handle, the HCU reading and the current stack's three addresses: re-exported, so an
 // import of any of them from here still works.
 // forge-lint: disable-next-line(unused-import)
@@ -136,7 +142,8 @@ struct FhevmStack {
  *      this package's own code, and it registers the cleartext signers itself.
  *      | `registerFork(id, chain)`                   | name the ACTIVE fork's stack after a URL-only fork; prepares and points |
  *      | `protocol()`, `setProtocol(...)`            | the current stack; `setProtocol` is what the local run and a manual declaration use |
- *      | `useCleartextVerifier()`, `setForceProductionPath(b)` | ask a cleartext verifier directly, or rebuild every answer (rules.md 3.1); the setter overrides `FHEVM_FORCE_FORK_STACK` |
+ *      | `useCleartextVerifier()`, `setForceProductionPath(b)` | ask a cleartext verifier directly, or rebuild every answer (rules.md 3.1); the setter overrides `FHEVM_FORCE_FORK_STACK`. Decided by probing the VERIFIERS, not the executor: a wrapped fork has a cleartext executor and production verifiers |
+ *      | (no switch)                                 | which way a production fork gets its cleartext layer is the engine's alone: swap for a supported stack, the newer-stack path for a newer one (`LibForkPath`, owner 2026-12-08) |
  *      | `isForked()`, `currentForkId()`, `activeForkChecked()` | on a fork at all; `vm.activeFork()` or `NO_FORK`; the checked form reverts loudly on drift |
  *      | `hasRpcUrlFor(alias)`                       | did the run configure a URL for this alias (`foundry.toml` or `<ALIAS>_RPC_URL`)? — the opt-in a fork test checks |
  *      | `ensureForkPrepared(dApp)`, `setChainTable(...)`, `seedCleartext(...)`, `useFixedUnknownHandles(...)`, `useDeterministicUnknownHandles()`, `disableHCUDepthLimit()`, `disableHCULimits()`, `resetHCU()`, `initialize()`, `enterUnmetered()` / `exitUnmetered()`, `isForkRegistered(id)` | plumbing for the `StdFhevm*` mixins; not for tests |
@@ -209,9 +216,8 @@ interface IFhevmVm is IFhevm {
      * @notice `vm.createSelectFork` with only a URL: drained and switched like the form above, but the
      *         stack is RESOLVED at the first SDK entry — from the coprocessor config of the dApp that entry
      *         names (`encrypt…(…, contractAddress, …)`, `decrypt(…, contractAddress, …)`), else from the
-     *         chain table by `block.chainid`. A chain the table lists under several groups (Sepolia:
-     *         `testnet` and `devnet`) cannot be resolved without a dApp and is refused by name; use the
-     *         chain form there. Until that entry, `protocol()` is EMPTY: never the stack of wherever the
+     *         chain table by `block.chainid`. A chain the table lists under several groups cannot be
+     *         resolved without a dApp and is refused by name; use the chain form there. Until that entry, `protocol()` is EMPTY: never the stack of wherever the
      *         test came from.
      */
     function createSelectFork(string calldata urlOrAlias) external returns (uint256 forkId);
@@ -543,8 +549,12 @@ contract FhevmVm is IFhevmVm {
 
     // - Cleartext verifier policy (rules.md 3.1) ------------------------------
 
+    /// @dev THE VERIFIER IS PROBED, NOT THE EXECUTOR. Both answer the same on the local stack and on a swapped
+    ///      fork, where every host contract is a cleartext one. On a WRAPPED fork they differ: the executor
+    ///      is a cleartext wrapper while the verifiers are the chain's own, which cannot be asked for a
+    ///      cleartext answer -- the SDK must rebuild it (rules.md 3.1).
     function useCleartextVerifier() external view returns (bool) {
-        return !_forceProductionPath() && LibCleartextProbe.isCleartext(_protocol.executor);
+        return !_forceProductionPath() && LibCleartextProbe.isCleartext(_protocol.kmsVerifier);
     }
 
     function setForceProductionPath(bool force) external {
@@ -741,27 +751,66 @@ contract FhevmVm is IFhevmVm {
         if (_forkChain[forkId].chainId == 0) _forkChain[forkId].chainId = block.chainid;
         StdFhevmChains.FhevmChain memory chain = _forkChain[forkId];
         if (!_forkPrepared[forkId]) {
+            // THE ENTRY MUST DESCRIBE THE FORKED CHAIN (fix proposal FP-4, R-ENTRY-MATCH). Another chain id
+            // would file every record under the wrong chain. In memory there is no forked chain to compare with.
+            if (forkId != NO_FORK && chain.chainId != block.chainid) {
+                revert(
+                    LibFhevmFail.entryChainIdMismatch(chain.fhevmGroup, chain.chainAlias, chain.chainId, block.chainid)
+                );
+            }
+            // A LOCAL ENTRY ON A CHAIN WITH A LIVE STACK (FP-3, table FF row `shadow`): refused before anything is
+            // read at the local addresses, whatever code sits there. Only a cleartext stack already at those
+            // addresses is let through (row `clear`): it is the local stack, deployed there before the fork.
+            if (
+                forkId != NO_FORK && keccak256(bytes(chain.fhevmGroup)) == keccak256(bytes(FHEVM_LOCAL_GROUP))
+                    && !LibCleartextProbe.isCleartext(chain.fhevmExecutor)
+            ) _refuseIfLiveStackListed();
             // Nothing at the executor: an anvil node the SDK can put the stack on, or a mistake it names.
             if (chain.fhevmExecutor.code.length == 0) _provisionLocalStack(chain);
+            // Every contract the entry names must be there, once the local stack (if any) is deployed.
+            if (forkId != NO_FORK) {
+                _requireCodeAtEntry(chain);
+                _requireCanonicalKmsGeneration(chain);
+                _requireOneDeployment(chain);
+            }
 
             if (!LibCleartextProbe.isCleartext(chain.fhevmExecutor)) {
                 // A stack one generation behind is brought forward rather than refused: chains do not
                 // all upgrade on release day, and a fork of one that has not is the common case, not an
-                // edge case. Anything else — older still, or newer — falls through to the gate below and
-                // is refused there, by name.
+                // edge case. Anything else — older still, or newer — falls through to the classification
+                // and the gate below: a future stack is prepared there, anything else is refused, by name.
                 _upgradeIfOneGenerationBehind(chain);
-                _requireSupportedVersions(chain);
-                // The fork's verifiers are registered against signers nobody here holds a key for;
-                // re-register the cleartext ones, so the input proofs and decryption proofs built here are
-                // accepted. Fork state persists across switches, so once per fork. The pranks are this
-                // contract's: it has cheatcode access (`allowCheatcodes`) precisely for this.
-                LibForgeFhevmStack.defineCleartextContexts(chain.inputVerifier, chain.protocolConfig, chain.acl);
-                // AND THEN IT BECOMES A CLEARTEXT STACK. A production executor announces handles and keeps
-                // no values, so reading one means replaying its events and reimplementing every operator.
-                // This package's cleartext implementations hold the values instead, so the fork answers
-                // for itself. The signer work above runs FIRST and survives: it writes storage, and this
-                // only changes code.
-                LibForgeFhevmUpgrade.upgradeToCleartext(_rolesOf(chain));
+                // NOT_COMPARABLE IS FINAL (owner, 2026-12-08; future classification, rule 2): before any
+                // classification, every host contract's version must be comparable with this release's,
+                // `HCULimit` and `KMSGeneration` included.
+                _requireComparableVersions(chain);
+                // A FUTURE STACK IS ACCEPTED BY DEFAULT (owner, 2026-12-08), with no opt-in, exactly when it is
+                // classified future -- every version readable, none below its floor, one at least above its
+                // ceiling --, the hack applies, and the fork-time self-check passes. Anything else meets the gate,
+                // as before.
+                //
+                // THE ENGINE ALONE DECIDES THE WAY (owner, 2026-12-08): the newer-stack path for a newer stack,
+                // the swap for a supported one. `LibForkPath` never forces the newer-stack path in the published
+                // engine; the repository's test build can, so the whole suite rehearses that path on stacks it
+                // supports (the version gate still runs first: a supported stack stays a supported one).
+                if (_acceptFutureProtocol(chain)) {
+                    _prepareFutureStack(chain);
+                } else if (_supportedAndRehearsed(chain)) {
+                    _prepareFutureStack(chain);
+                } else {
+                    _requireSupportedVersions(chain);
+                    // The fork's verifiers are registered against signers nobody here holds a key for;
+                    // re-register the cleartext ones, so the input proofs and decryption proofs built here are
+                    // accepted. Fork state persists across switches, so once per fork. The pranks are this
+                    // contract's: it has cheatcode access (`allowCheatcodes`) precisely for this.
+                    LibForgeFhevmStack.defineCleartextContexts(chain.inputVerifier, chain.protocolConfig, chain.acl);
+                    // AND THEN IT BECOMES A CLEARTEXT STACK. A production executor announces handles and keeps
+                    // no values, so reading one means replaying its events and reimplementing every operator.
+                    // This package's cleartext implementations hold the values instead, so the fork answers
+                    // for itself. The signer work above runs FIRST and survives: it writes storage, and this
+                    // only changes code.
+                    LibForkWrapper.swapWithCleartext(_rolesOf(chain));
+                }
             } else {
                 // A CLEARTEXT STACK IS NOT AUTOMATICALLY THIS GENERATION'S. It used to be, when the only
                 // one was the stack this library had just deployed -- so this branch checked nothing. A
@@ -779,6 +828,272 @@ contract FhevmVm is IFhevmVm {
             _forkPrepared[forkId] = true;
         }
         _setProtocol(chain.acl, chain.fhevmExecutor, chain.kmsVerifier);
+    }
+
+    /// @notice The warning an accepted future protocol gets (forge prints it under "Logs").
+    event log(string);
+
+    /**
+     * @dev A FUTURE STACK, the newer-stack path, in order: wrap the
+     *      executor and `HCULimit` (the self-check reads the HCU); swap `InputVerifier` and write the KMS signers into
+     *      `ProtocolConfig` (`LibHack`, which reads every slot back); then the fork-time self-check (`LibHackCheck`,
+     *      checks 1 to 3), which leaves no trace. A step that fails reverts with its own error, by name, and the fork
+     *      is refused. `defineCleartextContexts` is NOT called: it calls the chain's newer code with this release's
+     *      signatures.
+     */
+    function _prepareFutureStack(StdFhevmChains.FhevmChain memory chain) private {
+        address[10] memory roles = _rolesOf(chain);
+        LibForkWrapper.wrapWithCleartext(roles);
+        LibHack.useLibrarySigners(chain.protocolConfig, chain.inputVerifier, roles);
+        LibHackCheck.run(
+            HackCheckStack({
+                acl: chain.acl,
+                executor: chain.fhevmExecutor,
+                inputVerifier: chain.inputVerifier,
+                kmsVerifier: chain.kmsVerifier,
+                hcuLimit: roles[uint8(FhevmAddressRole.HCULimit)]
+            })
+        );
+    }
+
+    /// @dev The test build's rehearsal (`LibForkPath`): a SUPPORTED stack taken down the newer-stack path. The gate
+    ///      runs first, so only a stack the swap would accept is rehearsed; anything else is refused as before.
+    ///      Always false in the published engine.
+    function _supportedAndRehearsed(StdFhevmChains.FhevmChain memory chain) private view returns (bool) {
+        if (!LibForkPath.forceNewerStackPath()) return false;
+        _requireSupportedVersions(chain);
+        return true;
+    }
+
+    /// @dev True when the stack is a future protocol relative to this release (seven host contracts;
+    ///      `KMSGeneration` only when the entry has one). Warns. False -- and nothing emitted -- for anything else: the gate decides then.
+    function _acceptFutureProtocol(StdFhevmChains.FhevmChain memory chain) private returns (bool) {
+        HostVersions memory v = _readVersions(chain);
+        string[7] memory actual =
+            [v.acl, v.fhevmExecutor, v.kmsVerifier, v.inputVerifier, v.hcuLimit, v.protocolConfig, v.kmsGeneration];
+        string[7] memory floor = [
+            LibFhevmVersion.ACL_FLOOR,
+            LibFhevmVersion.FHEVM_EXECUTOR_FLOOR,
+            LibFhevmVersion.KMS_VERIFIER_FLOOR,
+            LibFhevmVersion.INPUT_VERIFIER_FLOOR,
+            LibFhevmVersion.HCU_LIMIT_FLOOR,
+            LibFhevmVersion.PROTOCOL_CONFIG_FLOOR,
+            LibFhevmVersion.KMS_GENERATION_FLOOR
+        ];
+        string[7] memory ceiling = [
+            LibFhevmVersion.aclCeiling(),
+            LibFhevmVersion.fhevmExecutorCeiling(),
+            LibFhevmVersion.kmsVerifierCeiling(),
+            LibFhevmVersion.inputVerifierCeiling(),
+            LibFhevmVersion.hcuLimitCeiling(),
+            LibFhevmVersion.protocolConfigCeiling(),
+            LibFhevmVersion.kmsGenerationCeiling()
+        ];
+        uint256 checked = chain.kmsGeneration == address(0) ? 6 : 7;
+        string[] memory newer = new string[](checked);
+        uint256 n;
+        for (uint256 i = 0; i < checked; i++) {
+            uint8 at = LibFhevmVersion.position(actual[i], floor[i], ceiling[i]);
+            if (at == LibFhevmVersion.BELOW_FLOOR || at == LibFhevmVersion.NOT_COMPARABLE) return false;
+            if (at == LibFhevmVersion.ABOVE_CEILING) {
+                newer[n++] = string.concat(actual[i], "  (this release vendors up to ", ceiling[i], ")");
+            }
+        }
+        if (n == 0) return false;
+        assembly {
+            mstore(newer, n)
+        }
+        emit log(LibFhevmFail.futureProtocolWarning(chain.fhevmGroup, chain.chainAlias, newer));
+        return true;
+    }
+
+    /// @dev The host versions of the stack, `ProtocolConfig`'s read through rule 1 (`_acceptedProtocolConfigName`).
+    function _readVersions(StdFhevmChains.FhevmChain memory chain) private view returns (HostVersions memory v) {
+        v = LibFhevmVersion.read(
+            chain.acl,
+            chain.fhevmExecutor,
+            chain.kmsVerifier,
+            chain.inputVerifier,
+            _hcuLimitOf(chain),
+            chain.protocolConfig,
+            chain.kmsGeneration
+        );
+        v.protocolConfig = _acceptedProtocolConfigName(chain, v.protocolConfig);
+    }
+
+    /**
+     * @dev RULE 1, `ProtocolConfig` NAMES (owner, 2026-12-08; future classification).
+     *      On the canonical chain of a group (`LibFhevmCanonicalChains`: Ethereum, Sepolia) only `ProtocolConfig`
+     *      is accepted. On a non-canonical chain (BNB Smart Chain, its testnet) `ProtocolConfigReplica` is accepted
+     *      too: it runs the same `ProtocolConfigBase` and is read here as `ProtocolConfig` at the same version. A
+     *      group with no canonical chain accepts only `ProtocolConfig`. Any other name is left as it is, and is
+     *      NOT_COMPARABLE (rule 2).
+     */
+    function _acceptedProtocolConfigName(StdFhevmChains.FhevmChain memory chain, string memory actual)
+        private
+        pure
+        returns (string memory)
+    {
+        uint256 canonical = LibFhevmCanonicalChains.canonicalChainIdOf(chain.fhevmGroup);
+        if (canonical == 0 || chain.chainId == canonical) return actual;
+        string[] memory parts = Vm(FORGE_VM_ADDRESS).split(actual, " ");
+        if (parts.length != 2 || keccak256(bytes(parts[0])) != keccak256("ProtocolConfigReplica")) return actual;
+        return string.concat("ProtocolConfig ", parts[1]);
+    }
+
+    /**
+     * @dev RULE 2, NOT_COMPARABLE IS FINAL (owner, 2026-12-08). A version that cannot be read, or whose name is not
+     *      the one this release vendors (after rule 1), always ends in an error: forge-fhevm-std fails loudly.
+     *      All the contracts the future classification reads, `HCULimit` and `KMSGeneration` included, which the
+     *      five-contract gate (`_requireSupportedVersions`) does not check. No later step, check or setting can
+     *      accept such a fork. A version that IS comparable is left to the classification and the gate.
+     */
+    function _requireComparableVersions(StdFhevmChains.FhevmChain memory chain) private view {
+        HostVersions memory v = _readVersions(chain);
+        _requireComparable(chain, "ACL", v.acl, LibFhevmVersion.ACL_FLOOR, LibFhevmVersion.aclCeiling());
+        _requireComparable(
+            chain,
+            "FHEVMExecutor",
+            v.fhevmExecutor,
+            LibFhevmVersion.FHEVM_EXECUTOR_FLOOR,
+            LibFhevmVersion.fhevmExecutorCeiling()
+        );
+        _requireComparable(
+            chain,
+            "InputVerifier",
+            v.inputVerifier,
+            LibFhevmVersion.INPUT_VERIFIER_FLOOR,
+            LibFhevmVersion.inputVerifierCeiling()
+        );
+        _requireComparable(
+            chain,
+            "KMSVerifier",
+            v.kmsVerifier,
+            LibFhevmVersion.KMS_VERIFIER_FLOOR,
+            LibFhevmVersion.kmsVerifierCeiling()
+        );
+        _requireComparable(
+            chain, "HCULimit", v.hcuLimit, LibFhevmVersion.HCU_LIMIT_FLOOR, LibFhevmVersion.hcuLimitCeiling()
+        );
+        _requireComparable(
+            chain,
+            "ProtocolConfig",
+            v.protocolConfig,
+            LibFhevmVersion.PROTOCOL_CONFIG_FLOOR,
+            LibFhevmVersion.protocolConfigCeiling()
+        );
+        if (chain.kmsGeneration != address(0)) {
+            _requireComparable(
+                chain,
+                "KMSGeneration",
+                v.kmsGeneration,
+                LibFhevmVersion.KMS_GENERATION_FLOOR,
+                LibFhevmVersion.kmsGenerationCeiling()
+            );
+        }
+    }
+
+    function _requireComparable(
+        StdFhevmChains.FhevmChain memory chain,
+        string memory contractName,
+        string memory actual,
+        string memory floor,
+        string memory ceiling
+    ) private pure {
+        if (LibFhevmVersion.position(actual, floor, ceiling) == LibFhevmVersion.NOT_COMPARABLE) {
+            revert(
+                LibFhevmFail.versionMismatch(chain.fhevmGroup, chain.chainAlias, contractName, floor, ceiling, actual)
+            );
+        }
+    }
+
+    /// @dev Code at every address the entry expects a contract at: the five host contracts the entry names,
+    ///      and `KMSGeneration` when the entry gives one (zero means the chain has none). An address with no code
+    ///      is an entry that belongs to another chain, or to another block of this one.
+    function _requireCodeAtEntry(StdFhevmChains.FhevmChain memory chain) private view {
+        _requireCodeAt(chain, "acl", chain.acl);
+        _requireCodeAt(chain, "fhevmExecutor", chain.fhevmExecutor);
+        _requireCodeAt(chain, "inputVerifier", chain.inputVerifier);
+        _requireCodeAt(chain, "kmsVerifier", chain.kmsVerifier);
+        _requireCodeAt(chain, "protocolConfig", chain.protocolConfig);
+        if (chain.kmsGeneration != address(0)) _requireCodeAt(chain, "kmsGeneration", chain.kmsGeneration);
+    }
+
+    function _requireCodeAt(StdFhevmChains.FhevmChain memory chain, string memory field, address at) private view {
+        if (at.code.length == 0) {
+            revert(LibFhevmFail.entryAddressHasNoCode(chain.fhevmGroup, chain.chainAlias, field, at, block.number));
+        }
+    }
+
+    /// @dev R-TOPO-CANONICAL-ONLY, with `KMSGeneration` canonical-only: an entry of an fhevm group gives a
+    ///      `kmsGeneration` exactly on the group's canonical chain. A `local` entry, or a group this release does not
+    ///      know, has no canonical chain here and is not checked.
+    function _requireCanonicalKmsGeneration(StdFhevmChains.FhevmChain memory chain) private pure {
+        uint256 canonical = LibFhevmCanonicalChains.canonicalChainIdOf(chain.fhevmGroup);
+        if (canonical == 0) return;
+        bool onCanonical = chain.chainId == canonical;
+        if (onCanonical == (chain.kmsGeneration != address(0))) return;
+        revert(
+            LibFhevmFail.kmsGenerationNotCanonical(
+                chain.fhevmGroup, chain.chainAlias, chain.chainId, canonical, chain.kmsGeneration
+            )
+        );
+    }
+
+    /// @dev EIP-1967 implementation slot.
+    bytes32 private constant IMPLEMENTATION_SLOT = 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
+
+    /// @dev R-FF-ENTRY-MATCH, "the deployment it names": the entry's host contracts are ONE deployment. The host
+    ///      contracts know each other as compile-time constants, so the code of each implementation holds the
+    ///      addresses of its peers: the ACL holds the executor's, every other one holds the ACL's (measured
+    ///      2026-12-07 on two deployments of Sepolia, on Ethereum and on BNB Smart Chain, at the 0.13 and 0.14
+    ///      lines). An entry that mixes two deployments -- the KMSGeneration of one in the entry of the other --
+    ///      fails here.
+    ///      Only for an fhevm group: a `local` entry matches on chain id alone.
+    function _requireOneDeployment(StdFhevmChains.FhevmChain memory chain) private view {
+        if (LibFhevmCanonicalChains.canonicalChainIdOf(chain.fhevmGroup) == 0) return;
+        _requireHolds(chain, "acl", chain.acl, "fhevmExecutor", chain.fhevmExecutor);
+        _requireHolds(chain, "fhevmExecutor", chain.fhevmExecutor, "acl", chain.acl);
+        _requireHolds(chain, "inputVerifier", chain.inputVerifier, "acl", chain.acl);
+        _requireHolds(chain, "kmsVerifier", chain.kmsVerifier, "acl", chain.acl);
+        _requireHolds(chain, "protocolConfig", chain.protocolConfig, "acl", chain.acl);
+        if (chain.kmsGeneration != address(0)) {
+            _requireHolds(chain, "kmsGeneration", chain.kmsGeneration, "acl", chain.acl);
+        }
+    }
+
+    function _requireHolds(
+        StdFhevmChains.FhevmChain memory chain,
+        string memory field,
+        address at,
+        string memory peerField,
+        address peer
+    ) private view {
+        address impl = address(uint160(uint256(Vm(FORGE_VM_ADDRESS).load(at, IMPLEMENTATION_SLOT))));
+        if (impl == address(0)) impl = at;
+        // A fork prepared again (`useStack`, `registerFork` on a wrapped fork): the executor runs behind this package's
+        // wrapper, which names the chain's implementation. The chain's code is the one to read.
+        (bool isWrapperCall, bytes memory isWrapper) = impl.staticcall(abi.encodeWithSignature("IS_WRAPPER()"));
+        if (isWrapperCall && isWrapper.length == 32 && abi.decode(isWrapper, (bool))) {
+            impl = ForkExecutorWrapper(impl).IMPLEMENTATION();
+        }
+        if (_codeHolds(impl.code, peer)) return;
+        revert(LibFhevmFail.entryMixesDeployments(chain.fhevmGroup, chain.chainAlias, field, at, impl, peerField, peer));
+    }
+
+    /// @dev Whether the 20 bytes of `peer` appear anywhere in `code`.
+    function _codeHolds(bytes memory code, address peer) private pure returns (bool found) {
+        if (code.length < 20) return false;
+        assembly {
+            let start := add(code, 0x20)
+            let last := add(start, sub(mload(code), 20))
+            for { let p := start } iszero(gt(p, last)) { p := add(p, 1) } {
+                if eq(shr(96, mload(p)), peer) {
+                    found := 1
+                    break
+                }
+            }
+        }
     }
 
     function _requireRpcUrl(StdFhevmChains.FhevmChain calldata chain) private pure {
@@ -823,10 +1138,10 @@ contract FhevmVm is IFhevmVm {
         addresses[uint8(FhevmAddressRole.FHEVMExecutor)] = chain.fhevmExecutor;
         addresses[uint8(FhevmAddressRole.KMSVerifier)] = chain.kmsVerifier;
         addresses[uint8(FhevmAddressRole.InputVerifier)] = chain.inputVerifier;
-        addresses[uint8(FhevmAddressRole.HCULimit)] = IFHEVMExecutor(chain.fhevmExecutor).getHCULimitAddress();
+        addresses[uint8(FhevmAddressRole.HCULimit)] = _hcuLimitOf(chain);
         addresses[uint8(FhevmAddressRole.ProtocolConfig)] = chain.protocolConfig;
         addresses[uint8(FhevmAddressRole.KMSGeneration)] = chain.kmsGeneration;
-        addresses[uint8(FhevmAddressRole.PauserSet)] = IACL(chain.acl).getPauserSetAddress();
+        addresses[uint8(FhevmAddressRole.PauserSet)] = _pauserSetOf(chain);
     }
 
     /// @dev The same question as `_upgradeIfOneGenerationBehind`, asked of a stack that is already
@@ -849,9 +1164,44 @@ contract FhevmVm is IFhevmVm {
         LibForgeFhevmUpgrade.upgradeCleartextFromPreviousGeneration(addresses);
     }
 
+    /// @dev The `HCULimit` the executor names, and the `PauserSet` the ACL names. Every host contract of a known
+    ///      generation answers these; code that does not (another contract at the address, a stub, a `vm.etch`) is
+    ///      refused by name rather than with the empty revert a typed call gives (fix proposal FP-3).
+    function _hcuLimitOf(StdFhevmChains.FhevmChain memory chain) private view returns (address) {
+        return _askHostAddress(
+            chain,
+            "fhevmExecutor",
+            chain.fhevmExecutor,
+            IFHEVMExecutor.getHCULimitAddress.selector,
+            "getHCULimitAddress()"
+        );
+    }
+
+    function _pauserSetOf(StdFhevmChains.FhevmChain memory chain) private view returns (address) {
+        return _askHostAddress(chain, "acl", chain.acl, IACL.getPauserSetAddress.selector, "getPauserSetAddress()");
+    }
+
+    function _askHostAddress(
+        StdFhevmChains.FhevmChain memory chain,
+        string memory field,
+        address at,
+        bytes4 selector,
+        string memory signature
+    ) private view returns (address) {
+        (bool ok, bytes memory ret) = at.staticcall(abi.encodeWithSelector(selector));
+        // casting to 'bytes32' is safe because `||` short-circuits: the cast runs only when `ret` is exactly 32 bytes.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        if (!ok || ret.length != 32 || uint256(bytes32(ret)) >> 160 != 0) {
+            revert(LibFhevmFail.notAHostContract(chain.fhevmGroup, chain.chainAlias, field, at, signature));
+        }
+        // casting to 'bytes32' is safe because the check above refused any `ret` that is not exactly 32 bytes.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        return address(uint160(uint256(bytes32(ret))));
+    }
+
     function _upgradeIfOneGenerationBehind(StdFhevmChains.FhevmChain memory chain) private {
-        address hcuLimit = IFHEVMExecutor(chain.fhevmExecutor).getHCULimitAddress();
-        address pauserSet = IACL(chain.acl).getPauserSetAddress();
+        address hcuLimit = _hcuLimitOf(chain);
+        address pauserSet = _pauserSetOf(chain);
 
         HostVersions memory versions = LibFhevmVersion.read(
             chain.acl,
@@ -936,6 +1286,7 @@ contract FhevmVm is IFhevmVm {
     ) private view {
         (bool ok, bytes memory ret) = target.staticcall(abi.encodeWithSignature("getVersion()"));
         string memory actual = (ok && ret.length >= 64) ? abi.decode(ret, (string)) : "";
+        if (target == chain.protocolConfig) actual = _acceptedProtocolConfigName(chain, actual);
         if (!LibFhevmVersion.accepts(actual, floor, ceiling)) {
             revert(
                 LibFhevmFail.versionMismatch(chain.fhevmGroup, chain.chainAlias, contractName, floor, ceiling, actual)
@@ -959,8 +1310,8 @@ contract FhevmVm is IFhevmVm {
     ///      nonce allows, whether to mirror, and what to tell the user are this package's to answer — the
     ///      payload cannot render a boxed message, because `LibFhevmFail` carries this package's own version.
     ///
-    ///      THE MOCK NEVER SHADOWS A LIVE STACK. A chain the table lists under a network group (`mainnet`,
-    ///      `testnet`, `devnet`) HAS the protocol; a fork of it whose executor holds no code is a fork of the
+    ///      THE MOCK NEVER SHADOWS A LIVE STACK. A chain the table lists under a network group (any group
+    ///      but `local`) HAS the protocol; a fork of it whose executor holds no code is a fork of the
     ///      wrong thing (a pruned node, an entry with the wrong addresses, a `vm.etch` in a test), never a
     ///      place to put the cleartext stack. Only a chain no group lists — Arbitrum, Base, a bare anvil —
     ///      gets one.
@@ -969,12 +1320,7 @@ contract FhevmVm is IFhevmVm {
         if (!canonical) {
             revert(LibFhevmFail.stackMissing(chain.fhevmGroup, chain.chainAlias, chain.fhevmExecutor));
         }
-        StdFhevmChains.FhevmChain[] memory candidates = _candidatesFor(block.chainid);
-        for (uint256 i = 0; i < candidates.length; i++) {
-            if (keccak256(bytes(candidates[i].fhevmGroup)) != keccak256(bytes(FHEVM_LOCAL_GROUP))) {
-                revert(LibFhevmFail.liveStackExists(block.chainid, candidates[i].fhevmGroup, candidates[i].chainAlias));
-            }
-        }
+        _refuseIfLiveStackListed();
         uint64 nonce = Vm(FORGE_VM_ADDRESS).getNonce(DEPLOYER_ADDRESS);
         if (nonce != DEPLOYER_START_NONCE) {
             revert(LibFhevmFail.localStackCannotDeploy(DEPLOYER_ADDRESS, DEPLOYER_START_NONCE, nonce));
@@ -989,6 +1335,17 @@ contract FhevmVm is IFhevmVm {
     }
 
     // -- Preparation of a URL-only fork ---------------------------------------
+
+    /// @dev Refuses with `liveStackExists` when the table lists a non-local entry for this chain: the local stack
+    ///      never shadows a live one (R-FF-ENTRY-MATCH, table FF row `shadow`).
+    function _refuseIfLiveStackListed() private view {
+        StdFhevmChains.FhevmChain[] memory candidates = _candidatesFor(block.chainid);
+        for (uint256 i = 0; i < candidates.length; i++) {
+            if (keccak256(bytes(candidates[i].fhevmGroup)) != keccak256(bytes(FHEVM_LOCAL_GROUP))) {
+                revert(LibFhevmFail.liveStackExists(block.chainid, candidates[i].fhevmGroup, candidates[i].chainAlias));
+            }
+        }
+    }
 
     function ensureForkPrepared(address dAppOrZero) external {
         _ensureForkPrepared(dAppOrZero);
@@ -1012,7 +1369,7 @@ contract FhevmVm is IFhevmVm {
     ///      itself calls, so it cannot name the wrong stack — then the table, only if it is unambiguous.
     function _resolveStack(address dAppOrZero) private view returns (StdFhevmChains.FhevmChain memory) {
         StdFhevmChains.FhevmChain[] memory candidates = _candidatesFor(block.chainid);
-        if (candidates.length == 0) revert(LibFhevmFail.unknownChain(block.chainid));
+        if (candidates.length == 0) revert(LibFhevmFail.unknownChain(block.chainid, dAppOrZero));
 
         if (dAppOrZero != address(0) && LibForgeFhevmConfig.hasCoprocessorConfig(dAppOrZero)) {
             address acl = LibForgeFhevmConfig.getCoprocessorConfig(dAppOrZero).ACLAddress;
@@ -1172,7 +1529,9 @@ contract FhevmVm is IFhevmVm {
         // Always the executor now: every stack this SDK runs against is a cleartext one, forked or not.
         stack.plaintexts = executor;
         stack.isCleartext = isCleartext;
-        stack.cleartextVerifier = !_forceProductionPath() && isCleartext;
+        // The verifiers, not the executor, decide whether they may be ASKED (see `useCleartextVerifier`).
+        stack.cleartextVerifier = !_forceProductionPath() && LibCleartextProbe.isCleartext(stack.inputVerifier)
+            && LibCleartextProbe.isCleartext(stack.kmsVerifier);
     }
 
     /// @dev `_resolve`, for a step that READS values: a stack with no plaintext source cannot answer, and

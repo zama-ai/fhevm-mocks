@@ -9,6 +9,7 @@ import {VmSafe} from "forge-std/Vm.sol";
 
 import {FhevmChainKey} from "./_private/FhevmChainKeyStruct.sol";
 import {LibFhevmFail} from "./_private/LibFhevmFail.sol";
+import {LibFhevmCanonicalChains} from "./_private/LibFhevmCanonicalChains.sol";
 
 import {
     ACL_ADDRESS,
@@ -22,13 +23,11 @@ import {LocalHostBootstrap} from "./_host/_internal/LocalHostBootstrap.sol";
 
 /// @custom:api chains.FHEVM_MAINNET_GROUP
 // The FHEVM NETWORK GROUPS: one gateway deployment each, with the host chains it serves and one relayer. The
-// closed set of `fhevm-network-groups.config.json` at the root of the repository; a table entry's `fhevmGroup`
-// is always one of these three, or `FHEVM_LOCAL_GROUP`.
+// published groups of `fhevm-network-groups.config.json` at the root of the repository; a built-in entry's
+// `fhevmGroup` is one of these two, or `FHEVM_LOCAL_GROUP`. A test may register an entry of another group.
 string constant FHEVM_MAINNET_GROUP = "mainnet";
 /// @custom:api chains.FHEVM_TESTNET_GROUP
 string constant FHEVM_TESTNET_GROUP = "testnet";
-/// @custom:api chains.FHEVM_DEVNET_GROUP
-string constant FHEVM_DEVNET_GROUP = "devnet";
 
 /// @custom:api chains.FHEVM_LOCAL_GROUP
 // The FHEVM group of the SDK's own cleartext stack: the local run, anvil, and any chain that has no FHEVM
@@ -60,7 +59,7 @@ abstract contract StdFhevmChains {
 
     /// @custom:api types.FhevmChain
     struct FhevmChain {
-        // The FHEVM network group this stack belongs to: `mainnet`, `testnet` or `devnet`.
+        // The FHEVM network group this stack belongs to (one of the `FHEVM_*_GROUP` constants).
         string fhevmGroup;
         // The chain's Chain ID.
         uint256 chainId;
@@ -246,6 +245,18 @@ abstract contract StdFhevmChains {
                 )
             )
         );
+
+        // R-TOPO-CANONICAL-ONLY, at registration (fix proposal FP-4): in an fhevm group, only the canonical chain
+        // has a KMSGeneration, and it always has one. A `local` entry, or a group this release does not know, is not
+        // checked.
+        uint256 canonicalChainId = LibFhevmCanonicalChains.canonicalChainIdOf(chain.fhevmGroup);
+        if (canonicalChainId != 0 && (chain.chainId == canonicalChainId) != (chain.kmsGeneration != address(0))) {
+            revert(
+                LibFhevmFail.kmsGenerationNotCanonical(
+                    chain.fhevmGroup, chainAlias, chain.chainId, canonicalChainId, chain.kmsGeneration
+                )
+            );
+        }
 
         uint256 oldChainId = chains[chain.fhevmGroup][chainAlias].chainId;
         delete idToAlias[chain.fhevmGroup][oldChainId];
@@ -446,6 +457,7 @@ abstract contract StdFhevmChains {
                 inputVerifier: 0x0F2F81FCE830d920B83fF67BA0b3CB2F1eD05104,
                 kmsVerifier: 0x38956e8Cf7Fd93C1EC70740b14Ba81CB75cFa06F,
                 protocolConfig: 0xe66Ce856Eb5206237b3F5e6bC33B76aeEE05D839,
+                // bsc is not the canonical host of mainnet: no KMSGeneration
                 kmsGeneration: address(0),
                 decryption: 0x0f6024a97684f7d90ddb0fAAD79cB15F2C888D24,
                 inputVerification: 0xcB1bB072f38bdAF0F328CdEf1Fc6eDa1DF029287
@@ -463,6 +475,7 @@ abstract contract StdFhevmChains {
                 inputVerifier: 0xf40BD204B035522EaAc8E5afAdc55113Acac96ca,
                 kmsVerifier: 0x14e609595474874Dd6b6128376E336EfADfdBE37,
                 protocolConfig: 0x17f62Ab3A1Ea519703cD597410147A30Fa1a7f1e,
+                // polygon is not the canonical host of mainnet: no KMSGeneration
                 kmsGeneration: address(0),
                 decryption: 0x0f6024a97684f7d90ddb0fAAD79cB15F2C888D24,
                 inputVerification: 0xcB1bB072f38bdAF0F328CdEf1Fc6eDa1DF029287
@@ -499,6 +512,7 @@ abstract contract StdFhevmChains {
                 inputVerifier: 0x6e5A7D8b0c645467Cba7e62D6624917085118631,
                 kmsVerifier: 0xCD1D89E311bce4C8DEa9a0857a0c9A4E153D4041,
                 protocolConfig: 0x4CcF009Aba90D04f52b31fc7aDdE240578aFe10F,
+                // polygon_amoy is not the canonical host of testnet: no KMSGeneration
                 kmsGeneration: address(0),
                 decryption: 0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478,
                 inputVerification: 0x483b9dE06E4E4C7D35CCf5837A1668487406D955
@@ -516,79 +530,10 @@ abstract contract StdFhevmChains {
                 inputVerifier: 0xDd378841F0125656b97818d9d371e1027Df4c424,
                 kmsVerifier: 0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB,
                 protocolConfig: 0xC320dd3d4e15D8E4c20dff42fE09Aa936A88b3ED,
+                // bsc_testnet is not the canonical host of testnet: no KMSGeneration
                 kmsGeneration: address(0),
                 decryption: 0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478,
                 inputVerification: 0x483b9dE06E4E4C7D35CCf5837A1668487406D955
-            })
-        );
-
-        // devnet
-        setFhevmChainWithDefaultRpcUrl(
-            "sepolia",
-            FhevmChainData({
-                fhevmGroup: FHEVM_DEVNET_GROUP,
-                chainId: 11155111,
-                rpcUrl: "https://sepolia.infura.io/v3/b9794ad1ddf84dfb8c34d6bb5dca2001",
-                relayerUrl: "https://relayer.dev.zama.cloud",
-                acl: 0x274D67464238A0176f5686688294C0C0C87695CE,
-                fhevmExecutor: 0x25bAD8981E3DC5e400427dF7718B23337471837e,
-                inputVerifier: 0xf0b044e97E201beCDE38ceB2853653070411327C,
-                kmsVerifier: 0xe053E4858762F773553f6123dcC0116299055790,
-                protocolConfig: 0x06678E0EC3e348fE1Ce7908de586152be08bF16B,
-                kmsGeneration: 0x0dD49BCC50d4fa4d57df79eEB83a15cC450280aD,
-                decryption: 0x6933C9Fb890e2417e35b4cB0A66b2f84939a61E3,
-                inputVerification: 0x01d1829c7Eba4D1F53Ba4f1DfD6a269a8328fa5e
-            })
-        );
-        setFhevmChainWithDefaultRpcUrl(
-            "polygon_amoy",
-            FhevmChainData({
-                fhevmGroup: FHEVM_DEVNET_GROUP,
-                chainId: 80002,
-                rpcUrl: "https://rpc-amoy.polygon.technology",
-                relayerUrl: "https://relayer.dev.zama.cloud",
-                acl: 0x11602f8b66f8deDEd0EcDCAa098bcF937f2f318D,
-                fhevmExecutor: 0x8E01218Ec6C825E7AB32A20a724C40536bb69F35,
-                inputVerifier: 0x48812B8ECF9DE3788D07aD0d3feb621d41755AeA,
-                kmsVerifier: 0xAAfea113905ae09364cAC9AF308Bb426f63D6B53,
-                protocolConfig: 0x473C62A2E6B30AE61F5C99BBB2edc9BB51Cd6Bc9,
-                kmsGeneration: address(0),
-                decryption: 0x6933C9Fb890e2417e35b4cB0A66b2f84939a61E3,
-                inputVerification: 0x01d1829c7Eba4D1F53Ba4f1DfD6a269a8328fa5e
-            })
-        );
-        setFhevmChainWithDefaultRpcUrl(
-            "bnb_smart_chain_testnet",
-            FhevmChainData({
-                fhevmGroup: FHEVM_DEVNET_GROUP,
-                chainId: 97,
-                rpcUrl: "https://rpc.ankr.com/bsc_testnet_chapel",
-                relayerUrl: "https://relayer.dev.zama.cloud",
-                acl: 0x57a7452069EBe533f78A8af586cC9CA785293fec,
-                fhevmExecutor: 0x54cED3fF5B20A4F957D9553f25b0D2530F611D92,
-                inputVerifier: 0x9130e44D97b15EDc091ABa5A8B1dCEAD322aB840,
-                kmsVerifier: 0x1296ae537edDFBD31437927B94f3c5930Bd83eE3,
-                protocolConfig: 0x19AF5cea8629b203E170C2ede7B79DB645EF25fb,
-                kmsGeneration: address(0),
-                decryption: 0x6933C9Fb890e2417e35b4cB0A66b2f84939a61E3,
-                inputVerification: 0x01d1829c7Eba4D1F53Ba4f1DfD6a269a8328fa5e
-            })
-        );
-        setFhevmChainWithDefaultRpcUrl(
-            "hoodi",
-            FhevmChainData({
-                fhevmGroup: FHEVM_DEVNET_GROUP,
-                chainId: 560048,
-                rpcUrl: "https://rpc.hoodi.ethpandaops.io",
-                relayerUrl: "https://relayer.dev.zama.cloud",
-                acl: 0x46194d2e24918f414F0a3FE11713f70e5cEd09E4,
-                fhevmExecutor: 0x3C7038171808e4560325688670aD292764B22A6F,
-                inputVerifier: 0x890ad817023b91308c23F6437Ac2E5F90F6e83eF,
-                kmsVerifier: 0xEa96BDC2f36Cab4BaeC82dbCFBcDbDFeBD265553,
-                protocolConfig: 0x01ee28C68A55242dc63Be2ab25d43bc67C3285C1,
-                kmsGeneration: address(0),
-                decryption: 0x6933C9Fb890e2417e35b4cB0A66b2f84939a61E3,
-                inputVerification: 0x01d1829c7Eba4D1F53Ba4f1DfD6a269a8328fa5e
             })
         );
 
@@ -599,7 +544,6 @@ abstract contract StdFhevmChains {
         setDefaultFhevmGroup("sepolia", FHEVM_TESTNET_GROUP);
         setDefaultFhevmGroup("polygon_amoy", FHEVM_TESTNET_GROUP);
         setDefaultFhevmGroup("bnb_smart_chain_testnet", FHEVM_TESTNET_GROUP);
-        setDefaultFhevmGroup("hoodi", FHEVM_DEVNET_GROUP);
     }
 
     function setFhevmChainWithDefaultRpcUrl(string memory chainAlias, FhevmChainData memory chain) private {

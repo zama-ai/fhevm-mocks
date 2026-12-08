@@ -10,6 +10,7 @@ import {NO_FORK, _fhevmPrivate} from "../../pkg/src/_private/FhevmVm.sol";
 import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
 import {FHETestFixtures} from "../shared/FHETestFixtures.sol";
+import {DevnetChainsRegistry} from "../shared/DevnetChains.sol";
 
 interface IFHETest {
     function getEuint32Of(address account) external view returns (euint32);
@@ -34,7 +35,7 @@ interface IHcuLimitSource {
  *         SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com \
  *         MAINNET_RPC_URL=https://ethereum-rpc.publicnode.com forge test --match-contract ForkResolution
  */
-contract ForkResolutionTest is TestFhevm {
+contract ForkResolutionTest is TestFhevm, DevnetChainsRegistry {
     /// @dev A deployed `FHETest`, configured for Sepolia's `testnet` stack, and an account with a euint32 on it.
     IFHETest internal constant FHE_TEST = IFHETest(FHETestFixtures.SEPOLIA);
     address internal constant SENDER = FHETestFixtures.SENDER;
@@ -46,6 +47,8 @@ contract ForkResolutionTest is TestFhevm {
     bool internal mainnetToo;
 
     function setUp() public override {
+        // Sepolia with its two stacks: the devnet one is not built in (fix proposal FP-9), so it is registered.
+        registerDevnetChains();
         if (!ForkBlocks.enabled("sepolia")) return; // opt in: [rpc_endpoints] sepolia, or SEPOLIA_RPC_URL
         sepolia = ForkBlocks.withPrivateRpc(getFhevmChain("testnet", "sepolia"), "sepolia");
         blockA = ForkBlocks.recent(sepolia.rpcUrl);

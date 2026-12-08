@@ -408,6 +408,21 @@
       }
     ]
   },
+  "test-forge-std-wrap-iso-sepolia": {
+    "command": "npm run --silent test-engine:wrap-iso-sepolia -w @fhevm/forge-std-dev",
+    "list": "FHEVM_TEST_LIST=1 npm run --silent test-engine:wrap-iso-sepolia -w @fhevm/forge-std-dev",
+    "package": "forge-fhevm-std",
+    "duration": "slow",
+    "ci": true,
+    "chains": [
+      {
+        "chainid": 11155111,
+        "fhevm": "testnet",
+        "runtime": "forge-fork",
+        "block": 12286800
+      }
+    ]
+  },
   "test-forge-std-fork-sepolia-latest": {
     "command": "npm run --silent test-engine:fork-sepolia-latest -w @fhevm/forge-std-dev",
     "package": "forge-fhevm-std",

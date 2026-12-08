@@ -1,6 +1,6 @@
 ---
 title: Local and forked stacks
-description: One API on two stacks, the in-memory one and a forked chain, and why forks go through fhevm.
+description: One API on two stacks, the in-memory one and a forked chain, why forks go through fhevm, and why a test uses FHEVM after its first fork.
 ---
 
 # Local and forked stacks
@@ -43,6 +43,80 @@ after the `fhevm.` calls, right before the call that the prank is for.
 
 Forge has no way to deselect a fork: once a test selects a fork, the in-memory stack is gone for the rest of the test.
 To test both stacks, write two test contracts, or fork a local anvil node instead of using the in-memory stack.
+
+## Use FHEVM after the first fork
+
+A chain without FHEVM, as Arbitrum, and an anvil node get the cleartext stack of the library: the library deploys the
+stack into the fork at the same addresses as the in-memory stack. Forge starts each fork with the accounts that the
+test used in memory before its first fork. A use of FHEVM is a call to an SDK function, as `encryptUint64`,
+`decryptPublic` or `hasPlaintext`, or a call to a contract that uses FHE. When the test used FHEVM before its first
+fork, the stack of the fork is not clean, and what goes wrong depends on the use:
+
+- after an FHE operation, as a sum, or a read, as `plaintextOf` or `hasPlaintext`: the fork holds the values of the
+  in-memory stack, also after `fhevm.rollFork`, so `hasPlaintext` returns true for a handle that the fork never
+  computed. A fork of an anvil node holds the permissions of the in-memory stack too;
+- after a decryption, `decryptPublic` or `decrypt`: the first fork fails, and `fhevm.createSelectFork` reverts with
+  `NonIncreasingKmsContextId`;
+- after an FHE operation, an encryption or a read: a later fork of a chain without FHEVM fails with
+  `ENTRY NAMES A CONTRACT THAT IS NOT THERE`.
+
+This version of the library cannot remove what Forge carries into the fork. A fork of a chain that runs FHEVM, as
+Sepolia, is not affected: the FHEVM contracts of that chain are at other addresses.
+
+The examples below fork Arbitrum. `arbitrum` is the chain that `cleartextChain("arbitrum")` returns, with an RPC URL,
+and `blockNumber` is a block of Arbitrum. `SumDapp` is a contract that adds 3 and 4 and stores the sum.
+
+❌ Not OK:
+
+<!-- source: test/fork/InMemoryUseBeforeTheFirstFork.t.sol#notOk -->
+
+```solidity
+SumDapp inMemory = new SumDapp(fhevm.protocol());
+inMemory.computeSum(); // the in-memory stack records the sum
+euint64 sum = inMemory.sum();
+
+fhevm.createSelectFork(arbitrum, blockNumber);
+
+assertTrue(hasPlaintext(sum)); // the stack of the fork holds the record of the in-memory stack
+```
+
+The fork starts with what the test used in memory. Here the test computes the sum before the fork, so the stack of the
+fork knows a sum that the fork never computed.
+
+✅ OK:
+
+<!-- source: test/fork/InMemoryUseBeforeTheFirstFork.t.sol#ok -->
+
+```solidity
+fhevm.createSelectFork(arbitrum, blockNumber); // fork before any use of FHEVM in the test
+
+SumDapp onFork = new SumDapp(fhevm.protocol());
+onFork.computeSum();
+
+assertEq(plaintextOf(onFork.sum()), 7);
+```
+
+Select the first fork before any use of FHEVM in the test. Here the test forks first, so the stack of the fork starts
+empty, and the sum is the one that the fork computed.
+
+### What to do, and what to avoid
+
+Do:
+
+- Select the fork in `setUp`, or as the first statement of the test, before any SDK call and before any call to a
+  contract that uses FHE.
+- Compute on the fork every value that the test checks on the fork.
+- Put the tests of the in-memory stack and the tests of a fork in two test contracts.
+
+Avoid:
+
+- An SDK call before the first fork of the test: an encryption, a decryption, `plaintextOf` or `hasPlaintext`.
+- A call to a contract that uses FHE before the first fork of the test.
+- A handle computed in memory and used on a fork of a chain without FHEVM: the fork reverts with
+  `CleartextErrorHandleChainIdMismatch`, because the handle carries the chain id of the in-memory chain.
+
+Work that `setUp` does in memory before the test starts is not carried, as long as the test itself uses no FHEVM
+before its first fork.
 
 ## Learn more
 

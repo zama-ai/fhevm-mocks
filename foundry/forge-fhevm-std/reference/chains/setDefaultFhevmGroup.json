@@ -18,7 +18,7 @@
           {
             "name": "fhevmGroup",
             "type": "string memory",
-            "description": "The group: `mainnet`, `testnet`, `devnet`, or `local` for the cleartext stack of the library."
+            "description": "The group: `mainnet`, `testnet`, `local` for the cleartext stack of the library, or a group that the test registers with `setFhevmChain`."
           }
         ],
         "returns": []
@@ -27,7 +27,7 @@
   },
   "doc": {
     "summary": "Makes a group the default group of an alias, the group that `getFhevmChain(alias)` reads.",
-    "description": "After `setDefaultFhevmGroup(\"sepolia\", \"devnet\")`, `getFhevmChain(\"sepolia\")` returns the Sepolia stack of the devnet. [Groups and aliases](docs:reference/chains-and-rpc.md#groups-and-aliases) explains groups and aliases. The change lasts for the test. The call reverts when the group does not serve the alias.",
+    "description": "After the test registers a `local` entry named `sepolia`, `setDefaultFhevmGroup(\"sepolia\", \"local\")` makes `getFhevmChain(\"sepolia\")` return that entry. [Groups and aliases](docs:reference/chains-and-rpc.md#groups-and-aliases) explains groups and aliases. The change lasts for the test. The call reverts when the group does not serve the alias.",
     "callouts": [],
     "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "defaultGroup" }],
     "related": ["chains.defaultFhevmGroup", "chains.getFhevmChain"],

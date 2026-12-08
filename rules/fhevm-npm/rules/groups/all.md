@@ -3472,6 +3472,9 @@ A copy follows the config in one of three ways, from the best to the weakest:
     `fhevm-npm generate chain-constants`, and copied into the Hardhat plugins by `fhevm-npm sync vendored`.
   - `foundry/forge-fhevm-std/pkg/src/StdFhevmChains.sol`, the Solidity table: written by
     `npm run generate:std-fhevm-chains` from `internal/StdFhevmChains.sol.template`.
+  - `foundry/forge-fhevm-std/test/shared/DevnetChains.sol`, the test-side fixture of the `devnet` group, and
+    `foundry/forge-fhevm-std/pkg/src/_private/FhevmPrivateGroups.sol`, the private file of its group constant
+    ([FR-45](../../../forge-fhevm-std/rules/entries/FR-45.md)): written by the same command.
 - It reads the config when it runs, as a forge test can with `vm.readFile`.
 - A check compares it with the config.
 
@@ -3480,8 +3483,9 @@ The evidence of this rule lists the hand-written copies that do none of the thre
 #### The Solidity table
 
 The table is published, and Solidity cannot read JSON, so the table carries the addresses. The generator writes one
-entry for each host chain of the `mainnet`, `testnet`, and `devnet` groups. The `local` group is not generated: it is
-written in the template. An entry carries:
+entry for each host chain of the `mainnet` and `testnet` groups. The `devnet` group is not for the public: its entries
+go to the test-side fixture `test/shared/DevnetChains.sol`, which a test registers with `setFhevmChain`, and the
+published table holds none. The `local` group is not generated: it is written in the template. An entry carries:
 
 - the five host contracts of its host
 - `kmsGeneration`, or `address(0)` when the host has none
@@ -3489,8 +3493,9 @@ written in the template. An entry carries:
 - the group's relayer URL
 - the chain's alias and default RPC URL, taken from forge-std (see the next section)
 
-`fhevm-npm check forge-std-chains` compares the table with the config, field by field and in both directions, so a
-hand-edited table fails.
+`fhevm-npm check forge-std-chains` compares the table and the fixture with the config, field by field and in both
+directions, so a hand-edited table or fixture fails. It also fails on a `devnet` entry in the table, and on a
+`mainnet` or `testnet` entry in the fixture.
 
 #### Chains that forge-std knows
 
@@ -4276,6 +4281,20 @@ protocol, and not how a plugin of that tool works.
 - **Do** give one mode to each page: a reference describes, a guide gives steps for one task, a concept explains. A
   troubleshooting entry gives the symptom as the tool prints it, then the cause, then the fix.
 - **Do** present a problem, then its solution, on one example that shows both.
+- **Do** give every limitation its best practice: what to do instead, and what to avoid, each stated as an action, so
+  that a developer or an agent knows how to write the test. A limitation stated alone leaves the reader with a
+  problem and no course of action.
+  - OK: "Select the first fork before any SDK call or any call to a contract that uses FHE: fork in `setUp`, or as
+    the first statement of the test. Avoid computing a value in memory to use it on the fork."
+  - Not OK: "A use of FHEVM before the first fork leaks into the fork. This version cannot fix it."
+- **Do** back every documented limitation, every symptom, and every best practice with its own unit test: one
+  limitation or one symptom, one test that shows it as the page states it, with the error that the page names; one
+  best practice, one test that shows the recommended code works, and the code to avoid fails as the page says. A
+  limitation, a symptom, or a best practice without its test is not documented.
+  - OK: the symptom "a later fork fails with `ENTRY NAMES A CONTRACT THAT IS NOT THERE`" has a test that forks twice
+    after a use in memory and checks that title; the best practice "fork in `setUp`" has a test whose `setUp` forks
+    and whose second fork prepares.
+  - Not OK: three symptoms on the page, and one test that checks only the first.
 - **Do** explain a mechanism of the product, as how a test checks the proof of a public decryption, in numbered steps, with one tested example that
   shows every step, the contract side included.
 - **Do** explain a term, a flag, or an option before the first code that uses it, not in a later section.

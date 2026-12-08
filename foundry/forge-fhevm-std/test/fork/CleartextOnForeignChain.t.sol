@@ -151,6 +151,47 @@ contract CleartextOnForeignChainTest is TestFhevm {
 
     // [!endregion mainnetRefused]
 
+    /// FP-3: Sepolia holds code at some of the local addresses (none of it a host contract), so the local entry is
+    /// not refused for a missing executor, as on mainnet. It must still be refused as a local entry on a chain the
+    /// table lists under a group, by name, before anything probes that code.
+    function test_namingSepoliaAsACleartextChainIsRefused() public {
+        vm.skip(!ForkBlocks.enabled("sepolia"));
+        FhevmChain memory pretender = ForkBlocks.withPrivateRpc(cleartextChain("sepolia"), "sepolia");
+        uint256 blockNumber = ForkBlocks.pinnedOrRecent(pretender.rpcUrl, "SEPOLIA_FORK_BLOCK");
+
+        vm.expectRevert(bytes(LibFhevmFail.liveStackExists(11155111, "testnet", "sepolia")));
+        this.forkExternallyAt(pretender, blockNumber);
+    }
+
+    /// FP-3: code that is not a host contract at every local address of a chain the table does not list. The
+    /// preparation probes it (`getHCULimitAddress()`), and must refuse by name rather than revert with nothing.
+    function test_codeThatIsNotAHostContractAtTheLocalAddressesIsRefusedByName() public {
+        vm.skip(!forked);
+        FhevmChain memory arbitrum = cleartextChain("arbitrum");
+        uint256 id = fhevm.createFork(arbitrum);
+        vm.selectFork(id);
+        address[6] memory at = [
+            arbitrum.acl,
+            arbitrum.fhevmExecutor,
+            arbitrum.inputVerifier,
+            arbitrum.kmsVerifier,
+            arbitrum.protocolConfig,
+            arbitrum.kmsGeneration
+        ];
+        for (uint256 i = 0; i < at.length; i++) {
+            vm.etch(at[i], hex"00");
+        }
+
+        vm.expectRevert(
+            bytes(
+                LibFhevmFail.notAHostContract(
+                    "local", "arbitrum", "fhevmExecutor", arbitrum.fhevmExecutor, "getHCULimitAddress()"
+                )
+            )
+        );
+        this.selectForkExternally(id);
+    }
+
     /// The deployer's nonce must be fresh: the stack's addresses come from its sequence.
     function test_aUsedDeployerAccountRefusesTheDeploy() public {
         vm.skip(!forked);
@@ -251,6 +292,14 @@ contract CleartextOnForeignChainTest is TestFhevm {
 
     function forkExternally(FhevmChain memory chain) external {
         fhevm.createSelectFork(chain);
+    }
+
+    function forkExternallyAt(FhevmChain memory chain, uint256 blockNumber) external {
+        fhevm.createSelectFork(chain, blockNumber);
+    }
+
+    function selectForkExternally(uint256 id) external {
+        fhevm.selectFork(id);
     }
 
     function useStackExternally(FhevmChain memory chain) external {

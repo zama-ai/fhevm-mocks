@@ -28,6 +28,24 @@ export const CONFIG_PATH = join(WORKSPACE_ROOT, 'fhevm-chains.config.json');
 export const ALIASES_PATH = join(ROOT, 'internal', 'fhevm-chain-aliases.json');
 export const TEMPLATE_PATH = join(ROOT, 'internal', 'StdFhevmChains.sol.template');
 export const OUTPUT_PATH = join(ROOT, 'pkg', 'src', 'StdFhevmChains.sol');
+/** The private library that gives each group's canonical chain id (R-TOPO-CANONICAL-ONLY), read by FhevmVm. */
+export const CANONICAL_OUTPUT_PATH = join(ROOT, 'pkg', 'src', '_private', 'LibFhevmCanonicalChains.sol');
+/**
+ * The test-side fixture of the groups kept out of the published package (PRIVATE_GROUPS): a test that needs one of
+ * them registers its entries from here (fix proposal FP-9).
+ */
+export const PRIVATE_FIXTURE_PATH = join(ROOT, 'test', 'shared', 'DevnetChains.sol');
+/**
+ * The private file that declares the `FHEVM_<GROUP>_GROUP` constants of PRIVATE_GROUPS: they are not API (FR-45),
+ * so the template does not declare them, and only the fixture and the tests import them.
+ */
+export const PRIVATE_GROUPS_OUTPUT_PATH = join(ROOT, 'pkg', 'src', '_private', 'FhevmPrivateGroups.sol');
+/**
+ * Groups kept out of the published API and docs (FR-45): the published table and the reference page leave out their
+ * entries, and their `FHEVM_<GROUP>_GROUP` constant lives in PRIVATE_GROUPS_OUTPUT_PATH. The group itself stays: its
+ * constant, its canonical chain in LibFhevmCanonicalChains, and its entries in the test-side fixture.
+ */
+export const PRIVATE_GROUPS: ReadonlySet<string> = new Set(['devnet']);
 /** The reference page whose chain tables are rendered from the same inputs, between DOC_BEGIN and DOC_END. */
 export const DOC_PAGE_PATH = join(ROOT, 'docs', 'reference', 'chains-and-rpc.md');
 
@@ -46,7 +64,10 @@ const PLACEHOLDER = '        {{FHEVM_NETWORK_CHAINS}}\n';
 
 /** The host contracts an entry names, required unless listed in OPTIONAL_HOST_CONTRACTS. */
 const HOST_CONTRACTS = ['acl', 'fhevmExecutor', 'inputVerifier', 'kmsVerifier', 'protocolConfig', 'kmsGeneration'];
-/** A host without one of these gets `address(0)`: only some hosts carry a host-level KMSGeneration. */
+/**
+ * A host without one of these gets `address(0)`, written with a comment that says why: only the canonical host of a
+ * group has a KMSGeneration (checked by `canonicalChainIds`).
+ */
 const OPTIONAL_HOST_CONTRACTS = new Set(['kmsGeneration']);
 /** The gateway contracts an entry names, the same for every host of a group. */
 const GATEWAY_CONTRACTS = ['decryption', 'inputVerification'];
@@ -59,6 +80,7 @@ type Contracts = Readonly<Record<string, { readonly address?: unknown } | undefi
 type Host = { readonly id?: unknown; readonly contracts?: Contracts };
 type Network = {
   readonly relayerUrl?: unknown;
+  readonly canonicalHost?: unknown;
   readonly gateway?: { readonly contracts?: Contracts };
   readonly hosts?: Readonly<Record<string, Host>>;
 };
@@ -112,7 +134,7 @@ function renderEntry(group: string, network: Network, hostKey: string, host: Hos
     fields.push([
       name,
       value === undefined && OPTIONAL_HOST_CONTRACTS.has(name)
-        ? 'address(0)'
+        ? `address(0)\u0000${hostKey} is not the canonical host of ${group}: no KMSGeneration`
         : address(value, `${where}.contracts.${name}`),
     ]);
   }
@@ -124,7 +146,14 @@ function renderEntry(group: string, network: Network, hostKey: string, host: Hos
     '        setFhevmChainWithDefaultRpcUrl(',
     `            "${text(alias.alias, `fhevm-chain-aliases.json ${group}.${hostKey}.alias`)}",`,
     '            FhevmChainData({',
-    fields.map(([name, value]) => `                ${name}: ${value}`).join(',\n'),
+    fields
+      .map(([name, value]) => {
+        // A value may carry a comment after a NUL: written as a `//` line above the field, where forge fmt keeps it.
+        const [code, comment] = value.split('\u0000');
+        const field = `                ${name}: ${code ?? value}`;
+        return comment === undefined ? field : `                // ${comment}\n${field}`;
+      })
+      .join(',\n'),
     '            })',
     '        );',
   ].join('\n');
@@ -145,7 +174,7 @@ export function renderNetworkChains(config: ChainsConfig, aliases: ChainAliases)
         );
       }
     }
-    if (hosts.length === 0) continue;
+    if (hosts.length === 0 || PRIVATE_GROUPS.has(group)) continue;
     const entries = hosts.map(([hostKey, host]) => {
       const alias =
         groupAliases[hostKey] ??
@@ -165,13 +194,178 @@ export function renderNetworkChains(config: ChainsConfig, aliases: ChainAliases)
   return blocks.join('\n');
 }
 
+/**
+ * The chain id of each group's canonical host, after checking the canonical rule on the config: the canonical host
+ * gives a `kmsGeneration`, and no other host of the group does (R-TOPO-CANONICAL-ONLY of the spec, with
+ * `KMSGeneration` canonical-only). A violation fails the generation: the table would carry it into every test.
+ */
+export function canonicalChainIds(config: ChainsConfig): ReadonlyArray<readonly [string, number]> {
+  const networks = config.networks ?? fail('fhevm-chains.config.json has no "networks"');
+  const out: Array<[string, number]> = [];
+  for (const [group, network] of Object.entries(networks)) {
+    const hosts = network.hosts ?? {};
+    const canonicalHost = text(network.canonicalHost, `${group}.canonicalHost`);
+    const canonical =
+      hosts[canonicalHost] ?? fail(`${group}.canonicalHost "${canonicalHost}" is not a host of the group`);
+    for (const [hostKey, host] of Object.entries(hosts)) {
+      const hasKmsGeneration = host.contracts?.kmsGeneration?.address !== undefined;
+      if (hostKey === canonicalHost && !hasKmsGeneration) {
+        fail(`${group}.hosts.${hostKey} is the canonical host and gives no kmsGeneration (R-TOPO-CANONICAL-ONLY)`);
+      }
+      if (hostKey !== canonicalHost && hasKmsGeneration) {
+        fail(`${group}.hosts.${hostKey} is not the canonical host and gives a kmsGeneration (R-TOPO-CANONICAL-ONLY)`);
+      }
+    }
+    const chainId = canonical.id;
+    if (typeof chainId !== 'number' || !Number.isInteger(chainId) || chainId <= 0) {
+      fail(`${group}.hosts.${canonicalHost}.id: expected a chain ID`);
+    }
+    out.push([group, chainId]);
+  }
+  return out;
+}
+
+/** One `FhevmChainData` literal of the fixture: the fields of `renderEntry`, in a `return (alias, data)` branch. */
+function renderFixtureBranch(index: number, entry: string): string {
+  const match =
+    /^ {8}setFhevmChainWithDefaultRpcUrl\(\n {12}("[^"]+"),\n {12}FhevmChainData\(\{\n([\s\S]*)\n {12}\}\)\n {8}\);$/.exec(
+      entry,
+    );
+  if (match === null) fail('renderEntry changed shape: the fixture cannot reuse it');
+  const fields = (match[2] ?? '')
+    .replaceAll('\n                ', '\n                    ')
+    .replace(/^ {16}/, '                    ');
+  return [
+    `        if (i == ${String(index)}) {`,
+    `            return (`,
+    `                ${match[1] ?? ''},`,
+    '                StdFhevmChains.FhevmChainData({',
+    fields,
+    '                })',
+    '            );',
+    '        }',
+  ].join('\n');
+}
+
+/** The test-side fixture of PRIVATE_GROUPS: a library of their entries, and a mixin that registers them. */
+export function renderPrivateFixture(config: ChainsConfig, aliases: ChainAliases): string {
+  const branches: string[] = [];
+  const groups: string[] = [];
+  // An alias the published table also holds keeps its RPC lookup (foundry.toml, the environment, then the built-in
+  // default of the alias), as a built-in entry does: its rpcUrl is left empty. Any other alias gets its default here.
+  const published = new Set<string>();
+  for (const group of Object.keys(config.networks ?? {})) {
+    if (PRIVATE_GROUPS.has(group)) continue;
+    for (const entry of Object.values(aliasesOf(aliases, group))) published.add(String(entry.alias));
+  }
+  for (const [group, network] of Object.entries(config.networks ?? {})) {
+    if (!PRIVATE_GROUPS.has(group)) continue;
+    groups.push(group);
+    const groupAliases = aliasesOf(aliases, group);
+    for (const [hostKey, host] of Object.entries(network.hosts ?? {})) {
+      const alias = groupAliases[hostKey] ?? fail(`fhevm-chain-aliases.json has no entry for ${group}.${hostKey}`);
+      let entry = renderEntry(group, network, hostKey, host, alias);
+      if (published.has(String(alias.alias))) {
+        entry = entry.replace(
+          /\n {16}rpcUrl: "[^"]*",/,
+          '\n                // the RPC lookup of the alias, as for its built-in entry\n                rpcUrl: "",',
+        );
+      }
+      branches.push(renderFixtureBranch(branches.length, entry));
+    }
+  }
+  const constants = groups.map((group) => `FHEVM_${group.toUpperCase()}_GROUP`).join(', ');
+  return [
+    '// SPDX-License-Identifier: BSD-3-Clause-Clear',
+    'pragma solidity ^0.8.24;',
+    '',
+    `// GENERATED by \`npm run generate:std-fhevm-chains\` from fhevm-chains.config.json (groups: ${groups.join(', ')}).`,
+    '// Never edit.',
+    '',
+    `import {${constants}} from "../../pkg/src/_private/FhevmPrivateGroups.sol";`,
+    'import {StdFhevmChains} from "../../pkg/src/StdFhevmChains.sol";',
+    'import {TestFhevm} from "../../pkg/src/TestFhevm.sol";',
+    '',
+    '/// @notice The entries of the groups kept out of the published table (fix proposal FP-9). The groups stay',
+    '///         known to forge-fhevm-std; a test that needs one registers its entries, with `DevnetChainsRegistry`.',
+    'library DevnetChains {',
+    `    uint256 internal constant COUNT = ${String(branches.length)};`,
+    '',
+    '    /// @notice The `i`-th entry: its alias and its data, as `setFhevmChain` takes them.',
+    '    function at(uint256 i) internal pure returns (string memory, StdFhevmChains.FhevmChainData memory) {',
+    ...branches,
+    '        revert("DevnetChains: no such entry");',
+    '    }',
+    '}',
+    '',
+    "/// @notice Registers every entry of `DevnetChains` in the test's chain table. Based on `TestFhevm`, whose",
+    '///         `setFhevmChain` also hands the table to the fork code.',
+    'abstract contract DevnetChainsRegistry is TestFhevm {',
+    '    function registerDevnetChains() internal {',
+    '        for (uint256 i = 0; i < DevnetChains.COUNT; i++) {',
+    '            (string memory chainAlias, FhevmChainData memory data) = DevnetChains.at(i);',
+    '            setFhevmChain(chainAlias, data);',
+    '        }',
+    '    }',
+    '}',
+    '',
+  ].join('\n');
+}
+
+/** The private library of the canonical chain ids. */
+/** The private file of the constants of PRIVATE_GROUPS, in the order of the config. */
+export function renderPrivateGroups(config: ChainsConfig): string {
+  const groups = Object.keys(config.networks ?? {}).filter((group) => PRIVATE_GROUPS.has(group));
+  return [
+    '// SPDX-License-Identifier: BSD-3-Clause-Clear',
+    'pragma solidity ^0.8.24;',
+    '',
+    '// GENERATED by `npm run generate:std-fhevm-chains` from fhevm-chains.config.json. Never edit.',
+    '',
+    '// The names of the groups kept out of the published API and docs (FR-45). The groups stay known to',
+    '// forge-fhevm-std; a test that needs one imports its name from here and registers its entries.',
+    ...groups.map((group) => `string constant FHEVM_${group.toUpperCase()}_GROUP = "${text(group, 'group')}";`),
+    '',
+  ].join('\n');
+}
+
+export function renderCanonicalChains(config: ChainsConfig): string {
+  const lines = canonicalChainIds(config).map(
+    ([group, chainId]) => `        if (g == keccak256("${text(group, 'group')}")) return ${String(chainId)};`,
+  );
+  return [
+    '// SPDX-License-Identifier: BSD-3-Clause-Clear',
+    'pragma solidity ^0.8.24;',
+    '',
+    '// GENERATED by `npm run generate:std-fhevm-chains` from fhevm-chains.config.json (`canonicalHost` of each group).',
+    '// Never edit.',
+    '',
+    '/// @notice The canonical chain of each fhevm group: the one chain whose deployment has the canonical-only host',
+    '///         contracts, `KMSGeneration` among them (R-TOPO-CANONICAL-ONLY).',
+    'library LibFhevmCanonicalChains {',
+    '    /// @notice The canonical chain id of `fhevmGroup`, or 0 for a group this release does not know (`local`, a',
+    '    ///         group a test made up).',
+    '    function canonicalChainIdOf(string memory fhevmGroup) internal pure returns (uint256) {',
+    '        // forge-lint: disable-next-line(asm-keccak256)',
+    '        bytes32 g = keccak256(bytes(fhevmGroup));',
+    ...lines,
+    '        return 0;',
+    '    }',
+    '}',
+    '',
+  ].join('\n');
+}
+
 /** The whole generated file. The template must hold the placeholder exactly once. */
 export function renderStdFhevmChains(template: string, config: ChainsConfig, aliases: ChainAliases): string {
   const parts = template.split(PLACEHOLDER);
   if (parts.length !== 2) fail(`the template must hold the line "${PLACEHOLDER.trim()}" exactly once`);
   for (const group of Object.keys(config.networks ?? {})) {
     const constant = `FHEVM_${group.toUpperCase()}_GROUP`;
-    if (!template.includes(`string constant ${constant} = "${group}";`)) {
+    const declared = template.includes(`string constant ${constant}`);
+    if (PRIVATE_GROUPS.has(group)) {
+      if (declared) fail(`the template declares \`${constant}\`: the constant of a private group is not API (FR-45)`);
+    } else if (!template.includes(`string constant ${constant} = "${group}";`)) {
       fail(`the template declares no \`string constant ${constant} = "${group}";\` for the config's group`);
     }
   }
@@ -228,6 +422,7 @@ function defaultGroupsOf(chains: readonly DocChain[], template: string): Readonl
 function networkChainsOf(config: ChainsConfig, aliases: ChainAliases): readonly DocChain[] {
   const chains: DocChain[] = [];
   for (const [group, network] of Object.entries(config.networks ?? {})) {
+    if (PRIVATE_GROUPS.has(group)) continue;
     const groupAliases = aliasesOf(aliases, group);
     for (const [hostKey, host] of Object.entries(network.hosts ?? {})) {
       const alias = groupAliases[hostKey] ?? fail(`fhevm-chain-aliases.json has no entry for ${group}.${hostKey}`);
@@ -271,6 +466,7 @@ export function renderChainsDoc(template: string, config: ChainsConfig, aliases:
 
   out.push('', '### Relayers', '', '| Group | Relayer URL |', '| --- | --- |');
   for (const [group, network] of Object.entries(config.networks ?? {})) {
+    if (PRIVATE_GROUPS.has(group)) continue;
     out.push(`| ${code(group)} | ${text(network.relayerUrl, `${group}.relayerUrl`)} |`);
   }
 
@@ -334,6 +530,9 @@ export function generateStdFhevmChains(options: { readonly check: boolean }): 'w
   const reference = readFileSync(DEFAULT_GROUPS_REFERENCE_PATH, 'utf8');
   const outputs: ReadonlyArray<readonly [string, string]> = [
     [OUTPUT_PATH, renderStdFhevmChains(template, config, aliases)],
+    [CANONICAL_OUTPUT_PATH, renderCanonicalChains(config)],
+    [PRIVATE_GROUPS_OUTPUT_PATH, renderPrivateGroups(config)],
+    [PRIVATE_FIXTURE_PATH, renderPrivateFixture(config, aliases)],
     [DOC_PAGE_PATH, renderChainsPage(page, renderChainsDoc(template, config, aliases))],
     [
       DEFAULT_GROUPS_REFERENCE_PATH,

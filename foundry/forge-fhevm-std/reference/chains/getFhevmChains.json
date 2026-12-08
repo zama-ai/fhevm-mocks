@@ -24,7 +24,7 @@
   },
   "doc": {
     "summary": "Returns the chains of the table with a chain id: one for each group that serves the chain.",
-    "description": "Sepolia runs two stacks, so `getFhevmChains(11155111)` returns two chains: the testnet one and the devnet one. The `rpcUrl` of a built-in chain is empty in this list: `getFhevmChain` fills in the URL when it returns one chain.",
+    "description": "When the test registers a second stack of Sepolia, `getFhevmChains(11155111)` returns two chains: the testnet one and the registered one. The `rpcUrl` of a built-in chain is empty in this list: `getFhevmChain` fills in the URL when it returns one chain.",
     "callouts": [],
     "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "listChains" }],
     "related": ["chains.getFhevmChain", "chains.fhevmChains"],

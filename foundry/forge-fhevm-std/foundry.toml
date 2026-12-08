@@ -13,10 +13,32 @@ via_ir = false
 bytecode_hash = "none"
 # The operator vector tests (test/ops) read their tfhe-rs-verified cases from the repository's shared
 # `operators-data/data`, kept once at the root so every package tests against the same vectors.
-fs_permissions = [{ access = "read", path = "../../operators-data/data" }]
+# pkg/src and docs/reference: read by test/protocol/DevnetNotPublished.t.sol, which checks what the package publishes.
+fs_permissions = [
+    { access = "read", path = "../../operators-data/data" },
+    { access = "read", path = "./pkg/src" },
+    { access = "read", path = "./docs" },
+    { access = "read", path = "./reference" },
+]
+# test/spec holds the tests written first from the target spec: many fail by design
+# until the code reaches the target. The default build skips them; run them with `FOUNDRY_PROFILE=spec forge test`.
+skip = ["test/spec/**"]
+# ONE STRICTNESS FOR EVERY BUILD (owner, 2026-12-08): the local build and the CI build use the same flags, and the
+# stricter prevails. Every profile below inherits these two lines; none may relax them.
+deny = "warnings"
+# Forge's four defaults, written out because setting the list replaces them, plus "too-many-warnings" (4591).
+# - license, code-size (5574), init-code-size (3860), transient-storage (2394): by design here. Every test contract
+#   embeds the whole `FhevmVm` (`type(FhevmVm).runtimeCode`, about 440 KB, most of it the host stack's creation code),
+#   so each one exceeds both EIP-170 size limits; nothing is deployed with them (`vm.etch` skips EIP-170). Transient
+#   storage is used on purpose (`FhevmVm`, `ForkHCULimitWrapper`, the vendored host contracts).
+# - 4591, "There are more than 256 warnings": solc counts the ignored warnings too, stops listing at 256, and adds
+#   this one. With about two size warnings per test contract, the package crosses 256 as it grows; without 4591 here
+#   the build would fail on the NUMBER of test contracts, not on a defect. solc reports the warnings about the code
+#   before the size warnings, so the ones `deny` exists for are still listed.
+ignored_error_codes = ["license", "code-size", "init-code-size", "transient-storage", "too-many-warnings"]
 
 [profile.ci]
-deny = "warnings"
+# Same flags as the default profile: it adds nothing (see "ONE STRICTNESS" above).
 
 # The DEBUG build: every dApp compiled under it resolves `@fhevm/solidity/config/ZamaConfig.sol` to this
 # package's `DebugZamaConfig.sol`, which finds the cleartext stack on a fork of a chain that has no FHEVM
@@ -47,6 +69,25 @@ remappings = ["@fhevm/solidity/config/ZamaConfig.sol=test/fheTest/zama-config/ma
 # report "No tests found in project!" -- and exit 0, so a whole test tier passes having run nothing.
 # Own `out` and `cache_path` is the same answer `fhevm-debug` gets, for the same reason: a tool that
 # is not building the package does not get to write the package's build state.
+# The spec tests (test/spec), written first from the target spec: own `out` and `cache_path`, compiled and run
+# only here.
+[profile.spec]
+test = "test/spec"
+skip = []
+out = "out-spec"
+cache_path = "cache-spec"
+
+# The dummy-next stand-ins (test/spec/dummyNext), owner 2026-12-08: the test-only fhevm group `labnet`, whose
+# canonical chain is `lab_canonical` (900015) and which has a non-canonical chain, `lab_noncanonical` (900017).
+# TEST CODE ONLY: this profile compiles a test copy of the canonical-chain table in place of the generated one,
+# so no production build ever knows `labnet`. Own `out` and `cache_path`, like every profile that swaps a file.
+[profile.labnet]
+test = "test/spec"
+skip = []
+out = "out-labnet"
+cache_path = "cache-labnet"
+remappings = ["pkg/src/_private/LibFhevmCanonicalChains.sol=test/spec/dummyNext/labnet/LibFhevmCanonicalChains.sol"]
+
 [profile.lint]
 out = "out-lint"
 cache_path = "cache-lint"
@@ -71,6 +112,11 @@ forge-std = "1.11.0"
 #
 # The cost: a soldeer dependency added later needs its line added here by hand. The build says so loudly,
 # and this file has exactly one such dependency.
+#
+# It also carries the TEST BUILD's one swap of a private file: `pkg/src/_private/LibForkPath.sol` becomes
+# `test/support/forkPath/LibForkPath.sol` in every build of this repository, so the suite can rehearse the
+# newer-stack path on every fork (`FHEVM_TEST_FORCE_NEWER_PATH`). The published package ships `pkg/` only, and
+# with it the engine's own file, which has no switch (owner, 2026-12-08).
 [soldeer]
 remappings_generate = false
 
@@ -82,6 +128,11 @@ mainnet = "https://ethereum-rpc.publicnode.com"
 needs_env = "${FORGE_FHEVM_STD_UNSET_FOR_TESTS}"
 
 # The vendored upstream ZamaConfig.sol keeps fhevm's own formatting (prettier), so it still diffs cleanly
-# against its source; forge fmt would rewrite it.
+# against its source; forge fmt would rewrite it. Same for the next-generation host contracts copied verbatim
+# into test/hack/nextgen/contracts. `dir/**` matches only files in subfolders of `dir`, hence the `*.sol` entry.
 [fmt]
-ignore = ["test/fheTest/zama-config/**"]
+ignore = [
+    "test/fheTest/zama-config/**",
+    "test/hack/nextgen/contracts/*.sol",
+    "test/hack/nextgen/contracts/**",
+]

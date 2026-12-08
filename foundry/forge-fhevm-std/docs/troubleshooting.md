@@ -63,6 +63,45 @@ encrypt against them or to decrypt from them.
 `fhevm.selectFork(id)` instead of `vm.selectFork(id)`. Use `vm` for everything else.
 [Local and forked stacks](concepts/local-and-forked-stacks.md) explains why the library must see each fork.
 
+## A fork knows a handle that the test computed in memory
+
+**Symptom.** On a fork of a chain without FHEVM, as Arbitrum, or on a fork of an anvil node, `hasPlaintext` returns
+true for a handle that the test computed in memory before the fork, and `plaintextOf` returns its value.
+
+**Cause.** The test used FHEVM before its first fork: an SDK function, or a contract that uses FHE. Forge starts the
+fork with the accounts that the test used in memory, and on such a fork the stack of the library is at the same
+addresses as the in-memory stack. This version of the library cannot remove what Forge carries into the fork.
+
+**Fix.** Select the fork in `setUp`, or as the first statement of the test, before any SDK call and before any call
+to a contract that uses FHE, and compute on the fork every value that the test checks on the fork.
+[Use FHEVM after the first fork](concepts/local-and-forked-stacks.md#use-fhevm-after-the-first-fork) lists what to do and what to avoid.
+
+## A second fork fails with `ENTRY NAMES A CONTRACT THAT IS NOT THERE`
+
+**Symptom.** A test forks a chain without FHEVM a second time, with a `local` entry from `cleartextChain`. The first
+fork worked. The second `fhevm.createSelectFork` reverts with a message box titled
+`ENTRY NAMES A CONTRACT THAT IS NOT THERE`, for the `acl` or the `inputVerifier` of the entry.
+
+**Cause.** The test used FHEVM before its first fork. The later fork starts with the part of the in-memory stack that
+the test used, and the library refuses a stack that is only partly there.
+
+**Fix.** Select the fork in `setUp`, or as the first statement of the test, before any SDK call and before any call
+to a contract that uses FHE, and compute on the fork every value that the test checks on the fork.
+[Use FHEVM after the first fork](concepts/local-and-forked-stacks.md#use-fhevm-after-the-first-fork) lists what to do and what to avoid.
+
+## The first fork fails with `NonIncreasingKmsContextId`
+
+**Symptom.** `fhevm.createSelectFork` of a chain without FHEVM, as Arbitrum, reverts with the error
+`NonIncreasingKmsContextId`, not with a message box of the library.
+
+**Cause.** The test decrypted a value in memory, with `decryptPublic` or `decrypt`, before its first fork. Forge starts
+the fork with the KMS context that the decryption read in memory, and the stack that the library deploys on the fork
+cannot open its own KMS context.
+
+**Fix.** Select the fork in `setUp`, or as the first statement of the test, before any SDK call and before any call
+to a contract that uses FHE, and compute on the fork every value that the test checks on the fork.
+[Use FHEVM after the first fork](concepts/local-and-forked-stacks.md#use-fhevm-after-the-first-fork) lists what to do and what to avoid.
+
 ## A fork has no RPC URL
 
 **Symptom.** `getFhevmChain`, `cleartextChain` or `fhevm.createSelectFork` reverts with one of these message boxes:
@@ -74,3 +113,42 @@ encrypt against them or to decrypt from them.
 | `NO RPC URL` | `fhevm.createSelectFork` or `fhevm.createFork` got a `FhevmChain` with an empty `rpcUrl`, as a chain built by hand | Pass a chain from `getFhevmChain(group, alias)`, which always fills in the URL, or set `rpcUrl` |
 
 [Chains and RPC](reference/chains-and-rpc.md#find-the-rpc-url) gives the order in which the library looks for a URL.
+
+## The build fails with `There are more than 256 warnings`
+
+**Symptom.** `forge build` or `forge test` stops with `Error: Compiler run failed:`, followed by one line and no file
+name:
+
+```text
+Warning (4591): There are more than 256 warnings. Ignoring the rest.
+```
+
+The build turns warnings into errors, with `deny = "warnings"` in `foundry.toml` or `--deny warnings` on the command
+line. A build that passed starts to fail when one more test contract is added. Without `deny`, Forge prints the
+same line and the build passes.
+
+**Cause.** The project has too many test contracts for solc's count of warnings, not a defect.
+
+- Every test contract that inherits `TestFhevm` carries the runtime of `@fhevm/forge`, about 440 KB, because the
+  constructor of `TestFhevm` installs that runtime with `vm.etch`. Most of it is the bytecode of the FHEVM host
+  contracts that the library deploys.
+- solc therefore warns that each test contract is too large for a real chain: once for its initcode (warning 3860),
+  and once more for its code (warning 5574) when the test itself is large. The sizes do no harm: a test contract is
+  never deployed on a chain, and `vm.etch` does not apply the size limit.
+- Forge hides these size warnings by default. solc still counts them, stops listing warnings after 256, and adds
+  warning 4591, which Forge does not hide.
+
+At one or two warnings per test contract, a project reaches 256 somewhere between about 130 and 256 test contracts.
+
+**Fix.** Add `"too-many-warnings"`, Forge's name for warning 4591, to `ignored_error_codes` in `foundry.toml`, after
+Forge's four defaults:
+
+```toml
+[profile.default]
+ignored_error_codes = ["license", "code-size", "init-code-size", "transient-storage", "too-many-warnings"]
+```
+
+- Write the four defaults out. Setting `ignored_error_codes` replaces Forge's list: without `"code-size"` and
+  `"init-code-size"`, the size warning of every test contract fails a build with `deny`.
+- Keep `deny = "warnings"` if the project uses it. solc lists the warnings about your code before the size
+  warnings, so they still fail the build.

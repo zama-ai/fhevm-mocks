@@ -9,7 +9,7 @@
       {
         "name": "fhevmGroup",
         "type": "string",
-        "description": "The group of the chain: `mainnet`, `testnet`, `devnet`, or `local` for the cleartext stack of the library."
+        "description": "The group of the chain: `mainnet`, `testnet`, `local` for the cleartext stack of the library, or a group that the test registers with `setFhevmChain`."
       },
       {
         "name": "chainId",

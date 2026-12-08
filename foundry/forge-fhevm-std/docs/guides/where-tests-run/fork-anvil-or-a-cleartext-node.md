@@ -69,6 +69,11 @@ the test:
 ANVIL_RPC_URL=http://127.0.0.1:8545 forge test --match-path test/anvil/AnvilFork.t.sol --match-test '^test_forkAnvilAndTheStackIsThere\('
 ```
 
+> [!WARNING]
+> Select the fork of the node in `setUp`, or as the first statement of the test, before any SDK call and before any
+> call to a contract that uses FHE. When a test uses FHEVM before the fork, the stack of the fork holds the values and
+> the permissions of the in-memory stack. [Use FHEVM after the first fork](../../concepts/local-and-forked-stacks.md#use-fhevm-after-the-first-fork) lists what to do and what to avoid.
+
 ## Reuse the stack of the node
 
 The first fork of an empty node does three things:
@@ -132,7 +137,7 @@ To set the URL once, declare the alias in `foundry.toml`:
 anvil = "http://127.0.0.1:8546"
 ```
 
-A remote node works the same way: a shared devnet, a node in CI, or the node of a teammate. Give its URL in
+A remote node works the same way: a shared development node, a node in CI, or the node of a teammate. Give its URL in
 `ANVIL_RPC_URL`. If the node already holds the cleartext stack at the usual addresses, the library uses that stack and
 deploys nothing.
 

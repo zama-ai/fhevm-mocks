@@ -41,6 +41,13 @@ Arbitrum has no built-in RPC URL either, so the run must give one.
 
 The Arbitrum node is not anvil: the stack exists in the fork only, and each new fork deploys the stack again.
 
+> [!WARNING]
+> Select the fork in `setUp`, or as the first statement of the test, before any SDK call and before any call to a
+> contract that uses FHE, and compute on the fork every value that the test checks on the fork. When a test uses FHEVM
+> before its first fork, the stack of the fork holds what the in-memory stack held, a decryption makes the fork fail,
+> and a later fork of the chain fails with `ENTRY NAMES A CONTRACT THAT IS NOT THERE`.
+> [Use FHEVM after the first fork](../../concepts/local-and-forked-stacks.md#use-fhevm-after-the-first-fork) lists what to do and what to avoid.
+
 ## See why a production contract reverts
 
 A production contract inherits `ZamaEthereumConfig` from `@fhevm/solidity`. The `ZamaConfig` library finds the

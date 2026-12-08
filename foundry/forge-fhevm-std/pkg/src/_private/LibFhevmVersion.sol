@@ -91,6 +91,34 @@ library LibFhevmVersion {
         return LibForgeFhevmHostVersions.classify(versions);
     }
 
+    // -- Where a version sits (the future classification) ---------------------------
+
+    uint8 internal constant IN_RANGE = 0;
+    uint8 internal constant ABOVE_CEILING = 1;
+    uint8 internal constant BELOW_FLOOR = 2;
+    uint8 internal constant NOT_COMPARABLE = 3;
+
+    /// @notice Where `actual` sits against `[floor, ceiling]`, on (major, minor, patch). Unlike `accepts`, a
+    ///         higher major reads as ABOVE the ceiling, not as unknown: a newer protocol is still "newer".
+    /// @dev Used only to tell a future protocol (fix proposal FP-6): a patch counts, since nothing
+    ///      guarantees a patch keeps the ABI, the storage layout or the meaning (owner, 2026-12-06).
+    function position(string memory actual, string memory floor, string memory ceiling) internal pure returns (uint8) {
+        Version memory a = parse(actual);
+        Version memory lo = parse(floor);
+        Version memory hi = parse(ceiling);
+        if (!a.ok || !lo.ok || !hi.ok) return NOT_COMPARABLE;
+        if (keccak256(bytes(a.name)) != keccak256(bytes(lo.name))) return NOT_COMPARABLE;
+        if (_lessThan(a, lo)) return BELOW_FLOOR;
+        if (_lessThan(hi, a)) return ABOVE_CEILING;
+        return IN_RANGE;
+    }
+
+    function _lessThan(Version memory a, Version memory b) private pure returns (bool) {
+        if (a.major != b.major) return a.major < b.major;
+        if (a.minor != b.minor) return a.minor < b.minor;
+        return a.patch < b.patch;
+    }
+
     /// @notice The seven `getVersion()` strings of the stack at these addresses; absent reads as `""`.
     function read(
         address acl,

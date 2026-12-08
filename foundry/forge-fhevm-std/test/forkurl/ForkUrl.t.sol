@@ -11,6 +11,7 @@ import {SignedDecryptionPermit, TransportKeypair} from "../../pkg/src/StdFhevmDe
 import {DEPLOYER_ADDRESS} from "../../pkg/src/_host/_internal/LocalHostAddresses.sol";
 import {ForkBlocks} from "../shared/ForkBlocks.sol";
 import {FHETestFixtures} from "../shared/FHETestFixtures.sol";
+import {DevnetChainsRegistry} from "../shared/DevnetChains.sol";
 
 interface IFHETest {
     function getEuint32Of(address account) external view returns (euint32);
@@ -38,7 +39,7 @@ interface IFHETest {
  *      resolves the stack exactly as after `fhevm.createSelectFork(url)`; and the five-line flow works. In a
  *      plain `forge test` every test here skips: there is no fork to be born on.
  */
-contract ForkUrlTest is TestFhevm {
+contract ForkUrlTest is TestFhevm, DevnetChainsRegistry {
     IFHETest internal constant FHE_TEST = IFHETest(FHETestFixtures.SEPOLIA);
     address internal constant SENDER = FHETestFixtures.SENDER;
 
@@ -100,8 +101,10 @@ contract ForkUrlTest is TestFhevm {
 
     // [!endregion forkUrlFlow]
 
-    /// Without a dApp, Sepolia is ambiguous here exactly as after a URL-only `createSelectFork`.
+    /// Without a dApp, Sepolia is ambiguous here exactly as after a URL-only `createSelectFork`, once its second
+    /// stack is registered (devnet is not built in: fix proposal FP-9).
     function test_RevertIf_NoDappOnATwoGroupChain() public onlyForkUrl {
+        registerDevnetChains();
         euint32 current = FHE_TEST.getEuint32Of(SENDER);
         string[] memory groups = new string[](2);
         groups[0] = "testnet";

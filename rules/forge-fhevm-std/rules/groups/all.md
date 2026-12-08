@@ -1249,3 +1249,34 @@ and NR-109 ask, it fails on:
   or `constant.schema.json`, in `reference/`.
 
 `./fhevm-npm-cli sync forge-std-doc` writes the scaffold of each tagged element that has no file yet.
+
+<a id="fr-45"></a>
+
+## FR-45: Devnet is not exposed publicly `[GAP]`
+
+> No public API element, published source comment, doc page or reference file names the `devnet` group or carries its addresses; the group stays known to the package, in `_private/` code and on the test side only.
+
+Check: script.
+
+Evidence:
+
+- Gap, partial check: `test/protocol/DevnetNotPublished.t.sol` checks the published table, the public files of `pkg/src`, the comments of every file of `pkg/src`, the setup-error message of `entryMixesDeployments`, `docs/` and `reference/`; `./fhevm-npm-cli check forge-std-chains` fails on a devnet entry in the table. No check reads the other setup-error messages, or `pkg/README.md`. Fix: extend the check.
+
+`devnet` is a development deployment of the protocol, not meant for the users of the package (the fix proposals
+FP-9). The package keeps the group, so its own tests can fork and refuse it, but it never shows it to a user.
+
+#### What the rule asks
+
+- **The published table holds no `devnet` entry.** Its entries live in the test-side fixture
+  `test/shared/DevnetChains.sol`, generated from `fhevm-chains.config.json` with the table; a test registers them with
+  `registerDevnetChains()` (`setFhevmChain`).
+- **No public API element names the group**: no function, type, error or constant of a public file
+  ([PUBLIC_API.md](../../PUBLIC_API.md)), and no value a user reads, such as a setup-error message.
+- **No comment of a published source names it**, `_private/` included: the comments ship with `pkg/src`.
+- **No doc page, guide, reference file or quoted example names it**, nor carries one of its addresses.
+- **The group may stay in code a user does not see**: its constant `FHEVM_DEVNET_GROUP` in
+  `pkg/src/_private/FhevmPrivateGroups.sol`, generated with the table; `_private/` code that matches the group by name;
+  the test side (`test/shared/`, `test/devnet/`, the fork and spec suites); and the generator.
+
+The word "devnet" in its general sense, as "a shared devnet" for any development node, is not the group, but a page
+prefers another word so a reader does not take it for one.
