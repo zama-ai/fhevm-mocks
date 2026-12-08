@@ -28,13 +28,9 @@
     "summary": "Reverts `FHE.revokeUserDecryptionDelegation` of a delegation that does not exist.",
     "description": "`NotDelegatedYet` is the revert of the ACL when a contract revokes a delegation of user decryption that it never made, or that it already revoked.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclErrors.t.sol",
-        "region": "notDelegatedYet"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclErrors.t.sol", "region": "notDelegatedYet" }],
     "related": [],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-YL7jrRsG5t16Yq9FBRZYNiQzaReuedIWEjXdJeatM70="
   }
 }

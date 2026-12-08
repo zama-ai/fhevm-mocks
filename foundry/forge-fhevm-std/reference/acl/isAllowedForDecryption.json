@@ -10,19 +10,9 @@
         "visibility": "external",
         "stateMutability": "view",
         "parameters": [
-          {
-            "name": "handle",
-            "type": "bytes32",
-            "description": "The handle of the value, as `euint32.unwrap(value)`."
-          }
+          { "name": "handle", "type": "bytes32", "description": "The handle of the value, as `euint32.unwrap(value)`." }
         ],
-        "returns": [
-          {
-            "name": "",
-            "type": "bool",
-            "description": "True when the value is publicly decryptable."
-          }
-        ]
+        "returns": [{ "name": "", "type": "bool", "description": "True when the value is publicly decryptable." }]
       }
     ]
   },
@@ -30,13 +20,9 @@
     "summary": "Returns whether a value is publicly decryptable.",
     "description": "A contract makes a value publicly decryptable with `FHE.makePubliclyDecryptable`, and this is the trace of that call in the ACL. A test reads it to assert that a dApp disclosed a value, or that it did not. `decryptPublic` decrypts such a value.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclViews.t.sol",
-        "region": "isAllowedForDecryption"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclViews.t.sol", "region": "isAllowedForDecryption" }],
     "related": ["acl.persistAllowed"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-2sT0P8iDARk8TydHoosr5m4ONmApgoX/fdzGXCEmPBI="
   }
 }

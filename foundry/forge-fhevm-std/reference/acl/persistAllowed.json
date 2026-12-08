@@ -15,11 +15,7 @@
             "type": "bytes32",
             "description": "The handle of the value, as `euint32.unwrap(value)`."
           },
-          {
-            "name": "account",
-            "type": "address",
-            "description": "The account or contract the permission is for."
-          }
+          { "name": "account", "type": "address", "description": "The account or contract the permission is for." }
         ],
         "returns": [
           {
@@ -35,13 +31,9 @@
     "summary": "Returns whether an account holds a permission on a value that outlives the transaction.",
     "description": "A contract grants such a permission with `FHE.allow` or `FHE.allowThis`. A test reads it to assert what a dApp call leaves behind: who can use or decrypt each value after the call, and who cannot. Call it on the ACL of the current stack, `IACL(fhevm.protocol().acl)`, in memory or on a fork.\n\nA permission granted with `FHE.allowTransient` is not persistent: `isAllowed` sees it, `persistAllowed` does not.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclViews.t.sol",
-        "region": "persistAllowed"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclViews.t.sol", "region": "persistAllowed" }],
     "related": ["acl.isAllowed", "acl.isAllowedForDecryption"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-KU6ejATPHmpK1+G/zgZRzFwygqL1N8AXIc2H1Oq36DM="
   }
 }

@@ -7,16 +7,8 @@
     "source": "pkg/src/ICleartextErrors.sol",
     "name": "CleartextErrorContractAddressesMaxLengthExceeded",
     "parameters": [
-      {
-        "name": "maxLength",
-        "type": "uint256",
-        "description": "The most contracts a permit may list: 10."
-      },
-      {
-        "name": "length",
-        "type": "uint256",
-        "description": "The number of contracts the permit lists."
-      }
+      { "name": "maxLength", "type": "uint256", "description": "The most contracts a permit may list: 10." },
+      { "name": "length", "type": "uint256", "description": "The number of contracts the permit lists." }
     ]
   },
   "doc": {
@@ -30,6 +22,7 @@
       }
     ],
     "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-qt0GLApQ/X/ivV20blH11Q5eGl31BCXS4uGC/As3zmo="
   }
 }

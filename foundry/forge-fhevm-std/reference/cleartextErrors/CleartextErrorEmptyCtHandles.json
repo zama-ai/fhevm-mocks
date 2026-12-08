@@ -12,13 +12,9 @@
     "summary": "Reverts a user or a public decryption of no handle.",
     "description": "A decryption request holds at least one handle. `decrypt` and `decryptPublic` of an empty list are refused.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
-        "region": "emptyCtHandles"
-      }
-    ],
+    "examples": [{ "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol", "region": "emptyCtHandles" }],
     "related": ["decrypt.decrypt", "decryptPublic.decryptPublic"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-/vvM1TUflQ/HDFyyigGhutRBVMhfZuJjoQ1eN1obIew="
   }
 }

@@ -15,11 +15,7 @@
             "type": "bytes32",
             "description": "The handle of the value, as `euint32.unwrap(value)`."
           },
-          {
-            "name": "account",
-            "type": "address",
-            "description": "The account or contract the permission is for."
-          }
+          { "name": "account", "type": "address", "description": "The account or contract the permission is for." }
         ],
         "returns": [
           {
@@ -35,13 +31,9 @@
     "summary": "Returns whether an account holds a permission on a value, persistent or for the current transaction.",
     "description": "`isAllowed` answers true for a permission of `FHE.allow` and for one of `FHE.allowTransient`, which ends with the transaction. A forge test is one transaction, so a transient permission that a dApp call granted still holds when the test reads it. To assert that a permission outlives the transaction, read `persistAllowed`. To assert that an account holds no permission at all, `isAllowed` is the stronger check.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclViews.t.sol",
-        "region": "isAllowed"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclViews.t.sol", "region": "isAllowed" }],
     "related": ["acl.persistAllowed"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-Hgb2po5gs+M8yg1vgyHyFvV2Zae4AIFXGtYLzVniuTc="
   }
 }

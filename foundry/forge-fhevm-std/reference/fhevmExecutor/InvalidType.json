@@ -12,13 +12,9 @@
     "summary": "Reverts `FHE.fromExternal` when the handle is of another encrypted type than the external type it is read as.",
     "description": "`InvalidType` is the revert of the FHEVM executor when the type written in an input handle is not the type that `FHE.fromExternal` reads. It is the revert of the handle of an `euint32` wrapped as an `externalEuint8`.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/fhevmExecutor/FhevmExecutorErrors.t.sol",
-        "region": "invalidType"
-      }
-    ],
+    "examples": [{ "path": "test/examples/fhevmExecutor/FhevmExecutorErrors.t.sol", "region": "invalidType" }],
     "related": ["inputVerifier.InvalidInputHandle"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-GcCiZiu1yj2Mkst9X0YSXUwsuKwokwSDD2p3IS/9zAc="
   }
 }

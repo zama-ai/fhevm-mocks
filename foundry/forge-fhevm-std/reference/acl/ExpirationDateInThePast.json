@@ -12,13 +12,9 @@
     "summary": "Reverts `FHE.delegateUserDecryption` when the expiration date is before the current block.",
     "description": "`ExpirationDateInThePast` is the revert of the ACL when the expiration date of a delegation of user decryption is lower than `block.timestamp`.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclErrors.t.sol",
-        "region": "expirationDateInThePast"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclErrors.t.sol", "region": "expirationDateInThePast" }],
     "related": ["acl.ExpirationDateAlreadySetToSameValue"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-TL90NsurMBHCgEVaW1TYQraa0AvcT3BJAzY6nro/pyQ="
   }
 }

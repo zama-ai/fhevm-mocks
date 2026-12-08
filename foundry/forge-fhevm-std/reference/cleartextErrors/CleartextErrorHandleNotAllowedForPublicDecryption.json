@@ -7,11 +7,7 @@
     "source": "pkg/src/ICleartextErrors.sol",
     "name": "CleartextErrorHandleNotAllowedForPublicDecryption",
     "parameters": [
-      {
-        "name": "handle",
-        "type": "bytes32",
-        "description": "The handle that is not publicly decryptable."
-      }
+      { "name": "handle", "type": "bytes32", "description": "The handle that is not publicly decryptable." }
     ]
   },
   "doc": {
@@ -25,6 +21,7 @@
       }
     ],
     "related": ["decryptPublic.decryptPublic", "acl.isAllowedForDecryption"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-tIjvTQTyKH3xU8zOyDR8tbDC4R4bk5DA/gEsHxqK5eQ="
   }
 }

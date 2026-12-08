@@ -7,11 +7,7 @@
     "source": "pkg/src/ICleartextErrors.sol",
     "name": "CleartextErrorContractNotAuthorizedForDecrypt",
     "parameters": [
-      {
-        "name": "handle",
-        "type": "bytes32",
-        "description": "The handle of the request that is refused."
-      },
+      { "name": "handle", "type": "bytes32", "description": "The handle of the request that is refused." },
       {
         "name": "contractAddress",
         "type": "address",
@@ -30,6 +26,7 @@
       }
     ],
     "related": ["decrypt.decrypt", "acl.persistAllowed"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-OIA0kt2UPwwHTllHn4LC5hIQJo8DGr2bMFNLI0WIBYU="
   }
 }

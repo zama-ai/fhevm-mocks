@@ -30,16 +30,11 @@
     "description": "In production, an account that holds a permission on a value calls the ACL directly to share the value: a holder lets an operator spend their balance, for example. A test does the same with `vm.prank(holder)` and a call on the ACL of the current stack, `IACL(fhevm.protocol().acl)`, in memory or on a fork.\n\nA caller without a permission on the value is refused with `SenderNotAllowed`. A contract grants the same permission with `FHE.allow`.",
     "callouts": [],
     "examples": [
-      {
-        "path": "test/examples/acl/AclAllow.t.sol",
-        "region": "allow"
-      },
-      {
-        "path": "test/examples/acl/AclAllow.t.sol",
-        "region": "allowRefused"
-      }
+      { "path": "test/examples/acl/AclAllow.t.sol", "region": "allow" },
+      { "path": "test/examples/acl/AclAllow.t.sol", "region": "allowRefused" }
     ],
     "related": ["acl.persistAllowed", "acl.SenderNotAllowed"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-mcEZuQ6rTiQEaAWLT+yqYFM4/983L72IDaoSnGmj6Gg="
   }
 }

@@ -18,13 +18,9 @@
     "summary": "Reverts `FHE.delegateUserDecryption` when the delegate is the wildcard address.",
     "description": "`DelegateCannotBeWildcard` is the revert of the ACL when the delegate of a delegation of user decryption is `WILDCARD_DELEGATION_ADDRESS`, `address(type(uint160).max)`. The wildcard may name the contract of a delegation, never its delegate.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclErrors.t.sol",
-        "region": "delegateCannotBeWildcard"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclErrors.t.sol", "region": "delegateCannotBeWildcard" }],
     "related": [],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-Y5D5fYA6fTcEm7OSG0bJn1KwpDBQhpf23ilLaC0PZ44="
   }
 }

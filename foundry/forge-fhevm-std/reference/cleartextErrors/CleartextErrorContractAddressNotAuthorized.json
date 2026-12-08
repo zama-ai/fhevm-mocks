@@ -19,12 +19,10 @@
     "description": "A permit covers only the contracts it lists. A decryption of a value through another contract is refused, even when the user holds a permission on the value. List the contract in the permit.",
     "callouts": [],
     "examples": [
-      {
-        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
-        "region": "contractAddressNotAuthorized"
-      }
+      { "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol", "region": "contractAddressNotAuthorized" }
     ],
     "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-7bBcpM+j1ZtyUxaGdwuXTqrRXJ6QQNVuIAtiWN37w9s="
   }
 }

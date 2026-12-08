@@ -7,26 +7,10 @@
     "source": "pkg/src/ICleartextErrors.sol",
     "name": "CleartextErrorHandleNotDelegatedForUserDecryption",
     "parameters": [
-      {
-        "name": "handle",
-        "type": "bytes32",
-        "description": "The handle of the request that is refused."
-      },
-      {
-        "name": "contractAddress",
-        "type": "address",
-        "description": "The contract of the request."
-      },
-      {
-        "name": "delegator",
-        "type": "address",
-        "description": "The account the delegate decrypts for."
-      },
-      {
-        "name": "delegate",
-        "type": "address",
-        "description": "The account that signed the permit."
-      }
+      { "name": "handle", "type": "bytes32", "description": "The handle of the request that is refused." },
+      { "name": "contractAddress", "type": "address", "description": "The contract of the request." },
+      { "name": "delegator", "type": "address", "description": "The account the delegate decrypts for." },
+      { "name": "delegate", "type": "address", "description": "The account that signed the permit." }
     ]
   },
   "doc": {
@@ -44,6 +28,7 @@
       "decrypt.signLegacyDecryptionPermit",
       "acl.getUserDecryptionDelegationExpirationDate"
     ],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-v/fP2Ymg0VJBbfAhbAVkQaTDcxH+yWzmGLH2yfSrhas="
   }
 }

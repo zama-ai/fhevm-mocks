@@ -12,13 +12,9 @@
     "summary": "Reverts an FHE operation whose operands are of two encrypted types.",
     "description": "`IncompatibleTypes` is the revert of the FHEVM executor when the operands of one operation are of two types, as an `euint32` and an `euint64`. The types of the FHE library rule it out, so a dApp meets it by a direct call to the executor, or by a handle wrapped as another type with an FHE library older than 0.13.4. From 0.13.4, the library checks the type of a wrapped handle first, and reverts with `InvalidType`.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/fhevmExecutor/FhevmExecutorErrors.t.sol",
-        "region": "incompatibleTypes"
-      }
-    ],
+    "examples": [{ "path": "test/examples/fhevmExecutor/FhevmExecutorErrors.t.sol", "region": "incompatibleTypes" }],
     "related": ["fhevmExecutor.InvalidType"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-siPa+zz0ISXNabpOK+tH/ZtZL3Yn7k6wONK1L0M4jo4="
   }
 }

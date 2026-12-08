@@ -7,16 +7,8 @@
     "source": "pkg/src/ICleartextErrors.sol",
     "name": "CleartextErrorMaxDecryptionRequestBitSizeExceeded",
     "parameters": [
-      {
-        "name": "maxBitSize",
-        "type": "uint256",
-        "description": "The most bits one request may decrypt: 2048."
-      },
-      {
-        "name": "totalBitSize",
-        "type": "uint256",
-        "description": "The bits of all the handles of the request."
-      }
+      { "name": "maxBitSize", "type": "uint256", "description": "The most bits one request may decrypt: 2048." },
+      { "name": "totalBitSize", "type": "uint256", "description": "The bits of all the handles of the request." }
     ]
   },
   "doc": {
@@ -30,6 +22,7 @@
       }
     ],
     "related": ["decrypt.decrypt", "decryptPublic.decryptPublic"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-uQ5Dux6RUtPTvL6028N7JFDuI+gscOYRlZ94B0eSn9k="
   }
 }

@@ -12,13 +12,9 @@
     "summary": "Reverts an FHE operation when the HCU of the transaction pass the cap per transaction.",
     "description": "`HCUTransactionLimitExceeded` is the revert of the HCU limit when the homomorphic complexity units of all the FHE operations of one transaction pass the cap per transaction. Many independent operations reach it, even when none of them depends on another.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/hcuLimit/HcuLimitErrors.t.sol",
-        "region": "hcuTransactionLimitExceeded"
-      }
-    ],
+    "examples": [{ "path": "test/examples/hcuLimit/HcuLimitErrors.t.sol", "region": "hcuTransactionLimitExceeded" }],
     "related": ["hcuLimit.HCUTransactionDepthLimitExceeded", "cheatsSafe.getHCU"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-QnnREhY97IpMpPs/VQvPwzWuAIJ9zFA5j8paJnnSOyk="
   }
 }

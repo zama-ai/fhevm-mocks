@@ -18,13 +18,9 @@
     "summary": "Reverts `FHE.fromExternal` when the proof is used for another contract or another user than the one it was encrypted for.",
     "description": "`InvalidSigner` is the revert of the input verifier when a signature of the proof recovers an address that is not a coprocessor signer. The coprocessors sign the handles together with the contract address and the user address that the value was encrypted for. A proof sent by another user, or to another contract, gives another digest, so each signature recovers an unknown address. The address depends on the digest: a test matches the selector only, with `vm.expectPartialRevert`.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol",
-        "region": "invalidSigner"
-      }
-    ],
+    "examples": [{ "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol", "region": "invalidSigner" }],
     "related": ["inputVerifier.InvalidChainId", "encrypt.encryptUint32"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-a1Lov354+tYhJf1n5ZtCyeICxkAibw6VxWoWW6KmbrU="
   }
 }

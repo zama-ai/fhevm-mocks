@@ -13,12 +13,10 @@
     "description": "A permit lists the contracts through which its signer may decrypt. A permit with an empty list covers no contract, so `decrypt` refuses it before anything else is checked. List the contract that holds the value, as `signLegacyDecryptionPermit` takes it.",
     "callouts": [],
     "examples": [
-      {
-        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
-        "region": "emptyContractAddresses"
-      }
+      { "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol", "region": "emptyContractAddresses" }
     ],
     "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-hHggce/2o7GB5lpyCTBmJvAm+eUJFoCdUvynTkfHcfY="
   }
 }

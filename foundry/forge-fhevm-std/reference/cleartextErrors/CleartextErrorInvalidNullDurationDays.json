@@ -13,12 +13,10 @@
     "description": "The duration of a permit counts in whole days, and a permit of zero days is refused. `signLegacyDecryptionPermit` refuses a duration under one day itself; the verifier refuses a permit whose duration was changed by hand.",
     "callouts": [],
     "examples": [
-      {
-        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
-        "region": "invalidNullDurationDays"
-      }
+      { "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol", "region": "invalidNullDurationDays" }
     ],
     "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-eWZz54ZljVDWu6ADwydF5NRd+9tKkmVckpyHbkB/En0="
   }
 }

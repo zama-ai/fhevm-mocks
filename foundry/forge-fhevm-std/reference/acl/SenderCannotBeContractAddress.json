@@ -18,13 +18,9 @@
     "summary": "Reverts `FHE.delegateUserDecryption` when the calling contract delegates the values of itself.",
     "description": "`SenderCannotBeContractAddress` is the revert of the ACL when the contract address of a delegation of user decryption is the contract that asks for it.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclErrors.t.sol",
-        "region": "senderCannotBeContractAddress"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclErrors.t.sol", "region": "senderCannotBeContractAddress" }],
     "related": ["acl.DelegateCannotBeContractAddress", "acl.SenderCannotBeDelegate"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-R7Hpl10D/QJ9wO2gw/RHTL0UEyDwlmjq31MmXgCaSvU="
   }
 }

@@ -12,13 +12,9 @@
     "summary": "Reverts `FHE.randEuintX(upperBound)` when the bound is not a power of two.",
     "description": "`NotPowerOfTwo` is the revert of the FHEVM executor when the upper bound of a bounded random value is not a power of two. `FHE.randEuint8(3)` reverts; `FHE.randEuint8(4)` draws a value in [0, 4).",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/fhevmExecutor/FhevmExecutorErrors.t.sol",
-        "region": "notPowerOfTwo"
-      }
-    ],
+    "examples": [{ "path": "test/examples/fhevmExecutor/FhevmExecutorErrors.t.sol", "region": "notPowerOfTwo" }],
     "related": [],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-v726jI+Wbnp2+aAsnLzNOCzrDbW5X8GeIGnH5Tnds2A="
   }
 }

@@ -33,13 +33,9 @@
     "summary": "Reverts `FHE.delegateUserDecryption` when the delegation already has this expiration date.",
     "description": "`ExpirationDateAlreadySetToSameValue` is the revert of the ACL when a contract delegates again, in a later block, with the expiration date that the delegation already has.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclErrors.t.sol",
-        "region": "expirationDateAlreadySetToSameValue"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclErrors.t.sol", "region": "expirationDateAlreadySetToSameValue" }],
     "related": ["acl.AlreadyDelegatedOrRevokedInSameBlock"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-2kYKhzlvrH4T6DiPnB9tcogcBwDCcMiEHCsxi6885sU="
   }
 }

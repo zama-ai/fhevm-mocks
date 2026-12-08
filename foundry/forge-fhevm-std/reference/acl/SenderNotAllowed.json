@@ -6,25 +6,15 @@
     "contract": "IACL",
     "source": "pkg/src/interfaces/IACL.sol",
     "name": "SenderNotAllowed",
-    "parameters": [
-      {
-        "name": "sender",
-        "type": "address",
-        "description": "The contract that called `FHE.allow`."
-      }
-    ]
+    "parameters": [{ "name": "sender", "type": "address", "description": "The contract that called `FHE.allow`." }]
   },
   "doc": {
     "summary": "Reverts `FHE.allow` when the calling contract is not allowed to use the value.",
     "description": "`SenderNotAllowed` is the revert of the ACL when a contract grants a permission on a handle that it is not allowed to use itself. Only a contract that holds a permission on a value can pass it on.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclErrors.t.sol",
-        "region": "senderNotAllowed"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclErrors.t.sol", "region": "senderNotAllowed" }],
     "related": ["fhevmExecutor.ACLNotAllowed"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-Fvb5x4gER8SQhaBxaxTThESjt4Ztl53vFrAZ6Vi3Q0c="
   }
 }

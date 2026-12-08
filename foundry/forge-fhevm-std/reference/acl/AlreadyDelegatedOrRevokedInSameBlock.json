@@ -22,24 +22,16 @@
         "type": "address",
         "description": "The contract whose values the delegation covers."
       },
-      {
-        "name": "blockNumber",
-        "type": "uint256",
-        "description": "The block of both requests."
-      }
+      { "name": "blockNumber", "type": "uint256", "description": "The block of both requests." }
     ]
   },
   "doc": {
     "summary": "Reverts a second delegation or revocation of the same delegation in one block.",
     "description": "`AlreadyDelegatedOrRevokedInSameBlock` is the revert of the ACL when a contract delegates or revokes the user decryption of the same delegate and contract twice in one block. A forge test body runs in one block: `vm.roll` moves to the next one.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclErrors.t.sol",
-        "region": "alreadyDelegatedOrRevokedInSameBlock"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclErrors.t.sol", "region": "alreadyDelegatedOrRevokedInSameBlock" }],
     "related": ["acl.ExpirationDateAlreadySetToSameValue"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-FJE4mBZb2excsHycT5+NfBBAENZJRj313TpzEiI6cm8="
   }
 }

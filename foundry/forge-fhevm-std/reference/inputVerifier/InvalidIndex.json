@@ -12,13 +12,9 @@
     "summary": "Reverts `FHE.fromExternal` when the index of the handle is past the number of handles of the proof.",
     "description": "`InvalidIndex` is the revert of the input verifier when the index written in the handle is not lower than the number of handles of the proof. It is the revert of the second value of an encryption, sent with the proof of an encryption of one value.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol",
-        "region": "invalidIndex"
-      }
-    ],
+    "examples": [{ "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol", "region": "invalidIndex" }],
     "related": ["inputVerifier.InvalidInputHandle", "encrypt.encryptValues"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-VCZuIshd4f6EMrlLrBKJIyO+RvxWAyl0wUlaSX/adM8="
   }
 }

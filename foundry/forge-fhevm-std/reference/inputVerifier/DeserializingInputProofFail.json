@@ -13,12 +13,10 @@
     "description": "`DeserializingInputProofFail` is the revert of the input verifier when the proof does not hold the handles and the signatures that its first two bytes announce. It is the revert of a truncated proof.",
     "callouts": [],
     "examples": [
-      {
-        "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol",
-        "region": "deserializingInputProofFail"
-      }
+      { "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol", "region": "deserializingInputProofFail" }
     ],
     "related": ["inputVerifier.InvalidIndex"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-125G/g2KJrsf2ANqOX/j6IlbR8+U4+v1Xj/Pa8+jGS0="
   }
 }

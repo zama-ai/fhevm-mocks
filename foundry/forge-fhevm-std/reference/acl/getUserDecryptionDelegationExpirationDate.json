@@ -15,11 +15,7 @@
             "type": "address",
             "description": "The contract that delegated, the caller of `FHE.delegateUserDecryption`."
           },
-          {
-            "name": "delegate",
-            "type": "address",
-            "description": "The account the user decryption is delegated to."
-          },
+          { "name": "delegate", "type": "address", "description": "The account the user decryption is delegated to." },
           {
             "name": "contractAddress",
             "type": "address",
@@ -40,13 +36,9 @@
     "summary": "Returns the expiration date of a user-decryption delegation, or 0 when there is none.",
     "description": "A contract delegates the user decryption of the values of a contract with `FHE.delegateUserDecryption(delegate, contractAddress, expirationDate)`, and revokes it with `FHE.revokeUserDecryptionDelegation`. A test reads the date to assert that a delegation exists, until when, or that it was revoked.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/acl/AclViews.t.sol",
-        "region": "getUserDecryptionDelegationExpirationDate"
-      }
-    ],
+    "examples": [{ "path": "test/examples/acl/AclViews.t.sol", "region": "getUserDecryptionDelegationExpirationDate" }],
     "related": [],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-2oa+IxppYg+Ry3gQ4KLc/SKnriWiTuY9BFQ78kDeeeg="
   }
 }

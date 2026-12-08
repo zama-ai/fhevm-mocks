@@ -30,6 +30,7 @@
       { "path": "test/examples/cheatsSafe/CoprocessorConfig.t.sol", "region": "getFhevmCoprocessorConfigOf" }
     ],
     "related": ["fhevm.protocol", "types.FhevmProtocolConfig"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-P94UL0rgPR7gVrrvu3hi/pGfFcJQRO9eTHGaaVXQsuw="
   }
 }

@@ -12,13 +12,9 @@
     "summary": "Reverts `FHE.fromExternal` when the handle was encrypted on another chain.",
     "description": "`InvalidChainId` is the revert of the input verifier when the chain id written in the handle is not the chain id of the block. A handle carries the chain id it was encrypted on: a value encrypted on one fork cannot be used on another.",
     "callouts": [],
-    "examples": [
-      {
-        "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol",
-        "region": "invalidChainId"
-      }
-    ],
+    "examples": [{ "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol", "region": "invalidChainId" }],
     "related": ["inputVerifier.InvalidSigner"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-rt0pXs/I7Jq61FPdEeDgNj7kJ+N7EFUOanDOy9Jzggs="
   }
 }

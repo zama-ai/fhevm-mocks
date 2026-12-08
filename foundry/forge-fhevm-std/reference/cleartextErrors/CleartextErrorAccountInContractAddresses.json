@@ -19,12 +19,10 @@
     "description": "The contracts of a permit are the contracts that hold the values, never the account that decrypts them. A permit that lists its own user is refused, and so is a delegated permit that lists its delegator. The same check refuses a decryption through the user's own address: the user would have to list it in the permit.",
     "callouts": [],
     "examples": [
-      {
-        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
-        "region": "accountInContractAddresses"
-      }
+      { "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol", "region": "accountInContractAddresses" }
     ],
     "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
-    "seeAlso": []
+    "seeAlso": [],
+    "reviewedApi": "sha256-Z4tzWSllRNKIywG/Jr9Kc0vTNGw3SQ+3jKFNlUGjQ+A="
   }
 }
