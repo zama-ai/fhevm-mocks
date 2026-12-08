@@ -22,6 +22,7 @@ import {
     externalEaddress
 } from "encrypted-types/EncryptedTypes.sol";
 import {CoprocessorConfig} from "./_host/shared/LibFhevmCoprocessorConfig.sol";
+import {FhevmProtocolConfig} from "./IFhevm.sol";
 import {FheType} from "./_host/shared/FheType.sol";
 import {LibFhevmHandle} from "./_host/shared/LibFhevmHandle.sol";
 import {LibFhevmFail} from "./_private/LibFhevmFail.sol";
@@ -31,8 +32,21 @@ abstract contract StdFhevmCheatsSafe is StdFhevmBase {
     // -- Read coprocessor config ----------------------------------------------
 
     /// @custom:api cheatsSafe.getCoprocessorConfig
+    /// @custom:deprecated cheatsSafe.getFhevmCoprocessorConfigOf
     function getCoprocessorConfig(address contractAddress) internal view returns (CoprocessorConfig memory config) {
         config = LibForgeFhevmConfig.getCoprocessorConfig(contractAddress);
+    }
+
+    /// @custom:api cheatsSafe.getFhevmCoprocessorConfigOf
+    function getFhevmCoprocessorConfigOf(address contractAddress)
+        internal
+        view
+        returns (FhevmProtocolConfig memory config)
+    {
+        CoprocessorConfig memory stored = LibForgeFhevmConfig.getCoprocessorConfig(contractAddress);
+        config = FhevmProtocolConfig({
+            acl: stored.ACLAddress, executor: stored.CoprocessorAddress, kmsVerifier: stored.KMSVerifierAddress
+        });
     }
 
     // -- Get plaintext or revert ----------------------------------------------
