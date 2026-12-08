@@ -1,9 +1,11 @@
-// Generates pkg/src/interfaces/: the public subset of the host interfaces.
+// Generates pkg/src/interfaces/, the public subset of the host interfaces, and pkg/src/ICleartextErrors.sol, the
+// errors of the cleartext stack that a test can meet.
 //
 // A test catches a revert of the host contracts with `vm.expectRevert(IInputVerifier.InvalidSigner.selector)`.
 // The full interfaces live in pkg/src/_host/_internal/interfaces/, which is private: generated from
 // upstream, they change with it, and every element of a public file is API (FR-44). So the public file
-// declares only the errors a test can meet, listed in PUBLIC_ERRORS below.
+// declares only the errors a test can meet, listed in PUBLIC_ERRORS below, the events and view functions a
+// test reads, and the functions an account calls on the host contract directly in production.
 //
 // Each public error is COPIED from the host interface, never written by hand: an error selector is the
 // hash of its signature, so a hand-written copy would stop matching the revert it names once the host
@@ -12,9 +14,13 @@
 // `check-generated` shows them in the diff. An allowlisted error that the bumped host no longer declares
 // fails the generator.
 //
+// The errors of ICleartextErrors are declared in several private files: one is copied, and every other private
+// declaration of the same name must take the same parameter types, so that the copy has the selector of the code
+// that raises the error. A mismatch fails the generator.
+//
 // Must run AFTER generate:forge-payload, which writes the host interfaces this reads.
 
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -22,7 +28,9 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HOST_INTERFACES_DIR = join(ROOT, 'pkg', 'src', '_host', '_internal', 'interfaces');
-const DEST_DIR = join(ROOT, 'pkg', 'src', 'interfaces');
+const SRC_DIR = join(ROOT, 'pkg', 'src');
+const HOST_DIR = join(SRC_DIR, '_host');
+const DEST_DIR = join(SRC_DIR, 'interfaces');
 
 /** The public errors and events of one host interface. */
 export interface PublicInterface {
@@ -32,6 +40,21 @@ export interface PublicInterface {
   readonly errors: readonly string[];
   /** The names of its events, written after the errors. A test names an event in `vm.expectEmit`. */
   readonly events?: readonly string[];
+  /**
+   * The names of its functions, written after the events. Two kinds only: a `view` function, with which a test
+   * reads the state of the host contract, as the permissions of the ACL; and a function that an account, an EOA
+   * included, calls on the host contract directly in production, as `allow`. Any other write goes through the
+   * dApp or the FHE library.
+   */
+  readonly functions?: readonly string[];
+  /**
+   * The file it is written to, relative to pkg/src/. Absent: `interfaces/<Name>.sol`, the folder of the host
+   * interfaces. An interface that mirrors no host contract lives at the top level, with the other files of the
+   * library itself.
+   */
+  readonly output?: string;
+  /** The prefix every name of its errors starts with. Absent: no rule. */
+  readonly errorPrefix?: string;
 }
 
 /**
@@ -125,6 +148,65 @@ export const PUBLIC_ERRORS: Readonly<Record<string, PublicInterface>> = {
       // Emitted by `FHE.revokeUserDecryptionDelegation`.
       'RevokedDelegationForUserDecryption',
     ],
+    // The permissions a dApp leaves behind, read in a test on `IACL(fhevm.protocol().acl)`: the output of the
+    // dApp's access control, which `FHE.isAllowed` cannot read from a test (it takes the ACL from the calling
+    // contract's own config) and which tells nothing of persistent against transient.
+    functions: [
+      // A permission that outlives the transaction: `FHE.allow`, `FHE.allowThis`.
+      'persistAllowed',
+      // A persistent or a transient permission: `FHE.allowTransient` too.
+      'isAllowed',
+      // The value is publicly decryptable: `FHE.makePubliclyDecryptable`.
+      'isAllowedForDecryption',
+      // The expiration date of a user-decryption delegation: `FHE.delegateUserDecryption`.
+      'getUserDecryptionDelegationExpirationDate',
+      // Not a view: an account that holds a permission on a handle shares it, as a holder lets an operator spend
+      // their balance. In production the holder calls the ACL directly. Refused with `SenderNotAllowed`.
+      'allow',
+      // Not a view: an account lets a delegate decrypt, through one contract, what the account may decrypt itself,
+      // until an expiration date. The account calls the ACL directly, as `FHE.delegateUserDecryption` does for a
+      // contract. Refused with the delegation errors above.
+      'delegateForUserDecryption',
+    ],
+  },
+  // The errors of the cleartext stack: forge-fhevm-std's own emulation of the KMS and the gateway, which a
+  // decryption meets inside the test, in memory and on a fork alike. Not a host contract, so not in interfaces/.
+  // Only names that start with `CleartextError`: an error belongs here by its name. Each one is reached by a test of
+  // test/examples/cleartextErrors/UserDecryptionErrors.t.sol or PublicDecryptionErrors.t.sol. Not listed:
+  // `CleartextErrorUserAddressEqualsContractAddress`, which the contract list always refuses first, and the errors
+  // of the V2 permit, which no public function builds.
+  ICleartextErrors: {
+    from: 'ICleartextKMSVerifier',
+    output: 'ICleartextErrors.sol',
+    errorPrefix: 'CleartextError',
+    errors: [
+      // The contract list of the permit: empty, too long, or naming the user (or the delegator).
+      'CleartextErrorEmptyContractAddresses',
+      'CleartextErrorContractAddressesMaxLengthExceeded',
+      'CleartextErrorAccountInContractAddresses',
+      // The window of the permit: no whole day, too long, not started, or over.
+      'CleartextErrorInvalidNullDurationDays',
+      'CleartextErrorMaxDurationDaysExceeded',
+      'CleartextErrorStartTimestampInFuture',
+      'CleartextErrorUserDecryptionRequestExpired',
+      // The handles of the request: none, the zero handle, another chain, a type that does not decrypt, too many
+      // bits. `HandleUninitialized` and `HandleChainIdMismatch` are raised outside a decryption too, as by
+      // `plaintextOf` and the conversions.
+      'CleartextErrorEmptyCtHandles',
+      'CleartextErrorHandleUninitialized',
+      'CleartextErrorHandleChainIdMismatch',
+      'CleartextErrorUnsupportedFheType',
+      'CleartextErrorMaxDecryptionRequestBitSizeExceeded',
+      // The signature of the permit is not the signer's.
+      'CleartextErrorInvalidUserDecryptSignature',
+      // A handle is read through a contract the permit does not list.
+      'CleartextErrorContractAddressNotAuthorized',
+      // The ACL: the user, the contract or the delegation holds no permission, or the value is not public.
+      'CleartextErrorUserNotAuthorizedForDecrypt',
+      'CleartextErrorContractNotAuthorizedForDecrypt',
+      'CleartextErrorHandleNotDelegatedForUserDecryption',
+      'CleartextErrorHandleNotAllowedForPublicDecryption',
+    ],
   },
 };
 
@@ -143,22 +225,27 @@ function _group(interfaceName: string): string {
 }
 
 /** The kind of a declaration this generator copies. */
-type DeclarationKind = 'error' | 'event';
+type DeclarationKind = 'error' | 'event' | 'function';
 
-/** Every `<kind> Name(...);` of a host interface, by name, as written there. */
+/**
+ * Every `<kind> Name(...);` of a host interface, by name, as written there, on one line. A function keeps what
+ * follows its parameters (`external view returns (...)`).
+ */
 function _hostDeclarations(source: string, kind: DeclarationKind): Map<string, string> {
   const declarations = new Map<string, string>();
-  const pattern = new RegExp(`^\\s*(?<declaration>${kind}\\s+(?<name>\\w+)\\s*\\([^)]*\\)\\s*;)`, 'gm');
+  const tail = kind === 'function' ? '[^;{]*' : '\\s*';
+  const pattern = new RegExp(`^\\s*(?<declaration>${kind}\\s+(?<name>\\w+)\\s*\\([^)]*\\)${tail};)`, 'gm');
   for (const match of source.matchAll(pattern)) {
     const { declaration, name } = match.groups ?? {};
     if (declaration === undefined || name === undefined) continue;
-    declarations.set(name, declaration.replace(/\s+/g, ' '));
+    const oneLine = declaration.replace(/\s+/g, ' ').replace(/\( /g, '(').replace(/ \)/g, ')');
+    declarations.set(name, oneLine);
   }
   return declarations;
 }
 
 /** One public error or event: its name and its declaration, as the host interface writes it. */
-interface PublicError {
+export interface PublicError {
   readonly name: string;
   readonly declaration: string;
 }
@@ -184,6 +271,62 @@ function _pick(input: {
   return picked;
 }
 
+/** Throws on any error whose name does not start with the prefix of its interface. */
+export function requirePrefix(input: {
+  readonly interfaceName: string;
+  readonly prefix: string | undefined;
+  readonly names: readonly string[];
+}): void {
+  const { interfaceName, prefix, names } = input;
+  if (prefix === undefined) return;
+  const misnamed = names.filter((name) => !name.startsWith(prefix));
+  if (misnamed.length > 0) {
+    throw new Error(
+      `${interfaceName}: ${misnamed.join(', ')} does not start with '${prefix}'; every error of ${interfaceName} must`,
+    );
+  }
+}
+
+/** Every .sol file under a folder, recursively. */
+function _solidityFiles(directory: string): string[] {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(directory, entry.name);
+    if (entry.isDirectory()) return _solidityFiles(path);
+    return entry.name.endsWith('.sol') ? [path] : [];
+  });
+}
+
+/** The parameter types of a one-line declaration: `error E(bytes32 handle, uint64 id);` -> `bytes32,uint64`. */
+function _parameterTypes(declaration: string): string {
+  const list = /\((?<list>[^)]*)\)/.exec(declaration)?.groups?.list ?? '';
+  return list
+    .split(',')
+    .map((parameter) => parameter.trim().split(/\s+/)[0] ?? '')
+    .filter((type) => type !== '')
+    .join(',');
+}
+
+/**
+ * Throws when a private file under `hostDir` (default: pkg/src/_host) declares one of `errors` with other parameter
+ * types: the copy would not have the selector of the code that raises the error.
+ */
+export function requireSameSelectors(input: {
+  readonly errors: readonly PublicError[];
+  readonly hostDir?: string;
+}): void {
+  const expected = new Map(input.errors.map(({ name, declaration }) => [name, _parameterTypes(declaration)]));
+  const conflicts: string[] = [];
+  for (const path of _solidityFiles(input.hostDir ?? HOST_DIR)) {
+    for (const [name, declaration] of _hostDeclarations(readFileSync(path, 'utf8'), 'error')) {
+      const types = expected.get(name);
+      if (types !== undefined && _parameterTypes(declaration) !== types) {
+        conflicts.push(`${path}: ${name}(${_parameterTypes(declaration)}), not (${types})`);
+      }
+    }
+  }
+  if (conflicts.length > 0) throw new Error(`the private declarations disagree:\n  ${conflicts.join('\n  ')}`);
+}
+
 function _render(interfaceName: string, from: string, declarations: readonly PublicError[]): string {
   const group = _group(interfaceName);
   const body = declarations
@@ -193,7 +336,7 @@ function _render(interfaceName: string, from: string, declarations: readonly Pub
 pragma solidity ^0.8.24;
 
 // AUTOGENERATED by \`npm run generate:public-interfaces\` from pkg/src/_host/_internal/interfaces/${from}.sol.
-// DO NOT EDIT — your changes will be overwritten. The list of errors and events is in internal/generatePublicInterfaces.ts.
+// DO NOT EDIT — your changes will be overwritten. The list of errors, events and functions is in internal/generatePublicInterfaces.ts.
 
 interface ${interfaceName} {
 ${body}
@@ -205,32 +348,35 @@ ${body}
 
 export interface PublicInterfacesResult {
   readonly interfaces: number;
-  /** The errors and events written, together. */
-  readonly errors: number;
+  /** The errors, events and functions written, together. */
+  readonly declarations: number;
 }
 
-/** Wipes and rewrites pkg/src/interfaces. */
+/** Wipes and rewrites pkg/src/interfaces, and rewrites the public interfaces written elsewhere. */
 export function writePublicInterfaces(): PublicInterfacesResult {
   const rendered = new Map<string, string>();
-  let errors = 0;
+  let declarations = 0;
 
   for (const [interfaceName, publicInterface] of Object.entries(PUBLIC_ERRORS)) {
+    requirePrefix({ interfaceName, prefix: publicInterface.errorPrefix, names: publicInterface.errors });
     const hostPath = join(HOST_INTERFACES_DIR, `${publicInterface.from}.sol`);
     const source = readFileSync(hostPath, 'utf8');
-    const declarations: PublicError[] = [
-      ..._pick({ hostPath, source, kind: 'error', names: publicInterface.errors }),
+    const errors = _pick({ hostPath, source, kind: 'error', names: publicInterface.errors });
+    if (publicInterface.output !== undefined) requireSameSelectors({ errors });
+    const picked: PublicError[] = [
+      ...errors,
       ..._pick({ hostPath, source, kind: 'event', names: publicInterface.events ?? [] }),
+      ..._pick({ hostPath, source, kind: 'function', names: publicInterface.functions ?? [] }),
     ];
 
-    rendered.set(interfaceName, _render(interfaceName, publicInterface.from, declarations));
-    errors += declarations.length;
+    const output = join(SRC_DIR, publicInterface.output ?? join('interfaces', `${interfaceName}.sol`));
+    rendered.set(output, _render(interfaceName, publicInterface.from, picked));
+    declarations += picked.length;
   }
 
   // Rendered in full before anything is wiped, so a failing allowlist leaves the committed files alone.
   rmSync(DEST_DIR, { recursive: true, force: true });
   mkdirSync(DEST_DIR, { recursive: true });
-  for (const [interfaceName, source] of rendered) {
-    writeFileSync(join(DEST_DIR, `${interfaceName}.sol`), source, 'utf8');
-  }
-  return { interfaces: rendered.size, errors };
+  for (const [output, source] of rendered) writeFileSync(output, source, 'utf8');
+  return { interfaces: rendered.size, declarations };
 }

@@ -6,5 +6,5 @@ import { writePublicInterfaces } from '../generatePublicInterfaces.ts';
 
 const result = writePublicInterfaces();
 
-console.log(`  interfaces  ${String(result.interfaces)}`);
-console.log(`  errors      ${String(result.errors)}`);
+console.log(`  interfaces   ${String(result.interfaces)}`);
+console.log(`  declarations ${String(result.declarations)}`);
