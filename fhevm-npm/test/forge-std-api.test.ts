@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   apiOfSourceUnit,
   commentAbove,
+  deprecatedTagOf,
   extraNatSpecOf,
   natSpecBlocksBesidesTags,
   natSpecOf,
@@ -393,4 +394,22 @@ test('a public file keeps no NatSpec but tags: each block with more is found, by
   ].join('\n');
 
   assert.deepEqual(natSpecBlocksBesidesTags(source), [3, 7]);
+});
+
+test('a @custom:deprecated line with more than one id is extra NatSpec, never a silent tag', () => {
+  const malformed = ' @custom:api a.b\n @custom:deprecated use a.c instead';
+  assert.deepEqual(deprecatedTagOf(malformed), {});
+  assert.deepEqual(extraNatSpecOf(malformed), { extraNatSpec: true });
+  assert.deepEqual(extraNatSpecOf(' @custom:api a.b\n @custom:deprecated'), { extraNatSpec: true });
+  assert.deepEqual(
+    natSpecBlocksBesidesTags('/// @custom:api a.b\n/// @custom:deprecated use a.c instead\nfunction b() {}'),
+    [1],
+  );
+});
+
+test('a @custom:deprecated line names the replacement, and is a tag, not extra NatSpec', () => {
+  assert.deepEqual(deprecatedTagOf(' @custom:api a.b\n @custom:deprecated a.c'), { deprecatedBy: 'a.c' });
+  assert.deepEqual(deprecatedTagOf(' @custom:api a.b'), {});
+  assert.deepEqual(extraNatSpecOf(' @custom:api a.b\n @custom:deprecated a.c'), {});
+  assert.deepEqual(natSpecBlocksBesidesTags('/// @custom:api a.b\n/// @custom:deprecated a.c\nfunction b() {}'), []);
 });
