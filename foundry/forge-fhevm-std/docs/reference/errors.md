@@ -6,6 +6,394 @@ then run `make generate`. -->
 The custom errors of the public API of `@fhevm/forge`, from its reference. The errors of the FHEVM contracts are on
 [Errors of the host contracts](host-contract-errors.md).
 
+## IACL
+
+Declared in `pkg/src/interfaces/IACL.sol`.
+
+### AlreadyDelegatedOrRevokedInSameBlock
+
+```solidity
+error AlreadyDelegatedOrRevokedInSameBlock(address delegator, address delegate, address contractAddress, uint256 blockNumber);
+```
+
+Reverts a second delegation or revocation of the same delegation in one block.
+
+`AlreadyDelegatedOrRevokedInSameBlock` is the revert of the ACL when a contract delegates or revokes the user decryption of the same delegate and contract twice in one block. A forge test body runs in one block: `vm.roll` moves to the next one.
+
+| Parameter | Description |
+| --- | --- |
+| `delegator` | The contract that asked for the delegation: the caller of the ACL. |
+| `delegate` | The account that the delegation names as the delegate. |
+| `contractAddress` | The contract whose values the delegation covers. |
+| `blockNumber` | The block of both requests. |
+
+### DelegateCannotBeContractAddress
+
+```solidity
+error DelegateCannotBeContractAddress(address contractAddress);
+```
+
+Reverts `FHE.delegateUserDecryption` when the delegate is the contract that the delegation covers.
+
+`DelegateCannotBeContractAddress` is the revert of the ACL when a delegation of user decryption names the same address as the delegate and as the contract.
+
+| Parameter | Description |
+| --- | --- |
+| `contractAddress` | The contract that the delegation covers, also named as the delegate. |
+
+### DelegateCannotBeWildcard
+
+```solidity
+error DelegateCannotBeWildcard(address delegate);
+```
+
+Reverts `FHE.delegateUserDecryption` when the delegate is the wildcard address.
+
+`DelegateCannotBeWildcard` is the revert of the ACL when the delegate of a delegation of user decryption is `WILDCARD_DELEGATION_ADDRESS`, `address(type(uint160).max)`. The wildcard may name the contract of a delegation, never its delegate.
+
+| Parameter | Description |
+| --- | --- |
+| `delegate` | The delegate: the wildcard address, `address(type(uint160).max)`. |
+
+### ExpirationDateAlreadySetToSameValue
+
+```solidity
+error ExpirationDateAlreadySetToSameValue(address delegator, address delegate, address contractAddress, uint256 expirationDate);
+```
+
+Reverts `FHE.delegateUserDecryption` when the delegation already has this expiration date.
+
+`ExpirationDateAlreadySetToSameValue` is the revert of the ACL when a contract delegates again, in a later block, with the expiration date that the delegation already has.
+
+| Parameter | Description |
+| --- | --- |
+| `delegator` | The contract that asked for the delegation: the caller of the ACL. |
+| `delegate` | The account that the delegation names as the delegate. |
+| `contractAddress` | The contract whose values the delegation covers. |
+| `expirationDate` | The expiration date that the delegation already has. |
+
+### ExpirationDateInThePast
+
+```solidity
+error ExpirationDateInThePast();
+```
+
+Reverts `FHE.delegateUserDecryption` when the expiration date is before the current block.
+
+`ExpirationDateInThePast` is the revert of the ACL when the expiration date of a delegation of user decryption is lower than `block.timestamp`.
+
+### NotDelegatedYet
+
+```solidity
+error NotDelegatedYet(address delegator, address delegate, address contractAddress);
+```
+
+Reverts `FHE.revokeUserDecryptionDelegation` of a delegation that does not exist.
+
+`NotDelegatedYet` is the revert of the ACL when a contract revokes a delegation of user decryption that it never made, or that it already revoked.
+
+| Parameter | Description |
+| --- | --- |
+| `delegator` | The contract that asked for the delegation: the caller of the ACL. |
+| `delegate` | The account that the delegation names as the delegate. |
+| `contractAddress` | The contract whose values the delegation covers. |
+
+### SenderCannotBeContractAddress
+
+```solidity
+error SenderCannotBeContractAddress(address contractAddress);
+```
+
+Reverts `FHE.delegateUserDecryption` when the calling contract delegates the values of itself.
+
+`SenderCannotBeContractAddress` is the revert of the ACL when the contract address of a delegation of user decryption is the contract that asks for it.
+
+| Parameter | Description |
+| --- | --- |
+| `contractAddress` | The contract that the delegation covers: the calling contract itself. |
+
+### SenderCannotBeDelegate
+
+```solidity
+error SenderCannotBeDelegate(address delegate);
+```
+
+Reverts `FHE.delegateUserDecryption` when the calling contract names itself as the delegate.
+
+`SenderCannotBeDelegate` is the revert of the ACL when the delegate of a delegation of user decryption is the contract that asks for it.
+
+| Parameter | Description |
+| --- | --- |
+| `delegate` | The delegate: the calling contract itself. |
+
+### SenderNotAllowed
+
+```solidity
+error SenderNotAllowed(address sender);
+```
+
+Reverts `FHE.allow` when the calling contract is not allowed to use the value.
+
+`SenderNotAllowed` is the revert of the ACL when a contract grants a permission on a handle that it is not allowed to use itself. Only a contract that holds a permission on a value can pass it on.
+
+| Parameter | Description |
+| --- | --- |
+| `sender` | The contract that called `FHE.allow`. |
+
+## ICleartextErrors
+
+Declared in `pkg/src/ICleartextErrors.sol`.
+
+### CleartextErrorAccountInContractAddresses
+
+```solidity
+error CleartextErrorAccountInContractAddresses(address account);
+```
+
+Reverts a user decryption whose permit lists the user, or the delegator, among its contracts.
+
+The contracts of a permit are the contracts that hold the values, never the account that decrypts them. A permit that lists its own user is refused, and so is a delegated permit that lists its delegator. The same check refuses a decryption through the user's own address: the user would have to list it in the permit.
+
+| Parameter | Description |
+| --- | --- |
+| `account` | The user, or the delegator of a delegated permit, that the permit lists among its contracts. |
+
+### CleartextErrorContractAddressesMaxLengthExceeded
+
+```solidity
+error CleartextErrorContractAddressesMaxLengthExceeded(uint256 maxLength, uint256 length);
+```
+
+Reverts a user decryption whose permit lists more contracts than the maximum.
+
+The gateway accepts at most 10 contracts in one permit, and the cleartext stack applies the same limit, so a request that a test accepts is one the chain accepts too. Sign one permit per group of at most 10 contracts.
+
+| Parameter | Description |
+| --- | --- |
+| `maxLength` | The most contracts a permit may list: 10. |
+| `length` | The number of contracts the permit lists. |
+
+### CleartextErrorContractAddressNotAuthorized
+
+```solidity
+error CleartextErrorContractAddressNotAuthorized(address contractAddress);
+```
+
+Reverts a user decryption through a contract that the permit does not list.
+
+A permit covers only the contracts it lists. A decryption of a value through another contract is refused, even when the user holds a permission on the value. List the contract in the permit.
+
+| Parameter | Description |
+| --- | --- |
+| `contractAddress` | The contract of the request that the permit does not list. |
+
+### CleartextErrorContractNotAuthorizedForDecrypt
+
+```solidity
+error CleartextErrorContractNotAuthorizedForDecrypt(bytes32 handle, address contractAddress);
+```
+
+Reverts a user decryption through a contract that holds no permission on the value.
+
+A user decrypts a value through a contract only when the ACL gives that contract a persistent permission on it too, as `FHE.allowThis` grants. Decrypt through the contract that holds the value.
+
+| Parameter | Description |
+| --- | --- |
+| `handle` | The handle of the request that is refused. |
+| `contractAddress` | The contract that holds no persistent permission on the value. |
+
+### CleartextErrorEmptyContractAddresses
+
+```solidity
+error CleartextErrorEmptyContractAddresses();
+```
+
+Reverts a user decryption whose permit lists no contract.
+
+A permit lists the contracts through which its signer may decrypt. A permit with an empty list covers no contract, so `decrypt` refuses it before anything else is checked. List the contract that holds the value, as `signLegacyDecryptionPermit` takes it.
+
+### CleartextErrorEmptyCtHandles
+
+```solidity
+error CleartextErrorEmptyCtHandles();
+```
+
+Reverts a user or a public decryption of no handle.
+
+A decryption request holds at least one handle. `decrypt` and `decryptPublic` of an empty list are refused.
+
+### CleartextErrorHandleChainIdMismatch
+
+```solidity
+error CleartextErrorHandleChainIdMismatch(bytes32 handle, uint64 handleChainId, uint64 blockChainId);
+```
+
+Reverts a decryption, a conversion or a read of a handle that belongs to another chain.
+
+A handle belongs to one chain only: this is a rule of the protocol, and the handle carries the id of its chain. The stack refuses a handle whose chain id is not the id of the chain that the test runs on.
+
+| Parameter | Description |
+| --- | --- |
+| `handle` | The handle that names another chain. |
+| `handleChainId` | The chain id that the handle carries. |
+| `blockChainId` | The chain id of the current block. |
+
+### CleartextErrorHandleNotAllowedForPublicDecryption
+
+```solidity
+error CleartextErrorHandleNotAllowedForPublicDecryption(bytes32 handle);
+```
+
+Reverts a public decryption of a value that no contract made publicly decryptable.
+
+`decryptPublic` decrypts a value only after a contract made it publicly decryptable with `FHE.makePubliclyDecryptable`. Check it with `isAllowedForDecryption` of the ACL.
+
+| Parameter | Description |
+| --- | --- |
+| `handle` | The handle that is not publicly decryptable. |
+
+### CleartextErrorHandleNotDelegatedForUserDecryption
+
+```solidity
+error CleartextErrorHandleNotDelegatedForUserDecryption(bytes32 handle, address contractAddress, address delegator, address delegate);
+```
+
+Reverts a delegated user decryption that the delegator never delegated.
+
+A delegate decrypts for a delegator only while a delegation of user decryption, for that contract, is in force: the delegator grants it with `FHE.delegateUserDecryption`, until an expiration date. Without it, a permit signed with a delegator is refused. Read the expiration date of a delegation with `getUserDecryptionDelegationExpirationDate` of the ACL.
+
+| Parameter | Description |
+| --- | --- |
+| `handle` | The handle of the request that is refused. |
+| `contractAddress` | The contract of the request. |
+| `delegator` | The account the delegate decrypts for. |
+| `delegate` | The account that signed the permit. |
+
+### CleartextErrorHandleUninitialized
+
+```solidity
+error CleartextErrorHandleUninitialized(bytes32 handle);
+```
+
+Reverts a decryption, a conversion or a read of the zero handle: a value that nothing ever wrote.
+
+The zero handle is the value of an encrypted variable that was never set, as the balance of an account that never received anything. It has no cleartext, so a decryption of it is refused. Check that the value is initialized first, with `FHE.isInitialized` in the contract. The same error refuses the zero handle outside a decryption, as in `plaintextOf` and the conversions of the cheats.
+
+| Parameter | Description |
+| --- | --- |
+| `handle` | The zero handle. |
+
+### CleartextErrorInvalidNullDurationDays
+
+```solidity
+error CleartextErrorInvalidNullDurationDays();
+```
+
+Reverts a user decryption whose permit lasts less than one day.
+
+The duration of a permit counts in whole days, and a permit of zero days is refused. `signLegacyDecryptionPermit` refuses a duration under one day itself; the verifier refuses a permit whose duration was changed by hand.
+
+### CleartextErrorInvalidUserDecryptSignature
+
+```solidity
+error CleartextErrorInvalidUserDecryptSignature();
+```
+
+Reverts a user decryption whose permit was not signed by its signer.
+
+The signature of a permit covers the public key of its transport key pair, its contracts and its window. A permit changed after it was signed, or that names another signer than the one who signed it, is refused. Sign the permit again with `signLegacyDecryptionPermit`.
+
+### CleartextErrorMaxDecryptionRequestBitSizeExceeded
+
+```solidity
+error CleartextErrorMaxDecryptionRequestBitSizeExceeded(uint256 maxBitSize, uint256 totalBitSize);
+```
+
+Reverts a user or a public decryption of more bits than one request may hold.
+
+One request decrypts at most 2048 bits in total, as the gateway allows. A boolean counts 2 bits, an address 160, a `euint256` 256. Split a larger request into several.
+
+| Parameter | Description |
+| --- | --- |
+| `maxBitSize` | The most bits one request may decrypt: 2048. |
+| `totalBitSize` | The bits of all the handles of the request. |
+
+### CleartextErrorMaxDurationDaysExceeded
+
+```solidity
+error CleartextErrorMaxDurationDaysExceeded(uint256 maxDurationDays, uint256 durationDays);
+```
+
+Reverts a user decryption whose permit lasts longer than the maximum.
+
+A permit lasts at most 365 days. `signLegacyDecryptionPermit` refuses a longer duration itself; the verifier refuses a permit whose duration was changed by hand.
+
+| Parameter | Description |
+| --- | --- |
+| `maxDurationDays` | The longest duration a permit may have, in days: 365. |
+| `durationDays` | The duration of the permit, in days. |
+
+### CleartextErrorStartTimestampInFuture
+
+```solidity
+error CleartextErrorStartTimestampInFuture(uint256 currentTimestamp, uint256 startTimestamp);
+```
+
+Reverts a user decryption whose permit starts after the current block.
+
+A permit is valid from its start timestamp. Before it, every decryption with it is refused. Start the permit at `block.timestamp` or earlier, or move the block forward with `vm.warp`.
+
+| Parameter | Description |
+| --- | --- |
+| `currentTimestamp` | The timestamp of the block. |
+| `startTimestamp` | The start of the permit. |
+
+### CleartextErrorUnsupportedFheType
+
+```solidity
+error CleartextErrorUnsupportedFheType(bytes32 handle, uint8 fheType);
+```
+
+Reverts a decryption of a handle whose type does not decrypt.
+
+A handle carries its type in its byte 30. A handle of a type that names no decryptable value is refused. A test meets this error only with a handle built by hand.
+
+| Parameter | Description |
+| --- | --- |
+| `handle` | The handle whose type does not decrypt. |
+| `fheType` | The type byte of the handle. |
+
+### CleartextErrorUserDecryptionRequestExpired
+
+```solidity
+error CleartextErrorUserDecryptionRequestExpired(uint256 currentTimestamp, uint256 startTimestamp, uint256 durationDays);
+```
+
+Reverts a user decryption whose permit has expired.
+
+A permit ends `durationDays` days after its start. After that, every decryption with it is refused: sign a new permit. A test that moves time with `vm.warp` meets this error once it passes the end of the permit.
+
+| Parameter | Description |
+| --- | --- |
+| `currentTimestamp` | The timestamp of the block. |
+| `startTimestamp` | The start of the permit. |
+| `durationDays` | The duration of the permit, in days. |
+
+### CleartextErrorUserNotAuthorizedForDecrypt
+
+```solidity
+error CleartextErrorUserNotAuthorizedForDecrypt(bytes32 handle, address userAddress);
+```
+
+Reverts a user decryption by an account that holds no permission on the value.
+
+A user decrypts a value only when the ACL gives the user a persistent permission on it, granted by the contract with `FHE.allow`, or by a holder with `allow` of the ACL. Check the permissions a call leaves behind with `persistAllowed` of the ACL.
+
+| Parameter | Description |
+| --- | --- |
+| `handle` | The handle of the request that is refused. |
+| `userAddress` | The user that holds no persistent permission on the value. |
+
 ## LibEncryptedInput
 
 Declared in `pkg/src/LibEncryptedInput.sol`.
@@ -95,6 +483,158 @@ Flags: [`hand-written-value`](flags.md#hand-written-value).
 | `index` | The index that the accessor reads. |
 | `expected` | The format version of the input, as `version()` returns. |
 | `actual` | The format version that the handle at `index` carries. |
+
+## IFHEVMExecutor
+
+Declared in `pkg/src/interfaces/IFHEVMExecutor.sol`.
+
+### ACLNotAllowed
+
+```solidity
+error ACLNotAllowed(bytes32 handle, address account);
+```
+
+Reverts an FHE operation when the calling contract is not allowed to use one of its operands.
+
+`ACLNotAllowed` is the revert of the FHEVM executor when an operand of an FHE operation is a handle that the ACL does not allow the calling contract to use, neither persistently nor for the transaction. A contract gets that permission from `FHE.allowThis` or `FHE.allow` of the contract that owns the value.
+
+| Parameter | Description |
+| --- | --- |
+| `handle` | The handle of the operand that the caller may not use. |
+| `account` | The contract that called the operation. |
+
+### DivisionByZero
+
+```solidity
+error DivisionByZero();
+```
+
+Reverts `FHE.div` and `FHE.rem` by the scalar 0.
+
+`DivisionByZero` is the revert of the FHEVM executor when `FHE.div` or `FHE.rem` divides by the scalar 0. The divisor of these operations is always a cleartext scalar, so the executor checks it before computing.
+
+### IncompatibleTypes
+
+```solidity
+error IncompatibleTypes();
+```
+
+Reverts an FHE operation whose operands are of two encrypted types.
+
+`IncompatibleTypes` is the revert of the FHEVM executor when the operands of one operation are of two types, as an `euint32` and an `euint64`. The types of the FHE library rule it out, so a dApp meets it by a direct call to the executor, or by a handle wrapped as another type with an FHE library older than 0.13.4. From 0.13.4, the library checks the type of a wrapped handle first, and reverts with `InvalidType`.
+
+### InvalidType
+
+```solidity
+error InvalidType();
+```
+
+Reverts `FHE.fromExternal` when the handle is of another encrypted type than the external type it is read as.
+
+`InvalidType` is the revert of the FHEVM executor when the type written in an input handle is not the type that `FHE.fromExternal` reads. It is the revert of the handle of an `euint32` wrapped as an `externalEuint8`.
+
+### NotPowerOfTwo
+
+```solidity
+error NotPowerOfTwo();
+```
+
+Reverts `FHE.randEuintX(upperBound)` when the bound is not a power of two.
+
+`NotPowerOfTwo` is the revert of the FHEVM executor when the upper bound of a bounded random value is not a power of two. `FHE.randEuint8(3)` reverts; `FHE.randEuint8(4)` draws a value in [0, 4).
+
+## IHCULimit
+
+Declared in `pkg/src/interfaces/IHCULimit.sol`.
+
+### HCUTransactionDepthLimitExceeded
+
+```solidity
+error HCUTransactionDepthLimitExceeded();
+```
+
+Reverts an FHE operation when a chain of dependent operations passes the depth cap of the transaction.
+
+`HCUTransactionDepthLimitExceeded` is the revert of the HCU limit when the HCU of the longest chain of dependent FHE operations of one transaction pass the depth cap. Each operation on the result of the previous one adds to the depth. `disableHCUDepthLimit` lifts the cap on the local stack.
+
+### HCUTransactionLimitExceeded
+
+```solidity
+error HCUTransactionLimitExceeded();
+```
+
+Reverts an FHE operation when the HCU of the transaction pass the cap per transaction.
+
+`HCUTransactionLimitExceeded` is the revert of the HCU limit when the homomorphic complexity units of all the FHE operations of one transaction pass the cap per transaction. Many independent operations reach it, even when none of them depends on another.
+
+## IInputVerifier
+
+Declared in `pkg/src/interfaces/IInputVerifier.sol`.
+
+### DeserializingInputProofFail
+
+```solidity
+error DeserializingInputProofFail();
+```
+
+Reverts `FHE.fromExternal` when the proof is shorter than its header says.
+
+`DeserializingInputProofFail` is the revert of the input verifier when the proof does not hold the handles and the signatures that its first two bytes announce. It is the revert of a truncated proof.
+
+### EmptyInputProof
+
+```solidity
+error EmptyInputProof();
+```
+
+Reverts the verification of an input when the proof is empty.
+
+`EmptyInputProof` is the revert of the input verifier when a dApp asks it to verify a handle with an empty proof, by a direct call to `FHEVMExecutor.verifyInput`. `FHE.fromExternal` never reaches it: on an empty proof, it checks that the caller is allowed on the handle instead, and reverts with `SenderNotAllowedToUseHandle` of the FHE library.
+
+### InvalidChainId
+
+```solidity
+error InvalidChainId();
+```
+
+Reverts `FHE.fromExternal` when the handle was encrypted on another chain.
+
+`InvalidChainId` is the revert of the input verifier when the chain id written in the handle is not the chain id of the block. A handle carries the chain id it was encrypted on: a value encrypted on one fork cannot be used on another.
+
+### InvalidIndex
+
+```solidity
+error InvalidIndex();
+```
+
+Reverts `FHE.fromExternal` when the index of the handle is past the number of handles of the proof.
+
+`InvalidIndex` is the revert of the input verifier when the index written in the handle is not lower than the number of handles of the proof. It is the revert of the second value of an encryption, sent with the proof of an encryption of one value.
+
+### InvalidInputHandle
+
+```solidity
+error InvalidInputHandle();
+```
+
+Reverts `FHE.fromExternal` when the handle is not the handle that the proof holds at its index.
+
+`InvalidInputHandle` is the revert of the input verifier when the proof is valid but holds another handle at the index of the given handle. It is the revert of a value sent with the proof of another encryption.
+
+### InvalidSigner
+
+```solidity
+error InvalidSigner(address signerRecovered);
+```
+
+Reverts `FHE.fromExternal` when the proof is used for another contract or another user than the one it was encrypted
+for.
+
+`InvalidSigner` is the revert of the input verifier when a signature of the proof recovers an address that is not a coprocessor signer. The coprocessors sign the handles together with the contract address and the user address that the value was encrypted for. A proof sent by another user, or to another contract, gives another digest, so each signature recovers an unknown address. The address depends on the digest: a test matches the selector only, with `vm.expectPartialRevert`.
+
+| Parameter | Description |
+| --- | --- |
+| `signerRecovered` | The address that the input verifier recovered from a signature of the proof, and that is not a coprocessor signer. |
 
 ## LibPlaintexts
 
