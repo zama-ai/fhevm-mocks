@@ -88,7 +88,7 @@ function test_theZeroWordHasNoPlaintextAndReadsAreRefusedByName() public {
     assertFalse(FHE.isInitialized(never), "what the dApp can check on chain");
     assertFalse(hasPlaintext(never), "what the stack knows: nothing");
 
-    vm.expectRevert(abi.encodeWithSelector(LibFhevmHandle.CleartextErrorHandleUninitialized.selector, bytes32(0)));
+    vm.expectRevert(abi.encodeWithSelector(ICleartextErrors.CleartextErrorHandleUninitialized.selector, bytes32(0)));
     this.plaintextOfExternally(never);
 }
 ```

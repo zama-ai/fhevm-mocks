@@ -1,0 +1,45 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "acl.allow",
+  "api": {
+    "contract": "IACL",
+    "source": "pkg/src/interfaces/IACL.sol",
+    "name": "allow",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "handle",
+            "type": "bytes32",
+            "description": "The handle of the value, as `euint32.unwrap(value)`."
+          },
+          {
+            "name": "account",
+            "type": "address",
+            "description": "The account or contract that receives the permission."
+          }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Grants an account a permission on a value that outlives the transaction. The caller must hold a permission on the value.",
+    "description": "In production, an account that holds a permission on a value calls the ACL directly to share the value: a holder lets an operator spend their balance, for example. A test does the same with `vm.prank(holder)` and a call on the ACL of the current stack, `IACL(fhevm.protocol().acl)`, in memory or on a fork.\n\nA caller without a permission on the value is refused with `SenderNotAllowed`. A contract grants the same permission with `FHE.allow`.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/acl/AclAllow.t.sol",
+        "region": "allow"
+      },
+      {
+        "path": "test/examples/acl/AclAllow.t.sol",
+        "region": "allowRefused"
+      }
+    ],
+    "related": ["acl.persistAllowed", "acl.SenderNotAllowed"],
+    "seeAlso": []
+  }
+}

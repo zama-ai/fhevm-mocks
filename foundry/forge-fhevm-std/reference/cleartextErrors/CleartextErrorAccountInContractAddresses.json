@@ -1,0 +1,30 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorAccountInContractAddresses",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorAccountInContractAddresses",
+    "parameters": [
+      {
+        "name": "account",
+        "type": "address",
+        "description": "The user, or the delegator of a delegated permit, that the permit lists among its contracts."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a user decryption whose permit lists the user, or the delegator, among its contracts.",
+    "description": "The contracts of a permit are the contracts that hold the values, never the account that decrypts them. A permit that lists its own user is refused, and so is a delegated permit that lists its delegator. The same check refuses a decryption through the user's own address: the user would have to list it in the permit.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "accountInContractAddresses"
+      }
+    ],
+    "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
+    "seeAlso": []
+  }
+}

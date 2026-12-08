@@ -1,0 +1,24 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorInvalidUserDecryptSignature",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorInvalidUserDecryptSignature",
+    "parameters": []
+  },
+  "doc": {
+    "summary": "Reverts a user decryption whose permit was not signed by its signer.",
+    "description": "The signature of a permit covers the public key of its transport key pair, its contracts and its window. A permit changed after it was signed, or that names another signer than the one who signed it, is refused. Sign the permit again with `signLegacyDecryptionPermit`.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "invalidUserDecryptSignature"
+      }
+    ],
+    "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
+    "seeAlso": []
+  }
+}

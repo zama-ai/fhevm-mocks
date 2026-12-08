@@ -1,0 +1,35 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorContractAddressesMaxLengthExceeded",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorContractAddressesMaxLengthExceeded",
+    "parameters": [
+      {
+        "name": "maxLength",
+        "type": "uint256",
+        "description": "The most contracts a permit may list: 10."
+      },
+      {
+        "name": "length",
+        "type": "uint256",
+        "description": "The number of contracts the permit lists."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a user decryption whose permit lists more contracts than the maximum.",
+    "description": "The gateway accepts at most 10 contracts in one permit, and the cleartext stack applies the same limit, so a request that a test accepts is one the chain accepts too. Sign one permit per group of at most 10 contracts.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "contractAddressesMaxLengthExceeded"
+      }
+    ],
+    "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
+    "seeAlso": []
+  }
+}

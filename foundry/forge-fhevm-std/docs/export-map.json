@@ -50,7 +50,12 @@
     "base": "foundry/reference/api/base.md",
     "fhevm": "foundry/reference/api/fhevm.md",
     "chains": "foundry/reference/api/chains.md",
-    "version": "foundry/reference/api/version.md"
+    "version": "foundry/reference/api/version.md",
+    "acl": "foundry/reference/api/acl.md",
+    "fhevmExecutor": "foundry/reference/api/fhevm-executor.md",
+    "hcuLimit": "foundry/reference/api/hcu-limit.md",
+    "inputVerifier": "foundry/reference/api/input-verifier.md",
+    "cleartextErrors": "foundry/reference/api/cleartext-errors.md"
   },
   "referenceOverview": "foundry/reference/api/README.md",
   "outside": {

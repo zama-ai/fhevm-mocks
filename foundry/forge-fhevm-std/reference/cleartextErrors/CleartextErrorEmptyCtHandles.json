@@ -1,0 +1,24 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorEmptyCtHandles",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorEmptyCtHandles",
+    "parameters": []
+  },
+  "doc": {
+    "summary": "Reverts a user or a public decryption of no handle.",
+    "description": "A decryption request holds at least one handle. `decrypt` and `decryptPublic` of an empty list are refused.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "emptyCtHandles"
+      }
+    ],
+    "related": ["decrypt.decrypt", "decryptPublic.decryptPublic"],
+    "seeAlso": []
+  }
+}

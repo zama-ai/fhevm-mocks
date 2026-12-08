@@ -26,10 +26,10 @@
   },
   "doc": {
     "summary": "The addresses of the three FHEVM contracts that a test runs against: the ACL, the FHEVM executor and the KMS verifier.",
-    "description": "`FhevmProtocolConfig` holds the addresses of the ACL, the FHEVM executor and the KMS verifier of one stack. A stack is one deployment of the FHEVM contracts, and [Local and forked stacks](docs:concepts/local-and-forked-stacks.md) describes the two kinds of stack that a test runs on.\n\n`fhevm.protocol()` returns a `FhevmProtocolConfig` for the stack that the test is on. No function takes one.\n\nThe three fields are `address(0)` together when the library does not know the stack of a fork, and `fhevm.hasProtocol()` is then `false`. The page of `fhevm.protocol` lists the two situations and says when they end.\n\n`CoprocessorConfig`, the struct that `getCoprocessorConfig` returns, holds the same three addresses for one contract, under other field names: `ACLAddress`, `CoprocessorAddress` and `KMSVerifierAddress`.\n\nImport the struct from `@fhevm/forge/IFhevm.sol`.",
+    "description": "`FhevmProtocolConfig` holds the addresses of the ACL, the FHEVM executor and the KMS verifier of one stack. A stack is one deployment of the FHEVM contracts, and [Local and forked stacks](docs:concepts/local-and-forked-stacks.md) describes the two kinds of stack that a test runs on.\n\n`fhevm.protocol()` returns a `FhevmProtocolConfig` for the stack that the test is on. No function takes one.\n\nThe three fields are `address(0)` together when the library does not know the stack of a fork, and `fhevm.hasProtocol()` is then `false`. The page of `fhevm.protocol` lists the two situations and says when they end.\n\n`getFhevmCoprocessorConfigOf(contractAddress)` returns a `FhevmProtocolConfig` too: the three addresses that one contract stored at construction.\n\nImport the struct from `@fhevm/forge/IFhevm.sol`.",
     "callouts": [],
     "examples": [{ "path": "test/examples/fhevm/InMemory.t.sol", "region": "protocol" }],
-    "related": ["fhevm.protocol", "fhevm.hasProtocol", "cheatsSafe.getCoprocessorConfig"],
+    "related": ["fhevm.protocol", "fhevm.hasProtocol", "cheatsSafe.getFhevmCoprocessorConfigOf"],
     "seeAlso": [],
     "reviewedApi": "sha256-/Cft5LuAMm/dUxl+boNYTf/ruYA/Xi2E2imCvFh6vi4="
   }

@@ -1,0 +1,49 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorHandleNotDelegatedForUserDecryption",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorHandleNotDelegatedForUserDecryption",
+    "parameters": [
+      {
+        "name": "handle",
+        "type": "bytes32",
+        "description": "The handle of the request that is refused."
+      },
+      {
+        "name": "contractAddress",
+        "type": "address",
+        "description": "The contract of the request."
+      },
+      {
+        "name": "delegator",
+        "type": "address",
+        "description": "The account the delegate decrypts for."
+      },
+      {
+        "name": "delegate",
+        "type": "address",
+        "description": "The account that signed the permit."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a delegated user decryption that the delegator never delegated.",
+    "description": "A delegate decrypts for a delegator only while a delegation of user decryption, for that contract, is in force: the delegator grants it with `FHE.delegateUserDecryption`, until an expiration date. Without it, a permit signed with a delegator is refused. Read the expiration date of a delegation with `getUserDecryptionDelegationExpirationDate` of the ACL.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "handleNotDelegatedForUserDecryption"
+      }
+    ],
+    "related": [
+      "decrypt.decrypt",
+      "decrypt.signLegacyDecryptionPermit",
+      "acl.getUserDecryptionDelegationExpirationDate"
+    ],
+    "seeAlso": []
+  }
+}

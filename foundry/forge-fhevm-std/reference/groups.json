@@ -10,6 +10,7 @@
   "fhevmExecutor": "FHE operation errors",
   "hcuLimit": "HCU limit errors",
   "acl": "Access control errors",
+  "cleartextErrors": "Cleartext stack errors",
   "cheatsSafe": "Cheats",
   "fhevm": "Forks and snapshots",
   "chains": "Chains",

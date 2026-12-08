@@ -1,0 +1,35 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorStartTimestampInFuture",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorStartTimestampInFuture",
+    "parameters": [
+      {
+        "name": "currentTimestamp",
+        "type": "uint256",
+        "description": "The timestamp of the block."
+      },
+      {
+        "name": "startTimestamp",
+        "type": "uint256",
+        "description": "The start of the permit."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a user decryption whose permit starts after the current block.",
+    "description": "A permit is valid from its start timestamp. Before it, every decryption with it is refused. Start the permit at `block.timestamp` or earlier, or move the block forward with `vm.warp`.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "startTimestampInFuture"
+      }
+    ],
+    "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
+    "seeAlso": []
+  }
+}

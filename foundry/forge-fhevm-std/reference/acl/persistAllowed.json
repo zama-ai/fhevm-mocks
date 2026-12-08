@@ -1,0 +1,47 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "acl.persistAllowed",
+  "api": {
+    "contract": "IACL",
+    "source": "pkg/src/interfaces/IACL.sol",
+    "name": "persistAllowed",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "view",
+        "parameters": [
+          {
+            "name": "handle",
+            "type": "bytes32",
+            "description": "The handle of the value, as `euint32.unwrap(value)`."
+          },
+          {
+            "name": "account",
+            "type": "address",
+            "description": "The account or contract the permission is for."
+          }
+        ],
+        "returns": [
+          {
+            "name": "",
+            "type": "bool",
+            "description": "True when `account` holds a permission on the value that outlives the transaction."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns whether an account holds a permission on a value that outlives the transaction.",
+    "description": "A contract grants such a permission with `FHE.allow` or `FHE.allowThis`. A test reads it to assert what a dApp call leaves behind: who can use or decrypt each value after the call, and who cannot. Call it on the ACL of the current stack, `IACL(fhevm.protocol().acl)`, in memory or on a fork.\n\nA permission granted with `FHE.allowTransient` is not persistent: `isAllowed` sees it, `persistAllowed` does not.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/acl/AclViews.t.sol",
+        "region": "persistAllowed"
+      }
+    ],
+    "related": ["acl.isAllowed", "acl.isAllowedForDecryption"],
+    "seeAlso": []
+  }
+}

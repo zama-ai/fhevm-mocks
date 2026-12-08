@@ -146,6 +146,23 @@
             "type": "string",
             "pattern": "^[a-z][a-z-]*$"
           }
+        },
+        "deprecated": {
+          "description": "Present when the element is deprecated, as its source's `@custom:deprecated <id>` tag says. The reference page opens with a deprecation notice that names the replacement.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["since", "replacedBy"],
+          "properties": {
+            "since": {
+              "description": "The version of the package that deprecated the element, as `0.14.1`.",
+              "type": "string",
+              "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+            },
+            "replacedBy": {
+              "description": "The id of the element to use instead, as `cheatsSafe.getFhevmCoprocessorConfigOf`: the same as the source's tag.",
+              "type": "string"
+            }
+          }
         }
       }
     }

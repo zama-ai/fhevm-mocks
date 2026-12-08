@@ -1,0 +1,35 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorUserNotAuthorizedForDecrypt",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorUserNotAuthorizedForDecrypt",
+    "parameters": [
+      {
+        "name": "handle",
+        "type": "bytes32",
+        "description": "The handle of the request that is refused."
+      },
+      {
+        "name": "userAddress",
+        "type": "address",
+        "description": "The user that holds no persistent permission on the value."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a user decryption by an account that holds no permission on the value.",
+    "description": "A user decrypts a value only when the ACL gives the user a persistent permission on it, granted by the contract with `FHE.allow`, or by a holder with `allow` of the ACL. Check the permissions a call leaves behind with `persistAllowed` of the ACL.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "userNotAuthorizedForDecrypt"
+      }
+    ],
+    "related": ["decrypt.decrypt", "acl.persistAllowed", "acl.allow"],
+    "seeAlso": []
+  }
+}

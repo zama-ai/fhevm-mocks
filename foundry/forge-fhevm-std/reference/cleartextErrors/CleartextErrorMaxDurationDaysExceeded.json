@@ -1,0 +1,35 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorMaxDurationDaysExceeded",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorMaxDurationDaysExceeded",
+    "parameters": [
+      {
+        "name": "maxDurationDays",
+        "type": "uint256",
+        "description": "The longest duration a permit may have, in days: 365."
+      },
+      {
+        "name": "durationDays",
+        "type": "uint256",
+        "description": "The duration of the permit, in days."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a user decryption whose permit lasts longer than the maximum.",
+    "description": "A permit lasts at most 365 days. `signLegacyDecryptionPermit` refuses a longer duration itself; the verifier refuses a permit whose duration was changed by hand.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "maxDurationDaysExceeded"
+      }
+    ],
+    "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
+    "seeAlso": []
+  }
+}

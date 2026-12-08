@@ -97,7 +97,12 @@ address of the delegator as the last argument of `signLegacyDecryptionPermit`.
 ```solidity
 function test_decryptAsADelegate() public {
     (address bob, uint256 bobKey) = makeAddrAndKey("bob");
-    _aliceDelegatesTo(bob);
+
+    // alice lets bob read, through the vault, what she may read, for one day. Read the ACL first:
+    // `fhevm.protocol()` is a call, and `vm.prank` applies to the next call.
+    IACL acl = IACL(fhevm.protocol().acl);
+    vm.prank(alice);
+    acl.delegateForUserDecryption(bob, address(vault), uint64(block.timestamp + 1 days));
 
     TransportKeypair memory keypair = generateTransportKeypair();
     address[] memory contracts = new address[](1);
@@ -111,8 +116,9 @@ function test_decryptAsADelegate() public {
 }
 ```
 
-A delegate decrypts only after the owner delegates: Alice calls `delegateForUserDecryption` on the ACL for `vault`, here
-in `_aliceDelegatesTo`. Without the delegation, `decrypt` reverts.
+A delegate decrypts only after the owner delegates: Alice calls `delegateForUserDecryption` on the ACL for `vault`,
+through the public `IACL` interface, which `@fhevm/forge/interfaces/IACL.sol` declares. Without the delegation,
+`decrypt` reverts.
 Run the test with
 `forge test --match-path test/examples/decrypt/Decrypt.t.sol --match-test '^test_decryptAsADelegate\('`.
 

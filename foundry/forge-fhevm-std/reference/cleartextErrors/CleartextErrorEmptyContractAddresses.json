@@ -1,0 +1,24 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorEmptyContractAddresses",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorEmptyContractAddresses",
+    "parameters": []
+  },
+  "doc": {
+    "summary": "Reverts a user decryption whose permit lists no contract.",
+    "description": "A permit lists the contracts through which its signer may decrypt. A permit with an empty list covers no contract, so `decrypt` refuses it before anything else is checked. List the contract that holds the value, as `signLegacyDecryptionPermit` takes it.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "emptyContractAddresses"
+      }
+    ],
+    "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
+    "seeAlso": []
+  }
+}
