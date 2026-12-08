@@ -81,7 +81,15 @@ export type ReferenceDoc = {
   readonly seeAlso: readonly { readonly title: string; readonly url: string }[];
   /** The flags of the element, ids of `reference/flags.json`, as `sdk-call`. Absent when none. */
   readonly flags?: readonly string[];
+  /**
+   * Present when the element is deprecated: the version that deprecated it, and the id of the element that replaces
+   * it. Follows the `@custom:deprecated <id>` tag of the source. Absent when the element is not deprecated.
+   */
+  readonly deprecated?: ReferenceDeprecation;
 };
+
+/** The deprecation of an element: since which version, and the element of the API to use instead. */
+export type ReferenceDeprecation = { readonly since: string; readonly replacedBy: string };
 
 /** The file of the flags, next to the groups of the reference: each flag with its summary and its description. */
 export const FLAGS_FILE = 'flags.json';
@@ -250,7 +258,33 @@ export function planReferenceFiles(input: PlanInput): Plan {
       idOfPath,
     ),
   );
-  const context = { input, ids, files, violations };
+  const deprecation = {
+    ids,
+    deprecatedIds: deprecatedIdsOf([
+      ...[...tagged].map(([path, { functions }]) => ({ path, replacements: functions.map((fn) => fn.deprecatedBy) })),
+      ...[...taggedTypeFiles, ...taggedErrorFiles, ...taggedConstantFiles].map(([path, item]) => ({
+        path,
+        replacements: [item.deprecatedBy],
+      })),
+    ]),
+  };
+  const context = { input, ids, deprecatedIds: deprecation.deprecatedIds, files, violations };
+  const deprecationOf = (path: string, replacements: readonly (string | undefined)[]) => {
+    if (!unreadable.has(path)) {
+      violations.push(
+        ...deprecationViolations({ ...deprecation, path, replacements, existing: input.existing.get(path) }),
+      );
+    }
+  };
+
+  for (const [path, { functions }] of tagged)
+    deprecationOf(
+      path,
+      functions.map((fn) => fn.deprecatedBy),
+    );
+  for (const [path, item] of [...taggedTypeFiles, ...taggedErrorFiles, ...taggedConstantFiles]) {
+    deprecationOf(path, [item.deprecatedBy]);
+  }
 
   for (const [path, { contract, functions }] of tagged) {
     if (unreadable.has(path)) continue;
@@ -380,6 +414,8 @@ type ExampleMatch = { readonly text: string; readonly verb: string; readonly pat
 type PlanContext = {
   readonly input: PlanInput;
   readonly ids: ReadonlySet<string>;
+  /** The deprecated elements, by id, and the id of the element that replaces each one. */
+  readonly deprecatedIds: ReadonlyMap<string, string>;
   readonly files: PlannedFile[];
   readonly violations: Violation[];
 };
@@ -401,7 +437,7 @@ type Entry = {
 
 /** Plans one reference file: its scaffold or its accepted review, and every violation it has. */
 function planEntry(context: PlanContext, entry: Entry): void {
-  const { input, ids, files, violations } = context;
+  const { input, ids, deprecatedIds, files, violations } = context;
   const { path } = entry;
   const id = idOfPath(path);
   const accepting = input.accept.has(id);
@@ -452,7 +488,7 @@ function planEntry(context: PlanContext, entry: Entry): void {
   violations.push(...mismatches, ...undescribed);
 
   const broken = [
-    ...docViolations({ path, example: entry.example, doc, ids, readExample: input.readExample }),
+    ...docViolations({ path, example: entry.example, doc, ids, deprecatedIds, readExample: input.readExample }),
     ...docLinkViolations(path, doc, input.docPages),
     ...flagViolations(path, doc, input.flags, kindOf(entry.schema)),
   ];
@@ -635,6 +671,87 @@ function unmeteredViolations(path: string, functions: readonly ApiFunction[], ex
         : `the doc has the '${UNMETERED_FLAG}' flag, but the source does not invoke \`unmetered\`: remove the flag`,
     },
   ];
+}
+
+/** The elements whose source carries a `@custom:deprecated` tag, on any overload: id → the first replacement named. */
+function deprecatedIdsOf(
+  entries: readonly { readonly path: string; readonly replacements: readonly (string | undefined)[] }[],
+): ReadonlyMap<string, string> {
+  const deprecated = new Map<string, string>();
+  for (const { path, replacements } of entries) {
+    const replacement = replacements.find((other) => other !== undefined);
+    if (replacement !== undefined) deprecated.set(idOfPath(path), replacement);
+  }
+  return deprecated;
+}
+
+/**
+ * The deprecation of an element follows its source, as the `unmetered` flag does: the doc has `deprecated` exactly
+ * when the source carries a `@custom:deprecated <id>` tag, on every overload, and both name the same replacement.
+ * The replacement is a tagged element of the API that is not deprecated itself, so a reader is never sent to an
+ * element that is gone, or about to go.
+ */
+function deprecationViolations(input: {
+  readonly path: string;
+  readonly replacements: readonly (string | undefined)[];
+  readonly existing: unknown;
+  readonly ids: ReadonlySet<string>;
+  readonly deprecatedIds: ReadonlyMap<string, string>;
+}): readonly Violation[] {
+  const { path, replacements } = input;
+  const replacement = replacements[0];
+  if (replacements.some((other) => other !== replacement)) {
+    return [
+      {
+        file: path,
+        message: "its overloads do not agree on '@custom:deprecated': tag them all, with the same replacement",
+      },
+    ];
+  }
+  if (input.existing === undefined) return [];
+  const doc = isObject(input.existing) && isObject(input.existing['doc']) ? input.existing['doc'] : undefined;
+  const deprecated = isObject(doc?.['deprecated']) ? (doc['deprecated'] as Partial<ReferenceDeprecation>) : undefined;
+  if (replacement === undefined) {
+    return deprecated === undefined
+      ? []
+      : [
+          {
+            file: path,
+            message:
+              "the doc has 'deprecated', but the source has no '@custom:deprecated' tag: add the tag, or remove it",
+          },
+        ];
+  }
+  if (deprecated === undefined) {
+    return [
+      {
+        file: path,
+        message:
+          `the source marks it '@custom:deprecated ${replacement}', but the doc has no 'deprecated': ` +
+          'add { since, replacedBy }',
+      },
+    ];
+  }
+
+  const violations: Violation[] = [];
+  if (deprecated.replacedBy !== replacement) {
+    violations.push({
+      file: path,
+      message: `the doc says it is replaced by '${String(deprecated.replacedBy)}', the source by '${replacement}': make them agree`,
+    });
+  }
+  if (!input.ids.has(replacement)) {
+    violations.push({
+      file: path,
+      message: `it is replaced by '${replacement}', which no tagged API element has: name an element of the API`,
+    });
+  } else if (input.deprecatedIds.has(replacement)) {
+    violations.push({
+      file: path,
+      message: `it is replaced by '${replacement}', which is deprecated too: name its replacement`,
+    });
+  }
+  return violations;
 }
 
 /** The page of the flags, from `reference/flags.json`: one section per flag, which the reference pages link to. */
@@ -1084,6 +1201,8 @@ type DocViolationsInput = {
   readonly example: ExampleMatch;
   readonly doc: ReferenceDoc;
   readonly ids: ReadonlySet<string>;
+  /** The deprecated elements, by id, and the id of the element that replaces each one. */
+  readonly deprecatedIds: ReadonlyMap<string, string>;
   readonly readExample: (path: string) => string | undefined;
 };
 
@@ -1129,6 +1248,12 @@ function docViolations(input: DocViolationsInput): readonly Violation[] {
       violations.push({ file, message: `doc.related[${String(index)}] is not a function id` });
     } else if (!input.ids.has(id)) {
       violations.push({ file, message: `related names '${id}', which no reference file holds` });
+    } else if (input.deprecatedIds.has(id)) {
+      const replacement = input.deprecatedIds.get(id) ?? '';
+      violations.push({
+        file,
+        message: `related names '${id}', which is deprecated: name its replacement '${replacement}'`,
+      });
     }
   });
 
