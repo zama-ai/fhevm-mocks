@@ -38,7 +38,7 @@ interface IInputVerifierV14 {
     function reinitializeV2(address[] memory newSignersSet, uint256 threshold) external;
     function initializeFromEmptyProxy(
         address verifyingContractSource,
-        uint64 chainIDSource,
+        uint64 chainIdSource,
         address[] calldata initialSigners,
         uint256 initialThreshold
     ) external;
@@ -230,7 +230,8 @@ abstract contract LibHackInputVerifierCases is TestFhevm {
 
         // The shortcut passes...
         assertEq(
-            IInputVerifierV14(decoy).verifyInput(ContextUserInputs(user, address(this)), handle, proof),
+            IInputVerifierV14(decoy)
+                .verifyInput(ContextUserInputs({userAddress: user, contractAddress: address(this)}), handle, proof),
             handle,
             "a direct call to the swapped proxy"
         );

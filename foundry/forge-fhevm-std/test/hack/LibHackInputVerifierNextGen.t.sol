@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
-import {LibHostUpgradeCode} from "../../pkg/src/_host/LibHostUpgradeCode.sol";
-
 import {aclAdd, fhevmExecutorAdd, inputVerifierAdd} from "./nextgen/addresses/FHEVMHostAddresses.sol";
 import {NextGenStack} from "./nextgen/NextGenStack.sol";
 import {LibHackInputVerifierCases} from "./LibHackInputVerifierCases.sol";

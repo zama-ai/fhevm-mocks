@@ -11,7 +11,6 @@ import {
     FhevmAddressRole,
     LocalHostUpgrade
 } from "../../pkg/src/_host/_internal/LocalHostBytecode.sol";
-import {LibHostUpgradeCode} from "../../pkg/src/_host/LibHostUpgradeCode.sol";
 import {LibForgeFhevmSigners} from "../../pkg/src/_host/LibForgeFhevmSigners.sol";
 
 import {LibHackInputVerifierCases} from "./LibHackInputVerifierCases.sol";

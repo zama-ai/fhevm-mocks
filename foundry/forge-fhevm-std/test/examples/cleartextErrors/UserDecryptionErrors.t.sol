@@ -88,7 +88,7 @@ contract UserDecryptionErrorsExample is TestFhevm {
         address[] memory contracts = new address[](MAX_CONTRACT_ADDRESSES + 1);
         contracts[0] = address(vault);
         for (uint256 i = 1; i < contracts.length; i++) {
-            contracts[i] = address(uint160(0x1000 + i));
+            contracts[i] = makeAddr(vm.toString(i));
         }
         TransportKeypair memory keypair = generateTransportKeypair();
         SignedDecryptionPermit memory permit =

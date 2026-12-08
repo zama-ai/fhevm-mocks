@@ -59,10 +59,10 @@ library NextGenStack {
 
     /// A fresh deployment goes through an empty proxy, which leaves the initialized version at 1;
     /// `initializeFromEmptyProxy` requires exactly that. The store stands in for the empty-proxy step.
-    function deployKmsVerifier(address verifyingContractSource, uint64 chainIDSource) internal returns (address) {
+    function deployKmsVerifier(address verifyingContractSource, uint64 chainIdSource) internal returns (address) {
         address proxy = address(new ERC1967Proxy(address(new KMSVerifier()), ""));
         VM.store(proxy, INITIALIZABLE_STORAGE, bytes32(uint256(1)));
-        KMSVerifier(proxy).initializeFromEmptyProxy(verifyingContractSource, chainIDSource);
+        KMSVerifier(proxy).initializeFromEmptyProxy(verifyingContractSource, chainIdSource);
         return proxy;
     }
 
@@ -82,7 +82,7 @@ library NextGenStack {
     /// THE NEXT-GENERATION INPUT PATH, at the addresses the copied contracts have compiled in: `ACL` (owned by
     /// `aclOwner`, unpaused), `FHEVMExecutor`, and `InputVerifier` with the chain's coprocessors and EIP-712 domain.
     /// Each sits behind a proxy and is initialized as a deployment does it, from an empty proxy.
-    function deployInputPath(address aclOwner, address verifyingContractSource, uint64 chainIDSource) internal {
+    function deployInputPath(address aclOwner, address verifyingContractSource, uint64 chainIdSource) internal {
         _proxyAt(aclAdd, address(new ACL()));
         // `EmptyUUPSProxyACL` sets the owner before the upgrade; `initializeFromEmptyProxy` keeps it.
         VM.store(aclAdd, OWNABLE_STORAGE, bytes32(uint256(uint160(aclOwner))));
@@ -98,7 +98,7 @@ library NextGenStack {
         VM.prank(aclOwner);
         InputVerifier(inputVerifierAdd)
             .initializeFromEmptyProxy(
-                verifyingContractSource, chainIDSource, chainCoprocessorSigners(), CHAIN_COPROCESSOR_THRESHOLD
+                verifyingContractSource, chainIdSource, chainCoprocessorSigners(), CHAIN_COPROCESSOR_THRESHOLD
             );
     }
 

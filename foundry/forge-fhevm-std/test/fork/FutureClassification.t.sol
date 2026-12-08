@@ -22,6 +22,8 @@ interface IFutureSigners {
 }
 
 interface IExecutorHcu {
+    // The name of the host function: the selector depends on it.
+    // forge-lint: disable-next-line(mixed-case-function)
     function getHCULimitAddress() external view returns (address);
 }
 
