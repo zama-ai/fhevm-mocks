@@ -43,15 +43,14 @@
   },
   "doc": {
     "summary": "Creates a fork of a chain without switching to it, and records the FHEVM contracts of the chain for that fork.",
-    "description": "`fhevm.createFork(chain)` creates a fork of `chain` without switching to it, and records the FHEVM contracts of the chain for that fork. The test keeps running where it was. When the test switches to the fork with `fhevm.selectFork(forkId)`, the library prepares the FHEVM contracts of the fork, as `fhevm.createSelectFork` does.\n\nUse `fhevm.createFork` to create several forks up front, usually in `setUp`, and switch between them in the tests: the same chain at two blocks, or two chains. To fork and switch at once, `fhevm.createSelectFork` is shorter.\n\nForge's `vm.createFork` is not enough. It creates the fork from a URL, and the library never learns which FHEVM contracts the fork holds: after `fhevm.selectFork`, the library can only guess them from the chain id. Sepolia runs two FHEVM stacks, `testnet` and `devnet`, so on a fork of Sepolia the next SDK call reverts with an `AMBIGUOUS FHEVM GROUP` message. `fhevm.createFork` takes the chain that `getFhevmChain` returns, so the library knows the FHEVM contracts of the fork from the start.\n\nThe call reverts with a `NO RPC URL` message when `chain` has no RPC URL.",
+    "description": "`fhevm.createFork(chain)` creates a fork of `chain` without switching to it, and records the FHEVM contracts of the chain for that fork. The test keeps running where it was. When the test switches to the fork with `fhevm.selectFork(forkId)`, the library prepares the FHEVM contracts of the fork, as `fhevm.createSelectFork` does.\n\nUse `fhevm.createFork` to create several forks up front, usually in `setUp`, and switch between them in the tests: the same chain at two blocks, or two chains. To fork and switch at once, `fhevm.createSelectFork` is shorter.\n\nForge's `vm.createFork` is not enough. It creates the fork from a URL, and the library never learns which FHEVM contracts the fork holds: after `fhevm.selectFork`, the library can only guess them from the chain id. When the table holds two stacks for the chain id, the next SDK call reverts with an `AMBIGUOUS FHEVM GROUP` message. `fhevm.createFork` takes the chain that `getFhevmChain` returns, so the library knows the FHEVM contracts of the fork from the start.\n\nThe call reverts with a `NO RPC URL` message when `chain` has no RPC URL.",
     "callouts": [],
     "examples": [
       {
         "path": "test/examples/fhevm/Forks.t.sol",
         "region": "createFork",
         "title": "OK: create through `fhevm`, select later"
-      },
-      { "path": "test/examples/fhevm/Forks.t.sol", "region": "createForkNotOk", "title": "Not OK: create through `vm`" }
+      }
     ],
     "related": ["fhevm.selectFork", "fhevm.createSelectFork"],
     "seeAlso": [],

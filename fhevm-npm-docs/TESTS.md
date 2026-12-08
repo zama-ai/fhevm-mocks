@@ -316,7 +316,7 @@ call a live chain from a test that declares none.
 Each such test uses two protections together:
 
 1. **A filter.** The command of the larger test leaves out what the others run, as in
-   `--no-match-path 'test/{fork,anvil,anvilMirror}/*'`. Each function is then selected by one test.
+   `--no-match-path 'test/{fork,anvil,anvilMirror,anvilReusedNode}/*'`. Each function is then selected by one test.
 2. **A skip.** A fork test still skips itself when its RPC variable is not set, and
    `FHEVM_SKIP_RPC_TESTS=true` still skips the network tests of the offline suite. A function that a
    filter misses then skips, and does not call a live chain.

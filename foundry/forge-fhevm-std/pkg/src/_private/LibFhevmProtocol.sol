@@ -35,7 +35,7 @@ struct FhevmProtocol {
  * @dev WHY THIS EXISTS. Helpers used to reach the stack through compile-time constants —
  *      `CLEARTEXT_DB_ADDRESS` and friends — which is correct for exactly one deployment: the local one
  *      this package deploys itself. Point a test at anything else (a forked Sepolia, a cleartext stack
- *      on anvil, a devnet) and those constants name addresses that hold nothing, or worse, hold an
+ *      on anvil, another deployment) and those constants name addresses that hold nothing, or worse, hold an
  *      unrelated contract. Every such helper now asks here instead.
  *
  * @dev HOW THE STACK IS DECIDED. By declaration, in THIS PACKAGE'S ERC-7201 slot — not the fhevm one the

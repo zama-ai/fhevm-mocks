@@ -4,6 +4,8 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 import {LocalHostBootstrap} from "../../pkg/src/_host/_internal/LocalHostBootstrap.sol";
 import {StdFhevmChains} from "../../pkg/src/StdFhevmChains.sol";
+import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
+import {DevnetChains} from "../shared/DevnetChains.sol";
 
 /// A `FhevmChainData` with only the fields these cases care about; every address stays zero.
 function _data(string memory fhevmGroup, uint256 chainId, string memory rpcUrl)
@@ -62,6 +64,14 @@ contract StdFhevmChainsMock is Test, StdFhevmChains {
 /// Mirrors forge-std's `StdChains.t.sol`, minus the `foundry.toml` and `vm.setEnv` cases: this package
 /// declares no `[rpc_endpoints]`, and a test that sets the environment races every other suite.
 contract StdFhevmChainsTest is Test, StdFhevmChains {
+    /// The devnet entries are not built in (fix proposal FP-9): the tests of the two-group case register them.
+    function _registerDevnet() private {
+        for (uint256 i = 0; i < DevnetChains.COUNT; i++) {
+            (string memory chainAlias, FhevmChainData memory data) = DevnetChains.at(i);
+            setFhevmChain(chainAlias, data);
+        }
+    }
+
     function test_ChainRpcInitialization() public {
         // With no `foundry.toml` entry and no environment variable, the defaults are returned, and they
         // are forge-std's for the same alias.
@@ -69,15 +79,12 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
         assertEq(getFhevmChain("mainnet", "polygon").rpcUrl, getChain("polygon").rpcUrl);
         assertEq(getFhevmChain("testnet", "sepolia").rpcUrl, getChain("sepolia").rpcUrl);
         assertEq(getFhevmChain("testnet", "polygon_amoy").rpcUrl, getChain("polygon_amoy").rpcUrl);
-        assertEq(getFhevmChain("devnet", "sepolia").rpcUrl, getChain("sepolia").rpcUrl);
-        assertEq(getFhevmChain("devnet", "polygon_amoy").rpcUrl, getChain("polygon_amoy").rpcUrl);
-        assertEq(getFhevmChain("devnet", "bnb_smart_chain_testnet").rpcUrl, getChain("bnb_smart_chain_testnet").rpcUrl);
-        assertEq(getFhevmChain("devnet", "hoodi").rpcUrl, getChain("hoodi").rpcUrl);
     }
 
     /// The whole reason a group exists: one host chain, two FHEVM stacks, both reachable, each with its
-    /// own addresses and relayer.
+    /// own addresses and relayer. The second stack is registered by the test.
     function test_SameChainUnderSeveralGroups() public {
+        _registerDevnet();
         FhevmChain memory testnet = getFhevmChain("testnet", 11155111);
         FhevmChain memory devnet = getFhevmChain("devnet", 11155111);
         assertEq(testnet.fhevmGroup, "testnet");
@@ -113,7 +120,7 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
      * hence this test.
      *
      * ZERO WHERE A CHAIN HAS NONE, which is most of them: it arrived with the 0.13 line and only the
-     * three Ethereum stacks carry one. Absence is data, not a gap — a chain without it is one the
+     * Ethereum stacks carry one. Absence is data, not a gap — a chain without it is one the
      * version gate would refuse anyway.
      */
     function test_theTableCarriesKmsGenerationWhereTheChainHasOne() public {
@@ -125,34 +132,29 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
             0x77389113d7000EcBCfc2bDed57202f5f46109934,
             "testnet sepolia"
         );
-        assertEq(
-            getFhevmChain("devnet", "sepolia").kmsGeneration,
-            0x0dD49BCC50d4fa4d57df79eEB83a15cC450280aD,
-            "devnet sepolia"
-        );
 
         assertEq(getFhevmChain("mainnet", "bnb_smart_chain").kmsGeneration, address(0), "mainnet bnb has none");
         assertEq(getFhevmChain("mainnet", "polygon").kmsGeneration, address(0), "polygon has none");
         assertEq(getFhevmChain("testnet", "polygon_amoy").kmsGeneration, address(0), "amoy has none");
         assertEq(getFhevmChain("testnet", "bnb_smart_chain_testnet").kmsGeneration, address(0), "testnet bnb has none");
-        assertEq(getFhevmChain("devnet", "bnb_smart_chain_testnet").kmsGeneration, address(0), "bnb has none");
-        assertEq(getFhevmChain("devnet", "hoodi").kmsGeneration, address(0), "hoodi has none");
     }
 
-    /// The table can be walked: the ten defaults, then whatever a test adds, in order.
+    /// The table can be walked: the six defaults and anvil, then whatever a test adds, in order.
     function test_fhevmChainsWalksTheWholeTable() public {
-        assertEq(fhevmChains().length, 11, "the defaults: ten network stacks and anvil");
+        assertEq(fhevmChains().length, 7, "the defaults: six network stacks and anvil");
         setFhevmChain("custom_chain", _data("devnet", 123456789, "https://custom.chain/"));
         FhevmChain[] memory all = fhevmChains();
-        assertEq(all.length, 12, "plus the override");
-        assertEq(all[11].chainAlias, "custom_chain", "appended last");
+        assertEq(all.length, 8, "plus the override");
+        assertEq(all[7].chainAlias, "custom_chain", "appended last");
         // Re-setting an existing key does not grow the table.
         setFhevmChain("custom_chain", _data("devnet", 123456790, "https://custom.chain/"));
-        assertEq(fhevmChains().length, 12, "same key, same row");
+        assertEq(fhevmChains().length, 8, "same key, same row");
     }
 
-    /// By chain id, across groups: Sepolia serves two stacks, mainnet one, an unknown chain none.
+    /// By chain id, across groups: Sepolia serves two stacks once devnet is registered, mainnet one, an unknown
+    /// chain none.
     function test_getFhevmChainsByChainId() public {
+        _registerDevnet();
         FhevmChain[] memory sepolia = getFhevmChains(11155111);
         assertEq(sepolia.length, 2);
         assertEq(sepolia[0].fhevmGroup, "testnet");
@@ -200,6 +202,42 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
         stdFhevmChainsMock.exposed_setFhevmChain("mainnet2", _data("mainnet", 1, "URL"));
     }
 
+    /// FP-4, R-TOPO-CANONICAL-ONLY at registration: a non-canonical chain of an fhevm group has no KMSGeneration.
+    function test_RevertIf_SetFhevmChain_KmsGenerationOnNonCanonicalChain() public {
+        StdFhevmChainsMock stdFhevmChainsMock = new StdFhevmChainsMock();
+        StdFhevmChains.FhevmChainData memory data = _data("testnet", 900015, "URL");
+        data.kmsGeneration = makeAddr("kmsGeneration");
+        vm.expectRevert(
+            bytes(LibFhevmFail.kmsGenerationNotCanonical("testnet", "standin", 900015, 11155111, data.kmsGeneration))
+        );
+        stdFhevmChainsMock.exposed_setFhevmChain("standin", data);
+    }
+
+    /// FP-4, R-TOPO-CANONICAL-ONLY at registration: the canonical chain of an fhevm group always has a KMSGeneration.
+    function test_RevertIf_SetFhevmChain_NoKmsGenerationOnCanonicalChain() public {
+        StdFhevmChainsMock stdFhevmChainsMock = new StdFhevmChainsMock();
+        StdFhevmChains.FhevmChainData memory data = _data("testnet", 11155111, "URL");
+        vm.expectRevert(
+            bytes(LibFhevmFail.kmsGenerationNotCanonical("testnet", "sepolia", 11155111, 11155111, address(0)))
+        );
+        stdFhevmChainsMock.exposed_setFhevmChain("sepolia", data);
+    }
+
+    /// FP-4, the "almost fires" twins: a canonical entry with a KMSGeneration, a non-canonical one without, and a
+    /// `local` entry with one, are all registered.
+    function test_SetFhevmChain_KmsGenerationThatFitsTheChain() public {
+        StdFhevmChains.FhevmChainData memory canonical = _data("testnet", 11155111, "URL");
+        canonical.kmsGeneration = makeAddr("kmsGeneration");
+        setFhevmChain("sepolia", canonical);
+        assertEq(getFhevmChain("testnet", 11155111).kmsGeneration, canonical.kmsGeneration);
+        setFhevmChain("standin", _data("testnet", 900015, "URL"));
+        assertEq(getFhevmChain("testnet", 900015).kmsGeneration, address(0));
+        StdFhevmChains.FhevmChainData memory local = _data("local", 900016, "URL");
+        local.kmsGeneration = makeAddr("kmsGeneration");
+        setFhevmChain("localstandin", local);
+        assertEq(getFhevmChain("local", 900016).kmsGeneration, local.kmsGeneration);
+    }
+
     /// A chain ID is only taken within its group: registering it under another group is not a clash.
     function test_SetFhevmChain_SameChainIdInAnotherGroup() public {
         setFhevmChain("mainnet", _data("devnet", 1, "https://custom.chain/"));
@@ -226,9 +264,11 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
         assertEq(getFhevmChain("anvil").inputVerification, LocalHostBootstrap.INPUT_VERIFICATION_ADDRESS);
     }
 
-    /// Every alias has a DECLARED default group. Sepolia, Amoy and BNB Smart Chain testnet are served by two; the
-    /// public one is the default, and `devnet` is a default only where it is the sole group.
+    /// Every alias has a DECLARED default group. With devnet registered, Sepolia, Amoy and BNB Smart Chain testnet
+    /// are served by two; the built-in one stays the default, and `devnet` is a default only where it is the sole
+    /// group.
     function test_getFhevmChain_byAliasAlone_usesTheDeclaredDefaultGroup() public {
+        _registerDevnet();
         assertEq(defaultFhevmGroup("mainnet"), "mainnet");
         assertEq(defaultFhevmGroup("polygon"), "mainnet");
         assertEq(defaultFhevmGroup("sepolia"), "testnet");
@@ -247,6 +287,7 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
     /// The label moves: `setDefaultFhevmGroup` changes what the shortcut means, and refuses a group that does
     /// not serve the alias. A custom alias is labelled with the group it was first registered under.
     function test_setDefaultFhevmGroup() public {
+        _registerDevnet();
         setDefaultFhevmGroup("sepolia", "devnet");
         assertEq(getFhevmChain("sepolia").fhevmGroup, "devnet");
 

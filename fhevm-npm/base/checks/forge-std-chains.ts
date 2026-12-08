@@ -8,6 +8,9 @@
 // Compared, per (network group, chain ID): the five host contracts and `kmsGeneration` (`address(0)` when the
 // host has none), the gateway's `decryption` and `inputVerification`, and the group's relayer URL. Not compared:
 // the `local` group, which no config describes, and `rpcUrl`, which the config does not hold.
+//
+// The groups of PRIVATE_GROUPS (devnet) are not for the public (fix proposal FP-9): the published table holds
+// none of their entries, and the test-side fixture PRIVATE_CHAINS_FILE carries them, compared the same way.
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,6 +22,12 @@ export const RULE = 'NR-91';
 
 /** The Solidity table, relative to the workspace root. */
 export const FORGE_STD_CHAINS_FILE = 'foundry/forge-fhevm-std/pkg/src/StdFhevmChains.sol';
+
+/** The test-side fixture of the groups kept out of the published table, relative to the workspace root. */
+export const PRIVATE_CHAINS_FILE = 'foundry/forge-fhevm-std/test/shared/DevnetChains.sol';
+
+/** The private file that declares the constants of PRIVATE_GROUPS, relative to the workspace root. */
+export const PRIVATE_GROUPS_FILE = 'foundry/forge-fhevm-std/pkg/src/_private/FhevmPrivateGroups.sol';
 
 /** The host contracts the table names, with the same keys as `networks.<group>.hosts.<alias>.contracts`. */
 const HOST_FIELDS = ['acl', 'fhevmExecutor', 'inputVerifier', 'kmsVerifier', 'protocolConfig', 'kmsGeneration'];
@@ -49,26 +58,78 @@ export type ForgeStdChainsInspection = {
   readonly violations: readonly Violation[];
 };
 
+/**
+ * The groups kept out of the published table (fix proposal FP-9): their hosts follow the config in
+ * `PRIVATE_CHAINS_FILE`, a test-side fixture generated from the same config.
+ */
+export const PRIVATE_GROUPS: ReadonlySet<string> = new Set(['devnet']);
+
 export function inspectForgeStdChains(workspaceRoot: string): ForgeStdChainsInspection {
   const tablePath = join(workspaceRoot, FORGE_STD_CHAINS_FILE);
+  const fixturePath = join(workspaceRoot, PRIVATE_CHAINS_FILE);
   const configPath = chainsConfigPath(workspaceRoot);
   const violations: Violation[] = [];
-  const report = (message: string): void => {
-    violations.push({ rule: RULE, packageKey: `./${FORGE_STD_CHAINS_FILE}`, message });
-  };
+  const reporter =
+    (file: string) =>
+    (message: string): void => {
+      violations.push({ rule: RULE, packageKey: `./${file}`, message });
+    };
+  const reportTable = reporter(FORGE_STD_CHAINS_FILE);
+  const reportFixture = reporter(PRIVATE_CHAINS_FILE);
 
   if (!existsSync(tablePath)) {
-    report('the chain table is missing');
+    reportTable('the chain table is missing');
     return { checkedKeys: [], violations };
   }
   if (!existsSync(configPath)) {
-    report(`${CHAINS_CONFIG_FILE} is missing, so the table has nothing to be compared with`);
+    reportTable(`${CHAINS_CONFIG_FILE} is missing, so the table has nothing to be compared with`);
     return { checkedKeys: [], violations };
   }
 
   const config = JSON.parse(readFileSync(configPath, 'utf8')) as ChainsConfig;
   const networks = config.networks ?? {};
-  const entries = parseChainTable(readFileSync(tablePath, 'utf8'));
+  const tableSource = readFileSync(tablePath, 'utf8');
+  // The fixture imports its group constants, so it resolves them through the declarations of the files it imports.
+  // The constants of PRIVATE_GROUPS are not public: the private groups file declares them.
+  const privateGroupsPath = join(workspaceRoot, PRIVATE_GROUPS_FILE);
+  const groupNames = new Map([
+    ...groupConstants(tableSource),
+    ...(existsSync(privateGroupsPath) ? groupConstants(readFileSync(privateGroupsPath, 'utf8')) : []),
+  ]);
+  const checkedKeys: string[] = [];
+
+  const isPrivate = (group: string): boolean => PRIVATE_GROUPS.has(group);
+  checkedKeys.push(
+    ...compareWithConfig(parseChainTable(tableSource), networks, (group) => !isPrivate(group), 'table', reportTable),
+  );
+
+  const privateHosts = Object.entries(networks).some(
+    ([group, network]) => isPrivate(group) && Object.keys(network.hosts ?? {}).length > 0,
+  );
+  if (existsSync(fixturePath)) {
+    const fixtureEntries = parseChainTable(readFileSync(fixturePath, 'utf8'), groupNames);
+    checkedKeys.push(...compareWithConfig(fixtureEntries, networks, isPrivate, 'fixture', reportFixture));
+  } else if (privateHosts) {
+    reportFixture(
+      `the fixture is missing, so the ${[...PRIVATE_GROUPS].join(', ')} hosts of ${CHAINS_CONFIG_FILE} have no entry`,
+    );
+  }
+
+  return { checkedKeys: checkedKeys.sort(), violations };
+}
+
+/**
+ * Compares the entries of one file with the config, in both directions, for the groups `belongs` accepts. An entry
+ * of a group the config describes but `belongs` refuses is reported: it sits in the wrong file. Returns the keys
+ * (`group:chainId`) it compared.
+ */
+function compareWithConfig(
+  entries: readonly TableEntry[],
+  networks: Readonly<Record<string, ConfigNetwork>>,
+  belongs: (group: string) => boolean,
+  file: 'table' | 'fixture',
+  report: (message: string) => void,
+): string[] {
   const checkedKeys: string[] = [];
   const seen = new Map<string, number>();
 
@@ -77,6 +138,14 @@ export function inspectForgeStdChains(workspaceRoot: string): ForgeStdChainsInsp
     if (network === undefined) continue; // `local`, or any group the config does not describe
     const key = `${entry.group}:${String(entry.chainId)}`;
     const where = `${entry.group} chain ${String(entry.chainId)} (line ${String(entry.line)})`;
+    if (!belongs(entry.group)) {
+      report(
+        file === 'table'
+          ? `${where}: ${entry.group} is kept out of the published table; its entries belong in ${PRIVATE_CHAINS_FILE}`
+          : `${where}: ${entry.group} belongs in the published table, ${FORGE_STD_CHAINS_FILE}`,
+      );
+      continue;
+    }
     const first = seen.get(key);
     if (first !== undefined) {
       report(`${where}: a second entry for this chain; the first is at line ${String(first)}`);
@@ -110,29 +179,38 @@ export function inspectForgeStdChains(workspaceRoot: string): ForgeStdChainsInsp
     }
   }
 
-  // The other direction: a host chain the config lists and the table lacks.
+  // The other direction: a host chain the config lists and the file lacks.
   for (const [group, network] of Object.entries(networks)) {
+    if (!belongs(group)) continue;
     for (const [alias, host] of Object.entries(network.hosts ?? {})) {
       if (host.id !== undefined && !seen.has(`${group}:${String(host.id)}`)) {
         report(
-          `${CHAINS_CONFIG_FILE} lists ${group} host ${alias} (chain ${String(host.id)}), and the table has no entry for it`,
+          `${CHAINS_CONFIG_FILE} lists ${group} host ${alias} (chain ${String(host.id)}), and the ${file} has no entry for it`,
         );
       }
     }
   }
+  return checkedKeys;
+}
 
-  return { checkedKeys: checkedKeys.sort(), violations };
+/** The `string constant FHEVM_*_GROUP = "<name>"` declarations of a source, constant name to group name. */
+function groupConstants(source: string): ReadonlyMap<string, string> {
+  return new Map(
+    [...source.matchAll(/string constant (\w+)\s*=\s*"([^"]*)"/g)].map((match) => [match[1] ?? '', match[2] ?? '']),
+  );
 }
 
 /**
  * Every `FhevmChainData({ ... })` literal of the table. The group is resolved through the file's own
- * `string constant FHEVM_*_GROUP = "<name>"` declarations; an address field keeps its literal text, or
+ * `string constant FHEVM_*_GROUP = "<name>"` declarations, or through `inherited` for a file that imports
+ * them; an address field keeps its literal text, or
  * `address(0)`; a string field keeps its value without the quotes.
  */
-export function parseChainTable(source: string): readonly TableEntry[] {
-  const groups = new Map(
-    [...source.matchAll(/string constant (\w+)\s*=\s*"([^"]*)"/g)].map((match) => [match[1] ?? '', match[2] ?? '']),
-  );
+export function parseChainTable(
+  source: string,
+  inherited: ReadonlyMap<string, string> = new Map(),
+): readonly TableEntry[] {
+  const groups = new Map([...inherited, ...groupConstants(source)]);
   const entries: TableEntry[] = [];
   for (const literal of source.matchAll(/FhevmChainData\(\{([\s\S]*?)\}\)/g)) {
     const body = literal[1] ?? '';

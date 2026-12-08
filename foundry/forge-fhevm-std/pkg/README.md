@@ -409,7 +409,7 @@ tests that fork the same node share one deployment.
 
 ## 9. Run against a remote node that already has the cleartext stack
 
-This works like §8, with a URL in place of `localhost`: a shared devnet, a teammate's machine, a staging anvil
+This works like §8, with a URL in place of `localhost`: a shared development node, a teammate's machine, a staging anvil
 in CI. If the stack is already deployed there **at the canonical addresses** (the same deployment used
 locally and on a fresh anvil), the library uses it as-is and redeploys nothing.
 
@@ -624,9 +624,9 @@ getFhevmChain("testnet", "sepolia"); // two arguments: name the group explicitly
 cleartextChain("arbitrum");          // a chain with NO real FHEVM protocol: uses the library's own stack
 ```
 
-**Groups.** Sepolia is served by two FHEVM groups, `testnet` (the public one) and `devnet`.
-`getFhevmChain("sepolia")` picks `testnet` by default. Use `getFhevmChain("devnet", "sepolia")` to get the
-other one.
+**Groups.** A chain can carry more than one FHEVM deployment, each in its own group. The built-in table holds
+one per chain; register another with `setFhevmChain` (see "Registering your own chain" below), then name its
+group: `getFhevmChain("<group>", "sepolia")`. `getFhevmChain("sepolia")` keeps reading the default group.
 
 **RPC URL lookup.** For an alias like `sepolia`, the URL comes from:
 
@@ -634,14 +634,14 @@ other one.
 2. the `SEPOLIA_RPC_URL` environment variable (`<ALIAS>_RPC_URL`, upper-cased), else
 3. a built-in public default, where one exists (for quick experiments only, see §16).
 
-**Registering your own chain**, such as a custom devnet or a remote cleartext deployment at non-canonical
+**Registering your own chain**, such as a private network or a remote cleartext deployment at non-canonical
 addresses (§9):
 
 ```solidity
-setFhevmChain("my-devnet", FhevmChainData({
+setFhevmChain("my-chain", FhevmChainData({
     fhevmGroup: "local",
     chainId: 123456,
-    rpcUrl: "https://my-devnet.internal:8545",
+    rpcUrl: "https://my-chain.internal:8545",
     relayerUrl: "",
     acl: 0x0000000000000000000000000000000000000001,
     fhevmExecutor: 0x0000000000000000000000000000000000000002,
@@ -652,7 +652,7 @@ setFhevmChain("my-devnet", FhevmChainData({
     inputVerification: 0x0000000000000000000000000000000000000007
 }));
 
-fhevm.createSelectFork(getFhevmChain("local", "my-devnet"));
+fhevm.createSelectFork(getFhevmChain("local", "my-chain"));
 ```
 
 **Skipping when no network is configured.** `fhevm.hasRpcUrlFor("sepolia")` checks whether an alias has a URL

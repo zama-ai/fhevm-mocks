@@ -13,7 +13,7 @@
           {
             "name": "fhevmGroup",
             "type": "string memory",
-            "description": "The group: `mainnet`, `testnet`, `devnet`, or `local` for the cleartext stack of the library."
+            "description": "The group: `mainnet`, `testnet`, `local` for the cleartext stack of the library, or a group that the test registers with `setFhevmChain`."
           },
           {
             "name": "chainAlias",
@@ -42,7 +42,7 @@
           {
             "name": "fhevmGroup",
             "type": "string memory",
-            "description": "The group: `mainnet`, `testnet`, `devnet`, or `local` for the cleartext stack of the library."
+            "description": "The group: `mainnet`, `testnet`, `local` for the cleartext stack of the library, or a group that the test registers with `setFhevmChain`."
           },
           { "name": "chainId", "type": "uint256", "description": "The chain id, as `11155111` for Sepolia." }
         ],
@@ -52,7 +52,7 @@
   },
   "doc": {
     "summary": "Returns a chain of the table, with its RPC URL, ready for `fhevm.createSelectFork`.",
-    "description": "The table names a chain with two keys: a group, one deployment of the protocol, as `testnet`, and an alias, the name of the chain, as `sepolia`. [Groups and aliases](docs:reference/chains-and-rpc.md#groups-and-aliases) explains both. Sepolia runs two stacks, one in `testnet` and one in `devnet`, so a chain needs both keys.\n\nThe three forms:\n\n- `getFhevmChain(group, alias)` returns the chain of `group` named `alias`;\n- `getFhevmChain(alias)` returns the chain of the default group of `alias`, as `testnet` for `sepolia`;\n- `getFhevmChain(group, chainId)` returns the chain of `group` with the chain id `chainId`.\n\nThe function fills in `rpcUrl` in the order that [Find the RPC URL](docs:reference/chains-and-rpc.md#find-the-rpc-url) gives. The call reverts when the group does not serve the alias or the chain id, and with a message box when the run gives no RPC URL for the alias: [Troubleshooting](docs:troubleshooting.md#a-fork-has-no-rpc-url) lists them.",
+    "description": "The table names a chain with two keys: a group, one deployment of the protocol, as `testnet`, and an alias, the name of the chain, as `sepolia`. [Groups and aliases](docs:reference/chains-and-rpc.md#groups-and-aliases) explains both. One chain can carry the stacks of several groups, so a chain needs both keys.\n\nThe three forms:\n\n- `getFhevmChain(group, alias)` returns the chain of `group` named `alias`;\n- `getFhevmChain(alias)` returns the chain of the default group of `alias`, as `testnet` for `sepolia`;\n- `getFhevmChain(group, chainId)` returns the chain of `group` with the chain id `chainId`.\n\nThe function fills in `rpcUrl` in the order that [Find the RPC URL](docs:reference/chains-and-rpc.md#find-the-rpc-url) gives. The call reverts when the group does not serve the alias or the chain id, and with a message box when the run gives no RPC URL for the alias: [Troubleshooting](docs:troubleshooting.md#a-fork-has-no-rpc-url) lists them.",
     "callouts": [],
     "examples": [{ "path": "test/examples/chains/Chains.t.sol", "region": "getFhevmChain" }],
     "related": ["fhevm.createSelectFork", "chains.cleartextChain", "chains.setFhevmChain", "types.FhevmChain"],

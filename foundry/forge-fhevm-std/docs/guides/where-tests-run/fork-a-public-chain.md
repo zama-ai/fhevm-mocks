@@ -69,18 +69,17 @@ forge test --match-path test/fork/SepoliaFHETestAdd.t.sol --match-test '^test_ad
 
 ## Choose the chain and the group
 
-A group is one FHEVM network: `mainnet`, `testnet`, or `devnet`. One chain can carry the stacks of several groups:
-Sepolia carries a `testnet` stack and a `devnet` stack. With one argument, `getFhevmChain` uses the default group of
-the alias.
+A group is one FHEVM network: the built-in table holds `mainnet` and `testnet`. One chain can carry the stacks of
+several groups when the test registers another stack with `setFhevmChain`. With one argument, `getFhevmChain` uses the
+default group of the alias.
 
 | Call | Chain | Group |
 | --- | --- | --- |
 | `getFhevmChain("mainnet")` | Ethereum mainnet | `mainnet` |
 | `getFhevmChain("sepolia")` | Sepolia | `testnet`, the default group of `sepolia` |
 | `getFhevmChain("testnet", "sepolia")` | Sepolia | `testnet` |
-| `getFhevmChain("devnet", "sepolia")` | Sepolia | `devnet` |
 
-To change the default group of an alias, call `setDefaultFhevmGroup("sepolia", "devnet")`.
+To change the default group of an alias, call `setDefaultFhevmGroup(alias, group)`.
 [Chains and RPC](../../reference/chains-and-rpc.md) lists every alias and group.
 
 ## Set the RPC URL
@@ -176,6 +175,64 @@ forge test --fork-url "$SEPOLIA_RPC_URL" --fork-block-number "$SEPOLIA_FORK_BLOC
   fork with `fhevm.createSelectFork(getFhevmChain("testnet", "sepolia"))` instead of `--fork-url`.
 - `--fork-url` applies to every test of the run. Use `--match-path` or `--no-match-path` to keep the in-memory tests
   out of the run.
+
+## The HCU allowlist is off
+
+A chain's `HCULimit` contract can keep an allowlist of the contracts that may compute. When the allowlist is on, an
+FHE operation from a contract that is not on the list reverts with `CallerNotAllowlisted`. Zama administers the
+allowlist on each chain: the ACL owner switches it on or off and admits contracts.
+
+In `@fhevm/forge`, the allowlist is always off:
+
+- In memory, the stack that the library deploys starts with the allowlist off.
+- On a fork, `fhevm.createSelectFork` switches the allowlist off on the fork before your test runs.
+
+`@fhevm/forge` is a development tool. You can build and test a dApp before Zama admits it, and the tests compute
+whatever the allowlist on the chain says. The switch happens on the local fork only. Forge sends nothing to the
+chain, so the real allowlist on Ethereum mainnet or any other chain does not change.
+
+On the real chain, the allowlist still applies. If Zama has switched it on and your contract is not on the list,
+every FHE operation of your contract reverts with `CallerNotAllowlisted`, even though the same code passes its tests
+on a fork.
+
+- Do: before you deploy, check with Zama whether the allowlist is on for the target chain, and ask Zama to admit
+  your contract if it is.
+- Avoid: reading a passing fork test as proof that your contract can compute on the real chain.
+
+## Fork a chain on a newer protocol
+
+A public chain can upgrade its protocol before you upgrade `@fhevm/forge`. The stack on the chain is then newer than
+the library. `fhevm.createSelectFork` accepts such a stack only after a self-check on the fork: the check encrypts an
+input, adds two values, and decrypts the result both ways. The fork then logs one `FUTURE PROTOCOL` warning. If the
+self-check fails, `fhevm.createSelectFork` reverts and names the failing step. In both cases, upgrade `@fhevm/forge`.
+
+### Set the seed after the fork
+
+The self-check encrypts and decrypts through the library, and both draw from Forge's random generator
+(`vm.randomUint`). Forge does not rewind the generator. On a newer protocol, a seed set before the fork therefore gives
+other values after the fork.
+
+- Do: call `vm.setSeed` after `fhevm.createSelectFork`. From then on, the seed gives the same values on any stack.
+
+<!-- source: test/fork/FutureClassification.t.sol#seedAfterFork -->
+
+```solidity
+fhevm.createSelectFork(chain, blockNumber);
+vm.setSeed(SEED); // DO: the fork is prepared, nothing draws from the generator any more
+```
+
+- Avoid: calling `vm.setSeed` before the fork and expecting its values after the fork.
+
+<!-- source: test/fork/FutureClassification.t.sol#avoidSeedBeforeFork -->
+
+```solidity
+vm.setSeed(SEED); // AVOID: the fork below draws from the generator
+fhevm.createSelectFork(chain, blockNumber);
+uint256 value = vm.randomUint(); // not the seed's first value
+```
+
+A fork of a chain whose protocol the library supports draws nothing from the generator. A later version of
+`@fhevm/forge` may stop drawing on a newer protocol too. The "do" pattern stays correct in both cases.
 
 ## Learn more
 

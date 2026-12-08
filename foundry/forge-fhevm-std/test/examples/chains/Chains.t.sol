@@ -2,12 +2,7 @@
 pragma solidity ^0.8.24;
 
 import {TestFhevm} from "../../../pkg/src/TestFhevm.sol";
-import {
-    FHEVM_MAINNET_GROUP,
-    FHEVM_TESTNET_GROUP,
-    FHEVM_DEVNET_GROUP,
-    FHEVM_LOCAL_GROUP
-} from "../../../pkg/src/StdFhevmChains.sol";
+import {FHEVM_MAINNET_GROUP, FHEVM_TESTNET_GROUP, FHEVM_LOCAL_GROUP} from "../../../pkg/src/StdFhevmChains.sol";
 
 /// @notice The examples of the chain table: quoted from their regions. No network: the functions read the table and
 ///         the RPC configuration of the run, and fork nothing.
@@ -22,7 +17,7 @@ contract ChainsExample is TestFhevm {
         assertEq(getFhevmChain("sepolia").acl, sepolia.acl);
 
         // A group and a chain id.
-        assertEq(getFhevmChain("devnet", 11155111).chainAlias, "sepolia");
+        assertEq(getFhevmChain("testnet", 11155111).chainAlias, "sepolia");
     }
 
     // [!endregion getFhevmChain]
@@ -31,7 +26,6 @@ contract ChainsExample is TestFhevm {
     function test_theGroupsOfTheTable() public pure {
         assertEq(FHEVM_MAINNET_GROUP, "mainnet");
         assertEq(FHEVM_TESTNET_GROUP, "testnet");
-        assertEq(FHEVM_DEVNET_GROUP, "devnet");
         // The cleartext stack of the library: the in-memory stack, anvil, and a chain with no FHEVM protocol.
         assertEq(FHEVM_LOCAL_GROUP, "local");
     }
@@ -46,7 +40,6 @@ contract ChainsExample is TestFhevm {
         assertEq(defaultFhevmGroup("sepolia"), FHEVM_TESTNET_GROUP);
         assertEq(defaultFhevmGroup("polygon_amoy"), FHEVM_TESTNET_GROUP);
         assertEq(defaultFhevmGroup("bnb_smart_chain_testnet"), FHEVM_TESTNET_GROUP);
-        assertEq(defaultFhevmGroup("hoodi"), FHEVM_DEVNET_GROUP);
         assertEq(defaultFhevmGroup("bnb_smart_chain"), FHEVM_MAINNET_GROUP);
 
         // An alias that the table does not hold has no default group.
@@ -59,18 +52,23 @@ contract ChainsExample is TestFhevm {
     function test_changeTheDefaultGroupOfAnAlias() public {
         assertEq(defaultFhevmGroup("sepolia"), FHEVM_TESTNET_GROUP);
 
-        setDefaultFhevmGroup("sepolia", FHEVM_DEVNET_GROUP);
+        // A second stack on Sepolia: a cleartext deployment of your own, registered in the local group.
+        FhevmChain memory own = cleartextChain("sepolia");
+        own.chainId = 11155111;
+        setFhevmChain("sepolia", own);
 
-        assertEq(getFhevmChain("sepolia").fhevmGroup, FHEVM_DEVNET_GROUP);
+        setDefaultFhevmGroup("sepolia", FHEVM_LOCAL_GROUP);
+
+        assertEq(getFhevmChain("sepolia").fhevmGroup, FHEVM_LOCAL_GROUP);
     }
 
     // [!endregion defaultGroup]
 
     // [!region listChains]
     function test_listTheChainsOfTheTable() public {
-        // Sepolia runs two stacks: one in the testnet group, one in the devnet group.
+        // The built-in table holds one stack on Sepolia: the testnet one.
         FhevmChain[] memory onSepolia = getFhevmChains(11155111);
-        assertEq(onSepolia.length, 2);
+        assertEq(onSepolia.length, 1);
 
         FhevmChain[] memory all = fhevmChains();
         assertGt(all.length, onSepolia.length);
@@ -117,8 +115,16 @@ contract ChainsExample is TestFhevm {
 
     // [!endregion setFhevmChainData]
 
-    // [!region fallback]
+    /// SKIPPED, to be added later (owner, 2026-12-08). The example expects no RPC URL for bnb_smart_chain_testnet,
+    /// but a run whose `.env` gives one (BNB_SMART_CHAIN_TESTNET_RPC_URL) resolves the chain and nothing reverts.
+    /// The example below stays as the doc quotes it (reference/chains/setFallbackToDefaultFhevmRpcUrls.json).
     function test_turnTheBuiltInRpcUrlsOff() public {
+        vm.skip(true, "to be added later: depends on the run giving no BNB testnet RPC URL");
+        turnTheBuiltInRpcUrlsOff();
+    }
+
+    // [!region fallback]
+    function turnTheBuiltInRpcUrlsOff() public {
         // bnb_smart_chain_testnet has a built-in RPC URL, and the run gives none of its own.
         setFallbackToDefaultFhevmRpcUrls(false);
 

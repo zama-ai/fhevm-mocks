@@ -7,11 +7,12 @@ table. [Fork a public chain](../guides/where-tests-run/fork-a-public-chain.md) s
 
 ## Groups and aliases
 
-The protocol runs on several host chains, and one chain can carry more than one FHEVM stack: Sepolia carries the stack
-of the testnet and the stack of the devnet. So the table names a chain with two keys.
+The protocol runs on several host chains, and one chain can carry more than one FHEVM stack. So the table names a chain
+with two keys.
 
 - **The group.** A group is one deployment of the protocol: a gateway, the host chains that the gateway serves, and
-  one relayer. The groups are `mainnet`, `testnet` and `devnet`. One more group, `local`, names the cleartext stack of
+  one relayer. The built-in table holds the chains of two groups, `mainnet` and `testnet`, and a test registers any
+  other with `setFhevmChain`. One more group, `local`, names the cleartext stack of
   `@fhevm/forge` itself: the in-memory stack, a local anvil node, and a chain that has no FHEVM protocol.
 - **The alias.** An alias is the name of a host chain, as `sepolia`. The aliases are those of forge-std, so one alias
   in the `[rpc_endpoints]` section of `foundry.toml` serves `getChain("sepolia")` of forge-std and
@@ -42,10 +43,6 @@ chain is the endpoint that `getFhevmChain` uses when you give none.
 | `testnet` | `sepolia` | 11155111 | Yes | https://sepolia.infura.io/v3/b9794ad1ddf84dfb8c34d6bb5dca2001 |
 | `testnet` | `polygon_amoy` | 80002 | Yes | https://rpc-amoy.polygon.technology |
 | `testnet` | `bnb_smart_chain_testnet` | 97 | Yes | https://rpc.ankr.com/bsc_testnet_chapel |
-| `devnet` | `sepolia` | 11155111 | No | https://sepolia.infura.io/v3/b9794ad1ddf84dfb8c34d6bb5dca2001 |
-| `devnet` | `polygon_amoy` | 80002 | No | https://rpc-amoy.polygon.technology |
-| `devnet` | `bnb_smart_chain_testnet` | 97 | No | https://rpc.ankr.com/bsc_testnet_chapel |
-| `devnet` | `hoodi` | 560048 | Yes | https://rpc.hoodi.ethpandaops.io |
 
 ### Relayers
 
@@ -53,7 +50,6 @@ chain is the endpoint that `getFhevmChain` uses when you give none.
 | --- | --- |
 | `mainnet` | https://relayer.mainnet.zama.org |
 | `testnet` | https://relayer.testnet.zama.org |
-| `devnet` | https://relayer.dev.zama.cloud |
 
 ### Contract addresses
 
@@ -130,55 +126,6 @@ chain is the endpoint that `getFhevmChain` uses when you give none.
 | `protocolConfig` | `0xC320dd3d4e15D8E4c20dff42fE09Aa936A88b3ED` |
 | `decryption` | `0x5D8BD78e2ea6bbE41f26dFe9fdaEAa349e077478` |
 | `inputVerification` | `0x483b9dE06E4E4C7D35CCf5837A1668487406D955` |
-
-#### `devnet`, `sepolia`
-
-| Field | Address |
-| --- | --- |
-| `acl` | `0x274D67464238A0176f5686688294C0C0C87695CE` |
-| `fhevmExecutor` | `0x25bAD8981E3DC5e400427dF7718B23337471837e` |
-| `inputVerifier` | `0xf0b044e97E201beCDE38ceB2853653070411327C` |
-| `kmsVerifier` | `0xe053E4858762F773553f6123dcC0116299055790` |
-| `protocolConfig` | `0x06678E0EC3e348fE1Ce7908de586152be08bF16B` |
-| `kmsGeneration` | `0x0dD49BCC50d4fa4d57df79eEB83a15cC450280aD` |
-| `decryption` | `0x6933C9Fb890e2417e35b4cB0A66b2f84939a61E3` |
-| `inputVerification` | `0x01d1829c7Eba4D1F53Ba4f1DfD6a269a8328fa5e` |
-
-#### `devnet`, `polygon_amoy`
-
-| Field | Address |
-| --- | --- |
-| `acl` | `0x11602f8b66f8deDEd0EcDCAa098bcF937f2f318D` |
-| `fhevmExecutor` | `0x8E01218Ec6C825E7AB32A20a724C40536bb69F35` |
-| `inputVerifier` | `0x48812B8ECF9DE3788D07aD0d3feb621d41755AeA` |
-| `kmsVerifier` | `0xAAfea113905ae09364cAC9AF308Bb426f63D6B53` |
-| `protocolConfig` | `0x473C62A2E6B30AE61F5C99BBB2edc9BB51Cd6Bc9` |
-| `decryption` | `0x6933C9Fb890e2417e35b4cB0A66b2f84939a61E3` |
-| `inputVerification` | `0x01d1829c7Eba4D1F53Ba4f1DfD6a269a8328fa5e` |
-
-#### `devnet`, `bnb_smart_chain_testnet`
-
-| Field | Address |
-| --- | --- |
-| `acl` | `0x57a7452069EBe533f78A8af586cC9CA785293fec` |
-| `fhevmExecutor` | `0x54cED3fF5B20A4F957D9553f25b0D2530F611D92` |
-| `inputVerifier` | `0x9130e44D97b15EDc091ABa5A8B1dCEAD322aB840` |
-| `kmsVerifier` | `0x1296ae537edDFBD31437927B94f3c5930Bd83eE3` |
-| `protocolConfig` | `0x19AF5cea8629b203E170C2ede7B79DB645EF25fb` |
-| `decryption` | `0x6933C9Fb890e2417e35b4cB0A66b2f84939a61E3` |
-| `inputVerification` | `0x01d1829c7Eba4D1F53Ba4f1DfD6a269a8328fa5e` |
-
-#### `devnet`, `hoodi`
-
-| Field | Address |
-| --- | --- |
-| `acl` | `0x46194d2e24918f414F0a3FE11713f70e5cEd09E4` |
-| `fhevmExecutor` | `0x3C7038171808e4560325688670aD292764B22A6F` |
-| `inputVerifier` | `0x890ad817023b91308c23F6437Ac2E5F90F6e83eF` |
-| `kmsVerifier` | `0xEa96BDC2f36Cab4BaeC82dbCFBcDbDFeBD265553` |
-| `protocolConfig` | `0x01ee28C68A55242dc63Be2ab25d43bc67C3285C1` |
-| `decryption` | `0x6933C9Fb890e2417e35b4cB0A66b2f84939a61E3` |
-| `inputVerification` | `0x01d1829c7Eba4D1F53Ba4f1DfD6a269a8328fa5e` |
 
 <!-- end: generated chains -->
 

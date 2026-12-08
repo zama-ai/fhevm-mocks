@@ -94,17 +94,56 @@ library LibFhevmFail {
         return render("AMBIGUOUS FHEVM GROUP", what, fix);
     }
 
-    /// @notice The chain is not in the chain table and no dApp was named.
-    function unknownChain(uint256 chainId) internal pure returns (string memory) {
+    /// @notice An address of the entry holds code, but not a host contract: it does not answer a function every
+    ///         host contract of a known generation has (fix proposal FP-3).
+    function notAHostContract(
+        string memory fhevmGroup,
+        string memory chainAlias,
+        string memory field,
+        address at,
+        string memory signature
+    ) internal pure returns (string memory) {
         string[] memory what = new string[](2);
-        what[0] =
-            string.concat("Chain ", vm.toString(chainId), " is not in the FHEVM chain table, and no dApp was named.");
-        what[1] = "The SDK has no addresses to prepare this fork with.";
-        string[] memory fix = new string[](3);
-        fix[0] =
-            "declare it once:  setFhevmChain(\"my_chain\", FhevmChainData({fhevmGroup: ..., chainId: ..., acl: ..., ...}))";
-        fix[1] = "then fork with:   fhevm.createSelectFork(getFhevmChain(group, \"my_chain\"), block)";
-        fix[2] = "or make the first SDK call one that names the dApp (its config holds the addresses)";
+        what[0] = string.concat(
+            "The FhevmChain for ", fhevmGroup, "/", chainAlias, " gives ", field, " = ", vm.toString(at), ","
+        );
+        what[1] = string.concat(
+            "which holds code but does not answer ", signature, ": not a host contract of a known generation."
+        );
+        string[] memory fix = new string[](2);
+        fix[0] = "check the entry: the address may belong to another contract, chain or deployment,";
+        fix[1] = "for a built-in one:  getFhevmChain(group, alias)";
+        return render("ENTRY NAMES A CONTRACT THAT IS NOT A HOST CONTRACT", what, fix);
+    }
+
+    /// @notice A fork of a chain the chain table does not list, made without an entry (a URL alone, or
+    ///         `forge test --fork-url`). It is refused, never given a guessed stack (fork spec, open point 8,
+    ///         confirmed 2026-12-07): the test names the chain, in the fork call or in the table. A dApp, when the
+    ///         call named one, does not help: its configuration is matched against entries, and there are none.
+    function unknownChain(uint256 chainId, address dAppOrZero) internal pure returns (string memory) {
+        string memory id = vm.toString(chainId);
+        string[] memory what = new string[](2);
+        what[0] = dAppOrZero == address(0)
+            ? string.concat("Chain ", id, " is not in the FHEVM chain table, and no dApp was named.")
+            : string.concat(
+                "Chain ",
+                id,
+                " is not in the FHEVM chain table: no entry to match the dApp ",
+                vm.toString(dAppOrZero),
+                " with."
+            );
+        what[1] =
+            "The fork was made without an entry, and forge-fhevm-std does not guess the stack of a chain it does not list.";
+        string[] memory fix = new string[](5);
+        fix[0] = "a chain with no FHEVM protocol (Arbitrum, Base, ...), forked by the test:";
+        fix[1] = "    fhevm.createSelectFork(cleartextChain(\"my_chain\"), block)";
+        fix[2] = string.concat(
+            "the same chain under forge test --fork-url, in setUp:  FhevmChain memory c = cleartextChain(\"my_chain\"); c.chainId = ",
+            id,
+            "; setFhevmChain(\"my_chain\", c);"
+        );
+        fix[3] = "a chain that runs its own FHEVM stack: register it, then fork with its entry:";
+        fix[4] = "    setFhevmChain(\"my_chain\", FhevmChainData({fhevmGroup: ..., chainId: ..., acl: ..., ...}))";
         return render("UNKNOWN FHEVM CHAIN", what, fix);
     }
 
@@ -130,6 +169,30 @@ library LibFhevmFail {
         fix[2] = "  npm install @fhevm/forge@latest";
         fix[3] = "or point the test at a group whose stack matches (getFhevmChain(\"testnet\", ...) / \"mainnet\")";
         return render("UNSUPPORTED PROTOCOL VERSION", what, fix);
+    }
+
+    /// @notice The warning a future protocol gets when it is accepted: wrapped, with the library's signers, after
+    ///         the fork-time self-check (owner, 2026-12-08). A check that fails reverts, and the warning with it.
+    function futureProtocolWarning(string memory fhevmGroup, string memory chainAlias, string[] memory newer)
+        internal
+        pure
+        returns (string memory)
+    {
+        string[] memory what = new string[](newer.length + 6);
+        what[0] = string.concat(
+            "@fhevm/forge ", StdFhevmVersion.VERSION, " does not know the protocol of the ", fhevmGroup, "/", chainAlias
+        );
+        what[1] = "stack, which is newer:";
+        for (uint256 i = 0; i < newer.length; i++) {
+            what[i + 2] = string.concat("  ", newer[i]);
+        }
+        what[newer.length + 2] = "The fork runs the chain's own code, WRAPPED, with this library's signers, and the";
+        what[newer.length + 3] = "fork-time self-check passed: an input, an addition and both decryptions work here.";
+        what[newer.length + 4] = "It proves that path only: an operation this release does not know returns an";
+        what[newer.length + 5] = "unknown handle, and its HCU price is the chain's, unchecked.";
+        string[] memory fix = new string[](1);
+        fix[0] = "upgrade @fhevm/forge once a release vendors this protocol";
+        return render("FUTURE PROTOCOL", what, fix);
     }
 
     /// @notice `registerFork` named a fork that is not the active one.
@@ -159,6 +222,121 @@ library LibFhevmFail {
         fix[1] = string.concat("add  [rpc_endpoints] ", chainAlias, " = \"https://...\"  to foundry.toml, or");
         fix[2] = "pass a chain from getFhevmChain(group, alias) rather than a hand-built one";
         return render("NO RPC URL", what, fix);
+    }
+
+    /// @notice The entry's chain id is not the chain id of the fork it was used for (R-ENTRY-MATCH).
+    function entryChainIdMismatch(
+        string memory fhevmGroup,
+        string memory chainAlias,
+        uint256 entryChainId,
+        uint256 forkChainId
+    ) internal pure returns (string memory) {
+        string[] memory what = new string[](2);
+        what[0] = string.concat(
+            "The FhevmChain for ",
+            fhevmGroup,
+            "/",
+            chainAlias,
+            " says chain id ",
+            vm.toString(entryChainId),
+            ", but the forked chain is ",
+            vm.toString(forkChainId),
+            "."
+        );
+        what[1] = "Its rpcUrl reaches another chain than the one the entry describes.";
+        string[] memory fix = new string[](2);
+        fix[0] = string.concat("point the entry's rpcUrl at chain ", vm.toString(entryChainId), ", or");
+        fix[1] = "pass the entry of the chain you forked:  getFhevmChains(block.chainid)";
+        return render("ENTRY IS FOR ANOTHER CHAIN", what, fix);
+    }
+
+    /// @notice An address the entry expects a contract at holds no code on the fork (R-ENTRY-MATCH).
+    function entryAddressHasNoCode(
+        string memory fhevmGroup,
+        string memory chainAlias,
+        string memory field,
+        address at,
+        uint256 blockNumber
+    ) internal pure returns (string memory) {
+        string[] memory what = new string[](2);
+        what[0] = string.concat(
+            "The FhevmChain for ", fhevmGroup, "/", chainAlias, " gives ", field, " = ", vm.toString(at), ","
+        );
+        what[1] = string.concat("and that address holds no code at block ", vm.toString(blockNumber), " of the fork.");
+        string[] memory fix = new string[](3);
+        fix[0] = "check the entry: the address may belong to another chain or another deployment,";
+        fix[1] = "or fork a block after the contract was deployed,";
+        fix[2] = "or, for kmsGeneration on a chain that has none, give address(0)";
+        return render("ENTRY NAMES A CONTRACT THAT IS NOT THERE", what, fix);
+    }
+
+    /// @notice An entry of an fhevm group whose `kmsGeneration` breaks R-TOPO-CANONICAL-ONLY: only the group's
+    ///         canonical chain has a KMSGeneration.
+    function kmsGenerationNotCanonical(
+        string memory fhevmGroup,
+        string memory chainAlias,
+        uint256 chainId,
+        uint256 canonicalChainId,
+        address kmsGeneration
+    ) internal pure returns (string memory) {
+        bool onCanonical = chainId == canonicalChainId;
+        string[] memory what = new string[](2);
+        what[0] = string.concat(
+            "The FhevmChain for ",
+            fhevmGroup,
+            "/",
+            chainAlias,
+            " (chain ",
+            vm.toString(chainId),
+            ") gives kmsGeneration = ",
+            vm.toString(kmsGeneration),
+            "."
+        );
+        what[1] = string.concat(
+            "Only the canonical chain of ",
+            fhevmGroup,
+            " (chain ",
+            vm.toString(canonicalChainId),
+            ") has a KMSGeneration, and it always has one."
+        );
+        string[] memory fix = new string[](1);
+        fix[0] = onCanonical
+            ? string.concat(
+                "give the KMSGeneration address of ", fhevmGroup, ":  getFhevmChain(group, alias).kmsGeneration"
+            )
+            : "give kmsGeneration = address(0): this chain has no KMSGeneration";
+        return render("KMSGENERATION DOES NOT FIT THE CHAIN", what, fix);
+    }
+
+    /// @notice An entry whose host contracts belong to more than one deployment (R-FF-ENTRY-MATCH): the code behind
+    ///         one of them does not hold the address of the peer it is compiled against.
+    function entryMixesDeployments(
+        string memory fhevmGroup,
+        string memory chainAlias,
+        string memory field,
+        address at,
+        address implementation,
+        string memory peerField,
+        address peer
+    ) internal pure returns (string memory) {
+        string[] memory what = new string[](3);
+        what[0] = string.concat(
+            "The FhevmChain for ", fhevmGroup, "/", chainAlias, " gives ", field, " = ", vm.toString(at), ","
+        );
+        what[1] = string.concat(
+            "whose code (",
+            vm.toString(implementation),
+            ") is not compiled against its ",
+            peerField,
+            " ",
+            vm.toString(peer),
+            "."
+        );
+        what[2] = "The two belong to different deployments of the protocol.";
+        string[] memory fix = new string[](2);
+        fix[0] = "take every address of the entry from one deployment,";
+        fix[1] = "for a built-in one:  getFhevmChain(group, alias)";
+        return render("ENTRY MIXES TWO DEPLOYMENTS", what, fix);
     }
 
     /// @notice No RPC URL could be found for an alias: not in `foundry.toml`, not in the environment, and no

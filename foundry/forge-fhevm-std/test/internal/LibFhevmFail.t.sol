@@ -16,7 +16,7 @@ contract LibFhevmFailTest is Test {
 
         _check(LibFhevmFail.forkDrift(0, NO_FORK), "FORK DRIFT", "fhevm.createSelectFork(");
         _check(LibFhevmFail.ambiguousGroup(11155111, groups), "AMBIGUOUS FHEVM GROUP", "getFhevmChain(\"testnet\"");
-        _check(LibFhevmFail.unknownChain(424242), "UNKNOWN FHEVM CHAIN", "setFhevmChain(");
+        _check(LibFhevmFail.unknownChain(424242, address(0)), "UNKNOWN FHEVM CHAIN", "cleartextChain(");
         _check(
             LibFhevmFail.versionMismatch("devnet", "sepolia", "ACL", "ACL v0.4.0", "ACL v0.4.0", "ACL v0.5.0"),
             "UNSUPPORTED PROTOCOL VERSION",
@@ -35,6 +35,11 @@ contract LibFhevmFailTest is Test {
             LibFhevmFail.liveStackExists(1, "mainnet", "mainnet"),
             "LIVE FHEVM STACK ON THIS CHAIN",
             "getFhevmChain(\"mainnet\""
+        );
+        _check(
+            LibFhevmFail.notAHostContract("local", "arbitrum", "fhevmExecutor", address(0xE0), "getHCULimitAddress()"),
+            "ENTRY NAMES A CONTRACT THAT IS NOT A HOST CONTRACT",
+            "getFhevmChain(group, alias)"
         );
         _check(LibFhevmFail.rpcUrlMissing("arbitrum", "ARBITRUM_RPC_URL"), "NO RPC URL FOR ALIAS", "ARBITRUM_RPC_URL=");
         _check(
@@ -75,6 +80,22 @@ contract LibFhevmFailTest is Test {
         assertTrue(_contains(m, "|  FIX  upgrade @fhevm/forge"), "the first fix is the upgrade");
         assertTrue(_contains(m, "npm view @fhevm/forge versions"), "how to see the releases");
         assertTrue(_contains(m, "npm install @fhevm/forge@latest"), "how to install the newest");
+    }
+
+    /// FP-5: a fork of a chain the table does not list is refused (open point 8 of fork spec, confirmed). The
+    /// message says whether the test named a dApp, and gives both ways to name the chain: in the fork call, and,
+    /// under `forge test --fork-url`, in the table.
+    function test_anUnknownChainSaysWhetherADappWasNamedAndGivesBothRemedies() public pure {
+        string memory noDapp = LibFhevmFail.unknownChain(42161, address(0));
+        assertTrue(_contains(noDapp, "Chain 42161 is not in the FHEVM chain table"), "names the chain");
+        assertTrue(_contains(noDapp, "no dApp was named"), "says no dApp was named");
+        assertTrue(_contains(noDapp, "fhevm.createSelectFork(cleartextChain("), "the fork call names the chain");
+        assertTrue(_contains(noDapp, "c.chainId = 42161;"), "the --fork-url remedy sets this chain id");
+        assertTrue(_contains(noDapp, "setFhevmChain(\"my_chain\", c)"), "the --fork-url remedy registers it");
+
+        string memory withDapp = LibFhevmFail.unknownChain(42161, address(0xDA99));
+        assertFalse(_contains(withDapp, "no dApp was named"), "a named dApp is not denied");
+        assertTrue(_contains(withDapp, vm.toString(address(0xDA99))), "names the dApp");
     }
 
     /// Numbers and addresses render in decimal and lowercase hex, with `NO_FORK` spelled out.

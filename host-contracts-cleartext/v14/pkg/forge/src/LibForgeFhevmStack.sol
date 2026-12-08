@@ -568,7 +568,7 @@ library LibForgeFhevmStack {
         // 3. Epoch activation. The quorum above opened the context's first epoch, and its id is whatever
         //    the contract's counter had reached — NOT the active epoch plus one. Those two coincide only
         //    on a chain that has never abandoned an epoch, which is every freshly deployed one and no
-        //    long-lived one: a fork of devnet Sepolia failed here with `InvalidKmsEpoch` because an
+        //    long-lived one: a fork of a long-lived Sepolia deployment failed here with `InvalidKmsEpoch` because an
         //    epoch had been created and superseded, leaving the counter ahead of what was active.
         uint256 epochId = epochCounter(protocolConfig);
         require(epochId > epochsBefore, "LibForgeFhevmStack: the creation quorum opened no epoch");
