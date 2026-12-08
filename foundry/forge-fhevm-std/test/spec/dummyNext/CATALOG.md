@@ -28,7 +28,8 @@ The tests target `test/spec/dummyNext/` (conventions.md section 1). Files writte
 3. Package rule (conventions.md section 4): skip under `FHEVM_SKIP_RPC_TESTS=true`.
 4. `R-N-ENTRY` in memory: `setFhevmChain(public.entry.chainAlias, data)` (every field, `kmsGeneration` explicit,
    each value checked knownToF true, `R-N-NO-LEAK`), `entry = getFhevmChain(fhevmGroup, chainAlias)`; then
-   `fhevm.setAnvilMirror(false)` (`R-N-NODE-READONLY`) and `_fhevmPrivate.setForkWrapper(true)` (`R-N-ENTRY`, gap 13).
+   `fhevm.setAnvilMirror(false)` (`R-N-NODE-READONLY`). The wrap is no longer a setting: the engine takes the
+   newer-stack path by itself on a newer stack (`R-N-ENTRY`, gap 13).
    Done before the first fork of any kind: see G-04.
 5. `R-N-PREFLIGHT` at each block the test uses, on the raw fork `vm.createSelectFork(entry.rpcUrl, b)`: chain id; for
    b ≥ D, code at `entry.acl` and `getVersion()` of every host contract (F-HOST-SET-014 list: ACL, FHEVMExecutor,

@@ -312,7 +312,6 @@ export function renderPrivateFixture(config: ChainsConfig, aliases: ChainAliases
   ].join('\n');
 }
 
-/** The private library of the canonical chain ids. */
 /** The private file of the constants of PRIVATE_GROUPS, in the order of the config. */
 export function renderPrivateGroups(config: ChainsConfig): string {
   const groups = Object.keys(config.networks ?? {}).filter((group) => PRIVATE_GROUPS.has(group));
@@ -329,6 +328,7 @@ export function renderPrivateGroups(config: ChainsConfig): string {
   ].join('\n');
 }
 
+/** The private library of the canonical chain ids. */
 export function renderCanonicalChains(config: ChainsConfig): string {
   const lines = canonicalChainIds(config).map(
     ([group, chainId]) => `        if (g == keccak256("${text(group, 'group')}")) return ${String(chainId)};`,

@@ -25,7 +25,7 @@ interface IExecutorHcu {
     function getHCULimitAddress() external view returns (address);
 }
 
-/// THE FUTURE CLASSIFICATION, RULES 1 AND 2 (owner, 2026-12-08). PROPOSAL.
+/// THE FUTURE CLASSIFICATION, RULES 1 AND 2 (owner, 2026-12-08).
 ///
 /// Rule 1: on the canonical chain of a group only `ProtocolConfig` is accepted; on a non-canonical chain (BNB Smart
 /// Chain, BNB Smart Chain testnet) `ProtocolConfig` and `ProtocolConfigReplica` are.
@@ -116,17 +116,80 @@ abstract contract FutureClassificationBase is TestFhevm {
         );
     }
 
-    /// The same future stack, whose `KMSVerifier` accepts every proof: the self-check refuses it, by name.
+    /// Only `HCULimit` is newer, the five gated contracts are supported: the stack is still classified future, so
+    /// it is wrapped rather than swapped, and the warning names `HCULimit`.
+    function test_aStackWhoseOnlyNewerContractIsHcuLimitIsWrapped() public {
+        vm.skip(!forkable);
+        string memory futureHcuLimit = "HCULimit v9.0.0";
+        _mockVersion(hcuLimit, futureHcuLimit);
+        vm.recordLogs();
+        fhevm.createSelectFork(chain, blockNumber);
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        bool warned;
+        for (uint256 i = 0; i < logs.length; i++) {
+            if (logs[i].topics.length == 0 || logs[i].topics[0] != keccak256("log(string)")) continue;
+            string memory text = abi.decode(logs[i].data, (string));
+            if (vm.contains(text, "FUTURE PROTOCOL") && vm.contains(text, futureHcuLimit)) warned = true;
+        }
+        assertTrue(warned, "no FUTURE PROTOCOL warning naming HCULimit");
+        (bool ok, bytes memory answer) = chain.fhevmExecutor.staticcall(abi.encodeWithSignature("IS_WRAPPER()"));
+        assertTrue(ok && answer.length == 32 && abi.decode(answer, (bool)), "the executor is not wrapped");
+    }
+
+    /// The same future stack, whose `KMSVerifier` accepts every proof: the self-check refuses it, in a box that
+    /// names the step and says to upgrade (FR-15). Doc: docs/troubleshooting.md, "A fork test fails with
+    /// `FUTURE PROTOCOL REFUSED`".
     function test_aFutureStackWhoseSelfCheckFailsIsRefusedByName() public {
         vm.skip(!forkable);
         _mockVersion(chain.fhevmExecutor, FUTURE_EXECUTOR);
+        _mockKmsAcceptsEveryProof();
+        vm.expectRevert(bytes(_refusedBox()));
+        fhevm.createSelectFork(chain, blockNumber);
+    }
+
+    /// The warning says the self-check passed, so a refused stack must not log it, not even from the frame the
+    /// refusal reverts: forge prints the logs of a reverted call in the failing test's trace.
+    function test_aRefusedFutureStackLogsNoWarning() public {
+        vm.skip(!forkable);
+        _mockVersion(chain.fhevmExecutor, FUTURE_EXECUTOR);
+        _mockKmsAcceptsEveryProof();
+        vm.recordLogs();
+        try this.createSelectForkOf(chain, blockNumber) {
+            fail("the future stack was accepted");
+        } catch {}
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        for (uint256 i = 0; i < logs.length; i++) {
+            if (logs[i].topics.length == 0 || logs[i].topics[0] != keccak256("log(string)")) continue;
+            string memory text = abi.decode(logs[i].data, (string));
+            assertFalse(vm.contains(text, "self-check passed"), "a refused stack logged that the self-check passed");
+        }
+    }
+
+    /// An external entry, so the test can catch the fork's refusal.
+    function createSelectForkOf(FhevmChain memory target, uint256 atBlock) external {
+        fhevm.createSelectFork(target, atBlock);
+    }
+
+    function _mockKmsAcceptsEveryProof() private {
         vm.mockCall(
             chain.kmsVerifier,
             abi.encodeWithSignature("verifyDecryptionEIP712KMSSignatures(bytes32[],bytes,bytes)"),
             abi.encode(true)
         );
-        vm.expectRevert(LibHackCheck.CheckKmsAcceptedAnAlteredValue.selector);
-        fhevm.createSelectFork(chain, blockNumber);
+    }
+
+    function _refusedBox() private view returns (string memory) {
+        string[] memory newer = new string[](1);
+        newer[0] = string.concat(
+            FUTURE_EXECUTOR, "  (this release vendors up to ", LibFhevmVersion.fhevmExecutorCeiling(), ")"
+        );
+        return LibFhevmFail.futureProtocolRefused(
+            chain.fhevmGroup,
+            chain.chainAlias,
+            newer,
+            "CheckKmsAcceptedAnAlteredValue",
+            abi.encodeWithSelector(LibHackCheck.CheckKmsAcceptedAnAlteredValue.selector)
+        );
     }
 
     /// One of the five gated contracts: refused before, refused after.

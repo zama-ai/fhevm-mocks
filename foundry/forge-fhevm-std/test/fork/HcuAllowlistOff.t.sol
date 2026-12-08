@@ -39,7 +39,7 @@ contract OneOperationDapp {
     }
 }
 
-/// THE HCU ALLOWLIST ON A FORK (PROPOSAL). forge-fhevm-std is a dev tool: the dev computes
+/// THE HCU ALLOWLIST ON A FORK. forge-fhevm-std is a dev tool: the dev computes
 /// whatever the chain's allowance, which applies only in real life (owner rule, 2026-12-08). A dev may start
 /// without being allowlisted and be admitted later. So the allowlist is always off: the in-memory stack starts with
 /// it off, and on a fork both paths switch it off (`LibForkWrapper.wrapWithCleartext`, and

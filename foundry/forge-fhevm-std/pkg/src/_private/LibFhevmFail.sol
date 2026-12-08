@@ -188,11 +188,61 @@ library LibFhevmFail {
         }
         what[newer.length + 2] = "The fork runs the chain's own code, WRAPPED, with this library's signers, and the";
         what[newer.length + 3] = "fork-time self-check passed: an input, an addition and both decryptions work here.";
-        what[newer.length + 4] = "It proves that path only: an operation this release does not know returns an";
-        what[newer.length + 5] = "unknown handle, and its HCU price is the chain's, unchecked.";
+        what[newer.length + 4] = "It proves that path only: the result of an operation this release does not know has";
+        what[newer.length + 5] =
+        "no cleartext, so reading it fails by name, and its HCU price is the chain's, unchecked.";
         string[] memory fix = new string[](1);
         fix[0] = "upgrade @fhevm/forge once a release vendors this protocol";
         return render("FUTURE PROTOCOL", what, fix);
+    }
+
+    /// @notice The newer-stack path refused a stack: a step of the wrap, the library's signers or the fork-time
+    ///         self-check failed (FR-15). `stepError` is the step's error by name, `reason` its revert data.
+    function futureProtocolRefused(
+        string memory fhevmGroup,
+        string memory chainAlias,
+        string[] memory newer,
+        string memory stepError,
+        bytes memory reason
+    ) internal pure returns (string memory) {
+        // No newer contract: the test build's rehearsal of the newer-stack path on a supported stack.
+        bool rehearsal = newer.length == 0;
+        uint256 head = rehearsal ? 2 : newer.length + 2;
+        string[] memory what = new string[](head + 4);
+        if (rehearsal) {
+            what[0] = string.concat(
+                "A rehearsal of the newer-stack path ran on the ", fhevmGroup, "/", chainAlias, " stack,"
+            );
+            what[1] = "which this release supports (test build only).";
+        } else {
+            what[0] = string.concat(
+                "@fhevm/forge ",
+                StdFhevmVersion.VERSION,
+                " does not know the protocol of the ",
+                fhevmGroup,
+                "/",
+                chainAlias
+            );
+            what[1] = "stack, which is newer:";
+            for (uint256 i = 0; i < newer.length; i++) {
+                what[i + 2] = string.concat("  ", newer[i]);
+            }
+        }
+        what[head] = "Such a stack is forked only after the library's setup and a self-check on the fork, and";
+        what[head + 1] = string.concat("one of its steps failed: ", stepError);
+        what[head + 2] = string.concat("  revert data: ", vm.toString(reason));
+        if (rehearsal) {
+            // The stack is supported: the newer-stack path failing on it is the library's defect, not the chain's.
+            what[head + 3] = "On a stack this release supports, that is a defect of the newer-stack path itself.";
+            string[] memory fixRehearsal = new string[](1);
+            fixRehearsal[0] = "fix the newer-stack path (LibForkWrapper, LibHack, LibHackCheck) until this step passes";
+            return render("FUTURE PROTOCOL REFUSED", what, fixRehearsal);
+        }
+        what[head + 3] = "Nothing in the test can fix this: this release and the chain's protocol disagree.";
+        string[] memory fix = new string[](2);
+        fix[0] = "upgrade @fhevm/forge once a release vendors this protocol";
+        fix[1] = "or fork at a block from before the chain's upgrade: fhevm.createSelectFork(chain, blockNumber)";
+        return render("FUTURE PROTOCOL REFUSED", what, fix);
     }
 
     /// @notice `registerFork` named a fork that is not the active one.

@@ -5,7 +5,6 @@ import {Vm} from "forge-std/Vm.sol";
 import {StdFhevmChains} from "../../../pkg/src/StdFhevmChains.sol";
 import {LocalHostBootstrap} from "../../../pkg/src/_host/_internal/LocalHostBootstrap.sol";
 import {_fhevmPrivate, FHEVM_VM_ADDRESS} from "../../../pkg/src/_private/FhevmVm.sol";
-import {LibHackCheck} from "../../../pkg/src/_private/LibHackCheck.sol";
 import {LibForkPath} from "../../../pkg/src/_private/LibForkPath.sol";
 import {DummyNextBase} from "./DummyNextBase.sol";
 
@@ -76,7 +75,11 @@ contract DummyNextFutureStackTest is DummyNextBase {
             abi.encode(true)
         );
         bytes memory err = _forkReverts(_blk("B_N"));
-        assertEq(err, abi.encodeWithSelector(LibHackCheck.CheckKmsAcceptedAnAlteredValue.selector), "not check 1");
+        // FR-15: the refusal is a `FUTURE PROTOCOL REFUSED` box (an `Error(string)`) that names the failed step.
+        // forge-lint: disable-next-line(unsafe-typecast)
+        assertEq(bytes4(err), bytes4(0x08c379a0), "not a message"); // the selector: the first 4 bytes, on purpose
+        assertTrue(_has(err, "FUTURE PROTOCOL REFUSED"), "not the refusal box");
+        assertTrue(_has(err, "CheckKmsAcceptedAnAlteredValue"), "not check 1");
     }
 
     /// @dev The twin: at B_F (every version in range) the future path does not run: no warning, and the default

@@ -24,7 +24,8 @@ import {ForkHCULimitWrapper} from "./ForkHCULimitWrapper.sol";
  *         and HCULimit run the chain's own implementations behind thin wrappers that record cleartexts and HCU
  *         readings on the side; the ACL and the two verifiers are not touched at all.
  *
- * @dev THE ALTERNATIVE TO `LibForgeFhevmUpgrade.upgradeToCleartext`. The swap installs this package's vendored
+ * @dev WRAP, AS OPPOSED TO SWAP (`swapWithCleartext`, which runs `LibForgeFhevmUpgrade.upgradeToCleartext`).
+ *      The swap installs this package's vendored
  *      cleartext implementations, which assumes the chain's storage is laid out as the vendored code expects
  *      and loses whatever the chain's code does differently: on mainnet, the deployed ACL names a
  *      ConfidentialBridge the vendored one does not. Here the code that reads each storage slot is the code
@@ -45,8 +46,6 @@ import {ForkHCULimitWrapper} from "./ForkHCULimitWrapper.sol";
  *      first. The `CleartextDB` and `CleartextArithmetic` are created as `upgradeToCleartext` creates them.
  *
  * @dev ONCE PER FORK, like `upgradeToCleartext`: a second call would wrap the wrappers.
- *
- * @dev PROPOSAL.
  */
 library LibForkWrapper {
     Vm private constant VM = Vm(FORGE_VM_ADDRESS);
@@ -118,7 +117,8 @@ library LibForkWrapper {
      *
      * @dev NOT A VERSION PROBE. Nothing branches on the answer: a chain whose `HCULimit` has no allowlist
      *      reverts the call, and there is nothing to switch off. A chain that still refuses afterwards is not
-     *      hidden: the dev's first operation fails loudly, and the fork-time self-check refuses it by name.
+     *      hidden: the dev's first operation fails loudly; on the newer-stack path the fork-time self-check
+     *      refuses it first, by name. The swap path runs no self-check.
      *
      * @param acl The fork's ACL, whose owner `HCULimit` admits.
      * @param hcuLimit The fork's `HCULimit` proxy.

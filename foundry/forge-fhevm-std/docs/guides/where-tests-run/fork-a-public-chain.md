@@ -203,8 +203,11 @@ on a fork.
 
 A public chain can upgrade its protocol before you upgrade `@fhevm/forge`. The stack on the chain is then newer than
 the library. `fhevm.createSelectFork` accepts such a stack only after a self-check on the fork: the check encrypts an
-input, adds two values, and decrypts the result both ways. The fork then logs one `FUTURE PROTOCOL` warning. If the
-self-check fails, `fhevm.createSelectFork` reverts and names the failing step. In both cases, upgrade `@fhevm/forge`.
+input, adds two values, and decrypts the result both ways. The fork then logs one `FUTURE PROTOCOL` warning. Forge
+prints the logs of a test from verbosity `-vv` up, so run `forge test -vv` to see the warning. If the self-check fails,
+`fhevm.createSelectFork` reverts with a `FUTURE PROTOCOL REFUSED` message that names the failing step:
+[Troubleshooting](../../troubleshooting.md#a-fork-test-fails-with-future-protocol-refused) explains it. In both
+cases, upgrade `@fhevm/forge`.
 
 ### Set the seed after the fork
 

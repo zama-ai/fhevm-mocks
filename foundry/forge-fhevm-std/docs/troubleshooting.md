@@ -30,23 +30,39 @@ project.
 
 **Cause.** The FHEVM protocol evolves in generations, and each network runs one generation at a time. A release of
 `@fhevm/forge` supports the contracts of its own generation, N, and of the generation before it, N-1, which the
-library upgrades in the fork. When Zama upgrades a network, as the testnet, to generation N+1, the contracts of the
-chain report versions that the release does not know. A test that forks the latest block of that network then meets
-the new contracts, and the library refuses them: proofs built for generation N would not match the contracts of
-generation N+1, and would fail far from the fork.
+library upgrades in the fork. A network on a newer generation is accepted after a self-check, with a warning:
+[Fork a chain on a newer protocol](guides/where-tests-run/fork-a-public-chain.md#fork-a-chain-on-a-newer-protocol).
+The library refuses the stack with this box when a contract reports a version it cannot place: older than
+generation N-1, a version it cannot read, or a contract name it does not know. It also refuses a stack whose
+contracts are not all of one generation, as some at N-1 and the others at N.
 
 **Fix.**
 
-1. Upgrade `@fhevm/forge` to the release of generation N+1, with the method you installed the library with:
-   [Installation](installation.md) gives each one.
-2. Until you can upgrade, fork at a block from before the network upgrade, with
-   `fhevm.createSelectFork(chain, block)`: at that block, the contracts of the chain are still of generation N. A
-   block that old needs an endpoint that serves the state of old blocks, an archive node: a public endpoint serves
-   recent blocks only. [Run in CI](guides/run-in-ci.md#keep-a-public-endpoint-under-its-rate-limit) explains the
-   difference.
+1. Fork at a block where every contract of the chain reports a version of generation N or N-1, with
+   `fhevm.createSelectFork(chain, block)`. A block that old needs an endpoint that serves the state of old blocks,
+   an archive node: a public endpoint serves recent blocks only.
+   [Run in CI](guides/run-in-ci.md#keep-a-public-endpoint-under-its-rate-limit) explains the difference.
+2. If the box names a contract that the chain upgraded after the release of `@fhevm/forge`, upgrade `@fhevm/forge`,
+   with the method you installed the library with: [Installation](installation.md) gives each one.
 
-A test that forks the latest block always meets the current generation of the network. Upgrade `@fhevm/forge` when
-the network upgrades, or pin the block of each fork test.
+## A fork test fails with `FUTURE PROTOCOL REFUSED`
+
+**Symptom.** `fhevm.createSelectFork` reverts with a message box titled `FUTURE PROTOCOL REFUSED`. The box lists the
+contracts of the chain that are newer than the release of `@fhevm/forge`, and names the step that failed, as
+`CheckKmsProofRefused`, with its revert data.
+
+**Cause.** The chain runs a newer protocol than the release. The library accepts such a stack only after a
+self-check on the fork: it encrypts an input, adds two values, and decrypts the result both ways. One step of that
+setup or of the self-check failed: the newer contracts of the chain refused it, accepted what they should refuse, or
+hold a state that the library cannot use. The proofs and the values that the library builds would not match the
+chain. Nothing in the test can change that.
+
+**Fix.**
+
+1. Upgrade `@fhevm/forge` to a release that supports the protocol of the chain, with the method you installed the
+   library with: [Installation](installation.md) gives each one.
+2. Until you can upgrade, fork at a block from before the network upgrade, with
+   `fhevm.createSelectFork(chain, block)`. That block also needs an archive node, as above.
 
 ## The next SDK call fails with `FORK DRIFT`
 

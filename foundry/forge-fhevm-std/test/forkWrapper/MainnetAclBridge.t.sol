@@ -12,7 +12,7 @@ interface IAclBridge {
     function allowedTransient(bytes32 handle, address account) external view returns (bool);
 }
 
-/// PROPOSAL. The mainnet ACL names a ConfidentialBridge, a privileged caller; the ACL this
+/// The mainnet ACL names a ConfidentialBridge, a privileged caller; the ACL this
 /// package vendors is compiled with no bridge, though both report `ACL v0.5.0`. Today's swap therefore takes
 /// the bridge's rights away on a mainnet fork. The wrapper does not touch the ACL, so they stay.
 ///

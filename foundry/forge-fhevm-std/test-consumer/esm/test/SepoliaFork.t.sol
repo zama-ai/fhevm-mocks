@@ -29,19 +29,27 @@ contract SepoliaForkTest is TestFhevm {
 }
 
 /// A user cannot choose how the library prepares a fork (owner, 2026-12-08): the engine decides alone, and no
-/// environment variable changes it, neither the former switch nor the test build's. On a stack the release supports
-/// the fork is swapped, so its KMS verifier is the library's cleartext one.
+/// environment variable changes it, neither the former switch nor the test build's. The same chain, forked without
+/// and then with those variables, is prepared the same way: on a stack the release supports, swapped (its KMS
+/// verifier is the library's cleartext one); on a newer one, not. The test holds whichever way Sepolia runs.
 contract NoUserSwitchTest is TestFhevm {
     function test_noEnvironmentVariableChangesHowAForkIsPrepared() public {
         if (vm.envOr("SKIP_FORK_TESTS", false)) vm.skip(true);
         if (bytes(vm.envOr("SEPOLIA_RPC_URL", string(""))).length == 0) vm.skip(true);
+        FhevmChain memory sepolia = getFhevmChain("testnet", "sepolia");
+
+        fhevm.createSelectFork(sepolia);
+        bool swappedWithout = _kmsVerifierIsCleartext(sepolia);
+
         vm.setEnv("FHEVM_FORK_WRAPPER", "true");
         vm.setEnv("FHEVM_TEST_FORCE_NEWER_PATH", "true");
-
-        FhevmChain memory sepolia = getFhevmChain("testnet", "sepolia");
         fhevm.createSelectFork(sepolia);
 
-        (bool ok, bytes memory answer) = sepolia.kmsVerifier.staticcall(abi.encodeWithSignature("IS_CLEARTEXT()"));
-        assertTrue(ok && answer.length == 32 && abi.decode(answer, (bool)), "an environment variable changed the way");
+        assertEq(_kmsVerifierIsCleartext(sepolia), swappedWithout, "an environment variable changed the way");
+    }
+
+    function _kmsVerifierIsCleartext(FhevmChain memory chain) private view returns (bool) {
+        (bool ok, bytes memory answer) = chain.kmsVerifier.staticcall(abi.encodeWithSignature("IS_CLEARTEXT()"));
+        return ok && answer.length == 32 && abi.decode(answer, (bool));
     }
 }

@@ -23,7 +23,7 @@ interface IWrapped {
     function getHCULimitAddress() external view returns (address);
 }
 
-/// PROPOSAL. A production fork prepared down the NEWER-STACK PATH, forced on these supported
+/// A production fork prepared down the NEWER-STACK PATH, forced on these supported
 /// chains by the test build (`LibForkPath.pin(..., NEWER)`): the executor and HCULimit run the chain's own
 /// implementations behind the fork wrappers; the ACL and the KMS verifier are the chain's, untouched; the
 /// InputVerifier is the library's own. The engine takes this path by itself only on a newer protocol.
