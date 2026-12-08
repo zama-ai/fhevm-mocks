@@ -65,8 +65,8 @@ encrypt against them or to decrypt from them.
 
 ## A fork knows a handle that the test computed in memory
 
-**Symptom.** On a fork of a chain without FHEVM, as Arbitrum, or on a fork of an anvil node, `hasPlaintext` returns
-true for a handle that the test computed in memory before the fork, and `plaintextOf` returns its value.
+**Symptom.** On a fork of a chain without FHEVM, as Arbitrum, `hasPlaintext` returns true for a handle that the test
+computed in memory before the fork, and `plaintextOf` returns its value.
 
 **Cause.** The test used FHEVM before its first fork: an SDK function, or a contract that uses FHE. Forge starts the
 fork with the accounts that the test used in memory, and on such a fork the stack of the library is at the same
@@ -84,6 +84,20 @@ fork worked. The second `fhevm.createSelectFork` reverts with a message box titl
 
 **Cause.** The test used FHEVM before its first fork. The later fork starts with the part of the in-memory stack that
 the test used, and the library refuses a stack that is only partly there.
+
+**Fix.** Select the fork in `setUp`, or as the first statement of the test, before any SDK call and before any call
+to a contract that uses FHE, and compute on the fork every value that the test checks on the fork.
+[Use FHEVM after the first fork](concepts/local-and-forked-stacks.md#use-fhevm-after-the-first-fork) lists what to do and what to avoid.
+
+## A fork of an anvil node fails with `ENTRY NAMES A CONTRACT THAT IS NOT A HOST CONTRACT`
+
+**Symptom.** `fhevm.createSelectFork` of an anvil node reverts with a message box titled
+`ENTRY NAMES A CONTRACT THAT IS NOT A HOST CONTRACT`. The node already holds the stack of the library, from an earlier
+run or from another test contract of the same run.
+
+**Cause.** The test used FHEVM before its first fork. The stack on the node and the in-memory stack share their
+addresses, but not the contracts behind them, and the fork starts with the part of the in-memory stack that the test
+used. A use of FHEVM before the first fork is not supported, and its results are undefined.
 
 **Fix.** Select the fork in `setUp`, or as the first statement of the test, before any SDK call and before any call
 to a contract that uses FHE, and compute on the fork every value that the test checks on the fork.

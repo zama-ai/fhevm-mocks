@@ -49,16 +49,22 @@ To test both stacks, write two test contracts, or fork a local anvil node instea
 A chain without FHEVM, as Arbitrum, and an anvil node get the cleartext stack of the library: the library deploys the
 stack into the fork at the same addresses as the in-memory stack. Forge starts each fork with the accounts that the
 test used in memory before its first fork. A use of FHEVM is a call to an SDK function, as `encryptUint64`,
-`decryptPublic` or `hasPlaintext`, or a call to a contract that uses FHE. When the test used FHEVM before its first
-fork, the stack of the fork is not clean, and what goes wrong depends on the use:
+`decryptPublic` or `hasPlaintext`, or a call to a contract that uses FHE.
 
-- after an FHE operation, as a sum, or a read, as `plaintextOf` or `hasPlaintext`: the fork holds the values of the
-  in-memory stack, also after `fhevm.rollFork`, so `hasPlaintext` returns true for a handle that the fork never
-  computed. A fork of an anvil node holds the permissions of the in-memory stack too;
-- after a decryption, `decryptPublic` or `decrypt`: the first fork fails, and `fhevm.createSelectFork` reverts with
-  `NonIncreasingKmsContextId`;
+**A use of FHEVM before the first fork of a test is not supported, and its results are undefined.** The stack of the
+fork is not clean, and what goes wrong depends on the use, on the chain and, on an anvil node, on what the node already
+holds. The cases below are the ones known today; others may exist:
+
+- after an FHE operation, as a sum, or a read, as `plaintextOf` or `hasPlaintext`: a fork of a chain without FHEVM
+  holds the values of the in-memory stack, also after `fhevm.rollFork`, so `hasPlaintext` returns true for a handle
+  that the fork never computed;
+- after a decryption, `decryptPublic` or `decrypt`: the first fork of a chain without FHEVM fails, and
+  `fhevm.createSelectFork` reverts with `NonIncreasingKmsContextId`;
 - after an FHE operation, an encryption or a read: a later fork of a chain without FHEVM fails with
-  `ENTRY NAMES A CONTRACT THAT IS NOT THERE`.
+  `ENTRY NAMES A CONTRACT THAT IS NOT THERE`;
+- after an FHE operation: a fork of an anvil node that already holds the stack of the library, from an earlier run or
+  from another test contract of the same run, fails with `ENTRY NAMES A CONTRACT THAT IS NOT A HOST CONTRACT`. The
+  stack on the node and the in-memory stack share their addresses, but not the contracts behind them.
 
 This version of the library cannot remove what Forge carries into the fork. A fork of a chain that runs FHEVM, as
 Sepolia, is not affected: the FHEVM contracts of that chain are at other addresses.
@@ -98,6 +104,43 @@ assertEq(plaintextOf(onFork.sum()), 7);
 
 Select the first fork before any use of FHEVM in the test. Here the test forks first, so the stack of the fork starts
 empty, and the sum is the one that the fork computed.
+
+On an anvil node that already holds the stack, the same use breaks the fork itself. `anvil` is the chain that
+`getFhevmChain("local", "anvil")` returns.
+
+❌ Not OK:
+
+<!-- source: test/anvilReusedNode/InMemoryUseBeforeTheForkOfAReusedNode.t.sol#avoid -->
+
+```solidity
+SumDapp inMemory = new SumDapp(fhevm.protocol());
+inMemory.computeSum(); // a use of FHEVM before the first fork
+
+try fhevm.createSelectFork(anvil) {
+    fail("the fork of a node holding the stack worked after a use in memory");
+} catch (bytes memory reason) {
+    // ENTRY NAMES A CONTRACT THAT IS NOT A HOST CONTRACT
+    assertTrue(vm.indexOf(string(reason), NOT_A_HOST_CONTRACT) != type(uint256).max, string(reason));
+}
+```
+
+The test computes a sum in memory, then forks the node: `fhevm.createSelectFork(anvil)` reverts with
+`ENTRY NAMES A CONTRACT THAT IS NOT A HOST CONTRACT`.
+
+✅ OK:
+
+<!-- source: test/anvilReusedNode/InMemoryUseBeforeTheForkOfAReusedNode.t.sol#do -->
+
+```solidity
+fhevm.createSelectFork(anvil); // fork before any use of FHEVM in the test
+
+SumDapp onFork = new SumDapp(fhevm.protocol());
+onFork.computeSum();
+
+assertEq(plaintextOf(onFork.sum()), 7);
+```
+
+The test forks the same node first, and the stack of the node works.
 
 ### What to do, and what to avoid
 

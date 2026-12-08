@@ -71,8 +71,8 @@ ANVIL_RPC_URL=http://127.0.0.1:8545 forge test --match-path test/anvil/AnvilFork
 
 > [!WARNING]
 > Select the fork of the node in `setUp`, or as the first statement of the test, before any SDK call and before any
-> call to a contract that uses FHE. When a test uses FHEVM before the fork, the stack of the fork holds the values and
-> the permissions of the in-memory stack. [Use FHEVM after the first fork](../../concepts/local-and-forked-stacks.md#use-fhevm-after-the-first-fork) lists what to do and what to avoid.
+> call to a contract that uses FHE. A use of FHEVM before the first fork is not supported, and its results are
+> undefined: on a node that already holds the stack, the fork fails. [Use FHEVM after the first fork](../../concepts/local-and-forked-stacks.md#use-fhevm-after-the-first-fork) lists what to do and what to avoid.
 
 ## Reuse the stack of the node
 
