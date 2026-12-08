@@ -84,7 +84,7 @@ abstract contract ArbitrumForkBase is TestFhevm {
  *      The first fork's stack then holds what the in-memory stack held in those slots; after a decryption the
  *      first fork fails on the KMS context; and a later fork holds a half-present stack that the library refuses.
  *      A test that uses FHEVM only after its first fork is clean. Each claim of the docs is one test here, or in
- *      test/anvil/InMemoryUseBeforeTheFork.t.sol for the anvil node.
+ *      test/anvilReusedNode/InMemoryUseBeforeTheForkOfAReusedNode.t.sol for an anvil node.
  */
 contract InMemoryUseBeforeTheFirstForkTest is ArbitrumForkBase {
     function setUp() public override {
