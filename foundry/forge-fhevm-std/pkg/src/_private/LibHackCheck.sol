@@ -102,7 +102,8 @@ contract HackCheckProbe {
  *
  * @dev REFUSED BY NAME. A library path that cannot build its proof reverts with its own error (for example
  *      `UnknownKmsSigner`: the chain's signers are not the library's). A chain call that refuses is wrapped with
- *      the step's name and the chain's revert data.
+ *      the step's name and the chain's revert data. The engine shows either in its `FUTURE PROTOCOL REFUSED` box,
+ *      by name (`LibFutureStepError`).
  *
  * @dev FORGE-FHEVM-STD ONLY, in `_private/`.
  */

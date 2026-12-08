@@ -29,7 +29,8 @@ deny = "warnings"
 # Forge's four defaults, written out because setting the list replaces them, plus "too-many-warnings" (4591).
 # - license, code-size (5574), init-code-size (3860), transient-storage (2394): by design here. Every test contract
 #   embeds the whole `FhevmVm` (`type(FhevmVm).runtimeCode`, about 440 KB, most of it the host stack's creation code),
-#   so each one exceeds both EIP-170 size limits; nothing is deployed with them (`vm.etch` skips EIP-170). Transient
+#   so each one exceeds the EIP-3860 initcode limit, and the EIP-170 code limit when the test itself is large;
+#   nothing is deployed with them (`vm.etch` skips both). Transient
 #   storage is used on purpose (`FhevmVm`, `ForkHCULimitWrapper`, the vendored host contracts).
 # - 4591, "There are more than 256 warnings": solc counts the ignored warnings too, stops listing at 256, and adds
 #   this one. With about two size warnings per test contract, the package crosses 256 as it grows; without 4591 here

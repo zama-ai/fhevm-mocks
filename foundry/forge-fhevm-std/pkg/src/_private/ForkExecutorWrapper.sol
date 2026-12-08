@@ -30,6 +30,10 @@ import {ICleartextArithmetic} from "../_host/shared/interfaces/ICleartextArithme
  *      HCULimit wrapper still sees it metered, so reading it later fails by name
  *      (`CleartextErrorUnrecordedResult`) instead of reading an unknown-handle policy value.
  *
+ * @dev A TYPE IT DOES NOT KNOW goes through the same way: the FHE types travel as `uint8` (the ABI of an enum),
+ *      so a type id beyond this release's `FheType`, which a newer protocol can add, reaches the deployed code,
+ *      and the result is left unrecorded.
+ *
  * @dev WHAT IT DEPENDS ON: the executor's operation ABI (selector, arguments, one `bytes32` returned) and
  *      the handle format (type byte at index 30). Not on the executor's storage, nor on its internal hooks,
  *      nor on the order of upstream's `Operators` enum beyond the one this package vendors.
@@ -40,9 +44,6 @@ import {ICleartextArithmetic} from "../_host/shared/interfaces/ICleartextArithme
  *
  * @dev FORGE-FHEVM-STD ONLY, in `_private/`: nothing in host-contracts-cleartext, the code real deployments and
  *      upgrades come from, knows this contract.
- *
- * @dev PROPOSAL. Written to read the wrapper
- *      design as code.
  */
 contract ForkExecutorWrapper {
     Vm private constant VM = Vm(FORGE_VM_ADDRESS);
@@ -110,8 +111,15 @@ contract ForkExecutorWrapper {
         }
     }
 
-    function _typeOf(bytes32 handle) private pure returns (FheType) {
-        return FheType(uint8(handle[30]));
+    /// @dev The type byte of a handle (index 30).
+    function _typeOf(bytes32 handle) private pure returns (uint8) {
+        return uint8(handle[30]);
+    }
+
+    /// @dev Whether this release's `FheType` has `typeId`. A newer protocol can add types: a value of one this
+    ///      release does not know is never recorded, and the chain's handle goes through untouched.
+    function _known(uint8 typeId) private pure returns (bool) {
+        return typeId <= uint8(type(FheType).max);
     }
 
     /// @dev Bookkeeping a test did not ask for must not land on the gas it measures.
@@ -130,11 +138,15 @@ contract ForkExecutorWrapper {
     }
 
     function _binary(Operators op, bytes32 result, bytes32 lhs, bytes32 rhs, bytes1 scalarByte) private unmetered {
-        ARITHMETIC.recordBinaryOp(op, result, lhs, rhs, scalarByte, _typeOf(lhs));
+        uint8 t = _typeOf(lhs);
+        if (!_known(t)) return;
+        ARITHMETIC.recordBinaryOp(op, result, lhs, rhs, scalarByte, FheType(t));
     }
 
     function _unary(Operators op, bytes32 result, bytes32 ct) private unmetered {
-        ARITHMETIC.recordUnaryOp(op, result, ct, _typeOf(ct));
+        uint8 t = _typeOf(ct);
+        if (!_known(t)) return;
+        ARITHMETIC.recordUnaryOp(op, result, ct, FheType(t));
     }
 
     // -- Binary operations -----------------------------------------------------------------------------
@@ -257,6 +269,7 @@ contract ForkExecutorWrapper {
     }
 
     function _recordTernary(bytes32 result, bytes32 control, bytes32 ifTrue, bytes32 ifFalse) private unmetered {
+        if (!_known(_typeOf(ifTrue))) return;
         ARITHMETIC.recordTernaryOp(Operators.fheIfThenElse, result, control, ifTrue, ifFalse);
     }
 
@@ -264,41 +277,44 @@ contract ForkExecutorWrapper {
 
     /// @dev The forge arithmetic draws from forge's randomness and ignores the seed, which the deployed
     ///      executor does not return: zero is passed.
-    function fheRand(FheType randType) external returns (bytes32 result) {
+    function fheRand(uint8 randType) external returns (bytes32 result) {
         result = _delegate();
         _recordRand(result, randType);
     }
 
-    function _recordRand(bytes32 result, FheType randType) private unmetered {
-        ARITHMETIC.recordRand(result, randType, bytes16(0));
+    function _recordRand(bytes32 result, uint8 randType) private unmetered {
+        if (!_known(randType)) return;
+        ARITHMETIC.recordRand(result, FheType(randType), bytes16(0));
     }
 
-    function fheRandBounded(uint256 upperBound, FheType) external returns (bytes32 result) {
+    function fheRandBounded(uint256 upperBound, uint8 randType) external returns (bytes32 result) {
         result = _delegate();
-        _recordRandBounded(result, upperBound);
+        _recordRandBounded(result, upperBound, randType);
     }
 
-    function _recordRandBounded(bytes32 result, uint256 upperBound) private unmetered {
+    function _recordRandBounded(bytes32 result, uint256 upperBound, uint8 randType) private unmetered {
+        if (!_known(randType)) return;
         ARITHMETIC.recordRandBounded(result, upperBound, bytes16(0));
     }
 
     // -- N-ary operations and mulDiv -------------------------------------------------------------------
 
-    function fheSum(bytes32[] calldata values, FheType resultType) external returns (bytes32 result) {
+    function fheSum(bytes32[] calldata values, uint8 resultType) external returns (bytes32 result) {
         result = _delegate();
         _recordNary(Operators.fheSum, result, bytes32(0), values, resultType);
     }
 
-    function fheIsIn(bytes32 value, bytes32[] calldata values, FheType) external returns (bytes32 result) {
+    function fheIsIn(bytes32 value, bytes32[] calldata values, uint8) external returns (bytes32 result) {
         result = _delegate();
         _recordNary(Operators.fheIsIn, result, value, values, _typeOf(value));
     }
 
-    function _recordNary(Operators op, bytes32 result, bytes32 value, bytes32[] calldata values, FheType fheType)
+    function _recordNary(Operators op, bytes32 result, bytes32 value, bytes32[] calldata values, uint8 fheType)
         private
         unmetered
     {
-        ARITHMETIC.recordNaryOp(op, result, value, values, fheType);
+        if (!_known(fheType)) return;
+        ARITHMETIC.recordNaryOp(op, result, value, values, FheType(fheType));
     }
 
     function fheMulDiv(bytes32 factor1, bytes32 factor2, bytes32 divisor, bytes1 scalarByte)
@@ -313,31 +329,35 @@ contract ForkExecutorWrapper {
         private
         unmetered
     {
-        ARITHMETIC.recordMulDiv(result, factor1, factor2, divisor, scalarByte, _typeOf(factor1));
+        uint8 t = _typeOf(factor1);
+        if (!_known(t)) return;
+        ARITHMETIC.recordMulDiv(result, factor1, factor2, divisor, scalarByte, FheType(t));
     }
 
     // -- Cast, trivial encryption, input verification --------------------------------------------------
 
-    function cast(bytes32 ct, FheType toType) external returns (bytes32 result) {
+    function cast(bytes32 ct, uint8 toType) external returns (bytes32 result) {
         result = _delegate();
         _recordCast(result, ct, toType);
     }
 
-    function _recordCast(bytes32 result, bytes32 ct, FheType toType) private unmetered {
-        ARITHMETIC.recordCast(result, ct, toType);
+    function _recordCast(bytes32 result, bytes32 ct, uint8 toType) private unmetered {
+        if (!_known(toType) || !_known(_typeOf(ct))) return;
+        ARITHMETIC.recordCast(result, ct, FheType(toType));
     }
 
-    function trivialEncrypt(uint256 plaintext, FheType toType) external returns (bytes32 result) {
+    function trivialEncrypt(uint256 plaintext, uint8 toType) external returns (bytes32 result) {
         result = _delegate();
         _recordTrivialEncrypt(result, plaintext, toType);
     }
 
-    function _recordTrivialEncrypt(bytes32 result, uint256 plaintext, FheType toType) private unmetered {
-        ARITHMETIC.recordTrivialEncrypt(result, plaintext, toType);
+    function _recordTrivialEncrypt(bytes32 result, uint256 plaintext, uint8 toType) private unmetered {
+        if (!_known(toType)) return;
+        ARITHMETIC.recordTrivialEncrypt(result, plaintext, FheType(toType));
     }
 
     /// @dev The cleartext of an input travels in the proof the SDK builds; the arithmetic reads it there.
-    function verifyInput(bytes32 inputHandle, address, bytes calldata inputProof, FheType inputType)
+    function verifyInput(bytes32 inputHandle, address, bytes calldata inputProof, uint8 inputType)
         external
         returns (bytes32 result)
     {
@@ -345,11 +365,12 @@ contract ForkExecutorWrapper {
         _recordVerifyInput(result, inputHandle, inputProof, inputType);
     }
 
-    function _recordVerifyInput(bytes32 result, bytes32 inputHandle, bytes calldata inputProof, FheType inputType)
+    function _recordVerifyInput(bytes32 result, bytes32 inputHandle, bytes calldata inputProof, uint8 inputType)
         private
         unmetered
     {
-        ARITHMETIC.recordVerifyInput(result, inputHandle, inputProof, inputType);
+        if (!_known(inputType)) return;
+        ARITHMETIC.recordVerifyInput(result, inputHandle, inputProof, FheType(inputType));
     }
 
     // -- Everything else -------------------------------------------------------------------------------

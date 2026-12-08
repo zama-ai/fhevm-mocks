@@ -38,7 +38,7 @@ interface IOwnedACL {
  *      `CleartextForgeHCULimit`'s own comment, which says the opposite, predates that measurement. The copy
  *      lives in an ERC-7201 namespace of its own, clear of the deployed code's storage.
  *
- * @dev FORGE-FHEVM-STD ONLY, in `_private/`, and a PROPOSAL, as `ForkExecutorWrapper`.
+ * @dev FORGE-FHEVM-STD ONLY, in `_private/`, as `ForkExecutorWrapper`.
  */
 contract ForkHCULimitWrapper {
     Vm private constant VM = Vm(FORGE_VM_ADDRESS);

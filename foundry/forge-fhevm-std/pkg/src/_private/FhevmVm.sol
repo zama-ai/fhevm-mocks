@@ -20,6 +20,7 @@ import {LibForkWrapper} from "./LibForkWrapper.sol";
 import {LibForkPath} from "./LibForkPath.sol";
 import {LibHack} from "./LibHack.sol";
 import {HackCheckStack, LibHackCheck} from "./LibHackCheck.sol";
+import {LibFutureStepError} from "./LibFutureStepError.sol";
 import {ForkExecutorWrapper} from "./ForkExecutorWrapper.sol";
 import {FhevmAddressRole} from "../_host/_internal/LocalHostBytecode.sol";
 import {IACL} from "../_host/_internal/interfaces/IACL.sol";
@@ -793,10 +794,14 @@ contract FhevmVm is IFhevmVm {
                 // the swap for a supported one. `LibForkPath` never forces the newer-stack path in the published
                 // engine; the repository's test build can, so the whole suite rehearses that path on stacks it
                 // supports (the version gate still runs first: a supported stack stays a supported one).
-                if (_acceptFutureProtocol(chain)) {
-                    _prepareFutureStack(chain);
+                (bool future, string[] memory newer) = _acceptFutureProtocol(chain);
+                if (future) {
+                    _prepareFutureStack(chain, newer);
+                    // AFTER the self-check, never before: the warning says it passed, and forge prints the logs
+                    // of a reverted call too.
+                    emit log(LibFhevmFail.futureProtocolWarning(chain.fhevmGroup, chain.chainAlias, newer));
                 } else if (_supportedAndRehearsed(chain)) {
-                    _prepareFutureStack(chain);
+                    _prepareFutureStack(chain, newer);
                 } else {
                     _requireSupportedVersions(chain);
                     // The fork's verifiers are registered against signers nobody here holds a key for;
@@ -837,11 +842,28 @@ contract FhevmVm is IFhevmVm {
      * @dev A FUTURE STACK, the newer-stack path, in order: wrap the
      *      executor and `HCULimit` (the self-check reads the HCU); swap `InputVerifier` and write the KMS signers into
      *      `ProtocolConfig` (`LibHack`, which reads every slot back); then the fork-time self-check (`LibHackCheck`,
-     *      checks 1 to 3), which leaves no trace. A step that fails reverts with its own error, by name, and the fork
-     *      is refused. `defineCleartextContexts` is NOT called: it calls the chain's newer code with this release's
-     *      signatures.
+     *      checks 1 to 3), which leaves no trace. A step that fails refuses the fork in a `FUTURE PROTOCOL REFUSED`
+     *      box that names the step's error (FR-15). `defineCleartextContexts` is NOT called: it calls the chain's
+     *      newer code with this release's signatures.
+     *
+     * @dev THE STEPS RUN IN `prepareFutureStackSelf`, an external call to this contract, because the libraries'
+     *      errors can be caught only from an external call. The call's reverts undo the steps, as before.
      */
-    function _prepareFutureStack(StdFhevmChains.FhevmChain memory chain) private {
+    function _prepareFutureStack(StdFhevmChains.FhevmChain memory chain, string[] memory newer) private {
+        try this.prepareFutureStackSelf(chain) {}
+        catch (bytes memory reason) {
+            revert(
+                LibFhevmFail.futureProtocolRefused(
+                    chain.fhevmGroup, chain.chainAlias, newer, LibFutureStepError.nameOf(reason), reason
+                )
+            );
+        }
+    }
+
+    /// @dev The steps of `_prepareFutureStack`. External only so its errors can be caught; this contract alone may
+    ///      call it. Not in `IFhevmVm`.
+    function prepareFutureStackSelf(StdFhevmChains.FhevmChain calldata chain) external {
+        require(msg.sender == address(this), "FhevmVm: internal entry");
         address[10] memory roles = _rolesOf(chain);
         LibForkWrapper.wrapWithCleartext(roles);
         LibHack.useLibrarySigners(chain.protocolConfig, chain.inputVerifier, roles);
@@ -866,8 +888,14 @@ contract FhevmVm is IFhevmVm {
     }
 
     /// @dev True when the stack is a future protocol relative to this release (seven host contracts;
-    ///      `KMSGeneration` only when the entry has one). Warns. False -- and nothing emitted -- for anything else: the gate decides then.
-    function _acceptFutureProtocol(StdFhevmChains.FhevmChain memory chain) private returns (bool) {
+    ///      `KMSGeneration` only when the entry has one), with the contracts above their ceiling for the warning.
+    ///      False, and an empty list, for anything else: the gate decides then. Emits nothing: the warning comes
+    ///      after the self-check (`_pointAt`).
+    function _acceptFutureProtocol(StdFhevmChains.FhevmChain memory chain)
+        private
+        view
+        returns (bool, string[] memory newer)
+    {
         HostVersions memory v = _readVersions(chain);
         string[7] memory actual =
             [v.acl, v.fhevmExecutor, v.kmsVerifier, v.inputVerifier, v.hcuLimit, v.protocolConfig, v.kmsGeneration];
@@ -890,21 +918,21 @@ contract FhevmVm is IFhevmVm {
             LibFhevmVersion.kmsGenerationCeiling()
         ];
         uint256 checked = chain.kmsGeneration == address(0) ? 6 : 7;
-        string[] memory newer = new string[](checked);
+        newer = new string[](checked);
         uint256 n;
         for (uint256 i = 0; i < checked; i++) {
             uint8 at = LibFhevmVersion.position(actual[i], floor[i], ceiling[i]);
-            if (at == LibFhevmVersion.BELOW_FLOOR || at == LibFhevmVersion.NOT_COMPARABLE) return false;
+            if (at == LibFhevmVersion.BELOW_FLOOR || at == LibFhevmVersion.NOT_COMPARABLE) {
+                return (false, new string[](0));
+            }
             if (at == LibFhevmVersion.ABOVE_CEILING) {
                 newer[n++] = string.concat(actual[i], "  (this release vendors up to ", ceiling[i], ")");
             }
         }
-        if (n == 0) return false;
         assembly {
             mstore(newer, n)
         }
-        emit log(LibFhevmFail.futureProtocolWarning(chain.fhevmGroup, chain.chainAlias, newer));
-        return true;
+        return (n != 0, newer);
     }
 
     /// @dev The host versions of the stack, `ProtocolConfig`'s read through rule 1 (`_acceptedProtocolConfigName`).
@@ -1238,12 +1266,11 @@ contract FhevmVm is IFhevmVm {
     ///      (`LocalHostVersions`, the ceiling). Another line — older or newer — is refused by name before
     ///      anything else is attempted, with the box that tells the user to upgrade this package.
     ///
-    /// @dev FIVE CONTRACTS, NOT SEVEN, ON PURPOSE. `HCULimit` and `KMSGeneration` are not gated. A chain can
-    ///      run a newer `HCULimit` than this SDK vendors while the rest of its stack is on the vendored line
-    ///      (testnet Sepolia does), and gating it would refuse a fork that works. `upgradeToCleartext` then
-    ///      points the chain's `HCULimit` proxy at this SDK's own cleartext implementation, so the fork runs
-    ///      the vendored `HCULimit`, never the chain's. That swap is silent: if a newer `HCULimit` ever
-    ///      changes its storage layout, the fork can break here with no box to explain it.
+    /// @dev FIVE CONTRACTS, NOT SEVEN. `HCULimit` and `KMSGeneration` are not gated here. They never reach
+    ///      this gate above their ceiling: the classification (`_acceptFutureProtocol`) reads all seven, so a
+    ///      stack with a newer `HCULimit` or `KMSGeneration` is classified future and takes the newer-stack
+    ///      path, wrapped, never swapped (`test_aStackWhoseOnlyNewerContractIsHcuLimitIsWrapped`); an
+    ///      unreadable one is refused there (rule 2).
     function _requireSupportedVersions(StdFhevmChains.FhevmChain memory chain) private view {
         if (LibCleartextProbe.isCleartext(chain.fhevmExecutor)) return;
         _requireVersion(chain, "ACL", chain.acl, LibFhevmVersion.ACL_FLOOR, LibFhevmVersion.aclCeiling());
