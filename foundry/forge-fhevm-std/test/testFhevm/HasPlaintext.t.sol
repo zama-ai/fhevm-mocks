@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {FHE, euint64, externalEuint64} from "@fhevm/solidity/lib/FHE.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
-import {LibFhevmHandle} from "../../pkg/src/_host/shared/LibFhevmHandle.sol";
+import {ICleartextErrors} from "../../pkg/src/ICleartextErrors.sol";
 import {Vault} from "../encrypt/Vault.sol";
 
 /// `hasPlaintext` is the predicate to `plaintextOf`: it never reverts, and it is false exactly where
@@ -28,7 +28,7 @@ contract HasPlaintextTest is TestFhevm {
         assertFalse(FHE.isInitialized(never), "what the dApp can check on chain");
         assertFalse(hasPlaintext(never), "what the stack knows: nothing");
 
-        vm.expectRevert(abi.encodeWithSelector(LibFhevmHandle.CleartextErrorHandleUninitialized.selector, bytes32(0)));
+        vm.expectRevert(abi.encodeWithSelector(ICleartextErrors.CleartextErrorHandleUninitialized.selector, bytes32(0)));
         this.plaintextOfExternally(never);
     }
 

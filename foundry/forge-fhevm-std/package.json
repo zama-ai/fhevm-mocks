@@ -62,6 +62,7 @@
     "test-engine:fork-sepolia-latest": "./forge-test.sh --threads 2 --match-path 'test/fork/*' --match-contract '^SepoliaFHETestAddTest$'",
     "test-engine:fork-switch-testnet-mainnet": "./forge-test.sh --threads 2 --match-path 'test/fork/*' --match-test 'test_switchingStacksRepointsTheProtocol'",
     "test-engine:fork-testnet": "./forge-test.sh --threads 2 --match-path 'test/fork/*' --no-match-contract 'CleartextOnForeignChainTest|SepoliaFHETestAddTest|BnbTestnetFHETestAddTest|BnbTestnetForkTest|MainnetForkTest|MainnetFHETestAddTest' --no-match-test 'test_aChainInOneGroupResolvesByChainId|test_switchingStacksRepointsTheProtocol|^(test_RevertIf_SnapshotIsNotOurs|test_inMemory_aHandleFromBeforeTheSnapshotSurvives|test_inMemory_nestedSnapshots|test_inMemory_snapshotAndRevertKeepsTheLocalStack)\\('",
+    "test:internal": "node --test internal/test/*.test.ts",
     "test-engine:fork-url": "npm run test:fork-url",
     "test-engine:internal-debug": "FOUNDRY_PROFILE=fhevm-debug ./forge-test.sh --match-path test/internal/DebugZamaConfig.t.sol --match-test '^test_debug_constructsFromAnywhereAndResolvesByChain\\('",
     "test-engine:internal-fork-testnet": "./forge-test.sh --threads 2 --match-path test/internal/FhevmVm.t.sol --match-test '^(test_isOneObjectInEveryFork|test_eachContextHasItsOwnCleartextStore)\\('",

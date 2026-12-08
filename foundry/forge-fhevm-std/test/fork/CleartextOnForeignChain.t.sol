@@ -225,7 +225,7 @@ contract CleartextOnForeignChainTest is TestFhevm {
         fhevm.createSelectFork(cleartextChain("arbitrum"));
 
         FHECounterPublicDecrypt counter = new FHECounterPublicDecrypt();
-        assertEq(getCoprocessorConfig(address(counter)).ACLAddress, ACL_ADDRESS, "the local stack");
+        assertEq(getFhevmCoprocessorConfigOf(address(counter)).acl, ACL_ADDRESS, "the local stack");
         assertEq(counter.confidentialProtocolId(), type(uint256).max, "the local protocol id");
     }
 
@@ -248,7 +248,7 @@ contract CleartextOnForeignChainTest is TestFhevm {
         fhevm.createSelectFork(mainnet);
 
         FHECounterPublicDecrypt counter = new FHECounterPublicDecrypt();
-        assertEq(getCoprocessorConfig(address(counter)).ACLAddress, mainnet.acl, "mainnet's ACL, from either build");
+        assertEq(getFhevmCoprocessorConfigOf(address(counter)).acl, mainnet.acl, "mainnet's ACL, from either build");
         assertEq(counter.confidentialProtocolId(), 1);
     }
 

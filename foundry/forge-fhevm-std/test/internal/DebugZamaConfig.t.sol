@@ -63,7 +63,7 @@ contract DebugZamaConfigTest is TestFhevm {
         vm.chainId(42161);
         DebugDApp onForeign = new DebugDAppFactory().make();
         assertEq(onForeign.confidentialProtocolId(), type(uint256).max, "the local protocol id, via a factory");
-        assertEq(getCoprocessorConfig(address(onForeign)).ACLAddress, ACL_ADDRESS, "the local stack");
+        assertEq(getFhevmCoprocessorConfigOf(address(onForeign)).acl, ACL_ADDRESS, "the local stack");
         vm.chainId(31337);
 
         assertEq(new FieldInitializerHost().dapp().confidentialProtocolId(), type(uint256).max);

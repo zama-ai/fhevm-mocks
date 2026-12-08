@@ -10,7 +10,7 @@ import {
     SignedDecryptionPermit,
     TransportKeypair
 } from "../../../pkg/src/TestFhevm.sol";
-import {ACL_ADDRESS, ICleartextACL} from "../../../pkg/src/_host/ForgeFhevmDeploy.sol";
+import {IACL} from "../../../pkg/src/interfaces/IACL.sol";
 import {UserVault} from "../../decryptUser/UserVault.sol";
 
 /// @notice The examples of the `decrypt` reference pages: quoted from their regions. Each test stores
@@ -108,7 +108,12 @@ contract DecryptExample is TestFhevm {
     // [!region delegated]
     function test_decryptAsADelegate() public {
         (address bob, uint256 bobKey) = makeAddrAndKey("bob");
-        _aliceDelegatesTo(bob);
+
+        // alice lets bob read, through the vault, what she may read, for one day. Read the ACL first:
+        // `fhevm.protocol()` is a call, and `vm.prank` applies to the next call.
+        IACL acl = IACL(fhevm.protocol().acl);
+        vm.prank(alice);
+        acl.delegateForUserDecryption(bob, address(vault), uint64(block.timestamp + 1 days));
 
         TransportKeypair memory keypair = generateTransportKeypair();
         address[] memory contracts = new address[](1);
@@ -122,10 +127,4 @@ contract DecryptExample is TestFhevm {
     }
 
     // [!endregion delegated]
-
-    /// alice lets `delegate` read, through the vault, what alice may read, for one day.
-    function _aliceDelegatesTo(address delegate) private {
-        vm.prank(alice);
-        ICleartextACL(ACL_ADDRESS).delegateForUserDecryption(delegate, address(vault), uint64(block.timestamp + 1 days));
-    }
 }

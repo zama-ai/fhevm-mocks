@@ -6,6 +6,7 @@ import {euint32, euint64, externalEuint32} from "encrypted-types/EncryptedTypes.
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
 import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
 import {LibFhevmHandle} from "../../pkg/src/_host/shared/LibFhevmHandle.sol";
+import {ICleartextErrors} from "../../pkg/src/ICleartextErrors.sol";
 
 import {FHETest} from "../fheTest/FHETest.sol";
 
@@ -69,7 +70,7 @@ contract HandleConversionTest is TestFhevm {
 
     /// The zero word is uninitialised, not "chain 0" -- the stack's own distinction, reported as its own.
     function test_RevertIf_theHandleIsUninitialized() public {
-        vm.expectRevert(abi.encodeWithSelector(LibFhevmHandle.CleartextErrorHandleUninitialized.selector, bytes32(0)));
+        vm.expectRevert(abi.encodeWithSelector(ICleartextErrors.CleartextErrorHandleUninitialized.selector, bytes32(0)));
         this.toEuint32Externally(bytes32(0));
     }
 
