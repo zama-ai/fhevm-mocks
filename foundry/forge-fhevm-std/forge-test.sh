@@ -17,6 +17,9 @@
 #   - FHEVM_TEST_LIST=1: one call. Listing selects the same tests in both runs, so the test engine sees
 #     exactly what one run selects.
 #   - FHEVM_TEST_FORCE_NEWER_PATH already set: one call, that way. A developer picks one run this way.
+#     The anvil and anvil-mirror suites set it to false (package.json): on an anvil node the library puts
+#     its own cleartext stack, so the rehearsal never applies there, and both runs would share one node,
+#     the second meeting the stack the first one wrote (CI, 2026-12-08: "NOT A HOST CONTRACT").
 #   - Otherwise: the engine's way, then the rehearsal. Both always run; the script fails when either failed.
 #
 # Usage: ./forge-test.sh [forge test args...]
