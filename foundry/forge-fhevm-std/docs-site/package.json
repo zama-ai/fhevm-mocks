@@ -7,7 +7,8 @@
     "generate": "node ./scripts/generate-reference.mjs && node ./scripts/generate-pages.mjs",
     "dev": "npm run generate && vocs dev",
     "build": "npm run generate && vocs build",
-    "preview": "vocs preview"
+    "preview": "vocs preview",
+    "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
     "react": "19.3.1",
