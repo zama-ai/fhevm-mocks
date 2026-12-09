@@ -62,13 +62,17 @@ contract SepoliaFHETestAddTest is TestFhevm {
 
 /**
  * @notice The fork of the guide, with the public API only: fork Sepolia in `setUp`, through the RPC URL of the
- *         alias `sepolia`, at the latest block.
+ *         alias `sepolia`, at the block that the test engine pins, else a recent one.
  */
 contract SepoliaForkInSetUpTest is TestFhevm {
     bool internal forked;
 
     function setUp() public override {
         if (!ForkBlocks.enabled("sepolia")) return; // offline, the test skips
+        // The archive endpoint of this run, `SEPOLIA_RPC_URL`, registered under the alias: `[rpc_endpoints]` wins
+        // over the variable, and its public endpoint prunes the block that the test engine pins. A registered URL
+        // wins over both, so the quoted line below stays the plain form.
+        setFhevmChain("sepolia", ForkBlocks.withPrivateRpc(getFhevmChain("sepolia"), "sepolia"));
         // A recent block that the endpoint serves, or the block that the test engine pins.
         uint256 forkBlock = ForkBlocks.pinnedOrRecent(getFhevmChain("sepolia").rpcUrl, "SEPOLIA_FORK_BLOCK");
 
