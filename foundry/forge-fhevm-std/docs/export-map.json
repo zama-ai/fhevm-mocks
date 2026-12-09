@@ -21,6 +21,7 @@
     "guides/where-tests-run/handle-values-from-before-the-fork.md": "foundry/guides/where-tests-run/handle-values-from-before-the-fork.md",
     "guides/where-tests-run/switch-forks-and-snapshots.md": "foundry/guides/where-tests-run/switch-forks-and-snapshots.md",
     "guides/where-tests-run/test-on-a-chain-without-fhevm.md": "foundry/guides/where-tests-run/test-on-a-chain-without-fhevm.md",
+    "guides/where-tests-run/give-a-contract-its-fhevm-stack.md": "foundry/guides/where-tests-run/give-a-contract-its-fhevm-stack.md",
     "index.md": "foundry/README.md",
     "installation.md": "foundry/setup.md",
     "quickstart.md": "foundry/quickstart.md",

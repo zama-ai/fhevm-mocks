@@ -6,6 +6,99 @@ description: The changes of each version of @fhevm/forge that break a test, one 
 # Changelog
 
 The changes of each version of `@fhevm/forge` that break a test written for the version before.
+Each version also lists, under Chains, the built-in chains that it adds, and the addresses and default groups that it
+changes.
+
+## 0.14.1
+
+Version 0.14.1 adds one revert to `setFhevmChain` and changes what a fork prepares before a test runs. Version 0.14.1
+also adds public interfaces for the host contracts: a test that imports a file of `_host/` compiles, but has a public
+file to import instead.
+
+### `setFhevmChain` checks `kmsGeneration`
+
+`setFhevmChain` reverts when the `kmsGeneration` field of the chain breaks the rule of its group. In the groups
+`mainnet` and `testnet`, only one chain holds a `KMSGeneration` contract: Ethereum (1) for `mainnet`, Sepolia
+(11155111) for `testnet`. On that chain, `kmsGeneration` must be set; on any other chain of the group,
+`kmsGeneration` must be the zero address. A chain of the `local` group is not checked.
+
+- **Do** leave `kmsGeneration` at the zero address unless the chain is the one chain of its group listed above.
+- **Avoid** copying the `FhevmChain` of Sepolia to register another chain of the same group without clearing
+  `kmsGeneration`.
+
+### What a fork prepares
+
+These changes compile unchanged, but can change the result of a fork test.
+
+- **The HCU allowlist is off on a fork.** `fhevm.createSelectFork` switches off the allowlist of the `HCULimit`
+  contract on the fork, as the in-memory stack does. A contract that the chain does not admit now computes in the
+  test. A test that expected `CallerNotAllowlisted` on a fork no longer gets the revert.
+  [The HCU allowlist is off](guides/where-tests-run/fork-a-public-chain.md#the-hcu-allowlist-is-off) says what this
+  does not prove on the real chain.
+- **A chain on a newer protocol is accepted.** In 0.14.0, a fork of a chain whose protocol is newer than the library
+  reverted. In 0.14.1, `fhevm.createSelectFork` runs a self-check on the fork, logs one `FUTURE PROTOCOL` warning,
+  and the test goes on. A failed self-check reverts with `FUTURE PROTOCOL REFUSED`.
+  [Fork a chain on a newer protocol](guides/where-tests-run/fork-a-public-chain.md#fork-a-chain-on-a-newer-protocol)
+  explains the warning and the seed of `vm.randomUint`.
+
+### New public files
+
+Version 0.14.1 adds the host contract interfaces and the errors that a test names in `vm.expectRevert`:
+
+| File | Declares |
+| --- | --- |
+| `@fhevm/forge/interfaces/IACL.sol` | `IACL`: `allow`, `persistAllowed`, `isAllowed`, `isAllowedForDecryption`, `delegateForUserDecryption`, `getUserDecryptionDelegationExpirationDate`, and the ACL errors |
+| `@fhevm/forge/interfaces/IInputVerifier.sol` | `IInputVerifier`: `InvalidSigner`, `InvalidChainId`, `InvalidInputHandle`, `InvalidIndex`, `DeserializingInputProofFail`, `EmptyInputProof` |
+| `@fhevm/forge/interfaces/IHCULimit.sol` | `IHCULimit`: `HCUTransactionLimitExceeded`, `HCUTransactionDepthLimitExceeded` |
+| `@fhevm/forge/interfaces/IFHEVMExecutor.sol` | `IFHEVMExecutor`: `ACLNotAllowed`, `DivisionByZero`, `IncompatibleTypes`, `InvalidType`, `NotPowerOfTwo` |
+| `@fhevm/forge/ICleartextErrors.sol` | `ICleartextErrors`: the `CleartextError…` errors of a user or public decryption |
+
+`getFhevmCoprocessorConfigOf(contractAddress)` is new. `getFhevmCoprocessorConfigOf` returns the stack that a contract
+stores, as a `FhevmProtocolConfig`. `getCoprocessorConfig` is deprecated: `getCoprocessorConfig` returns a type of
+`_host/`.
+
+A test that imports a file of `_host/` still compiles on 0.14.1. `_host/` is not supported, and a later version can
+move any of its files. Replace each import:
+
+| Import of `_host/` | Public replacement | Change in the test |
+| --- | --- | --- |
+| `{IACL}` from `_host/_internal/interfaces/IACL.sol` | `{IACL}` from `@fhevm/forge/interfaces/IACL.sol` | the path only |
+| `{IInputVerifier}` from `_host/_internal/interfaces/IInputVerifier.sol` | `{IInputVerifier}` from `@fhevm/forge/interfaces/IInputVerifier.sol` | the path only |
+| `{ICleartextHCULimit}` from `_host/_internal/interfaces/ICleartextHCULimit.sol` | `{IHCULimit}` from `@fhevm/forge/interfaces/IHCULimit.sol` | rename `ICleartextHCULimit` to `IHCULimit` |
+| `{LibKmsVerifier}` from `_host/shared/LibKmsVerifier.sol`, for its `CleartextError…` errors | `{ICleartextErrors}` from `@fhevm/forge/ICleartextErrors.sol` | rename `LibKmsVerifier` to `ICleartextErrors` |
+| `{CoprocessorConfig}` from `_host/shared/LibFhevmCoprocessorConfig.sol`, with `getCoprocessorConfig` | `getFhevmCoprocessorConfigOf`, of type `FhevmProtocolConfig` | fields `ACLAddress`, `CoprocessorAddress`, `KMSVerifierAddress` become `acl`, `executor`, `kmsVerifier` |
+
+Every error keeps its name and parameters, so its selector does not change: a `vm.expectRevert` passes as before.
+
+Before, in 0.14.0:
+
+```solidity
+import {ICleartextHCULimit} from "@fhevm/forge/_host/_internal/interfaces/ICleartextHCULimit.sol";
+
+vm.expectRevert(ICleartextHCULimit.HCUTransactionLimitExceeded.selector);
+```
+
+After, in 0.14.1:
+
+```solidity
+import {IHCULimit} from "@fhevm/forge/interfaces/IHCULimit.sol";
+
+vm.expectRevert(IHCULimit.HCUTransactionLimitExceeded.selector);
+```
+
+Before, in 0.14.0:
+
+```solidity
+CoprocessorConfig memory config = getCoprocessorConfig(target);
+bool same = config.ACLAddress == fhevm.protocol().acl;
+```
+
+After, in 0.14.1:
+
+```solidity
+FhevmProtocolConfig memory config = getFhevmCoprocessorConfigOf(target);
+bool same = config.acl == fhevm.protocol().acl;
+```
 
 ## 0.14.0
 
@@ -50,3 +143,14 @@ The folder `_private/` is internal and [not supported](index.md#what-the-package
 - `MAX_USER_DECRYPT_DURATION_DAYS`: from `StdFhevmDecrypt.sol` to `_private/DecryptPermitsConstants.sol`
 - `FhevmChainKey`: from `StdFhevmChains.sol` to `_private/FhevmChainKeyStruct.sol`
 - `IForgeEnv`: from `config/DebugZamaConfig.sol` to `_private/IForgeEnv.sol`
+
+### Chains
+
+- New built-in chain: BNB Smart Chain mainnet, group `mainnet`, alias `bnb_smart_chain`, chain id 56.
+  `getFhevmChains(56)` now returns the `mainnet` stack. A test that fell back to `cleartextChain` for chain 56 now forks
+  the real stack. A test that registered chain 56 with `setFhevmChain` under another alias now reverts.
+- New built-in chain: BNB Smart Chain testnet, group `testnet`, alias `bnb_smart_chain_testnet`, chain id 97.
+  `getFhevmChains(97)` now includes the `testnet` stack. A test that registered chain 97 in the `testnet` group with
+  `setFhevmChain` under another alias now reverts.
+- The default group of `bnb_smart_chain_testnet` is now `testnet`: `getFhevmChain("bnb_smart_chain_testnet")` returns
+  the `testnet` stack.

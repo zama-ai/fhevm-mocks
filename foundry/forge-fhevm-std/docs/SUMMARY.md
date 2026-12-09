@@ -29,6 +29,7 @@
   - [Fork a public chain](guides/where-tests-run/fork-a-public-chain.md)
   - [Fork anvil or a cleartext node](guides/where-tests-run/fork-anvil-or-a-cleartext-node.md)
   - [Test on a chain without FHEVM](guides/where-tests-run/test-on-a-chain-without-fhevm.md)
+  - [Give a contract its FHEVM stack](guides/where-tests-run/give-a-contract-its-fhevm-stack.md)
   - [Switch forks and snapshots](guides/where-tests-run/switch-forks-and-snapshots.md)
   - [Handle values from before the fork](guides/where-tests-run/handle-values-from-before-the-fork.md)
 - [Run in CI](guides/run-in-ci.md)

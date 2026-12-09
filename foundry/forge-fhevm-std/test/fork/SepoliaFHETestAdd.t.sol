@@ -31,12 +31,10 @@ contract SepoliaFHETestAddTest is TestFhevm {
         // network. Offline the test skips, per rules.md §7.3.
         if (!ForkBlocks.enabled("sepolia")) return; // opt in: [rpc_endpoints] sepolia, or SEPOLIA_RPC_URL
 
-        // [!region forkSepolia]
-        // One line: fork, and name the stack the fork is on. The SDK prepares it (signers, replay,
-        // protocol) at the first call below; nothing else to set up.
-        FhevmChain memory sepolia = ForkBlocks.withPrivateRpc(getFhevmChain("testnet", "sepolia"), "sepolia");
+        // The private endpoint of this run, and the block that the test engine pins: the plain form, with the
+        // public API only, is `SepoliaForkInSetUpTest` below, which the guide quotes.
+        FhevmChain memory sepolia = ForkBlocks.withPrivateRpc(getFhevmChain("sepolia"), "sepolia");
         fhevm.createSelectFork(sepolia, ForkBlocks.pinnedOrRecent(sepolia.rpcUrl, "SEPOLIA_FORK_BLOCK"));
-        // [!endregion forkSepolia]
         forked = true;
     }
 
@@ -60,4 +58,34 @@ contract SepoliaFHETestAddTest is TestFhevm {
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337);
     }
     // [!endregion addAndDecrypt]
+}
+
+/**
+ * @notice The fork of the guide, with the public API only: fork Sepolia in `setUp`, through the RPC URL of the
+ *         alias `sepolia`, at the latest block.
+ */
+contract SepoliaForkInSetUpTest is TestFhevm {
+    bool internal forked;
+
+    function setUp() public override {
+        if (!ForkBlocks.enabled("sepolia")) return; // offline, the test skips
+        // A recent block that the endpoint serves, or the block that the test engine pins.
+        uint256 forkBlock = ForkBlocks.pinnedOrRecent(getFhevmChain("sepolia").rpcUrl, "SEPOLIA_FORK_BLOCK");
+
+        // [!region forkSepolia]
+        // One line: fork Sepolia at `forkBlock`, and name the FHEVM stack of the fork. The library prepares
+        // the stack at the first call to the library; nothing else to set up.
+        fhevm.createSelectFork(getFhevmChain("sepolia"), forkBlock);
+        // [!endregion forkSepolia]
+        forked = true;
+    }
+
+    function test_forkInSetUp_pointsTheLibraryAtTheSepoliaStack() public {
+        vm.skip(!forked);
+        FhevmChain memory sepolia = getFhevmChain("testnet", "sepolia");
+
+        assertEq(block.chainid, 11155111, "the fork is Sepolia");
+        assertEq(fhevm.protocol().acl, sepolia.acl, "the ACL of the testnet stack");
+        assertEq(fhevm.protocol().executor, sepolia.fhevmExecutor);
+    }
 }

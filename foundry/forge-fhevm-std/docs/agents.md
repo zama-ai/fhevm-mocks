@@ -54,10 +54,39 @@ The index also lists older versions of the Solidity guides, as `v0.11` and `v0.1
 | Read a value without permission | [Read values without permission](guides/testing/read-values-without-permission.md) | [Handles, inputs and the ACL](concepts/handles-inputs-and-the-acl.md) |
 | Measure HCU | [Measure HCU](guides/testing/measure-hcu.md) | |
 | Fork a public chain | [Fork a public chain](guides/where-tests-run/fork-a-public-chain.md) | [Chains and RPC](reference/chains-and-rpc.md) |
+| Fork a chain that the table does not list | [Fork a chain that the table does not list](guides/where-tests-run/fork-a-public-chain.md#fork-a-chain-that-the-table-does-not-list) | [Chains and RPC](reference/chains-and-rpc.md) |
+| A constructor reverts with `ZamaProtocolUnsupported()` on a fork | [See why a production contract reverts](guides/where-tests-run/test-on-a-chain-without-fhevm.md#see-why-a-production-contract-reverts) | [Give a contract its FHEVM stack](guides/where-tests-run/give-a-contract-its-fhevm-stack.md) |
 | Read a value computed before the fork | [Handle values from before the fork](guides/where-tests-run/handle-values-from-before-the-fork.md) | [Unknown handles on a fork](concepts/unknown-handles-on-a-fork.md) |
 | Run the tests in CI | [Run in CI](guides/run-in-ci.md) | [Local and forked stacks](concepts/local-and-forked-stacks.md) |
+| Upgrade `@fhevm/forge` | [Upgrade @fhevm/forge](#upgrade-fhevmforge) | [Changelog](changelog.md) |
 | Fix a failing test | [Troubleshooting](troubleshooting.md) | [Errors of @fhevm/forge](reference/errors.md), [Errors of the host contracts](reference/host-contract-errors.md) |
 | Call a function | The [API reference](../reference/) | The guide that the reference page links |
+
+## Upgrade @fhevm/forge
+
+An upgrade is done when the test suite passes on the new version with the same results as on the old one. Follow
+these steps in order.
+
+1. Run the test suite on the installed version first, and record the failing tests. A test that fails before the
+   upgrade is not a failure of the upgrade.
+2. Change the version of the dependency.
+   - npm: `npm install --save-dev @fhevm/forge@<version>`.
+   - Soldeer, from git: change the `rev` of the dependency in `foundry.toml` **and** in `soldeer.lock`, delete the
+     folder of the dependency under `dependencies/`, then run `forge soldeer install`. Soldeer installs the `rev` of
+     `soldeer.lock`: a change to `foundry.toml` alone installs the old version again.
+   - Check the installed version: the constant `VERSION` of `StdFhevmVersion.sol`, in the folder that the
+     `@fhevm/forge/=` remapping names.
+3. Read the changelog, from the section after the installed version up to the section of the new version. Each
+   section lists the changes that break a test, with the code before and after.
+4. Run `forge build`. For each compiler error on an import of `@fhevm/forge/`, find the file in the changelog and
+   apply the "after" code. An import of a file that moved gives `Error (6275): Source "…" not found`.
+5. Search the tests for imports of `@fhevm/forge/_host/` and `@fhevm/forge/_private/`. These folders are not
+   supported. Replace each import with the public file that the changelog names. When the changelog names none,
+   keep the import and report the import as unsupported.
+6. Run the test suite, the fork tests included. Compare the failures with step 1. For each new failure, read
+   "What a fork prepares" in the changelog section of the new version before you change the test.
+7. Report: the version before and after, each file changed and why, each new failure and its cause, and each import
+   of `_host/` or `_private/` that remains.
 
 ## Agent retrieval workflow
 
@@ -82,6 +111,7 @@ The index also lists older versions of the Solidity guides, as `v0.11` and `v0.1
 - `UNSUPPORTED PROTOCOL VERSION`
 - `unknown handle fork policy`
 - `expectRevert sdk-call`
+- `ZamaProtocolUnsupported`
 
 These terms name the same thing:
 

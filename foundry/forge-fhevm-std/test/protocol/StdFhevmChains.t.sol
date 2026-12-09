@@ -54,6 +54,10 @@ contract StdFhevmChainsMock is Test, StdFhevmChains {
         setFhevmChain(chainAlias, chainData);
     }
 
+    function exposed_setFhevmChain(string memory chainAlias, FhevmChain memory chain) public {
+        setFhevmChain(chainAlias, chain);
+    }
+
     function exposed_setFallbackToDefaultFhevmRpcUrls(bool useDefault) public {
         setFallbackToDefaultFhevmRpcUrls(useDefault);
     }
@@ -236,6 +240,32 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
         local.kmsGeneration = makeAddr("kmsGeneration");
         setFhevmChain("localstandin", local);
         assertEq(getFhevmChain("local", 900016).kmsGeneration, local.kmsGeneration);
+    }
+
+    /// AVOID (changelog 0.14.1): a copy of the Sepolia entry, to register another chain of `testnet`, keeps the
+    /// `kmsGeneration` of Sepolia, and `setFhevmChain` reverts.
+    function test_AVOID_copyTheSepoliaEntryForAnotherTestnetChain_reverts() public {
+        StdFhevmChainsMock stdFhevmChainsMock = new StdFhevmChainsMock();
+        FhevmChain memory foo = getFhevmChain("testnet", "sepolia");
+        foo.chainId = 0xdeadbeef; // AVOID: kmsGeneration is still the one of Sepolia
+        assertNotEq(foo.kmsGeneration, address(0));
+
+        vm.expectRevert(
+            bytes(LibFhevmFail.kmsGenerationNotCanonical("testnet", "foo", 0xdeadbeef, 11155111, foo.kmsGeneration))
+        );
+        stdFhevmChainsMock.exposed_setFhevmChain("foo", foo);
+    }
+
+    /// DO (changelog 0.14.1): the same copy, with `kmsGeneration` at the zero address, registers.
+    function test_DO_copyTheSepoliaEntryWithKmsGenerationCleared_registers() public {
+        FhevmChain memory foo = getFhevmChain("testnet", "sepolia");
+        foo.chainId = 0xdeadbeef;
+        foo.kmsGeneration = address(0); // DO: foo is not the canonical chain of testnet
+
+        setFhevmChain("foo", foo);
+
+        assertEq(getFhevmChain("testnet", 0xdeadbeef).chainAlias, "foo");
+        assertEq(getFhevmChain("testnet", 0xdeadbeef).kmsGeneration, address(0));
     }
 
     /// A chain ID is only taken within its group: registering it under another group is not a clash.
