@@ -127,13 +127,14 @@ The local stack applies the caps of the protocol. A long chain of dependent oper
 
 ```solidity
 function test_theLocalStackCapsDepth() public {
-    vm.expectRevert(DEPTH_EXCEEDED);
+    vm.expectRevert(IHCULimit.HCUTransactionDepthLimitExceeded.selector);
     chain.run(TOO_DEEP);
 }
 ```
 
 A chain of dependent operations that is too deep reverts with `HCUTransactionDepthLimitExceeded()`. Here
-`chain.run(TOO_DEEP)` makes 40 dependent additions in one call.
+`chain.run(TOO_DEEP)` makes 40 dependent additions in one call. `IHCULimit` declares the error: import it from
+`@fhevm/forge/interfaces/IHCULimit.sol`.
 
 To lift the depth cap only, call `disableHCUDepthLimit()`. The depth cap becomes equal to the transaction cap, and the
 transaction and block caps still apply:

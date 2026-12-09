@@ -47,7 +47,7 @@ forge test --match-path test/examples/FHECounterOnBehalf.t.sol --match-test '^te
 
 ```solidity
 function test_failsWithoutAclPermission() public {
-    vm.expectPartialRevert(ACL_NOT_ALLOWED);
+    vm.expectPartialRevert(IFHEVMExecutor.ACLNotAllowed.selector);
     vm.prank(carol);
     testTrivialPermissions.computeFheAdd();
 }
@@ -56,7 +56,8 @@ function test_failsWithoutAclPermission() public {
 A contract needs a permission on a handle to compute on the handle. `TestTrivialPermissions` stores `FHE.asEuint32(123)`
 in its constructor and never calls `FHE.allowThis`, so the permission ended with the deployment transaction.
 `computeFheAdd` then calls `FHE.add` on the handle, and the FHEVM executor reverts with
-`ACLNotAllowed(handle, account)`, where `account` is the address of `TestTrivialPermissions`.
+`ACLNotAllowed(handle, account)`, where `account` is the address of `TestTrivialPermissions`. `IFHEVMExecutor`
+declares the error: import it from `@fhevm/forge/interfaces/IFHEVMExecutor.sol`.
 
 The sender does not change the result: the permission that is missing belongs to the contract, not to Carol.
 
