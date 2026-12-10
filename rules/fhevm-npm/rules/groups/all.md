@@ -4319,7 +4319,7 @@ protocol, and not how a plugin of that tool works.
   alone: in the sidebar, in the table of contents, and in a link from another page. A heading made of a generic noun
   ("The table", "Overview", "Details", "Notes") says nothing out of context.
   - Not OK: "## The table", over the list of the FHEVM stacks that the installed version knows.
-  - OK: "## Built-in FHEVM stacks". A link "[Built-in FHEVM stacks](../entries/…)" tells the reader where it leads.
+  - OK: "## Built-in FHEVM stacks". A link `[Built-in FHEVM stacks](…)` tells the reader where it leads.
 
 #### Words
 
