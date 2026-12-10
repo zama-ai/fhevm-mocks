@@ -1,0 +1,22 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "inputVerifier.DeserializingInputProofFail",
+  "api": {
+    "kind": "error",
+    "contract": "IInputVerifier",
+    "source": "pkg/src/interfaces/IInputVerifier.sol",
+    "name": "DeserializingInputProofFail",
+    "parameters": []
+  },
+  "doc": {
+    "summary": "Reverts `FHE.fromExternal` when the proof is shorter than its header says.",
+    "description": "`DeserializingInputProofFail` is the revert of the input verifier when the proof does not hold the handles and the signatures that its first two bytes announce. It is the revert of a truncated proof.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/inputVerifier/InputVerifierErrors.t.sol", "region": "deserializingInputProofFail" }
+    ],
+    "related": ["inputVerifier.InvalidIndex"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-125G/g2KJrsf2ANqOX/j6IlbR8+U4+v1Xj/Pa8+jGS0="
+  }
+}

@@ -1039,6 +1039,13 @@ test('the group of an interface drops its I: IFhevm is fhevm', () => {
   assert.equal(groupIdOf('ZamaConfig'), 'zamaConfig');
 });
 
+test('a leading acronym is one word, all in lower case: IACL is acl, IFHEVMExecutor is fhevmExecutor', () => {
+  assert.equal(groupIdOf('IACL'), 'acl');
+  assert.equal(groupIdOf('IFHEVMExecutor'), 'fhevmExecutor');
+  assert.equal(groupIdOf('IHCULimit'), 'hcuLimit');
+  assert.equal(groupIdOf('IInputVerifier'), 'inputVerifier');
+});
+
 test('an untagged error or constant of a public source is a violation, and gets no reference file', () => {
   const result = plan({
     existing: withDoc(new Map()),
@@ -1235,4 +1242,153 @@ test('a Not OK example may skip the element when another example calls it; alone
 
   const alone = plan({ existing: withFile(documented(referenceApi(), doc([notOk]))), examples });
   assert.ok(messages(alone).some((message) => message.includes("region 'other' never calls")));
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// Deprecation
+////////////////////////////////////////////////////////////////////////////////
+
+/** The element that replaces `encrypt.encryptBool` in the deprecation tests. */
+const replacement = (overrides: Partial<ApiFunction> = {}) =>
+  apiFunction({
+    name: 'encryptBoolean',
+    signature: 'encryptBoolean(bool)',
+    declaration: 'function encryptBoolean(bool value) internal returns (externalEbool handle, bytes memory proof)',
+    apiTag: 'encrypt.encryptBoolean',
+    ...overrides,
+  });
+const deprecatedSource = (replacedBy = 'encrypt.encryptBoolean') => apiFunction({ deprecatedBy: replacedBy });
+const withDeprecated = (deprecated?: unknown) =>
+  withFile(
+    documented(referenceApi(), {
+      ...writtenDoc(referenceApi()),
+      ...(deprecated === undefined ? {} : { deprecated }),
+    }),
+  );
+const DEPRECATED = { since: '0.14.1', replacedBy: 'encrypt.encryptBoolean' };
+const deprecationMessages = (result: Parameters<typeof messages>[0]) =>
+  messages(result).filter((message) => message.includes('deprecat') || message.includes('replaced by'));
+
+test('a deprecated element agrees with its source: the tag and the doc go together, in both directions', () => {
+  assert.deepEqual(
+    deprecationMessages(plan({ functions: [deprecatedSource(), replacement()], existing: withDeprecated() })),
+    [
+      `${PATH}: the source marks it '@custom:deprecated encrypt.encryptBoolean', but the doc has no 'deprecated': ` +
+        'add { since, replacedBy }',
+    ],
+  );
+  assert.deepEqual(
+    deprecationMessages(plan({ functions: [apiFunction(), replacement()], existing: withDeprecated(DEPRECATED) })),
+    [`${PATH}: the doc has 'deprecated', but the source has no '@custom:deprecated' tag: add the tag, or remove it`],
+  );
+  assert.deepEqual(
+    deprecationMessages(plan({ functions: [deprecatedSource(), replacement()], existing: withDeprecated(DEPRECATED) })),
+    [],
+  );
+});
+
+test('a deprecated element names one replacement: the same in the source and the doc', () => {
+  const result = plan({
+    functions: [deprecatedSource(), replacement()],
+    existing: withDeprecated({ since: '0.14.1', replacedBy: 'encrypt.encryptBool' }),
+  });
+
+  assert.ok(
+    deprecationMessages(result).includes(
+      `${PATH}: the doc says it is replaced by 'encrypt.encryptBool', the source by 'encrypt.encryptBoolean': ` +
+        'make them agree',
+    ),
+  );
+});
+
+test('the replacement of a deprecated element is a tagged API element that is not deprecated itself', () => {
+  assert.deepEqual(
+    deprecationMessages(
+      plan({
+        functions: [deprecatedSource('encrypt.nope'), replacement()],
+        existing: withDeprecated({ since: '0.14.1', replacedBy: 'encrypt.nope' }),
+      }),
+    ),
+    [`${PATH}: it is replaced by 'encrypt.nope', which no tagged API element has: name an element of the API`],
+  );
+  assert.ok(
+    deprecationMessages(
+      plan({
+        functions: [deprecatedSource(), replacement({ deprecatedBy: 'encrypt.encryptBool' })],
+        existing: withDeprecated(DEPRECATED),
+      }),
+    ).includes(`${PATH}: it is replaced by 'encrypt.encryptBoolean', which is deprecated too: name its replacement`),
+  );
+});
+
+test('the overloads of a deprecated function are all deprecated, by the same replacement', () => {
+  const overloadOf = (deprecatedBy?: string) =>
+    apiFunction({
+      signature: 'encryptBool(bool,address)',
+      ...(deprecatedBy === undefined ? {} : { deprecatedBy }),
+    });
+
+  assert.ok(
+    deprecationMessages(
+      plan({ functions: [deprecatedSource(), overloadOf(), replacement()], existing: withDeprecated(DEPRECATED) }),
+    ).includes(`${PATH}: its overloads do not agree on '@custom:deprecated': tag them all, with the same replacement`),
+  );
+});
+
+test('a related link never sends a reader to a deprecated element: it names the replacement', () => {
+  const typeFile = documentedType(typeApi(), {
+    ...EMPTY_DOC,
+    reviewedApi: apiDigest(typeApi()),
+    summary: 'A typed value.',
+    description: 'Built by `tv*`.',
+    examples: [{ path: 'test/examples/encrypt/Tv.t.sol', region: 'tv' }],
+    related: ['encrypt.encryptBool'],
+  });
+  const result = typePlan({ types: [apiType()], typeFile, functions: [deprecatedSource(), replacement()] });
+
+  assert.ok(
+    messages(result).includes(
+      `${TYPE_PATH}: related names 'encrypt.encryptBool', which is deprecated: name its replacement 'encrypt.encryptBoolean'`,
+    ),
+  );
+});
+
+test('a type, an error and a constant follow their @custom:deprecated tag, as a function does', () => {
+  const missing = (path: string) =>
+    `${path}: the source marks it '@custom:deprecated encrypt.encryptBool', but the doc has no 'deprecated': ` +
+    'add { since, replacedBy }';
+
+  const typeResult = typePlan({
+    types: [apiType({ deprecatedBy: 'encrypt.encryptBool' })],
+    typeFile: documentedType(),
+  });
+  assert.ok(deprecationMessages(typeResult).includes(missing(TYPE_PATH)));
+
+  const existing = withDoc(new Map());
+  existing.set('plaintexts/IndexOutOfBounds.json', {
+    $schema: '../error.schema.json',
+    id: 'plaintexts.IndexOutOfBounds',
+    api: { kind: 'error', contract: 'LibPlaintexts', source: LIB_SOURCE, name: 'IndexOutOfBounds', parameters: [] },
+    doc: EMPTY_DOC,
+  });
+  existing.set('chains/FHEVM_TESTNET_GROUP.json', {
+    $schema: '../constant.schema.json',
+    id: 'chains.FHEVM_TESTNET_GROUP',
+    api: {
+      kind: 'constant',
+      contract: 'StdFhevmChains',
+      source: 'pkg/src/StdFhevmChains.sol',
+      name: 'FHEVM_TESTNET_GROUP',
+      type: 'string',
+      value: '"testnet"',
+    },
+    doc: EMPTY_DOC,
+  });
+  const result = plan({
+    existing,
+    errors: [apiError({ deprecatedBy: 'encrypt.encryptBool' })],
+    constants: [apiConstant({ deprecatedBy: 'encrypt.encryptBool' })],
+  });
+  assert.ok(deprecationMessages(result).includes(missing('plaintexts/IndexOutOfBounds.json')));
+  assert.ok(deprecationMessages(result).includes(missing('chains/FHEVM_TESTNET_GROUP.json')));
 });

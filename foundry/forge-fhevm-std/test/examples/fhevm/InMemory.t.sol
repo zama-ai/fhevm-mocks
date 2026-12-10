@@ -28,9 +28,10 @@ contract FhevmInMemoryExample is TestFhevm {
         FhevmProtocolConfig memory config = fhevm.protocol();
 
         // EncryptedValues stored the addresses of its FHEVM contracts in its constructor: the same three addresses.
-        assertEq(getCoprocessorConfig(address(values)).ACLAddress, config.acl);
-        assertEq(getCoprocessorConfig(address(values)).CoprocessorAddress, config.executor);
-        assertEq(getCoprocessorConfig(address(values)).KMSVerifierAddress, config.kmsVerifier);
+        FhevmProtocolConfig memory stored = getFhevmCoprocessorConfigOf(address(values));
+        assertEq(stored.acl, config.acl);
+        assertEq(stored.executor, config.executor);
+        assertEq(stored.kmsVerifier, config.kmsVerifier);
     }
 
     // [!endregion protocol]

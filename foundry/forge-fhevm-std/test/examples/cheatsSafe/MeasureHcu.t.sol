@@ -4,15 +4,13 @@ pragma solidity ^0.8.24;
 import {euint32} from "encrypted-types/EncryptedTypes.sol";
 
 import {TestFhevm} from "../../../pkg/src/TestFhevm.sol";
+import {IHCULimit} from "../../../pkg/src/interfaces/IHCULimit.sol";
 import {FhevmHCUMeter} from "../../../pkg/src/_private/FhevmVm.sol";
 import {EncryptedValues} from "../contracts/EncryptedValues.sol";
 
 /// @notice The examples of the HCU functions: quoted from their regions. `values` holds one encrypted value of each
 ///         type, and computes on them.
 contract MeasureHcuExample is TestFhevm {
-    /// `HCUTransactionDepthLimitExceeded()` of the HCU limit contract of the protocol.
-    bytes4 internal constant DEPTH_EXCEEDED = bytes4(keccak256("HCUTransactionDepthLimitExceeded()"));
-
     EncryptedValues internal values;
 
     function setUp() public override {
@@ -71,7 +69,7 @@ contract MeasureHcuExample is TestFhevm {
     // [!region disableHCUDepthLimit]
     function test_liftTheDepthCap() public {
         // 40 dependent additions in one call: deeper than the depth cap.
-        vm.expectRevert(DEPTH_EXCEEDED);
+        vm.expectRevert(IHCULimit.HCUTransactionDepthLimitExceeded.selector);
         values.doubleUint64(40);
 
         disableHCUDepthLimit();

@@ -275,11 +275,13 @@ library LibHack {
 
     /// @dev Entry `c` of a `mapping(uint256 => T)` at field `field`.
     function _mapSlot(uint256 c, uint256 field) private pure returns (bytes32) {
+        // forge-lint: disable-next-line(asm-keccak256)
         return keccak256(abi.encode(c, BASE + field));
     }
 
     /// @dev Entry `[c][signer]` of `isKmsSignerForContext`.
     function _isSignerSlot(uint256 c, address signer) private pure returns (bytes32) {
+        // forge-lint: disable-next-line(asm-keccak256)
         return keccak256(abi.encode(signer, _mapSlot(c, F_IS_SIGNER)));
     }
 

@@ -1,27 +1,26 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
-import {ZamaConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
-
+import {FhevmProtocolConfig} from "../../../pkg/src/IFhevm.sol";
 import {TestFhevm} from "../../../pkg/src/TestFhevm.sol";
 import {EncryptedValues} from "../contracts/EncryptedValues.sol";
 
-/// @notice The example of `getCoprocessorConfig`: quoted from its region.
+/// @notice The example of `getFhevmCoprocessorConfigOf`: quoted from its region.
 contract CoprocessorConfigExample is TestFhevm {
-    // [!region getCoprocessorConfig]
-    function test_readTheFhevmAddressesOfAContract() public {
+    // [!region getFhevmCoprocessorConfigOf]
+    function test_aContractPointsAtTheCurrentStack() public {
         // EncryptedValues inherits ZamaEthereumConfig: its constructor stored the addresses of the FHEVM contracts.
         EncryptedValues values = new EncryptedValues();
 
-        assertEq(getCoprocessorConfig(address(values)).ACLAddress, ZamaConfig.getEthereumCoprocessorConfig().ACLAddress);
-        assertEq(
-            getCoprocessorConfig(address(values)).CoprocessorAddress,
-            ZamaConfig.getEthereumCoprocessorConfig().CoprocessorAddress
-        );
+        FhevmProtocolConfig memory config = getFhevmCoprocessorConfigOf(address(values));
+        FhevmProtocolConfig memory stack = fhevm.protocol();
+        assertEq(config.acl, stack.acl, "the ACL of the stack");
+        assertEq(config.executor, stack.executor, "the FHEVM executor of the stack");
+        assertEq(config.kmsVerifier, stack.kmsVerifier, "the KMS verifier of the stack");
 
         // An account with no configuration reads as zero addresses.
-        assertEq(getCoprocessorConfig(makeAddr("alice")).ACLAddress, address(0));
+        assertEq(getFhevmCoprocessorConfigOf(makeAddr("alice")).acl, address(0));
     }
 
-    // [!endregion getCoprocessorConfig]
+    // [!endregion getFhevmCoprocessorConfigOf]
 }

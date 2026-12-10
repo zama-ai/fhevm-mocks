@@ -12,6 +12,7 @@ This folder holds the rule books and the definitions of the repository. Each boo
 | [fhevm-npm/rules/](fhevm-npm/rules/README.md)                          | The rules of the npm workspace, `NR-<NN>`                                                                                |
 | [fhevm-npm/definitions/](fhevm-npm/definitions/README.md)              | The terms of the npm workspace, `ND-<NN>`                                                                                |
 | [fhevm-npm/WORKSPACE.md](fhevm-npm/WORKSPACE.md)                       | What the npm rules are for, and how generations live side by side                                                        |
+| [qa/rules/](qa/rules/README.md)                                        | The QA rules of every release, before and after the publish, `QAR-<NN>`                                                  |
 | [\_\_issues\_\_/](__issues__/README.md)                                | The open work on the rules and the definitions, `I-<NN>`. An entry lists the issues that affect it in its `issues` field |
 
 ## Change a rule or a definition
@@ -26,6 +27,7 @@ node .claude/skills/reg/generate-index.mjs --check rules/global/rules
 node .claude/skills/reg/generate-index.mjs --check rules/forge-fhevm-std/rules
 node .claude/skills/reg/generate-index.mjs --check rules/fhevm-npm/rules
 node .claude/skills/reg/generate-index.mjs --check rules/fhevm-npm/definitions
+node .claude/skills/reg/generate-index.mjs --check rules/qa/rules
 node .claude/skills/reg/generate-index.mjs --check rules/__issues__
 ```
 

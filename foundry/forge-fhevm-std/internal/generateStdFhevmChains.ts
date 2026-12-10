@@ -450,18 +450,11 @@ function networkChainsOf(config: ChainsConfig, aliases: ChainAliases): readonly 
 export function renderChainsDoc(template: string, config: ChainsConfig, aliases: ChainAliases): string {
   const code = (value: string): string => `\`${value}\``;
   const chains = [localChainOf(template), ...networkChainsOf(config, aliases)];
-  const defaults = defaultGroupsOf(chains, template);
 
   const out: string[] = [DOC_BEGIN, '', '### Built-in chains', ''];
-  out.push(
-    '| Group | Alias | Chain id | Default group of the alias | Built-in RPC URL |',
-    '| --- | --- | --- | --- | --- |',
-  );
+  out.push('| Group | Alias | Chain id |', '| --- | --- | --- |');
   for (const chain of chains) {
-    const isDefault = defaults.get(chain.alias) === chain.group ? 'Yes' : 'No';
-    out.push(
-      `| ${code(chain.group)} | ${code(chain.alias)} | ${String(chain.chainId)} | ${isDefault} | ${chain.rpcUrl} |`,
-    );
+    out.push(`| ${code(chain.group)} | ${code(chain.alias)} | ${String(chain.chainId)} |`);
   }
 
   out.push('', '### Relayers', '', '| Group | Relayer URL |', '| --- | --- |');

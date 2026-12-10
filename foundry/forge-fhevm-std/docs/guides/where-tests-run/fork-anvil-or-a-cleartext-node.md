@@ -144,7 +144,7 @@ deploys nothing.
 To give the remote node an alias of its own, declare the alias in `[rpc_endpoints]`, and fork the node with
 `fhevm.createSelectFork(cleartextChain("<alias>"))`. `cleartextChain` takes the chain id from the fork. If that chain
 id is not 31337, the `ZamaConfig` of a production contract has no addresses for it: see
-[Test on a chain without FHEVM](test-on-a-chain-without-fhevm.md). For a stack at other addresses, register the
+[Give a contract its FHEVM stack](give-a-contract-its-fhevm-stack.md). For a stack at other addresses, register the
 addresses with `setFhevmChain`: [Chains and RPC](../../reference/chains-and-rpc.md) describes the fields.
 
 The library writes the stack onto a node only when the node answers `anvil_nodeInfo`. On a node that is not anvil, the

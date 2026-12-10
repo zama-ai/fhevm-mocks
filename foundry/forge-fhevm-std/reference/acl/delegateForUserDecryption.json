@@ -1,0 +1,49 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "acl.delegateForUserDecryption",
+  "api": {
+    "contract": "IACL",
+    "source": "pkg/src/interfaces/IACL.sol",
+    "name": "delegateForUserDecryption",
+    "overloads": [
+      {
+        "visibility": "external",
+        "stateMutability": "nonpayable",
+        "parameters": [
+          {
+            "name": "delegate",
+            "type": "address",
+            "description": "The account that may decrypt, on behalf of the caller, the values that the caller may decrypt."
+          },
+          {
+            "name": "contractAddress",
+            "type": "address",
+            "description": "The contract through which the delegate decrypts: the delegation covers the values of this contract only."
+          },
+          {
+            "name": "expirationDate",
+            "type": "uint64",
+            "description": "The time, in seconds since the Unix epoch, after which the delegation ends."
+          }
+        ],
+        "returns": []
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Lets another account decrypt, through one contract and until a date, the values that the caller may decrypt.",
+    "description": "In production, an account calls the ACL directly to delegate its user decryptions: the delegate then signs a permit that names the account as the delegator, and decrypts what the account may decrypt through `contractAddress`. A test does the same with `vm.prank(delegator)` and a call on the ACL of the current stack, `IACL(fhevm.protocol().acl)`, in memory or on a fork. `getUserDecryptionDelegationExpirationDate` reads the date back.\n\nThe ACL refuses a delegation to the caller itself with `SenderCannotBeDelegate`, and an expiration date that is not later than the timestamp of the current block with `ExpirationDateInThePast`. A contract delegates its own decryptions with `FHE.delegateUserDecryption`.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/acl/AclDelegate.t.sol", "region": "delegateForUserDecryption" },
+      { "path": "test/examples/acl/AclDelegate.t.sol", "region": "delegateRefused" }
+    ],
+    "related": [
+      "acl.getUserDecryptionDelegationExpirationDate",
+      "acl.SenderCannotBeDelegate",
+      "decrypt.signLegacyDecryptionPermit"
+    ],
+    "seeAlso": [],
+    "reviewedApi": "sha256-rmGHvtDGpd3GdrR5+FS+adjh0P7RV/wkXIPsxEQu5GE="
+  }
+}

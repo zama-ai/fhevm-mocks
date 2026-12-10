@@ -16,16 +16,15 @@ Call `fhevm.createSelectFork` with the chain that `getFhevmChain` returns:
 <!-- source: test/fork/SepoliaFHETestAdd.t.sol#forkSepolia -->
 
 ```solidity
-// One line: fork, and name the stack the fork is on. The SDK prepares it (signers, replay,
-// protocol) at the first call below; nothing else to set up.
-FhevmChain memory sepolia = ForkBlocks.withPrivateRpc(getFhevmChain("testnet", "sepolia"), "sepolia");
-fhevm.createSelectFork(sepolia, ForkBlocks.pinnedOrRecent(sepolia.rpcUrl, "SEPOLIA_FORK_BLOCK"));
+// One line: fork Sepolia at `forkBlock`, and name the FHEVM stack of the fork. The library prepares
+// the stack at the first call to the library; nothing else to set up.
+fhevm.createSelectFork(getFhevmChain("sepolia"), forkBlock);
 ```
 
-`getFhevmChain("testnet", "sepolia")` returns the Sepolia stack: the chain id, the RPC URL, and the addresses of the
-FHEVM contracts. `fhevm.createSelectFork` forks Sepolia and points the library at that stack. The test also uses
-`ForkBlocks`, a helper of this repository: in your own test, write
-`fhevm.createSelectFork(getFhevmChain("testnet", "sepolia"))`, with a block number as an optional second argument.
+`getFhevmChain("sepolia")` returns the Sepolia stack of the `testnet` group, the default group of `sepolia`: the chain
+id, the RPC URL, and the addresses of the FHEVM contracts. [Choose the chain and the group](#choose-the-chain-and-the-group)
+explains groups. `fhevm.createSelectFork` forks Sepolia at `forkBlock` and points the library at that stack. The block
+number is optional, and advised: [Pin the block](#pin-the-block) says why, and how to choose it.
 
 `fhevm` is a member of the test contract, as `vm` is: a test that inherits `TestFhevm` needs no import.
 
@@ -81,6 +80,154 @@ default group of the alias.
 
 To change the default group of an alias, call `setDefaultFhevmGroup(alias, group)`.
 [Chains and RPC](../../reference/chains-and-rpc.md) lists every alias and group.
+
+## Fork a chain that the table does not list
+
+Zama deploys FHEVM on new chains between versions of `@fhevm/forge`, so the table of the installed version can miss a
+chain that runs FHEVM. To fork that chain, register its stack with `setFhevmChain`, with the addresses of the
+[contract addresses](https://docs.zama.org/protocol/solidity-guides/smart-contract/configure/contract_addresses) page
+of the protocol.
+
+The example below uses BNB Smart Chain mainnet, chain 56. The table of this version lists the chain: suppose that the
+table does not, as in an earlier version. The code then registers the stack:
+
+<!-- source: test/fork/UnlistedChainBnbMainnet.t.sol#registerMissingChain -->
+
+```solidity
+/// Registers the BNB Smart Chain mainnet stack when the installed table does not list it.
+function _registerBnbMainnet() internal {
+    // The addresses of the contract addresses page of the protocol.
+    FhevmChainData memory bnbMainnet = FhevmChainData({
+        fhevmGroup: "mainnet",
+        chainId: 56,
+        rpcUrl: "", // empty: the RPC URL of the alias `bnb_smart_chain`, as for a built-in chain
+        relayerUrl: "https://relayer.mainnet.zama.org",
+        acl: 0xf54F39596A0CADd7b6f3611053e710CC334f5bc9,
+        fhevmExecutor: 0x2bD8708Aab9DE5D65f52E351893878e4D6a0db25,
+        inputVerifier: 0x0F2F81FCE830d920B83fF67BA0b3CB2F1eD05104,
+        kmsVerifier: 0x38956e8Cf7Fd93C1EC70740b14Ba81CB75cFa06F,
+        protocolConfig: 0xe66Ce856Eb5206237b3F5e6bC33B76aeEE05D839,
+        kmsGeneration: address(0), // BNB is not the canonical chain of `mainnet`
+        decryption: 0x0f6024a97684f7d90ddb0fAAD79cB15F2C888D24,
+        inputVerification: 0xcB1bB072f38bdAF0F328CdEf1Fc6eDa1DF029287
+    });
+    if (!_hasStack(getFhevmChains(56), "mainnet")) setFhevmChain("bnb_smart_chain", bnbMainnet);
+}
+
+/// Whether `stacks` holds a stack of `group`.
+function _hasStack(FhevmChain[] memory stacks, string memory group) internal pure returns (bool) {
+    for (uint256 i = 0; i < stacks.length; i++) {
+        if (keccak256(bytes(stacks[i].fhevmGroup)) == keccak256(bytes(group))) return true;
+    }
+    return false;
+}
+```
+
+Call `_registerBnbMainnet()` in `setUp`, then fork as for a built-in chain:
+`fhevm.createSelectFork(getFhevmChain("mainnet", "bnb_smart_chain"))`. A registered stack forks as a built-in one.
+`_hasStack` is code of the test, not of the library: the registration runs only when the table has no `mainnet` stack
+for chain 56. Once a version lists the chain, the test uses the built-in stack, with no change.
+
+- **Do** register the chain under its forge-std alias, as `bnb_smart_chain` for chain 56, and only when the table has
+  no stack of the group for the chain id.
+- **Do** leave `kmsGeneration` at the zero address, unless the chain is the canonical chain of its group: Ethereum for
+  `mainnet`, Sepolia for `testnet`. `setFhevmChain` reverts on any other chain that sets `kmsGeneration`.
+- **Avoid** a registration under another alias with no guard. In a group, a chain id has one alias. When a later
+  version lists the chain, the registration reverts:
+
+<!-- source: test/fork/UnlistedChainBnbMainnet.t.sol#avoidOtherAlias -->
+
+```solidity
+/// AVOID: an unguarded registration under another alias. Once the table lists chain 56, the call reverts.
+function test_AVOID_registerAListedChainUnderAnotherAlias_reverts() public {
+    FhevmChain memory bnbMainnet = getFhevmChain("mainnet", "bnb_smart_chain");
+
+    vm.expectRevert(
+        bytes(
+            'StdFhevmChains setFhevmChain(string,FhevmChainData): Chain ID 56 already used by "bnb_smart_chain" in FHEVM group "mainnet".'
+        )
+    );
+    this.setFhevmChainExternally("bsc", bnbMainnet); // AVOID: "bsc" is not the forge-std alias of chain 56
+}
+```
+
+The table lists chain 56 under `bnb_smart_chain` in the `mainnet` group, so `setFhevmChain` refuses a second alias for
+the same chain id. Under the forge-std alias and with no guard, the registration does not revert: it replaces the
+built-in stack with the addresses that the test copied, which can be out of date.
+
+When the `ZamaConfig` of your `@fhevm/solidity` does not list the chain either, a production contract cannot deploy on
+the fork. [Test on a chain without FHEVM](test-on-a-chain-without-fhevm.md) shows why, and
+[Give a contract its FHEVM stack](give-a-contract-its-fhevm-stack.md) shows how to deploy the contract anyway.
+
+### Name the chains that run no FHEVM
+
+A chain that the table does not list can still run FHEVM, and a later version of `@fhevm/forge` can list it. Suppose
+that a helper of your tests picks the cleartext stack whenever the table has no stack for the chain id:
+
+<!-- source: test/examples/chains/NoFhevmChains.t.sol#avoidHelper -->
+
+```solidity
+/// AVOID: when a later version lists the chain, the test changes stack without any error.
+function _chainOfAvoid(uint256 chainId, string memory chainAlias) internal returns (FhevmChain memory) {
+    FhevmChain[] memory stacks = getFhevmChains(chainId);
+    return stacks.length == 0 ? cleartextChain(chainAlias) : stacks[0];
+}
+```
+
+On a chain `foo`, with chain id `0xdeadbeef`, the helper switches stack when the table starts to list `foo`:
+
+<!-- source: test/examples/chains/NoFhevmChains.t.sol#avoidSwitch -->
+
+```solidity
+/// AVOID: the same helper picks the cleartext stack, then the stack of foo once the table lists foo.
+function test_AVOID_missingFromTheTableReadAsNoFhevm_switchesStackSilently() public {
+    FhevmChain memory before = _chainOfAvoid(FOO_CHAIN_ID, "foo");
+    assertEq(before.fhevmGroup, "local"); // the cleartext stack
+
+    _registerFoo(); // plays the part of the upgrade that lists foo
+
+    FhevmChain memory afterUpgrade = _chainOfAvoid(FOO_CHAIN_ID, "foo");
+    assertEq(afterUpgrade.fhevmGroup, "mainnet"); // the stack of foo: no error, another stack
+    assertNotEq(afterUpgrade.acl, before.acl);
+}
+```
+
+Before the upgrade, the helper returns the cleartext stack of `cleartextChain`. After it, the helper returns the stack
+of `foo`, at other addresses. Nothing reverts, so the test runs another stack without any error. In the test,
+`_registerFoo` registers the stack of `foo` with `setFhevmChain`, as the upgrade would list it.
+
+Instead, name the chains that run no FHEVM, and send any other chain to `getFhevmChain`:
+
+<!-- source: test/examples/chains/NoFhevmChains.t.sol#doHelper -->
+
+```solidity
+/// DO: the chains that run no FHEVM, named one by one. Any other chain goes through `getFhevmChain`.
+function _chainOf(string memory chainAlias) internal returns (FhevmChain memory) {
+    bytes32 a = keccak256(bytes(chainAlias));
+    if (a == keccak256("arbitrum") || a == keccak256("base")) return cleartextChain(chainAlias);
+    return getFhevmChain(chainAlias); // reverts on an FHEVM chain that the table does not list
+}
+```
+
+On `foo`, which the helper does not name and the table does not list, the helper reverts:
+
+<!-- source: test/examples/chains/NoFhevmChains.t.sol#doReverts -->
+
+```solidity
+/// DO: on a chain that the helper does not name and that the table does not list, the helper reverts.
+function test_DO_namedNoFhevmChains_revertOnAChainMissingFromTheTable() public {
+    vm.expectRevert(
+        bytes('StdFhevmChains getFhevmChain(string): Chain with alias "foo" not found in any FHEVM group.')
+    );
+    this.chainOfExternally("foo");
+}
+```
+
+The test fails loudly, and the fix is to register the stack of `foo`, as above. Once the stack is registered, or a
+later version lists `foo`, the helper returns that stack.
+
+- **Do** name the chains that run no FHEVM, one by one, and call `cleartextChain` only for them.
+- **Avoid** reading a chain missing from the table as a chain without FHEVM: a later version can list the chain.
 
 ## Set the RPC URL
 
@@ -243,6 +390,8 @@ A fork of a chain whose protocol the library supports draws nothing from the gen
   values that the fork did not compute.
 - [Switch forks and snapshots](switch-forks-and-snapshots.md): several forks in one test.
 - [Chains and RPC](../../reference/chains-and-rpc.md): the built-in chains, groups, and endpoints.
+- [Give a contract its FHEVM stack](give-a-contract-its-fhevm-stack.md): deploy a contract on a chain that the
+  `ZamaConfig` of your `@fhevm/solidity` does not list.
 - The [API reference](../../../reference/) of `@fhevm/forge`.
 - [Contract addresses](https://docs.zama.org/protocol/solidity-guides/smart-contract/configure/contract_addresses), in
   the protocol docs.

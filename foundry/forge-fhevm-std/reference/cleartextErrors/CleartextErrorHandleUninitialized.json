@@ -1,0 +1,22 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorHandleUninitialized",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorHandleUninitialized",
+    "parameters": [{ "name": "handle", "type": "bytes32", "description": "The zero handle." }]
+  },
+  "doc": {
+    "summary": "Reverts a decryption, a conversion or a read of the zero handle: a value that nothing ever wrote.",
+    "description": "The zero handle is the value of an encrypted variable that was never set, as the balance of an account that never received anything. It has no cleartext, so a decryption of it is refused. Check that the value is initialized first, with `FHE.isInitialized` in the contract. The same error refuses the zero handle outside a decryption, as in `plaintextOf` and the conversions of the cheats.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol", "region": "handleUninitialized" }
+    ],
+    "related": ["decrypt.decrypt", "decryptPublic.decryptPublic"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-wG2S1D/a5teFLIIeu3emtZZ0BSwEHU2D+eU28lpQnT0="
+  }
+}

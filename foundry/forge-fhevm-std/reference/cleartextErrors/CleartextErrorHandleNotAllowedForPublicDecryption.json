@@ -1,0 +1,27 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorHandleNotAllowedForPublicDecryption",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorHandleNotAllowedForPublicDecryption",
+    "parameters": [
+      { "name": "handle", "type": "bytes32", "description": "The handle that is not publicly decryptable." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a public decryption of a value that no contract made publicly decryptable.",
+    "description": "`decryptPublic` decrypts a value only after a contract made it publicly decryptable with `FHE.makePubliclyDecryptable`. Check it with `isAllowedForDecryption` of the ACL.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/PublicDecryptionErrors.t.sol",
+        "region": "handleNotAllowedForPublicDecryption"
+      }
+    ],
+    "related": ["decryptPublic.decryptPublic", "acl.isAllowedForDecryption"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-tIjvTQTyKH3xU8zOyDR8tbDC4R4bk5DA/gEsHxqK5eQ="
+  }
+}

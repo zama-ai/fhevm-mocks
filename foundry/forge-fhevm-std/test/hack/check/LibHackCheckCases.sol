@@ -14,6 +14,8 @@ import {LocalHostBootstrap} from "../../../pkg/src/_host/_internal/LocalHostBoot
 interface IKmsVerifierReads {
     function getKmsSigners() external view returns (address[] memory);
     function getCurrentKmsContextId() external view returns (uint256);
+    // The name of the host function: the selector depends on it.
+    // forge-lint: disable-next-line(mixed-case-function)
     function verifyDecryptionEIP712KMSSignatures(bytes32[] memory, bytes memory, bytes memory) external returns (bool);
 }
 

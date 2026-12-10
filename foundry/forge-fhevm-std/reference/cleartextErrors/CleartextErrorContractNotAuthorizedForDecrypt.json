@@ -1,0 +1,32 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorContractNotAuthorizedForDecrypt",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorContractNotAuthorizedForDecrypt",
+    "parameters": [
+      { "name": "handle", "type": "bytes32", "description": "The handle of the request that is refused." },
+      {
+        "name": "contractAddress",
+        "type": "address",
+        "description": "The contract that holds no persistent permission on the value."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a user decryption through a contract that holds no permission on the value.",
+    "description": "A user decrypts a value through a contract only when the ACL gives that contract a persistent permission on it too, as `FHE.allowThis` grants. Decrypt through the contract that holds the value.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "contractNotAuthorizedForDecrypt"
+      }
+    ],
+    "related": ["decrypt.decrypt", "acl.persistAllowed"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-OIA0kt2UPwwHTllHn4LC5hIQJo8DGr2bMFNLI0WIBYU="
+  }
+}

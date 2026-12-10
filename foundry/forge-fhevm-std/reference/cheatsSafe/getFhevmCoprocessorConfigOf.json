@@ -1,0 +1,36 @@
+{
+  "$schema": "../function.schema.json",
+  "id": "cheatsSafe.getFhevmCoprocessorConfigOf",
+  "api": {
+    "contract": "StdFhevmCheatsSafe",
+    "source": "pkg/src/StdFhevmCheats.sol",
+    "name": "getFhevmCoprocessorConfigOf",
+    "overloads": [
+      {
+        "visibility": "internal",
+        "stateMutability": "view",
+        "parameters": [
+          { "name": "contractAddress", "type": "address", "description": "The contract whose configuration to read." }
+        ],
+        "returns": [
+          {
+            "name": "config",
+            "type": "FhevmProtocolConfig memory",
+            "description": "The addresses that `contractAddress` stored: `acl`, `executor` and `kmsVerifier`. All zero when the contract stored no configuration."
+          }
+        ]
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Returns the FHEVM addresses that a contract stored in its configuration: the ACL, the FHEVM executor and the KMS verifier.",
+    "description": "`getFhevmCoprocessorConfigOf(contractAddress)` reads the addresses of the FHEVM contracts that a contract stored in its configuration, from the storage of the contract, with no call to the contract. A contract that inherits a configuration of `@fhevm/solidity`, as `ZamaEthereumConfig`, stores those addresses at construction, through `FHE.setCoprocessor`. An address with no configuration, as an account or a contract that inherits no configuration, reads as three zero addresses.\n\nThe result is a `FhevmProtocolConfig`, the type that `fhevm.protocol()` returns for the current stack. A test compares the two, field by field, to check that a contract points at the current stack, in memory or on a fork.\n\nNot to be confused with `ZamaConfig.getCoprocessorConfig()` of `@fhevm/solidity`: that function returns the addresses compiled in for the current chain, which a contract is about to store, not the addresses a deployed contract stored.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/cheatsSafe/CoprocessorConfig.t.sol", "region": "getFhevmCoprocessorConfigOf" }
+    ],
+    "related": ["fhevm.protocol", "types.FhevmProtocolConfig"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-P94UL0rgPR7gVrrvu3hi/pGfFcJQRO9eTHGaaVXQsuw="
+  }
+}

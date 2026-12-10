@@ -1,0 +1,26 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "acl.DelegateCannotBeContractAddress",
+  "api": {
+    "kind": "error",
+    "contract": "IACL",
+    "source": "pkg/src/interfaces/IACL.sol",
+    "name": "DelegateCannotBeContractAddress",
+    "parameters": [
+      {
+        "name": "contractAddress",
+        "type": "address",
+        "description": "The contract that the delegation covers, also named as the delegate."
+      }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts `FHE.delegateUserDecryption` when the delegate is the contract that the delegation covers.",
+    "description": "`DelegateCannotBeContractAddress` is the revert of the ACL when a delegation of user decryption names the same address as the delegate and as the contract.",
+    "callouts": [],
+    "examples": [{ "path": "test/examples/acl/AclErrors.t.sol", "region": "delegateCannotBeContractAddress" }],
+    "related": ["acl.SenderCannotBeContractAddress"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-21xiSuQTBnR+FHAUSm8sT9euEzY6GTKjKbiytSBO7cE="
+  }
+}

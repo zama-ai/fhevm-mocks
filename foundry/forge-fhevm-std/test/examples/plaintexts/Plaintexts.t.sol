@@ -41,8 +41,9 @@ contract PlaintextsExample is TestFhevm {
         a.second = encryptValues(tvUint64(64), tvUint128(128), tvUint256(256), tvAddress(alice), address(vault), alice);
     }
 
-    function _all() private view returns (bytes memory) {
-        return abi.encode(
+    // [!region byIndex]
+    function test_readEachValueByItsIndex() public {
+        bytes memory values = abi.encode(
             vault.eBool(),
             vault.eUint8(),
             vault.eUint16(),
@@ -52,11 +53,7 @@ contract PlaintextsExample is TestFhevm {
             vault.eUint256(),
             vault.eAddress()
         );
-    }
-
-    // [!region byIndex]
-    function test_readEachValueByItsIndex() public {
-        Plaintexts memory clears = decrypt(_all(), address(vault), aliceKey);
+        Plaintexts memory clears = decrypt(values, address(vault), aliceKey);
 
         // The accessor of each value's type, at the index it was given.
         assertTrue(clears.boolAt(0));
@@ -73,7 +70,17 @@ contract PlaintextsExample is TestFhevm {
 
     // [!region byValue]
     function test_readEachValueByTheEncryptedValue() public {
-        Plaintexts memory clears = decrypt(_all(), address(vault), aliceKey);
+        bytes memory values = abi.encode(
+            vault.eBool(),
+            vault.eUint8(),
+            vault.eUint16(),
+            vault.eUint32(),
+            vault.eUint64(),
+            vault.eUint128(),
+            vault.eUint256(),
+            vault.eAddress()
+        );
+        Plaintexts memory clears = decrypt(values, address(vault), aliceKey);
 
         // No index to track: ask for the clear value of an encrypted value of the list.
         assertTrue(clears.plaintext(vault.eBool()));

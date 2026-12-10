@@ -1,0 +1,28 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorMaxDecryptionRequestBitSizeExceeded",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorMaxDecryptionRequestBitSizeExceeded",
+    "parameters": [
+      { "name": "maxBitSize", "type": "uint256", "description": "The most bits one request may decrypt: 2048." },
+      { "name": "totalBitSize", "type": "uint256", "description": "The bits of all the handles of the request." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a user or a public decryption of more bits than one request may hold.",
+    "description": "One request decrypts at most 2048 bits in total, as the gateway allows. A boolean counts 2 bits, an address 160, a `euint256` 256. Split a larger request into several.",
+    "callouts": [],
+    "examples": [
+      {
+        "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol",
+        "region": "maxDecryptionRequestBitSizeExceeded"
+      }
+    ],
+    "related": ["decrypt.decrypt", "decryptPublic.decryptPublic"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-uQ5Dux6RUtPTvL6028N7JFDuI+gscOYRlZ94B0eSn9k="
+  }
+}

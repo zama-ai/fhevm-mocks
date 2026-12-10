@@ -1,0 +1,26 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorUserDecryptionRequestExpired",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorUserDecryptionRequestExpired",
+    "parameters": [
+      { "name": "currentTimestamp", "type": "uint256", "description": "The timestamp of the block." },
+      { "name": "startTimestamp", "type": "uint256", "description": "The start of the permit." },
+      { "name": "durationDays", "type": "uint256", "description": "The duration of the permit, in days." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a user decryption whose permit has expired.",
+    "description": "A permit ends `durationDays` days after its start. After that, every decryption with it is refused: sign a new permit. A test that moves time with `vm.warp` meets this error once it passes the end of the permit.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol", "region": "userDecryptionRequestExpired" }
+    ],
+    "related": ["decrypt.decrypt", "decrypt.signLegacyDecryptionPermit"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-9vGnAyc90ZQhmmRLNdUxJGggDi7eJhANaS7m1+Jlh48="
+  }
+}

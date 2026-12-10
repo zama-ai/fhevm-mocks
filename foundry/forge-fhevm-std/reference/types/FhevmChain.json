@@ -55,7 +55,7 @@
       {
         "name": "kmsGeneration",
         "type": "address",
-        "description": "The address of the `KMSGeneration` contract of the chain, or the zero address on a chain that has none."
+        "description": "The address of the `KMSGeneration` contract of the chain, or the zero address on a chain that has none. Only the [canonical chain](docs:reference/chains-and-rpc.md#groups-and-aliases) of a group has one (Ethereum for group `mainnet`, Sepolia for group `testnet`): `setFhevmChain` reverts on any other chain that sets it."
       },
       {
         "name": "decryption",

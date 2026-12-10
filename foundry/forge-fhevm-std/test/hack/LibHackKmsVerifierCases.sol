@@ -27,6 +27,8 @@ interface IKmsVerifier {
         external
         view
         returns (address[] memory signers, uint256 threshold);
+    // The name of the host function: the selector depends on it.
+    // forge-lint: disable-next-line(mixed-case-function)
     function verifyDecryptionEIP712KMSSignatures(
         bytes32[] memory handlesList,
         bytes memory decryptedResult,

@@ -7,7 +7,7 @@ import {euint8, externalEuint8} from "encrypted-types/EncryptedTypes.sol";
 
 import {ICleartextACL} from "../../pkg/src/_host/ForgeFhevmDeploy.sol";
 import {ACL_ADDRESS} from "../../pkg/src/_host/ForgeFhevmDeploy.sol";
-import {ICleartextKMSVerifier} from "../../pkg/src/_host/_internal/interfaces/ICleartextKMSVerifier.sol";
+import {ICleartextErrors} from "../../pkg/src/ICleartextErrors.sol";
 
 import {TestFhevm, SignedDecryptionPermit, TransportKeypair, EncryptedInput} from "../../pkg/src/TestFhevm.sol";
 import {PERMIT_VERSION_V1} from "../../pkg/src/_private/DecryptPermitsConstants.sol";
@@ -72,7 +72,7 @@ contract DecryptUint8Test is TestFhevm {
 
         vm.expectRevert(
             abi.encodeWithSelector(
-                ICleartextKMSVerifier.CleartextErrorUserNotAuthorizedForDecrypt.selector, euint8.unwrap(value), bob
+                ICleartextErrors.CleartextErrorUserNotAuthorizedForDecrypt.selector, euint8.unwrap(value), bob
             )
         );
         this.decryptExternally(value, address(safe), keypair, bobsPermit);

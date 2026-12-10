@@ -1,0 +1,25 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorUnsupportedFheType",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorUnsupportedFheType",
+    "parameters": [
+      { "name": "handle", "type": "bytes32", "description": "The handle whose type does not decrypt." },
+      { "name": "fheType", "type": "uint8", "description": "The type byte of the handle." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a decryption of a handle whose type does not decrypt.",
+    "description": "A handle carries its type in its byte 30. A handle of a type that names no decryptable value is refused. A test meets this error only with a handle built by hand.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol", "region": "unsupportedFheType" }
+    ],
+    "related": ["decrypt.decrypt", "decryptPublic.decryptPublic"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-GcowpgyQw0li6VmNDa3iJTCNZl2TbkeLMxS6PdOsIUc="
+  }
+}

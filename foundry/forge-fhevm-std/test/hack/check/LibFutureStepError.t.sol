@@ -4,7 +4,7 @@ pragma solidity ^0.8.24;
 import {Test} from "forge-std/Test.sol";
 
 import {LibForgeFhevmSigners} from "../../../pkg/src/_host/LibForgeFhevmSigners.sol";
-import {LibKmsVerifier} from "../../../pkg/src/_host/shared/LibKmsVerifier.sol";
+import {ICleartextErrors} from "../../../pkg/src/ICleartextErrors.sol";
 import {LibFhevmFail} from "../../../pkg/src/_private/LibFhevmFail.sol";
 import {LibFutureStepError} from "../../../pkg/src/_private/LibFutureStepError.sol";
 import {LibHack} from "../../../pkg/src/_private/LibHack.sol";
@@ -41,7 +41,7 @@ contract LibFutureStepErrorTest is Test {
         assertEq(
             LibFutureStepError.nameOf(
                 abi.encodeWithSelector(
-                    LibKmsVerifier.CleartextErrorUserNotAuthorizedForDecrypt.selector, bytes32(0), address(1)
+                    ICleartextErrors.CleartextErrorUserNotAuthorizedForDecrypt.selector, bytes32(0), address(1)
                 )
             ),
             "CleartextErrorUserNotAuthorizedForDecrypt"

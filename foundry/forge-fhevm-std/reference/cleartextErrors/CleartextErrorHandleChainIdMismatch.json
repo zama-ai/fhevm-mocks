@@ -1,0 +1,26 @@
+{
+  "$schema": "../error.schema.json",
+  "id": "cleartextErrors.CleartextErrorHandleChainIdMismatch",
+  "api": {
+    "kind": "error",
+    "contract": "ICleartextErrors",
+    "source": "pkg/src/ICleartextErrors.sol",
+    "name": "CleartextErrorHandleChainIdMismatch",
+    "parameters": [
+      { "name": "handle", "type": "bytes32", "description": "The handle that names another chain." },
+      { "name": "handleChainId", "type": "uint64", "description": "The chain id that the handle carries." },
+      { "name": "blockChainId", "type": "uint64", "description": "The chain id of the current block." }
+    ]
+  },
+  "doc": {
+    "summary": "Reverts a decryption, a conversion or a read of a handle that belongs to another chain.",
+    "description": "A handle belongs to one chain only: this is a rule of the protocol, and the handle carries the id of its chain. The stack refuses a handle whose chain id is not the id of the chain that the test runs on.",
+    "callouts": [],
+    "examples": [
+      { "path": "test/examples/cleartextErrors/UserDecryptionErrors.t.sol", "region": "handleChainIdMismatch" }
+    ],
+    "related": ["decrypt.decrypt", "decryptPublic.decryptPublic"],
+    "seeAlso": [],
+    "reviewedApi": "sha256-q67umVi+m+C7NTWlBepwfZqMiDS7VNsnX29mpEZM+nQ="
+  }
+}

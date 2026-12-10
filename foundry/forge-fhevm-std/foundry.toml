@@ -14,11 +14,13 @@ bytecode_hash = "none"
 # The operator vector tests (test/ops) read their tfhe-rs-verified cases from the repository's shared
 # `operators-data/data`, kept once at the root so every package tests against the same vectors.
 # pkg/src and docs/reference: read by test/protocol/DevnetNotPublished.t.sol, which checks what the package publishes.
+# test: read by the guards of test/internal (NoDeprecatedCoprocessorConfig, CleartextErrorsArePublic), which scan the test sources.
 fs_permissions = [
     { access = "read", path = "../../operators-data/data" },
     { access = "read", path = "./pkg/src" },
     { access = "read", path = "./docs" },
     { access = "read", path = "./reference" },
+    { access = "read", path = "./test" },
 ]
 # test/spec holds the tests written first from the target spec: many fail by design
 # until the code reaches the target. The default build skips them; run them with `FOUNDRY_PROFILE=spec forge test`.
@@ -96,7 +98,8 @@ cache_path = "cache-lint"
 [lint]
 # test/ops/fixtures is GENERATED upstream (gen-op-dapp.py): one wrapper per FHE.sol overload, named
 # `<op>_e<L>_e<R>` so the vector tests can compute the name from operand widths — snake_case by design.
-ignore = ["pkg/src/_host/**/*.sol", "test/**/contracts/**/*.sol", "test/ops/fixtures/**/*.sol"]
+# test/spec: the default build skips it (`skip` above), so the lint has no AST for it.
+ignore = ["pkg/src/_host/**/*.sol", "test/**/contracts/**/*.sol", "test/ops/fixtures/**/*.sol", "test/spec/**/*.sol"]
 exclude_lints = ["unsafe-cheatcode"]
 
 [dependencies]

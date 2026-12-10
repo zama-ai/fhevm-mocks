@@ -98,6 +98,8 @@ export type ApiFunction = {
    * as published API. Absent when the function has no tag.
    */
   readonly apiTag?: string;
+  /** The id of the element that replaces it, from its `/// @custom:deprecated <id>` tag. Absent when not deprecated. */
+  readonly deprecatedBy?: string;
   /** The structs and enums its parameters and return values use, by name, sorted. Absent when none. */
   readonly usesTypes?: readonly string[];
   /** True when its NatSpec holds more than its tag: the doc of an API element lives in its reference file. */
@@ -117,6 +119,8 @@ export type ApiType = {
   readonly source: string;
   readonly line: number;
   readonly apiTag?: string;
+  /** The id of the element that replaces it, from its `/// @custom:deprecated <id>` tag. Absent when not deprecated. */
+  readonly deprecatedBy?: string;
   /** A struct's fields, with their types as the compiler gives them. Empty for an enum. */
   readonly fields: readonly ApiParameter[];
   /** An enum's values. Empty for a struct. */
@@ -132,6 +136,8 @@ export type ApiError = {
   readonly source: string;
   readonly line: number;
   readonly apiTag?: string;
+  /** The id of the element that replaces it, from its `/// @custom:deprecated <id>` tag. Absent when not deprecated. */
+  readonly deprecatedBy?: string;
   readonly parameters: readonly ApiParameter[];
   readonly extraNatSpec?: true;
 };
@@ -147,6 +153,8 @@ export type ApiConstant = {
   readonly source: string;
   readonly line: number;
   readonly apiTag?: string;
+  /** The id of the element that replaces it, from its `/// @custom:deprecated <id>` tag. Absent when not deprecated. */
+  readonly deprecatedBy?: string;
   /** Its type, as the source writes it: `string`, `address`. */
   readonly type: string;
   /** Its value, as the source writes it, on one line. */
@@ -269,6 +277,7 @@ function errorOf(node: AstNode, container: string | undefined, at: Where): ApiEr
     source: at.source,
     line: at.lineOf(offsetOf(node['src'])),
     ...apiTagOf(text),
+    ...deprecatedTagOf(text),
     parameters: parametersOf(node['parameters'], at.sourceBytes),
     ...extraNatSpecOf(text),
   };
@@ -288,6 +297,7 @@ function constantOf(node: AstNode, container: string | undefined, at: Where, tex
     source: at.source,
     line: at.lineOf(offsetOf(node['src'])),
     ...apiTagOf(text),
+    ...deprecatedTagOf(text),
     type: sourceText(typeName),
     value: sourceText(value),
     ...extraNatSpecOf(text),
@@ -310,7 +320,7 @@ export function commentAbove(sourceText: string, line: number): string | undefin
 }
 
 /**
- * The NatSpec blocks of a source that hold more than `@custom:api` lines, by the line they start on. A public file
+ * The NatSpec blocks of a source that hold more than `@custom:api` and `@custom:deprecated` lines, by the line they start on. A public file
  * keeps no other NatSpec: the doc of the API lives in the reference, and a maintainer note is a plain `//` comment.
  */
 export function natSpecBlocksBesidesTags(sourceText: string): readonly number[] {
@@ -333,12 +343,14 @@ export function natSpecBlocksBesidesTags(sourceText: string): readonly number[] 
   return found;
 }
 
-/** `{ extraNatSpec }` when a NatSpec comment holds anything besides its `@custom:api` line. */
+/** `{ extraNatSpec }` when a NatSpec comment holds anything besides its `@custom:api` and `@custom:deprecated` lines. */
 export function extraNatSpecOf(text: string | undefined): { readonly extraNatSpec?: true } {
   const rest = (text ?? '')
     .split('\n')
     .map((line) => line.replace(/^\s*\*?\s*/, '').trim())
-    .filter((line) => line !== '' && !/^@custom:api\s/.test(line));
+    // A tag counts only in its exact form, one id after it: any other `@custom:deprecated` line is reported, never
+    // read as a tag that `deprecatedTagOf` then ignores.
+    .filter((line) => line !== '' && !/^@custom:(?:api|deprecated)\s+\S+$/.test(line));
   return rest.length === 0 ? {} : { extraNatSpec: true };
 }
 
@@ -352,6 +364,7 @@ function typeOf(node: AstNode, source: string, lineOf: (offset: number) => numbe
     source,
     line: lineOf(offsetOf(node['src'])),
     ...apiTagOf(documentationText(node)),
+    ...deprecatedTagOf(documentationText(node)),
     ...extraNatSpecOf(documentationText(node)),
     fields: struct ? members.map((member) => ({ name: String(member['name']), type: typeStringOf(member) })) : [],
     members: struct ? [] : members.map((member) => String(member['name'])),
@@ -410,6 +423,7 @@ function functionOf(node: AstNode, lineOf: (offset: number) => number, sourceByt
     line: lineOf(offsetOf(node['src'])),
     natspec: natSpecOf(documentationText(node)),
     ...apiTagOf(documentationText(node)),
+    ...deprecatedTagOf(documentationText(node)),
     ...usesTypesOf(node),
     ...extraNatSpecOf(documentationText(node)),
     ...modifiersOf(node),
@@ -430,6 +444,16 @@ export function apiTagOf(text: string | undefined): { readonly apiTag?: string }
   const tag = /^\s*@custom:api\s+(\S+)\s*$/m.exec(text ?? '')?.[1];
 
   return tag === undefined ? {} : { apiTag: tag };
+}
+
+/**
+ * `{ deprecatedBy }` from a `@custom:deprecated <id>` line of a NatSpec comment, or nothing. The id is the element of
+ * the API that replaces the deprecated one; the reference file of the element says since when.
+ */
+export function deprecatedTagOf(text: string | undefined): { readonly deprecatedBy?: string } {
+  const replacement = /^\s*@custom:deprecated\s+(\S+)\s*$/m.exec(text ?? '')?.[1];
+
+  return replacement === undefined ? {} : { deprecatedBy: replacement };
 }
 
 /** The text of the NatSpec comment of a node, as the AST gives it, or undefined when it has none. */
@@ -610,7 +634,7 @@ export function forgeStdApi(workspaceRoot: string): ForgeStdApi {
       violations.push(...api.violations);
       for (const line of natSpecBlocksBesidesTags(readFileSync(join(packageDirectory, sourcePath), 'utf8'))) {
         violations.push(
-          `${sourcePath}:${String(line)} NatSpec in a public file holds more than '@custom:api' tags: ` +
+          `${sourcePath}:${String(line)} NatSpec in a public file holds more than '@custom:api' and '@custom:deprecated' tags: ` +
             'move the doc to the reference file, and write a maintainer note as a plain // comment',
         );
       }
@@ -622,17 +646,37 @@ export function forgeStdApi(workspaceRoot: string): ForgeStdApi {
   }
 }
 
-/** The AST of a source, from any artifact forge wrote for it: each one holds the whole source unit. */
+/**
+ * The AST of a source, from any artifact forge wrote for it: each one holds the whole source unit.
+ *
+ * Two sources with the same file name, as `interfaces/IInputVerifier.sol` and
+ * `_host/_internal/interfaces/IInputVerifier.sol`, share artifact directories: forge resolves the clash
+ * artifact by artifact, so `out/IInputVerifier.sol/` can hold the `IInputVerifier.json` of one source next
+ * to the `FHEVMExecutor.json` of the other. So an artifact is chosen by the `absolutePath` of its AST, never
+ * by its directory alone.
+ */
 export function sourceUnitAst(outDirectory: string, sourcePath: string): unknown {
-  const artifactDirectory = join(outDirectory, basename(sourcePath));
-  const artifact = readdirSync(artifactDirectory)
-    .filter((file) => file.endsWith('.json'))
-    .sort()[0];
+  const candidates: string[] = [];
+  const walk = (directory: string): void => {
+    for (const entry of readdirSync(directory, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const full = join(directory, entry.name);
+      if (entry.name === basename(sourcePath)) candidates.push(full);
+      else if (!entry.name.endsWith('.sol')) walk(full);
+    }
+  };
+  walk(outDirectory);
 
-  if (artifact === undefined) throw new Error(`forge wrote no artifact for ${sourcePath} in ${artifactDirectory}.`);
+  for (const artifactDirectory of candidates) {
+    for (const artifact of readdirSync(artifactDirectory)
+      .filter((file) => file.endsWith('.json'))
+      .sort()) {
+      const ast = (JSON.parse(readFileSync(join(artifactDirectory, artifact), 'utf8')) as { readonly ast?: unknown })
+        .ast as { readonly absolutePath?: unknown } | undefined;
+      if (ast === undefined) throw new Error(`The artifact ${artifact} of ${sourcePath} holds no AST.`);
+      if (typeof ast.absolutePath === 'string' && ast.absolutePath.endsWith(sourcePath)) return ast;
+    }
+  }
 
-  const ast = (JSON.parse(readFileSync(join(artifactDirectory, artifact), 'utf8')) as { readonly ast?: unknown }).ast;
-  if (ast === undefined) throw new Error(`The artifact ${artifact} of ${sourcePath} holds no AST.`);
-
-  return ast;
+  throw new Error(`forge wrote no artifact for ${sourcePath} in ${outDirectory}.`);
 }

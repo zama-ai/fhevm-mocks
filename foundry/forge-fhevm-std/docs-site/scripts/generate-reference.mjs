@@ -1,4 +1,5 @@
-// Renders the forge-fhevm-std reference as Vocs pages: one JSON file of ../reference/ -> one page.
+// Renders the forge-fhevm-std reference as Vocs pages: one JSON file of ../reference/ -> one page, or one
+// section of the page of its group for the groups of `singlePageGroups`.
 //
 // The JSON files are the site-agnostic reference; `fhevm-npm sync forge-std-doc` keeps them in line with
 // the sources. This script only reads them, and the compiled examples they quote from ../test/examples/,
@@ -43,7 +44,38 @@ function readReference() {
 const kebab = (name) => name.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
 const groupOf = (id) => id.split('.')[0];
 const nameOf = (id) => id.split('.')[1];
-const urlOf = (id) => `/reference/api/${kebab(groupOf(id))}/${kebab(nameOf(id))}`;
+// The groups rendered as one page, one section per member, instead of one page per member: many short
+// elements that a reader scans together. Each one maps to the opening of its page: Markdown paragraphs, and
+// `{ path, region }` for a block of code quoted from a tested region, as the examples are.
+const CLEARTEXT_EXAMPLES = 'test/examples/cleartextErrors';
+const singlePageGroups = new Map([
+  [
+    'cleartextErrors',
+    [
+      'The errors that a decryption, or a read of a value, reverts with on the cleartext stack, one section each. A test ' +
+        'matches them through `ICleartextErrors`, which `@fhevm/forge/ICleartextErrors.sol` declares. Every error of the ' +
+        'host contracts, the ones outside the public API included, is on ' +
+        `[Errors of the host contracts](${siteUrlOfPage('reference/host-contract-errors.md')}).`,
+      '## What the examples assume',
+      'Each example is a test of a contract that inherits `TestFhevm`. Its `setUp` deploys `vault`, a contract that ' +
+        'stores encrypted values, and `otherVault`, a second one. It creates two accounts, with ' +
+        '`(alice, aliceKey) = makeAddrAndKey("alice")` and `(bob, bobKey) = makeAddrAndKey("bob")`, then stores in ' +
+        '`vault` an `euint8` and an `euint256` that only `alice` and `vault` may read. `vault.eUint8()` returns the `euint8`.',
+      '`decrypt` and `decryptPublic` run inside the test, and `vm.expectRevert` catches only an external call. So the ' +
+        'test calls them through `this`, with a function of its own for each:',
+      { path: `${CLEARTEXT_EXAMPLES}/UserDecryptionErrors.t.sol`, region: 'decryptExternally' },
+      { path: `${CLEARTEXT_EXAMPLES}/PublicDecryptionErrors.t.sol`, region: 'decryptPublicExternally' },
+      'A request built from raw handles goes through an overload of each that takes a `bytes32[]`. Each example reads ' +
+        '`vault.eUint8()` before `vm.expectRevert`: the read is a call too, and `vm.expectRevert` applies to the next call.',
+    ],
+  ],
+]);
+/** The anchor that Vocs gives the `## \`Name\`` heading of a section: the name in lower case. */
+const anchorOf = (name) => name.toLowerCase();
+const urlOf = (id) =>
+  singlePageGroups.has(groupOf(id))
+    ? `/reference/api/${kebab(groupOf(id))}#${anchorOf(nameOf(id))}`
+    : `/reference/api/${kebab(groupOf(id))}/${kebab(nameOf(id))}`;
 /** Reference Markdown into MDX: `docs:` links become site URLs, then MDX escapes. */
 const mdx = (markdown) => escapeMdx(resolveDocsLinks(markdown, siteUrlOfPage));
 
@@ -222,6 +254,16 @@ function pageHead(entry) {
   if (!reviewed(entry)) {
     lines.push(':::note', 'Draft: this page was not reviewed against the current API yet.', ':::', '');
   }
+  const { deprecated } = entry.doc;
+  if (deprecated) {
+    lines.push(
+      ':::warning',
+      `Deprecated since ${deprecated.since}: use [\`${nameOf(deprecated.replacedBy)}\`](${urlOf(deprecated.replacedBy)}) instead. ` +
+        'A deprecated element goes in the next minor version.',
+      ':::',
+      '',
+    );
+  }
   return lines;
 }
 
@@ -361,6 +403,18 @@ function memberPage(entry, byId, typeCell, attachedTo) {
   return page(entry, byId, typeCell, attachedTo);
 }
 
+/** The page of a group of `singlePageGroups`: one front matter and one title, then the page of each member, as a section. */
+function groupPage(group, members, byId, typeCell) {
+  const sections = members.map((member) => memberPage(member, byId, typeCell).replace(/^---\n[\s\S]*?\n---\n\n/, ''));
+  const opening = singlePageGroups.get(group).flatMap((part) =>
+    typeof part === 'string'
+      ? [mdx(part), '']
+      : [`\`\`\`solidity [${part.path}]`, regionOf(part.path, part.region), '```', ''],
+  );
+  const lines = ['---', `description: ${JSON.stringify(titleOf(group))}`, '---', '', `# ${titleOf(group)}`, '', ...opening];
+  return `${[...lines, ...sections].join('\n').trimEnd()}\n`;
+}
+
 /** The overview of the reference: one section per group of functions, then the types and their functions. */
 function overviewPage(groups, types, attachedOf) {
   const lines = [
@@ -370,8 +424,10 @@ function overviewPage(groups, types, attachedOf) {
     '',
     '# Overview',
     '',
-    'A test inherits every group through `TestFhevm`. Each group is one abstract contract, and each function has',
-    'one page, with all its overloads.',
+    `Each group is one contract, library or interface of \`${packageName}\`, named at the top of its section. A test`,
+    'inherits the contracts through `TestFhevm`, and imports the libraries and the interfaces it uses. Each function,',
+    'error and constant has one page, with all its overloads, except in the groups that are one page, with one section',
+    `per member: ${[...singlePageGroups.keys()].map((group) => `[${titleOf(group)}](/reference/api/${kebab(group)})`).join(', ')}.`,
   ];
   const row = (entry) => `| [\`${entry.api.name}\`](${urlOf(entry.id)}) | ${cell(entry.doc.summary)} |`;
   const kindOf = (entry) => entry.api.kind ?? 'function';
@@ -420,7 +476,12 @@ const typeCell = (type) => {
 
 const output = new Map([['index.mdx', overviewPage(groups, types, attachedOf)]]);
 const add = (id, text) => output.set(`${kebab(groupOf(id))}/${kebab(nameOf(id))}.mdx`, text);
-for (const fn of functions) add(fn.id, memberPage(fn, byId, typeCell, typeByGroup.get(groupOf(fn.id))));
+for (const fn of functions) {
+  if (!singlePageGroups.has(groupOf(fn.id))) add(fn.id, memberPage(fn, byId, typeCell, typeByGroup.get(groupOf(fn.id))));
+}
+for (const [group, members] of groups) {
+  if (singlePageGroups.has(group)) output.set(`${kebab(group)}.mdx`, groupPage(group, members, byId, typeCell));
+}
 for (const type of types) add(type.id, typePage(type, byId, functions, attachedOf(type)));
 writeTree(pagesRoot, output);
 
@@ -435,7 +496,11 @@ const sidebar = {
       text: 'API reference',
       items: [
         { text: 'Overview', link: '/reference/api' },
-        ...[...groups].map(([group, members]) => ({ text: titleOf(group), collapsed: true, items: members.map(link) })),
+        ...[...groups].map(([group, members]) =>
+          singlePageGroups.has(group)
+            ? { text: titleOf(group), link: `/reference/api/${kebab(group)}` }
+            : { text: titleOf(group), collapsed: true, items: members.map(link) },
+        ),
         ...(types.length === 0
           ? []
           : [
@@ -457,4 +522,9 @@ writeFileSync(
   `// Generated by scripts/generate-reference.mjs. Do not edit.\nexport const sidebar = ${JSON.stringify(sidebar, undefined, 2)} as const\n`,
 );
 
-console.log(`✅ ${functions.length} function, error and constant page(s) and ${types.length} type page(s), from ${referenceRoot}.`);
+const sections = functions.filter((fn) => singlePageGroups.has(groupOf(fn.id))).length;
+const groupPages = [...groups.keys()].filter((group) => singlePageGroups.has(group)).length;
+console.log(
+  `✅ ${functions.length - sections} function, error and constant page(s), ${types.length} type page(s) ` +
+    `and ${groupPages} group page(s) of ${sections} section(s), from ${referenceRoot}.`,
+);

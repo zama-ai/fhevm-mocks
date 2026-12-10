@@ -31,8 +31,11 @@
         "markdown": "`getCoprocessorConfig` returns a copy of the `CoprocessorConfig` struct of `@fhevm/solidity`, with the same name and fields, and Solidity treats the two as different types. With `CoprocessorConfig` imported from `@fhevm/solidity/lib/Impl.sol`, `CoprocessorConfig memory config = getCoprocessorConfig(a);` does not compile. Read the fields directly, as `getCoprocessorConfig(a).ACLAddress`."
       }
     ],
-    "examples": [{ "path": "test/examples/cheatsSafe/CoprocessorConfig.t.sol", "region": "getCoprocessorConfig" }],
-    "related": [],
+    "examples": [
+      { "path": "test/examples/cheatsSafe/deprecate.CoprocessorConfig.t.sol", "region": "getCoprocessorConfig" }
+    ],
+    "related": ["cheatsSafe.getFhevmCoprocessorConfigOf"],
+    "deprecated": { "since": "0.14.1", "replacedBy": "cheatsSafe.getFhevmCoprocessorConfigOf" },
     "seeAlso": [],
     "reviewedApi": "sha256-GFLYdG93P2BsFofhclzwijhRU7QwCVdReaMkFrFSMd4="
   }
