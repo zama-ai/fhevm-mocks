@@ -41,6 +41,10 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: 'read' # Required to checkout repository code
+    env:
+      # safe-chain waits 48 hours before it installs a new version. These two packages are exempt:
+      # the malware list still applies to them.
+      SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS: '@fhevm/sdk,@fhevm/solidity'
     steps:
       # -----------------------------------------------------------------------
       # 0. RunsOn
