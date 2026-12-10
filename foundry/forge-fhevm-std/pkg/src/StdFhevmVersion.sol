@@ -5,5 +5,5 @@ pragma solidity ^0.8.24;
 // The source of truth is pkg/package.json#version.
 library StdFhevmVersion {
     /// @custom:api version.VERSION
-    string internal constant VERSION = "0.14.0";
+    string internal constant VERSION = "0.14.1";
 }

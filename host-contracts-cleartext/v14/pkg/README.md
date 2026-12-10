@@ -1,6 +1,6 @@
 # @fhevm/host-contracts-cleartext
 
-FHEVM host contracts cleartext Solidity contracts. This is generation **v14** of the FHEVM protocol, published as `@fhevm/host-contracts-cleartext@0.14.0`:
+FHEVM host contracts cleartext Solidity contracts. This is generation **v14** of the FHEVM protocol, published as `@fhevm/host-contracts-cleartext@0.14.1`:
 the version's minor number is the protocol generation, so pin it with a caret (`^0.14.0`) to stay on this generation.
 
 The package holds a cleartext implementation of the FHEVM host contracts: the same interfaces and addresses as the
