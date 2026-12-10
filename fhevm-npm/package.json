@@ -15,6 +15,7 @@
     "check:extraneous": "node ./fhevm-npm.ts check extraneous",
     "check:fhetest-consistency": "node ./fhevm-npm.ts check fhetest-consistency",
     "check:fhetest-deployments": "node ./fhevm-npm.ts check fhetest-deployments",
+    "check:host-contract-versions": "node ./fhevm-npm.ts check host-contract-versions",
     "check:forge-std-chains": "node ./fhevm-npm.ts check forge-std-chains",
     "check:foundry": "node ./fhevm-npm.ts check foundry",
     "check:generation-parity": "node ./fhevm-npm.ts check generation-parity",

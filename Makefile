@@ -1181,7 +1181,7 @@ check-generated: ## Delete every generated file, regenerate, and fail unless the
 # Vendored sources
 ########################################################################################################
 
-.PHONY: sync-common-vendored bump-vendored check-vendored-origin check-vendored check-cleartext-config sync-fhevm-chains check-fhevm-chains check-fhetest-deployments
+.PHONY: sync-common-vendored bump-vendored check-vendored-origin check-vendored check-cleartext-config sync-fhevm-chains check-fhevm-chains check-fhetest-deployments check-host-contract-versions
 .PHONY: version-list version-check version-plan version-apply publish-order publish-render publish-pack publish-pack-all publish-check
 
 ########################################################################################################
@@ -1272,3 +1272,8 @@ check-fhevm-chains: ## Is fhevm-chains.config.json current with the protocol reg
 # not in `check-pre` or `ci` either.
 check-fhetest-deployments: ## Prove on chain the deploy and seed blocks of fhetest-deployments.json
 	$(call run-fhevm-npm,check fhetest-deployments)
+
+# Needs the RPC of every live host chain (env or .env), and reads the chains as they are now, so it is not
+# in `check-pre` or `ci` either: an upgrade on chain would turn an unrelated PR red.
+check-host-contract-versions: ## Check that every live host contract reports the version of its vendored source
+	$(call run-fhevm-npm,check host-contract-versions)

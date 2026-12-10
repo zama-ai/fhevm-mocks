@@ -289,6 +289,8 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/fhetest-consistency.ts': ['check fhetest-consistency'],
   'base/checks/fhetest-deployments.ts': ['check fhetest-deployments'],
   'commands/check-fhetest-deployments.ts': ['check fhetest-deployments'],
+  'base/checks/host-contract-versions.ts': ['check host-contract-versions'],
+  'commands/check-host-contract-versions.ts': ['check host-contract-versions'],
   'base/checks/lockfile-registry.ts': ['check lockfiles'],
   'commands/check-fhevm-chains-origin.ts': ['check fhevm-chains-origin'],
   'base/checks/dependencies.ts': ['check dependencies'],

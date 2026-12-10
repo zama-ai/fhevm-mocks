@@ -43,6 +43,7 @@ export type CliOptions = {
     | CommandName
     | 'check-fhevm-chains-origin'
     | 'check-fhetest-deployments'
+    | 'check-host-contract-versions'
     | 'check-fhetest-consistency'
     | 'check-deployments'
     | 'check-md-links'
@@ -133,6 +134,10 @@ export type CliOptions = {
   | { readonly command: 'check-fhetest-consistency' }
   | {
       readonly command: 'check-fhetest-deployments';
+      readonly chain?: string;
+    }
+  | {
+      readonly command: 'check-host-contract-versions';
       readonly chain?: string;
     }
   | { readonly command: 'check-deployments'; readonly base?: string }
@@ -350,6 +355,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let checkFhevmChainsOrigin = false;
   let checkFhetestConsistency = false;
   let checkFhetestDeployments: { readonly chain?: string } | undefined;
+  let checkHostContractVersions: { readonly chain?: string } | undefined;
   let checkDeployments: { readonly base?: string } | undefined;
   let checkMdLinks: { readonly offline: boolean } | undefined;
   let checkSafechain: { readonly minAgeHours: number } | undefined;
@@ -806,6 +812,21 @@ Why:
               chain: options.chain,
             };
     });
+  // Network-dependent: it reads every host contract on its live chain. Run by hand, never from `make ci`.
+  check
+    .command('host-contract-versions')
+    .description(
+      'Check on mainnet, BNB mainnet, Sepolia and BNB testnet that every host contract answers getVersion() with exactly the version its vendored source declares, in the current generation of host-contracts-cleartext.',
+    )
+    .option('--chain <key>', 'only this live host (bsc_testnet) or this group.host (testnet.bsc_testnet)')
+    .action((options: { readonly chain?: string }) => {
+      checkHostContractVersions =
+        options.chain === undefined
+          ? {}
+          : {
+              chain: options.chain,
+            };
+    });
   // Distinct from `sync` and `bump`: this asks the registry, not a file in the tree, where each floor goes.
   const update = program.command('update').description('Move dependency ranges to newer published versions.');
   update
@@ -1084,6 +1105,7 @@ Why:
     !checkFhevmChainsOrigin &&
     !checkFhetestConsistency &&
     checkFhetestDeployments === undefined &&
+    checkHostContractVersions === undefined &&
     checkDeployments === undefined &&
     checkMdLinks === undefined &&
     checkSafechain === undefined &&
@@ -1232,6 +1254,16 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       ...checkFhetestDeployments,
+    };
+  }
+  if (checkHostContractVersions !== undefined) {
+    return {
+      command: 'check-host-contract-versions',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+      ...checkHostContractVersions,
     };
   }
   if (checkFhevmChainsOrigin) {

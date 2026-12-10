@@ -57,7 +57,7 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 | [Doc pages](#doc-pages)           | Read these rules before you write or change a hand-written page of a product, or its README.                          | 10    | [doc-pages.md](groups/doc-pages.md)           |
 | [Consumer tests](#consumer-tests) | Read these rules before you write or register a consumer test.                                                        | 10    | [consumer-tests.md](groups/consumer-tests.md) |
 | [Lockfiles](#lockfiles)           | Read these rules when a lockfile check fails or an install is broken.                                                 | 9     | [lockfiles.md](groups/lockfiles.md)           |
-| [Deployments](#deployments)       | Read these rules before you archive a deployment, an upgrade, or a hotfix.                                            | 12    | [deployments.md](groups/deployments.md)       |
+| [Deployments](#deployments)       | Read these rules before you archive a deployment, an upgrade, or a hotfix.                                            | 13    | [deployments.md](groups/deployments.md)       |
 
 ## Packages
 
@@ -234,5 +234,6 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 | [NR-85](entries/NR-85.md) `[HOLD]`   | The legacy relocation                                                                | A flat legacy record may move once into a `00-deploy` event folder, as a pure move.                                                                                                                                                                                 | 8.4.2      | script | I-10                    |
 | [NR-111](entries/NR-111.md) `[HOLD]` | The blocks of fhetest-deployments.json are exact on chain                            | For each FHETest deployment, the contract has no code before `deployedAtBlock` and has code at it, and a seeded value is missing before `seededAtBlock` and every seeded value is there at it.                                                                      |            | script |                         |
 | [NR-112](entries/NR-112.md) `[HOLD]` | fhetest-deployments.json agrees with itself, the chains config and the pinned blocks | Each FHETest deployment is seeded at or after its deployment block and names a host of `fhevm-chains.config.json` with its chain id, and every block that `ALL_TESTS.json` pins for a `forge-fhevm-std` fork test is at or after the `seededAtBlock` of that chain. |            | script |                         |
+| [NR-114](entries/NR-114.md) `[HOLD]` | The live host contracts report the vendored versions                                 | On each live host chain, every host contract that `fhevm-chains.config.json` gives the chain answers `getVersion()` with exactly the version its source declares in the current generation of `host-contracts-cleartext`.                                           |            | script |                         |
 
 <!-- END GENERATED INDEX -->
