@@ -6,8 +6,8 @@ export default [
     packageDir: import.meta.dirname,
     // Nothing here is published: the whole package is node-side test code.
     publicFiles: [],
-    nodeFiles: ['hardhat.config.ts', 'test/**/*.ts'],
-    returnTypeFiles: ['hardhat.config.ts', 'test/**/*.ts'],
+    nodeFiles: ['hardhat.config.ts', 'test/**/*.ts', 'test-live/**/*.ts'],
+    returnTypeFiles: ['hardhat.config.ts', 'test/**/*.ts', 'test-live/**/*.ts'],
     browserSafeFiles: [],
     // Build output: `hardhat build` (artifacts, typechain `types`), forge.
     ignores: [
