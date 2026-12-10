@@ -1,13 +1,12 @@
 ---
 id: QAR-04
-tag: VIOLATED
+tag: GAP
 group: Before publishing
 title: Every change that users see is documented before the publish
 short: Before every publish, each difference between what users received in the previous release and what this release ships is in the changelog, and in the reference, the guides, and the README that describe it, with the code before and after for each change that breaks a user.
 check: missing
 evidence:
-  - '`CHANGELOG.md:3` has no entry after 0.13.0-0, although 0.14.0 is published. Fix: add the entries of every published version.'
-  - '`foundry/forge-fhevm-std/reference/chains/setFhevmChain.json:47` lists the reverts of `setFhevmChain` without the one that `foundry/forge-fhevm-std/pkg/src/StdFhevmChains.sol:255` adds. Fix: document the revert.'
+  - 'Gap, no check: nothing compares what a release ships with the changelog and the docs. The changelog missed three stable versions, and the reference missed the `kmsGeneration` revert of `setFhevmChain`, from 0.14.0 until 2026-12-10. Fix: a check that lists the public elements and reverts of the candidate against the previous release, and fails on each one that the changelog does not name.'
 ---
 
 Users learn what changed from the changelog, the reference, the guides, and the README of each package. A change

@@ -7,7 +7,6 @@ short: The notes of every GitHub release are drafted from the changelogs before 
 check: missing
 evidence:
   - '`gh release view v0.14.0` shows notes that name the `devnet` group ("in the `devnet` group, `bnb_testnet` is renamed `bsc_testnet`"), which FR-45 keeps out of public text. Fix: the owner edits the notes of v0.14.0; the notes of a release, unlike its tag, can change.'
-  - '`CHANGELOG.md:3` has no 0.14.0 entry, although the v0.14.0 notes list its changes, so the notes were not drafted from the changelog. Fix: add the changelog entry, and draft the next notes from it.'
 ---
 
 The GitHub release is the page that a user reads first when a version comes out, and that tools and announcements
