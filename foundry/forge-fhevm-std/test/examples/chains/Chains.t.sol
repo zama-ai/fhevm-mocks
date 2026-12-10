@@ -128,6 +128,7 @@ contract ChainsExample is TestFhevm {
     function register(string memory chainAlias, FhevmChain memory chain) external {
         setFhevmChain(chainAlias, chain);
     }
+
     // [!endregion kmsGenerationAvoid]
 
     // [!region kmsGenerationDo]
@@ -140,6 +141,7 @@ contract ChainsExample is TestFhevm {
 
         assertEq(getFhevmChain("testnet", "foo").chainId, 0xdeadbeef);
     }
+
     // [!endregion kmsGenerationDo]
 
     /// SKIPPED, to be added later (owner, 2026-12-08). The example expects no RPC URL for bnb_smart_chain_testnet,
