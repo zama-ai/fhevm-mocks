@@ -1,6 +1,7 @@
 # @fhevm/forge
 
-FHEVM standard library for [Forge](https://getfoundry.sh), a companion to `forge-std`.
+FHEVM standard library for [Forge](https://getfoundry.sh), a companion to `forge-std`. To write FHEVM contracts,
+read the **[official Zama documentation: Solidity guides](https://docs.zama.org/protocol/solidity-guides)**.
 
 It lets you test FHEVM contracts with a plain `forge test`. You encrypt the inputs, call your contract, and
 decrypt the result, all inside the test. You don't start a node or wire up mocks.
@@ -15,6 +16,14 @@ assertEq(decryptPublic(counter.getCount()), 5);                                 
 | directory | contents                                                      |
 | --------- | ------------------------------------------------------------- |
 | `src/`    | Solidity sources: the cheat-code helpers and their interfaces |
+
+> [!IMPORTANT]
+> **Official Zama documentation: <https://docs.zama.org/protocol/solidity-guides>**
+>
+> This README covers testing with `@fhevm/forge`. FHEVM itself (encrypted types, encrypted inputs, access
+> control, decryption, contract addresses) is documented in the official Zama Protocol Solidity guides. Read them
+> to write the contracts that you test here. See [§18](#18-official-zama-documentation) for the pages this README
+> relies on.
 
 ## Contents
 
@@ -35,6 +44,7 @@ assertEq(decryptPublic(counter.getCount()), 5);                                 
 15. [Fork mode with `forge test --fork-url`](#15-fork-mode-with-forge-test---fork-url)
 16. [Tips: public RPC endpoints and Forge's parallelism](#16-tips-public-rpc-endpoints-and-forges-parallelism)
 17. [Troubleshooting](#17-troubleshooting)
+18. [Official Zama documentation](#18-official-zama-documentation)
 
 ## 1. How it works
 
@@ -755,3 +765,17 @@ contract, or use `plaintextOf` if you only want to check the math.
 to a folder outside your project, and the Solidity extension refuses to follow it. Install a copy instead
 with `npm install --install-links`, then reload the window. `forge` itself isn't affected.
 
+## 18. Official Zama documentation
+
+This library tests FHEVM contracts. To learn how to write them, read the official Zama documentation:
+**[Zama Protocol Solidity guides](https://docs.zama.org/protocol/solidity-guides)**.
+
+The pages that this README relies on:
+
+| topic                                                                                                            | used in this README                                   |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [Handles](https://docs.zama.org/protocol/solidity-guides/smart-contract/handles)                                 | encrypted values, `forkUnknown` (§12)                 |
+| [Encrypted inputs](https://docs.zama.org/protocol/solidity-guides/smart-contract/inputs)                         | `encryptXXX` and `FHE.fromExternal` (§5.1)            |
+| [Access Control List](https://docs.zama.org/protocol/solidity-guides/smart-contract/acl)                         | `FHE.allow`, `FHE.allowThis`, `decrypt` (§5.3)        |
+| [Public decryption](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle)                        | `FHE.makePubliclyDecryptable`, `decryptPublic` (§5.3) |
+| [Contract addresses](https://docs.zama.org/protocol/solidity-guides/smart-contract/configure/contract_addresses) | `ZamaEthereumConfig`, forked chains (§10, §11)        |
