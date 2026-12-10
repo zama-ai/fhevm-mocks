@@ -1,6 +1,7 @@
 # @fhevm/forge
 
-FHEVM standard library for [Forge](https://getfoundry.sh), a companion to `forge-std`.
+FHEVM standard library for [Forge](https://getfoundry.sh), a companion to `forge-std`. To write FHEVM contracts,
+read the **[official Zama documentation: Solidity guides](https://docs.zama.org/protocol/solidity-guides)**.
 
 It lets you test FHEVM contracts with a plain `forge test`. You encrypt the inputs, call your contract, and
 decrypt the result, all inside the test. You don't start a node or wire up mocks.
@@ -15,6 +16,14 @@ assertEq(decryptPublic(counter.getCount()), 5);                                 
 | directory | contents                                                      |
 | --------- | ------------------------------------------------------------- |
 | `src/`    | Solidity sources: the cheat-code helpers and their interfaces |
+
+> [!IMPORTANT]
+> **Official Zama documentation: <https://docs.zama.org/protocol/solidity-guides>**
+>
+> This README covers testing with `@fhevm/forge`. FHEVM itself (encrypted types, encrypted inputs, access
+> control, decryption, contract addresses) is documented in the official Zama Protocol Solidity guides. Read them
+> to write the contracts that you test here. See [§18](#18-official-zama-documentation) for the pages this README
+> relies on.
 
 ## Contents
 
@@ -35,6 +44,7 @@ assertEq(decryptPublic(counter.getCount()), 5);                                 
 15. [Fork mode with `forge test --fork-url`](#15-fork-mode-with-forge-test---fork-url)
 16. [Tips: public RPC endpoints and Forge's parallelism](#16-tips-public-rpc-endpoints-and-forges-parallelism)
 17. [Troubleshooting](#17-troubleshooting)
+18. [Official Zama documentation](#18-official-zama-documentation)
 
 ## 1. How it works
 
@@ -225,7 +235,7 @@ Suite result: ok. 1 passed; 0 failed; 0 skipped
 1. **Install the packages:**
 
    ```sh
-   npm install @fhevm/forge @fhevm/solidity encrypted-types
+   npm install @fhevm/forge @fhevm/solidity@^0.14.9 encrypted-types@^0.0.4
    ```
 
    If `forge-std` isn't already reachable as `forge-std/`, add it too:
@@ -296,7 +306,9 @@ To pass several inputs under a single proof, use `encryptValues(...)`.
 
 ### 5.2 Call your contract
 
-Use regular Solidity calls and forge cheats such as `vm.prank` and `vm.startPrank`. Nothing changes here.
+Use regular Solidity calls and forge cheats such as `vm.prank` and `vm.startPrank`. One rule: make the SDK calls
+(`encryptXXX`, `decryptXXX`, `plaintextOf`) before you arm `vm.prank` or `vm.expectRevert`. These cheats apply to the
+next call only, and an SDK function makes calls of its own, which would take the cheat.
 
 ### 5.3 Read the result
 
@@ -308,7 +320,7 @@ Choose a helper based on what your contract allows:
 | `decrypt(handle, contract, userKey)` | the contract called `FHE.allow(handle, user)`: user decryption, as in a dApp UI | yes                 |
 | `decrypt(handle, contract, "alice")` | same, naming the user by their `makeAddr` label instead of a private key       | yes                 |
 | `plaintextOf(handle)`                | you only want to check the arithmetic, whatever the permissions                | no                  |
-| `hasPlaintext(handle)`               | you want to know whether a value can be read, without reverting                | no                  |
+| `hasPlaintext(handle)`               | you want to know whether the stack holds the cleartext, without reverting      | no                  |
 
 A user-decryption test looks like this:
 
@@ -350,7 +362,7 @@ test (encrypt, call, decrypt) stays the same.
 | local `anvil`                             | `fhevm.createSelectFork(getFhevmChain("anvil"))`     | cleartext, deployed onto the node if missing | §8      |
 | remote node with the cleartext stack      | same, with `ANVIL_RPC_URL` or an alias               | the node's existing cleartext stack          | §9      |
 | chain without FHEVM (Arbitrum, Base, ...) | `fhevm.createSelectFork(cleartextChain("arbitrum"))` | cleartext, deployed into the fork            | §10     |
-| mainnet, Sepolia                          | `fhevm.createSelectFork(getFhevmChain("mainnet"))`   | the **real** deployed protocol               | §11     |
+| mainnet, Sepolia                          | `fhevm.createSelectFork(getFhevmChain("mainnet"))`   | the **real** contracts, with cleartext code  | §11     |
 
 Always fork through **`fhevm.createSelectFork`**, not `vm.createSelectFork`. The rule is: fork and read logs
 through `fhevm`, and do everything else through `vm`. `fhevm` is a member of the test contract, as `vm` is: a test
@@ -476,15 +488,16 @@ Your contract's source doesn't change:
 
 - Under `fhevm-debug`, it deploys with a plain `new`.
 - Under the default profile, on the same chain, it reverts, which is correct for a real deployment.
-- `DebugZamaConfig` refuses to construct anywhere the library isn't present, so it can't be deployed by
-  mistake. The profile's own `out` folder keeps its artifacts away from your deploy scripts.
+- `DebugZamaConfig` refuses to construct outside Forge, or under any profile other than `fhevm-debug` (keep that
+  name), so it can't be deployed by mistake. The profile's own `out` folder keeps its artifacts away from your deploy scripts.
 - Mainnet and Sepolia always get the *real* stack, never this one. The library refuses to substitute a mock
   where the real protocol exists.
 
 ## 11. Run against mainnet, Sepolia, or any production FHEVM stack
 
-Fork the real chain. The library uses the real deployed protocol with no substitution. It replays the fork's
-FHE events so your test can still decrypt what it computed.
+Fork the real chain. The library keeps the real contracts and their storage (the permissions and the handles of the
+chain). It registers its own signers and gives the contracts the code of the cleartext stack, so your test can
+encrypt, and decrypt what the fork computes.
 
 **Step 1: set an RPC endpoint** in `foundry.toml`:
 
@@ -509,16 +522,19 @@ MAINNET_RPC_URL=https://your-endpoint forge test --match-path "test/fork/*"
 From here, you encrypt, call, and decrypt exactly as in the in-memory test. The exception is values the
 replay never computed, such as a balance that existed before the fork. See §12.
 
-> **Use your own RPC endpoint for a real test suite.** Without one, `getFhevmChain(alias)` falls back to a
-> shared public RPC. That's fine for a quick experiment, but public RPCs rate-limit fast.
+> **Use your own RPC endpoint for a real test suite.** When `foundry.toml` doesn't declare the alias and
+> `<ALIAS>_RPC_URL` isn't set, `getFhevmChain(alias)` falls back to a shared public RPC. That's fine for a quick
+> experiment, but public RPCs rate-limit fast. A declared alias whose variable isn't set (as `${MAINNET_RPC_URL}`
+> above) reverts instead: the library never replaces a declared alias with the built-in endpoint.
 
 **Pin a block** with `fhevm.createSelectFork(chain, blockNumber)`, or `--fork-block-number` (§15). Re-runs are
-then served from Forge's on-disk cache instead of the RPC.
+then served from Forge's on-disk cache instead of the RPC. Once the block is old, the RPC must be an archive node
+(§16).
 
 ## 12. The `forkUnknown` problem: values the fork never computed
 
 When you fork a real chain, you get the real contracts and their real ciphertexts. But the library only knows
-the plaintext of values it saw being computed, replayed from events emitted **after** the fork. A value that
+the plaintext of values computed on the fork, **after** you forked. A value that
 someone computed before you forked is a real ciphertext with **no known plaintext** in your test.
 
 In a dApp test, it looks like this:
@@ -593,6 +609,7 @@ Assert on HCU the way you assert on gas:
 ```solidity
 import {FhevmHCUMeter} from "@fhevm/forge/IFhevm.sol";
 
+resetHCU(); // clear the meter right before the call you measure
 vm.prank(alice);
 counter.increment(v, proof); // the call under test
 
@@ -604,8 +621,9 @@ assertLt(hcu.maxHandle, 5_000_000);    // its deepest chain of dependent operati
 
 Things to know:
 
-- **Read after the call.** Both numbers reset at the first metered operation of a new transaction, so a
-  reading taken before the call shows the previous transaction's cost.
+- **Reset before, read after.** A forge test function runs as one transaction: the meter clears at the first FHE
+  operation of the test, then adds up every later call. Call `resetHCU()` right before the call you measure, and
+  `lastHCU()` after it.
 - **`lastHCU()` needs the metering stack**, which only the library's own deployment carries: the in-memory
   stack, or one it deployed onto a node (§8, §9). A cleartext stack deployed by other means runs the plain,
   non-metering implementation like the real network. There, `lastHCU()` reverts with an explicit error
@@ -615,11 +633,11 @@ Things to know:
 
 ## 14. `StdFhevmChains`: naming a chain
 
-Every chain the library forks is described by one struct. It resolves a chain the same way forge-std's
-`getChain` does: first `foundry.toml`, then an environment variable, then a built-in default.
+Every chain the library forks is described by one struct. It resolves a chain's RPC URL much as forge-std's
+`getChain` does: `foundry.toml`, then an environment variable, then a built-in default.
 
 ```solidity
-getFhevmChain("mainnet");            // one argument: when exactly one FHEVM group serves that chain
+getFhevmChain("mainnet");            // one argument: the default group of the alias (see setDefaultFhevmGroup)
 getFhevmChain("testnet", "sepolia"); // two arguments: name the group explicitly
 cleartextChain("arbitrum");          // a chain with NO real FHEVM protocol: uses the library's own stack
 ```
@@ -630,9 +648,10 @@ group: `getFhevmChain("<group>", "sepolia")`. `getFhevmChain("sepolia")` keeps r
 
 **RPC URL lookup.** For an alias like `sepolia`, the URL comes from:
 
-1. `[rpc_endpoints] sepolia = "..."` in `foundry.toml`, else
-2. the `SEPOLIA_RPC_URL` environment variable (`<ALIAS>_RPC_URL`, upper-cased), else
-3. a built-in public default, where one exists (for quick experiments only, see §16).
+1. the `rpcUrl` of a chain you registered with `setFhevmChain`, when that field isn't empty, else
+2. `[rpc_endpoints] sepolia = "..."` in `foundry.toml`, else
+3. the `SEPOLIA_RPC_URL` environment variable (`<ALIAS>_RPC_URL`, upper-cased), else
+4. a built-in public default, where one exists (for quick experiments only, see §16).
 
 **Registering your own chain**, such as a private network or a remote cleartext deployment at non-canonical
 addresses (§9):
@@ -648,6 +667,7 @@ setFhevmChain("my-chain", FhevmChainData({
     inputVerifier: 0x0000000000000000000000000000000000000003,
     kmsVerifier: 0x0000000000000000000000000000000000000004,
     protocolConfig: 0x0000000000000000000000000000000000000005,
+    kmsGeneration: address(0), // zero on a chain that has none
     decryption: 0x0000000000000000000000000000000000000006,
     inputVerification: 0x0000000000000000000000000000000000000007
 }));
@@ -655,18 +675,22 @@ setFhevmChain("my-chain", FhevmChainData({
 fhevm.createSelectFork(getFhevmChain("local", "my-chain"));
 ```
 
-**Skipping when no network is configured.** `fhevm.hasRpcUrlFor("sepolia")` checks whether an alias has a URL
-(through `[rpc_endpoints]` or `<ALIAS>_RPC_URL`) without forking. Use it to skip fork tests where no RPC is
-configured, instead of failing CI:
+**Skipping when no network is configured.** Check the variable in `setUp` and return before the fork, then skip
+in the test, instead of failing CI:
 
 ```solidity
+bool internal forked;
+
 function setUp() public override {
     super.setUp();
-    if (!fhevm.hasRpcUrlFor("sepolia")) {
-        vm.skip(true); // no Sepolia RPC configured: skip instead of failing
-        return;
-    }
+    if (bytes(vm.envOr("SEPOLIA_RPC_URL", string(""))).length == 0) return; // no Sepolia RPC configured
     fhevm.createSelectFork(getFhevmChain("testnet", "sepolia"));
+    forked = true;
+}
+
+function test_onSepolia() public {
+    vm.skip(!forked);
+    // ...
 }
 ```
 
@@ -686,10 +710,11 @@ forge test --fork-url https://ethereum-sepolia-rpc.publicnode.com --fork-block-n
 
 Two things to watch for:
 
-- **Chains served by several FHEVM groups** (Sepolia again). The library must know which group to use, so
-  either the test's *first* library call names the dApp (`encryptUint32(..., address(dapp), ...)` reads the
-  dApp's own coprocessor config), or the test calls `fhevm.useStack(getFhevmChain("testnet", "sepolia"))`
-  first. Otherwise the call reverts as ambiguous.
+- **Chains served by several FHEVM groups** (after you register a second group with `setFhevmChain`). The
+  library must know which group to use, so either the test's *first* library call names the dApp
+  (`encryptUint32(..., address(dapp), ...)` reads the dApp's own coprocessor config), or the test forks with
+  `fhevm.createSelectFork(getFhevmChain("<group>", "sepolia"))` instead of `--fork-url`. Otherwise the call
+  reverts as ambiguous.
 - **`--fork-url` applies to every test in the run.** Use `--match-path` or `--no-match-path` to keep
   in-memory-only tests out of it.
 
@@ -698,12 +723,14 @@ Two things to watch for:
 Forge runs test contracts in parallel, and every fork test fetches state over JSON-RPC as it runs. A suite of
 fork tests against a public endpoint can quickly hit its rate limit (HTTP `429`). Try these, cheapest first:
 
-1. **Pin the block** with `--fork-block-number` or `fhevm.createSelectFork(chain, block)`. After the first run,
-   every storage slot comes from Forge's on-disk cache, and the endpoint is never asked twice.
-2. **Use your own RPC endpoint**, set in `[rpc_endpoints]` in `foundry.toml` or `<ALIAS>_RPC_URL`, instead of
+1. **Use your own RPC endpoint**, set in `[rpc_endpoints]` in `foundry.toml` or `<ALIAS>_RPC_URL`, instead of
    the shared public default.
-3. **Throttle Forge** with `--threads 2`, which caps how many test contracts (and so how many forks) run at
+2. **Throttle Forge** with `--threads 2`, which caps how many test contracts (and so how many forks) run at
    once.
+3. **Pin the block** with `--fork-block-number` or `fhevm.createSelectFork(chain, block)`, only with an archive
+   node. After the first run, every storage slot comes from Forge's on-disk cache. A public endpoint serves recent
+   blocks only: a pinned block passes on your machine, from the cache, and fails on a fresh CI runner once the
+   block is too old.
 4. **Clear a bad cache** if you suspect one: `forge cache clean sepolia --blocks 11743572`, or
    `forge test --no-storage-caching` for a single uncached run.
 
@@ -728,8 +755,8 @@ contract, or use `plaintextOf` if you only want to check the math.
 
 **The dApp constructor reverts on a chain without FHEVM.** Build with the `fhevm-debug` profile (§10).
 
-**An "ambiguous" error on Sepolia.** Name the group with `getFhevmChain("testnet", "sepolia")`, or call
-`fhevm.useStack(...)` when using `--fork-url` (§15).
+**An "ambiguous" error on a chain with several groups.** Make the first library call name the dApp, or fork with
+`fhevm.createSelectFork(getFhevmChain("<group>", "<alias>"))` instead of `--fork-url` (§15).
 
 **HTTP `429` on fork tests.** You hit a rate limit. See §16.
 
@@ -737,3 +764,18 @@ contract, or use `plaintextOf` if you only want to check the math.
 `@fhevm/forge` is installed from a local `file:` path. `node_modules/@fhevm/forge` is then a symlink
 to a folder outside your project, and the Solidity extension refuses to follow it. Install a copy instead
 with `npm install --install-links`, then reload the window. `forge` itself isn't affected.
+
+## 18. Official Zama documentation
+
+This library tests FHEVM contracts. To learn how to write them, read the official Zama documentation:
+**[Zama Protocol Solidity guides](https://docs.zama.org/protocol/solidity-guides)**.
+
+The pages that this README relies on:
+
+| topic                                                                                                            | used in this README                                   |
+| ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| [Handles](https://docs.zama.org/protocol/solidity-guides/smart-contract/handles)                                 | encrypted values, `forkUnknown` (§12)                 |
+| [Encrypted inputs](https://docs.zama.org/protocol/solidity-guides/smart-contract/inputs)                         | `encryptXXX` and `FHE.fromExternal` (§5.1)            |
+| [Access Control List](https://docs.zama.org/protocol/solidity-guides/smart-contract/acl)                         | `FHE.allow`, `FHE.allowThis`, `decrypt` (§5.3)        |
+| [Public decryption](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle)                        | `FHE.makePubliclyDecryptable`, `decryptPublic` (§5.3) |
+| [Contract addresses](https://docs.zama.org/protocol/solidity-guides/smart-contract/configure/contract_addresses) | `ZamaEthereumConfig`, forked chains (§10, §11)        |
