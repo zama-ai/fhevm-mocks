@@ -13,9 +13,9 @@
   "dependencies": {
     "forbidden": ["solhint"],
     "pinned": {
-      "@fhevm/sdk": "^0.14.4",
+      "@fhevm/sdk": "^0.14.9",
       "@fhevm/sdk-prev1": "npm:@fhevm/sdk@^0.13.8",
-      "@fhevm/solidity": "^0.13.4",
+      "@fhevm/solidity": "^0.14.9",
       "encrypted-types": "^0.0.4",
       "@openzeppelin/contracts": "5.1.0",
       "@openzeppelin/contracts-upgradeable": "5.1.0"

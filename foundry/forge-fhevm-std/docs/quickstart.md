@@ -71,7 +71,7 @@ forge soldeer install @fhevm-solidity~{{solidity}}
 forge install foundry-rs/forge-std@v1.11.0
 forge install confidential-token-association/encrypted-types@v0.4.0
 forge install fhevm-forge=zama-ai/fhevm-forge@v0.14.1
-forge soldeer install @fhevm-solidity~0.13.4
+forge soldeer install @fhevm-solidity~0.14.9
 ```
 
 ## 4. Map the imports
@@ -88,7 +88,7 @@ encrypted-types/=lib/encrypted-types/
 ```text
 forge-std/=lib/forge-std/src/
 encrypted-types/=lib/encrypted-types/
-@fhevm/solidity/=dependencies/@fhevm-solidity-0.13.4/
+@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
 @fhevm/forge/=lib/fhevm-forge/src/
 ```
 

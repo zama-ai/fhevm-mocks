@@ -79,7 +79,7 @@
     "test:internal": "node --test internal/test/*.test.ts"
   },
   "devDependencies": {
-    "@fhevm/solidity": "^0.13.4",
+    "@fhevm/solidity": "^0.14.9",
     "@types/node": "^22.20.5",
     "encrypted-types": "^0.0.4",
     "eslint": "^10.13.0",

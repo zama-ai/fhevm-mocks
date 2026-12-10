@@ -85,7 +85,7 @@ repository that forge install reads.
    <!-- generated: forge soldeer install @fhevm-solidity~{{solidity}} -->
 
    ```sh
-   forge soldeer install @fhevm-solidity~0.13.4
+   forge soldeer install @fhevm-solidity~0.14.9
    ```
 
    forge install writes into the last folder of `libs`, and `forge soldeer install` adds `dependencies` to `libs`.
@@ -103,7 +103,7 @@ repository that forge install reads.
    ```text
    forge-std/=lib/forge-std/src/
    encrypted-types/=lib/encrypted-types/
-   @fhevm/solidity/=dependencies/@fhevm-solidity-0.13.4/
+   @fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
    @fhevm/forge/=lib/fhevm-forge/src/
    ```
 
@@ -125,7 +125,7 @@ Two of the packages that `@fhevm/forge` needs are on Soldeer already: `forge-std
    <!-- generated: npm install @fhevm/forge @fhevm/solidity@^{{solidity}} encrypted-types@^{{encryptedTypes}} "forge-std@git+https://github.com/foundry-rs/forge-std.git#v{{forgeStd}}" -->
 
    ```sh
-   npm install @fhevm/forge @fhevm/solidity@^0.13.4 encrypted-types@^0.0.4 "forge-std@git+https://github.com/foundry-rs/forge-std.git#v1.11.0"
+   npm install @fhevm/forge @fhevm/solidity@^0.14.9 encrypted-types@^0.0.4 "forge-std@git+https://github.com/foundry-rs/forge-std.git#v1.11.0"
    ```
 
 2. Write `remappings.txt` at the root of the project:
