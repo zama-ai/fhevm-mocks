@@ -11,9 +11,14 @@ The protocol runs on several host chains, and one chain can carry more than one 
 with two keys.
 
 - **The group.** A group is one deployment of the protocol: a gateway, the host chains that the gateway serves, and
-  one relayer. The built-in table holds the chains of two groups, `mainnet` and `testnet`, and a test registers any
+  one relayer. So a group has one relayer URL, the same in the `relayerUrl` of each of its chains: [Relayers](#relayers)
+  lists them. The built-in table holds the chains of two groups, `mainnet` and `testnet`, and a test registers any
   other with `setFhevmChain`. One more group, `local`, names the cleartext stack of
   `@fhevm/forge` itself: the in-memory stack, a local anvil node, and a chain that has no FHEVM protocol.
+- **The canonical chain.** `mainnet` and `testnet` each have one canonical chain: Ethereum for group `mainnet`,
+  Sepolia for group `testnet`. Only the canonical chain holds the `KMSGeneration` contract of its group, so its
+  `kmsGeneration` is set, and every other chain of the group has the zero address. `setFhevmChain` reverts on a chain
+  that breaks this. A chain of the `local` group, or of a group that the library does not know, is not checked.
 - **The alias.** An alias is the name of a host chain, as `sepolia`. The aliases are those of forge-std, so one alias
   in the `[rpc_endpoints]` section of `foundry.toml` serves `getChain("sepolia")` of forge-std and
   `getFhevmChain("testnet", "sepolia")`.
@@ -21,7 +26,7 @@ with two keys.
 Each alias has a default group: `getFhevmChain("sepolia")` returns the chain of the default group of `sepolia`, the
 `testnet`.
 
-## The table
+## Built-in FHEVM stacks
 
 The table lists the FHEVM stacks that Zama had deployed when the installed version of `@fhevm/forge` was released, and
 `fhevmChains()` returns it. Zama deploys FHEVM on new chains between versions, so a chain can run FHEVM and be missing
