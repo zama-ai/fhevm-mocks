@@ -355,7 +355,9 @@ test('a global rule can be enforced too: check md-links enforces R-07', () => {
 });
 
 test('a run is a check when it is under check, is version or publish check, or writes nothing with --check', () => {
-  assert.match(checkWithoutRule('check safechain', false) ?? '', /'check safechain' is a check/);
+  // A made-up check: a real one fails this line the day a rule names it.
+  assert.match(checkWithoutRule('check no-such-rule', false) ?? '', /'check no-such-rule' is a check/);
+  assert.equal(checkWithoutRule('check safechain', false), undefined, 'check safechain has NR-110');
   assert.equal(checkWithoutRule('check lint-policy', false), undefined, 'check lint-policy has NR-89');
   assert.match(checkWithoutRule('generate exports', true) ?? '', /'generate exports --check' is a check/);
   assert.equal(checkWithoutRule('generate exports', false), undefined, 'a write is not a check');
