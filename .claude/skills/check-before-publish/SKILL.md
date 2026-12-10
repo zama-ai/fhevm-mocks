@@ -1,6 +1,6 @@
 ---
 name: check-before-publish
-description: Run the network checks that `make ci` leaves out, before a publish or a release - chain addresses in sync with zama-ai/protocol-registry-internal, every live host contract at the version of its vendored source, the fhetest deployment blocks proven on chain, @fhevm/sdk, @fhevm/solidity (npmjs) and @fhevm-solidity (Soldeer) published at their minimum version, the READMEs and CHANGELOGs up to date, and the address table of DebugZamaConfig.sol in sync with upstream ZamaConfig.sol and the registry. Only reads and reports, never fixes. Use when the user is about to publish or release a package, or types /check-before-publish.
+description: Run the network checks that `make ci` leaves out, before a publish or a release - chain addresses in sync with zama-ai/protocol-registry-internal, every live host contract at the version of its vendored source, the fhetest deployment blocks proven on chain, @fhevm/sdk, @fhevm/solidity (npmjs) and @fhevm-solidity (Soldeer) published at their minimum version, the READMEs and CHANGELOGs up to date, the address table of DebugZamaConfig.sol in sync with upstream ZamaConfig.sol and the registry, and the live chain tests at the latest block (sdk-cleartext-tests-latest-nightly.yml) green on the commit. Reports, never fixes; starts the workflow only after asking. Use when the user is about to publish or release a package, or types /check-before-publish.
 ---
 
 # Check before publish
@@ -60,9 +60,46 @@ Run each one, even when an earlier one fails, and keep its full output:
    Check 1 proves that file current with the registry, so read check 6 together with check 1. A chain that the
    registry has and upstream does not is printed as `ℹ️`, not as a failure. Exit 1 prints each difference with
    both sides and their `file:line`.
+7. The live chain tests at the latest block, on GitHub: `.github/workflows/sdk-cleartext-tests-latest-nightly.yml`.
+   It runs every test of `ALL_TESTS.json` that reaches a live chain at its latest block
+   (`test-engine run --latest --no-wallet --strict`), with the QuickNode RPCs of the repository secrets. See
+   [Check 7](#check-7-the-live-chains-at-the-latest-block). It takes up to 90 minutes: start it first, run the other
+   checks while it runs, and report it last.
 
 `--chain <key>` narrows checks 2 and 3 to one host (`bsc_testnet`) or one `group.host` (`testnet.bsc_testnet`):
 use it only to look again at a failure, never in place of the full run.
+
+## Check 7: the live chains at the latest block
+
+The workflow tests the commit at the head of the remote branch it is started on, never your working tree.
+
+1. The commit to publish is pushed: `git fetch origin <branch>`, then `git rev-parse HEAD` equals
+   `git rev-parse origin/<branch>`, and `git status --porcelain` lists no change to a tracked file. If not, stop and
+   tell the user: the run would test other code. Never push for the user.
+2. A run that already tested this commit counts, when it passed:
+
+   ```sh
+   gh run list -R zama-ai/fhevm-mocks --workflow sdk-cleartext-tests-latest-nightly.yml --branch <branch> \
+     --limit 10 --json databaseId,headSha,status,conclusion,createdAt,url
+   ```
+
+   Take a run whose `headSha` is `HEAD` and whose `conclusion` is `success`. A chain moves on its own: name the date
+   of that run in the report, and when it is older than a day, start a new one.
+3. Otherwise start one, after asking the user: the run uses the shared runners and the QuickNode quota.
+
+   ```sh
+   gh workflow run sdk-cleartext-tests-latest-nightly.yml -R zama-ai/fhevm-mocks --ref <branch>
+   ```
+
+   Then find it with the `gh run list` above: the newest run whose `headSha` is `HEAD`. A night run on the same
+   branch makes it wait (`concurrency`), so a queued run is not a failure.
+4. Wait for it with `gh run watch <id> -R zama-ai/fhevm-mocks --exit-status`, in the background, and read its
+   result: pass on `success` only. `cancelled`, `timed_out` or a run that never started is not checked, not a
+   pass.
+5. On a failure, give the proof: the failing tests from `gh run view <id> -R zama-ai/fhevm-mocks --log-failed`, and
+   from the report, `gh run download <id> -R zama-ai/fhevm-mocks -n test-engine-latest-report -D <scratchpad>`, then
+   `test-report.json`. A run that fails before any test with a missing RPC URL (`--strict`) means a secret is
+   missing: say so, the chains were not tested.
 
 ## Check 5: README and CHANGELOG
 
@@ -104,7 +141,7 @@ check 5.
 ## Report
 
 Give a table: check, rule, pass or fail, and for each failure the lines of output that say what differs, or for
-check 5 the proof of each finding. Then say plainly whether the publish can go ahead: only when all six pass.
+check 5 the proof of each finding. Then say plainly whether the publish can go ahead: only when all seven pass.
 
 ## When a check fails
 
@@ -122,6 +159,8 @@ Change nothing. Report the failure and the command that would fix it, and ask th
   which version.
 - check 6: the copy follows upstream, never the reverse. Propose the edit of `DebugZamaConfig.sol` from upstream and
   from the registry; when upstream and the registry disagree, the user decides.
+- check 7: a chain moved past what the code knows, or a test is wrong. Give the failing tests and their output; the
+  user decides. Never re-run a failed run to get a pass.
 - check 5: list the findings and propose the text of each fix. Edit a README or a CHANGELOG only when the user
   says so.
 
