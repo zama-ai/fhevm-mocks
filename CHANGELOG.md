@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.14.1
+
+Maintenance release of generation v14. No host contract changes: deployed addresses and bytecode are identical to
+0.14.0.
+
+### `@fhevm/host-contracts-cleartext@0.14.1`
+
+- No contract changes. The version follows the other packages.
+
+### `@fhevm/hardhat-plugin-v3@0.14.1`
+
+- Peer dependency `@fhevm/sdk` moves from `^0.14.4` to `^0.14.9`.
+- Runs on `@fhevm/host-contracts-cleartext@0.14.1`.
+
+### `@fhevm/forge@0.14.1`
+
+- **Breaking:** `setFhevmChain` reverts when `kmsGeneration` breaks the rule of its group: only Ethereum (group
+  `mainnet`) and Sepolia (group `testnet`) have one; every other chain of the group must leave it at the zero address.
+- `DebugZamaConfig.sol` follows `@fhevm/solidity` 0.14.9: on BSC (56) and BSC Testnet (97), a contract built in the
+  `fhevm-debug` profile gets the addresses of the real stack of the chain, no longer the local cleartext stack. Adds
+  `ZamaBscConfig`.
+- On a fork, the HCU allowlist of `HCULimit` is off, as on the in-memory stack: a test that expected
+  `CallerNotAllowlisted` on a fork no longer gets the revert.
+- A fork of a chain on a newer protocol is accepted: `fhevm.createSelectFork` runs a self-check, logs one
+  `FUTURE PROTOCOL` warning and the test goes on. In 0.14.0 it reverted.
+- New public files for the host contracts and the errors a test names in `vm.expectRevert`:
+  `interfaces/IACL.sol`, `interfaces/IInputVerifier.sol`, `interfaces/IHCULimit.sol`, `interfaces/IFHEVMExecutor.sol`
+  and `ICleartextErrors.sol`. Each replaces an import of `_host/`, which still compiles but is not supported.
+- New: `getFhevmCoprocessorConfigOf(contractAddress)`. Deprecated: `getCoprocessorConfig`.
+- The doc installs `@fhevm/solidity` `^0.14.9` (was `^0.13.4`). The changelog of `@fhevm/forge`, with the code before
+  and after for each change:
+  [foundry/forge-fhevm-std/docs/changelog.md](foundry/forge-fhevm-std/docs/changelog.md).
+
+### Unchanged
+
+- `encrypted-types` `^0.0.4`, `forge-std` 1.11.0, solc 0.8.24, EVM `cancun`.
+
+### Npmjs
+
+- https://www.npmjs.com/package/@fhevm/forge/v/0.14.1
+- https://www.npmjs.com/package/@fhevm/host-contracts-cleartext/v/0.14.1
+- https://www.npmjs.com/package/@fhevm/hardhat-plugin-v3/v/0.14.1
+
 ## 0.14.0
 
 Generation v14 of the FHEVM protocol. The three packages share one version; the minor number is the protocol

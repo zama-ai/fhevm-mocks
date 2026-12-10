@@ -23,7 +23,7 @@ For documentation and resources:
 
 - [Setting up Hardhat](https://docs.zama.ai/protocol/solidity-guides/getting-started/setup)
 - [FHEVM Examples](https://docs.zama.ai/protocol/examples)
-- [Hardhat 3 example project](https://github.com/zama-ai/fhevm-mocks/tree/release/0.13.x/hardhat/v3/fhevm-hardhat-template/pkg): not a ready-to-use template, but a working project folder you can use as a model for your own setup
+- [Hardhat 3 example project](https://github.com/zama-ai/fhevm-mocks/tree/release/0.14.x/hardhat/v3/fhevm-hardhat-template/pkg): not a ready-to-use template, but a working project folder you can use as a model for your own setup
 
 ## List of peer dependencies
 
