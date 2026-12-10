@@ -77,7 +77,7 @@ repository that forge install reads.
    <!-- generated: forge install fhevm-forge=zama-ai/fhevm-forge@v{{version}} -->
 
    ```sh
-   forge install fhevm-forge=zama-ai/fhevm-forge@v0.14.0
+   forge install fhevm-forge=zama-ai/fhevm-forge@v0.14.1
    ```
 
 4. Install `@fhevm/solidity` from Soldeer, last:
@@ -170,7 +170,7 @@ Two of the packages that `@fhevm/forge` needs are on Soldeer already: `forge-std
 <!-- generated: npm install @fhevm/forge@{{version}} -->
 
 ```sh
-npm install @fhevm/forge@0.14.0
+npm install @fhevm/forge@0.14.1
 ```
 
 With forge install, name the tag of the version, `v` followed by the version, as step 3 of
