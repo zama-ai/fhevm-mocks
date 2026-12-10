@@ -115,6 +115,33 @@ contract ChainsExample is TestFhevm {
 
     // [!endregion setFhevmChainData]
 
+    // [!region kmsGenerationAvoid]
+    function test_AVOID_copyTheSepoliaEntryForAnotherChain_reverts() public {
+        FhevmChain memory foo = getFhevmChain("testnet", "sepolia");
+        foo.chainId = 0xdeadbeef; // AVOID: `kmsGeneration` is still the one of Sepolia
+
+        vm.expectRevert(); // only Sepolia, the canonical chain of `testnet`, has a `kmsGeneration`
+        this.register("foo", foo);
+    }
+
+    /// An external entry point, so that `vm.expectRevert` sees the revert of the internal `setFhevmChain`.
+    function register(string memory chainAlias, FhevmChain memory chain) external {
+        setFhevmChain(chainAlias, chain);
+    }
+    // [!endregion kmsGenerationAvoid]
+
+    // [!region kmsGenerationDo]
+    function test_DO_clearKmsGenerationOnAnotherChain_registers() public {
+        FhevmChain memory foo = getFhevmChain("testnet", "sepolia");
+        foo.chainId = 0xdeadbeef;
+        foo.kmsGeneration = address(0); // DO: foo is not the canonical chain of `testnet`
+
+        setFhevmChain("foo", foo);
+
+        assertEq(getFhevmChain("testnet", "foo").chainId, 0xdeadbeef);
+    }
+    // [!endregion kmsGenerationDo]
+
     /// SKIPPED, to be added later (owner, 2026-12-08). The example expects no RPC URL for bnb_smart_chain_testnet,
     /// but a run whose `.env` gives one (BNB_SMART_CHAIN_TESTNET_RPC_URL) resolves the chain and nothing reverts.
     /// The example below stays as the doc quotes it (reference/chains/setFallbackToDefaultFhevmRpcUrls.json).
