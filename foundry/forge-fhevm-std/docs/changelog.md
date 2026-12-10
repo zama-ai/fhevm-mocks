@@ -13,7 +13,7 @@ changes.
 
 Version 0.14.1 adds one revert to `setFhevmChain` and changes what a fork prepares before a test runs. Version 0.14.1
 also adds public interfaces for the host contracts: a test that imports a file of `_host/` compiles, but has a public
-file to import instead.
+file to import instead. And `DebugZamaConfig.sol` follows `@fhevm/solidity` 0.14.9 on BSC and BSC Testnet.
 
 ### `setFhevmChain` checks `kmsGeneration`
 
@@ -25,6 +25,18 @@ file to import instead.
 - **Do** leave `kmsGeneration` at the zero address unless the chain is the one chain of its group listed above.
 - **Avoid** copying the `FhevmChain` of Sepolia to register another chain of the same group without clearing
   `kmsGeneration`.
+
+### `DebugZamaConfig` knows BSC and BSC Testnet
+
+`DebugZamaConfig.sol` follows `@fhevm/solidity` 0.14.9. On BSC (56) and BSC Testnet (97), a contract built in the
+`fhevm-debug` profile gets the addresses of the real FHEVM stack of the chain, as with `@fhevm/solidity`. In 0.14.0,
+it got the addresses of the local cleartext stack. `DebugZamaConfig.sol` also adds `ZamaBscConfig`: a contract that
+inherits `ZamaBscConfig` now compiles in the `fhevm-debug` profile.
+
+- **Do** use the `fhevm-debug` profile only on a chain that has no FHEVM stack, as on any other chain that
+  `@fhevm/solidity` knows.
+- **Avoid** forking BSC or BSC Testnet in the `fhevm-debug` profile to get the cleartext stack: the contract now uses
+  the real stack of the chain.
 
 ### What a fork prepares
 

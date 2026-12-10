@@ -5,8 +5,14 @@ import {FHE, euint64} from "@fhevm/solidity/lib/FHE.sol";
 import {
     FORGE_VM_ADDRESS as DEBUG_FORGE_VM_ADDRESS,
     ZamaConfig as DebugConfig,
-    ZamaEthereumConfig as DebugEthereumConfig
+    ZamaBscConfig as DebugBscConfig,
+    ZamaEthereumConfig as DebugEthereumConfig,
+    ZamaMultiChainConfig as DebugMultiChainConfig
 } from "../../pkg/src/config/DebugZamaConfig.sol";
+import {
+    ZamaBscConfig as UpstreamBscConfig,
+    ZamaMultiChainConfig as UpstreamMultiChainConfig
+} from "@fhevm/solidity-upstream/config/ZamaConfig.sol";
 
 import {TestFhevm} from "../../pkg/src/TestFhevm.sol";
 import {LibFhevmFail} from "../../pkg/src/_private/LibFhevmFail.sol";
@@ -21,6 +27,17 @@ contract DebugDApp is DebugEthereumConfig {
         FHE.allowThis(value);
     }
 }
+
+/// A dApp on every chain, compiled against the DEBUG config.
+contract DebugMultiChainDApp is DebugMultiChainConfig {}
+
+/// The same dApp compiled against the installed upstream config: what the DEBUG build must match on a known chain.
+contract UpstreamMultiChainDApp is UpstreamMultiChainConfig {}
+
+/// A BSC dApp, as the docs recommend, compiled against the DEBUG config, then against upstream.
+contract DebugBscDApp is DebugBscConfig {}
+
+contract UpstreamBscDApp is UpstreamBscConfig {}
 
 /// The same, made by a factory: no cheatcode access of its own, and the guard must still answer.
 contract DebugDAppFactory {
@@ -67,6 +84,33 @@ contract DebugZamaConfigTest is TestFhevm {
         vm.chainId(31337);
 
         assertEq(new FieldInitializerHost().dapp().confidentialProtocolId(), type(uint256).max);
+    }
+
+    /// DEBUG profile: on BSC (56) and BSC Testnet (97), which the installed upstream knows, the DEBUG build
+    /// resolves what upstream resolves, the real stack, not the local one, through `ZamaMultiChainConfig` and
+    /// `ZamaBscConfig` alike.
+    function test_debug_followsUpstreamOnBsc() public {
+        vm.skip(!debugBuild);
+        uint256[2] memory chains = [uint256(56), 97];
+        for (uint256 i = 0; i < chains.length; i++) {
+            vm.chainId(chains[i]);
+            DebugMultiChainDApp debugDapp = new DebugMultiChainDApp();
+            UpstreamMultiChainDApp upstreamDapp = new UpstreamMultiChainDApp();
+            assertEq(
+                getFhevmCoprocessorConfigOf(address(debugDapp)).acl,
+                getFhevmCoprocessorConfigOf(address(upstreamDapp)).acl,
+                "the ACL of upstream"
+            );
+            assertEq(
+                debugDapp.confidentialProtocolId(), upstreamDapp.confidentialProtocolId(), "the protocol id of upstream"
+            );
+            assertEq(
+                getFhevmCoprocessorConfigOf(address(new DebugBscDApp())).acl,
+                getFhevmCoprocessorConfigOf(address(new UpstreamBscDApp())).acl,
+                "ZamaBscConfig: the ACL of upstream"
+            );
+        }
+        vm.chainId(31337);
     }
 
     /// DEFAULT profile (or any profile but `fhevm-debug`): construction reverts by name, on every chain,
