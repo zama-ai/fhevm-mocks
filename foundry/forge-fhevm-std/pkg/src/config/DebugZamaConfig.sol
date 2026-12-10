@@ -11,7 +11,7 @@ import {FORGE_VM_ADDRESS, IForgeEnv} from "../_private/IForgeEnv.sol";
 /**
  * @title   ZamaConfig — the forge-fhevm-std DEBUG build of `@fhevm/solidity/config/ZamaConfig.sol`.
  *
- * @notice  Upstream `ZamaConfig` (0.13.3), same library, same contracts, same functions, with two rules
+ * @notice  Upstream `ZamaConfig` (0.14.9), same library, same contracts, same functions, with two rules
  *          added: every constructor REVERTS unless it runs under forge, in the `fhevm-debug` profile; and a
  *          chain the table does not know resolves to the local cleartext stack — the one forge-fhevm-std
  *          provisions on a fork of a chain that has no FHEVM protocol.
@@ -30,8 +30,8 @@ import {FORGE_VM_ADDRESS, IForgeEnv} from "../_private/IForgeEnv.sol";
  *        3. Both reverts carry `FHEVM_DEBUG_CONFIG`, so the marker is embedded in the bytecode of every
  *           contract compiled against this file. A deploy script or a CI step can refuse any artifact whose
  *           bytecode contains it (pkg/README.md, "Test on a chain that has no FHEVM protocol").
- *        4. Under the guard, on every chain the upstream table KNOWS — mainnet, Polygon, Sepolia, Amoy,
- *           31337 — it returns exactly what upstream returns, branch for branch; on a chain upstream refuses
+ *        4. Under the guard, on every chain the upstream table KNOWS — mainnet, Polygon, BSC, Sepolia,
+ *           BSC Testnet, Amoy, 31337 — it returns exactly what upstream returns, branch for branch; on a chain upstream refuses
  *           it returns the local addresses, the cleartext stack the SDK provisioned there. The divergence in
  *           RESULTS is confined to chains upstream refuses.
  *
@@ -92,8 +92,12 @@ library ZamaConfig {
             config = _getEthereumConfig();
         } else if (block.chainid == 137) {
             config = _getPolygonConfig();
+        } else if (block.chainid == 56) {
+            config = _getBscConfig();
         } else if (block.chainid == 11155111) {
             config = _getSepoliaConfig();
+        } else if (block.chainid == 97) {
+            config = _getBscTestnetConfig();
         } else if (block.chainid == 80002) {
             config = _getPolygonAmoyConfig();
         } else if (block.chainid == 31337) {
@@ -108,6 +112,18 @@ library ZamaConfig {
             config = _getEthereumConfig();
         } else if (block.chainid == 11155111) {
             config = _getSepoliaConfig();
+        } else if (block.chainid == 31337) {
+            config = _getLocalConfig();
+        } else {
+            config = _getDebugConfigOrRevert();
+        }
+    }
+
+    function getBscCoprocessorConfig() internal view returns (CoprocessorConfig memory config) {
+        if (block.chainid == 56) {
+            config = _getBscConfig();
+        } else if (block.chainid == 97) {
+            config = _getBscTestnetConfig();
         } else if (block.chainid == 31337) {
             config = _getLocalConfig();
         } else {
@@ -130,9 +146,9 @@ library ZamaConfig {
     /// @dev Upstream answers 0 for an unknown chain and does not revert; a view, not a constructor, so this
     ///      build keeps that and only adds the local id where forge is present.
     function getConfidentialProtocolId() internal view returns (uint256) {
-        if (block.chainid == 1 || block.chainid == 137) {
+        if (block.chainid == 1 || block.chainid == 137 || block.chainid == 56) {
             return _getZamaMainnetProtocolId();
-        } else if (block.chainid == 11155111 || block.chainid == 80002) {
+        } else if (block.chainid == 11155111 || block.chainid == 80002 || block.chainid == 97) {
             return _getZamaTestnetProtocolId();
         } else if (block.chainid == 31337 || _underForge()) {
             return _getLocalProtocolId();
@@ -158,7 +174,7 @@ library ZamaConfig {
 
     // -- Upstream, verbatim ----------------------------------------------------
 
-    /// @dev chainid == 1
+    /// @dev chainid == 1, chainid == 137 or chainid == 56
     function _getZamaMainnetProtocolId() private pure returns (uint256) {
         // Zama Mainnet protocol id is '1'
         return 1;
@@ -173,7 +189,7 @@ library ZamaConfig {
         });
     }
 
-    /// @dev chainid == 11155111 or chainid == 80002
+    /// @dev chainid == 11155111, chainid == 80002 or chainid == 97
     function _getZamaTestnetProtocolId() private pure returns (uint256) {
         // Zama Testnet protocol id is '10000 + Zama Mainnet protocol id'
         return 10001;
@@ -185,6 +201,15 @@ library ZamaConfig {
             ACLAddress: 0xf0Ffdc93b7E186bC2f8CB3dAA75D86d1930A433D,
             CoprocessorAddress: 0x92C920834Ec8941d2C77D188936E1f7A6f49c127,
             KMSVerifierAddress: 0xbE0E383937d564D7FF0BC3b46c51f0bF8d5C311A
+        });
+    }
+
+    /// @dev chainid == 97
+    function _getBscTestnetConfig() private pure returns (CoprocessorConfig memory) {
+        return CoprocessorConfig({
+            ACLAddress: 0x9Adac873Ae2f737AF011f0778305Cff0B220ac36,
+            CoprocessorAddress: 0x24f6bBCd97E2FE90E43cb9C32B89A9828d8Ece08,
+            KMSVerifierAddress: 0x1F7CAD0c05fDED5F988683AdfDB4F242b310cdcB
         });
     }
 
@@ -203,6 +228,15 @@ library ZamaConfig {
             ACLAddress: 0x6737F17e31cf26a1b62fb0362acC5a16CB156F49,
             CoprocessorAddress: 0xAB0075E77fe06083f52bdf10e2ccDB3712483057,
             KMSVerifierAddress: 0x14e609595474874Dd6b6128376E336EfADfdBE37
+        });
+    }
+
+    /// @dev chainid == 56
+    function _getBscConfig() private pure returns (CoprocessorConfig memory) {
+        return CoprocessorConfig({
+            ACLAddress: 0xf54F39596A0CADd7b6f3611053e710CC334f5bc9,
+            CoprocessorAddress: 0x2bD8708Aab9DE5D65f52E351893878e4D6a0db25,
+            KMSVerifierAddress: 0x38956e8Cf7Fd93C1EC70740b14Ba81CB75cFa06F
         });
     }
 
@@ -232,6 +266,21 @@ abstract contract ZamaEthereumConfig {
     constructor() {
         ZamaConfig.requireDebugBuild();
         FHE.setCoprocessor(ZamaConfig.getEthereumCoprocessorConfig());
+    }
+
+    function confidentialProtocolId() public view returns (uint256) {
+        return ZamaConfig.getConfidentialProtocolId();
+    }
+}
+
+/**
+ * @title   ZamaBscConfig.
+ * @dev     Upstream, verbatim, behind the DEBUG guard: BSC (chainId = 56) and BSC Testnet (chainId = 97).
+ */
+abstract contract ZamaBscConfig {
+    constructor() {
+        ZamaConfig.requireDebugBuild();
+        FHE.setCoprocessor(ZamaConfig.getBscCoprocessorConfig());
     }
 
     function confidentialProtocolId() public view returns (uint256) {

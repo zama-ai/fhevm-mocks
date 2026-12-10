@@ -8,8 +8,9 @@
 # PRINTS 0 WHEN NO FLOOR IS NEEDED, and 0 is the value that means "no floor" -- so the line above is
 # safe to keep in a profile: it stops mattering by itself once the chain has moved past the fixture.
 #
-# WHY A SEARCH AND NOT A CONSTANT. The block is written down in README.md beside the address, and that
-# is fine until someone redeploys and forgets. This asks the chain instead.
+# WHY A SEARCH AND NOT A CONSTANT. The block is written down in fhetest-deployments.json beside the
+# address, and that is fine until someone redeploys and forgets. This asks the chain instead. The
+# default address is the Sepolia entry of that file, the one source of truth.
 #
 # THE SEARCH IS BOUNDED ON PURPOSE. An ordinary node serves state only for its most recent blocks and
 # answers `state at block #N is pruned` for anything older -- measured at somewhere between 4096 and
@@ -18,8 +19,15 @@
 # that is served; a fixture older than it needs no floor anyway, which is the early exit below.
 set -euo pipefail
 
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEPLOYMENTS="$HERE/../../../../fhetest-deployments.json"
+
 RPC_URL="${SEPOLIA_RPC_URL:-https://ethereum-sepolia-rpc.publicnode.com}"
-ADDRESS="${1:-0x6Bc47f6A33c0E04235f79e1Fc9A3cCD6e7Bbb5fc}"
+if [[ $# -ge 1 ]]; then
+  ADDRESS="$1"
+else
+  ADDRESS="$(node -e 'process.stdout.write(JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).networks.testnet.ethereum_sepolia.address)' "$DEPLOYMENTS")"
+fi
 WINDOW="${FIXTURE_SEARCH_WINDOW:-4096}"
 
 has_code() { [[ "$(cast code "$ADDRESS" --rpc-url "$RPC_URL" --block "$1")" != "0x" ]]; }

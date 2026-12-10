@@ -36,6 +36,12 @@ export default defineConfig({
       url: configVariable('SEPOLIA_RPC_URL'),
       accounts: { mnemonic: configVariable('MNEMONIC', { default: MNEMONIC }), path: HD_PATH, count: 10 },
     },
+    // Read only: test-live/BscTestnetFHETest.ts sends no transaction, so this network has no account.
+    bscTestnet: {
+      type: 'http',
+      chainId: 97,
+      url: configVariable('BNB_SMART_CHAIN_TESTNET_RPC_URL'),
+    },
   },
   paths: {
     sources: './contracts',

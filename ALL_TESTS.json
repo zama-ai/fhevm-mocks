@@ -773,6 +773,20 @@
     ],
     "read": ["host-contracts-cleartext/v14"]
   },
+  "test-hh-v3-e2e-bsc-testnet": {
+    "command": "npm --prefix hardhat/v3 run --silent test:bsc-testnet -w @fhevm/hardhat-plugin-v3-e2e-dev",
+    "package": "hardhat-v3-e2e",
+    "duration": "fast",
+    "ci": false,
+    "chains": [
+      {
+        "chainid": 97,
+        "fhevm": "testnet",
+        "runtime": "remote",
+        "wallet": false
+      }
+    ]
+  },
   "test-hh-v3-template-sepolia": {
     "command": "npm --prefix hardhat/v3/fhevm-hardhat-template/pkg run test:sepolia",
     "package": "hardhat-v3-template",

@@ -238,3 +238,92 @@ identical bytes to the same relative path under one such folder, nothing added t
 is judged once git tracks it. Until then it is checked as a record and reported as a note.
 
 > **Implemented.** `fhevm-npm check deployments` checks a legacy record that has not moved, and reports it as a note. It runs in `make check-pre`. `fhevm-npm check deployments --base <ref>` checks a record that moved. It runs in the workflow `sdk-cleartext-deployments` on every pull request. Both are generation-free.
+
+<a id="nr-111"></a>
+
+## NR-111: The blocks of fhetest-deployments.json are exact on chain `[HOLD]`
+
+> For each FHETest deployment, the contract has no code before `deployedAtBlock` and has code at it, and a seeded value is missing before `seededAtBlock` and every seeded value is there at it.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli check fhetest-deployments`
+
+`fhetest-deployments.json`, at the workspace root, records each live deployment of the FHETest contract that the
+fork tests read. A fork test must fork at or after `seededAtBlock`. If a block in the file is wrong, a test forks
+where the contract is absent or empty, and fails for a reason that has nothing to do with the code under test.
+
+`fhevm-npm check fhetest-deployments` proves each block on the live chain:
+
+- `deployedAtBlock`: `eth_getCode` returns nothing at the block before and returns code at the block.
+- `seededAtBlock`: at the block before, `hasHandleOf(sender, type)` is false for at least one type that
+  `initFheTest` seeds. At the block, it is true for every one of them. When the block before is before
+  `deployedAtBlock`, the missing code proves that no value was seeded.
+
+The check also proves that the RPC serves the chain id of the entry, and that `CONTRACT_NAME()` returns
+`contractName`. If an RPC URL is not set, or the RPC cannot serve the state of a block, the check fails: a check
+that cannot prove a block does not pass.
+
+The check reads the RPC URL of each chain from the environment, or else from `.env`, with the variable names
+that the fork tests use. It needs an RPC that serves archive state, and the network, so neither `check-pre` nor
+`ci` runs it. Run `make check-fhetest-deployments` after you add or change an entry, and after a redeployment.
+Use `--chain <host>` to prove one deployment.
+
+<a id="nr-112"></a>
+
+## NR-112: fhetest-deployments.json agrees with itself, the chains config and the pinned blocks `[HOLD]`
+
+> Each FHETest deployment is seeded at or after its deployment block and names a host of `fhevm-chains.config.json` with its chain id, and every block that `ALL_TESTS.json` pins for a `forge-fhevm-std` fork test is at or after the `seededAtBlock` of that chain.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli check fhetest-consistency`
+
+`fhetest-deployments.json` records the FHETest contracts that the fork tests read. Each entry has a
+`seededAtBlock` at or after its `deployedAtBlock`: nothing is seeded before the contract exists. Two other files must
+agree with it:
+
+- `fhevm-chains.config.json`. Each deployment is filed under a network group and a host key. That group and that host
+  exist in `fhevm-chains.config.json`, and `chainId` is the `id` that the config gives the host.
+- `ALL_TESTS.json`. The fork tests of `forge-fhevm-std` read FHETest through `test/shared/FHETestFixtures.sol`. When
+  a test of `forge-fhevm-std` pins a block on a `forge-fork` chain, and `fhetest-deployments.json` has a deployment for
+  the `fhevm` group and the chain id of that chain, the block is at or after the `seededAtBlock` of the deployment.
+  Before that block, the contract holds nothing for the sender, and a test that reads it fails for a reason that has
+  nothing to do with the code under test. The rule covers every pinned fork test of the package, also the ones that
+  do not read FHETest: a later pin costs them nothing, and no list of which suite reads FHETest has to be kept.
+
+`fhevm-npm check fhetest-consistency` checks the order of the two blocks of each entry, and both files, without the
+network, as part of `check-pre`. [NR-111](../entries/NR-111.md) proves the blocks of `fhetest-deployments.json` on chain.
+
+<a id="nr-114"></a>
+
+## NR-114: The live host contracts report the vendored versions `[HOLD]`
+
+> On each live host chain, every host contract that `fhevm-chains.config.json` gives the chain answers `getVersion()` with exactly the version its source declares in the current generation of `host-contracts-cleartext`.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli check host-contract-versions`
+
+The current generation of `host-contracts-cleartext`, as `npm-manifest.json` names it, vendors the host contracts
+in `pkg/src/contracts/`. Each source declares the version its `getVersion()` returns, such as `ACL v0.5.0`, through
+`CONTRACT_NAME` and `MAJOR_VERSION`, `MINOR_VERSION` and `PATCH_VERSION`. The repository ships that code, so the
+live chains must run the same versions: Ethereum mainnet, BNB Smart Chain, Sepolia and BNB Smart Chain testnet.
+
+`fhevm-npm check host-contract-versions` reads `getVersion()` of every host contract of each of these chains, at the
+addresses of `fhevm-chains.config.json`, at one block taken once per chain. It fails on any difference with the
+vendored source. It also fails when the RPC serves another chain id, when a contract reverts or answers nothing, and
+when the chain has a contract that no vendored source gives a version. A vendored contract that a chain does not have
+is not checked on that chain: `fhevm-chains.config.json` decides which contracts a chain has. If an RPC URL is not
+set, or the RPC cannot answer, the check fails: a check that cannot read a version does not pass.
+
+The comparison is exact on purpose, so that the repository learns of every difference, even within one protocol
+line. A failure means that a chain was upgraded or that the vendored release moved. Bring the two back in line by
+vendoring the release that the chains run. Never write an expected version by hand to make the check pass: the
+expected version is the one that the shipped code declares. The range that the SDK accepts on a fork is a different
+question, which `LibForgeFhevmHostVersions` answers.
+
+The check reads the RPC URL of each chain from the environment, or else from `.env`, with the variable names that
+the fork tests use. It reads the chains as they are now, so neither `check-pre` nor `ci` runs it: an upgrade on
+chain would turn an unrelated change red. Run `make check-host-contract-versions` before a release, and after you
+vendor a new release. Use `--chain <host>` to check one chain.

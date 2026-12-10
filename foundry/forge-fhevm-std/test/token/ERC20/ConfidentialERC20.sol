@@ -49,7 +49,7 @@ abstract contract ConfidentialERC20 is IConfidentialERC20, IERC20Errors, FHEErro
         virtual
         returns (bool)
     {
-        approve(spender, FHE.fromExternal(encryptedAmount, inputProof));
+        _approve(spender, FHE.fromExternal(encryptedAmount, inputProof));
         return true;
     }
 
@@ -58,9 +58,7 @@ abstract contract ConfidentialERC20 is IConfidentialERC20, IERC20Errors, FHEErro
      */
     function approve(address spender, euint64 amount) public virtual returns (bool) {
         _isSenderAllowedForAmount(amount);
-        address owner = msg.sender;
-        _approve(owner, spender, amount);
-        emit Approval(owner, spender, _PLACEHOLDER);
+        _approve(spender, amount);
         return true;
     }
 
@@ -72,7 +70,7 @@ abstract contract ConfidentialERC20 is IConfidentialERC20, IERC20Errors, FHEErro
         virtual
         returns (bool)
     {
-        transfer(to, FHE.fromExternal(encryptedAmount, inputProof));
+        _transfer(to, FHE.fromExternal(encryptedAmount, inputProof));
         return true;
     }
 
@@ -81,10 +79,7 @@ abstract contract ConfidentialERC20 is IConfidentialERC20, IERC20Errors, FHEErro
      */
     function transfer(address to, euint64 amount) public virtual returns (bool) {
         _isSenderAllowedForAmount(amount);
-
-        /// @dev Make sure the owner has enough tokens.
-        ebool canTransfer = FHE.le(amount, _balances[msg.sender]);
-        _transfer(msg.sender, to, amount, canTransfer);
+        _transfer(to, amount);
         return true;
     }
 
@@ -96,7 +91,7 @@ abstract contract ConfidentialERC20 is IConfidentialERC20, IERC20Errors, FHEErro
         virtual
         returns (bool)
     {
-        transferFrom(from, to, FHE.fromExternal(encryptedAmount, inputProof));
+        _transferFrom(from, to, FHE.fromExternal(encryptedAmount, inputProof));
         return true;
     }
 
@@ -105,9 +100,7 @@ abstract contract ConfidentialERC20 is IConfidentialERC20, IERC20Errors, FHEErro
      */
     function transferFrom(address from, address to, euint64 amount) public virtual returns (bool) {
         _isSenderAllowedForAmount(amount);
-        address spender = msg.sender;
-        ebool isTransferable = _updateAllowance(from, spender, amount);
-        _transfer(from, to, amount, isTransferable);
+        _transferFrom(from, to, amount);
         return true;
     }
 
@@ -151,6 +144,38 @@ abstract contract ConfidentialERC20 is IConfidentialERC20, IERC20Errors, FHEErro
      */
     function totalSupply() public view virtual returns (uint64) {
         return _totalSupply;
+    }
+
+    /**
+     * @notice Sets the caller's allowance for `spender`.
+     * @dev    The caller must verify the input (`FHE.fromExternal`) or check the sender's permission first.
+     *         Since FHE library 0.14.9, `FHE.fromExternal` grants the verified handle to this contract
+     *         only, not to `msg.sender`: `FHE.isSenderAllowed` is false on it.
+     */
+    function _approve(address spender, euint64 amount) internal virtual {
+        address owner = msg.sender;
+        _approve(owner, spender, amount);
+        emit Approval(owner, spender, _PLACEHOLDER);
+    }
+
+    /**
+     * @notice Transfers `amount` from the caller to `to`, if the caller has enough tokens.
+     * @dev    The caller must verify the input or check the sender's permission first: see {_approve}.
+     */
+    function _transfer(address to, euint64 amount) internal virtual {
+        /// @dev Make sure the owner has enough tokens.
+        ebool canTransfer = FHE.le(amount, _balances[msg.sender]);
+        _transfer(msg.sender, to, amount, canTransfer);
+    }
+
+    /**
+     * @notice Transfers `amount` from `from` to `to` on the caller's allowance.
+     * @dev    The caller must verify the input or check the sender's permission first: see {_approve}.
+     */
+    function _transferFrom(address from, address to, euint64 amount) internal virtual {
+        address spender = msg.sender;
+        ebool isTransferable = _updateAllowance(from, spender, amount);
+        _transfer(from, to, amount, isTransferable);
     }
 
     function _approve(address owner, address spender, euint64 amount) internal virtual {

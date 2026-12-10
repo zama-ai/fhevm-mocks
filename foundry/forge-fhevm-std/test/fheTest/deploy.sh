@@ -9,13 +9,14 @@
 # created. The check below reads that choice back off the chain and compares it with the chain table
 # rather than trusting it.
 #
-# WHICH ZamaConfig.sol. By default FHETest compiles against the installed `@fhevm/solidity`, which knows
-# no BSC. `--zama-config release-0.14.x` compiles it against zama-config/release-0.14.x/ZamaConfig.sol
-# instead (fhevm release/0.14.x, which adds chain 97), through foundry.toml's `zama-config-release-0-14-x`
-# profile, whose own `out`/`cache` leave the test build's artifacts alone. BSC Testnet needs it: with the
-# installed file the constructor reverts with `ZamaProtocolUnsupported()`. `--zama-config main` does the
-# same with zama-config/main/ZamaConfig.sol (fhevm main, which adds chain 56 as well), through the
-# `zama-config-main` profile. BSC needs that one: no release/0.14.x file knows chain 56.
+# WHICH ZamaConfig.sol. By default FHETest compiles against the installed `@fhevm/solidity`. From 0.14.9 on,
+# it knows chains 1, 11155111, 56 and 97, so every --network works with it. The two vendored copies remain to
+# rebuild the bytecode of the recorded deployments, which predate 0.14.9: `--zama-config release-0.14.x`
+# compiles against zama-config/release-0.14.x/ZamaConfig.sol (fhevm release/0.14.x, the BSC Testnet
+# deployment) through foundry.toml's `zama-config-release-0-14-x` profile, whose own `out`/`cache` leave the
+# test build's artifacts alone; `--zama-config main` does the same with zama-config/main/ZamaConfig.sol
+# (fhevm main, the BSC deployment) through the `zama-config-main` profile. A ZamaConfig.sol without the
+# chain makes the constructor revert with `ZamaProtocolUnsupported()`, which the dry run shows.
 #
 # THE SEEDING IS THE SECOND STEP. A fresh FHETest holds nothing; `initFheTest` mints one publicly
 # decryptable handle per type FOR msg.sender. The deployer therefore becomes the account the fork tests
@@ -33,10 +34,10 @@
 #   ./test/fheTest/deploy.sh --dry-run
 #   PRIVATE_KEY=0x… ./test/fheTest/deploy.sh
 #   ./test/fheTest/deploy.sh --account fhevm-deployer
-#   ./test/fheTest/deploy.sh --network bsc-testnet --zama-config release-0.14.x --account fhevm-deployer --dry-run
-#   ./test/fheTest/deploy.sh --network bsc-testnet --zama-config release-0.14.x --account fhevm-deployer
-#   ./test/fheTest/deploy.sh --network bsc --zama-config main --account fhevm-deployer --dry-run
-#   ./test/fheTest/deploy.sh --network bsc --zama-config main --account fhevm-deployer
+#   ./test/fheTest/deploy.sh --network bsc-testnet --account fhevm-deployer --dry-run
+#   ./test/fheTest/deploy.sh --network bsc-testnet --account fhevm-deployer
+#   ./test/fheTest/deploy.sh --network bsc --account fhevm-deployer --dry-run
+#   ./test/fheTest/deploy.sh --network bsc --account fhevm-deployer
 #   ./test/fheTest/deploy.sh --network mainnet --account fhevm-deployer --dry-run
 #   ./test/fheTest/deploy.sh --network mainnet --account fhevm-deployer
 #
@@ -165,12 +166,8 @@ case "$ZAMA_CONFIG" in
 esac
 export FOUNDRY_PROFILE="$PROFILE"
 
-if [[ "$NETWORK" == bsc-testnet && "$ZAMA_CONFIG" == installed ]]; then
-  echo "bsc-testnet needs --zama-config release-0.14.x (or main): the installed ZamaConfig.sol has no chain 97" >&2
-  exit 1
-fi
-if [[ "$NETWORK" == bsc && "$ZAMA_CONFIG" != main ]]; then
-  echo "bsc needs --zama-config main: only fhevm main's ZamaConfig.sol has chain 56" >&2
+if [[ "$NETWORK" == bsc && "$ZAMA_CONFIG" == release-0.14.x ]]; then
+  echo "bsc cannot use --zama-config release-0.14.x: that copy has no chain 56; use installed or main" >&2
   exit 1
 fi
 
@@ -309,6 +306,10 @@ cast send "$ADDRESS" "initFheTest(bool)" true "${WALLET_ARGS[@]}" >/dev/null
 
 echo
 echo "deployed and seeded: $ADDRESS"
-echo "the fork tests need BOTH, in test/shared/FHETestFixtures.sol:"
-echo "  the address of this chain = $ADDRESS"
-echo "  SENDER                    = $DEPLOYER   # initFheTest seeded ITS handles"
+echo "write this deployment in fhetest-deployments.json, at the workspace root:"
+echo "  address         = $ADDRESS"
+echo "  sender          = $DEPLOYER   # initFheTest seeded ITS handles"
+echo "  contractName    = the CONTRACT_NAME of FHETest.sol, changed before this deployment"
+echo "  deployedAtBlock = the block of the creation transaction"
+echo "  seededAtBlock   = the block of the initFheTest transaction: the first block with every seeded value"
+echo "then run: (cd \"$PROJECT\" && npm run generate:fhetest-fixtures) && \"$ROOT/fhevm-npm-cli\" check fhetest-deployments --chain $HOST"

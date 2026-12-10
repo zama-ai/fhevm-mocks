@@ -198,9 +198,9 @@ test: test-cleartext-v-prev test-cleartext-v-cur $(TEST_SUITES_TAIL) ## Run pack
 
 test-fast: test-cleartext-v-prev test-cleartext-v-cur-fast $(TEST_SUITES_TAIL) ## `test`, with <vN>'s create2 rehearsals swapped for the upgrade's fast lane
 
-check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains ## Run pre-build checks, build, then post-build checks
+check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures ## Run pre-build checks, build, then post-build checks
 
-check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains ## Run all checks that do not require build output
+check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures ## Run all checks that do not require build output
 
 # Vendored content settles FIRST — and in two steps: common-vendored's own `generate` renders
 # sdk/cleartext-config.json into common-vendored/src, THEN sync fans the sources out into pkg/src and
@@ -763,7 +763,7 @@ compile-hh-v2-e2e: compile-hh-v2-plugin ## Compile the Hardhat v2 e2e suite
 # Check graph
 ########################################################################################################
 
-.PHONY: check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains
+.PHONY: check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
 
 check-npm-cli: check-npm-cli-post-build # Internal: run every fhevm-npm check in lifecycle order
 
@@ -810,6 +810,7 @@ check-rules-links: ## Prove every rule's checked-by by asking its check (slow; n
 check-npm-cli-pre-build: # Internal: run fhevm-npm checks that do not require generated output
 	$(call run-fhevm-npm,check foundry)
 	$(call run-fhevm-npm,check json-schemas)
+	$(call run-fhevm-npm,check fhetest-consistency)
 	$(call run-fhevm-npm,check manifest-coverage)
 	$(call run-fhevm-npm,version check)
 # hh-v2-constants: Hardhat 2 only, delete the next line with hardhat/v2.
@@ -853,6 +854,9 @@ check-doc-versions: ## Check the generated version blocks of the doc pages again
 
 check-error-pages: ## Check the error pages of @fhevm/forge against the NatSpec of their sources (NR-107)
 	$(call run-fhevm-npm,sync error-pages --check)
+
+check-fhetest-fixtures: ## Check FHETestFixtures.sol against fhetest-deployments.json
+	cd $(DIR_FORGE_STD) && node internal/cli/generateFheTestFixtures.ts --check
 
 check-std-fhevm-chains: ## Check StdFhevmChains.sol, the chain tables of its reference page and the default groups of defaultFhevmGroup against fhevm-chains.config.json
 	cd $(DIR_FORGE_STD) && node internal/cli/generateStdFhevmChains.ts --check
@@ -1177,7 +1181,7 @@ check-generated: ## Delete every generated file, regenerate, and fail unless the
 # Vendored sources
 ########################################################################################################
 
-.PHONY: sync-common-vendored bump-vendored check-vendored-origin check-vendored check-cleartext-config sync-fhevm-chains check-fhevm-chains
+.PHONY: sync-common-vendored bump-vendored check-vendored-origin check-vendored check-cleartext-config sync-fhevm-chains check-fhevm-chains check-fhetest-deployments check-host-contract-versions
 .PHONY: version-list version-check version-plan version-apply publish-order publish-render publish-pack publish-pack-all publish-check
 
 ########################################################################################################
@@ -1263,3 +1267,13 @@ sync-fhevm-chains: ## Write fhevm-chains.config.json from the protocol registry'
 
 check-fhevm-chains: ## Is fhevm-chains.config.json current with the protocol registry's main head
 	$(call run-fhevm-npm,check fhevm-chains-origin)
+
+# Needs the RPC of every chain of fhetest-deployments.json, with archive state (env or .env), so it is
+# not in `check-pre` or `ci` either.
+check-fhetest-deployments: ## Prove on chain the deploy and seed blocks of fhetest-deployments.json
+	$(call run-fhevm-npm,check fhetest-deployments)
+
+# Needs the RPC of every live host chain (env or .env), and reads the chains as they are now, so it is not
+# in `check-pre` or `ci` either: an upgrade on chain would turn an unrelated PR red.
+check-host-contract-versions: ## Check that every live host contract reports the version of its vendored source
+	$(call run-fhevm-npm,check host-contract-versions)

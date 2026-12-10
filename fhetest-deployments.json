@@ -1,0 +1,50 @@
+{
+  "$schema": "./fhevm-npm/schemas/fhetest-deployments.schema.json",
+  "_readme": [
+    "Hand-written source of truth for the live deployments of the FHETest contract",
+    "(foundry/forge-fhevm-std/test/fheTest/FHETest.sol), deployed and seeded by test/fheTest/deploy.sh.",
+    "Sections follow fhevm-chains.config.json: network group, then host key.",
+    "deployedAtBlock is the block that created the contract; seededAtBlock is the first block at which every",
+    "seeded value is there for sender (the block of the initFheTest transaction). A test that reads a deployment must fork at or after seededAtBlock. The block a test pins",
+    "belongs to that test: it is the \"block\" of its chain in ALL_TESTS.json, not a value of this file.",
+    "To redeploy: change CONTRACT_NAME in FHETest.sol first, deploy, then update the entry here."
+  ],
+  "networks": {
+    "mainnet": {
+      "ethereum": {
+        "chainId": 1,
+        "address": "0x8F0E615b49b260FC746A3a1ee265BF5F5E594a38",
+        "contractName": "FHETestv2",
+        "sender": "0x37AC010c1c566696326813b840319B58Bb5840E4",
+        "deployedAtBlock": 26551503,
+        "seededAtBlock": 26551504
+      },
+      "bsc": {
+        "chainId": 56,
+        "address": "0x7553CB9124f974Ee475E5cE45482F90d5B6076BC",
+        "contractName": "FHETestv2",
+        "sender": "0x37AC010c1c566696326813b840319B58Bb5840E4",
+        "deployedAtBlock": 137237514,
+        "seededAtBlock": 137237520
+      }
+    },
+    "testnet": {
+      "ethereum_sepolia": {
+        "chainId": 11155111,
+        "address": "0x6Bc47f6A33c0E04235f79e1Fc9A3cCD6e7Bbb5fc",
+        "contractName": "FHETestv2",
+        "sender": "0x37AC010c1c566696326813b840319B58Bb5840E4",
+        "deployedAtBlock": 11772022,
+        "seededAtBlock": 11772023
+      },
+      "bsc_testnet": {
+        "chainId": 97,
+        "address": "0x7553CB9124f974Ee475E5cE45482F90d5B6076BC",
+        "contractName": "FHETestv2",
+        "sender": "0x37AC010c1c566696326813b840319B58Bb5840E4",
+        "deployedAtBlock": 144852504,
+        "seededAtBlock": 144852509
+      }
+    }
+  }
+}

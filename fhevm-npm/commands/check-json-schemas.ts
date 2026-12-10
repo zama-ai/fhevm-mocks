@@ -13,6 +13,7 @@ const REQUIRED_JSON_FILES = [
   'cleartext-config.json',
   'fhevm-chains.config.json',
   'fhevm-network-groups.config.json',
+  'fhetest-deployments.json',
   'test-ports.config.json',
 ] as const;
 
