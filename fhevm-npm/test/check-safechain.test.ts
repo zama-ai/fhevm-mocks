@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { lockedPackages, parseMalwareList, validateSafechain } from '../base/checks/safechain.ts';
+import { lockedPackages, minimumAgeExclusions, parseMalwareList, validateSafechain } from '../base/checks/safechain.ts';
 import type { Packument } from '../base/registry-age.ts';
 import { parseCliOptions } from '../cli-options.ts';
 
@@ -58,6 +58,35 @@ test('a version younger than the minimum age, or on the malware list, is a viola
   assert.match(violations[2]?.message ?? '', /ghost@0\.0\.1: registry\.npmjs\.org records no publish time/);
   // Without the list, only the age is judged.
   assert.equal(validateSafechain(locked, packuments, undefined, 48, NOW).length, 2);
+});
+
+test('a package that safe-chain exempts from the minimum age is judged on the malware list only', () => {
+  const locked = [
+    { name: '@fhevm/sdk', version: '0.5.0', lockfileKey: './package-lock.json' },
+    { name: '@fhevm/solidity', version: '6.6.6', lockfileKey: './package-lock.json' },
+    { name: 'young', version: '1.2.15', lockfileKey: './package-lock.json' },
+  ];
+  const packuments = new Map<string, Packument | undefined>([
+    ['@fhevm/sdk', packument('@fhevm/sdk', { '0.5.0': '2026-10-23T11:00:00Z' })],
+    ['@fhevm/solidity', packument('@fhevm/solidity', { '6.6.6': '2026-10-23T11:00:00Z' })],
+    ['young', packument('young', { '1.2.15': '2026-10-21T13:10:11Z' })],
+  ]);
+  const exempt = new Set(['@fhevm/sdk', '@fhevm/solidity']);
+  const violations = validateSafechain(locked, packuments, new Set(['@fhevm/solidity@6.6.6']), 48, NOW, exempt);
+  assert.deepEqual(
+    violations.map((violation) => violation.message.split(' ')[0]),
+    ['@fhevm/solidity@6.6.6', 'young@1.2.15'],
+  );
+  assert.match(violations[0]?.message ?? '', /malware list/);
+});
+
+test('the exemptions are read as safe-chain reads them: one comma-separated list of package names', () => {
+  assert.deepEqual([...minimumAgeExclusions({})], []);
+  assert.deepEqual([...minimumAgeExclusions({ SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS: '' })], []);
+  assert.deepEqual(
+    [...minimumAgeExclusions({ SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS: ' @fhevm/sdk, ,@fhevm/solidity ' })],
+    ['@fhevm/sdk', '@fhevm/solidity'],
+  );
 });
 
 test("Aikido's feed is read as name@version pairs", () => {

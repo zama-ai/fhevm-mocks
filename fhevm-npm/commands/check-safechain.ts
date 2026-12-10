@@ -5,6 +5,7 @@ import {
   type LockedPackage,
   committedLockfiles,
   lockedPackages,
+  minimumAgeExclusions,
   parseMalwareList,
   validateSafechain,
 } from '../base/checks/safechain.ts';
@@ -39,6 +40,14 @@ export async function checkSafechain(
   );
 
   const notes: string[] = [];
+  const ageExclusions = minimumAgeExclusions({
+    SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS: process.env.SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS,
+  });
+  if (ageExclusions.size > 0) {
+    notes.push(
+      `SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS: ${[...ageExclusions].join(', ')} skip the minimum age, not the malware list`,
+    );
+  }
   const [packuments, malware] = await Promise.all([
     fetchPackuments(
       locked.map((pkg) => pkg.name),
@@ -57,6 +66,6 @@ export async function checkSafechain(
     checkedPackageKeys: lockfiles.map(lockfileKey),
     checkedItemLabel: `lockfile(s), ${String(new Set(locked.map((pkg) => `${pkg.name}@${pkg.version}`)).size)} registry package version(s)`,
     notes,
-    violations: validateSafechain(locked, packuments, malware, options.minAgeHours),
+    violations: validateSafechain(locked, packuments, malware, options.minAgeHours, new Date(), ageExclusions),
   };
 }

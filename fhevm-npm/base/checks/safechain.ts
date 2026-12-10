@@ -1,6 +1,8 @@
 // `check safechain`: would safe-chain let `npm ci` install every committed lockfile right now? It refuses a version
 // younger than its minimum package age (48 hours by default) and any version Aikido lists as malware. The answer
 // depends on the clock and on Aikido's list, so this check is run by hand before pushing, never from `make check`.
+// A package that `SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS` names skips the minimum age, as in safe-chain: the
+// workflows set it, so the check judges what CI installs.
 
 import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -52,12 +54,29 @@ export function parseMalwareList(body: unknown): ReadonlySet<string> {
   );
 }
 
+/**
+ * The packages that safe-chain lets skip its minimum age: `SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS`, a
+ * comma-separated list of package names. The malware list still applies to them.
+ */
+export function minimumAgeExclusions(env: {
+  readonly SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS?: string | undefined;
+}): ReadonlySet<string> {
+  const list = env.SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS ?? '';
+  return new Set(
+    list
+      .split(',')
+      .map((name) => name.trim())
+      .filter((name) => name !== ''),
+  );
+}
+
 export function validateSafechain(
   locked: readonly LockedPackage[],
   packuments: ReadonlyMap<string, Packument | undefined>,
   malware: ReadonlySet<string> | undefined,
   minAgeHours: number,
   now: Date = new Date(),
+  ageExclusions: ReadonlySet<string> = new Set(),
 ): readonly Violation[] {
   const violations: Violation[] = [];
   const seen = new Set<string>();
@@ -72,6 +91,7 @@ export function validateSafechain(
         message: `${pkg.name}@${pkg.version} is on Aikido's malware list: safe-chain blocks it. Move off this version now`,
       });
     }
+    if (ageExclusions.has(pkg.name)) continue;
     const publishedAt = packuments.get(pkg.name)?.time[pkg.version];
     if (publishedAt === undefined) {
       violations.push({
