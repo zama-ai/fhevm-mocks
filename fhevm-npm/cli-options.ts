@@ -42,6 +42,8 @@ export type CliOptions = {
   readonly command:
     | CommandName
     | 'check-fhevm-chains-origin'
+    | 'check-fhetest-deployments'
+    | 'check-fhetest-consistency'
     | 'check-deployments'
     | 'check-md-links'
     | 'check-safechain'
@@ -128,6 +130,11 @@ export type CliOptions = {
   | { readonly command: 'version-check' }
   | { readonly command: 'version-list'; readonly checkNpmjs: boolean; readonly json: boolean }
   | { readonly command: 'check-fhevm-chains-origin' }
+  | { readonly command: 'check-fhetest-consistency' }
+  | {
+      readonly command: 'check-fhetest-deployments';
+      readonly chain?: string;
+    }
   | { readonly command: 'check-deployments'; readonly base?: string }
   | { readonly command: 'check-md-links'; readonly offline: boolean }
   | { readonly command: 'check-safechain'; readonly minAgeHours: number }
@@ -341,6 +348,8 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
     | undefined;
   let syncFhevmChains: { readonly commit?: string; readonly latest: boolean } | undefined;
   let checkFhevmChainsOrigin = false;
+  let checkFhetestConsistency = false;
+  let checkFhetestDeployments: { readonly chain?: string } | undefined;
   let checkDeployments: { readonly base?: string } | undefined;
   let checkMdLinks: { readonly offline: boolean } | undefined;
   let checkSafechain: { readonly minAgeHours: number } | undefined;
@@ -774,6 +783,29 @@ Why:
     .action(() => {
       checkFhevmChainsOrigin = true;
     });
+  check
+    .command('fhetest-consistency')
+    .description(
+      'Check that each entry of fhetest-deployments.json is seeded at or after its deployment block and names a host of fhevm-chains.config.json with its chain id, and that every block ALL_TESTS.json pins for a forge-fhevm-std fork test is at or after its seededAtBlock.',
+    )
+    .action(() => {
+      checkFhetestConsistency = true;
+    });
+  // Network-dependent: it needs the RPC of each chain, with archive state. Run by hand, never from `make ci`.
+  check
+    .command('fhetest-deployments')
+    .description(
+      'Prove on the live chains that deployedAtBlock and seededAtBlock of fhetest-deployments.json are exact: absent at the block before, present at the block.',
+    )
+    .option('--chain <key>', 'only the deployment of this host (bsc_testnet) or this group.host (testnet.bsc_testnet)')
+    .action((options: { readonly chain?: string }) => {
+      checkFhetestDeployments =
+        options.chain === undefined
+          ? {}
+          : {
+              chain: options.chain,
+            };
+    });
   // Distinct from `sync` and `bump`: this asks the registry, not a file in the tree, where each floor goes.
   const update = program.command('update').description('Move dependency ranges to newer published versions.');
   update
@@ -1050,6 +1082,8 @@ Why:
     syncFhevmChains === undefined &&
     syncHhV2Constants === undefined && // hh-v2-constants
     !checkFhevmChainsOrigin &&
+    !checkFhetestConsistency &&
+    checkFhetestDeployments === undefined &&
     checkDeployments === undefined &&
     checkMdLinks === undefined &&
     checkSafechain === undefined &&
@@ -1179,6 +1213,25 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       ...updateDependencies,
+    };
+  }
+  if (checkFhetestConsistency) {
+    return {
+      command: 'check-fhetest-consistency',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (checkFhetestDeployments !== undefined) {
+    return {
+      command: 'check-fhetest-deployments',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+      ...checkFhetestDeployments,
     };
   }
   if (checkFhevmChainsOrigin) {

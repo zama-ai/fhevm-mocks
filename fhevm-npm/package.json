@@ -13,6 +13,8 @@
     "check": "npm run typecheck && npm test",
     "check:dependencies": "node ./fhevm-npm.ts check dependencies",
     "check:extraneous": "node ./fhevm-npm.ts check extraneous",
+    "check:fhetest-consistency": "node ./fhevm-npm.ts check fhetest-consistency",
+    "check:fhetest-deployments": "node ./fhevm-npm.ts check fhetest-deployments",
     "check:forge-std-chains": "node ./fhevm-npm.ts check forge-std-chains",
     "check:foundry": "node ./fhevm-npm.ts check foundry",
     "check:generation-parity": "node ./fhevm-npm.ts check generation-parity",

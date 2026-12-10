@@ -1,36 +1,16 @@
 ### Addresses
 
-The fork suites read these addresses from `test/shared/FHETestFixtures.sol`, the one place they are written
-for the tests. The list below is the record of each deployment.
+[`fhetest-deployments.json`](../../../../fhetest-deployments.json), at the workspace root, is the one place where the
+address, the sender and the deploy and seed blocks of each deployment are written. The fork suites read them from
+`test/shared/FHETestFixtures.sol`, which `npm run generate:fhetest-fixtures` generates from that file: never edit it by
+hand. Three checks hold the file:
 
-#### Sepolia Testnet
-
-FHETest: 0x6Bc47f6A33c0E04235f79e1Fc9A3cCD6e7Bbb5fc
-Initialized for: 0x37AC010c1c566696326813b840319B58Bb5840E4
-Deployed at block: 11772022
-
-#### Bsc Testnet
-
-FHETest: 0x7553CB9124f974Ee475E5cE45482F90d5B6076BC
-Initialized for: 0x37AC010c1c566696326813b840319B58Bb5840E4
-Deployed at block: 144852504
-Pinned block for tests: 146370000
-
-#### Bsc (56)
-
-FHETest: 0x7553CB9124f974Ee475E5cE45482F90d5B6076BC
-Initialized for: 0x37AC010c1c566696326813b840319B58Bb5840E4
-Deployed at block: 137237514
-Pinned block for tests: 137240000
-
-The same address as on Bsc Testnet: the same deployer created both contracts at the same nonce.
-
-#### Ethereum Mainnet
-
-FHETest: 0x8F0E615b49b260FC746A3a1ee265BF5F5E594a38
-Initialized for: 0x37AC010c1c566696326813b840319B58Bb5840E4
-Deployed at block: 26551503
-Pinned block for tests: 26551600
+- `make check-fhetest-deployments` proves each block on chain: no code before `deployedAtBlock` and code at it, and
+  a seeded value missing before `seededAtBlock` and every seeded value at it. It needs an archive RPC.
+- `fhevm-npm check fhetest-consistency`, in `check-pre`, checks that each entry names a host of
+  `fhevm-chains.config.json` with its chain id, and that every block that `ALL_TESTS.json` pins for a forge-std
+  fork test is at or after the `seededAtBlock` of its chain.
+- `make check-fhetest-fixtures`, in `check-pre`, checks that `FHETestFixtures.sol` is what the file gives.
 
 ### Running the fork suites against it
 
@@ -44,44 +24,51 @@ export FHEVM_FORK_FIXTURE_FLOOR=$(./test/fheTest/fixture-floor.sh)
 make ci
 ```
 
-`fixture-floor.sh` asks the chain for the deploy block rather than trusting the number above, and
-prints `0` — the value that means "no floor" — once the fixture is old enough not to need one. So
+`fixture-floor.sh` asks the chain for the deploy block rather than trusting the `deployedAtBlock` of
+`fhetest-deployments.json`, and prints `0` — the value that means "no floor" — once the fixture is old enough not to need one. So
 the line is safe to leave in a profile, and safe across a redeploy.
 
 ### Redeploying
 
-`./deploy.sh --dry-run` first; then `./deploy.sh --account <name>` (a foundry keystore in
-`~/.foundry/keystores`; the password is asked for once), or `PRIVATE_KEY=0x… ./deploy.sh`. Afterwards the
-addresses above, the address and block in `test/shared/FHETestFixtures.sol`, and `CONTRACT_NAME` in
-`FHETest.sol` all need updating — the last one so the new deployment is distinguishable from the old one on chain.
+1. Change `CONTRACT_NAME` in `FHETest.sol`, so the new contract is distinguishable from the old one on chain.
+2. Deploy: `./deploy.sh --dry-run` first; then `./deploy.sh --account <name>` (a foundry keystore in
+   `~/.foundry/keystores`; the password is asked for once), or `PRIVATE_KEY=0x… ./deploy.sh`.
+3. Write the new entry in `fhetest-deployments.json`: the address and the sender that `deploy.sh` prints, the new
+   `contractName`, the block of the creation transaction (`deployedAtBlock`) and the first block where every seeded
+   value is there, which is the block of the `initFheTest` transaction (`seededAtBlock`).
+4. Run `npm run generate:fhetest-fixtures`, then, at the workspace root,
+   `./fhevm-npm-cli check fhetest-deployments --chain <host>` to prove the blocks of that entry. It needs an archive
+   RPC of that chain only. `make check-fhetest-deployments` proves every entry, with an archive RPC for each chain.
 
 ### BSC Testnet
 
-The installed `@fhevm/solidity` has no chain 97, so BSC Testnet compiles FHETest against
-`zama-config/release-0.14.x/ZamaConfig.sol`: fhevm `release/0.14.x`'s copy, vendored from zama-ai/fhevm#4714.
-`FHETest` inherits `ZamaMultiChainConfig`, which routes chain 97 once that file is in place:
+The installed `@fhevm/solidity` (0.14.9 or later) knows chain 97, and `FHETest` inherits `ZamaMultiChainConfig`,
+which routes it:
 
 ```sh
-./deploy.sh --network bsc-testnet --zama-config release-0.14.x --account <name> --dry-run
-./deploy.sh --network bsc-testnet --zama-config release-0.14.x --account <name>
+./deploy.sh --network bsc-testnet --account <name> --dry-run
+./deploy.sh --network bsc-testnet --account <name>
 ```
 
-`--zama-config release-0.14.x` selects foundry.toml's `zama-config-release-0-14-x` profile.
+The recorded BSC Testnet deployment predates 0.14.9: it was compiled against
+`zama-config/release-0.14.x/ZamaConfig.sol`, fhevm `release/0.14.x`'s copy, vendored from zama-ai/fhevm#4714.
+`--zama-config release-0.14.x` rebuilds that bytecode, through foundry.toml's `zama-config-release-0-14-x` profile.
 The RPC is `BNB_SMART_CHAIN_TESTNET_RPC_URL` (`SEPOLIA_RPC_URL` for Sepolia), from the environment or else
 from the repository's `.env`; without either, a publicnode default.
 
 ### BSC
 
-BSC is a mainnet: the deployment and the seeding spend real BNB. No `release/0.14.x` ZamaConfig.sol has
-chain 56, so BSC compiles FHETest against `zama-config/main/ZamaConfig.sol`: fhevm `main`'s copy, vendored
-from zama-ai/fhevm#5258.
+BSC is a mainnet: the deployment and the seeding spend real BNB. The installed `@fhevm/solidity` (0.14.9 or
+later) knows chain 56:
 
 ```sh
-./deploy.sh --network bsc --zama-config main --account <name> --dry-run
-./deploy.sh --network bsc --zama-config main --account <name>
+./deploy.sh --network bsc --account <name> --dry-run
+./deploy.sh --network bsc --account <name>
 ```
 
-`--zama-config main` selects foundry.toml's `zama-config-main` profile. The RPC is `BNB_SMART_CHAIN_RPC_URL`,
+The recorded BSC deployment predates 0.14.9: it was compiled against `zama-config/main/ZamaConfig.sol`, fhevm
+`main`'s copy, vendored from zama-ai/fhevm#5258. `--zama-config main` rebuilds that bytecode, through foundry.toml's
+`zama-config-main` profile; `release-0.14.x` has no chain 56 and is refused. The RPC is `BNB_SMART_CHAIN_RPC_URL`,
 resolved the same way.
 
 ### Ethereum mainnet

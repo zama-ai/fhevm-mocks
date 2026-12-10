@@ -16,6 +16,13 @@ const RPC_VARIABLE_OF_CHAIN_ID: ReadonlyMap<number, string> = new Map([
   [97, 'BNB_SMART_CHAIN_TESTNET_RPC_URL'],
 ]);
 
+/**
+ * The environment variable that holds the RPC URL of a chain id, or undefined when the engine knows none.
+ */
+export function rpcVariableOfChainId(chainId: number): string | undefined {
+  return RPC_VARIABLE_OF_CHAIN_ID.get(chainId);
+}
+
 /** The environment of a process, as Node.js gives it. */
 export type Environment = Readonly<Record<string, string | undefined>>;
 

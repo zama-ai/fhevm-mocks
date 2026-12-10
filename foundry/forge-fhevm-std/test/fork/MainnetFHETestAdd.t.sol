@@ -20,7 +20,7 @@ interface IFHETest {
  *          MAINNET_RPC_URL=https://ethereum-rpc.publicnode.com forge test --match-contract '^MainnetFHETestAddTest$'
  */
 contract MainnetFHETestAddTest is TestFhevm {
-    /// @dev The `FHETest` of test/fheTest/README.md, and the address that set a euint32 on it.
+    /// @dev The `FHETest` of fhetest-deployments.json (FHETestFixtures.sol), and the address that set a euint32 on it.
     IFHETest internal constant FHE_TEST = IFHETest(FHETestFixtures.MAINNET);
     address internal constant SENDER = FHETestFixtures.SENDER;
 

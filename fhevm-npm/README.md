@@ -41,6 +41,8 @@ node ./fhevm-npm.ts bump vendored ./host-contracts-cleartext/v13 --tag v0.13.6
 node ./fhevm-npm.ts bump vendored ./host-contracts-cleartext/v13 --tag v0.13.6 --check
 node ./fhevm-npm.ts sync fhevm-chains --latest
 node ./fhevm-npm.ts check fhevm-chains-origin
+node ./fhevm-npm.ts check fhetest-consistency
+node ./fhevm-npm.ts check fhetest-deployments --chain bsc_testnet
 node ./fhevm-npm.ts check deployments
 node ./fhevm-npm.ts check deployments --base origin/release/0.13.x
 node ./fhevm-npm.ts check md-links

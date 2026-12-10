@@ -20,7 +20,7 @@ interface IFHETest {
  *         BNB_SMART_CHAIN_TESTNET_RPC_URL=https://bsc-testnet-rpc.publicnode.com forge test --match-contract BnbTestnetFHETestAdd
  */
 contract BnbTestnetFHETestAddTest is TestFhevm {
-    /// @dev The `FHETest` of test/fheTest/README.md, and an address that set a euint32 on it long before any
+    /// @dev The `FHETest` of fhetest-deployments.json (FHETestFixtures.sol), and an address that set a euint32 on it long before any
     ///      block this test forks at.
     IFHETest internal constant FHE_TEST = IFHETest(FHETestFixtures.BNB_SMART_CHAIN_TESTNET);
     address internal constant SENDER = FHETestFixtures.SENDER;

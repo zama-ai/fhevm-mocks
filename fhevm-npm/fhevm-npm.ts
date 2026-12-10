@@ -33,6 +33,8 @@ import { checkTestPorts } from './commands/check-test-ports.ts';
 import { checkTscMode } from './commands/check-tsc-mode.ts';
 import { checkTsconfigPaths } from './commands/check-tsconfig-paths.ts';
 import { checkFhevmChainsOrigin } from './commands/check-fhevm-chains-origin.ts';
+import { checkFhetestDeployments } from './commands/check-fhetest-deployments.ts';
+import { checkFhetestConsistency } from './commands/check-fhetest-consistency.ts';
 import { checkDeployments } from './commands/check-deployments.ts';
 import { checkMdLinks } from './commands/check-md-links.ts';
 import { checkVendoredOrigin } from './commands/check-vendored-origin.ts';
@@ -135,6 +137,23 @@ async function run(options: ParsedRun): Promise<void> {
   // Manifest-free: every .md file git does not ignore, checked by the external mlc binary.
   if (options.command === 'check-md-links') {
     const report = checkMdLinks({ workspaceRoot: options.workspaceRoot, offline: options.offline });
+    printReport(report, options.verbosity);
+    if (report.violations.length > 0) process.exitCode = 1;
+    return;
+  }
+  // Manifest-free and offline: fhetest-deployments.json, fhevm-chains.config.json and ALL_TESTS.json.
+  if (options.command === 'check-fhetest-consistency') {
+    const report = checkFhetestConsistency(options.workspaceRoot);
+    printReport(report, options.verbosity);
+    if (report.violations.length > 0) process.exitCode = 1;
+    return;
+  }
+  // Manifest-free: fhetest-deployments.json and the live chains it names.
+  if (options.command === 'check-fhetest-deployments') {
+    const report = await checkFhetestDeployments({
+      workspaceRoot: options.workspaceRoot,
+      chain: options.chain,
+    });
     printReport(report, options.verbosity);
     if (report.violations.length > 0) process.exitCode = 1;
     return;
