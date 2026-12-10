@@ -115,8 +115,9 @@ so a floor and its lock name the same version. Published packages move `devDepen
 `npm-manifest.json` pins, exact versions and `file:`/`npm:` specs never move. It ends by comparing every floor it
 covers with its lockfile, and fails on a lock still newer than its floor. `check safechain` asks registry.npmjs.org
 when each version in every committed lockfile was published and fails on one younger than `--min-age-hours` (default
-48, safe-chain's own) or listed in Aikido's malware feed. Both depend on the clock and the network, so neither is part
-of `make check`.
+48, safe-chain's own) or listed in Aikido's malware feed. A package named in `SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS`
+(a comma-separated list, the one the workflows give safe-chain) skips the age test and keeps the malware test. Both
+depend on the clock and the network, so neither is part of `make check`.
 
 `publish check --audit` vouches for what a payload brings at the time it is published. Once `--check-npmjs` (which
 `--audit` implies) has proven every dependency installable, the packed tarball is installed alone into a throwaway

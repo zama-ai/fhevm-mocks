@@ -38,6 +38,10 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: 'read' # Required to checkout repository code
+    env:
+      # safe-chain waits 48 hours before it installs a new version. These two packages are exempt:
+      # the malware list still applies to them.
+      SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS: '@fhevm/sdk,@fhevm/solidity'
     steps:
       # Full history: `--base` reads the rule indexes on the pull request's base commit.
       - name: Check out repository

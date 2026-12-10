@@ -329,6 +329,9 @@ update-dependencies: ## Raise every ^/~ floor to the newest version older than 7
 
 # Would safe-chain let `npm ci` install every committed lockfile right now? The answer depends on the clock and on
 # Aikido's malware list, so this is deliberately NOT part of `check`: run it before pushing a lockfile change.
+# The packages of SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS skip the age test. The default is the list that the
+# workflows give safe-chain, so the check judges what CI installs; keep both the same. Set the variable to override it.
+check-safechain: export SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS ?= @fhevm/sdk,@fhevm/solidity
 check-safechain: ## Check every lockfile against safe-chain's 48h minimum package age and Aikido's malware list
 	$(call run-fhevm-npm,check safechain)
 

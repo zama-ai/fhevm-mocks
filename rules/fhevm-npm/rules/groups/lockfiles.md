@@ -175,3 +175,28 @@ must be on disk, so the install step fails and names what is missing.
 ❌ npm ci → exit 0, a native binding is missing → a test fails later: "Cannot find native binding"
 ✅ npm ci → check installed-optionals → the install fails and names the missing binding
 ```
+
+<a id="nr-110"></a>
+
+## NR-110: Every committed lockfile installs under safe-chain `[HOLD]`
+
+> No version in a committed lockfile is on Aikido's malware list or younger than safe-chain's minimum package age, except for a package that the workflows exempt from the age.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli check safechain`
+
+CI installs every installation root through safe-chain, Aikido's npm guard. safe-chain refuses a version that
+Aikido's malware list names, and a version published less than 48 hours ago. A lockfile that names such a version
+breaks `npm ci` in every workflow, so it must never be committed.
+
+- Only a version that npm downloads from registry.npmjs.org counts. A link, a `file:` entry or a git entry never
+  reaches safe-chain.
+- The packages that `SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS` names skip the age, not the malware list. The
+  workflows set it to `@fhevm/sdk,@fhevm/solidity`, so that CI can install a fresh release of the protocol at once.
+  `make check-safechain` uses the same list by default: keep both the same.
+
+`./fhevm-npm-cli check safechain` reads every committed lockfile, asks registry.npmjs.org when each version was
+published and fails on one that is too young or on the malware list. The answer depends on the clock and the
+network, so neither `check-pre` nor `ci` runs it. Run `make check-safechain` before you push a lockfile change.
+`make update-dependencies` waits 72 hours before it takes a new version, so the lockfiles that it writes pass.
