@@ -39,10 +39,9 @@ abstract contract ConfidentialERC20WithErrors is ConfidentialERC20, EncryptedErr
     {}
 
     /**
-     * @notice See {IConfidentialERC20-transfer}.
+     * @notice See {ConfidentialERC20-_transfer}: also saves the encrypted error code of the transfer.
      */
-    function transfer(address to, euint64 amount) public virtual override returns (bool) {
-        _isSenderAllowedForAmount(amount);
+    function _transfer(address to, euint64 amount) internal virtual override {
         /// @dev Check whether the owner has enough tokens.
         ebool canTransfer = FHE.le(amount, _balances[msg.sender]);
         euint8 errorCode = _errorDefineIfNot(canTransfer, uint8(ErrorCodes.UNSUFFICIENT_BALANCE));
@@ -50,18 +49,6 @@ abstract contract ConfidentialERC20WithErrors is ConfidentialERC20, EncryptedErr
         FHE.allow(errorCode, msg.sender);
         FHE.allow(errorCode, to);
         _transfer(msg.sender, to, amount, canTransfer);
-        return true;
-    }
-
-    /**
-     * @notice See {IConfidentialERC20-transferFrom}.
-     */
-    function transferFrom(address from, address to, euint64 amount) public virtual override returns (bool) {
-        _isSenderAllowedForAmount(amount);
-        address spender = msg.sender;
-        ebool isTransferable = _updateAllowance(from, spender, amount);
-        _transfer(from, to, amount, isTransferable);
-        return true;
     }
 
     /**
