@@ -4512,3 +4512,30 @@ agree with it:
 
 `fhevm-npm check fhetest-consistency` checks the order of the two blocks of each entry, and both files, without the
 network, as part of `check-pre`. [NR-111](../entries/NR-111.md) proves the blocks of `fhetest-deployments.json` on chain.
+
+<a id="nr-113"></a>
+
+## NR-113: Every lockfile resolves from the npm registry `[HOLD]`
+
+> Each http(s) `resolved` URL of a lockfile that git tracks or would track starts with `https://registry.npmjs.org/`, never with a proxy or another registry.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli check lockfiles`
+
+A lockfile records, in `resolved`, the URL that npm downloads each package from. npm rewrites only
+`registry.npmjs.org` URLs to the registry that an install is configured with, and fetches any other host as it is
+written. A lockfile updated on a machine whose `.npmrc` routes npm through a proxy, such as
+`https://zama.firewall.socket.dev/npm/`, records the proxy. A CI runner, or a contributor, that cannot reach the
+proxy then fails to install.
+
+So each `resolved` that is an http(s) URL starts with `https://registry.npmjs.org/`. Two kinds of value are not
+downloaded from a registry and pass:
+
+- a local path or a `file:` URL: a workspace member or a linked package
+- a `git+` URL, which the `package.json` declares on purpose, as the forge-std consumer declares `forge-std`
+
+`fhevm-npm check lockfiles` reads every lockfile that git tracks or would track, committed or not yet, and fails on
+any other host. When git cannot list them, it reads only the lockfiles of the packages of the manifest, and says so in
+a note. To fix a lockfile, replace the host with `https://registry.npmjs.org/`: the tarball is the same, so its
+`integrity` stays valid. Do not bypass the proxy with `--registry` to avoid it: rewrite the URLs after the update.

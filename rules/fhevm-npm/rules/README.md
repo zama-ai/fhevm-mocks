@@ -56,7 +56,7 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 | [Publishing](#publishing)         | Read these rules before you change what a payload ships, bump a version, or publish.                                  | 17    | [publishing.md](groups/publishing.md)         |
 | [Doc pages](#doc-pages)           | Read these rules before you write or change a hand-written page of a product, or its README.                          | 10    | [doc-pages.md](groups/doc-pages.md)           |
 | [Consumer tests](#consumer-tests) | Read these rules before you write or register a consumer test.                                                        | 10    | [consumer-tests.md](groups/consumer-tests.md) |
-| [Lockfiles](#lockfiles)           | Read these rules when a lockfile check fails or an install is broken.                                                 | 8     | [lockfiles.md](groups/lockfiles.md)           |
+| [Lockfiles](#lockfiles)           | Read these rules when a lockfile check fails or an install is broken.                                                 | 9     | [lockfiles.md](groups/lockfiles.md)           |
 | [Deployments](#deployments)       | Read these rules before you archive a deployment, an upgrade, or a hotfix.                                            | 12    | [deployments.md](groups/deployments.md)       |
 
 ## Packages
@@ -216,6 +216,7 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 | [NR-69](entries/NR-69.md) `[HOLD]`   | The local .npmrc applies, not an ancestor                  | `.npmrc` is read from the local prefix, not from ancestors.                                                                                                                   | 6.2.3      | impossible | I-01        |
 | [NR-93](entries/NR-93.md) `[HOLD]`   | An install holds every optional package its platform needs | After an install, every optional package that the lockfile gives this platform is on disk.                                                                                    |            | script     |             |
 | [NR-110](entries/NR-110.md) `[HOLD]` | Every committed lockfile installs under safe-chain         | No version in a committed lockfile is on Aikido's malware list or younger than safe-chain's minimum package age, except for a package that the workflows exempt from the age. |            | script     |             |
+| [NR-113](entries/NR-113.md) `[HOLD]` | Every lockfile resolves from the npm registry              | Each http(s) `resolved` URL of a lockfile that git tracks or would track starts with `https://registry.npmjs.org/`, never with a proxy or another registry.                   |            | script     |             |
 
 ## Deployments
 

@@ -44,7 +44,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
     'NR-55',
     'NR-62',
   ],
-  'check lockfiles': ['NR-64'],
+  'check lockfiles': ['NR-64', 'NR-113'],
   'check extraneous': ['NR-65'],
   'check installed-optionals': ['NR-93'],
   'check forge-std-chains': ['NR-91'],
