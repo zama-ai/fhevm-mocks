@@ -20,7 +20,6 @@
   "files": [
     "src",
     "foundry.toml",
-    "remappings.txt",
     "LICENSE",
     "README.md"
   ],

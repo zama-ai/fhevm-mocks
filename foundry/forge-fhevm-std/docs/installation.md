@@ -6,7 +6,7 @@ description: Install @fhevm/forge in a Foundry project with forge install, Solde
 # Installation
 
 Three ways install `@fhevm/forge`: forge install, Soldeer, and npm. Each one also installs the Solidity packages that
-`@fhevm/forge` needs, and writes the `remappings.txt` that tells Forge where each import lives.
+`@fhevm/forge` needs.
 
 | Method | Installs into |
 | --- | --- |
@@ -24,7 +24,6 @@ repository that forge install reads.
 
 1. Write `foundry.toml`:
 
-
    <!-- generated:
    [profile.default]
    src = "src"
@@ -32,6 +31,7 @@ repository that forge install reads.
    libs = ["lib"]
    solc_version = "{{solc}}"
    evm_version = "cancun"
+   remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/"]
 
    [dependencies]
 
@@ -46,6 +46,7 @@ repository that forge install reads.
    libs = ["lib"]
    solc_version = "0.8.24"
    evm_version = "cancun"
+   remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/"]
 
    [dependencies]
 
@@ -53,30 +54,34 @@ repository that forge install reads.
    remappings_generate = false
    ```
 
-2. Install `forge-std` and `encrypted-types`:
+   No `remappings.txt` is needed: Forge auto-detects `forge-std/`, `encrypted-types/`, and `@fhevm/forge/` (from the
+   `foundry.toml` that `@fhevm/forge` ships) in `lib/`.
+
+2. Install `encrypted-types` and `@fhevm/forge`:
 
    <!-- generated:
-   forge install foundry-rs/forge-std@v{{forgeStd}}
    forge install confidential-token-association/encrypted-types@{{encryptedTypesTag}}
+   forge install zama-ai/fhevm-forge@v{{version}}
    -->
 
    ```sh
-   forge install foundry-rs/forge-std@v1.11.0
    forge install confidential-token-association/encrypted-types@v0.4.0
+   forge install zama-ai/fhevm-forge@v0.14.1
+   ```
+
+   If the project does not already have `lib/forge-std` (from `forge init`), install it too:
+
+   <!-- generated: forge install foundry-rs/forge-std@v{{forgeStd}} -->
+
+   ```sh
+   forge install foundry-rs/forge-std@v1.11.0
    ```
 
    The tags of `encrypted-types` do not follow the npm versions: the command names the tag that holds the npm
-   version that `@fhevm/forge` uses.
+   version that `@fhevm/forge` uses. Keep a single `encrypted-types/` copy so `@fhevm/solidity` and `@fhevm/forge`
+   resolve the same `EncryptedTypes.sol` (two copies produce incompatible `euint32` types).
 
-3. Install `@fhevm/forge`:
-
-   <!-- generated: forge install fhevm-forge=zama-ai/fhevm-forge@v{{version}} -->
-
-   ```sh
-   forge install fhevm-forge=zama-ai/fhevm-forge@v0.14.1
-   ```
-
-4. Install `@fhevm/solidity` from Soldeer, last:
+3. Install `@fhevm/solidity` from Soldeer, last:
 
    <!-- generated: forge soldeer install @fhevm-solidity~{{solidity}} -->
 
@@ -86,25 +91,6 @@ repository that forge install reads.
 
    forge install writes into the last folder of `libs`, and `forge soldeer install` adds `dependencies` to `libs`.
    So run every forge install before `forge soldeer install`.
-
-5. Write `remappings.txt`:
-
-   <!-- generated:
-   forge-std/=lib/forge-std/src/
-   encrypted-types/=lib/encrypted-types/
-   @fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/
-   -->
-
-   ```text
-   forge-std/=lib/forge-std/src/
-   encrypted-types/=lib/encrypted-types/
-   @fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
-   ```
-
-   Keep one `encrypted-types/` remapping: `@fhevm/solidity` and `@fhevm/forge` must read the same
-   `EncryptedTypes.sol`, or the two libraries see two incompatible `euint32` types.
-
-   `@fhevm/forge/` needs no line: Forge reads it from the `remappings.txt` that `@fhevm/forge` ships.
 
 ## Install with Soldeer
 
@@ -169,7 +155,7 @@ Two of the packages that `@fhevm/forge` needs are on Soldeer already: `forge-std
 npm install @fhevm/forge@0.14.1
 ```
 
-With forge install, name the tag of the version, `v` followed by the version, as step 3 of
+With forge install, name the tag of the version, `v` followed by the version, as step 2 of
 [Install with forge install](#install-with-forge-install) does.
 
 The [compatibility page](reference/compatibility.md) lists the versions of Foundry, `solc`, and the FHEVM protocol
@@ -204,7 +190,7 @@ of `remappings.txt`.
    forge soldeer uninstall @fhevm-solidity
    ```
 
-   Then delete their lines of `remappings.txt`.
+   Then delete the `@fhevm/solidity/` entry from `foundry.toml`.
 
 ### Uninstall a Soldeer install
 

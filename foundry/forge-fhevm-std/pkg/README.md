@@ -275,23 +275,36 @@ Suite result: ok. 1 passed; 0 failed; 0 skipped
 
 ### 4.1 Without npm: forge install
 
-Every package also installs without Node.js. Run the forge installs before the Soldeer install: Soldeer adds
-`dependencies` to `libs`, and forge install writes into the last folder of `libs`.
+Every package also installs without Node.js. Add the `@fhevm/solidity/` remapping and Soldeer settings to
+`foundry.toml` (no `remappings.txt` is needed: Forge auto-detects `forge-std/`, `encrypted-types/`, and
+`@fhevm/forge/` from `lib/`):
+
+```toml
+[profile.default]
+src = "src"
+test = "test"
+libs = ["lib"]
+solc_version = "0.8.24"
+evm_version = "cancun"
+remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/"]
+
+[dependencies]
+
+[soldeer]
+remappings_generate = false
+```
+
+Run the forge installs before the Soldeer install (Soldeer appends `dependencies` to `libs`, and `forge install`
+writes into the last folder of `libs`):
 
 ```sh
-forge install foundry-rs/forge-std@v1.11.0
 forge install confidential-token-association/encrypted-types@v0.4.0
-forge install fhevm-forge=zama-ai/fhevm-forge@v0.14.1
+forge install zama-ai/fhevm-forge@v0.14.1
 forge soldeer install @fhevm-solidity~0.14.9
 ```
 
-`remappings.txt` then needs no `@fhevm/forge/` line: Forge reads it from the `remappings.txt` this library ships.
-
-```text
-forge-std/=lib/forge-std/src/
-encrypted-types/=lib/encrypted-types/
-@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
-```
+If `forge-std` isn't already installed in `lib/forge-std`, add `forge install foundry-rs/forge-std@v1.11.0` before
+the Soldeer install.
 
 ## 5. Writing tests: encrypt, call, decrypt
 
