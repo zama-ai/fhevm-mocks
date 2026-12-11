@@ -49,14 +49,9 @@ remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/"]
 remappings_generate = false
 ```
 
-The empty `[dependencies]` table and `remappings_generate = false` keep Soldeer from asking questions and from
-writing a mismatched `remappings.txt`. Forge auto-detects `forge-std/`, `encrypted-types/`, and `@fhevm/forge/` from
-`lib/`, so no `remappings.txt` is needed.
-
 ## 3. Install the packages
 
-`forge init --empty` already installed `forge-std` in `lib/`. Run the Soldeer install last: Soldeer adds `dependencies`
-to `libs`, and forge install writes into the last folder of `libs`.
+Run in this order:
 
 <!-- generated:
 forge install confidential-token-association/encrypted-types@{{encryptedTypesTag}}

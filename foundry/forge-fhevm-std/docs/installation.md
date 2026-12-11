@@ -18,11 +18,7 @@ You need [Foundry](https://getfoundry.sh). The npm method also needs [Node.js](h
 
 ## Install with forge install
 
-The steps install `@fhevm/forge`, `forge-std` and `encrypted-types` with forge install into `lib/`, and
-`@fhevm/solidity` with Soldeer into `dependencies/`, because `@fhevm/solidity` is published on Soldeer, not as a git
-repository that forge install reads.
-
-1. Write `foundry.toml`:
+1. Configure `foundry.toml`:
 
    <!-- generated:
    [profile.default]
@@ -54,43 +50,19 @@ repository that forge install reads.
    remappings_generate = false
    ```
 
-   No `remappings.txt` is needed: Forge auto-detects `forge-std/`, `encrypted-types/`, and `@fhevm/forge/` (from the
-   `foundry.toml` that `@fhevm/forge` ships) in `lib/`.
-
-2. Install `encrypted-types` and `@fhevm/forge`:
+2. Install the packages (in this order):
 
    <!-- generated:
    forge install confidential-token-association/encrypted-types@{{encryptedTypesTag}}
    forge install zama-ai/fhevm-forge@v{{version}}
+   forge soldeer install @fhevm-solidity~{{solidity}}
    -->
 
    ```sh
    forge install confidential-token-association/encrypted-types@v0.4.0
    forge install zama-ai/fhevm-forge@v0.14.1
-   ```
-
-   If the project does not already have `lib/forge-std` (from `forge init`), install it too:
-
-   <!-- generated: forge install foundry-rs/forge-std@v{{forgeStd}} -->
-
-   ```sh
-   forge install foundry-rs/forge-std@v1.11.0
-   ```
-
-   The tags of `encrypted-types` do not follow the npm versions: the command names the tag that holds the npm
-   version that `@fhevm/forge` uses. Keep a single `encrypted-types/` copy so `@fhevm/solidity` and `@fhevm/forge`
-   resolve the same `EncryptedTypes.sol` (two copies produce incompatible `euint32` types).
-
-3. Install `@fhevm/solidity` from Soldeer, last:
-
-   <!-- generated: forge soldeer install @fhevm-solidity~{{solidity}} -->
-
-   ```sh
    forge soldeer install @fhevm-solidity~0.14.9
    ```
-
-   forge install writes into the last folder of `libs`, and `forge soldeer install` adds `dependencies` to `libs`.
-   So run every forge install before `forge soldeer install`.
 
 ## Install with Soldeer
 

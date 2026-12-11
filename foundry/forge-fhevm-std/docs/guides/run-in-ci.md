@@ -82,9 +82,7 @@ The workflow below has two jobs:
 - **`fork-tests`**, every night and on demand, with the RPC URL from the repository secret `SEPOLIA_RPC_URL`: every
   test runs.
 
-The workflow is for a project that installs `@fhevm/forge` with forge install: `actions/checkout` fetches the Git
-submodules in `lib/` with `submodules: recursive`, and `forge soldeer install` restores `@fhevm/solidity` in
-`dependencies/`.
+The workflow is for a project installed with forge install and Soldeer:
 
 ```yaml
 name: Tests
