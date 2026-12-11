@@ -26,7 +26,11 @@ export function inspectFoundry(
   const expectedVersion = manifest.foundry?.version;
   const fmtPackageKeys = Object.keys(manifest.packages)
     .sort()
-    .filter((key) => existsSync(join(packageDirectory(workspaceRoot, key), 'foundry.toml')));
+    .filter(
+      (key) =>
+        manifest.packages[key]?.kind !== 'published' &&
+        existsSync(join(packageDirectory(workspaceRoot, key), 'foundry.toml')),
+    );
 
   for (const key of Object.keys(manifest.packages).sort()) {
     const directory = packageDirectory(workspaceRoot, key);
