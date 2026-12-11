@@ -77,14 +77,12 @@ Write `remappings.txt`:
 forge-std/=lib/forge-std/src/
 encrypted-types/=lib/encrypted-types/
 @fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/
-@fhevm/forge/=lib/fhevm-forge/src/
 -->
 
 ```text
 forge-std/=lib/forge-std/src/
 encrypted-types/=lib/encrypted-types/
 @fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
-@fhevm/forge/=lib/fhevm-forge/src/
 ```
 
 ## 5. Build

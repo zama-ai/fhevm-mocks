@@ -18,10 +18,6 @@ You need [Foundry](https://getfoundry.sh). The npm method also needs [Node.js](h
 
 ## Install with forge install
 
-> **Not available for this version yet.** The forge install packages come from the repository
-> [zama-ai/fhevm-forge](https://github.com/zama-ai/fhevm-forge), one release branch per version line, and the branch of
-> this version is not published yet. Use npm.
-
 The steps install `@fhevm/forge`, `forge-std` and `encrypted-types` with forge install into `lib/`, and
 `@fhevm/solidity` with Soldeer into `dependencies/`, because `@fhevm/solidity` is published on Soldeer, not as a git
 repository that forge install reads.
@@ -97,18 +93,18 @@ repository that forge install reads.
    forge-std/=lib/forge-std/src/
    encrypted-types/=lib/encrypted-types/
    @fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/
-   @fhevm/forge/=lib/fhevm-forge/src/
    -->
 
    ```text
    forge-std/=lib/forge-std/src/
    encrypted-types/=lib/encrypted-types/
    @fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
-   @fhevm/forge/=lib/fhevm-forge/src/
    ```
 
    Keep one `encrypted-types/` remapping: `@fhevm/solidity` and `@fhevm/forge` must read the same
    `EncryptedTypes.sol`, or the two libraries see two incompatible `euint32` types.
+
+   `@fhevm/forge/` needs no line: Forge reads it from the `remappings.txt` that `@fhevm/forge` ships.
 
 ## Install with Soldeer
 
@@ -190,7 +186,8 @@ With forge install, install the tag of the new version, as in
 
 ## Uninstalling
 
-Uninstall with the method that installed `@fhevm/forge`, then delete the `@fhevm/forge/` line of `remappings.txt`.
+Uninstall with the method that installed `@fhevm/forge`. After an npm install, also delete the `@fhevm/forge/` line
+of `remappings.txt`.
 
 ### Uninstall a forge install
 

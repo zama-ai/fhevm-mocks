@@ -68,7 +68,7 @@ value in cleartext so a test can check what an encrypted computation produced.
 | tool                                   | why                                                          |
 | -------------------------------------- | ------------------------------------------------------------ |
 | [Foundry](https://getfoundry.sh)       | `forge` compiles and runs the tests                          |
-| [Node.js](https://nodejs.org) with npm | installs this library and its Solidity dependencies          |
+| [Node.js](https://nodejs.org) with npm | installs this library and its Solidity dependencies, or see [§4.1](#41-without-npm-forge-install) |
 | `solc` 0.8.24, EVM version `cancun`    | set in `foundry.toml`; Forge downloads the compiler for you |
 
 This library needs the following Solidity packages, all installed through npm and each reached through a
@@ -272,6 +272,26 @@ Suite result: ok. 1 passed; 0 failed; 0 skipped
 
 4. **Switch your FHE tests** from `is Test` to `is TestFhevm`, importing it from
    `@fhevm/forge/TestFhevm.sol`.
+
+### 4.1 Without npm: forge install
+
+Every package also installs without Node.js. Run the forge installs before the Soldeer install: Soldeer adds
+`dependencies` to `libs`, and forge install writes into the last folder of `libs`.
+
+```sh
+forge install foundry-rs/forge-std@v1.11.0
+forge install confidential-token-association/encrypted-types@v0.4.0
+forge install fhevm-forge=zama-ai/fhevm-forge@v0.14.1
+forge soldeer install @fhevm-solidity~0.14.9
+```
+
+`remappings.txt` then needs no `@fhevm/forge/` line: Forge reads it from the `remappings.txt` this library ships.
+
+```text
+forge-std/=lib/forge-std/src/
+encrypted-types/=lib/encrypted-types/
+@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
+```
 
 ## 5. Writing tests: encrypt, call, decrypt
 
