@@ -8,6 +8,7 @@
     "dev": "npm run generate && vocs dev",
     "build": "npm run generate && vocs build",
     "preview": "vocs preview",
+    "gitbook": "node ./scripts/generate-gitbook.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {

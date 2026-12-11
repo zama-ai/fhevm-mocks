@@ -13,6 +13,8 @@ const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const referenceRoot = resolve(siteRoot, '../reference');
 const pagesRoot = join(siteRoot, 'src/pages/reference/api');
 const sidebarFile = join(siteRoot, 'src/sidebar.generated.ts');
+/** The page of the contract `TestFhevm`, and what a test gets from it. */
+const TEST_FHEVM_PAGE = 'test-fhevm/index.mdx';
 
 /** Every file under `folder`, by its path relative to `folder`, written with `/`. */
 function filesUnder(folder) {
@@ -72,15 +74,15 @@ describe('generate-reference', () => {
   });
 
   test('the closing message counts the pages that the script wrote', () => {
-    const memberPages = filesUnder(pagesRoot).filter((path) => path.includes('/') && !path.startsWith('types/'));
+    const memberPages = filesUnder(pagesRoot).filter((path) => path.includes('/') && !path.startsWith('types/') && path !== TEST_FHEVM_PAGE);
     const typePages = filesUnder(pagesRoot).filter((path) => path.startsWith('types/'));
     const groupPages = filesUnder(pagesRoot).filter((path) => !path.includes('/') && path !== 'index.mdx');
     assert.deepEqual(groupPages, [CLEARTEXT_PAGE]);
     assert.match(
       stdout,
       new RegExp(
-        `${memberPages.length} function, error and constant page\\(s\\), ${typePages.length} type page\\(s\\) ` +
-          `and ${groupPages.length} group page\\(s\\) of ${idsOfGroup('cleartextErrors').length} section\\(s\\)`,
+        `${memberPages.length} function, error and constant page\\(s\\), ${typePages.length} type page\\(s\\), ` +
+          `${groupPages.length} group page\\(s\\) of ${idsOfGroup('cleartextErrors').length} section\\(s\\) the page of TestFhevm and the page of each constant of TestFhevm with its functions`,
       ),
     );
   });
@@ -132,6 +134,21 @@ describe('generate-reference', () => {
     assert.ok(text.startsWith('---\n'));
   });
 
+  test('the TestFhevm page links every function and constant of the contracts that TestFhevm inherits', () => {
+    const page = readFileSync(join(pagesRoot, TEST_FHEVM_PAGE), 'utf8');
+    const inherited = ['TestFhevm', 'StdFhevmEncrypt', 'StdFhevmDecrypt', 'StdFhevmDecryptPublic', 'StdFhevmCheatsSafe', 'StdFhevmChains', 'StdFhevmBase'];
+    const missing = [];
+    for (const group of readdirSync(referenceRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
+      for (const name of readdirSync(join(referenceRoot, group.name)).filter((file) => file.endsWith('.json'))) {
+        const { api } = JSON.parse(readFileSync(join(referenceRoot, group.name, name), 'utf8'));
+        const kind = api.kind ?? 'function';
+        if (!inherited.includes(api.contract) || (kind !== 'function' && kind !== 'constant')) continue;
+        if (!page.includes(`[\`${api.name}\`](`)) missing.push(`${group.name}.${api.name}`);
+      }
+    }
+    assert.deepEqual(missing, []);
+  });
+
   test('every reference link of the output reaches a page, and a heading when it has an anchor', () => {
     const sources = [
       ...filesUnder(pagesRoot).map((path) => [path, readFileSync(join(pagesRoot, path), 'utf8')]),
@@ -156,10 +173,11 @@ describe('generate-reference', () => {
     assert.doesNotMatch(overview, /\/reference\/api\/cleartext-errors\//);
   });
 
-  test('the sidebar lists the cleartext errors as one link', () => {
+  test('the sidebar lists the cleartext errors as one link, under Errors', () => {
     const sidebar = readFileSync(sidebarFile, 'utf8');
     const json = JSON.parse(sidebar.slice(sidebar.indexOf('=') + 1).replace(/\s+as const\s*$/, ''));
-    const entry = json['/reference/api'][0].items.find((item) => item.text === 'Cleartext stack errors');
+    const errors = json['/reference/api'][0].items.find((item) => item.text === 'Errors');
+    const entry = errors.items.find((item) => item.text === 'Cleartext stack errors');
     assert.deepEqual(entry, { text: 'Cleartext stack errors', link: '/reference/api/cleartext-errors' });
   });
 
