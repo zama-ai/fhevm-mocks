@@ -72,13 +72,13 @@ Write rule 3.4.7, or point the label to an existing rule.
 
 ## I-45: A `memberOf` error carries the label of another rule `[TODO]`
 
-> A `memberOf` error is labelled `2.1.6`, the entry-point rule.
+> A `memberOf` error is labeled `2.1.6`, the entry-point rule.
 
 Old number: T4.
 
 #### Gap
 
-A `memberOf` error is labelled `2.1.6`, the entry-point rule.
+A `memberOf` error is labeled `2.1.6`, the entry-point rule.
 
 #### Where
 
