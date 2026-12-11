@@ -94,9 +94,9 @@ contract TwoForksTest is TestFhevm {
         assertEq(fhevm.activeFork(), forkB, "B is active");
         assertEq(block.number, blockB, "at B's block");
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "same stack on B");
-        // B has its OWN replay: the pre-existing value seeded on A is not known here, so state it again.
+        // B does not know the value stated on A: state it again.
         forkUnknown(FHE_TEST.getEuint32Of(SENDER), 1000);
-        _add(5); // B's InputVerifier must accept our proof: B was prepared by createSelectFork
+        _add(5); // B's InputVerifier accepts the proof because createSelectFork prepared B
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1005, "on B");
 
         fhevm.selectFork(forkA);
@@ -161,11 +161,11 @@ contract TwoForksTest is TestFhevm {
         uint256 forkB = fhevm.createSelectFork(sepolia, blockB);
         euint32 current = FHE_TEST.getEuint32Of(SENDER);
 
-        vm.selectFork(forkA); // through vm: drift
+        vm.selectFork(forkA); // drift
         vm.expectRevert(bytes(LibFhevmFail.forkDrift(forkA, forkB)));
         this.forkUnknownExternally(current);
 
-        fhevm.selectFork(forkA); // through fhevm: fine
+        fhevm.selectFork(forkA);
         forkUnknown(current, 1);
     }
 
@@ -182,7 +182,7 @@ contract TwoForksTest is TestFhevm {
         assertEq(fhevm.activeFork(), forkA);
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "pointed on first selection");
         forkUnknown(FHE_TEST.getEuint32Of(SENDER), 1000);
-        _add(337); // prepared on first selection: the proof is accepted
+        _add(337); // the first selection prepared the fork, so the proof is accepted
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337);
     }
 
@@ -225,11 +225,11 @@ contract TwoForksTest is TestFhevm {
         assertEq(block.number, blockB, "rolled");
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "still pointed");
         assertTrue(LibFhevmProtocol.currentConfig().cleartextDb != storeBefore, "a new store for what is a new fork");
-        vm.expectRevert(); // the pre-roll handle is unknown to the new stack, as to any fresh fork
+        vm.expectRevert();
         this.plaintextOfExternally(beforeRoll);
 
         forkUnknown(FHE_TEST.getEuint32Of(SENDER), 1000);
-        _add(337); // accepted only if the signer sets were registered AGAIN after the roll
+        _add(337); // accepted only because the roll registered the signers again
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337);
     }
 

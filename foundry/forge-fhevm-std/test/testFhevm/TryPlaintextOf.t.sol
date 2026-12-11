@@ -37,17 +37,14 @@ contract TryPlaintextOfTest is TestFhevm {
     /// The case `tryPlaintextOf` exists for: a stored 0 and no value both read as 0; only `exists` tells them apart.
     // [!region storedZeroVsNoValue]
     function test_tryPlaintextOfTellsAStoredZeroFromNoValue() public {
-        // Alice stores an encrypted 0 in `vault`.
         (externalEuint64 zero, bytes memory proof) = encryptUint64(0, address(vault), alice);
         vm.prank(alice);
         vault.setEUint64(zero, proof);
 
-        // A stored 0: the value exists, and the value is 0.
         (bool exists, uint64 clear) = tryPlaintextOf(vault.eUint64());
         assertTrue(exists);
         assertEq(clear, 0);
 
-        // No value: the zero handle. `clear` is 0 too, but `exists` is false.
         (exists, clear) = tryPlaintextOf(euint64.wrap(bytes32(0)));
         assertFalse(exists);
         assertEq(clear, 0);

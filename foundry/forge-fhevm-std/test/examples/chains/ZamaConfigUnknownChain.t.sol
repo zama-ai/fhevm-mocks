@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
-// [!region imports]
-import {FHE} from "@fhevm/solidity/lib/FHE.sol";
-import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
-// [!endregion imports]
 import {ZamaConfig, ZamaEthereumConfig, ZamaMultiChainConfig} from "@fhevm/solidity/config/ZamaConfig.sol";
 import {euint64, externalEuint64} from "encrypted-types/EncryptedTypes.sol";
 
@@ -32,15 +28,18 @@ contract AddOneEthereum is AddOne, ZamaEthereumConfig {}
 /// The same logic with `ZamaMultiChainConfig`, the config of every chain that `ZamaConfig` knows.
 contract AddOneMultiChain is AddOne, ZamaMultiChainConfig {}
 
-// [!region testVariant]
 /// The test variant of the contract: the constructor receives the FHEVM stack instead of reading `ZamaConfig`.
+// [!region imports]
+import {FHE} from "@fhevm/solidity/lib/FHE.sol";
+import {CoprocessorConfig} from "@fhevm/solidity/lib/Impl.sol";
+
 contract AddOneOnForkedStack is AddOne {
     constructor(CoprocessorConfig memory forkConfig) {
         FHE.setCoprocessor(forkConfig);
     }
 }
 
-// [!endregion testVariant]
+// [!endregion imports]
 
 /**
  * @notice Deploy a contract on a chain that `ZamaConfig` does not know: the fictional chain `foo`, chain id
@@ -79,16 +78,13 @@ contract ZamaConfigUnknownChainExample is TestFhevm {
     // [!endregion avoidZamaConfig]
 
     // [!region doForkedStack]
-    /// DO: on the fork of foo, deploy the test variant with the FHEVM stack of the fork.
     function test_DO_deployWithTheStackOfTheFork_computesAndDecrypts() public {
-        // 1. The test forked foo: the fork keeps the chain id of foo.
-        assertEq(block.chainid, 0xdeadbeef);
+        assertEq(block.chainid, 0xdeadbeef); // a fork keeps the chain's id
 
-        // 2. ZamaConfig has no entry for foo: the production contract reverts.
+        // ZamaConfig has no entry for foo.
         vm.expectRevert(ZamaConfig.ZamaProtocolUnsupported.selector);
         new AddOneEthereum();
 
-        // 3. The contract cannot find the stack of the fork, so the test passes it to the test variant.
         FhevmProtocolConfig memory forkStack = fhevm.protocol();
         AddOneOnForkedStack addOne = new AddOneOnForkedStack(
             CoprocessorConfig({
@@ -98,7 +94,6 @@ contract ZamaConfigUnknownChainExample is TestFhevm {
             })
         );
 
-        // 4. The contract computes on foo.
         (externalEuint64 input, bytes memory proof) = encryptUint64(41, address(addOne), ALICE);
         vm.prank(ALICE);
         addOne.addOne(input, proof);

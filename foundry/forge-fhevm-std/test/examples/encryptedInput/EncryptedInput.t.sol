@@ -60,13 +60,11 @@ contract EncryptedInputExample is TestFhevm {
         EncryptedInput memory input =
             encryptValues(tvUint32(7), tvBool(true), tvAddress(address(0xA11CE)), address(vault), alice);
 
-        // The list: how many values, and the type of each, in the order given.
         assertEq(input.length(), 3);
         assertEq(input.typeNameAt(0), "euint32");
         assertEq(input.typeNameAt(1), "ebool");
         assertEq(input.typeNameAt(2), "eaddress");
 
-        // Each value, read with the accessor of its type, and the one proof for all of them.
         externalEuint32 amount = input.externalEuint32At(0);
         externalEbool flag = input.externalEboolAt(1);
         externalEaddress owner = input.externalEaddressAt(2);
@@ -78,7 +76,6 @@ contract EncryptedInputExample is TestFhevm {
         vault.setEAddress(owner, proof);
         vm.stopPrank();
 
-        // Where and how the values were encrypted.
         assertEq(input.chainId(), block.chainid);
         assertEq(input.version(), 0);
         assertEq(input.abiEncoded().length, 32 * input.length());

@@ -3,3 +3,4 @@
 forge-std-1.11.0/=dependencies/forge-std-1.11.0/
 forge-std/=dependencies/forge-std-1.11.0/src/
 pkg/src/_private/LibForkPath.sol=test/support/forkPath/LibForkPath.sol
+@fhevm/forge/=pkg/src/

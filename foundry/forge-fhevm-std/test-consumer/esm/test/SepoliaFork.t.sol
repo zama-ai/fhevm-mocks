@@ -11,9 +11,7 @@ contract SepoliaForkTest is TestFhevm {
     function setUp() public override {
         super.setUp();
 
-        // The fast job of the CI sets SKIP_FORK_TESTS: every fork test skips, with no network call.
         if (vm.envOr("SKIP_FORK_TESTS", false)) return;
-        // A run with no RPC URL for Sepolia skips too.
         if (bytes(vm.envOr("SEPOLIA_RPC_URL", string(""))).length == 0) return;
 
         sepolia = getFhevmChain("testnet", "sepolia");
@@ -25,7 +23,7 @@ contract SepoliaForkTest is TestFhevm {
         vm.skip(!forked);
 
         assertEq(block.chainid, sepolia.chainId);
-        assertGt(sepolia.acl.code.length, 0, "the ACL of the testnet is deployed on the fork");
+        assertGt(sepolia.acl.code.length, 0, "the testnet's ACL is deployed on the fork");
     }
 }
 

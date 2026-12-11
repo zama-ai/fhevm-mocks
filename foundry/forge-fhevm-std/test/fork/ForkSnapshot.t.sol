@@ -139,7 +139,6 @@ contract ForkSnapshotTest is TestFhevm {
         vm.expectRevert(bytes(LibFhevmFail.cannotRevertPastFork(snap)));
         this.revertExternally(snap);
 
-        // and the refusal left the fork alone: the test carries on exactly where it was
         assertTrue(fhevm.isForked(), "still on the fork");
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl);
         forkUnknown(FHE_TEST.getEuint32Of(SENDER), 1000);

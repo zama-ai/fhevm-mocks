@@ -93,7 +93,7 @@ contract ForkResetUnknownTest is TestFhevm {
     // [!region one-store-per-fork]
     function test_aResetOnOneForkLeavesTheOtherAlone() public {
         vm.skip(!forked);
-        // Two blocks the endpoint still serves: a block counted back by hand falls out of its window.
+        // A block counted back by hand can fall out of the endpoint's window: ask for two it still serves.
         (uint256 newer, uint256 older) = ForkBlocks.recentPair(sepolia.rpcUrl);
 
         uint256 forkA = fhevm.createSelectFork(sepolia, newer);
@@ -109,8 +109,7 @@ contract ForkResetUnknownTest is TestFhevm {
         assertEq(decryptPublic(onB), 2000, "stated on B");
 
         resetForkUnknown(onB);
-        // THE HALF THAT CATCHES A MISDIRECTED WRITE: B must have CHANGED. Asserting only that A is
-        // untouched passes for a reset that did nothing at all, which is the failure this is here for.
+        // Check that B changed: checking only that A is untouched also passes for a reset that did nothing.
         vm.expectRevert();
         this.decryptPublicExternally(onB);
 

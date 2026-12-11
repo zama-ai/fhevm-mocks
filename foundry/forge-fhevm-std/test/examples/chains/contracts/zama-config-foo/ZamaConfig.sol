@@ -52,7 +52,7 @@ library ZamaConfig {
         } else if (block.chainid == 31337) {
             config = _getLocalConfig();
         } else if (block.chainid == 0xdeadbeef) {
-            config = _getFooConfig(); // added: the chain foo
+            config = _getFooConfig();
         } else {
             revert ZamaProtocolUnsupported();
         }
@@ -144,9 +144,8 @@ library ZamaConfig {
     }
 
     // [!region fooConfig]
-    /// @dev chainid == 0xdeadbeef: the addresses of the stack of foo.
     function _getFooConfig() private pure returns (CoprocessorConfig memory) {
-        // In this test, foo stands in for a chain: its stack is the in-memory stack, at the usual addresses.
+        // foo stands in for a chain here: its stack is the in-memory stack, at the usual addresses.
         return CoprocessorConfig({
             ACLAddress: 0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D,
             CoprocessorAddress: 0xe3a9105a3a932253A70F126eb1E3b589C643dD24,

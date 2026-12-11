@@ -35,8 +35,7 @@ contract DecryptExample is TestFhevm {
     }
 
     // [!region byLabel]
-    function test_decryptAsALabelledWallet() public {
-        // "alice" is the wallet of makeAddrAndKey("alice"): the account the vault allowed.
+    function test_decryptAsALabeledWallet() public {
         uint32 clear = decrypt(vault.eUint32(), address(vault), "alice");
 
         assertEq(clear, 70_000);
@@ -59,7 +58,6 @@ contract DecryptExample is TestFhevm {
         address[] memory contracts = new address[](1);
         contracts[0] = address(vault);
 
-        // One permit, valid for 7 days, for every value of these contracts that alice may read.
         SignedDecryptionPermit memory permit =
             signLegacyDecryptionPermit(aliceKey, keypair, contracts, block.timestamp, 7 days);
 
@@ -109,8 +107,7 @@ contract DecryptExample is TestFhevm {
     function test_decryptAsADelegate() public {
         (address bob, uint256 bobKey) = makeAddrAndKey("bob");
 
-        // alice lets bob read, through the vault, what she may read, for one day. Read the ACL first:
-        // `fhevm.protocol()` is a call, and `vm.prank` applies to the next call.
+        // Read the ACL address before the prank: `fhevm.protocol()` is a call, and would take it.
         IACL acl = IACL(fhevm.protocol().acl);
         vm.prank(alice);
         acl.delegateForUserDecryption(bob, address(vault), uint64(block.timestamp + 1 days));
@@ -119,7 +116,6 @@ contract DecryptExample is TestFhevm {
         address[] memory contracts = new address[](1);
         contracts[0] = address(vault);
 
-        // bob signs; the permit names alice, whose access bob reads through.
         SignedDecryptionPermit memory permit =
             signLegacyDecryptionPermit(bobKey, keypair, contracts, block.timestamp, 1 days, alice);
 

@@ -58,7 +58,6 @@ contract DelegatedUserDecryptionTest is TestFhevm {
         smartWallet.delegateUserDecryption(delegateAddress, address(counter), uint64(block.timestamp + 100 + 86400));
     }
 
-    /// The delegate signs a permit naming the wallet as delegator, then reads through it.
     function _readAsDelegate(euint32 value, uint256 delegateKey) private returns (uint32) {
         TransportKeypair memory keypair = generateTransportKeypair();
         address[] memory contracts = new address[](1);
@@ -68,7 +67,6 @@ contract DelegatedUserDecryptionTest is TestFhevm {
         return decrypt(value, address(counter), keypair, permit);
     }
 
-    /// hardhat: 'smartWallet owner delegates his own EOA to decrypt the smartWallet count'
     function test_ownerDelegatesHisOwnEoa() public {
         _delegate(bob);
         assertEq(_readAsDelegate(counter.getCount(), bobKey), 7);

@@ -164,13 +164,9 @@ contract ForkUnknownExample is TestFhevm {
         fhevm.createSelectFork(sepolia, blockA);
         euint32 inherited = FHE_TEST.getEuint32Of(SENDER);
 
-        // Every unknown `euint32` handle reads as 32.
         forkUnknownDefaultEuint32(32);
-
-        // A read returns the value of the policy.
         assertEq(plaintextOf(inherited), 32);
 
-        // The store holds no value for `inherited`: `hasPlaintext` and `tryPlaintextOf` answer false.
         assertFalse(hasPlaintext(inherited));
         (bool exists,) = tryPlaintextOf(inherited);
         assertFalse(exists);

@@ -42,19 +42,15 @@ contract SepoliaFHETestAddTest is TestFhevm {
     function test_addToAnExistingValueAndDecrypt() public {
         vm.skip(!forked);
 
-        // 1. The value `FHETest` already holds. Minted before the fork, so nothing can know it...
+        // Stored before the fork, so the test must state its cleartext.
         euint32 current = FHE_TEST.getEuint32Of(SENDER);
-        // 2. ...and the test states what it is worth.
         forkUnknown(current, 1000);
 
-        // 3. Encrypt a new value, as SENDER would through the SDK.
         (externalEuint32 input, bytes memory proof) = encryptUint32(337, address(FHE_TEST), SENDER);
 
-        // 4. Add on Sepolia, publicly decryptable.
         vm.prank(SENDER);
-        FHE_TEST.addEuint32(input, proof, 337, true);
+        FHE_TEST.addEuint32(input, proof, 337, true); // true: the sum is publicly decryptable
 
-        // 5. Decrypt the sum.
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337);
     }
     // [!endregion addAndDecrypt]
@@ -77,8 +73,7 @@ contract SepoliaForkInSetUpTest is TestFhevm {
         uint256 forkBlock = ForkBlocks.pinnedOrRecent(getFhevmChain("sepolia").rpcUrl, "SEPOLIA_FORK_BLOCK");
 
         // [!region forkSepolia]
-        // One line: fork Sepolia at `forkBlock`, and name the FHEVM stack of the fork. The library prepares
-        // the stack at the first call to the library; nothing else to set up.
+        // The library prepares the fork's stack at the first library call: nothing else to set up.
         fhevm.createSelectFork(getFhevmChain("sepolia"), forkBlock);
         // [!endregion forkSepolia]
         forked = true;

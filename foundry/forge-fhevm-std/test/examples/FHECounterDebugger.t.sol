@@ -30,7 +30,6 @@ contract FHECounterDebuggerTest is TestFhevm {
         vm.prank(alice);
         counter.incrementNotPubliclyDecryptable(five, proof);
 
-        // `counter.getCount()` is itself an external call, so read it BEFORE arming `expectRevert`.
         euint32 count = counter.getCount();
 
         vm.expectRevert();
@@ -39,7 +38,6 @@ contract FHECounterDebuggerTest is TestFhevm {
         assertEq(plaintextOf(count), 5);
     }
 
-    /// External so that `vm.expectRevert` has a call frame to catch.
     function decryptPublicExternally(euint32 value) external returns (uint32) {
         return decryptPublic(value);
     }

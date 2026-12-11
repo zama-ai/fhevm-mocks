@@ -18,7 +18,7 @@ contract WrongSenderTest is TestFhevm {
     function test_anInputOfAliceSentByBobReverts() public {
         (externalEuint32 encryptedAmount, bytes memory inputProof) = encryptUint32(5, address(counter), alice);
 
-        // The input proof binds the input to Alice: `FHECounter` rejects the input when Bob sends the input.
+        // The proof binds the input to Alice.
         vm.prank(bob);
         vm.expectRevert();
         counter.increment(encryptedAmount, inputProof);
@@ -29,7 +29,6 @@ contract WrongSenderTest is TestFhevm {
         vm.prank(alice);
         counter.increment(encryptedAmount, inputProof);
 
-        // `FHECounter` allowed Alice, not Bob: the decryption as Bob reverts.
         vm.expectRevert();
         this.decryptCountAs("bob");
     }

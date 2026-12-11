@@ -23,11 +23,10 @@ contract BnbMainnetUnlistedChainTest is TestFhevm {
     // [!region registerMissingChain]
     /// Registers the BNB Smart Chain mainnet stack when the installed table does not list it.
     function _registerBnbMainnet() internal {
-        // The addresses of the contract addresses page of the protocol.
         FhevmChainData memory bnbMainnet = FhevmChainData({
             fhevmGroup: "mainnet",
             chainId: 56,
-            rpcUrl: "", // empty: the RPC URL of the alias `bnb_smart_chain`, as for a built-in chain
+            rpcUrl: "", // empty: use the `bnb_smart_chain` alias's RPC URL, as for a built-in chain
             relayerUrl: "https://relayer.mainnet.zama.org",
             acl: 0xf54F39596A0CADd7b6f3611053e710CC334f5bc9,
             fhevmExecutor: 0x2bD8708Aab9DE5D65f52E351893878e4D6a0db25,
@@ -41,7 +40,6 @@ contract BnbMainnetUnlistedChainTest is TestFhevm {
         if (!_hasStack(getFhevmChains(56), "mainnet")) setFhevmChain("bnb_smart_chain", bnbMainnet);
     }
 
-    /// Whether `stacks` holds a stack of `group`.
     function _hasStack(FhevmChain[] memory stacks, string memory group) internal pure returns (bool) {
         for (uint256 i = 0; i < stacks.length; i++) {
             if (keccak256(bytes(stacks[i].fhevmGroup)) == keccak256(bytes(group))) return true;
@@ -52,7 +50,6 @@ contract BnbMainnetUnlistedChainTest is TestFhevm {
     // [!endregion registerMissingChain]
 
     // [!region avoidOtherAlias]
-    /// AVOID: an unguarded registration under another alias. Once the table lists chain 56, the call reverts.
     function test_AVOID_registerAListedChainUnderAnotherAlias_reverts() public {
         FhevmChain memory bnbMainnet = getFhevmChain("mainnet", "bnb_smart_chain");
 
@@ -61,7 +58,7 @@ contract BnbMainnetUnlistedChainTest is TestFhevm {
                 'StdFhevmChains setFhevmChain(string,FhevmChainData): Chain ID 56 already used by "bnb_smart_chain" in FHEVM group "mainnet".'
             )
         );
-        this.setFhevmChainExternally("bsc", bnbMainnet); // AVOID: "bsc" is not the forge-std alias of chain 56
+        this.setFhevmChainExternally("bsc", bnbMainnet); // "bsc" is not the forge-std alias of chain 56
     }
 
     // [!endregion avoidOtherAlias]

@@ -21,7 +21,6 @@ contract SealedBid is ZamaEthereumConfig {
     function reveal(uint32 clearBid, bytes calldata decryptionProof) external {
         bytes32[] memory handles = new bytes32[](1);
         handles[0] = euint32.unwrap(bid);
-        // Reverts unless the KMS signed `clearBid` as the cleartext of `bid`.
         FHE.checkSignatures(handles, abi.encode(clearBid), decryptionProof);
         revealedBid = clearBid;
     }
@@ -40,7 +39,6 @@ contract SealedBidTest is TestFhevm {
     }
 
     function test_revealWithTheProof() public {
-        // What the relayer returns off-chain: the cleartext and the KMS proof.
         (uint32 clearBid, bytes memory decryptionProof) = decryptPublicWithSignatures(auction.bid());
 
         auction.reveal(clearBid, decryptionProof);
@@ -57,7 +55,7 @@ contract SealedBidForgedTest is SealedBidTest {
     function test_aForgedCleartextIsRejected() public {
         (uint32 clearBid, bytes memory decryptionProof) = decryptPublicWithSignatures(auction.bid());
 
-        // The proof signs 1000, not 1: FHE.checkSignatures reverts.
+        // The proof signs 1000, not 1.
         vm.expectRevert();
         auction.reveal(clearBid - 999, decryptionProof);
     }
