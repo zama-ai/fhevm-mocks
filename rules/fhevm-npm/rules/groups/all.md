@@ -4575,3 +4575,32 @@ The check reads the RPC URL of each chain from the environment, or else from `.e
 the fork tests use. It reads the chains as they are now, so neither `check-pre` nor `ci` runs it: an upgrade on
 chain would turn an unrelated change red. Run `make check-host-contract-versions` before a release, and after you
 vendor a new release. Use `--chain <host>` to check one chain.
+
+<a id="nr-115"></a>
+
+## NR-115: fhevm-mocks is the only writer of the product docs in zama-ai/fhevm `[HOLD]`
+
+> The GitBook pages of each product that `npm-manifest.json#docs` lists equal, file by file, what its generator renders from the product's docs folder into the target branch.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli check gitbook-sync`
+
+The doc of a product lands in a GitBook space of zama-ai/fhevm ([NR-106](../entries/NR-106.md)), and only from here: a change is
+made in the docs folder of the product, rendered by its generator, and sent to the target branch as a pull request.
+Nobody edits these pages on the target, in a file or in the GitBook editor, because the next export overwrites the
+edit, and because the doc in this repository would no longer say what users read.
+
+`npm-manifest.json#docs` names the target once: the repository and the branch, the release branch of the same version
+as this branch, as `release/0.14.x`. It lists each product by its docs folder, with the script that renders it. The
+space and the folder of the product come from its `export-map.json`.
+
+`fhevm-npm check gitbook-sync` clones the space of the target branch, renders each product into a copy of it, and
+compares the copy with the space, file by file, byte for byte. It fails on any difference, whatever its cause: a page
+edited on the target, a change here that was not exported, a file only one side has, or a generator whose output
+changed. It never writes to the target, and it never decides which side is right: this repository always is, and a
+change made on the target is ported here, then exported again.
+
+The space of zama-ai/fhevm is private, so the check needs the network and an authenticated `gh`, and the target
+branch changes without any change here. That is why neither `check-pre` nor `ci` runs it. Run
+`make check-gitbook-sync` before and after a doc pull request to the target.

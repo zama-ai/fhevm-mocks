@@ -33,6 +33,17 @@
       "previous": "./host-contracts-cleartext/v13"
     }
   },
+  "docs": {
+    "target": {
+      "repository": "https://github.com/zama-ai/fhevm",
+      "branch": "release/0.14.x"
+    },
+    "products": {
+      "./foundry/forge-fhevm-std/docs": {
+        "generator": "./foundry/forge-fhevm-std/docs-site/scripts/generate-gitbook.mjs"
+      }
+    }
+  },
   "envVarNames": [
     "<ALIAS>_RPC_URL",
     "ACL_CONTRACT_ADDRESS",

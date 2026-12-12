@@ -1181,7 +1181,7 @@ check-generated: ## Delete every generated file, regenerate, and fail unless the
 # Vendored sources
 ########################################################################################################
 
-.PHONY: sync-common-vendored bump-vendored check-vendored-origin check-vendored check-cleartext-config sync-fhevm-chains check-fhevm-chains check-fhetest-deployments check-host-contract-versions
+.PHONY: sync-common-vendored bump-vendored check-vendored-origin check-vendored check-cleartext-config sync-fhevm-chains check-fhevm-chains check-gitbook-sync check-fhetest-deployments check-host-contract-versions
 .PHONY: version-list version-check version-plan version-apply publish-order publish-render publish-pack publish-pack-all publish-check
 
 ########################################################################################################
@@ -1267,6 +1267,12 @@ sync-fhevm-chains: ## Write fhevm-chains.config.json from the protocol registry'
 
 check-fhevm-chains: ## Is fhevm-chains.config.json current with the protocol registry's main head
 	$(call run-fhevm-npm,check fhevm-chains-origin)
+
+# Clones the doc space of npm-manifest.json#docs.target (private: needs an authenticated `gh`), so it is not
+# in `check-pre` or `ci`: the target branch changes without any change here. Run it before and after a doc
+# pull request to that branch.
+check-gitbook-sync: ## Is the GitBook export of each product's doc equal to the doc on the target branch
+	$(call run-fhevm-npm,check gitbook-sync)
 
 # Needs the RPC of every chain of fhetest-deployments.json, with archive state (env or .env), so it is
 # not in `check-pre` or `ci` either.

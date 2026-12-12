@@ -293,6 +293,7 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'commands/check-host-contract-versions.ts': ['check host-contract-versions'],
   'base/checks/lockfile-registry.ts': ['check lockfiles'],
   'commands/check-fhevm-chains-origin.ts': ['check fhevm-chains-origin'],
+  'commands/check-gitbook-sync.ts': ['check gitbook-sync'],
   'base/checks/dependencies.ts': ['check dependencies'],
   'base/checks/docs.ts': ['check docs'],
   'base/checks/env-vars.ts': ['check env-vars'],
