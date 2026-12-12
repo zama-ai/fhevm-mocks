@@ -53,45 +53,55 @@ function setup(saved: Readonly<Record<string, string>>, page = '# Page\n') {
   return { root, manifest, fetchSpace };
 }
 
+/** The differences that a report notes, without the closing count; a difference never fails (NR-115, GAP). */
+function differences(report: ReturnType<typeof checkGitbookSync>): readonly string[] {
+  assert.deepEqual(report.violations, [], 'a difference is reported, never a violation');
+  const notes = report.notes ?? [];
+  if (notes.length > 0) assert.match(notes.at(-1) as string, /^\d+ difference\(s\), reported only/);
+  return notes.slice(0, -1);
+}
+
 const messages = (report: ReturnType<typeof checkGitbookSync>) =>
   report.violations.map((v) => `${v.rule} ${v.message}`);
 
 test('passes when the generated space equals the saved one', () => {
   const { root, manifest, fetchSpace } = setup({ 'SUMMARY.md': '## Demo\n', 'demo/page.md': '# Page\n' });
-  assert.deepEqual(messages(checkGitbookSync({ workspaceRoot: root, manifest, fetchSpace })), []);
+  const report = checkGitbookSync({ workspaceRoot: root, manifest, fetchSpace });
+  assert.deepEqual(messages(report), []);
+  assert.equal(report.notes, undefined);
 });
 
-test('fails on a page edited on the target, with the first differing line', () => {
+test('reports a page edited on the target, with the first differing line, without failing', () => {
   const { root, manifest, fetchSpace } = setup({ 'SUMMARY.md': '## Demo\n', 'demo/page.md': '# Page, edited\n' });
-  const [message, ...rest] = messages(checkGitbookSync({ workspaceRoot: root, manifest, fetchSpace }));
+  const [message, ...rest] = differences(checkGitbookSync({ workspaceRoot: root, manifest, fetchSpace }));
   assert.equal(rest.length, 0);
   assert.match(
     message as string,
-    /^NR-115 docs\/space\/demo\/page\.md: differs from release\/0\.14\.x \(0123456789ab\)/,
+    /^\[NR-115\] \.\/product\/docs: docs\/space\/demo\/page\.md: differs from release\/0\.14\.x \(0123456789ab\)/,
   );
   assert.match(message as string, /line 1: fhevm has "# Page, edited", fhevm-mocks generates "# Page"/);
 });
 
-test('fails on a difference of line endings alone', () => {
+test('reports a difference of line endings alone', () => {
   const { root, manifest, fetchSpace } = setup({ 'SUMMARY.md': '## Demo\n', 'demo/page.md': '# Page\r\n' });
-  assert.equal(checkGitbookSync({ workspaceRoot: root, manifest, fetchSpace }).violations.length, 1);
+  assert.equal(differences(checkGitbookSync({ workspaceRoot: root, manifest, fetchSpace })).length, 1);
 });
 
-test('fails on a file that only the target has', () => {
+test('reports a file that only the target has', () => {
   const { root, manifest, fetchSpace } = setup({
     'SUMMARY.md': '## Demo\n',
     'demo/page.md': '# Page\n',
     'demo/added-on-gitbook.md': '# Added\n',
   });
-  assert.deepEqual(messages(checkGitbookSync({ workspaceRoot: root, manifest, fetchSpace })), [
-    'NR-115 docs/space/demo/added-on-gitbook.md: on release/0.14.x (0123456789ab) of https://github.com/example/docs, but not generated',
+  assert.deepEqual(differences(checkGitbookSync({ workspaceRoot: root, manifest, fetchSpace })), [
+    '[NR-115] ./product/docs: docs/space/demo/added-on-gitbook.md: on release/0.14.x (0123456789ab) of https://github.com/example/docs, but not generated',
   ]);
 });
 
-test('fails on a page that the target does not have yet', () => {
+test('reports a page that the target does not have yet', () => {
   const { root, manifest, fetchSpace } = setup({ 'SUMMARY.md': '## Demo\n' });
-  assert.deepEqual(messages(checkGitbookSync({ workspaceRoot: root, manifest, fetchSpace })), [
-    'NR-115 docs/space/demo/page.md: generated, but missing on release/0.14.x (0123456789ab) of https://github.com/example/docs',
+  assert.deepEqual(differences(checkGitbookSync({ workspaceRoot: root, manifest, fetchSpace })), [
+    '[NR-115] ./product/docs: docs/space/demo/page.md: generated, but missing on release/0.14.x (0123456789ab) of https://github.com/example/docs',
   ]);
 });
 

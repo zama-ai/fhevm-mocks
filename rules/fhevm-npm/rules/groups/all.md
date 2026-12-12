@@ -4578,13 +4578,17 @@ vendor a new release. Use `--chain <host>` to check one chain.
 
 <a id="nr-115"></a>
 
-## NR-115: fhevm-mocks is the only writer of the product docs in zama-ai/fhevm `[HOLD]`
+## NR-115: fhevm-mocks is the only writer of the product docs in zama-ai/fhevm `[GAP]`
 
 > The GitBook pages of each product that `npm-manifest.json#docs` lists equal, file by file, what its generator renders from the product's docs folder into the target branch.
 
 Check: script.
 
 Checked by: `./fhevm-npm-cli check gitbook-sync`
+
+Evidence:
+
+- Gap, loose check: `check gitbook-sync` reports each difference but exits 0, on purpose, until the doc workflow between the teams is defined. Fix: make a difference fail once the workflow is settled.
 
 The doc of a product lands in a GitBook space of zama-ai/fhevm ([NR-106](../entries/NR-106.md)), and only from here: a change is
 made in the docs folder of the product, rendered by its generator, and sent to the target branch as a pull request.
@@ -4596,10 +4600,12 @@ as this branch, as `release/0.14.x`. It lists each product by its docs folder, w
 space and the folder of the product come from its `export-map.json`.
 
 `fhevm-npm check gitbook-sync` clones the space of the target branch, renders each product into a copy of it, and
-compares the copy with the space, file by file, byte for byte. It fails on any difference, whatever its cause: a page
-edited on the target, a change here that was not exported, a file only one side has, or a generator whose output
-changed. It never writes to the target, and it never decides which side is right: this repository always is, and a
-change made on the target is ported here, then exported again.
+compares the copy with the space, file by file, byte for byte. It reports every difference, whatever its cause: a
+page edited on the target, a change here that was not exported, a file only one side has, or a generator whose output
+changed. For now it reports them and does not fail on them, on purpose: the doc workflow between the teams is not
+settled yet. It fails only when it cannot compare, as on a generator error. It never writes to the target, and it
+never decides which side is right: this repository always is, and a change made on the target is ported here, then
+exported again.
 
 The space of zama-ai/fhevm is private, so the check needs the network and an authenticated `gh`, and the target
 branch changes without any change here. That is why neither `check-pre` nor `ci` runs it. Run

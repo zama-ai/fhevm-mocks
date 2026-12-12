@@ -84,9 +84,13 @@ function firstDifference(saved: string, generated: string): string {
 /**
  * Renders the GitBook export of each product that `npm-manifest.json#docs` lists into a copy of the
  * target space, and compares the copy with the space as the target branch holds it, file by file
- * (NR-115). Any difference fails: fhevm-mocks is the only writer of these pages, so a page edited on
- * the target, a page fhevm-mocks changed and did not export, and a generator that changed its output
- * all show the same way. It never writes to the target.
+ * (NR-115). fhevm-mocks is the only writer of these pages, so a page edited on the target, a page
+ * fhevm-mocks changed and did not export, and a generator that changed its output all show the same
+ * way. It never writes to the target.
+ *
+ * INFORMATIVE FOR NOW (NR-115, GAP): each difference is a note, printed at every verbosity, and the
+ * exit code stays 0 until the doc workflow between the teams is defined. Only what stops the
+ * comparison fails: no `docs` entry, no export map, a generator error, a target with no SUMMARY.md.
  */
 export function checkGitbookSync(options: {
   readonly workspaceRoot: string;
@@ -141,6 +145,7 @@ export function checkGitbookSync(options: {
     );
     const where = `${docs.target.branch} (${commit.slice(0, 12)}) of ${docs.target.repository}`;
     const verboseSuccesses: string[] = [];
+    const differences: string[] = [];
 
     products.forEach(([key, product], index) => {
       const { target: space, root } = spaceOf.get(key) as { target: string; root: string };
@@ -180,26 +185,25 @@ export function checkGitbookSync(options: {
       const generatedFiles = filesOf(generatedSpace);
       const savedSet = new Set(savedFiles);
       const generatedSet = new Set(generatedFiles);
-      const before = violations.length;
+      const before = differences.length;
+      const differ = (message: string): void => {
+        differences.push(`[NR-115] ${key}: ${message}`);
+      };
       for (const file of [...new Set([...savedFiles, ...generatedFiles])].sort()) {
         const path = `${space}/${file}`;
         if (!savedSet.has(file)) {
-          violations.push({ rule: 'NR-115', packageKey: key, message: `${path}: generated, but missing on ${where}` });
+          differ(`${path}: generated, but missing on ${where}`);
         } else if (!generatedSet.has(file)) {
-          violations.push({ rule: 'NR-115', packageKey: key, message: `${path}: on ${where}, but not generated` });
+          differ(`${path}: on ${where}, but not generated`);
         } else {
           const a = readFileSync(join(savedSpace, file));
           const b = readFileSync(join(generatedSpace, file));
           if (!a.equals(b)) {
-            violations.push({
-              rule: 'NR-115',
-              packageKey: key,
-              message: `${path}: differs from ${where}; ${firstDifference(a.toString('utf8'), b.toString('utf8'))}`,
-            });
+            differ(`${path}: differs from ${where}; ${firstDifference(a.toString('utf8'), b.toString('utf8'))}`);
           }
         }
       }
-      if (violations.length === before) verboseSuccesses.push(`${key}: equal to ${space} on ${where}`);
+      if (differences.length === before) verboseSuccesses.push(`${key}: equal to ${space} on ${where}`);
     });
 
     return {
@@ -207,6 +211,14 @@ export function checkGitbookSync(options: {
       checkedPackageKeys: products.map(([key]) => key),
       checkedItemLabel: 'doc(s)',
       verboseSuccesses,
+      ...(differences.length > 0
+        ? {
+            notes: [
+              ...differences,
+              `${differences.length} difference(s), reported only: NR-115 does not fail on them yet`,
+            ],
+          }
+        : {}),
       violations,
     };
   } finally {
