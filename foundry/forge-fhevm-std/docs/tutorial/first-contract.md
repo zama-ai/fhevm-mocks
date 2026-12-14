@@ -92,8 +92,9 @@ forge build
 
 ## Learn more
 
-- [Handles](https://docs.zama.org/protocol/solidity-guides/smart-contract/handles): what an encrypted value holds.
-- [Access Control List](https://docs.zama.org/protocol/solidity-guides/smart-contract/acl): what `FHE.allow` and `FHE.allowThis` grant.
+- [Handles](https://docs.zama.org/protocol/solidity-guides/smart-contract/handles)
+- [Encrypted inputs](https://docs.zama.org/protocol/solidity-guides/smart-contract/inputs)
+- [Access Control List](https://docs.zama.org/protocol/solidity-guides/smart-contract/acl): what `FHE.allowThis` and `FHE.allow` grant.
 
 ## Next
 
