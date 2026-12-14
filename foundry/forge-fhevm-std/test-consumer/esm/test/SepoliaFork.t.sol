@@ -1,3 +1,4 @@
+// [!region sepolia-fork]
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.24;
 
@@ -27,6 +28,8 @@ contract SepoliaForkTest is TestFhevm {
         assertGt(sepolia.acl.code.length, 0, "the ACL of the testnet is deployed on the fork");
     }
 }
+
+// [!endregion sepolia-fork]
 
 /// A user cannot choose how the library prepares a fork (owner, 2026-12-08): the engine decides alone, and no
 /// environment variable changes it, neither the former switch nor the test build's. The same chain, forked without
