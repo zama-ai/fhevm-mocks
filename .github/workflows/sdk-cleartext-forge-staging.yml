@@ -124,3 +124,13 @@ jobs:
         env:
           FHEVM_STAGING_COMMIT: ${{ needs.staging.outputs.commit }}
         run: ./scripts/forge-consumer-test.sh "$GITHUB_REPOSITORY" "$FHEVM_STAGING_COMMIT"
+
+      # -----------------------------------------------------------------------
+      # The same package installed as Soldeer installs it: pkg/ of this commit
+      # copied into dependencies/, every other package from Soldeer, with the
+      # foundry.toml and remappings.txt of the README section "Without npm:
+      # Soldeer" (installation.md must show the same). See the script's
+      # SOLDEER MODE.
+      # -----------------------------------------------------------------------
+      - name: Install pkg/ as Soldeer does and run the README quickstart
+        run: ./scripts/forge-consumer-test.sh --soldeer foundry/forge-fhevm-std/pkg

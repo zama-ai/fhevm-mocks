@@ -33,13 +33,15 @@ name: sdk-cleartext-publish-forge-soldeer
 # Each job writes what it found to the run page (job summary): mode, release commit, each check, the zip's
 # files, and what was pushed or what a real run would push.
 #
-# Jobs, in order (resolve -> prepare -> publish -> verify):
+# Jobs, in order (resolve -> prepare -> publish -> verify -> consumer-test):
 #   resolve  no secret. Gate, the release commit and its version.
 #   prepare  no secret. pkg/ is what npm publishes, npm first, Soldeer state, build and check the zip, hand
 #            the files over.
 #   publish  the only job with the Soldeer token (environment `soldeer-publish`, release/* only). No
 #            checkout, no repository or dependency code: it pushes the files `prepare` checked.
 #   verify   no secret. What Soldeer serves is exactly pkg/ at the release commit.
+#   consumer-test  no secret. A fresh Foundry project installs that version from Soldeer as the README
+#            says, and runs the README quickstart (scripts/forge-consumer-test.sh --soldeer).
 #
 # Prerequisites:
 #   - the project @fhevm-forge exists on soldeer.xyz, owned by the account whose token is SOLDEER_TOKEN
@@ -601,6 +603,52 @@ jobs:
           echo "Soldeer serves ${NAME}~${VERSION}, exactly ${PAYLOAD} at the release commit"
           echo "## ✅ Soldeer serves ${NAME}~${VERSION}, exactly the payload ([${url}](${url}))" >> "$GITHUB_STEP_SUMMARY"
 
-      # TODO: a consumer test from Soldeer — a fresh Foundry project runs `forge soldeer install
-      # @fhevm-forge~X.Y.Z` and the README quickstart. scripts/forge-consumer-test.sh installs @fhevm/forge with
-      # `forge install` only; it needs a Soldeer mode first.
+  consumer-test:
+    name: sdk-cleartext-publish-forge-soldeer/consumer-test
+    needs: [resolve, verify]
+    # Once Soldeer serves exactly pkg/: a Foundry user's install of that version works.
+    if: ${{ !cancelled() && needs.verify.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: 'read' # Required to checkout repository code
+    env:
+      VERSION: ${{ needs.resolve.outputs.version }}
+    steps:
+      # The release commit only, for the consumer test script and the dependency versions it reads.
+      - name: Check out the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+          ref: ${{ needs.resolve.outputs.commit }}
+
+      # Node.js runs no install: the test uses it only to read package.json files and the JSON test report.
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '>=22.23.4 <23'
+          package-manager-cache: 'false' # nothing is installed from npm here
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        with:
+          version: v1.5.1
+
+      # -----------------------------------------------------------------------
+      # 2. A fresh Foundry project installs @fhevm-forge~X.Y.Z from Soldeer
+      #    with the foundry.toml and remappings.txt of the README it serves,
+      #    runs the README quickstart, and builds every shipped file. See the
+      #    SOLDEER MODE of scripts/forge-consumer-test.sh. A release commit
+      #    from before that mode has no such test: the run page says so, and
+      #    the job succeeds.
+      # -----------------------------------------------------------------------
+      - name: forge soldeer install @fhevm-forge~X.Y.Z and run the README quickstart
+        run: |
+          set -euo pipefail
+          if ! grep -q -- '--soldeer SRC' scripts/forge-consumer-test.sh; then
+            echo "::notice::the release commit predates the Soldeer consumer test: @fhevm-forge~${VERSION} is not consumer-tested"
+            echo "## ⚠️ @fhevm-forge~${VERSION} not consumer-tested: the release commit predates the Soldeer mode of forge-consumer-test.sh" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          ./scripts/forge-consumer-test.sh --soldeer "$VERSION"
+          echo "## ✅ A fresh Foundry project installs @fhevm-forge~${VERSION} from Soldeer as its README says, and runs the README quickstart" >> "$GITHUB_STEP_SUMMARY"

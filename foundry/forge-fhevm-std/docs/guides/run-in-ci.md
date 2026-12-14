@@ -20,7 +20,7 @@ with an RPC URL from a secret.
 
 A fork test forks only when the run allows the fork, and skips otherwise:
 
-<!-- source: test-consumer/esm/test/SepoliaFork.t.sol -->
+<!-- source: test-consumer/esm/test/SepoliaFork.t.sol#sepolia-fork -->
 
 ```solidity
 // SPDX-License-Identifier: MIT
@@ -82,7 +82,9 @@ The workflow below has two jobs:
 - **`fork-tests`**, every night and on demand, with the RPC URL from the repository secret `SEPOLIA_RPC_URL`: every
   test runs.
 
-The workflow is for a project installed with forge install and Soldeer:
+The workflow is for a project installed with Soldeer, as the [quickstart](../quickstart.md) does: `forge soldeer
+install` installs the packages that `foundry.toml` lists. Commit `foundry.toml`, `remappings.txt` and `soldeer.lock`:
+`forge soldeer install` installs the versions that `soldeer.lock` records.
 
 ```yaml
 name: Tests
@@ -104,7 +106,6 @@ jobs:
       - uses: actions/checkout@<commit-sha>
         with:
           persist-credentials: 'false'
-          submodules: recursive
       - uses: foundry-rs/foundry-toolchain@<commit-sha>
         with:
           version: <foundry-version>
@@ -122,7 +123,6 @@ jobs:
       - uses: actions/checkout@<commit-sha>
         with:
           persist-credentials: 'false'
-          submodules: recursive
       - uses: foundry-rs/foundry-toolchain@<commit-sha>
         with:
           version: <foundry-version>
@@ -135,13 +135,17 @@ jobs:
       - run: forge test
 ```
 
-With another [installation method](../installation.md), each job installs the libraries before `forge test`:
+With another [installation method](../installation.md), each job installs the libraries before `forge test` as
+follows:
 
-- **Soldeer:** add `- run: forge soldeer install`.
-- **npm:** add `- uses: actions/setup-node@<commit-sha>`, then `- run: npm ci`.
+- **forge install:** add `submodules: recursive` to the `with:` of `actions/checkout`, so that the checkout includes
+  the packages in `lib/`. Keep `- run: forge soldeer install`: it installs `@fhevm/solidity`.
+- **npm:** replace `- run: forge soldeer install` with `- uses: actions/setup-node@<commit-sha>`, then
+  `- run: npm ci`. Commit `package.json` and `package-lock.json`: `npm ci` installs the versions that
+  `package-lock.json` records.
 
-Replace each `<commit-sha>` with the commit of a release of the action, and set `<foundry-version>` to a version
-that the [compatibility page](../reference/compatibility.md) lists.
+Replace each `<commit-sha>` with the commit of a release of the action, and set `<foundry-version>` to the version
+of Foundry that your project uses locally, so that CI compiles and tests as your machine does.
 
 > [!WARNING]
 > A fork job with no RPC URL passes: every fork test skips, and a skipped test is not a failure. The first step of

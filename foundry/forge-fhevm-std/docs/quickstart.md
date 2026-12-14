@@ -1,34 +1,41 @@
 ---
 title: Quickstart
-description: Your first encrypted test with @fhevm/forge, set up with forge install and Soldeer.
+description: Your first encrypted test with @fhevm/forge, set up with Soldeer.
 ---
 
 # Quickstart
 
-From an empty folder to a passing encrypted test, with Foundry's own tools: forge install and Soldeer. You need
+From an empty folder to a passing encrypted test, with Foundry and its package manager, Soldeer. You need
 [Foundry](https://getfoundry.sh).
 
 ## 1. Create the project
 
 ```sh
-forge init --empty hello-fhevm
+forge init --empty --no-deps hello-fhevm
 cd hello-fhevm
 ```
+
+`--no-deps` leaves out the `forge-std` that `forge init` puts in `lib/`: Soldeer installs `forge-std` with the other
+packages.
 
 ## 2. Configure Forge
 
 Replace `foundry.toml` with:
 
+<!-- consumer-test-soldeer: foundry.toml -->
 <!-- generated:
 [profile.default]
 src = "src"
 test = "test"
-libs = ["lib"]
+libs = ["dependencies"]
 solc_version = "{{solc}}"
 evm_version = "cancun"
-remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/"]
 
 [dependencies]
+forge-std = "{{forgeStd}}"
+"@encrypted-types" = "{{encryptedTypes}}"
+"@fhevm-solidity" = "{{solidity}}"
+"@fhevm-forge" = "{{version}}"
 
 [soldeer]
 remappings_generate = false
@@ -38,34 +45,51 @@ remappings_generate = false
 [profile.default]
 src = "src"
 test = "test"
-libs = ["lib"]
+libs = ["dependencies"]
 solc_version = "0.8.24"
 evm_version = "cancun"
-remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/"]
 
 [dependencies]
+forge-std = "1.11.0"
+"@encrypted-types" = "0.0.4"
+"@fhevm-solidity" = "0.14.9"
+"@fhevm-forge" = "0.14.2"
 
 [soldeer]
 remappings_generate = false
 ```
 
-## 3. Install the packages
+- `[dependencies]` lists the packages that Soldeer installs. On Soldeer, `@fhevm/forge` is `@fhevm-forge`.
+- `libs = ["dependencies"]`: Forge reads the `foundry.toml` of `@fhevm-forge`, which remaps `@fhevm/forge/` for you.
+- `remappings_generate = false`: the remappings that Soldeer writes put the version of each package in its prefix,
+  and the imports don't use it.
 
-Run in this order:
+## 3. Map the imports
 
+Write `remappings.txt` for the three other packages:
+
+<!-- consumer-test-soldeer: remappings.txt -->
 <!-- generated:
-forge install confidential-token-association/encrypted-types@{{encryptedTypesTag}}
-forge install zama-ai/fhevm-forge@v{{version}}
-forge soldeer install @fhevm-solidity~{{solidity}}
+forge-std/=dependencies/forge-std-{{forgeStd}}/src/
+@fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/
+encrypted-types/=dependencies/@encrypted-types-{{encryptedTypes}}/
 -->
 
-```sh
-forge install confidential-token-association/encrypted-types@v0.4.0
-forge install zama-ai/fhevm-forge@v0.14.2
-forge soldeer install @fhevm-solidity~0.14.9
+```text
+forge-std/=dependencies/forge-std-1.11.0/src/
+@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
+encrypted-types/=dependencies/@encrypted-types-0.0.4/
 ```
 
-## 4. Write the contract
+## 4. Install the packages
+
+```sh
+forge soldeer install
+```
+
+Soldeer installs each package into `dependencies/`, and records its version in `soldeer.lock`.
+
+## 5. Write the contract
 
 `src/Counter.sol` adds an encrypted value to `_count`, and lets anyone decrypt `_count`:
 
@@ -94,7 +118,7 @@ contract Counter is ZamaEthereumConfig {
 }
 ```
 
-## 5. Write the test
+## 6. Write the test
 
 `test/Counter.t.sol` encrypts 5, sends the encrypted value to `Counter`, and decrypts `_count`:
 
@@ -131,7 +155,7 @@ contract CounterTest is TestFhevm {
 }
 ```
 
-## 6. Run the test
+## 7. Run the test
 
 ```sh
 forge test
@@ -144,8 +168,16 @@ You see:
 Suite result: ok. 1 passed; 0 failed; 0 skipped
 ```
 
+## More on installing
+
+- [Install with forge install](installation.md#install-with-forge-install): `@fhevm/forge` in `lib/`, as a git
+  submodule.
+- [Install with npm](installation.md#install-with-npm): `@fhevm/forge` in `node_modules/`.
+- [Check the install](installation.md#check-the-install), [install a specific
+  version](installation.md#installing-specific-versions), [update](installation.md#updating), or
+  [uninstall](installation.md#uninstalling).
+
 ## Learn more
 
-- [Installation](installation.md): the three install methods, and how to update and uninstall.
 - The [tutorial](tutorial/index.md) builds the same kind of counter step by step, and explains each call: who may send
   an encrypted input, who may decrypt a value, and how to read an error.

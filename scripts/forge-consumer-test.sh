@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 #
 # Proves that one commit of the ready-to-mirror branch (forge-X.Y.x) works for a Foundry user who installs
-# it with `forge install`: a fresh project installs it, runs the README quickstart against it, and compiles
-# every file it ships.
+# it with `forge install`: a fresh project installs it with the `foundry.toml` of the README section
+# "Without npm: forge install", runs the README quickstart against it, and compiles every file it ships.
+# When the installed README is this checkout's, the docs page installation.md must show the same
+# `foundry.toml`.
 #
 # WHY THIS EXISTS. `forge install` only clones a repository into lib/. It runs nothing, compiles nothing
 # and creates no example, and Forge compiles only the files a project imports. So a clean install proves
@@ -11,10 +13,11 @@
 #
 # WHAT IT GUARDS AGAINST PASSING BY ACCIDENT. The project starts empty (no template Counter that could
 # pass instead), nothing comes from npm (no node_modules, so no npm copy of @fhevm/forge can be what
-# compiles), the remapping must point at lib/, both README blocks must be found and non-empty, and the test
+# compiles), the remapping must point at lib/, the README blocks must be found and non-empty, and the test
 # run must report exactly one passing test_increment.
 #
 # Usage: ./scripts/forge-consumer-test.sh <repo> <commit> [--backfill TAG] [--work-dir DIR] [--keep]
+#        ./scripts/forge-consumer-test.sh --soldeer <pkg-dir|VERSION> [--work-dir DIR] [--keep]
 #
 #   <repo>          `owner/name` on GitHub, installed with `forge install … @rev=<commit>` — what CI does.
 #                   A local directory instead emulates forge install with a git submodule at <commit>,
@@ -25,6 +28,7 @@
 #                   v0.13.1), for backfilling it into the mirror. A tagged release can't be changed, so:
 #                   - the dependency versions are read from TAG, not from this checkout;
 #                   - the README quickstart is skipped: the old README has no markers;
+#                   - foundry.toml is the one that release documented, written by this script;
 #                   - instead, the installed commit's tree must equal TAG:foundry/forge-fhevm-std/pkg,
 #                     so the commit holds exactly that release.
 #                   The install, the remapping guards and the build of every shipped file still run.
@@ -33,7 +37,21 @@
 #                   It must be outside this checkout and outside a local <repo>: a consumer test runs
 #                   outside every workspace.
 #   --keep          keep the project afterwards, to look at it.
+#   --soldeer SRC   test the Soldeer install instead (see SOLDEER MODE below); no <repo> <commit>.
 #   -h, --help      print this header and exit.
+#
+# SOLDEER MODE. The user installs every package with `forge soldeer install`, as the README section
+# "Without npm: Soldeer" and the docs pages installation.md, quickstart.md and tutorial/setup.md say. Their `foundry.toml` and `remappings.txt`
+# are not written here: they are the blocks after the `<!-- consumer-test-soldeer: <path> -->` markers of
+# the README of @fhevm/forge, so the test runs the documented setup as written. SRC is either
+#   - a local folder (foundry/forge-fhevm-std/pkg), for a version not on Soldeer yet: the other packages
+#     come from Soldeer, and the folder is copied where Soldeer would put @fhevm-forge; installation.md,
+#     quickstart.md and tutorial/setup.md in this checkout must show the same two blocks as its README;
+#   - a version X.Y.Z on Soldeer: everything comes from Soldeer, and the installed @fhevm-forge must be
+#     exactly the zip Soldeer serves for X.Y.Z, whose README gave the two blocks.
+# In both, the README's foundry.toml must install @fhevm-forge at the version of SRC. The remapping guards,
+# the README quickstart and the build of every shipped file run as in the forge install mode, on
+# dependencies/ instead of lib/.
 #
 # The user-side dependencies are installed with Foundry's own tools only, never npm, at the versions
 # forge-fhevm-std is built with (with --backfill, as of that tag):
@@ -51,6 +69,9 @@ set -euo pipefail
 
 readonly ALIAS=fhevm-forge
 readonly MARKER_PREFIX='<!-- consumer-test: '
+readonly SOLDEER_MARKER_PREFIX='<!-- consumer-test-soldeer: '
+readonly FORGE_MARKER_PREFIX='<!-- consumer-test-forge: '
+readonly SOLDEER_API=https://api.soldeer.xyz/api/v1/revision-cli
 readonly ENCRYPTED_TYPES_REPO=confidential-token-association/encrypted-types
 
 # The git ref of the encrypted-types repository that holds each npm version. The repository's tags do not
@@ -78,12 +99,14 @@ commit=""
 work_dir=""
 keep=0
 backfill=""
+soldeer=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     -h | --help) usage; exit 0 ;;
     --work-dir) [[ $# -ge 2 ]] || fail "--work-dir needs a value"; work_dir="$2"; shift 2 ;;
     --backfill) [[ $# -ge 2 ]] || fail "--backfill needs a tag"; backfill="$2"; shift 2 ;;
     --keep) keep=1; shift ;;
+    --soldeer) [[ $# -ge 2 ]] || fail "--soldeer needs a folder or a version"; soldeer="$2"; shift 2 ;;
     -*) fail "unknown option $1 (see --help)" ;;
     *)
       if [[ -z "$repo" ]]; then repo="$1"
@@ -93,8 +116,13 @@ while [[ $# -gt 0 ]]; do
       shift ;;
   esac
 done
-[[ -n "$repo" && -n "$commit" ]] || fail "usage: $0 <repo> <commit> [--backfill TAG] [--work-dir DIR] [--keep]"
-[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "<commit> must be a full 40-character commit SHA, got '$commit'"
+if [[ -n "$soldeer" ]]; then
+  [[ -z "$repo" && -z "$commit" ]] || fail "--soldeer takes no <repo> <commit>"
+  [[ -z "$backfill" ]] || fail "--soldeer and --backfill do not go together"
+else
+  [[ -n "$repo" && -n "$commit" ]] || fail "usage: $0 <repo> <commit> [--backfill TAG] [--work-dir DIR] [--keep]"
+  [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "<commit> must be a full 40-character commit SHA, got '$commit'"
+fi
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 readonly STD_PATH=foundry/forge-fhevm-std
@@ -133,6 +161,21 @@ forge_std_version="$(std_file foundry.toml | sed -n 's/^forge-std = "\([0-9.]*\)
 types_version="${types_range#[~^]}"
 types_ref="$(encrypted_types_ref "$types_version")" \
   || fail "no git ref known for encrypted-types $types_version (from '$types_range'); add one to encrypted_types_ref"
+
+# --- soldeer mode: where @fhevm-forge comes from ------------------------------------------------------------
+soldeer_local=""
+forge_version=""
+if [[ -n "$soldeer" ]]; then
+  if [[ -d "$soldeer" ]]; then
+    soldeer_local="$(cd "$soldeer" && pwd -P)"
+    [[ -f "$soldeer_local/package.json" ]] || fail "--soldeer $soldeer: no package.json (expected $STD_PATH/pkg)"
+    forge_version="$(node -p 'require(process.argv[1]).version' "$soldeer_local/package.json")"
+  elif [[ "$soldeer" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    forge_version="$soldeer"
+  else
+    fail "--soldeer $soldeer: neither a folder nor a version X.Y.Z"
+  fi
+fi
 
 # --- a fresh, empty project -----------------------------------------------------------------------------
 # Both paths are made absolute here, before the script moves into the project: a relative <repo> would
@@ -178,6 +221,9 @@ refuse_inside "$work_dir" "$(cd "$root" && pwd -P)" "this checkout"
 if [[ "$local_repo" -eq 1 ]]; then
   refuse_inside "$work_dir" "$repo" "the repository under test"
 fi
+if [[ -n "$soldeer_local" ]]; then
+  refuse_inside "$work_dir" "$soldeer_local" "the folder under test"
+fi
 # Nothing was created for --work-dir before the refusals above, so a refused path leaves nothing behind.
 if [[ "$keep" -eq 0 ]]; then
   trap 'rm -rf "$cleanup_dir"' EXIT
@@ -186,6 +232,98 @@ else
 fi
 mkdir -p "$(dirname "$work_dir")"
 
+# Each `<!-- PREFIX<path> -->` marker of a Markdown file is followed by one fenced code block: that block is the
+# file <path>, written in the current folder. A marker and its block may be indented (a numbered step): the
+# indentation of the fence is removed from every line of the block. Prints the paths, in the file's order.
+extract_blocks() { # <marker prefix> <markdown file>
+  awk -v prefix="$1" '
+    { match($0, /^[ \t]*/); indent = RLENGTH; text = substr($0, indent + 1) }
+    index(text, prefix) == 1 {
+      path = substr(text, length(prefix) + 1); sub(/ *-->$/, "", path); want = 1; next
+    }
+    want && text ~ /^```/ { inside = 1; want = 0; cut = indent; printf "" > path; print path; next }
+    inside && text ~ /^```/ { inside = 0; close(path); next }
+    inside { print substr($0, cut + 1) > path }
+  ' "$2"
+}
+
+if [[ -n "$soldeer" ]]; then
+installed_dir="dependencies/@fhevm-forge-$forge_version"
+echo "==> project:  $work_dir"
+echo "==> install:  @fhevm-forge $forge_version from ${soldeer_local:-Soldeer}, with the README's Soldeer setup"
+forge init --empty --offline "$work_dir" > /dev/null
+cd "$work_dir"
+
+# --- the README that gives the setup: the local folder's, or the one in the zip Soldeer serves ------------
+if [[ -n "$soldeer_local" ]]; then
+  source_dir="$soldeer_local"
+else
+  url="$(curl -fsS "$SOLDEER_API?project_name=%40fhevm-forge&revision=$forge_version" | node -p '
+    const r = JSON.parse(require("fs").readFileSync(0, "utf8"));
+    (r.data ?? []).find((d) => d.version === process.argv[1] && !d.deleted)?.url ?? ""
+  ' "$forge_version")" || fail "no answer from Soldeer for @fhevm-forge $forge_version"
+  [[ -n "$url" ]] || fail "@fhevm-forge $forge_version is not on Soldeer"
+  # Inside the project, so it goes with it; a hidden folder, which Forge neither compiles nor remaps.
+  source_dir="$work_dir/.soldeer-zip"
+  mkdir "$source_dir"
+  curl -fsSL "$url" -o "$source_dir.zip"
+  unzip -q "$source_dir.zip" -d "$source_dir"
+  rm "$source_dir.zip"
+fi
+[[ -f "$source_dir/README.md" ]] || fail "$source_dir/README.md is missing"
+
+# --- foundry.toml and remappings.txt, as the README writes them (they replace forge init's) ---------------
+extracted="$(extract_blocks "$SOLDEER_MARKER_PREFIX" "$source_dir/README.md" | sort)"
+[[ "$extracted" == "$(printf 'foundry.toml\nremappings.txt')" ]] \
+  || fail "README Soldeer markers gave [$(echo "$extracted" | tr '\n' ' ')], expected [foundry.toml remappings.txt]"
+for file in foundry.toml remappings.txt; do
+  [[ -s "$file" ]] || fail "the README Soldeer block for $file is empty"
+done
+if [[ -n "$soldeer_local" ]]; then
+  # The docs pages must show the same setup as the README they are published with.
+  for page in installation.md quickstart.md tutorial/setup.md; do
+    mkdir .page
+    page_files="$(cd .page && extract_blocks "$SOLDEER_MARKER_PREFIX" "$root/$STD_PATH/docs/$page" | sort)"
+    [[ "$page_files" == "$extracted" ]] \
+      || fail "$page Soldeer markers gave [$(echo "$page_files" | tr '\n' ' ')], expected [foundry.toml remappings.txt]"
+    for file in foundry.toml remappings.txt; do
+      diff "$file" ".page/$file" \
+        || fail "the $file of $page differs from the README's (< README, > $page)"
+    done
+    rm -rf .page
+  done
+fi
+grep -qxF "\"@fhevm-forge\" = \"$forge_version\"" foundry.toml \
+  || fail "the README's foundry.toml does not install @fhevm-forge $forge_version"
+
+# --- forge soldeer install, as the user runs it ------------------------------------------------------------
+if [[ -n "$soldeer_local" ]]; then
+  # Not on Soldeer yet: install the other packages, then put the folder where Soldeer puts @fhevm-forge.
+  grep -vxF "\"@fhevm-forge\" = \"$forge_version\"" foundry.toml > foundry.toml.tmp
+  mv foundry.toml.tmp foundry.toml
+  forge soldeer install < /dev/null
+  [[ ! -e "$installed_dir" ]] || fail "$installed_dir exists before the copy"
+  cp -R "$soldeer_local" "$installed_dir"
+else
+  forge soldeer install < /dev/null
+  [[ -d "$installed_dir" ]] || fail "forge soldeer install did not put @fhevm-forge $forge_version in $installed_dir"
+  diff -r "$installed_dir" "$source_dir" \
+    || fail "the installed $installed_dir differs from the zip Soldeer serves for $forge_version"
+fi
+
+# --- guards: what compiles must be the installed copies ----------------------------------------------------
+[[ ! -e node_modules ]] || fail "node_modules exists: nothing in this consumer test may come from npm"
+[[ ! -e lib ]] || fail "lib/ exists: the Soldeer setup installs nothing with forge install"
+remappings="$(forge remappings)"
+for expected in "forge-std/=dependencies/forge-std-$forge_std_version/src/" "@fhevm/forge/=$installed_dir/src/" \
+  "encrypted-types/=dependencies/@encrypted-types-$types_version/" "@fhevm/solidity/=dependencies/@fhevm-solidity-$solidity_version/"; do
+  grep -qxF "$expected" <<< "$remappings" || fail "forge remappings lacks $expected:"$'\n'"$remappings"
+done
+[[ "$(grep -c '^encrypted-types/=' <<< "$remappings")" -eq 1 ]] \
+  || fail "more than one encrypted-types/ remapping: two copies would make two incompatible euint* types"
+
+else
+installed_dir="lib/$ALIAS"
 echo "==> project:  $work_dir"
 echo "==> install:  $repo @ $commit"
 [[ -z "$backfill" ]] || echo "==> backfill: release $backfill, no README quickstart; the tree must equal $backfill:$STD_PATH/pkg"
@@ -195,26 +333,6 @@ forge init --empty --offline "$work_dir" > /dev/null
 cd "$work_dir"
 
 solidity_dir="dependencies/@fhevm-solidity-$solidity_version"
-
-# libs = ["lib"]: forge install writes into the LAST folder of libs, and `forge soldeer install` appends
-# "dependencies" to libs, so every forge install runs before Soldeer. The empty [dependencies] table keeps
-# `forge soldeer install` from prompting without a terminal, and remappings_generate = false stops Soldeer
-# from writing a mismatched `@fhevm-solidity-X.Y.Z/=` remappings.txt. Only `@fhevm/solidity/` is remapped
-# explicitly: forge-std, encrypted-types, and @fhevm/forge are auto-detected from lib/.
-cat > foundry.toml <<EOF
-[profile.default]
-src = "src"
-test = "test"
-libs = ["lib"]
-solc_version = "0.8.24"
-evm_version = "cancun"
-remappings = ["@fhevm/solidity/=$solidity_dir/"]
-
-[dependencies]
-
-[soldeer]
-remappings_generate = false
-EOF
 
 # --- the user's own dependencies (never @fhevm/forge) ----------------------------------------------------
 forge install "foundry-rs/forge-std@v$forge_std_version"
@@ -239,6 +357,52 @@ if [[ -n "$backfill" ]]; then
     || fail "$commit has tree $installed_tree, but $backfill:$STD_PATH/pkg is $backfill_tree: it is not release $backfill"
 fi
 
+# --- foundry.toml (replaces forge init's) -----------------------------------------------------------------
+# The user writes it before the installs; forge install changes only lib/, .gitmodules and foundry.lock, so
+# writing it here, once the README is installed, gives the same project. libs = ["lib"]: forge install
+# writes into the LAST folder of libs, and `forge soldeer install` appends "dependencies" to libs, so every
+# forge install runs before Soldeer. The empty [dependencies] table keeps `forge soldeer install` from
+# prompting without a terminal, and remappings_generate = false stops Soldeer from writing a mismatched
+# `@fhevm-solidity-X.Y.Z/=` remappings.txt. Only `@fhevm/solidity/` is remapped explicitly: forge-std,
+# encrypted-types, and @fhevm/forge are auto-detected from lib/.
+if [[ -n "$backfill" ]]; then
+  # The README of an old release has no consumer-test-forge marker: write the setup it documented.
+  cat > foundry.toml <<EOF
+[profile.default]
+src = "src"
+test = "test"
+libs = ["lib"]
+solc_version = "0.8.24"
+evm_version = "cancun"
+remappings = ["@fhevm/solidity/=$solidity_dir/"]
+
+[dependencies]
+
+[soldeer]
+remappings_generate = false
+EOF
+else
+  # The README section "Without npm: forge install" gives it, as the user copies it.
+  extracted="$(extract_blocks "$FORGE_MARKER_PREFIX" "lib/$ALIAS/README.md")"
+  [[ "$extracted" == foundry.toml ]] \
+    || fail "README forge install markers gave [$(echo "$extracted" | tr '\n' ' ')], expected [foundry.toml]"
+  [[ -s foundry.toml ]] || fail "the README forge install block for foundry.toml is empty"
+  if cmp -s "lib/$ALIAS/README.md" "$root/$STD_PATH/pkg/README.md"; then
+    # The installed README is this checkout's: its docs page must show the same foundry.toml.
+    for page in installation.md; do
+      mkdir .page
+      page_files="$(cd .page && extract_blocks "$FORGE_MARKER_PREFIX" "$root/$STD_PATH/docs/$page")"
+      [[ "$page_files" == foundry.toml ]] \
+        || fail "$page forge install markers gave [$(echo "$page_files" | tr '\n' ' ')], expected [foundry.toml]"
+      diff foundry.toml .page/foundry.toml \
+        || fail "the foundry.toml of $page differs from the README's (< README, > $page)"
+      rm -rf .page
+    done
+  else
+    echo "==> docs:     the installed README is not this checkout's: docs pages not compared"
+  fi
+fi
+
 # --- @fhevm/solidity from Soldeer, last ------------------------------------------------------------------
 forge soldeer install "@fhevm-solidity~$solidity_version" < /dev/null
 [[ -f "$solidity_dir/lib/FHE.sol" ]] || fail "$solidity_dir/lib/FHE.sol is missing after forge soldeer install"
@@ -258,6 +422,7 @@ for expected in "forge-std/=lib/forge-std/src/" "@fhevm/forge/=lib/$ALIAS/src/" 
 done
 [[ "$(grep -c '^encrypted-types/=' <<< "$remappings")" -eq 1 ]] \
   || fail "more than one encrypted-types/ remapping: two copies would make two incompatible euint* types"
+fi
 
 # --- the README's HelloWorld -----------------------------------------------------------------------------
 if [[ -n "$backfill" ]]; then
@@ -265,7 +430,7 @@ if [[ -n "$backfill" ]]; then
 else
 # Each `<!-- consumer-test: <path> -->` marker in the installed README is followed by one fenced code
 # block: that block is the file <path>. Exactly two are expected.
-readme="lib/$ALIAS/README.md"
+readme="$installed_dir/README.md"
 [[ -f "$readme" ]] || fail "$readme is missing"
 extracted="$(awk -v prefix="$MARKER_PREFIX" '
   index($0, prefix) == 1 {
@@ -301,10 +466,12 @@ node -e '
 ' || fail "the test run did not report exactly one passing test_increment"
 fi
 
-echo "==> forge build lib/$ALIAS/src (every shipped file)"
-forge build "lib/$ALIAS/src" || fail "a file of lib/$ALIAS/src does not compile with the documented dependencies"
+echo "==> forge build $installed_dir/src (every shipped file)"
+forge build "$installed_dir/src" || fail "a file of $installed_dir/src does not compile with the documented dependencies"
 
-if [[ -n "$backfill" ]]; then
+if [[ -n "$soldeer" ]]; then
+  echo "==> OK: @fhevm-forge $forge_version from ${soldeer_local:-Soldeer} installs with the README's Soldeer setup, runs the README quickstart, and compiles"
+elif [[ -n "$backfill" ]]; then
   echo "==> OK: $repo @ $commit is release $backfill, installs, and compiles"
 else
   echo "==> OK: $repo @ $commit installs, runs the README quickstart, and compiles"
