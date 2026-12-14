@@ -176,9 +176,8 @@ Suite result: ok. 1 passed; 0 failed; 0 skipped
 - [Install with forge install](installation.md#install-with-forge-install): `@fhevm/forge` in `lib/`, as a git
   submodule.
 - [Install with npm](installation.md#install-with-npm): `@fhevm/forge` in `node_modules/`.
-- [Check the install](installation.md#check-the-install), [install a specific
-  version](installation.md#installing-specific-versions), [update](installation.md#updating), or
-  [uninstall](installation.md#uninstalling).
+- [Check the install](installation.md#check-the-install), [install a specific version or
+  update](installation.md#install-a-specific-version-or-update), or [uninstall](installation.md#uninstall).
 
 ## Learn more
 

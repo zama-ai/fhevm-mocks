@@ -69,14 +69,12 @@ these steps in order.
 
 1. Run the test suite on the installed version first, and record the failing tests. A test that fails before the
    upgrade is not a failure of the upgrade.
-2. Change the version of the dependency, with the method that installed it (see
-   [Installation](installation.md#updating)):
-   - forge install: `forge install zama-ai/fhevm-forge@v<version>`. The command moves `lib/fhevm-forge` to the tag
-     and records the tag in `foundry.lock`.
+2. Change the version of the dependency.
+   - npm: `npm install --save-dev @fhevm/forge@<version>`.
+   - forge install: `forge install zama-ai/fhevm-forge@v<version>`.
    - Soldeer: `forge soldeer uninstall @fhevm-forge`, then `forge soldeer install @fhevm-forge~<version>`. The
-     uninstall first keeps one version only under `dependencies/`: two versions would give Forge two `@fhevm/forge/`
+     uninstall keeps one version only under `dependencies/`: two versions would give Forge two `@fhevm/forge/`
      remappings.
-   - npm: `npm install @fhevm/forge@<version>`.
    - Check the installed version: run `forge remappings`, find the `@fhevm/forge/=` line, and read the constant
      `VERSION` of `StdFhevmVersion.sol` in the folder that the line names.
 3. Read the changelog, from the section after the installed version up to the section of the new version. Each

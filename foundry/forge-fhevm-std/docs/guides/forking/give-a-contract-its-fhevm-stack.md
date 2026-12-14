@@ -172,7 +172,7 @@ cache_path = "cache-fhevm-debug"
 remappings = ["@fhevm/solidity/config/ZamaConfig.sol=node_modules/@fhevm/forge/src/config/DebugZamaConfig.sol"]
 ```
 
-The remapping targets the npm install. With another [install method](../../installation.md), the file is at:
+The remapping targets the npm install. With another install method, the file is at:
 
 - forge install: `lib/fhevm-forge/src/config/DebugZamaConfig.sol`
 - Soldeer: `dependencies/@fhevm-forge-<version>/src/config/DebugZamaConfig.sol`, where `<version>` is the installed

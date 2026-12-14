@@ -121,17 +121,15 @@ jobs:
       - run: forge test
 ```
 
-With another [installation method](../installation.md), each job installs the libraries before `forge test` as
-follows:
+With another [installation method](../installation.md), each job installs the libraries before `forge test`:
 
 - **forge install:** add `submodules: recursive` to the `with:` of `actions/checkout`, so that the checkout includes
   the packages in `lib/`. Keep `- run: forge soldeer install`: it installs `@fhevm/solidity`.
 - **npm:** replace `- run: forge soldeer install` with `- uses: actions/setup-node@<commit-sha>`, then
-  `- run: npm ci`. Commit `package.json` and `package-lock.json`: `npm ci` installs the versions that
-  `package-lock.json` records.
+  `- run: npm ci`.
 
-Replace each `<commit-sha>` with the commit of a release of the action, and set `<foundry-version>` to the version
-of Foundry that your project uses locally, so that CI compiles and tests as your machine does.
+Replace each `<commit-sha>` with the commit of a release of the action, and set `<foundry-version>` to a version
+that the [compatibility page](../reference/compatibility.md) lists.
 
 > [!WARNING]
 > A fork job with no RPC URL passes, because skipped tests are not failures. The first step of `fork-tests` fails the job when the secret is missing or empty, so a misnamed secret can't turn the

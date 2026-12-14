@@ -98,4 +98,4 @@ forge build
 
 ## Next
 
-[First test](first-test.md): encrypt an amount, call `FHECounter`, and decrypt `_count`.
+[First test](first-test.md): encrypt an amount, call `FHECounter`, and decrypt the count.
