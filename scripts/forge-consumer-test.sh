@@ -194,19 +194,21 @@ echo "==> user deps: forge-std v$forge_std_version, encrypted-types $types_versi
 forge init --empty --offline "$work_dir" > /dev/null
 cd "$work_dir"
 
-# The README's foundry.toml says libs = []: that is for npm installs. libs = ["lib"]: forge install writes
-# into the LAST folder of libs, and `forge soldeer install` appends "dependencies" to libs. So every
-# forge install runs before Soldeer, and the install under test is checked to be in lib/ afterwards.
-# remappings.txt below names every path, so forge finds the Soldeer package in dependencies/ either way.
-# The empty [dependencies] table keeps `forge soldeer install` from asking where to keep its
-# configuration, a question it cannot ask without a terminal. Soldeer writes no remappings.
-cat > foundry.toml <<'EOF'
+solidity_dir="dependencies/@fhevm-solidity-$solidity_version"
+
+# libs = ["lib"]: forge install writes into the LAST folder of libs, and `forge soldeer install` appends
+# "dependencies" to libs, so every forge install runs before Soldeer. The empty [dependencies] table keeps
+# `forge soldeer install` from prompting without a terminal, and remappings_generate = false stops Soldeer
+# from writing a mismatched `@fhevm-solidity-X.Y.Z/=` remappings.txt. Only `@fhevm/solidity/` is remapped
+# explicitly: forge-std, encrypted-types, and @fhevm/forge are auto-detected from lib/.
+cat > foundry.toml <<EOF
 [profile.default]
 src = "src"
 test = "test"
 libs = ["lib"]
 solc_version = "0.8.24"
 evm_version = "cancun"
+remappings = ["@fhevm/solidity/=$solidity_dir/"]
 
 [dependencies]
 
@@ -239,24 +241,19 @@ fi
 
 # --- @fhevm/solidity from Soldeer, last ------------------------------------------------------------------
 forge soldeer install "@fhevm-solidity~$solidity_version" < /dev/null
-solidity_dir="dependencies/@fhevm-solidity-$solidity_version"
 [[ -f "$solidity_dir/lib/FHE.sol" ]] || fail "$solidity_dir/lib/FHE.sol is missing after forge soldeer install"
 # @fhevm/solidity's FHE.sol imports encrypted-types/EncryptedTypes.sol too, and Soldeer installs no
-# dependency of its own: the one encrypted-types/ remapping, to lib/, serves both, so FHE.sol and this
-# library share one EncryptedTypes.sol, which their euint* types need.
+# dependency of its own: the auto-detected encrypted-types/ remapping, to lib/, serves both, so FHE.sol
+# and this library share one EncryptedTypes.sol, which their euint* types need.
 
-# Written here, not copied from the README: the README's remappings point into node_modules.
-cat > remappings.txt <<EOF
-forge-std/=lib/forge-std/src/
-encrypted-types/=lib/encrypted-types/
-@fhevm/solidity/=$solidity_dir/
-@fhevm/forge/=lib/$ALIAS/src/
-EOF
+if [[ -n "$backfill" && ! -f "lib/$ALIAS/foundry.toml" ]]; then
+  echo "@fhevm/forge/=lib/$ALIAS/src/" > remappings.txt
+fi
 
 # --- guards: what compiles must be the installed copy ----------------------------------------------------
 [[ ! -e node_modules ]] || fail "node_modules exists: nothing in this consumer test may come from npm"
 remappings="$(forge remappings)"
-for expected in "@fhevm/forge/=lib/$ALIAS/src/" "encrypted-types/=lib/encrypted-types/" "@fhevm/solidity/=$solidity_dir/"; do
+for expected in "forge-std/=lib/forge-std/src/" "@fhevm/forge/=lib/$ALIAS/src/" "encrypted-types/=lib/encrypted-types/" "@fhevm/solidity/=$solidity_dir/"; do
   grep -qxF "$expected" <<< "$remappings" || fail "forge remappings lacks $expected:"$'\n'"$remappings"
 done
 [[ "$(grep -c '^encrypted-types/=' <<< "$remappings")" -eq 1 ]] \

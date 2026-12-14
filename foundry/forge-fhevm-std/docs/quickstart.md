@@ -8,9 +8,6 @@ description: Your first encrypted test with @fhevm/forge, set up with forge inst
 From an empty folder to a passing encrypted test, with Foundry's own tools: forge install and Soldeer. You need
 [Foundry](https://getfoundry.sh).
 
-> **forge install of `@fhevm/forge` is not available for this version yet.** Until then, install with npm, as
-> [Install with npm](installation.md#install-with-npm) shows, then continue at step 5.
-
 ## 1. Create the project
 
 ```sh
@@ -22,7 +19,6 @@ cd hello-fhevm
 
 Replace `foundry.toml` with:
 
-
 <!-- generated:
 [profile.default]
 src = "src"
@@ -30,6 +26,7 @@ test = "test"
 libs = ["lib"]
 solc_version = "{{solc}}"
 evm_version = "cancun"
+remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/"]
 
 [dependencies]
 
@@ -44,6 +41,7 @@ test = "test"
 libs = ["lib"]
 solc_version = "0.8.24"
 evm_version = "cancun"
+remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/"]
 
 [dependencies]
 
@@ -51,50 +49,23 @@ evm_version = "cancun"
 remappings_generate = false
 ```
 
-The empty `[dependencies]` table and `remappings_generate = false` keep Soldeer from asking questions and from
-rewriting `remappings.txt`.
-
 ## 3. Install the packages
 
-forge install puts `forge-std`, `encrypted-types` and `@fhevm/forge` in `lib/`. Soldeer puts `@fhevm/solidity` in
-`dependencies/`. Run the Soldeer install last: Soldeer adds `dependencies` to `libs`, and forge install writes into the
-last folder of `libs`.
+Run in this order:
 
 <!-- generated:
-forge install foundry-rs/forge-std@v{{forgeStd}}
 forge install confidential-token-association/encrypted-types@{{encryptedTypesTag}}
-forge install fhevm-forge=zama-ai/fhevm-forge@v{{version}}
+forge install zama-ai/fhevm-forge@v{{version}}
 forge soldeer install @fhevm-solidity~{{solidity}}
 -->
 
 ```sh
-forge install foundry-rs/forge-std@v1.11.0
 forge install confidential-token-association/encrypted-types@v0.4.0
-forge install fhevm-forge=zama-ai/fhevm-forge@v0.14.1
+forge install zama-ai/fhevm-forge@v0.14.1
 forge soldeer install @fhevm-solidity~0.14.9
 ```
 
-## 4. Map the imports
-
-Write `remappings.txt`:
-
-<!-- generated:
-forge-std/=lib/forge-std/src/
-encrypted-types/=lib/encrypted-types/
-@fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/
-@fhevm/forge/=lib/fhevm-forge/src/
--->
-
-```text
-forge-std/=lib/forge-std/src/
-encrypted-types/=lib/encrypted-types/
-@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
-@fhevm/forge/=lib/fhevm-forge/src/
-```
-
-Keep one `encrypted-types/` line: `@fhevm/solidity` and `@fhevm/forge` must read the same `EncryptedTypes.sol`.
-
-## 5. Write the contract
+## 4. Write the contract
 
 `src/Counter.sol` adds an encrypted value to `_count`, and lets anyone decrypt `_count`:
 
@@ -123,7 +94,7 @@ contract Counter is ZamaEthereumConfig {
 }
 ```
 
-## 6. Write the test
+## 5. Write the test
 
 `test/Counter.t.sol` encrypts 5, sends the encrypted value to `Counter`, and decrypts `_count`:
 
@@ -160,7 +131,7 @@ contract CounterTest is TestFhevm {
 }
 ```
 
-## 7. Run the test
+## 6. Run the test
 
 ```sh
 forge test

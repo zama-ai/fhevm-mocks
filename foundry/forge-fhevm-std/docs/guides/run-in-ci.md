@@ -82,8 +82,7 @@ The workflow below has two jobs:
 - **`fork-tests`**, every night and on demand, with the RPC URL from the repository secret `SEPOLIA_RPC_URL`: every
   test runs.
 
-The workflow is for a project that installs `@fhevm/forge` with forge install: the libraries are Git submodules in
-`lib/`, and `actions/checkout` fetches them with `submodules: recursive`.
+The workflow is for a project installed with forge install and Soldeer:
 
 ```yaml
 name: Tests
@@ -109,6 +108,7 @@ jobs:
       - uses: foundry-rs/foundry-toolchain@<commit-sha>
         with:
           version: <foundry-version>
+      - run: forge soldeer install
       - run: forge test
 
   fork-tests:
@@ -131,6 +131,7 @@ jobs:
           path: ~/.foundry/cache/rpc
           key: foundry-rpc-${{ runner.os }}-${{ github.run_id }}
           restore-keys: foundry-rpc-${{ runner.os }}-
+      - run: forge soldeer install
       - run: forge test
 ```
 

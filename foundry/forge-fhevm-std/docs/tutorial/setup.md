@@ -26,6 +26,7 @@ test = "test"
 libs = ["lib"]
 solc_version = "{{solc}}"
 evm_version = "cancun"
+remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/"]
 
 [dependencies]
 
@@ -40,6 +41,7 @@ test = "test"
 libs = ["lib"]
 solc_version = "0.8.24"
 evm_version = "cancun"
+remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/"]
 
 [dependencies]
 
@@ -47,47 +49,23 @@ evm_version = "cancun"
 remappings_generate = false
 ```
 
-The empty `[dependencies]` table and `remappings_generate = false` keep Soldeer from asking questions and from
-rewriting `remappings.txt`.
-
 ## 3. Install the packages
 
-Run the Soldeer install last: Soldeer adds `dependencies` to `libs`, and forge install writes into the last folder of
-`libs`.
+Run in this order:
 
 <!-- generated:
-forge install foundry-rs/forge-std@v{{forgeStd}}
 forge install confidential-token-association/encrypted-types@{{encryptedTypesTag}}
-forge install fhevm-forge=zama-ai/fhevm-forge@v{{version}}
+forge install zama-ai/fhevm-forge@v{{version}}
 forge soldeer install @fhevm-solidity~{{solidity}}
 -->
 
 ```sh
-forge install foundry-rs/forge-std@v1.11.0
 forge install confidential-token-association/encrypted-types@v0.4.0
-forge install fhevm-forge=zama-ai/fhevm-forge@v0.14.1
+forge install zama-ai/fhevm-forge@v0.14.1
 forge soldeer install @fhevm-solidity~0.14.9
 ```
 
-## 4. Map the imports
-
-Write `remappings.txt`:
-
-<!-- generated:
-forge-std/=lib/forge-std/src/
-encrypted-types/=lib/encrypted-types/
-@fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/
-@fhevm/forge/=lib/fhevm-forge/src/
--->
-
-```text
-forge-std/=lib/forge-std/src/
-encrypted-types/=lib/encrypted-types/
-@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
-@fhevm/forge/=lib/fhevm-forge/src/
-```
-
-## 5. Build
+## 4. Build
 
 ```sh
 forge build
@@ -100,7 +78,6 @@ The project has this layout:
 ```text
 fhe-counter/
 ├── foundry.toml
-├── remappings.txt
 ├── lib/
 │   ├── encrypted-types/
 │   ├── fhevm-forge/

@@ -234,6 +234,28 @@ test('ignores the per-package [fmt].ignore rather than demanding it match the sh
   }
 });
 
+test('ignores foundry.toml in a published package: it ships outside the workspace, and its dev owner owns formatting', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-foundry-'));
+  try {
+    mkdirSync(join(workspace, 'member'), { recursive: true });
+    writeFileSync(join(workspace, 'foundry.base.toml'), '[fmt]\nline_length = 120\n');
+    writeFileSync(
+      join(workspace, 'member', 'foundry.toml'),
+      '[profile.default]\nsrc = "src"\nlibs = []\nremappings = ["@member/=src/"]\n',
+    );
+
+    const inspection = inspectFoundry(
+      workspace,
+      manifest('1.5.1-stable', 'published'),
+      () => 'forge Version: 1.5.1-stable\n',
+    );
+    assert.deepEqual(inspection.fmtPackageKeys, []);
+    assert.deepEqual(inspection.violations, []);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
 function manifest(version: string, memberKind: 'shared-helper' | 'published' | 'standalone' = 'shared-helper') {
   return parseTestNpmManifest({
     foundry: { version },
