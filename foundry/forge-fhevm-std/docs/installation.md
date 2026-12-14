@@ -14,12 +14,27 @@ Three ways install `@fhevm/forge`: forge install, Soldeer, and npm. Each one als
 | [Soldeer](#install-with-soldeer) | `dependencies/` |
 | [npm](#install-with-npm) | `node_modules/` |
 
-You need [Foundry](https://getfoundry.sh). The npm method also needs [Node.js](https://nodejs.org) with npm.
+You need [Foundry](https://getfoundry.sh). Check that it is installed:
+
+```sh
+forge --version
+```
+
+The npm method also needs [Node.js](https://nodejs.org) with npm. Check that they are installed:
+
+```sh
+node --version
+npm --version
+```
+
+Each method below starts from a Foundry project, such as one made by `forge init`. After the install,
+[check the install](#check-the-install).
 
 ## Install with forge install
 
-1. Configure `foundry.toml`:
+1. In `foundry.toml`, set these keys and sections. Keep the other keys of your project:
 
+   <!-- consumer-test-forge: foundry.toml -->
    <!-- generated:
    [profile.default]
    src = "src"
@@ -64,13 +79,28 @@ You need [Foundry](https://getfoundry.sh). The npm method also needs [Node.js](h
    forge soldeer install @fhevm-solidity~0.14.9
    ```
 
+   These commands use the `forge-std` that `forge init` puts in `lib/forge-std`. If your project has no
+   `lib/forge-std`, install the version that `@fhevm/forge` is tested with first:
+
+   <!-- generated: forge install foundry-rs/forge-std@v{{forgeStd}} -->
+
+   ```sh
+   forge install foundry-rs/forge-std@v1.11.0
+   ```
+
+3. In each test that encrypts or decrypts, inherit `TestFhevm` instead of `Test`:
+
+   ```solidity
+   import {TestFhevm} from "@fhevm/forge/TestFhevm.sol";
+   ```
+
 ## Install with Soldeer
 
 [Soldeer](https://soldeer.xyz) installs each package into `dependencies/`, in a folder named after the package and
 its version. On Soldeer, `@fhevm/forge` is `@fhevm-forge`, and the packages it needs are `forge-std`,
 `@encrypted-types`, and `@fhevm-solidity`.
 
-1. Configure `foundry.toml`:
+1. In `foundry.toml`, set these keys and sections. Keep the other keys of your project:
 
    <!-- consumer-test-soldeer: foundry.toml -->
    <!-- generated:
@@ -162,7 +192,7 @@ its version. On Soldeer, `@fhevm/forge` is `@fhevm-forge`, and the packages it n
    @fhevm/solidity/=node_modules/@fhevm/solidity/
    ```
 
-3. Set the compiler and the EVM version in `foundry.toml`:
+3. In `foundry.toml`, set these keys. Keep the other keys of your project:
 
    <!-- generated:
    [profile.default]
@@ -188,6 +218,23 @@ its version. On Soldeer, `@fhevm/forge` is `@fhevm-forge`, and the packages it n
    import {TestFhevm} from "@fhevm/forge/TestFhevm.sol";
    ```
 
+## Check the install
+
+1. List the remappings:
+
+   ```sh
+   forge remappings
+   ```
+
+   The list holds each of these prefixes once: `forge-std/`, `@fhevm/forge/`, `@fhevm/solidity/`, and
+   `encrypted-types/`. It can hold other lines too.
+
+2. Compile the project:
+
+   ```sh
+   forge build
+   ```
+
 ## Installing specific versions
 
 <!-- generated: npm install @fhevm/forge@{{version}} -->
@@ -206,9 +253,6 @@ With Soldeer, name the version after `~`. The command also writes it in `[depend
 ```sh
 forge soldeer install @fhevm-forge~0.14.2
 ```
-
-The [compatibility page](reference/compatibility.md) lists the versions of Foundry, `solc`, and the FHEVM protocol
-that each version of `@fhevm/forge` supports.
 
 ## Updating
 
@@ -244,6 +288,9 @@ of `remappings.txt`.
    ```sh
    forge remove fhevm-forge
    ```
+
+   `forge remove` refuses a package that is installed but not committed yet. Commit the install first, or add
+   `--force`.
 
 2. If nothing else in the project imports them, remove the other packages that the install added:
 

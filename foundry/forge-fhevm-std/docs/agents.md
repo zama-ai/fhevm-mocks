@@ -69,13 +69,16 @@ these steps in order.
 
 1. Run the test suite on the installed version first, and record the failing tests. A test that fails before the
    upgrade is not a failure of the upgrade.
-2. Change the version of the dependency.
-   - npm: `npm install --save-dev @fhevm/forge@<version>`.
-   - Soldeer, from git: change the `rev` of the dependency in `foundry.toml` **and** in `soldeer.lock`, delete the
-     folder of the dependency under `dependencies/`, then run `forge soldeer install`. Soldeer installs the `rev` of
-     `soldeer.lock`: a change to `foundry.toml` alone installs the old version again.
-   - Check the installed version: the constant `VERSION` of `StdFhevmVersion.sol`, in the folder that the
-     `@fhevm/forge/=` remapping names.
+2. Change the version of the dependency, with the method that installed it (see
+   [Installation](installation.md#updating)):
+   - forge install: `forge install zama-ai/fhevm-forge@v<version>`. The command moves `lib/fhevm-forge` to the tag
+     and records the tag in `foundry.lock`.
+   - Soldeer: `forge soldeer uninstall @fhevm-forge`, then `forge soldeer install @fhevm-forge~<version>`. The
+     uninstall first keeps one version only under `dependencies/`: two versions would give Forge two `@fhevm/forge/`
+     remappings.
+   - npm: `npm install @fhevm/forge@<version>`.
+   - Check the installed version: run `forge remappings`, find the `@fhevm/forge/=` line, and read the constant
+     `VERSION` of `StdFhevmVersion.sol` in the folder that the line names.
 3. Read the changelog, from the section after the installed version up to the section of the new version. Each
    section lists the changes that break a test, with the code before and after.
 4. Run `forge build`. For each compiler error on an import of `@fhevm/forge/`, find the file in the changelog and
@@ -90,9 +93,11 @@ these steps in order.
 
 ## Agent retrieval workflow
 
-1. Check the project. The `@fhevm/forge/=` line of `remappings.txt` gives the folder of the installed sources, as
-   `node_modules/@fhevm/forge/src/`. The constant `VERSION` in `StdFhevmVersion.sol` of that folder is the installed
-   version.
+1. Check the project. Run `forge remappings`: its `@fhevm/forge/=` line gives the folder of the installed sources,
+   as `lib/fhevm-forge/src/` (forge install), `dependencies/@fhevm-forge-<version>/src/` (Soldeer) or
+   `node_modules/@fhevm/forge/src/` (npm). Read `forge remappings`, not `remappings.txt`: forge install and Soldeer
+   remap `@fhevm/forge/` from the `foundry.toml` of the package, with no line in `remappings.txt`. The constant
+   `VERSION` in `StdFhevmVersion.sol` of that folder is the installed version.
 2. Find the page: search `llms.txt`, or search through the MCP server.
 3. Read the guide of the task as Markdown.
 4. Read the reference page of each function before the test calls the function. A flag of the page, as `sdk-call`,
