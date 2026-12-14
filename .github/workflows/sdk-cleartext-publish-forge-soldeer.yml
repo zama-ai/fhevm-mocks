@@ -1,0 +1,34 @@
+name: sdk-cleartext-publish-forge-soldeer
+
+# Placeholder for the default branch. GitHub only lists a manual workflow when its file exists on
+# main, but runs the file from the branch picked in the branch selector. The real workflow lives on
+# every release line (release/X.Y.x); this stub exists so the workflow shows up in the Actions UI
+# and in `gh workflow run`. Dispatched from main or from a branch cut from main, it fails at once
+# with the message below. Keep its `name` and inputs identical to the release copies.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "the release tag vX.Y.Z of this repository to publish"
+        required: true
+        type: string
+      dry_run:
+        description: "run every check and build the zip, push nothing"
+        required: false
+        default: true
+        type: boolean
+
+permissions: {}
+
+jobs:
+  refuse:
+    name: not-a-release-branch
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refuse to run outside a release line
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          echo "::error::${GITHUB_WORKFLOW} only runs from a release line (release/X.Y.x); this run is on ${REF}. Pick the release branch in the branch selector and run it again."
+          exit 1
