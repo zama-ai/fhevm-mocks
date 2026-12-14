@@ -416,7 +416,9 @@ jobs:
       #    version. A dependent payload published right after (the Hardhat plugin
       #    after the contracts) fails its step 7c `--check-npmjs` until it does.
       #    Polls the same document step 7c reads, so success here means the next
-      #    job's check sees it too. Gives up after 10 minutes.
+      #    job's check sees it too. Gives up after attempts × delay seconds
+      #    (30 minutes): the registry usually lists a version within minutes,
+      #    but can lag far longer, and a give-up leaves the release half done.
       #    Skipped on a dry run: nothing was published.
       # -----------------------------------------------------------------------
       - name: Wait for npmjs.com to serve the version
@@ -427,19 +429,21 @@ jobs:
         run: |
           set -euo pipefail
           name="$NAME"
+          attempts=180
+          delay=10
           # The package document, which lists every published version under `versions`. Deliberately not
           # the per-version URL (<name>/<version>): step 7c reads this document, and the registry caches
           # the two separately. Same URL as fhevm-npm's npmjsPackageUrl: the whole name, URI-encoded.
           url="https://registry.npmjs.org/$(node -p 'encodeURIComponent(process.argv[1])' "$name")"
           # Reads the document on stdin; exits 0 only if it lists exactly $VERSION.
           lists_version='let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => process.exit(JSON.parse(s).versions?.[process.env.VERSION] ? 0 : 1));'
-          for attempt in $(seq 1 60); do
+          for attempt in $(seq 1 "$attempts"); do
             if curl -fsSL "$url" | VERSION="$VERSION" node -e "$lists_version"; then
               echo "${name}@${VERSION} is served by npmjs.com (attempt ${attempt})"
               exit 0
             fi
-            echo "${name}@${VERSION} not served yet (attempt ${attempt}/60); retrying in 10s"
-            sleep 10
+            echo "${name}@${VERSION} not served yet (attempt ${attempt}/${attempts}); retrying in ${delay}s"
+            sleep "$delay"
           done
-          echo "::error::${name}@${VERSION} still not served by npmjs.com after 10 minutes"
+          echo "::error::${name}@${VERSION} still not served by npmjs.com after $((attempts * delay / 60)) minutes"
           exit 1
