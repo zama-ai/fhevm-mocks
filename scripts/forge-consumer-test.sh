@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 #
 # Proves that one commit of the ready-to-mirror branch (forge-X.Y.x) works for a Foundry user who installs
-# it with `forge install`: a fresh project installs it, runs the README quickstart against it, and compiles
-# every file it ships.
+# it with `forge install`: a fresh project installs it with the `foundry.toml` of the README section
+# "Without npm: forge install", runs the README quickstart against it, and compiles every file it ships.
+# When the installed README is this checkout's, the docs page installation.md must show the same
+# `foundry.toml`.
 #
 # WHY THIS EXISTS. `forge install` only clones a repository into lib/. It runs nothing, compiles nothing
 # and creates no example, and Forge compiles only the files a project imports. So a clean install proves
@@ -11,7 +13,7 @@
 #
 # WHAT IT GUARDS AGAINST PASSING BY ACCIDENT. The project starts empty (no template Counter that could
 # pass instead), nothing comes from npm (no node_modules, so no npm copy of @fhevm/forge can be what
-# compiles), the remapping must point at lib/, both README blocks must be found and non-empty, and the test
+# compiles), the remapping must point at lib/, the README blocks must be found and non-empty, and the test
 # run must report exactly one passing test_increment.
 #
 # Usage: ./scripts/forge-consumer-test.sh <repo> <commit> [--backfill TAG] [--work-dir DIR] [--keep]
@@ -26,6 +28,7 @@
 #                   v0.13.1), for backfilling it into the mirror. A tagged release can't be changed, so:
 #                   - the dependency versions are read from TAG, not from this checkout;
 #                   - the README quickstart is skipped: the old README has no markers;
+#                   - foundry.toml is the one that release documented, written by this script;
 #                   - instead, the installed commit's tree must equal TAG:foundry/forge-fhevm-std/pkg,
 #                     so the commit holds exactly that release.
 #                   The install, the remapping guards and the build of every shipped file still run.
@@ -38,12 +41,12 @@
 #   -h, --help      print this header and exit.
 #
 # SOLDEER MODE. The user installs every package with `forge soldeer install`, as the README section
-# "Without npm: Soldeer" and the docs page installation.md say. Their `foundry.toml` and `remappings.txt`
+# "Without npm: Soldeer" and the docs pages installation.md, quickstart.md and tutorial/setup.md say. Their `foundry.toml` and `remappings.txt`
 # are not written here: they are the blocks after the `<!-- consumer-test-soldeer: <path> -->` markers of
 # the README of @fhevm/forge, so the test runs the documented setup as written. SRC is either
 #   - a local folder (foundry/forge-fhevm-std/pkg), for a version not on Soldeer yet: the other packages
-#     come from Soldeer, and the folder is copied where Soldeer would put @fhevm-forge; installation.md in
-#     this checkout must show the same two blocks as its README;
+#     come from Soldeer, and the folder is copied where Soldeer would put @fhevm-forge; installation.md,
+#     quickstart.md and tutorial/setup.md in this checkout must show the same two blocks as its README;
 #   - a version X.Y.Z on Soldeer: everything comes from Soldeer, and the installed @fhevm-forge must be
 #     exactly the zip Soldeer serves for X.Y.Z, whose README gave the two blocks.
 # In both, the README's foundry.toml must install @fhevm-forge at the version of SRC. The remapping guards,
@@ -67,6 +70,7 @@ set -euo pipefail
 readonly ALIAS=fhevm-forge
 readonly MARKER_PREFIX='<!-- consumer-test: '
 readonly SOLDEER_MARKER_PREFIX='<!-- consumer-test-soldeer: '
+readonly FORGE_MARKER_PREFIX='<!-- consumer-test-forge: '
 readonly SOLDEER_API=https://api.soldeer.xyz/api/v1/revision-cli
 readonly ENCRYPTED_TYPES_REPO=confidential-token-association/encrypted-types
 
@@ -276,17 +280,18 @@ for file in foundry.toml remappings.txt; do
   [[ -s "$file" ]] || fail "the README Soldeer block for $file is empty"
 done
 if [[ -n "$soldeer_local" ]]; then
-  # The docs page must show the same setup as the README it is published with.
-  page="$root/$STD_PATH/docs/installation.md"
-  mkdir .installation-md
-  page_files="$(cd .installation-md && extract_blocks "$SOLDEER_MARKER_PREFIX" "$page" | sort)"
-  [[ "$page_files" == "$extracted" ]] \
-    || fail "installation.md Soldeer markers gave [$(echo "$page_files" | tr '\n' ' ')], expected [foundry.toml remappings.txt]"
-  for file in foundry.toml remappings.txt; do
-    diff "$file" ".installation-md/$file" \
-      || fail "the $file of installation.md differs from the README's (< README, > installation.md)"
+  # The docs pages must show the same setup as the README they are published with.
+  for page in installation.md quickstart.md tutorial/setup.md; do
+    mkdir .page
+    page_files="$(cd .page && extract_blocks "$SOLDEER_MARKER_PREFIX" "$root/$STD_PATH/docs/$page" | sort)"
+    [[ "$page_files" == "$extracted" ]] \
+      || fail "$page Soldeer markers gave [$(echo "$page_files" | tr '\n' ' ')], expected [foundry.toml remappings.txt]"
+    for file in foundry.toml remappings.txt; do
+      diff "$file" ".page/$file" \
+        || fail "the $file of $page differs from the README's (< README, > $page)"
+    done
+    rm -rf .page
   done
-  rm -rf .installation-md
 fi
 grep -qxF "\"@fhevm-forge\" = \"$forge_version\"" foundry.toml \
   || fail "the README's foundry.toml does not install @fhevm-forge $forge_version"
@@ -329,26 +334,6 @@ cd "$work_dir"
 
 solidity_dir="dependencies/@fhevm-solidity-$solidity_version"
 
-# libs = ["lib"]: forge install writes into the LAST folder of libs, and `forge soldeer install` appends
-# "dependencies" to libs, so every forge install runs before Soldeer. The empty [dependencies] table keeps
-# `forge soldeer install` from prompting without a terminal, and remappings_generate = false stops Soldeer
-# from writing a mismatched `@fhevm-solidity-X.Y.Z/=` remappings.txt. Only `@fhevm/solidity/` is remapped
-# explicitly: forge-std, encrypted-types, and @fhevm/forge are auto-detected from lib/.
-cat > foundry.toml <<EOF
-[profile.default]
-src = "src"
-test = "test"
-libs = ["lib"]
-solc_version = "0.8.24"
-evm_version = "cancun"
-remappings = ["@fhevm/solidity/=$solidity_dir/"]
-
-[dependencies]
-
-[soldeer]
-remappings_generate = false
-EOF
-
 # --- the user's own dependencies (never @fhevm/forge) ----------------------------------------------------
 forge install "foundry-rs/forge-std@v$forge_std_version"
 forge install "$ENCRYPTED_TYPES_REPO@$types_ref"
@@ -370,6 +355,52 @@ if [[ -n "$backfill" ]]; then
   installed_tree="$(git -C "lib/$ALIAS" rev-parse "HEAD^{tree}")"
   [[ "$installed_tree" == "$backfill_tree" ]] \
     || fail "$commit has tree $installed_tree, but $backfill:$STD_PATH/pkg is $backfill_tree: it is not release $backfill"
+fi
+
+# --- foundry.toml (replaces forge init's) -----------------------------------------------------------------
+# The user writes it before the installs; forge install changes only lib/, .gitmodules and foundry.lock, so
+# writing it here, once the README is installed, gives the same project. libs = ["lib"]: forge install
+# writes into the LAST folder of libs, and `forge soldeer install` appends "dependencies" to libs, so every
+# forge install runs before Soldeer. The empty [dependencies] table keeps `forge soldeer install` from
+# prompting without a terminal, and remappings_generate = false stops Soldeer from writing a mismatched
+# `@fhevm-solidity-X.Y.Z/=` remappings.txt. Only `@fhevm/solidity/` is remapped explicitly: forge-std,
+# encrypted-types, and @fhevm/forge are auto-detected from lib/.
+if [[ -n "$backfill" ]]; then
+  # The README of an old release has no consumer-test-forge marker: write the setup it documented.
+  cat > foundry.toml <<EOF
+[profile.default]
+src = "src"
+test = "test"
+libs = ["lib"]
+solc_version = "0.8.24"
+evm_version = "cancun"
+remappings = ["@fhevm/solidity/=$solidity_dir/"]
+
+[dependencies]
+
+[soldeer]
+remappings_generate = false
+EOF
+else
+  # The README section "Without npm: forge install" gives it, as the user copies it.
+  extracted="$(extract_blocks "$FORGE_MARKER_PREFIX" "lib/$ALIAS/README.md")"
+  [[ "$extracted" == foundry.toml ]] \
+    || fail "README forge install markers gave [$(echo "$extracted" | tr '\n' ' ')], expected [foundry.toml]"
+  [[ -s foundry.toml ]] || fail "the README forge install block for foundry.toml is empty"
+  if cmp -s "lib/$ALIAS/README.md" "$root/$STD_PATH/pkg/README.md"; then
+    # The installed README is this checkout's: its docs page must show the same foundry.toml.
+    for page in installation.md; do
+      mkdir .page
+      page_files="$(cd .page && extract_blocks "$FORGE_MARKER_PREFIX" "$root/$STD_PATH/docs/$page")"
+      [[ "$page_files" == foundry.toml ]] \
+        || fail "$page forge install markers gave [$(echo "$page_files" | tr '\n' ' ')], expected [foundry.toml]"
+      diff foundry.toml .page/foundry.toml \
+        || fail "the foundry.toml of $page differs from the README's (< README, > $page)"
+      rm -rf .page
+    done
+  else
+    echo "==> docs:     the installed README is not this checkout's: docs pages not compared"
+  fi
 fi
 
 # --- @fhevm/solidity from Soldeer, last ------------------------------------------------------------------
