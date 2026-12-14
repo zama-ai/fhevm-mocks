@@ -20,7 +20,7 @@ with an RPC URL from a secret.
 
 A fork test forks only when the run allows the fork, and skips otherwise:
 
-<!-- source: test-consumer/esm/test/SepoliaFork.t.sol -->
+<!-- source: test-consumer/esm/test/SepoliaFork.t.sol#sepolia-fork -->
 
 ```solidity
 // SPDX-License-Identifier: MIT
