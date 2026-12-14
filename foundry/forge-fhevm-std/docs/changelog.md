@@ -9,6 +9,24 @@ The changes of each version of `@fhevm/forge` that break a test written for the 
 Each version also lists, under Chains, the built-in chains that it adds, and the addresses and default groups that it
 changes.
 
+## 0.14.2
+
+Version 0.14.2 breaks no test: the API and the built-in chains are the same as in 0.14.1. Version 0.14.2 changes the
+install only.
+
+### `@fhevm/forge/` maps itself
+
+The package now ships a `foundry.toml` that maps `@fhevm/forge/` to its `src/`. When the package is in a folder of
+`libs`, as after a forge install (`lib/`) or a Soldeer install (`dependencies/`), Forge reads that file and maps
+`@fhevm/forge/` by itself. An npm install is not in `libs`, so its `remappings.txt` line stays.
+
+- **Do** check the mapping with `forge remappings`: the list holds `@fhevm/forge/` once.
+- **Avoid** reading `remappings.txt` to find the installed sources after a forge install or a Soldeer install: the
+  `@fhevm/forge/` line is no longer there.
+
+`@fhevm/forge` is also on Soldeer, as `@fhevm-forge`. [Installation](installation.md) gives the setup of each
+method.
+
 ## 0.14.1
 
 Version 0.14.1 adds one revert to `setFhevmChain` and changes what a fork prepares before a test runs. Version 0.14.1
