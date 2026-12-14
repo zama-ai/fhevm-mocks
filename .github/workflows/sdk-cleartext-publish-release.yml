@@ -19,6 +19,10 @@ name: sdk-cleartext-publish-release
 # X.Y.Z-A, step 4 and its check do nothing. A failed step 4 leaves npm published; rerun the Soldeer workflow by
 # hand with the tag once it exists.
 #
+# SWITCHED OFF FOR NOW: `soldeer-check` and step 4 have `if: false`, and step 1 does not wait for
+# `soldeer-check`, until @fhevm-forge 0.14.1 is published by hand with sdk-cleartext-publish-forge-soldeer.yml
+# (dry run first). To switch them on: remove both `if: false` and restore `needs: [rehearse, soldeer-check]`.
+#
 # Steps 1 and 3 still run their own `publish check --check-npmjs --audit` on the tarball they publish: that
 # check, at the time of publish, is what vouches for the published bytes; the rehearsal is the gate before it.
 #
@@ -103,6 +107,7 @@ jobs:
 
   # Step 4's checks, before anything is published (see the header). No secret: the push job is skipped.
   soldeer-check:
+    if: false # switched off until the first Soldeer publish by hand (see the header)
     permissions:
       contents: 'read' # Required to checkout repository code
     uses: ./.github/workflows/sdk-cleartext-publish-forge-soldeer.yml
@@ -113,7 +118,9 @@ jobs:
   # A reusable workflow cannot elevate the caller's GITHUB_TOKEN: whatever sdk-cleartext-publish-package.yml
   # asks for is capped by what is granted on the calling job, so each job grants both.
   host-contracts-cleartext:
-    needs: [rehearse, soldeer-check]
+    # Not `[rehearse, soldeer-check]` while soldeer-check is switched off: a job whose need is skipped is skipped
+    # too, and so would be the whole release.
+    needs: rehearse
     permissions:
       contents: 'read' # Required to checkout repository code
       id-token: 'write' # Required for OIDC / npm provenance attestation
@@ -157,6 +164,7 @@ jobs:
   # npm first: step 3's publish job waits until npmjs.com serves the version, so step 4's npm check sees it.
   # The Soldeer token reaches step 4's push job through its environment `soldeer-publish`: nothing to pass.
   forge-fhevm-soldeer:
+    if: false # switched off until the first Soldeer publish by hand (see the header)
     needs: forge-fhevm
     permissions:
       contents: 'read' # Required to checkout repository code
