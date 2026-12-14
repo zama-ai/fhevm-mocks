@@ -10,14 +10,15 @@ name: sdk-cleartext-publish-release
 #
 # All or nothing: before step 1, the `rehearse` job packs and checks all three payloads together, with
 # `publish rehearse` (the registry phase and the audit included), and the `soldeer-check` job runs step 4's
-# checks with nothing pushed (the Soldeer project exists, the version is not there with other files, the zip
-# holds exactly pkg/). A payload a later step would refuse therefore stops the release before anything is
-# published, instead of after step 1 is already on npmjs.com.
+# checks with nothing pushed (the Soldeer project exists, the version is not there with other files, pkg/ is
+# what npm will publish, the zip holds exactly pkg/). A payload a later step would refuse therefore stops the
+# release before anything is published, instead of after step 1 is already on npmjs.com.
 #
 # Step 4 publishes pkg/ at this run's commit, the one step 3 published to npm; the mirror (zama-ai/fhevm-forge)
-# is not a step here and neither waits for the other (TODO/TD-08). Soldeer has no pre-release channel: for a
-# version X.Y.Z-A, step 4 and its check do nothing. A failed step 4 leaves npm published; rerun the Soldeer
-# workflow by hand with the tag once it exists.
+# is not a step here and neither waits for the other. Soldeer has no pre-release channel: for a version
+# X.Y.Z-A, step 4 and its check do nothing. A failed step 4 leaves npm published; rerun the Soldeer workflow by
+# hand with the tag once it exists.
+#
 # Steps 1 and 3 still run their own `publish check --check-npmjs --audit` on the tarball they publish: that
 # check, at the time of publish, is what vouches for the published bytes; the rehearsal is the gate before it.
 #
@@ -100,8 +101,6 @@ jobs:
       - name: Rehearse the release
         run: ./fhevm-npm-cli publish rehearse --exclude ./hardhat/v2/plugin/pkg
 
-  # A reusable workflow cannot elevate the caller's GITHUB_TOKEN: whatever sdk-cleartext-publish-package.yml
-  # asks for is capped by what is granted on the calling job, so each job grants both.
   # Step 4's checks, before anything is published (see the header). No secret: the push job is skipped.
   soldeer-check:
     permissions:
@@ -111,6 +110,8 @@ jobs:
       dry_run: ${{ inputs.dry_run }}
       check_only: true
 
+  # A reusable workflow cannot elevate the caller's GITHUB_TOKEN: whatever sdk-cleartext-publish-package.yml
+  # asks for is capped by what is granted on the calling job, so each job grants both.
   host-contracts-cleartext:
     needs: [rehearse, soldeer-check]
     permissions:
