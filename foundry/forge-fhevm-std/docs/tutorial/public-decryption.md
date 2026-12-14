@@ -5,16 +5,15 @@ description: Make _count of RevealableFHECounter publicly decryptable, and read 
 
 # Make `_count` public
 
-In `FHECounter`, each call to `increment` or `decrement` stores a new encrypted value in `_count`, and allows only the
-sender of that call to decrypt the new `_count`. A contract can also make a value accessible to everyone, with
-`FHE.makePubliclyDecryptable`: after that call, anyone can decrypt the value, with no account and no permit.
+`FHECounter` lets only the last sender decrypt `_count`. With `FHE.makePubliclyDecryptable`, a contract lets anyone
+decrypt a value, with no account and no permit.
 
 > [!WARNING]
-> Nobody can undo `FHE.makePubliclyDecryptable`: once public, a value stays public.
+> `FHE.makePubliclyDecryptable` can't be undone: once public, a value stays public.
 
 ## Extend `FHECounter`
 
-Write `src/RevealableFHECounter.sol`. The contract inherits `FHECounter`, and adds one function:
+Write `src/RevealableFHECounter.sol`, which adds one function to `FHECounter`:
 
 <!-- source: test-consumer/esm/src/RevealableFHECounter.sol -->
 
@@ -26,9 +25,7 @@ import {FHE} from "@fhevm/solidity/lib/FHE.sol";
 
 import {FHECounter} from "./FHECounter.sol";
 
-/// `FHECounter`, with a function that makes `_count` public.
 contract RevealableFHECounter is FHECounter {
-    /// Makes `_count` publicly decryptable: anyone can then read `_count`, and nobody can undo the call.
     function revealCount() external {
         FHE.makePubliclyDecryptable(_count);
     }
@@ -66,13 +63,12 @@ contract RevealableFHECounterTest is TestFhevm {
     function test_anyoneReadsTheRevealedCount() public {
         counter.revealCount();
 
-        // No account and no permit: `_count` is public now.
         assertEq(decryptPublic(counter.getCount()), 5);
     }
 }
 ```
 
-`decryptPublic` takes only the handle. The call reverts when the contract never made the value publicly decryptable.
+`decryptPublic` takes only the handle, and reverts if the value isn't publicly decryptable.
 
 Run the test:
 
@@ -89,10 +85,9 @@ Suite result: ok. 1 passed; 0 failed; 0 skipped
 
 ## Learn more
 
-- On a real network, the decryption happens off-chain, and the check happens on-chain: a contract that receives a
-  decrypted value verifies the value with `FHE.checkSignatures`. To test that check, use
-  `decryptPublicWithSignatures`: the [API reference](../../reference/) shows a contract that verifies the proof.
-- [Public decryption](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle), in the protocol docs.
+- [Decrypt a public value](../guides/testing/decrypt-publicly.md): test a contract that checks the decryption with
+  `FHE.checkSignatures`.
+- [Public Decryption](https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle): how a contract requests and checks it on a network.
 
 ## Next
 

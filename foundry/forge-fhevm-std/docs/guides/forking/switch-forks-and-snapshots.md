@@ -5,34 +5,29 @@ description: Use several forks in one test, roll a fork, take and revert snapsho
 
 # Switch forks and snapshots
 
-A test can create several forks, move between them, roll a fork to another block, and revert to a snapshot. The
-FHEVM stack that the test encrypts against and decrypts from must follow each move. It follows only the calls of
-`fhevm`, so use `fhevm.selectFork`, never `vm.selectFork`. `fhevm` is a member of the test contract, as `vm` is: a
-test that inherits `TestFhevm` needs no import.
+A test can create several forks, move between them, roll a fork to another block, and revert to a snapshot. The FHEVM
+stack that the test uses must follow each move, and it follows only `fhevm` calls. `fhevm` is a member of the test
+contract, like `vm`, so a test that inherits `TestFhevm` needs no import.
 
 > [!WARNING]
-> The SDK functions of `@fhevm/forge` are internal: `vm.expectRevert` and `vm.prank` cannot target one directly. A test
-> that calls `vm.expectRevert(); decryptPublic(handle);` fails.
-> [SDK functions and cheatcodes](../../concepts/sdk-functions-and-cheatcodes.md) explains why, and how to write
-> the test.
+> SDK functions are internal, so `vm.expectRevert` and `vm.prank` cannot target one: `vm.expectRevert(); decryptPublic(handle);` fails.
+> [SDK functions and cheatcodes](../../concepts/sdk-functions-and-cheatcodes.md) shows how to write the test.
 
-The tests on this page fork Sepolia. They need an RPC URL: set `SEPOLIA_RPC_URL`, as in
-[Fork a public chain](fork-a-public-chain.md). The names that the tests share:
+The tests on this page fork Sepolia, so set `SEPOLIA_RPC_URL` as in [Fork a public chain](fork-a-public-chain.md).
+They share these names:
 
 - `sepolia` is the `FhevmChain` of `getFhevmChain("testnet", "sepolia")`.
-- `blockA` and `blockB` are two recent blocks of Sepolia.
-- `forked` is true when the run has an RPC URL for Sepolia. `vm.skip(!forked)` skips the test otherwise.
-- `FHE_TEST` is a contract deployed on Sepolia that stores one `euint32` handle per account, and `SENDER` is an
-  account with a value in `FHE_TEST`. `_add(value)` encrypts `value` as `SENDER` and adds it to the value of
-  `SENDER`.
-- `LibFhevmProtocol.currentConfig()` returns the stack that the test points at: its `acl`, its `executor`, and the
-  contract that holds its cleartexts, `plaintexts`.
+- `blockA` and `blockB` are two recent Sepolia blocks.
+- `forked` is true when the run has a Sepolia RPC URL. `vm.skip(!forked)` skips the test otherwise.
+- `FHE_TEST` is a contract deployed on Sepolia that stores one `euint32` handle per account, and `SENDER` is an account
+  with a value in it. `_add(value)` encrypts `value` as `SENDER` and adds it to `SENDER`'s value.
+- `LibFhevmProtocol.currentConfig()` returns the stack that the test points at: its `acl`, its `executor`, and
+  `plaintexts`, the contract that holds its cleartexts.
 
 ## Create two forks and switch between them
 
-`fhevm.createSelectFork(chain, block)` creates a fork, selects the fork, and points the test at the stack of
-`chain`. `fhevm.selectFork(forkId)` moves to a fork that already exists, and points the test at the stack of that
-fork:
+`fhevm.createSelectFork(chain, block)` creates a fork, selects it, and points the test at `chain`'s stack.
+`fhevm.selectFork(forkId)` moves to an existing fork and points the test at that fork's stack:
 
 <!-- source: test/fork/TwoForks.t.sol#two-forks -->
 
@@ -58,9 +53,9 @@ function test_decryptOnTheFirstForkAfterVisitingTheSecond() public {
     assertEq(fhevm.activeFork(), forkB, "B is active");
     assertEq(block.number, blockB, "at B's block");
     assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "same stack on B");
-    // B has its OWN replay: the pre-existing value seeded on A is not known here, so state it again.
+    // B does not know the value stated on A: state it again.
     forkUnknown(FHE_TEST.getEuint32Of(SENDER), 1000);
-    _add(5); // B's InputVerifier must accept our proof: B was prepared by createSelectFork
+    _add(5); // B's InputVerifier accepts the proof because createSelectFork prepared B
     assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1005, "on B");
 
     fhevm.selectFork(forkA);
@@ -74,21 +69,13 @@ function test_decryptOnTheFirstForkAfterVisitingTheSecond() public {
 }
 ```
 
-Each fork keeps its own state and its own cleartexts. Fork B does not know the value that the test stated on fork
-A, so the test states the value again with `forkUnknown` on fork B. Back on fork A, `sumA` decrypts to 1337, and the
-add of fork B is not there. Run the test:
-
-```sh
-forge test --match-path test/fork/TwoForks.t.sol --match-test '^test_decryptOnTheFirstForkAfterVisitingTheSecond\('
-```
-
-The two forks can also be on two different chains, as Sepolia and Ethereum mainnet. `fhevm.selectFork` then points
-the test at the stack of the chain that it selects.
+Each fork keeps its own state and cleartexts. The two forks can also be on different chains, such as Sepolia and
+Ethereum mainnet.
 
 ## Create a fork now, select it later
 
-`fhevm.createFork(chain, block)` creates the fork and does not select it. The test stays on the stack where it was.
-The first `fhevm.selectFork` prepares the stack of the fork and points the test at it:
+`fhevm.createFork(chain, block)` creates the fork without selecting it, so the test stays on its current stack. The
+first `fhevm.selectFork` prepares the fork's stack and points the test at it:
 
 <!-- source: test/fork/TwoForks.t.sol#create-fork-then-select -->
 
@@ -102,21 +89,15 @@ function test_createForkThenSelectFork() public {
     assertEq(fhevm.activeFork(), forkA);
     assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "pointed on first selection");
     forkUnknown(FHE_TEST.getEuint32Of(SENDER), 1000);
-    _add(337); // prepared on first selection: the proof is accepted
+    _add(337); // the first selection prepared the fork, so the proof is accepted
     assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337);
 }
 ```
 
-Run the test:
-
-```sh
-forge test --match-path test/fork/TwoForks.t.sol --match-test '^test_createForkThenSelectFork\('
-```
-
 ## Switch only through `fhevm`
 
-A fork that the test creates or selects with `vm` leaves the FHEVM stack behind. The next call of the library
-reverts with a `FORK DRIFT` message:
+A fork that the test creates or selects with `vm` leaves the FHEVM stack behind, and the next library call reverts with
+`FORK DRIFT`:
 
 <!-- source: test/fork/TwoForks.t.sol#switched-outside-fhevm -->
 
@@ -127,32 +108,24 @@ function test_RevertIf_SwitchedOutsideFhevm() public {
     uint256 forkB = fhevm.createSelectFork(sepolia, blockB);
     euint32 current = FHE_TEST.getEuint32Of(SENDER);
 
-    vm.selectFork(forkA); // through vm: drift
+    vm.selectFork(forkA); // drift
     vm.expectRevert(bytes(LibFhevmFail.forkDrift(forkA, forkB)));
     this.forkUnknownExternally(current);
 
-    fhevm.selectFork(forkA); // through fhevm: fine
+    fhevm.selectFork(forkA);
     forkUnknown(current, 1);
 }
 ```
 
-Switch forks with `fhevm.selectFork`, never with `vm.selectFork`: after `vm.selectFork`, the next call of the library
-reverts with FORK DRIFT. After `fhevm.selectFork(forkA)`, the same call works. Run the test:
-
-```sh
-forge test --match-path test/fork/TwoForks.t.sol --match-test '^test_RevertIf_SwitchedOutsideFhevm\('
-```
-
-> [!IMPORTANT]
-> After the first fork, a test cannot go back to the in-memory chain, and its local cleartext stack is gone.
-> Forge has no way to deselect a fork, and `fhevm` has none either. Put the in-memory work and the fork work in
-> separate tests: each test starts on the in-memory chain again.
+> [!NOTE]
+> Neither Forge nor `fhevm` can deselect a fork, so after the first fork the in-memory stack is gone. Put in-memory work
+> and fork work in separate tests: each test starts on the in-memory chain again.
 
 ## Roll a fork to another block
 
 `fhevm.rollFork(block)` moves the active fork to another block. The library treats the result as a new fork: it
-prepares the stack again and gives the fork a new store of cleartexts. A handle from before the roll has no
-cleartext any more:
+prepares the stack again and gives the fork a new cleartext store. A handle from before the roll has no cleartext any
+more:
 
 <!-- source: test/fork/TwoForks.t.sol#roll-fork -->
 
@@ -170,29 +143,22 @@ function test_rollForkIsAFreshForkAtAnotherBlock() public {
     assertEq(block.number, blockB, "rolled");
     assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "still pointed");
     assertTrue(LibFhevmProtocol.currentConfig().cleartextDb != storeBefore, "a new store for what is a new fork");
-    vm.expectRevert(); // the pre-roll handle is unknown to the new stack, as to any fresh fork
+    vm.expectRevert();
     this.plaintextOfExternally(beforeRoll);
 
     forkUnknown(FHE_TEST.getEuint32Of(SENDER), 1000);
-    _add(337); // accepted only if the signer sets were registered AGAIN after the roll
+    _add(337); // accepted only because the roll registered the signers again
     assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), 1337);
 }
 ```
 
-`fhevm.rollFork` makes a new fork at another block, with a new store: a handle from before the roll is unknown. The test
-states the value of `SENDER` again after the roll, and the add then works. Run the test:
-
-```sh
-forge test --match-path test/fork/TwoForks.t.sol --match-test '^test_rollForkIsAFreshForkAtAnotherBlock\('
-```
-
-To roll a fork that is not active, call `fhevm.rollFork(forkId, block)`. The library prepares that fork again when
-the test next selects it.
+To roll a fork that is not active, call `fhevm.rollFork(forkId, block)`. The library prepares that fork again when the
+test next selects it.
 
 ## Take and revert snapshots
 
-`fhevm.snapshotState()` and `fhevm.revertToState(id)` work as the `vm` pair, and also put the test back on the stack
-of the context where it took the snapshot. Without a fork, the pair restores the contracts and their cleartexts:
+`fhevm.snapshotState()` and `fhevm.revertToState(id)` work like the `vm` pair, and also put the test back on the stack
+where it took the snapshot. Without a fork, the pair restores the contracts and their cleartexts:
 
 <!-- source: test/fork/ForkSnapshot.t.sol#nested-snapshots -->
 
@@ -214,14 +180,9 @@ function test_inMemory_nestedSnapshots() public {
 }
 ```
 
-`_increment(counter, value)` encrypts `value` as Alice and calls `increment` of `counter`, an
-`FHECounterPublicDecrypt` that makes its count public. Run the test:
+`_increment(counter, value)` encrypts `value` as Alice and calls `counter.increment`.
 
-```sh
-forge test --match-path test/fork/ForkSnapshot.t.sol --match-test '^test_inMemory_nestedSnapshots\('
-```
-
-A snapshot taken on a fork brings the test back to that fork, from any other fork:
+A snapshot taken on a fork brings the test back to that fork from any other fork:
 
 <!-- source: test/fork/ForkSnapshot.t.sol#snapshot-from-another-fork -->
 
@@ -247,14 +208,8 @@ function test_fork_revertToAForkSnapshotFromAnotherFork() public {
 }
 ```
 
-Run the test:
-
-```sh
-forge test --match-path test/fork/ForkSnapshot.t.sol --match-test '^test_fork_revertToAForkSnapshotFromAnotherFork\('
-```
-
-A snapshot taken before the first fork is out of reach once the test forks. `fhevm.revertToState` refuses it with a
-`CANNOT REVERT PAST A FORK` message, and leaves the test on the fork:
+A snapshot taken before the first fork is out of reach once the test forks. `fhevm.revertToState` refuses it with
+`CANNOT REVERT PAST A FORK` and leaves the test on the fork, which keeps working:
 
 <!-- source: test/fork/ForkSnapshot.t.sol#snapshot-predates-fork -->
 
@@ -267,7 +222,6 @@ function test_RevertIf_TheSnapshotPredatesTheFork() public {
     vm.expectRevert(bytes(LibFhevmFail.cannotRevertPastFork(snap)));
     this.revertExternally(snap);
 
-    // and the refusal left the fork alone: the test carries on exactly where it was
     assertTrue(fhevm.isForked(), "still on the fork");
     assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl);
     forkUnknown(FHE_TEST.getEuint32Of(SENDER), 1000);
@@ -276,21 +230,12 @@ function test_RevertIf_TheSnapshotPredatesTheFork() public {
 }
 ```
 
-A snapshot taken before a fork cannot be restored on the fork: `fhevm.revertToState` reverts with CANNOT REVERT PAST A
-FORK, and the fork keeps working. Run the test:
-
-```sh
-forge test --match-path test/fork/ForkSnapshot.t.sol --match-test '^test_RevertIf_TheSnapshotPredatesTheFork\('
-```
-
 > [!WARNING]
-> Take every snapshot with `fhevm.snapshotState()`. `fhevm.revertToState` refuses an id from `vm.snapshotState()`
-> with an `UNKNOWN SNAPSHOT` message. With the raw `vm` pair across a fork, the next call of the library reverts
-> with `FORK DRIFT`.
+> Take every snapshot with `fhevm.snapshotState()`. `fhevm.revertToState` refuses a `vm.snapshotState()` id with
+> `UNKNOWN SNAPSHOT`, and the raw `vm` pair across a fork makes the next library call revert with `FORK DRIFT`.
 
 ## Learn more
 
-- [Handle values from before the fork](handle-values-from-before-the-fork.md): `forkUnknown`, which each fork needs
-  again.
-- [Local and forked stacks](../../concepts/local-and-forked-stacks.md): why a test cannot leave a fork.
-- The [API reference](../../../reference/).
+- [Handle values from before the fork](handle-values-from-before-the-fork.md)
+- [Local and forked stacks](../../concepts/local-and-forked-stacks.md)
+- [API reference](../../../reference/)

@@ -8,6 +8,9 @@ description: Your first encrypted test with @fhevm/forge, set up with Soldeer.
 From an empty folder to a passing encrypted test, with Foundry and its package manager, Soldeer. You need
 [Foundry](https://getfoundry.sh).
 
+To use npm instead, follow [Install with npm](installation.md#install-with-npm), then skip to
+[step 5](#5-write-the-contract).
+
 ## 1. Create the project
 
 ```sh
@@ -179,5 +182,5 @@ Suite result: ok. 1 passed; 0 failed; 0 skipped
 
 ## Learn more
 
-- The [tutorial](tutorial/index.md) builds the same kind of counter step by step, and explains each call: who may send
-  an encrypted input, who may decrypt a value, and how to read an error.
+- [Tutorial](tutorial/index.md): the same kind of counter, step by step: who may send an input, who may decrypt a
+  value, and how to read an error.

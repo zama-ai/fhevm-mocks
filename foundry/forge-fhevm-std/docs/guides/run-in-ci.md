@@ -1,24 +1,22 @@
 ---
 title: Run in CI
-description: Write fork tests that skip with no RPC URL, run them in a CI job of their own with an RPC URL from a secret, and keep a public endpoint under its rate limit.
+description: Make fork tests skip without an RPC URL, run them in their own CI job, and stay under a public endpoint's rate limit.
 ---
 
 # Run in CI
 
 A test of `@fhevm/forge` runs on one of two stacks:
 
-- An **in-memory test** runs on the cleartext stack that the library deploys in the test EVM. The test needs no
-  network: Forge alone runs the test.
-- A **fork test** forks a chain, as Sepolia, with `fhevm.createSelectFork`, and runs on the FHEVM contracts of that
-  chain. While the test runs, Forge fetches the state of the chain from an RPC endpoint.
+- An **in-memory test** runs on the cleartext stack that the library deploys in the test EVM. It needs no network.
+- A **fork test** forks a chain, such as Sepolia, with `fhevm.createSelectFork`, and runs on that chain's FHEVM
+  contracts. Forge fetches the chain's state from an RPC endpoint while the test runs.
 
-[Local and forked stacks](../concepts/local-and-forked-stacks.md) explains the two stacks. Only the fork tests need
-the network, so a CI runs them apart: the in-memory tests on every push, and the fork tests in a job of their own,
-with an RPC URL from a secret.
+Only fork tests need the network, so run them apart: in-memory tests on every push, fork tests in their own job with an
+RPC URL from a secret. [Local and forked stacks](../concepts/local-and-forked-stacks.md) explains the two stacks.
 
 ## Write a fork test that can skip
 
-A fork test forks only when the run allows the fork, and skips otherwise:
+Fork in `setUp` only when the run allows it, and start each test with `vm.skip(!forked)`:
 
 <!-- source: test-consumer/esm/test/SepoliaFork.t.sol#sepolia-fork -->
 
@@ -35,9 +33,7 @@ contract SepoliaForkTest is TestFhevm {
     function setUp() public override {
         super.setUp();
 
-        // The fast job of the CI sets SKIP_FORK_TESTS: every fork test skips, with no network call.
         if (vm.envOr("SKIP_FORK_TESTS", false)) return;
-        // A run with no RPC URL for Sepolia skips too.
         if (bytes(vm.envOr("SEPOLIA_RPC_URL", string(""))).length == 0) return;
 
         sepolia = getFhevmChain("testnet", "sepolia");
@@ -49,38 +45,28 @@ contract SepoliaForkTest is TestFhevm {
         vm.skip(!forked);
 
         assertEq(block.chainid, sepolia.chainId);
-        assertGt(sepolia.acl.code.length, 0, "the ACL of the testnet is deployed on the fork");
+        assertGt(sepolia.acl.code.length, 0, "the testnet's ACL is deployed on the fork");
     }
 }
 ```
 
-`setUp` forks only when the run gives an RPC URL and does not ask to skip; each test then starts with
-`vm.skip(!forked)`. Here, with `SKIP_FORK_TESTS=true` or with no URL for `sepolia`, `setUp` returns before the fork,
-`forked` stays false, and `test_theForkRunsOnSepolia` skips.
+Each switch covers a case the other misses:
 
-The test uses two switches, because each one covers a case the other misses:
-
-- `SEPOLIA_RPC_URL` gives the URL of your endpoint. With no value, the test skips instead of forking through the
-  built-in RPC URL of the library, a public endpoint that throttles a suite.
-- `SKIP_FORK_TESTS` is a variable of your project, not of the library: choose any name. The variable turns the fork
-  tests off even when the run has a URL, as in the fast job of a CI.
+- `SEPOLIA_RPC_URL` gives your endpoint's URL. With no value, the test skips instead of forking through the library's
+  built-in RPC URL, a public endpoint that throttles a suite.
+- `SKIP_FORK_TESTS` is your project's variable, not the library's: choose any name. It turns fork tests off even when
+  the run has a URL, as in a CI's fast job.
 
 > [!WARNING]
-> Call `getFhevmChain` after the checks. When `foundry.toml` declares `sepolia = "${SEPOLIA_RPC_URL}"` and the
-> variable is unset, `getFhevmChain("testnet", "sepolia")` reverts with an `RPC ALIAS DECLARED BUT UNREADABLE`
-> message.
-
-The tests of this repository follow the same steps, in a helper, `test/shared/ForkBlocks.sol`, with the variable
-`FHEVM_SKIP_RPC_TESTS`.
+> Call `getFhevmChain` after the checks: with `sepolia = "${SEPOLIA_RPC_URL}"` in `foundry.toml` and the variable unset, it reverts with `RPC ALIAS DECLARED BUT UNREADABLE`.
 
 ## Run the tests in two CI jobs
 
-The workflow below has two jobs:
+The following workflow has two jobs:
 
-- **`tests`**, on every push and pull request, with `SKIP_FORK_TESTS=true`: the in-memory tests run, and every
-  fork test skips.
-- **`fork-tests`**, every night and on demand, with the RPC URL from the repository secret `SEPOLIA_RPC_URL`: every
-  test runs.
+- **`tests`** runs on every push and pull request with `SKIP_FORK_TESTS=true`, so every fork test skips.
+- **`fork-tests`** runs every night and on demand with the RPC URL from the repository secret `SEPOLIA_RPC_URL`, so
+  every test runs.
 
 The workflow is for a project installed with Soldeer, as the [quickstart](../quickstart.md) does: `forge soldeer
 install` installs the packages that `foundry.toml` lists. Commit `foundry.toml`, `remappings.txt` and `soldeer.lock`:
@@ -148,14 +134,13 @@ Replace each `<commit-sha>` with the commit of a release of the action, and set 
 of Foundry that your project uses locally, so that CI compiles and tests as your machine does.
 
 > [!WARNING]
-> A fork job with no RPC URL passes: every fork test skips, and a skipped test is not a failure. The first step of
-> `fork-tests` fails the job when the secret is missing or empty, so a misnamed secret cannot turn the nightly run
-> green.
+> A fork job with no RPC URL passes, because skipped tests are not failures. The first step of `fork-tests` fails the job when the secret is missing or empty, so a misnamed secret can't turn the
+> run green.
 
 ## Keep a public endpoint under its rate limit
 
-Forge runs test contracts in parallel, and each fork test sends its own requests to the endpoint. A public endpoint
-answers HTTP `429` when a suite sends too many. Try these, in this order:
+Forge runs test contracts in parallel, and each fork test sends its own requests. A public endpoint answers HTTP `429`
+when a suite sends too many. Try these, in order:
 
 1. Use your own endpoint, from a secret, as in the workflow above.
 2. Run fewer test contracts at once:
@@ -164,17 +149,17 @@ answers HTTP `429` when a suite sends too many. Try these, in this order:
    forge test --threads 2
    ```
 
-   `--threads 2` caps the number of test contracts, and so of forks, that run at the same time.
+   This caps the number of test contracts, and so of forks, that run at the same time.
 
-3. Pin the block, as `fhevm.createSelectFork(chain, block)`, only with an archive node: an endpoint that serves the
-   state of old blocks. A public endpoint serves the state of recent blocks only. A pinned block then passes on your
-   machine, where Forge reads the block from its cache, and fails on a fresh CI runner once the block is too old.
+3. Pin the block, with `fhevm.createSelectFork(chain, block)`, only with an archive node, which serves old blocks'
+   state. A public endpoint serves recent blocks only: a pinned block passes on your machine, from Forge's cache, and
+   fails on a fresh CI runner once the block is too old.
 
 ## Cache the fork state between runs
 
-Forge keeps the state that it fetches for a pinned block in `~/.foundry/cache/rpc`. The `actions/cache` step of the
-workflow keeps that directory from one run to the next, so a run reads the pinned blocks from the cache. A test that
-forks the latest block gets little from the cache: its block changes from run to run.
+Forge keeps the state that it fetches for a pinned block in `~/.foundry/cache/rpc`. The workflow's `actions/cache` step
+keeps that directory between runs. A test that forks the latest block gets little from the cache, because its block
+changes at each run.
 
 If you suspect a bad cache, clear the cache of one block, or run once with no cache:
 
@@ -185,6 +170,6 @@ forge test --no-storage-caching
 
 ## Learn more
 
-- [Fork a public chain](where-tests-run/fork-a-public-chain.md): `getFhevmChain`, the RPC URL, and the block.
+- [Fork a public chain](forking/fork-a-public-chain.md): pick the chain, the RPC URL, and the block.
 - [Chains and RPC](../reference/chains-and-rpc.md): the order in which the library reads an RPC URL.
-- The [API reference](../../reference/).
+- [API reference](../../reference/)

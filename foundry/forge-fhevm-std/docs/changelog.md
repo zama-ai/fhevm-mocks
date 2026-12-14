@@ -63,12 +63,12 @@ These changes compile unchanged, but can change the result of a fork test.
 - **The HCU allowlist is off on a fork.** `fhevm.createSelectFork` switches off the allowlist of the `HCULimit`
   contract on the fork, as the in-memory stack does. A contract that the chain does not admit now computes in the
   test. A test that expected `CallerNotAllowlisted` on a fork no longer gets the revert.
-  [The HCU allowlist is off](guides/where-tests-run/fork-a-public-chain.md#the-hcu-allowlist-is-off) says what this
+  [The HCU allowlist is off](guides/forking/fork-a-public-chain.md#the-hcu-allowlist-is-off) says what this
   does not prove on the real chain.
 - **A chain on a newer protocol is accepted.** In 0.14.0, a fork of a chain whose protocol is newer than the library
   reverted. In 0.14.1, `fhevm.createSelectFork` runs a self-check on the fork, logs one `FUTURE PROTOCOL` warning,
   and the test goes on. A failed self-check reverts with `FUTURE PROTOCOL REFUSED`.
-  [Fork a chain on a newer protocol](guides/where-tests-run/fork-a-public-chain.md#fork-a-chain-on-a-newer-protocol)
+  [Fork a chain on a newer protocol](guides/forking/fork-a-public-chain.md#fork-a-chain-on-a-newer-protocol)
   explains the warning and the seed of `vm.randomUint`.
 
 ### New public files
@@ -162,7 +162,7 @@ import {FhevmProtocolConfig} from "@fhevm/forge/IFhevm.sol";
 
 ### Moved to `_private/`
 
-The folder `_private/` is internal and [not supported](index.md#what-the-package-supports).
+The folder `_private/` is internal and [not supported](index.md#supported-api).
 
 - `FhevmVm.sol` → `_private/FhevmVm.sol`
 - `LibEncryptedTypes.sol` → `_private/LibEncryptedTypes.sol`

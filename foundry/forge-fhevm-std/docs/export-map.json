@@ -7,21 +7,22 @@
     "concepts/cleartext-stack.md": "foundry/concepts/cleartext-stack.md",
     "concepts/handles-inputs-and-the-acl.md": "foundry/concepts/handles-inputs-and-the-acl.md",
     "concepts/local-and-forked-stacks.md": "foundry/concepts/local-and-forked-stacks.md",
-    "concepts/unknown-handles-on-a-fork.md": "foundry/concepts/unknown-handles-on-a-fork.md",
     "concepts/sdk-functions-and-cheatcodes.md": "foundry/concepts/sdk-functions-and-cheatcodes.md",
+    "concepts/unknown-handles-on-a-fork.md": "foundry/concepts/unknown-handles-on-a-fork.md",
+    "guides/forking/fork-a-public-chain.md": "foundry/guides/forking/fork-a-public-chain.md",
+    "guides/forking/fork-anvil-or-a-cleartext-node.md": "foundry/guides/forking/fork-anvil-or-a-cleartext-node.md",
+    "guides/forking/give-a-contract-its-fhevm-stack.md": "foundry/guides/forking/give-a-contract-its-fhevm-stack.md",
+    "guides/forking/handle-values-from-before-the-fork.md": "foundry/guides/forking/handle-values-from-before-the-fork.md",
+    "guides/forking/switch-forks-and-snapshots.md": "foundry/guides/forking/switch-forks-and-snapshots.md",
+    "guides/forking/test-on-a-chain-without-fhevm.md": "foundry/guides/forking/test-on-a-chain-without-fhevm.md",
     "guides/run-in-ci.md": "foundry/guides/run-in-ci.md",
     "guides/testing/decrypt-as-a-user.md": "foundry/guides/testing/decrypt-as-a-user.md",
     "guides/testing/decrypt-publicly.md": "foundry/guides/testing/decrypt-publicly.md",
     "guides/testing/encrypt-inputs.md": "foundry/guides/testing/encrypt-inputs.md",
     "guides/testing/measure-hcu.md": "foundry/guides/testing/measure-hcu.md",
     "guides/testing/read-values-without-permission.md": "foundry/guides/testing/read-values-without-permission.md",
+    "guides/testing/test-fhevm.md": "foundry/guides/testing/test-fhevm.md",
     "guides/testing/test-permissions-and-reverts.md": "foundry/guides/testing/test-permissions-and-reverts.md",
-    "guides/where-tests-run/fork-a-public-chain.md": "foundry/guides/where-tests-run/fork-a-public-chain.md",
-    "guides/where-tests-run/fork-anvil-or-a-cleartext-node.md": "foundry/guides/where-tests-run/fork-anvil-or-a-cleartext-node.md",
-    "guides/where-tests-run/handle-values-from-before-the-fork.md": "foundry/guides/where-tests-run/handle-values-from-before-the-fork.md",
-    "guides/where-tests-run/switch-forks-and-snapshots.md": "foundry/guides/where-tests-run/switch-forks-and-snapshots.md",
-    "guides/where-tests-run/test-on-a-chain-without-fhevm.md": "foundry/guides/where-tests-run/test-on-a-chain-without-fhevm.md",
-    "guides/where-tests-run/give-a-contract-its-fhevm-stack.md": "foundry/guides/where-tests-run/give-a-contract-its-fhevm-stack.md",
     "index.md": "foundry/README.md",
     "installation.md": "foundry/setup.md",
     "quickstart.md": "foundry/quickstart.md",
@@ -36,8 +37,7 @@
     "tutorial/first-test.md": "foundry/tutorial/first-test.md",
     "tutorial/index.md": "foundry/tutorial/README.md",
     "tutorial/public-decryption.md": "foundry/tutorial/public-decryption.md",
-    "tutorial/reading-an-error.md": "foundry/tutorial/reading-an-error.md",
-    "tutorial/setup.md": "foundry/tutorial/setup.md"
+    "tutorial/reading-an-error.md": "foundry/tutorial/reading-an-error.md"
   },
   "reference": {
     "decrypt": "foundry/reference/api/decrypt.md",
@@ -48,7 +48,7 @@
     "cheatsSafe": "foundry/reference/api/cheats.md",
     "types": "foundry/reference/api/types.md",
     "testFhevm": "foundry/reference/api/test-fhevm.md",
-    "base": "foundry/reference/api/base.md",
+    "base": "foundry/reference/api/fhevm.md",
     "fhevm": "foundry/reference/api/fhevm.md",
     "chains": "foundry/reference/api/chains.md",
     "version": "foundry/reference/api/version.md",
@@ -62,6 +62,9 @@
   "outside": {
     "solidity-guides/handles.md": "https://docs.zama.org/protocol/solidity-guides/smart-contract/handles",
     "solidity-guides/decryption/oracle.md": "https://docs.zama.org/protocol/solidity-guides/smart-contract/oracle",
-    "solidity-guides/contract_addresses.md": "https://docs.zama.org/protocol/solidity-guides/smart-contract/configure/contract_addresses"
+    "solidity-guides/contract_addresses.md": "https://docs.zama.org/protocol/solidity-guides/smart-contract/configure/contract_addresses",
+    "solidity-guides/inputs.md": "https://docs.zama.org/protocol/solidity-guides/smart-contract/inputs",
+    "solidity-guides/acl/README.md": "https://docs.zama.org/protocol/solidity-guides/smart-contract/acl",
+    "solidity-guides/hcu/README.md": "https://docs.zama.org/protocol/solidity-guides/development-guide/hcu"
   }
 }

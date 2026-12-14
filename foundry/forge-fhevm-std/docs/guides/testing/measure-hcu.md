@@ -1,18 +1,17 @@
 ---
 title: Measure HCU
-description: Read what a call cost in HCU with resetHCU, lastHCU and getHCU, and lift the HCU caps of the stack in a test.
+description: Read what a call cost in HCU with resetHCU, lastHCU and getHCU, and lift the stack's HCU caps in a test.
 ---
 
 # Measure HCU
 
 Each FHE operation costs homomorphic complexity units
 ([HCU](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu)). The protocol caps the HCU of a block, of
-a transaction, and of a chain of dependent operations in a transaction (the depth). In a test, read the HCU of a call
-the way you read its gas, and lift a cap when the setup of the test hits it.
+a transaction, and of a chain of dependent operations in a transaction (the depth). In a test, read a call's HCU the
+way you read its gas, and lift a cap when the test's setup hits it.
 
 > [!NOTE]
-> `lastHCU`, `resetHCU` and `getHCU` need a stack that `@fhevm/forge` deployed: the local stack, or a stack that the
-> library deployed on a node. On another stack, each of these functions reverts with an error that says so.
+> `lastHCU`, `resetHCU` and `getHCU` work only on a stack that `@fhevm/forge` deployed, locally or on a node; elsewhere they revert.
 
 ## Measure one call
 
@@ -24,7 +23,7 @@ struct from `@fhevm/forge/IFhevm.sol`, and read the meter after the call:
 
 ```solidity
 function test_lastHCUReadsWhatTheCallCost() public {
-    chain.run(10);
+    chain.run(10); // 10 dependent additions
 
     FhevmHCUMeter memory hcu = lastHCU();
 
@@ -34,24 +33,18 @@ function test_lastHCUReadsWhatTheCallCost() public {
 }
 ```
 
-`lastHCU()` returns what the last call cost: the HCU of the whole transaction, and of the deepest chain of operations in
-the transaction. Here `chain.run(10)` makes 10 dependent additions.
-
-```sh
-forge test --match-path test/testFhevm/DisableHCUDepthLimit.t.sol --match-test '^test_lastHCUReadsWhatTheCallCost\('
-```
-
 ## Reset the meter between calls
 
-A forge test function runs as one transaction. The meter clears at the first FHE operation of the test, and then adds
-the HCU of every later call. Without a reset, the reading after the second call includes the first call. Call
-`resetHCU()` before each call that you measure:
+A forge test function runs as one transaction. The meter clears at the test's first FHE operation, then adds the HCU of
+every later call, so a reading after the second call includes the first. Call `resetHCU()` before each call that you
+measure:
 
 <!-- source: test/internal/ResetHCU.t.sol#resetBetweenCalls -->
 
 ```solidity
 function test_aResetMakesEachCallMeasurableOnItsOwn() public {
-    _increment(1); // warm-up: initialises the counter, so the measured calls do equal work
+    // Warm-up: the first increment also encrypts the counter's initial zero, so it costs more.
+    _increment(1);
 
     resetHCU();
     _increment(1);
@@ -66,18 +59,10 @@ function test_aResetMakesEachCallMeasurableOnItsOwn() public {
 }
 ```
 
-Reset the meter before each call that you measure, and the same work costs the same. The first `_increment` is a
-warm-up: on a new counter, the first increment also encrypts the initial zero of `_count`, so the first call costs more
-than the next ones.
-
-```sh
-forge test --match-path test/internal/ResetHCU.t.sol --match-test '^test_aResetMakesEachCallMeasurableOnItsOwn\('
-```
-
 ## Read the cost of one value
 
-`getHCU(value)` returns the HCU that the stack recorded for one handle. `lastHCU` loses its readings at the end of the
-transaction, and `resetHCU` clears them. The reading of `getHCU` stays with the handle:
+`getHCU(value)` returns the HCU that the stack recorded for one handle. Unlike `lastHCU`, which loses its readings at
+the end of the transaction or on `resetHCU`, the reading stays with the handle:
 
 <!-- source: test/internal/GetHCU.t.sol#perHandle -->
 
@@ -91,13 +76,6 @@ function test_eachValueKeepsItsOwnCost() public {
     assertEq(getHCU(first), costOfFirst, "the first value's cost did not move");
     assertGt(getHCU(second), 0, "and the second has one of its own");
 }
-```
-
-`getHCU(handle)` returns what the computation of one value cost. The cost of a value does not change when the test
-computes other values.
-
-```sh
-forge test --match-path test/internal/GetHCU.t.sol --match-test '^test_eachValueKeepsItsOwnCost\('
 ```
 
 Zero does not mean free: every FHE operation costs HCU. `getHCU` returns 0 for a handle that the stack did not compute,
@@ -115,29 +93,22 @@ function test_aHandleFromNowhereReadsAsZero() public {
 }
 ```
 
-```sh
-forge test --match-path test/internal/GetHCU.t.sol --match-test '^test_aHandleFromNowhereReadsAsZero\('
-```
-
 ## Lift the caps
 
-The local stack applies the caps of the protocol. A long chain of dependent operations in one call hits the depth cap:
+The local stack applies the protocol's caps. A chain of dependent operations that is too deep reverts with
+`HCUTransactionDepthLimitExceeded()`. Import `IHCULimit` from `@fhevm/forge/interfaces/IHCULimit.sol`.
 
 <!-- source: test/testFhevm/DisableHCUDepthLimit.t.sol#depthCapTrips -->
 
 ```solidity
 function test_theLocalStackCapsDepth() public {
     vm.expectRevert(IHCULimit.HCUTransactionDepthLimitExceeded.selector);
-    chain.run(TOO_DEEP);
+    chain.run(TOO_DEEP); // 40 dependent additions in one call
 }
 ```
 
-A chain of dependent operations that is too deep reverts with `HCUTransactionDepthLimitExceeded()`. Here
-`chain.run(TOO_DEEP)` makes 40 dependent additions in one call. `IHCULimit` declares the error: import it from
-`@fhevm/forge/interfaces/IHCULimit.sol`.
-
 To lift the depth cap only, call `disableHCUDepthLimit()`. The depth cap becomes equal to the transaction cap, and the
-transaction and block caps still apply:
+transaction and block caps still apply. `limit` is the stack's `HCULimit` contract, which holds the caps.
 
 <!-- source: test/testFhevm/DisableHCUDepthLimit.t.sol#disableDepth -->
 
@@ -154,9 +125,7 @@ function test_disableHCUDepthLimitLetsTheChainThrough() public {
 }
 ```
 
-`limit` is the `HCULimit` contract of the stack, which holds the caps.
-
-To lift the block, transaction and depth caps, call `disableHCULimits()`:
+To lift the block, transaction, and depth caps, call `disableHCULimits()`:
 
 <!-- source: test/testFhevm/DisableHCUDepthLimit.t.sol#disableAll -->
 
@@ -171,17 +140,12 @@ function test_disableHCULimitsLiftsEverything() public {
 }
 ```
 
-```sh
-forge test --match-path test/testFhevm/DisableHCUDepthLimit.t.sol
-```
-
 Try `disableHCUDepthLimit()` first: it changes the least, and a test that measures HCU keeps the transaction cap. Use
-`disableHCULimits()` when the setup of the test, not the code under test, hits the transaction cap.
+`disableHCULimits()` when the test's setup, not the code under test, hits the transaction cap.
 
 ## Learn more
 
-- [HCU](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu), in the protocol docs: the caps and the
-  cost of each operation.
-- [Read values without permission](read-values-without-permission.md): read the result of the calls that you measure.
-- [The HCU allowlist is off](../where-tests-run/fork-a-public-chain.md#the-hcu-allowlist-is-off): why every contract
-  computes in your tests, and what that does not prove on the real chain.
+- [Homomorphic Complexity Units (HCU)](https://docs.zama.org/protocol/solidity-guides/development-guide/hcu): the caps and the cost of each operation.
+- [Read values without permission](read-values-without-permission.md): check the results of the calls you measure.
+- [The HCU allowlist is off](../forking/fork-a-public-chain.md#the-hcu-allowlist-is-off): what a fork test doesn't
+  prove.

@@ -65,6 +65,8 @@ Each method below starts from a Foundry project, such as one made by `forge init
    remappings_generate = false
    ```
 
+   The `[dependencies]` and `[soldeer]` tables stop Soldeer from prompting and from writing a `remappings.txt`.
+
 2. Install the packages (in this order):
 
    <!-- generated:
@@ -78,6 +80,13 @@ Each method below starts from a Foundry project, such as one made by `forge init
    forge install zama-ai/fhevm-forge@v0.14.2
    forge soldeer install @fhevm-solidity~0.14.9
    ```
+
+   Run `forge soldeer install` last: it adds `dependencies` to `libs`, and `forge install` writes into the last
+   folder of `libs`. The `encrypted-types` git tags don't follow its npm versions: the tag in the command holds the
+   npm version that `@fhevm/forge` uses.
+
+   Forge maps the other imports by itself: `@fhevm/forge` ships its `@fhevm/forge/` remapping, and `forge-std/` and
+   `encrypted-types/` come from their folders in `lib/`.
 
    These commands use the `forge-std` that `forge init` puts in `lib/forge-std`. If your project has no
    `lib/forge-std`, install the version that `@fhevm/forge` is tested with first:

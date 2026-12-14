@@ -1,5 +1,5 @@
 {
-  "testFhevm": "Test contract",
+  "testFhevm": "TestFhevm",
   "base": "The fhevm cheatcodes",
   "encrypt": "Encryption",
   "decrypt": "User decryption",
@@ -9,7 +9,7 @@
   "inputVerifier": "Input verification errors",
   "fhevmExecutor": "FHE operation errors",
   "hcuLimit": "HCU limit errors",
-  "acl": "Access control errors",
+  "acl": "ACL (Access Control List)",
   "cleartextErrors": "Cleartext stack errors",
   "cheatsSafe": "Cheats",
   "fhevm": "Forks and snapshots",

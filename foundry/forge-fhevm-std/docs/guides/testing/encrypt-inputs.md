@@ -1,20 +1,18 @@
 ---
 title: Encrypt inputs
-description: Encrypt one value or several values for a contract call, and read the handles and the proof of an EncryptedInput.
+description: Encrypt one or several values for a contract call, and read an EncryptedInput's handles and proof.
 ---
 
 # Encrypt inputs
 
 A contract function that takes an encrypted input receives an external handle, such as `externalEuint32`, and an input
-proof. The contract turns them into an encrypted value with `FHE.fromExternal`. In a test, `@fhevm/forge` builds both,
-as a client does.
+proof. In a test, `@fhevm/forge` builds both, as a client does.
 
 Every encrypt function takes two addresses: the contract that calls `FHE.fromExternal`, and the account that sends the
 transaction.
 
-> [!IMPORTANT]
-> The input proof is valid only for that contract and that account. Send the call with `vm.prank(user)`, where `user`
-> is the account you encrypted for. Another sender makes `FHE.fromExternal` revert.
+> [!NOTE]
+> The proof is valid only for that contract and that account: send the call with `vm.prank(user)`, or `FHE.fromExternal` reverts.
 
 ## Encrypt one value
 
@@ -37,9 +35,7 @@ function test_encryptUint32() public {
 }
 ```
 
-The contract turns the external handle and the proof into an `euint32` with `FHE.fromExternal`. Here `Vault` also makes
-the value public, so the test reads the value back with `decryptPublic`. Run the test with
-`forge test --match-path test/examples/encrypt/EncryptSingleValue.t.sol --match-test '^test_encryptUint32\('`.
+`Vault` makes the value public, so the test reads it back with `decryptPublic`.
 
 ## Encrypt several values in one input
 
@@ -53,7 +49,6 @@ function test_encryptValues() public {
     address alice = makeAddr("alice");
     Vault vault = new Vault();
 
-    // Two values, one input: one proof covers both handles.
     EncryptedInput memory input = encryptValues(tvUint32(7), tvUint64(9), address(vault), alice);
 
     vm.startPrank(alice);
@@ -66,12 +61,10 @@ function test_encryptValues() public {
 }
 ```
 
-`encryptValues` returns an `EncryptedInput`: one handle per value, in the order you passed the values, and one input
-proof for all of them. The test passes the same proof with each handle. Run the test with
-`forge test --match-path test/examples/encrypt/EncryptValues.t.sol --match-test '^test_encryptValues\('`.
+`encryptValues` returns an `EncryptedInput`: one handle per value, in the order you passed them, and one proof for all.
 
-`encryptValues` takes one to five typed values as arguments. For more than five values, or for a number of values that
-the test computes, pass a `TypedValue[]` array:
+`encryptValues` takes one to five typed values as arguments. For more, or for a count that the test computes, pass a
+`TypedValue[]` array:
 
 <!-- source: test/examples/encrypt/EncryptValues.t.sol#array -->
 
@@ -80,7 +73,6 @@ function test_encryptValuesFromAnArray() public {
     address alice = makeAddr("alice");
     Vault vault = new Vault();
 
-    // More than five values, or a number known only at run time: pass an array.
     TypedValue[] memory values = new TypedValue[](2);
     values[0] = tvBool(true);
     values[1] = tvAddress(address(0xA11CE));
@@ -96,17 +88,14 @@ function test_encryptValuesFromAnArray() public {
 }
 ```
 
-Run the test with
-`forge test --match-path test/examples/encrypt/EncryptValues.t.sol --match-test '^test_encryptValuesFromAnArray\('`.
+An input has a real client's limits: at most 254 values and 2048 encrypted bits. An `ebool` counts as 2 bits, and each
+other type as its width (160 for an `eaddress`). A larger input reverts with `TooManyInputs` or `TooManyBits`. To send
+more, encrypt several inputs.
 
-An input has the limits of a real client: at most 254 values, and at most 2048 encrypted bits. An `ebool` counts as
-2 bits, and each other type as its width (160 for an `eaddress`). A larger input reverts with `TooManyInputs` or
-`TooManyBits`. To send more, encrypt several inputs.
+## Read an `EncryptedInput`'s handles and proof
 
-## Read the handles and the proof of an `EncryptedInput`
-
-Read handle `i` with the accessor of its type, such as `externalEuint32At(i)` or `externalEboolAt(i)`. Read the proof
-with `inputProof()`. `length()` gives the number of values, and `typeNameAt(i)` the type of value `i`.
+Read handle `i` with its type's accessor, such as `externalEuint32At(i)` or `externalEboolAt(i)`. Read the proof with
+`inputProof()`. `length()` gives the number of values, and `typeNameAt(i)` the type of value `i`.
 
 <!-- source: test/examples/encryptedInput/EncryptedInput.t.sol#getters -->
 
@@ -118,13 +107,11 @@ function test_readEveryPartOfAnInput() public {
     EncryptedInput memory input =
         encryptValues(tvUint32(7), tvBool(true), tvAddress(address(0xA11CE)), address(vault), alice);
 
-    // The list: how many values, and the type of each, in the order given.
     assertEq(input.length(), 3);
     assertEq(input.typeNameAt(0), "euint32");
     assertEq(input.typeNameAt(1), "ebool");
     assertEq(input.typeNameAt(2), "eaddress");
 
-    // Each value, read with the accessor of its type, and the one proof for all of them.
     externalEuint32 amount = input.externalEuint32At(0);
     externalEbool flag = input.externalEboolAt(1);
     externalEaddress owner = input.externalEaddressAt(2);
@@ -136,22 +123,18 @@ function test_readEveryPartOfAnInput() public {
     vault.setEAddress(owner, proof);
     vm.stopPrank();
 
-    // Where and how the values were encrypted.
     assertEq(input.chainId(), block.chainid);
     assertEq(input.version(), 0);
     assertEq(input.abiEncoded().length, 32 * input.length());
 }
 ```
 
-The accessor checks the handle at index `i`. An accessor of another type reverts with `TypeMismatch`, and an index past
-the end reverts with `IndexOutOfBounds`. Run the test with
-`forge test --match-path test/examples/encryptedInput/EncryptedInput.t.sol --match-test '^test_readEveryPartOfAnInput\('`.
+An accessor of another type reverts with `TypeMismatch`, and an index past the end reverts with `IndexOutOfBounds`.
 
 ## Learn more
 
-- [Decrypt a public value](decrypt-publicly.md) and [Decrypt as a user](decrypt-as-a-user.md): read the stored values
-  back.
-- [Handles, inputs and the ACL](../../concepts/handles-inputs-and-the-acl.md): what a handle and an input proof are.
-- The [API reference](../../../reference/) lists every encrypt function, the `tv` functions, the `bytes` form of
-  `encryptValues`, and every accessor of `EncryptedInput`.
-- [Encrypted inputs](https://docs.zama.org/protocol/solidity-guides/smart-contract/inputs), in the protocol docs.
+- [Decrypt a public value](decrypt-publicly.md) and [Decrypt as a user](decrypt-as-a-user.md): read the values back.
+- [Encryption](../../../reference/encrypt/): every encrypt function, the `tv` functions, and the `bytes` form of
+  `encryptValues`.
+- [Encrypted inputs](../../../reference/encryptedInput/): every `EncryptedInput` accessor.
+- [Handles, inputs and the ACL](../../concepts/handles-inputs-and-the-acl.md)
