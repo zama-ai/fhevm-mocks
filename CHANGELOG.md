@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.14.2
+
+Maintenance release of generation v14. No host contract changes: deployed addresses and bytecode are identical to
+0.14.1. No API change.
+
+### `@fhevm/host-contracts-cleartext@0.14.2`
+
+- No contract changes. The version follows the other packages.
+
+### `@fhevm/hardhat-plugin-v3@0.14.2`
+
+- No changes. Runs on `@fhevm/host-contracts-cleartext@0.14.2`.
+
+### `@fhevm/forge@0.14.2`
+
+- The package ships a `foundry.toml` that maps `@fhevm/forge/` to its `src/`. With forge install or Soldeer, Forge
+  reads it and maps `@fhevm/forge/` by itself: a project needs no `@fhevm/forge/` line in `remappings.txt`. A project
+  that installs with npm keeps its line.
+- Also published on Soldeer, as `@fhevm-forge`: `forge soldeer install @fhevm-forge~0.14.2`.
+- The doc installs with Soldeer, forge install or npm. With forge install, it no longer writes a `remappings.txt`,
+  uses no repository alias, and keeps the `forge-std` that `forge init` installs. The changelog of `@fhevm/forge`:
+  [foundry/forge-fhevm-std/docs/changelog.md](foundry/forge-fhevm-std/docs/changelog.md).
+
+### Unchanged
+
+- `@fhevm/solidity` `^0.14.9`, `encrypted-types` `^0.0.4`, `forge-std` 1.11.0, solc 0.8.24, EVM `cancun`.
+
+### Npmjs
+
+- https://www.npmjs.com/package/@fhevm/forge/v/0.14.2
+- https://www.npmjs.com/package/@fhevm/host-contracts-cleartext/v/0.14.2
+- https://www.npmjs.com/package/@fhevm/hardhat-plugin-v3/v/0.14.2
+
 ## 0.14.1
 
 Maintenance release of generation v14. No host contract changes: deployed addresses and bytecode are identical to
