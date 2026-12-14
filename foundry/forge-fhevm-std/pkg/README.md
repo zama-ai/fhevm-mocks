@@ -71,8 +71,10 @@ value in cleartext so a test can check what an encrypted computation produced.
 | [Node.js](https://nodejs.org) with npm | installs this library and its Solidity dependencies, or see [§4.1](#41-without-npm-forge-install) (forge install) or [§4.2](#42-without-npm-soldeer) (Soldeer) |
 | `solc` 0.8.24, EVM version `cancun`    | set in `foundry.toml`; Forge downloads the compiler for you |
 
-This library needs the following Solidity packages, all installed through npm and each reached through a
-remapping:
+This library needs the following Solidity packages. The install method you choose installs them
+([§3](#3-quickstart-your-first-encrypted-test-step-by-step) and [§4](#4-adding-the-library-to-an-existing-foundry-project)
+for npm, [§4.1](#41-without-npm-forge-install) for forge install, [§4.2](#42-without-npm-soldeer) for Soldeer), and
+each one is reached through a remapping:
 
 | package           | remapping prefix   | what it provides                                     |
 | ----------------- | ------------------ | ---------------------------------------------------- |
@@ -275,8 +277,9 @@ Suite result: ok. 1 passed; 0 failed; 0 skipped
 
 ### 4.1 Without npm: forge install
 
-Add to `foundry.toml`:
+In `foundry.toml`, set these keys and sections. Keep the other keys of your project:
 
+<!-- consumer-test-forge: foundry.toml -->
 ```toml
 [profile.default]
 src = "src"
@@ -300,12 +303,21 @@ forge install zama-ai/fhevm-forge@v0.14.2
 forge soldeer install @fhevm-solidity~0.14.9
 ```
 
+These commands use the `forge-std` that `forge init` puts in `lib/forge-std`. If your project has no
+`lib/forge-std`, install the version that this library is tested with first:
+
+```sh
+forge install foundry-rs/forge-std@v1.11.0
+```
+
+Then switch your FHE tests to `TestFhevm`, as in step 4 of [§4](#4-adding-the-library-to-an-existing-foundry-project).
+
 ### 4.2 Without npm: Soldeer
 
 [Soldeer](https://soldeer.xyz) installs each package into `dependencies/`, in a folder named after the package and
 its version. On Soldeer, this library is `@fhevm-forge`.
 
-Write `foundry.toml`:
+In `foundry.toml`, set these keys and sections. Keep the other keys of your project:
 
 <!-- consumer-test-soldeer: foundry.toml -->
 ```toml
@@ -344,6 +356,8 @@ Install the packages:
 ```sh
 forge soldeer install
 ```
+
+Then switch your FHE tests to `TestFhevm`, as in step 4 of [§4](#4-adding-the-library-to-an-existing-foundry-project).
 
 ## 5. Writing tests: encrypt, call, decrypt
 
