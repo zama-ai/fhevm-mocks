@@ -20,7 +20,8 @@ name: sdk-cleartext-publish-forge-soldeer
 #
 # MODES:
 #   dry_run     every check, the zip built; nothing pushed. A missing Soldeer project only warns, and npm
-#               may not have the version yet.
+#               may not have the version yet. With a tag, it may run from any branch (a PR branch, before
+#               the merge); the payload is still pkg/ at the tag.
 #   check_only  (release workflow only) the checks of a real publish, before anything is published: the
 #               project must exist, the version must not be on Soldeer with other files, and pkg/ must be
 #               what npm will publish. npm may not have the version yet. Nothing pushed.
@@ -100,25 +101,38 @@ jobs:
     steps:
       # -----------------------------------------------------------------------
       # 0. Gate
-      #    The run is on a release line (release/X.Y.x, read from GITHUB_REF). A
-      #    tag, if given (REF), is vX.Y.Z of that line. Anything else is refused
-      #    before checkout, so nothing from it is fetched.
+      #    The run is on a release line (release/X.Y.x, read from GITHUB_REF),
+      #    except a dry run with a tag, which may run from any branch (a PR
+      #    branch, to try the workflow before it is merged): its line is the
+      #    tag's. A tag, if given (REF), is vX.Y.Z, of the branch's line on a
+      #    release line. Anything else is refused before checkout, so nothing
+      #    from it is fetched. The payload is pkg/ at the tag in every case,
+      #    never the branch's own files.
       # -----------------------------------------------------------------------
-      - name: Refuse anything but a release line
+      - name: Refuse anything but a release line (but a dry run with a tag)
+        if: ${{ !(inputs.dry_run && inputs.tag != '') }}
+        run: |
+          if [[ ! "$GITHUB_REF" =~ ^refs/heads/release/[0-9]+\.[0-9]+\.x$ ]]; then
+            echo "::error::Soldeer publishes only from a release line release/X.Y.x; this run is on ${GITHUB_REF} (only a dry run with a tag may run elsewhere)"
+            exit 1
+          fi
+
+      - name: Refuse a tag that is not vX.Y.Z of the release line
         env:
           REF: ${{ inputs.tag }}
         run: |
-          if [[ ! "$GITHUB_REF" =~ ^refs/heads/release/([0-9]+)\.([0-9]+)\.x$ ]]; then
-            echo "::error::Soldeer publishes only from a release line release/X.Y.x; this run is on ${GITHUB_REF}"
-            exit 1
+          line=""
+          if [[ "$GITHUB_REF" =~ ^refs/heads/release/([0-9]+)\.([0-9]+)\.x$ ]]; then
+            line="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+          else
+            echo "::notice::dry run off a release line (${GITHUB_REF}): the release line is the tag's"
           fi
-          line="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
           if [[ -n "$REF" ]]; then
             if [[ ! "$REF" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
               echo "::error::tag must be vX.Y.Z, got '${REF}'"
               exit 1
             fi
-            if [[ "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" != "$line" ]]; then
+            if [[ -n "$line" && "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" != "$line" ]]; then
               echo "::error::${REF} is published from release/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x; this run is on ${GITHUB_REF}"
               exit 1
             fi
@@ -139,7 +153,7 @@ jobs:
       # 2. The release commit and its version
       #    The tag's commit, or the run's own commit (GITHUB_SHA). The version is
       #    the one in pkg/package.json at that commit: the tag's, with a tag; on
-      #    the run's line in every case. A pre-release without a tag is skipped.
+      #    the release line in every case. A pre-release without a tag is skipped.
       # -----------------------------------------------------------------------
       - name: Resolve the release commit and version
         id: release
@@ -147,8 +161,13 @@ jobs:
           REF: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF" =~ ^refs/heads/release/([0-9]+\.[0-9]+)\.x$ ]]
-          line="${BASH_REMATCH[1]}"
+          # The branch's line; off a release line (a dry run, see the gate), the tag's.
+          if [[ "$GITHUB_REF" =~ ^refs/heads/release/([0-9]+\.[0-9]+)\.x$ ]]; then
+            line="${BASH_REMATCH[1]}"
+          else
+            [[ "$REF" =~ ^v([0-9]+\.[0-9]+)\.[0-9]+$ ]]
+            line="${BASH_REMATCH[1]}"
+          fi
           if [[ -n "$REF" ]]; then
             commit="$(git rev-parse -q --verify "refs/tags/${REF}^{commit}")" \
               || { echo "::error::no source tag ${REF} in this repository"; exit 1; }
