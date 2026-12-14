@@ -68,7 +68,7 @@ value in cleartext so a test can check what an encrypted computation produced.
 | tool                                   | why                                                          |
 | -------------------------------------- | ------------------------------------------------------------ |
 | [Foundry](https://getfoundry.sh)       | `forge` compiles and runs the tests                          |
-| [Node.js](https://nodejs.org) with npm | installs this library and its Solidity dependencies, or see [§4.1](#41-without-npm-forge-install) |
+| [Node.js](https://nodejs.org) with npm | installs this library and its Solidity dependencies, or see [§4.1](#41-without-npm-forge-install) (forge install) or [§4.2](#42-without-npm-soldeer) (Soldeer) |
 | `solc` 0.8.24, EVM version `cancun`    | set in `foundry.toml`; Forge downloads the compiler for you |
 
 This library needs the following Solidity packages, all installed through npm and each reached through a
@@ -298,6 +298,51 @@ Install the packages in this order:
 forge install confidential-token-association/encrypted-types@v0.4.0
 forge install zama-ai/fhevm-forge@v0.14.2
 forge soldeer install @fhevm-solidity~0.14.9
+```
+
+### 4.2 Without npm: Soldeer
+
+[Soldeer](https://soldeer.xyz) installs each package into `dependencies/`, in a folder named after the package and
+its version. On Soldeer, this library is `@fhevm-forge`.
+
+Write `foundry.toml`:
+
+<!-- consumer-test-soldeer: foundry.toml -->
+```toml
+[profile.default]
+src = "src"
+test = "test"
+libs = ["dependencies"]
+solc_version = "0.8.24"
+evm_version = "cancun"
+
+[dependencies]
+forge-std = "1.11.0"
+"@encrypted-types" = "0.0.4"
+"@fhevm-solidity" = "0.14.9"
+"@fhevm-forge" = "0.14.2"
+
+[soldeer]
+remappings_generate = false
+```
+
+- `libs = ["dependencies"]`: Forge reads the `foundry.toml` of `@fhevm-forge`, which remaps `@fhevm/forge/` for you.
+- `remappings_generate = false`: the remappings that Soldeer writes put the version of each package in its
+  prefix, and the imports don't use it.
+
+Write `remappings.txt` for the three other packages:
+
+<!-- consumer-test-soldeer: remappings.txt -->
+```text
+forge-std/=dependencies/forge-std-1.11.0/src/
+@fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
+encrypted-types/=dependencies/@encrypted-types-0.0.4/
+```
+
+Install the packages:
+
+```sh
+forge soldeer install
 ```
 
 ## 5. Writing tests: encrypt, call, decrypt
