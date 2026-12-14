@@ -1,0 +1,440 @@
+name: sdk-cleartext-publish-forge-soldeer
+
+# Publishes one release of @fhevm/forge on Soldeer as @fhevm-forge~X.Y.Z, so that a Foundry user can
+# `forge soldeer install @fhevm-forge~X.Y.Z`. See TODO/TD-08.
+#
+# ONE SOURCE, THREE COPIES. The source is foundry/forge-fhevm-std/pkg at the release commit. npm, the mirror
+# (zama-ai/fhevm-forge) and Soldeer are three copies of it, each checked against the source, never against
+# another copy. npm comes first; the mirror and Soldeer do not wait for each other.
+#
+# THE RELEASE COMMIT:
+#   - called by sdk-cleartext-publish-release.yml without a tag: the run's own commit, the one npm was just
+#     published from;
+#   - run by hand with a tag vX.Y.Z (reruns, backfills): the tag's commit.
+#
+# A SOLDEER VERSION IS PERMANENT. It cannot be replaced. So:
+#   - `prepare` builds the zip with `forge soldeer push --dry-run` and checks that it holds exactly pkg/;
+#   - a version already on Soldeer is not pushed again: if its files are exactly pkg/, the run succeeds
+#     (a rerun after a failure resumes); if they differ, the run fails;
+#   - `verify` downloads what Soldeer serves and checks it against pkg/ again.
+#
+# MODES:
+#   dry_run     every check, the zip built; nothing pushed. A missing Soldeer project only warns, and npm
+#               may not have the version yet.
+#   check_only  (release workflow only) the checks of a real publish, before anything is published: the
+#               project must exist and the version must not be on Soldeer with other files. npm may not
+#               have the version yet. Nothing pushed.
+#   neither     npm must have the version, exactly pkg/; then push and verify.
+#
+# PRE-RELEASES. Soldeer has nothing like npm's `alpha` tag. Called without a tag, a version X.Y.Z-A is skipped
+# (notice, success). By hand, a tag must be vX.Y.Z.
+#
+# Jobs, in order (resolve -> prepare -> publish -> verify):
+#   resolve  no secret. Gate, the release commit and its version.
+#   prepare  no secret. npm first, Soldeer state, build and check the zip, hand the files over.
+#   publish  the only job with the Soldeer token (environment `soldeer-publish`, release/* only). No
+#            checkout, no repository or dependency code: it pushes the files `prepare` checked.
+#   verify   no secret. What Soldeer serves is exactly pkg/ at the release commit.
+#
+# Prerequisites (owner, see TD-08):
+#   - the project @fhevm-forge exists on soldeer.xyz, owned by the account whose token is SOLDEER_TOKEN;
+#   - environment `soldeer-publish` holds SOLDEER_TOKEN (created 2026-12-04). Environment secrets reach the
+#     `publish` job through `environment:`, also when this workflow is called: the caller passes no secret.
+
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: 'a release tag vX.Y.Z to publish; empty: the run commit (the release workflow)'
+        required: false
+        default: ''
+        type: string
+      dry_run:
+        description: 'run every check and build the zip, push nothing'
+        required: false
+        default: false
+        type: boolean
+      check_only:
+        description: 'the checks of a real publish, before npm has the version; push nothing'
+        required: false
+        default: false
+        type: boolean
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'the release tag vX.Y.Z of this repository to publish'
+        required: true
+        type: string
+      dry_run:
+        description: 'run every check and build the zip, push nothing'
+        required: false
+        default: true
+        type: boolean
+
+# No permissions at the workflow level — each job declares only what it needs.
+permissions: {}
+
+env:
+  SOLDEER_PROJECT: '@fhevm-forge'
+  PKG: foundry/forge-fhevm-std/pkg
+
+jobs:
+  resolve:
+    name: sdk-cleartext-publish-forge-soldeer/resolve
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: 'read' # Required to checkout repository code
+    outputs:
+      commit: ${{ steps.release.outputs.commit }}
+      label: ${{ steps.release.outputs.label }}
+      version: ${{ steps.release.outputs.version }}
+      skip: ${{ steps.release.outputs.skip }}
+    steps:
+      # -----------------------------------------------------------------------
+      # 0. Gate
+      #    The run is on a release line (release/X.Y.x). A tag, if given, is
+      #    vX.Y.Z of that line. Anything else is refused before checkout, so
+      #    nothing from it is fetched.
+      # -----------------------------------------------------------------------
+      - name: Refuse anything but a release line
+        id: gate
+        env:
+          TAG: ${{ inputs.tag }}
+          REF: ${{ github.ref }}
+        run: |
+          if [[ ! "$REF" =~ ^refs/heads/release/([0-9]+)\.([0-9]+)\.x$ ]]; then
+            echo "::error::Soldeer publishes only from a release line release/X.Y.x; this run is on ${REF}"
+            exit 1
+          fi
+          line="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+          if [[ -n "$TAG" ]]; then
+            if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+              echo "::error::tag must be vX.Y.Z, got '${TAG}'"
+              exit 1
+            fi
+            if [[ "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" != "$line" ]]; then
+              echo "::error::${TAG} is published from release/${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.x; this run is on ${REF}"
+              exit 1
+            fi
+          fi
+          echo "line=${line}" >> "$GITHUB_OUTPUT"
+
+      # -----------------------------------------------------------------------
+      # 1. Checkout
+      #    Every tag, to resolve a tag given by hand. persist-credentials: false
+      #    keeps the token out of the git config.
+      # -----------------------------------------------------------------------
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+          fetch-depth: 0
+
+      # -----------------------------------------------------------------------
+      # 2. The release commit and its version
+      #    The tag's commit, or the run's own commit. The version is the one in
+      #    pkg/package.json at that commit: the tag's, with a tag; on the run's
+      #    line in every case. A pre-release without a tag is skipped.
+      # -----------------------------------------------------------------------
+      - name: Resolve the release commit and version
+        id: release
+        env:
+          TAG: ${{ inputs.tag }}
+          SHA: ${{ github.sha }}
+          LINE: ${{ steps.gate.outputs.line }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$TAG" ]]; then
+            commit="$(git rev-parse -q --verify "refs/tags/${TAG}^{commit}")" \
+              || { echo "::error::no source tag ${TAG} in this repository"; exit 1; }
+            label="$TAG"
+          else
+            commit="$SHA"
+            label="${SHA:0:12}"
+          fi
+          version="$(git show "${commit}:${PKG}/package.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')"
+          if [[ -n "$TAG" && "$version" != "${TAG#v}" ]]; then
+            echo "::error::${PKG}/package.json at ${TAG} says ${version}, not ${TAG#v}"
+            exit 1
+          fi
+          if [[ ! "$version" =~ ^([0-9]+)\.([0-9]+)\.[0-9]+(-.*)?$ ]] || [[ "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" != "$LINE" ]]; then
+            echo "::error::version ${version} at ${label} is not on the line ${LINE}"
+            exit 1
+          fi
+          skip=false
+          if [[ -n "${BASH_REMATCH[3]}" ]]; then
+            echo "::notice::${version} is a pre-release: Soldeer has no pre-release channel, nothing to do"
+            skip=true
+          fi
+          echo "${SOLDEER_PROJECT}~${version} from ${label} (${commit})"
+          {
+            echo "commit=${commit}"
+            echo "label=${label}"
+            echo "version=${version}"
+            echo "skip=${skip}"
+          } >> "$GITHUB_OUTPUT"
+
+  prepare:
+    name: sdk-cleartext-publish-forge-soldeer/prepare
+    needs: resolve
+    if: ${{ needs.resolve.outputs.skip == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: 'read' # Required to checkout repository code
+    outputs:
+      published: ${{ steps.soldeer.outputs.published }}
+      sha256: ${{ steps.payload.outputs.sha256 }}
+    env:
+      COMMIT: ${{ needs.resolve.outputs.commit }}
+      LABEL: ${{ needs.resolve.outputs.label }}
+      VERSION: ${{ needs.resolve.outputs.version }}
+    steps:
+      # The release commit only. persist-credentials: false keeps the token out of the git config.
+      - name: Check out the release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+          ref: ${{ needs.resolve.outputs.commit }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '>=22.23.4 <23'
+          package-manager-cache: 'false' # nothing is installed from npm here
+
+      # -----------------------------------------------------------------------
+      # 1. The payload: pkg/ at the release commit
+      #    Extracted with git archive, outside the checkout: no .gitignore or
+      #    .soldeerignore of this repository applies to it. A dotfile stops the
+      #    run, so that --skip-warnings below never hides one.
+      # -----------------------------------------------------------------------
+      - name: Extract pkg/ at the release commit
+        id: payload
+        run: |
+          set -euo pipefail
+          payload="${RUNNER_TEMP}/payload"
+          mkdir "$payload"
+          git archive "${COMMIT}:${PKG}" | tar -x -C "$payload"
+          dotfiles="$(find "$payload" -name '.*' -not -path "$payload")"
+          [[ -z "$dotfiles" ]] || { echo "::error::dotfiles in ${PKG} at ${LABEL}:"; echo "$dotfiles"; exit 1; }
+          tar -C "$payload" -cf "${RUNNER_TEMP}/payload.tar" .
+          sha256="$(sha256sum "${RUNNER_TEMP}/payload.tar" | cut -d' ' -f1)"
+          echo "payload.tar sha256 ${sha256} ($(find "$payload" -type f | wc -l) files)"
+          echo "sha256=${sha256}" >> "$GITHUB_OUTPUT"
+
+      # -----------------------------------------------------------------------
+      # 2. npm first
+      #    A version npm has must hold exactly the payload, in every mode. A
+      #    version npm does not have stops a real push; a dry run or the
+      #    pre-check goes on (npm publishes later in the same release run).
+      # -----------------------------------------------------------------------
+      - name: npm first
+        env:
+          REQUIRED: ${{ !inputs.dry_run && !inputs.check_only }}
+        run: |
+          set -euo pipefail
+          name="$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).name' "${RUNNER_TEMP}/payload/package.json")"
+          err="${RUNNER_TEMP}/npm-view.err"
+          if ! meta="$(npm view "${name}@${VERSION}" dist.tarball dist.integrity --json 2> "$err")" || [[ -z "$meta" ]]; then
+            if [[ -s "$err" ]] && ! grep -q E404 "$err"; then cat "$err"; exit 1; fi
+            if [[ "$REQUIRED" == true ]]; then
+              echo "::error::npm has no ${name}@${VERSION}: publish it first"
+              exit 1
+            fi
+            echo "::notice::npm has no ${name}@${VERSION} yet (dry run or pre-check): not compared"
+            exit 0
+          fi
+          tarball="$(node -p 'JSON.parse(process.argv[1])["dist.tarball"]' "$meta")"
+          integrity="$(node -p 'JSON.parse(process.argv[1])["dist.integrity"]' "$meta")"
+          work="$(mktemp -d)"
+          curl -fsSL "$tarball" -o "$work/npm.tgz"
+          actual="sha512-$(openssl dgst -sha512 -binary "$work/npm.tgz" | base64 | tr -d '\n')"
+          [[ "$actual" == "$integrity" ]] \
+            || { echo "::error::the npm tarball does not match the integrity npm records"; exit 1; }
+          tar -xzf "$work/npm.tgz" -C "$work"
+          diff -r "$work/package" "${RUNNER_TEMP}/payload" \
+            || { echo "::error::npm ${name}@${VERSION} does not hold exactly ${PKG} at ${LABEL}"; exit 1; }
+          echo "npm ${name}@${VERSION} is exactly ${PKG} at ${LABEL}"
+
+      # -----------------------------------------------------------------------
+      # 3. Soldeer state
+      #    Read-only, anonymous. Three cases:
+      #    - the version is there: its files must be exactly the payload; the
+      #      run then skips `publish` and only verifies (a resumed run);
+      #    - the version is not there: publish it;
+      #    - the project does not exist: it must be created on soldeer.xyz
+      #      first (fails; a dry run only warns).
+      # -----------------------------------------------------------------------
+      - name: Read the Soldeer state
+        id: soldeer
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          api="https://api.soldeer.xyz/api/v1/revision-cli?project_name=$(node -p 'encodeURIComponent(process.argv[1])' "$SOLDEER_PROJECT")&revision=${VERSION}"
+          body="${RUNNER_TEMP}/soldeer.json"
+          code="$(curl -sS -o "$body" -w '%{http_code}' "$api")"
+          url="$(node -p 'const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); (r.data ?? []).find((d) => d.version === process.argv[2] && !d.deleted)?.url ?? ""' "$body" "$VERSION" 2> /dev/null || true)"
+          if [[ "$code" == 200 && -n "$url" ]]; then
+            work="$(mktemp -d)"
+            curl -fsSL "$url" -o "$work/soldeer.zip"
+            mkdir "$work/files"
+            unzip -q "$work/soldeer.zip" -d "$work/files"
+            diff -r "$work/files" "${RUNNER_TEMP}/payload" \
+              || { echo "::error::${SOLDEER_PROJECT}~${VERSION} is already on Soldeer with other files; a version cannot be replaced"; exit 1; }
+            echo "${SOLDEER_PROJECT}~${VERSION} is already on Soldeer, exactly the payload: nothing to push"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if grep -q 'Project not found' "$body"; then
+            msg="project ${SOLDEER_PROJECT} does not exist on soldeer.xyz: create it first (TD-08)"
+            if [[ "$DRY_RUN" == true ]]; then echo "::warning::${msg}"; else echo "::error::${msg}"; exit 1; fi
+          elif [[ "$code" != 404 ]]; then
+            echo "::error::unexpected answer from Soldeer (HTTP ${code}):"; cat "$body"; exit 1
+          fi
+          echo "${SOLDEER_PROJECT}~${VERSION} is not on Soldeer yet"
+          echo "published=false" >> "$GITHUB_OUTPUT"
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        with:
+          version: v1.5.1
+
+      # -----------------------------------------------------------------------
+      # 4. Build and check the zip
+      #    `forge soldeer push --dry-run` builds the zip that `publish` will
+      #    push, without a token. It writes the zip INTO the pushed folder, so it
+      #    runs on a copy: the payload handed to `publish` must stay clean.
+      #    The zip must hold exactly the payload.
+      # -----------------------------------------------------------------------
+      - name: Build the zip and compare it with the payload
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          cp -R "${RUNNER_TEMP}/payload" "$work/dry"
+          forge soldeer push "${SOLDEER_PROJECT}~${VERSION}" "$work/dry" --dry-run --skip-warnings < /dev/null
+          zip="$work/dry/dry.zip"
+          [[ -f "$zip" ]] || { echo "::error::forge soldeer push --dry-run made no $zip"; exit 1; }
+          unzip -l "$zip"
+          mkdir "$work/files"
+          unzip -q "$zip" -d "$work/files"
+          diff -r "$work/files" "${RUNNER_TEMP}/payload" \
+            || { echo "::error::the Soldeer zip does not hold exactly the payload"; exit 1; }
+          echo "the Soldeer zip holds exactly ${PKG} at ${LABEL}"
+
+      # The artifact name carries the mode: the release workflow calls this workflow twice in one run
+      # (check_only, then the push), and artifact names must be unique within a run.
+      - name: Upload the payload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: forge-soldeer-payload${{ inputs.check_only && '-check' || '' }}
+          path: ${{ runner.temp }}/payload.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    name: sdk-cleartext-publish-forge-soldeer/publish
+    needs: [resolve, prepare]
+    # Nothing is pushed on a dry run or a pre-check, nor when the version is already on Soldeer.
+    if: ${{ !inputs.dry_run && !inputs.check_only && needs.prepare.outputs.published == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # SOLDEER_TOKEN lives in this environment only, restricted to the release/* branches.
+    environment: soldeer-publish
+    permissions: {} # no checkout: this job runs no repository code
+    # One push at a time, whichever run it comes from. Never cancel a run that may be pushing. At the job, not
+    # the workflow: a called workflow's group would also hold its caller.
+    concurrency:
+      group: sdk-soldeer-publish
+      cancel-in-progress: false
+    steps:
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        with:
+          version: v1.5.1
+
+      - name: Download the payload
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: forge-soldeer-payload
+          path: ${{ runner.temp }}
+
+      # -----------------------------------------------------------------------
+      # 1. The payload `prepare` checked, byte for byte
+      # -----------------------------------------------------------------------
+      - name: Verify the payload digest
+        env:
+          EXPECTED: ${{ needs.prepare.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          [[ -n "$EXPECTED" ]] || { echo "::error::no payload digest from prepare"; exit 1; }
+          echo "${EXPECTED}  ${RUNNER_TEMP}/payload.tar" | sha256sum --check -
+          mkdir "${RUNNER_TEMP}/payload"
+          tar -xf "${RUNNER_TEMP}/payload.tar" -C "${RUNNER_TEMP}/payload"
+
+      # -----------------------------------------------------------------------
+      # 2. Push
+      #    The one write that cannot be undone. The token reaches forge through
+      #    SOLDEER_API_TOKEN, in this step only.
+      # -----------------------------------------------------------------------
+      - name: Push to Soldeer
+        env:
+          SOLDEER_API_TOKEN: ${{ secrets.SOLDEER_TOKEN }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+        run: |
+          set -euo pipefail
+          [[ -n "$SOLDEER_API_TOKEN" ]] || { echo "::error::SOLDEER_TOKEN is empty in environment soldeer-publish"; exit 1; }
+          forge soldeer push "${SOLDEER_PROJECT}~${VERSION}" "${RUNNER_TEMP}/payload" --skip-warnings < /dev/null
+
+  verify:
+    name: sdk-cleartext-publish-forge-soldeer/verify
+    needs: [resolve, prepare, publish]
+    # After a push, or when the version was already there; never on a dry run or a pre-check. `always()` lets it
+    # run when `publish` was skipped because the version was already published; a failed `publish` stops it.
+    if: ${{ always() && !inputs.dry_run && !inputs.check_only && needs.prepare.result == 'success' && (needs.publish.result == 'success' || needs.prepare.outputs.published == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions: {} # no checkout, no secret
+    steps:
+      - name: Download the payload
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: forge-soldeer-payload
+          path: ${{ runner.temp }}
+
+      # -----------------------------------------------------------------------
+      # 1. What Soldeer serves is exactly the payload
+      #    Waits up to 5 minutes for the API to list the version.
+      # -----------------------------------------------------------------------
+      - name: Compare what Soldeer serves with the payload
+        env:
+          EXPECTED: ${{ needs.prepare.outputs.sha256 }}
+          VERSION: ${{ needs.resolve.outputs.version }}
+          LABEL: ${{ needs.resolve.outputs.label }}
+        run: |
+          set -euo pipefail
+          echo "${EXPECTED}  ${RUNNER_TEMP}/payload.tar" | sha256sum --check -
+          mkdir "${RUNNER_TEMP}/payload"
+          tar -xf "${RUNNER_TEMP}/payload.tar" -C "${RUNNER_TEMP}/payload"
+          api="https://api.soldeer.xyz/api/v1/revision-cli?project_name=$(node -p 'encodeURIComponent(process.argv[1])' "$SOLDEER_PROJECT")&revision=${VERSION}"
+          url=''
+          for attempt in $(seq 1 30); do
+            url="$(curl -fsS "$api" 2> /dev/null | node -e 'let s = ""; process.stdin.on("data", (d) => (s += d)).on("end", () => { const r = JSON.parse(s); process.stdout.write((r.data ?? []).find((d) => d.version === process.argv[1] && !d.deleted)?.url ?? ""); });' "$VERSION" || true)"
+            [[ -z "$url" ]] || break
+            echo "${SOLDEER_PROJECT}~${VERSION} not listed yet (attempt ${attempt}/30); retrying in 10s"
+            sleep 10
+          done
+          [[ -n "$url" ]] || { echo "::error::${SOLDEER_PROJECT}~${VERSION} still not listed by Soldeer after 5 minutes"; exit 1; }
+          work="$(mktemp -d)"
+          curl -fsSL "$url" -o "$work/soldeer.zip"
+          mkdir "$work/files"
+          unzip -q "$work/soldeer.zip" -d "$work/files"
+          diff -r "$work/files" "${RUNNER_TEMP}/payload" \
+            || { echo "::error::Soldeer serves ${SOLDEER_PROJECT}~${VERSION} with other files than the payload"; exit 1; }
+          echo "Soldeer serves ${SOLDEER_PROJECT}~${VERSION}, exactly ${PKG} at ${LABEL}"
+
+      # TODO (TD-08 work item 3): a consumer test from Soldeer — a fresh Foundry project runs
+      # `forge soldeer install @fhevm-forge~X.Y.Z` and the README quickstart. scripts/forge-consumer-test.sh
+      # installs @fhevm/forge with `forge install` only; it needs a Soldeer mode first.

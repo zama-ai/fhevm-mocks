@@ -4,12 +4,20 @@ name: sdk-cleartext-publish-release
 #   1. host-contracts-cleartext (current generation)
 #   2. hardhat plugin v3        (depends on 1 on npmjs.com)
 #   3. forge fhevm
-# Each step is the same reusable workflow the single-package publish workflows call. A failed step stops the
-# ones after it.
+#   4. forge fhevm on Soldeer   (after 3 on npmjs.com: npm first)
+# Steps 1 to 3 are the same reusable workflow the single-package publish workflows call; step 4 is
+# sdk-cleartext-publish-forge-soldeer.yml, also run by hand with a tag. A failed step stops the ones after it.
 #
 # All or nothing: before step 1, the `rehearse` job packs and checks all three payloads together, with
-# `publish rehearse` (the registry phase and the audit included). A payload a later step would refuse
-# therefore stops the release before anything is published, instead of after step 1 is already on npmjs.com.
+# `publish rehearse` (the registry phase and the audit included), and the `soldeer-check` job runs step 4's
+# checks with nothing pushed (the Soldeer project exists, the version is not there with other files, the zip
+# holds exactly pkg/). A payload a later step would refuse therefore stops the release before anything is
+# published, instead of after step 1 is already on npmjs.com.
+#
+# Step 4 publishes pkg/ at this run's commit, the one step 3 published to npm; the mirror (zama-ai/fhevm-forge)
+# is not a step here and neither waits for the other (TODO/TD-08). Soldeer has no pre-release channel: for a
+# version X.Y.Z-A, step 4 and its check do nothing. A failed step 4 leaves npm published; rerun the Soldeer
+# workflow by hand with the tag once it exists.
 # Steps 1 and 3 still run their own `publish check --check-npmjs --audit` on the tarball they publish: that
 # check, at the time of publish, is what vouches for the published bytes; the rehearsal is the gate before it.
 #
@@ -94,8 +102,17 @@ jobs:
 
   # A reusable workflow cannot elevate the caller's GITHUB_TOKEN: whatever sdk-cleartext-publish-package.yml
   # asks for is capped by what is granted on the calling job, so each job grants both.
+  # Step 4's checks, before anything is published (see the header). No secret: the push job is skipped.
+  soldeer-check:
+    permissions:
+      contents: 'read' # Required to checkout repository code
+    uses: ./.github/workflows/sdk-cleartext-publish-forge-soldeer.yml
+    with:
+      dry_run: ${{ inputs.dry_run }}
+      check_only: true
+
   host-contracts-cleartext:
-    needs: rehearse
+    needs: [rehearse, soldeer-check]
     permissions:
       contents: 'read' # Required to checkout repository code
       id-token: 'write' # Required for OIDC / npm provenance attestation
@@ -135,3 +152,13 @@ jobs:
       latest: ${{ inputs.latest }}
     secrets:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+  # npm first: step 3's publish job waits until npmjs.com serves the version, so step 4's npm check sees it.
+  # The Soldeer token reaches step 4's push job through its environment `soldeer-publish`: nothing to pass.
+  forge-fhevm-soldeer:
+    needs: forge-fhevm
+    permissions:
+      contents: 'read' # Required to checkout repository code
+    uses: ./.github/workflows/sdk-cleartext-publish-forge-soldeer.yml
+    with:
+      dry_run: ${{ inputs.dry_run }}
