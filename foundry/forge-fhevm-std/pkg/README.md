@@ -102,7 +102,7 @@ mkdir src test
   "name": "hello-fhevm",
   "private": true,
   "dependencies": {
-    "@fhevm/forge": "^0.14.1",
+    "@fhevm/forge": "^0.14.2",
     "@fhevm/solidity": "^0.14.9",
     "encrypted-types": "^0.0.4",
     "forge-std": "git+https://github.com/foundry-rs/forge-std.git#v1.11.0"
@@ -296,7 +296,7 @@ Install the packages in this order:
 
 ```sh
 forge install confidential-token-association/encrypted-types@v0.4.0
-forge install zama-ai/fhevm-forge@v0.14.1
+forge install zama-ai/fhevm-forge@v0.14.2
 forge soldeer install @fhevm-solidity~0.14.9
 ```
 

@@ -60,7 +60,7 @@ You need [Foundry](https://getfoundry.sh). The npm method also needs [Node.js](h
 
    ```sh
    forge install confidential-token-association/encrypted-types@v0.4.0
-   forge install zama-ai/fhevm-forge@v0.14.1
+   forge install zama-ai/fhevm-forge@v0.14.2
    forge soldeer install @fhevm-solidity~0.14.9
    ```
 
@@ -124,7 +124,7 @@ Two of the packages that `@fhevm/forge` needs are on Soldeer already: `forge-std
 <!-- generated: npm install @fhevm/forge@{{version}} -->
 
 ```sh
-npm install @fhevm/forge@0.14.1
+npm install @fhevm/forge@0.14.2
 ```
 
 With forge install, name the tag of the version, `v` followed by the version, as step 2 of

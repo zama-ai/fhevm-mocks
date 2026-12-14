@@ -61,7 +61,7 @@ forge soldeer install @fhevm-solidity~{{solidity}}
 
 ```sh
 forge install confidential-token-association/encrypted-types@v0.4.0
-forge install zama-ai/fhevm-forge@v0.14.1
+forge install zama-ai/fhevm-forge@v0.14.2
 forge soldeer install @fhevm-solidity~0.14.9
 ```
 
