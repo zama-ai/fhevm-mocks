@@ -10,11 +10,11 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'the release tag vX.Y.Z of this repository to publish'
+        description: "the release tag vX.Y.Z of this repository to publish"
         required: true
         type: string
       dry_run:
-        description: 'run every check and build the zip, push nothing'
+        description: "run every check and build the zip, push nothing"
         required: false
         default: true
         type: boolean
