@@ -11,7 +11,8 @@ name: sdk-cleartext-publish-release
 # All or nothing: before step 1, the `rehearse` job packs and checks all three payloads together, with
 # `publish rehearse` (the registry phase and the audit included), and the `soldeer-check` job runs step 4's
 # checks with nothing pushed (the Soldeer project exists, the version is not there with other files, pkg/ is
-# what npm will publish, the zip holds exactly pkg/). A payload a later step would refuse therefore stops the
+# what npm will publish, the zip holds exactly pkg/, the Soldeer token reaches the called workflow and
+# soldeer.xyz accepts it). A payload a later step would refuse therefore stops the
 # release before anything is published, instead of after step 1 is already on npmjs.com.
 #
 # Step 4 publishes pkg/ at this run's commit, the one step 3 published to npm; the mirror (zama-ai/fhevm-forge)
@@ -109,6 +110,10 @@ jobs:
     with:
       dry_run: ${{ inputs.dry_run }}
       check_only: true
+    # For its token-check job. An environment secret, passed by name: a called workflow gets an empty string
+    # for one its caller does not pass (see the header of sdk-cleartext-publish-forge-soldeer.yml).
+    secrets:
+      SOLDEER_TOKEN: ${{ secrets.SOLDEER_TOKEN }}
 
   # A reusable workflow cannot elevate the caller's GITHUB_TOKEN: whatever sdk-cleartext-publish-package.yml
   # asks for is capped by what is granted on the calling job, so each job grants both.
@@ -155,7 +160,8 @@ jobs:
       NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
 
   # npm first: step 3's publish job waits until npmjs.com serves the version, so step 4's npm check sees it.
-  # The Soldeer token reaches step 4's push job through its environment `soldeer-publish`: nothing to pass.
+  # The Soldeer token is an environment secret of `soldeer-publish`, passed by name: a called workflow gets
+  # an empty string for one its caller does not pass. Its push job names the environment.
   forge-fhevm-soldeer:
     needs: forge-fhevm
     permissions:
@@ -163,3 +169,5 @@ jobs:
     uses: ./.github/workflows/sdk-cleartext-publish-forge-soldeer.yml
     with:
       dry_run: ${{ inputs.dry_run }}
+    secrets:
+      SOLDEER_TOKEN: ${{ secrets.SOLDEER_TOKEN }}
