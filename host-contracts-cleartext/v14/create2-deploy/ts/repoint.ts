@@ -1300,7 +1300,7 @@ function stageStatus(ctx: Ctx): void {
   }
 }
 
-async function runStage(ctx: Ctx, stage: string, mode: 'all' | 'stage' = 'stage'): Promise<void> {
+async function runStage(ctx: Ctx, stage: string, inAll = false): Promise<void> {
   switch (stage) {
     case 'compute':
       await stageCompute(ctx);
@@ -1321,9 +1321,10 @@ async function runStage(ctx: Ctx, stage: string, mode: 'all' | 'stage' = 'stage'
       await stageVerify(ctx);
       return;
     case 'explorers': {
-      // In `all`, publishing never fails the run: the stack is done once verify passes.
-      const code = await stageExplorers(ctx, mode, stageTitle('explorers', '🔎 Explorers: publish the source'));
-      if (code !== 0) process.exit(code);
+      // Run alone, an unfinished job is an error; in `all`, it never fails the run: the stack is done once verify
+      // passes.
+      const done = await stageExplorers(ctx, stageTitle('explorers', '🔎 Explorers: publish the source'));
+      if (!done && !inAll) process.exit(1);
       return;
     }
     case 'status':
@@ -1394,7 +1395,7 @@ export async function runRepointCli(flowAdapter: RepointAdapter): Promise<void> 
       await stageCompute(ctx);
     }
     for (const stage of FLOW.runOrder.filter((s) => s !== 'compute')) {
-      await runStage(ctx, stage, 'all');
+      await runStage(ctx, stage, true);
     }
     say(
       ctx.opt.fork === null

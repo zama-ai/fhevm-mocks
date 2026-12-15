@@ -756,11 +756,10 @@ async function runStage(ctx: Ctx, stage: Stage): Promise<void> {
     case 'verify':
       await stageVerify(ctx);
       return;
-    case 'explorers': {
-      const code = await stageExplorers(ctx, 'stage', stageTitle('explorers'));
-      if (code !== 0) process.exit(code);
+    case 'explorers':
+      // Run alone, an unfinished job is an error, so a script can tell.
+      if (!(await stageExplorers(ctx, stageTitle('explorers')))) process.exit(1);
       return;
-    }
     case 'status':
       stageStatus(ctx);
       return;
@@ -837,7 +836,8 @@ async function main(): Promise<void> {
 
     for (const stage of RUN_ORDER) await runStage(ctx, stage);
     await stageVerify(ctx);
-    await stageExplorers(ctx, 'all', stageTitle('explorers'));
+    // In `all`, an unfinished publication never fails the run: the stack is complete once verify passes.
+    await stageExplorers(ctx, stageTitle('explorers'));
   } else {
     await runStage(ctx, opt.stage as Stage);
   }
