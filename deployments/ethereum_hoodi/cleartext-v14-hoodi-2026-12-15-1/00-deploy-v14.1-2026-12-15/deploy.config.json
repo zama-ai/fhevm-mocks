@@ -1,0 +1,8 @@
+{
+  "rpcUrl": "https://rpc.hoodi.ethpandaops.io",
+  "account": "fhevm-deployer",
+  "adminAccount": "fhevm-admin",
+  "deploymentId": "cleartext-v14-hoodi-2026-12-15-1",
+  "outDir": "out",
+  "confirmations": 3
+}

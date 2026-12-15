@@ -1,0 +1,18 @@
+{
+  "kind": "deploy",
+  "defining": {
+    "hash": "0x69af719729ada33eb83cd6d7c3456bf90e337e7c57a0f5940d22fd9867a073eb",
+    "block": 4217881,
+    "blockTimestamp": 1797337968
+  },
+  "first": {
+    "hash": "0xff5b8993e357e3f2d8e7fa9d034cc54a3ba9cfcd3eb69809e98571bcadcacc73",
+    "block": 4217392,
+    "blockTimestamp": 1797331632
+  },
+  "last": {
+    "hash": "0x69af719729ada33eb83cd6d7c3456bf90e337e7c57a0f5940d22fd9867a073eb",
+    "block": 4217881,
+    "blockTimestamp": 1797337968
+  }
+}
