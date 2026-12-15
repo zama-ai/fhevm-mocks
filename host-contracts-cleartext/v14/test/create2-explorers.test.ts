@@ -10,11 +10,14 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  explorerKeyVariable,
   explorersOutcome,
   factoryInitCode,
+  isRateLimited,
   loadExplorers,
   matchCreates,
   parseExplorers,
+  submissionFailure,
   verifyContractArgs,
   type ExplorerResult,
 } from '../create2-deploy/ts/explorers.ts';
@@ -77,9 +80,10 @@ void test('an explorer list is validated', () => {
       { kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' },
     ],
   );
+  // No url: the central Blockscout API, which serves the chain by its id.
+  assert.deepEqual(parseExplorers([{ kind: 'blockscout' }], 'chain 560048'), [{ kind: 'blockscout', url: null }]);
   assert.deepEqual(parseExplorers(undefined, 'chain 1'), []);
   assert.throws(() => parseExplorers([{ kind: 'sourcify' }], 'chain 1'), /kind/);
-  assert.throws(() => parseExplorers([{ kind: 'blockscout' }], 'chain 1'), /url/);
   assert.throws(() => parseExplorers([{ kind: 'blockscout', url: 'http://x/api/' }], 'chain 1'), /https/);
   assert.throws(() => parseExplorers([{ kind: 'blockscout', url: 'https://x/' }], 'chain 1'), /\/api\//);
   assert.throws(() => parseExplorers([{ kind: 'etherscan', url: 'https://x/api/' }], 'chain 1'), /url/);
@@ -87,11 +91,29 @@ void test('an explorer list is validated', () => {
   assert.throws(() => parseExplorers({ kind: 'etherscan' }, 'chain 1'), /array/);
 });
 
-void test('Hoodi publishes on Etherscan and on its Blockscout', () => {
+void test('Hoodi publishes on Etherscan and on the central Blockscout API', () => {
   assert.deepEqual(loadExplorers('560048'), [
     { kind: 'etherscan', url: null },
-    { kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' },
+    { kind: 'blockscout', url: null },
   ]);
+});
+
+void test('each explorer reads its own key, and a per-instance Blockscout needs none', () => {
+  assert.equal(explorerKeyVariable({ kind: 'etherscan', url: null }), 'ETHERSCAN_API_KEY');
+  assert.equal(explorerKeyVariable({ kind: 'blockscout', url: null }), 'FHEVM_BLOCKSCOUT_API_KEY');
+  assert.equal(explorerKeyVariable({ kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' }), null);
+});
+
+void test('the central Blockscout API is reached by the chain id', () => {
+  const target = {
+    contract: 'CleartextACL',
+    address: '0x03',
+    id: 'pkg/src/cleartext/CleartextACL.sol:CleartextACL',
+    args: '',
+  };
+  const args = verifyContractArgs(target, { kind: 'blockscout', url: null }, '560048');
+  assert.equal(args[args.indexOf('--verifier-url') + 1], 'https://api.blockscout.com/v2/api?chain_id=560048');
+  assert.ok(!args.some((a) => a.includes('api-key') || a.includes('proapi')), 'the key travels in the environment');
 });
 
 void test('forge verify-contract gets the target, its explorer, and never the API key', () => {
@@ -132,6 +154,30 @@ void test('forge verify-contract gets the target, its explorer, and never the AP
   assert.ok(!blockscout.includes('--constructor-args'), 'no arguments, no flag');
   // forge's own polling (--watch) spends the free rate limit of an explorer: the stage reads the status itself.
   assert.ok(!etherscan.includes('--watch') && !blockscout.includes('--watch'));
+});
+
+// What forge prints when Blockscout refuses a submission: the whole payload, every source file, then the reason.
+const RATE_LIMITED = [
+  'Submitting verification for [pkg/src/contracts/immutable/PauserSet.sol:PauserSet] 0x4E84bAbe15803CC04b2B55428267c6dd8788C0f2.',
+  'Error: Failed to submit contract verification, payload:',
+  `{"contractaddress":"0x4e84","sourceCode":"${'x'.repeat(50_000)}","codeformat":"solidity-standard-json-input"}`,
+  '',
+  'Context:',
+  '- Received error response: status=0,message=Too many requests. Increase limits now at https://dev.blockscout.com, result=None',
+].join('\n');
+
+void test('a refused submission is reported by its reason, never by its payload', () => {
+  assert.equal(submissionFailure(RATE_LIMITED), 'Too many requests. Increase limits now at https://dev.blockscout.com');
+  assert.equal(submissionFailure('Response: `NOTOK`\nDetails: `Fail - Unable to verify`'), 'Fail - Unable to verify');
+  const unknown = submissionFailure(`Error: something else\n${'y'.repeat(10_000)}`);
+  assert.ok(unknown.length <= 200, 'an unknown failure is cut short, never dumped');
+  assert.ok(unknown.startsWith('Error: something else'));
+});
+
+void test('a rate limit is recognised, so the stage backs off instead of failing', () => {
+  assert.equal(isRateLimited(RATE_LIMITED), true);
+  assert.equal(isRateLimited('Error: Received error response: status=0,message=Max rate limit reached'), true);
+  assert.equal(isRateLimited('Response: `NOTOK`\nDetails: `Fail - Unable to verify`'), false);
 });
 
 void test('one explorer failing fails neither the other explorer nor the deploy', () => {
