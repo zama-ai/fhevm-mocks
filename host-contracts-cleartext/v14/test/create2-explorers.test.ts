@@ -10,17 +10,16 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
-  explorerKeyVariable,
   explorersOutcome,
   factoryCall,
   isRateLimited,
   loadExplorers,
   matchCreates,
   parseExplorers,
+  resolveExplorer,
   submissionFailure,
   submits,
   verifyContractArgs,
-  type ExplorerResult,
 } from '../create2-deploy/ts/explorers.ts';
 
 const SALT = 'ab'.repeat(32);
@@ -113,13 +112,10 @@ void test('an explorer list is validated', () => {
       [{ kind: 'etherscan' }, { kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' }],
       'chain 560048',
     ),
-    [
-      { kind: 'etherscan', url: null },
-      { kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' },
-    ],
+    [{ kind: 'etherscan' }, { kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' }],
   );
   // No url: the central Blockscout API, which serves the chain by its id.
-  assert.deepEqual(parseExplorers([{ kind: 'blockscout' }], 'chain 560048'), [{ kind: 'blockscout', url: null }]);
+  assert.deepEqual(parseExplorers([{ kind: 'blockscout' }], 'chain 560048'), [{ kind: 'blockscout' }]);
   assert.deepEqual(parseExplorers(undefined, 'chain 1'), []);
   assert.throws(() => parseExplorers([{ kind: 'sourcify' }], 'chain 1'), /kind/);
   assert.throws(() => parseExplorers([{ kind: 'blockscout', url: 'http://x/api/' }], 'chain 1'), /https/);
@@ -130,16 +126,35 @@ void test('an explorer list is validated', () => {
 });
 
 void test('Hoodi publishes on Etherscan and on the central Blockscout API', () => {
-  assert.deepEqual(loadExplorers('560048'), [
-    { kind: 'etherscan', url: null },
-    { kind: 'blockscout', url: null },
-  ]);
+  assert.deepEqual(
+    loadExplorers('560048').map((e) => [e.kind, e.verifierUrl]),
+    [
+      ['etherscan', null],
+      ['blockscout', 'https://api.blockscout.com/v2/api?chain_id=560048'],
+    ],
+  );
 });
 
-void test('each explorer reads its own key, and a per-instance Blockscout needs none', () => {
-  assert.equal(explorerKeyVariable({ kind: 'etherscan', url: null }), 'ETHERSCAN_API_KEY');
-  assert.equal(explorerKeyVariable({ kind: 'blockscout', url: null }), 'FHEVM_BLOCKSCOUT_API_KEY');
-  assert.equal(explorerKeyVariable({ kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' }), null);
+void test('each explorer resolves to its own endpoints and key, and a per-instance Blockscout needs none', () => {
+  const etherscan = resolveExplorer({ kind: 'etherscan' }, '560048');
+  assert.equal(etherscan.keyVariable, 'ETHERSCAN_API_KEY');
+  assert.equal(etherscan.verifierUrl, null, 'forge knows the Etherscan endpoint');
+  assert.equal(
+    etherscan.statusUrl('0x01', 'K'),
+    'https://api.etherscan.io/v2/api?chainid=560048&module=contract&action=getsourcecode&address=0x01&apikey=K',
+  );
+
+  const central = resolveExplorer({ kind: 'blockscout' }, '560048');
+  assert.equal(central.keyVariable, 'FHEVM_BLOCKSCOUT_API_KEY');
+  assert.equal(
+    central.statusUrl('0x01', 'K'),
+    'https://api.blockscout.com/560048/api/v2/smart-contracts/0x01?apikey=K',
+  );
+
+  const instance = resolveExplorer({ kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' }, '560048');
+  assert.equal(instance.keyVariable, null);
+  assert.equal(instance.verifierUrl, 'https://eth-hoodi.blockscout.com/api/');
+  assert.equal(instance.statusUrl('0x01', ''), 'https://eth-hoodi.blockscout.com/api/v2/smart-contracts/0x01');
 });
 
 void test('the central Blockscout API is reached by the chain id', () => {
@@ -149,7 +164,7 @@ void test('the central Blockscout API is reached by the chain id', () => {
     id: 'pkg/src/cleartext/CleartextACL.sol:CleartextACL',
     args: '',
   };
-  const args = verifyContractArgs(target, { kind: 'blockscout', url: null }, '560048');
+  const args = verifyContractArgs(target, resolveExplorer({ kind: 'blockscout' }, '560048'), '560048');
   assert.equal(args[args.indexOf('--verifier-url') + 1], 'https://api.blockscout.com/v2/api?chain_id=560048');
   assert.ok(!args.some((a) => a.includes('api-key') || a.includes('proapi')), 'the key travels in the environment');
 });
@@ -161,7 +176,7 @@ void test('forge verify-contract gets the target, its explorer, and never the AP
     id: 'pkg/src/erc1967/ERC1967Proxy.sol:ERC1967Proxy',
     args: ARGS_A,
   };
-  const etherscan = verifyContractArgs(target, { kind: 'etherscan', url: null }, '560048');
+  const etherscan = verifyContractArgs(target, resolveExplorer({ kind: 'etherscan' }, '560048'), '560048');
   assert.deepEqual(etherscan.slice(0, 3), ['verify-contract', '0x01', 'pkg/src/erc1967/ERC1967Proxy.sol:ERC1967Proxy']);
   assert.ok(etherscan.includes('--skip-is-verified-check'));
   assert.deepEqual(etherscan.slice(etherscan.indexOf('--verifier'), etherscan.indexOf('--verifier') + 2), [
@@ -180,7 +195,7 @@ void test('forge verify-contract gets the target, its explorer, and never the AP
 
   const blockscout = verifyContractArgs(
     { ...target, args: '' },
-    { kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' },
+    resolveExplorer({ kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' }, '560048'),
     '560048',
   );
   assert.deepEqual(blockscout.slice(blockscout.indexOf('--verifier'), blockscout.indexOf('--verifier') + 4), [
@@ -218,27 +233,20 @@ void test('a rate limit is recognised, so the stage backs off instead of failing
   assert.equal(isRateLimited('Response: `NOTOK`\nDetails: `Fail - Unable to verify`'), false);
 });
 
-void test('one explorer failing fails neither the other explorer nor the deploy', () => {
-  const results: ExplorerResult[] = [
+void test('one explorer failing leaves the other complete', () => {
+  // Whether an incomplete explorer fails the run is the caller's: never in `all`, exit 1 when run alone.
+  const { complete, incomplete } = explorersOutcome([
     { explorer: 'etherscan', verified: ['0x01', '0x02'], failed: [], skipped: null },
     { explorer: 'blockscout', verified: ['0x01'], failed: ['0x02'], skipped: null },
-  ];
-  const inAll = explorersOutcome(results, 'all');
-  assert.equal(inAll.exitCode, 0);
-  assert.deepEqual(inAll.complete, ['etherscan']);
-  assert.deepEqual(inAll.incomplete, ['blockscout']);
+  ]);
+  assert.deepEqual(complete, ['etherscan']);
+  assert.deepEqual(incomplete, ['blockscout']);
 
-  const alone = explorersOutcome(results, 'stage');
-  assert.equal(alone.exitCode, 1, 'run on its own, the stage says that something is missing');
-  assert.deepEqual(alone.complete, ['etherscan']);
-
-  const skipped = explorersOutcome(
-    [{ explorer: 'etherscan', verified: [], failed: [], skipped: 'ETHERSCAN_API_KEY is not set' }],
-    'stage',
-  );
-  assert.equal(skipped.exitCode, 1);
-  assert.deepEqual(skipped.incomplete, ['etherscan']);
-  assert.equal(explorersOutcome([], 'stage').exitCode, 0, 'a chain with no explorer has nothing to publish');
+  const skipped = explorersOutcome([
+    { explorer: 'etherscan', verified: [], failed: [], skipped: 'ETHERSCAN_API_KEY is not set' },
+  ]);
+  assert.deepEqual(skipped.incomplete, ['etherscan'], 'a skipped explorer is not complete');
+  assert.deepEqual(explorersOutcome([]).incomplete, [], 'a chain with no explorer has nothing to publish');
 });
 
 void test('deploy-cli lists the explorers stage', () => {
