@@ -251,7 +251,7 @@ jobs:
           ref: ${{ needs.resolve.outputs.commit }}
 
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '>=22.23.4 <23'
           package-manager-cache: 'false' # nothing is installed from npm here
@@ -434,7 +434,7 @@ jobs:
         run: echo "::warning::project ${NAME} does not exist on soldeer.xyz; a real run would fail here"
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
         with:
           version: v1.5.1
           cache: false # nothing to cache, and no cache a release run could be fed
@@ -512,7 +512,7 @@ jobs:
     permissions: {} # no checkout: this job runs no repository code
     steps:
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
         with:
           version: v1.5.1
           cache: false # no restored cache in a job that holds the token
@@ -547,7 +547,7 @@ jobs:
       VERSION: ${{ needs.resolve.outputs.version }}
     steps:
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
         with:
           version: v1.5.1
           cache: false # no restored cache in the job that holds the token
@@ -663,13 +663,13 @@ jobs:
 
       # Node.js runs no install: the test uses it only to read package.json files and the JSON test report.
       - name: Set up Node.js
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '>=22.23.4 <23'
           package-manager-cache: 'false' # nothing is installed from npm here
 
       - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
         with:
           version: v1.5.1
 
