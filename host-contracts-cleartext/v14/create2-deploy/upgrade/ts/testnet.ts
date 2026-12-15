@@ -71,6 +71,7 @@ export type Stage =
   | 'rehearse'
   | 'materialize'
   | 'verify'
+  | 'explorers'
   | 'status'
   | 'log'
   | 'report'
@@ -85,6 +86,7 @@ const ALL_STAGES: readonly Stage[] = [
   'rehearse',
   'materialize',
   'verify',
+  'explorers',
   'status',
   'log',
   'report',
@@ -94,7 +96,7 @@ const ALL_STAGES: readonly Stage[] = [
 ];
 
 /** What `--stage all` runs, in order. `precheck` is not listed because `materialize` always runs it first. */
-const RUN_ORDER: readonly Stage[] = ['compute', 'creates', 'rehearse', 'materialize', 'verify'];
+const RUN_ORDER: readonly Stage[] = ['compute', 'creates', 'rehearse', 'materialize', 'verify', 'explorers'];
 
 /**
  * The previous generation's live stack, in the order the help and the banner list them: what an upgrade must be
@@ -251,6 +253,8 @@ THE LIVE STACK — eleven addresses, best supplied through --previous-manifest o
                                        fork. Nothing reaches this chain                (no tx)
                          materialize   precheck, then one atomic ACLOwner.upgrade
                          verify        versions, wiring, and the invariants           (no tx)
+                         explorers     publish the source of the new implementations on the chain's
+                                       block explorers. A failure here never fails \`all\`  (no tx)
                        or a read-only view: status, log, report, progress, params
                        default: all
                        precheck and verify recompile into <out-dir>/build-check first, so the
@@ -931,7 +935,7 @@ const UPGRADE_FLOW: Flow = {
   needsChain,
   needsDeployerKey,
   adminSendingStages: ['materialize'],
-  readOnlyStages: ['precheck', 'verify', 'status'],
+  readOnlyStages: ['precheck', 'verify', 'explorers', 'status'],
   existingRoles: PREVIOUS_ROLES,
 };
 

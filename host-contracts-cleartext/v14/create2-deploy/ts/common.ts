@@ -2193,7 +2193,7 @@ export function preflight(ctx: Ctx): void {
     checkAdminAccount(ctx);
   }
   checkFactory(ctx);
-  reconcileJournal(ctx);
+  if (reconcilesJournal(ctx.opt.stage)) reconcileJournal(ctx);
 
   const finalized = probeFinality(ctx);
   const balanceEth = etherBalance(ctx, ctx.deployer);
@@ -2770,6 +2770,15 @@ export function recordStageStart(ctx: Ctx, script: string, from: string, nonce: 
  *   3. nonces sent after a stage-start anchor but in no record at all are found on chain;
  *   4. finality is recorded for every mined transaction whose block is now settled.
  */
+/**
+ * Does this stage bring the journal up to date before it runs? Every stage does, except `explorers`: it reads the
+ * creates the journal already holds, on a stack that verify passed, and a deployer key that sent anything since
+ * would make it scan every block from the event to the head for nothing.
+ */
+export function reconcilesJournal(stage: string): boolean {
+  return stage !== 'explorers';
+}
+
 export function reconcileJournal(ctx: Ctx): void {
   if (!existsSync(ctx.journalPath) && !existsSync(ctx.broadcastDir)) return;
   const anchors = readJsonl<JournalLine>(ctx.journalPath).filter(

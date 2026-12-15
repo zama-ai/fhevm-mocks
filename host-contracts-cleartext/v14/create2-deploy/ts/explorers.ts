@@ -10,18 +10,20 @@
  * artifact names the source, and what follows its bytecode is the constructor arguments. A contract that no
  * artifact matches is reported and never submitted.
  *
- * The rebuild uses the package's own foundry.toml, not the generated per-run config: that one holds absolute
- * paths, and the source paths a compilation uses become the file names an explorer publishes. With the package
- * config every published path is relative to the package root. For the same reason the deployment's
- * `addresses.sol` is copied into the package (`create2-deploy/.explorers/`, ignored by git) rather than read from
- * the out dir, which can be anywhere on the operator's machine.
+ * The rebuild uses the run's generated forge config (`--config-path`, as every other forge build of the tool): the
+ * package's own foundry.toml, next to soldeer.lock, makes `forge build` hash the dependencies first, which crashes
+ * on a checkout whose dependencies are a symlink. The submissions use the package's foundry.toml, which resolves to
+ * the same settings: `forge verify-contract` takes no config path and does not hash. The deployment's
+ * `addresses.sol` is copied into the package (`create2-deploy/.explorers/`, ignored by git), not read from the out
+ * dir: the source paths of a compilation become the file names an explorer publishes, and forge writes them
+ * relative to the package root, which an out dir anywhere on the operator's machine is not.
  */
 
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fhevmConfigRemappingPrefix } from '../../internal/configRemapping.ts';
-import { CHAINS_CONFIG_PATH, PACKAGE_ROOT, readJournal, type Ctx } from './common.ts';
+import { CHAINS_CONFIG_PATH, FACTORY, isAnvil, PACKAGE_ROOT, readJournal, type Ctx } from './common.ts';
 import { banner, captureOrFail, ensureDir, fail, readJson, run, say, sleep, warn } from './utils.ts';
 
 export type ExplorerKind = 'etherscan' | 'blockscout';
@@ -34,7 +36,11 @@ export type ExplorerKind = 'etherscan' | 'blockscout';
 export type Explorer = { readonly kind: ExplorerKind; readonly url: string | null };
 
 /** A CREATE2 of the deploy: the contract the journal names, where it landed, and the init code it sent. */
-export type Create = { readonly contract: string; readonly address: string; readonly initCode: string };
+/**
+ * A CREATE2 of the event: where it landed, the init code it sent, and the contract the journal names, if any. A
+ * create sent by hand is journaled from the chain, with no name: then only its code says what it is.
+ */
+export type Create = { readonly contract: string | null; readonly address: string; readonly initCode: string };
 
 /** A rebuilt artifact: its contract name, its source path, and its creation bytecode. */
 export type Artifact = { readonly name: string; readonly source: string; readonly bytecode: string };
@@ -78,19 +84,33 @@ const REASON_MAX = 200;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** The init code of a call to the CREATE2 factory: its calldata after the 32-byte salt, lowercase, without `0x`. */
-export function factoryInitCode(calldata: string): string {
+/** A call to the CREATE2 factory: its 32-byte salt, then the init code (lowercase, without `0x`). */
+export function factoryCall(calldata: string): { readonly salt: string; readonly initCode: string } {
   const hex = calldata.replace(/^0x/i, '').toLowerCase();
   if (hex.length <= 64) throw new Error(`a factory call carries no init code after its salt: ${calldata}`);
-  return hex.slice(64);
+  return { salt: `0x${hex.slice(0, 64)}`, initCode: hex.slice(64) };
+}
+
+/**
+ * Does the stage submit anything? Not with `--dry-run`, not in a `--fork` simulation, and never on an anvil: a fork
+ * keeps the chain id of the chain it forks, so its explorers would be asked about contracts that only it holds.
+ */
+export function submits(context: {
+  readonly dryRun: boolean;
+  readonly fork: string | null;
+  readonly anvil: boolean;
+}): boolean {
+  return !context.dryRun && context.fork === null && !context.anvil;
 }
 
 /**
  * Match each create to the artifact whose creation bytecode starts its init code.
  *
- * Only an artifact with the create's contract name is tried, and the first one that matches wins. The rest of
- * the init code is the constructor arguments. A create that nothing matches is a mismatch: the rebuild is not
- * what was deployed, and nothing about it may be published.
+ * When the journal names the contract, only artifacts of that name are tried; otherwise every artifact is. The
+ * longest bytecode that starts the init code wins, so a short contract cannot claim a longer one's code; on a tie,
+ * this package's own source (`pkg/`) wins over a dependency that compiles to the same bytes. The rest of the init
+ * code is the constructor arguments. A create that nothing matches is a mismatch: the rebuild is not what was
+ * deployed, and nothing about it may be published.
  */
 export function matchCreates(
   creates: readonly Create[],
@@ -100,16 +120,25 @@ export function matchCreates(
   const mismatches: string[] = [];
   for (const create of creates) {
     const initCode = create.initCode.replace(/^0x/i, '').toLowerCase();
-    const hit = artifacts.find((a) => {
-      const code = a.bytecode.replace(/^0x/i, '').toLowerCase();
-      return a.name === create.contract && code !== '' && initCode.startsWith(code);
-    });
+    const code = (a: Artifact): string => a.bytecode.replace(/^0x/i, '').toLowerCase();
+    const hits = artifacts
+      .filter((a) => create.contract === null || a.name === create.contract)
+      .filter((a) => code(a) !== '' && initCode.startsWith(code(a)))
+      .sort((a, b) => {
+        const longer = code(b).length - code(a).length;
+        if (longer !== 0) return longer;
+        const ours = Number(b.source.startsWith('pkg/')) - Number(a.source.startsWith('pkg/'));
+        return ours !== 0 ? ours : a.source.localeCompare(b.source);
+      });
+    const hit = hits[0];
     if (hit === undefined) {
-      mismatches.push(`${create.contract} at ${create.address}: no rebuilt artifact matches its init code`);
+      mismatches.push(
+        `${create.contract ?? 'a create'} at ${create.address}: no rebuilt artifact matches its init code`,
+      );
       continue;
     }
     targets.push({
-      contract: create.contract,
+      contract: hit.name,
       address: create.address,
       id: `${hit.source}:${hit.name}`,
       args: initCode.slice(hit.bytecode.replace(/^0x/i, '').length),
@@ -183,11 +212,19 @@ export function verifyContractArgs(target: Target, explorer: Explorer, chainId: 
     explorer.kind,
     ...verifierUrlArgs(explorer, chainId),
     ...(target.args === '' ? [] : ['--constructor-args', `0x${target.args}`]),
+    '--root',
+    PACKAGE_ROOT,
     '--skip-is-verified-check',
     // One attempt: the stage waits out a rate limit itself, and forge's quick retries only spend more of it.
     '--retries',
     '1',
   ];
+}
+
+/** The generated forge config of this run: the path `--config-path` names in the tool's forge arguments. */
+function generatedConfigPath(ctx: Ctx): string | null {
+  const at = ctx.forgeArgs.indexOf('--config-path');
+  return at < 0 ? null : (ctx.forgeArgs[at + 1] ?? null);
 }
 
 /** The `--verifier-url` of an explorer, if it needs one. */
@@ -301,12 +338,40 @@ async function settledVerified(
 }
 
 /** The rebuilt artifacts of the given contract names, every source that defines one. */
-function loadArtifacts(buildOut: string, names: ReadonlySet<string>): Artifact[] {
+/**
+ * What one transaction of the creates stage put on chain: nothing, unless it called the CREATE2 factory and code is
+ * now at the address its salt and init code give.
+ */
+function factoryCreate(ctx: Ctx, hash: string, contract: string | null): Create[] {
+  const tx = JSON.parse(captureOrFail('cast', ['tx', hash, '--json', '--rpc-url', ctx.opt.rpcUrl])) as {
+    to?: string | null;
+    input?: string;
+  };
+  if (typeof tx.to !== 'string' || tx.to.toLowerCase() !== FACTORY.toLowerCase() || tx.input === undefined) return [];
+  const { salt, initCode } = factoryCall(tx.input);
+  const initCodeHash = captureOrFail('cast', ['keccak', `0x${initCode}`]);
+  const computed = captureOrFail('cast', [
+    'compute-address',
+    FACTORY,
+    '--salt',
+    salt,
+    '--init-code-hash',
+    initCodeHash,
+  ]);
+  const address = (/0x[0-9a-fA-F]{40}/.exec(computed)?.[0] ?? '').toLowerCase();
+  if (address === '' || captureOrFail('cast', ['codesize', address, '--rpc-url', ctx.opt.rpcUrl]) === '0') return [];
+  return [{ contract, address, initCode }];
+}
+
+/** Every rebuilt artifact that has creation bytecode, from every source that defines one. */
+function loadArtifacts(buildOut: string): Artifact[] {
   const out: Artifact[] = [];
   for (const dir of readdirSync(buildOut)) {
-    for (const name of names) {
-      const path = join(buildOut, dir, `${name}.json`);
-      if (!existsSync(path)) continue;
+    if (!dir.endsWith('.sol')) continue;
+    for (const file of readdirSync(join(buildOut, dir))) {
+      if (!file.endsWith('.json')) continue;
+      const name = file.slice(0, -'.json'.length);
+      const path = join(buildOut, dir, file);
       const art = readJson<{
         bytecode?: { object?: string };
         metadata?: { settings?: { compilationTarget?: Record<string, string> } };
@@ -400,50 +465,54 @@ async function publishOn(
 export async function stageExplorers(ctx: Ctx, mode: 'all' | 'stage', title: string): Promise<number> {
   banner(title);
   const explorers = loadExplorers(ctx.chainId);
-  if (explorers.length === 0) {
+  const submitting = submits({ dryRun: ctx.opt.dryRun, fork: ctx.opt.fork, anvil: isAnvil(ctx.opt.rpcUrl) });
+  if (explorers.length === 0 && submitting) {
     say(`  chain ${ctx.chainId} lists no explorer in ${CHAINS_CONFIG_PATH}: nothing to publish.`);
     return 0;
   }
+  const again = `${ctx.flow.name}-cli --stage explorers`;
   const notDone = (why: string): number => {
-    warn(why, 'Nothing was submitted. Fix it, then run: deploy-cli --stage explorers');
-    return explorersOutcome(
-      explorers.map((e) => ({ explorer: e.kind, verified: [], failed: [], skipped: why })),
-      mode,
-    ).exitCode;
+    warn(why, `Nothing was submitted. Fix it, then run: ${again}`);
+    // Run on its own, a stage that could not do its job says so, explorers or none; in `all` it never fails.
+    return mode === 'stage' ? 1 : 0;
   };
 
   const addresses = join(ctx.outDir, 'addresses.sol');
   if (!existsSync(addresses)) return notDone(`no ${addresses}: this deployment is not sealed.`);
-  const creates = readJournal(ctx).filter(
-    (e) =>
-      e.type === 'CREATE2' &&
-      e.status === 'ok' &&
-      e.hash !== null &&
-      typeof e.contract === 'string' &&
-      typeof e.address === 'string',
-  );
-  if (creates.length === 0) return notDone(`the journal ${ctx.journalPath} holds no mined CREATE2.`);
+  // Every mined transaction of the creates stage, sent by forge or found on chain afterwards: only the chain says
+  // which of them called the factory, with what salt and code, and so which contract landed where.
+  const creates = readJournal(ctx).filter((e) => e.stage === 'creates' && e.status === 'ok' && e.hash !== null);
+  if (creates.length === 0) return notDone(`the journal ${ctx.journalPath} holds no mined transaction of creates.`);
 
   // The rebuild, against the deployment's addresses, with the package's own config and paths.
   ensureDir(join(PACKAGE_ROOT, CONFIG_COPY_DIR));
   copyFileSync(addresses, join(PACKAGE_ROOT, CONFIG_COPY_DIR, 'addresses.sol'));
-  const buildOut = join(ctx.outDir, 'explorers', 'out');
-  const remapping = `${fhevmConfigRemappingPrefix()}=${CONFIG_COPY_DIR}/`;
-  const cachePath = join(ctx.outDir, 'explorers', 'cache');
+  // Inside the run's own build and cache folders: scratch that a record never keeps, under names it already knows.
+  const buildOut = join(ctx.buildOut, 'explorers');
+  const remapping = `${fhevmConfigRemappingPrefix()}=${join(PACKAGE_ROOT, CONFIG_COPY_DIR)}/`;
+  const config = generatedConfigPath(ctx);
+  if (config === null) return notDone('this run has no generated forge config (preflight did not run).');
+  const cachePath = join(ctx.outDir, 'cache', 'explorers');
   const forge: { readonly env: NodeJS.ProcessEnv } = {
-    env: { FOUNDRY_REMAPPINGS: remapping, FOUNDRY_OUT: buildOut, FOUNDRY_CACHE_PATH: cachePath },
+    env: {
+      FOUNDRY_REMAPPINGS: remapping,
+      FOUNDRY_OUT: buildOut,
+      FOUNDRY_CACHE_PATH: cachePath,
+    },
   };
   const env = forge.env;
   say(`  rebuilding the stack against ${addresses}`);
-  if (run('forge', ['build', '--skip', 'test'], env) !== 0) return notDone('the rebuild failed.');
+  // `--config-path`, as the engine's own builds: forge ignores FOUNDRY_CONFIG here, and the package's foundry.toml,
+  // next to soldeer.lock, makes `forge build` hash the dependencies, which crashes when they are a symlink.
+  if (run('forge', ['build', '--skip', 'test', '--root', PACKAGE_ROOT, '--config-path', config], env) !== 0) {
+    return notDone('the rebuild failed.');
+  }
 
-  // What each CREATE2 sent through the factory, read from the chain.
-  const sent: Create[] = creates.map((e) => ({
-    contract: e.contract ?? '',
-    address: e.address ?? '',
-    initCode: factoryInitCode(captureOrFail('cast', ['tx', e.hash ?? '', 'input', '--rpc-url', ctx.opt.rpcUrl])),
-  }));
-  const { targets, mismatches } = matchCreates(sent, loadArtifacts(buildOut, new Set(sent.map((c) => c.contract))));
+  const sent = creates.flatMap((e) =>
+    factoryCreate(ctx, e.hash ?? '', e.type === 'CREATE2' ? (e.contract ?? null) : null),
+  );
+  if (sent.length === 0) return notDone(`no transaction of creates in ${ctx.journalPath} called the CREATE2 factory.`);
+  const { targets, mismatches } = matchCreates(sent, loadArtifacts(buildOut));
   if (mismatches.length > 0) {
     for (const m of mismatches) say(`    MISMATCH ${m}`);
     return notDone(
@@ -451,6 +520,14 @@ export async function stageExplorers(ctx: Ctx, mode: 'all' | 'stage', title: str
     );
   }
   say(`  every one of the ${String(targets.length)} contracts matches the init code it was deployed with.`);
+  if (!submitting) {
+    for (const t of targets) say(`    match ${t.contract.padEnd(24)} ${t.address}  ${t.id}`);
+    say(
+      `  dry run (${ctx.opt.dryRun ? '--dry-run' : ctx.opt.fork !== null ? 'a fork simulation' : 'an anvil'}): nothing submitted` +
+        (explorers.length === 0 ? '.' : ` to ${explorers.map((e) => e.kind).join(', ')}.`),
+    );
+    return 0;
+  }
 
   // One explorer after the other, each on its own: what one does never changes what the other does.
   const results: ExplorerResult[] = [];
@@ -468,7 +545,7 @@ export async function stageExplorers(ctx: Ctx, mode: 'all' | 'stage', title: str
   if (outcome.incomplete.length > 0) {
     warn(
       `not published everywhere yet: ${outcome.incomplete.join(', ')}.`,
-      'The stack itself is complete. To try again, run: deploy-cli --stage explorers',
+      `The stack itself is complete. To try again, run: ${again}`,
     );
   }
   return outcome.exitCode;

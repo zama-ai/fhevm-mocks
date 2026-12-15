@@ -82,6 +82,7 @@ import {
   waitUntil,
   warn,
 } from './utils.ts';
+import { stageExplorers } from './explorers.ts';
 
 /** `--block N` for a read that must be taken at the snapshot block; nothing for a read at the head. */
 export function atBlock(block?: number): string[] {
@@ -567,11 +568,16 @@ function requireScript(name: string): string {
   return path;
 }
 
-/** A stage's banner, numbered by its place in the full run (`4/5: 🧩 Materialize: …`), standalone or not. */
+/** A stage's banner, numbered by its place in the full run (`4/6: 🧩 Materialize: …`), standalone or not. */
 function stageBanner(stage: string, title: string): void {
+  banner(stageTitle(stage, title));
+}
+
+/** The title of a stage's banner, numbered by its place in the full run. */
+function stageTitle(stage: string, title: string): string {
   const order = adapter().flow.runOrder;
   const at = order.indexOf(stage);
-  banner(at < 0 ? title : `${String(at + 1)}/${String(order.length)}: ${title}`);
+  return at < 0 ? title : `${String(at + 1)}/${String(order.length)}: ${title}`;
 }
 
 /**
@@ -1294,7 +1300,7 @@ function stageStatus(ctx: Ctx): void {
   }
 }
 
-async function runStage(ctx: Ctx, stage: string): Promise<void> {
+async function runStage(ctx: Ctx, stage: string, mode: 'all' | 'stage' = 'stage'): Promise<void> {
   switch (stage) {
     case 'compute':
       await stageCompute(ctx);
@@ -1314,6 +1320,12 @@ async function runStage(ctx: Ctx, stage: string): Promise<void> {
     case 'verify':
       await stageVerify(ctx);
       return;
+    case 'explorers': {
+      // In `all`, publishing never fails the run: the stack is done once verify passes.
+      const code = await stageExplorers(ctx, mode, stageTitle('explorers', '🔎 Explorers: publish the source'));
+      if (code !== 0) process.exit(code);
+      return;
+    }
     case 'status':
       stageStatus(ctx);
       return;
@@ -1382,7 +1394,7 @@ export async function runRepointCli(flowAdapter: RepointAdapter): Promise<void> 
       await stageCompute(ctx);
     }
     for (const stage of FLOW.runOrder.filter((s) => s !== 'compute')) {
-      await runStage(ctx, stage);
+      await runStage(ctx, stage, 'all');
     }
     say(
       ctx.opt.fork === null

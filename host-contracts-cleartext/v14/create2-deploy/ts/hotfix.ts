@@ -302,8 +302,9 @@ reinitializeV<live>()), a build that changes nothing.
                        unless --previous-manifest names that record. Its config gives rpcUrl, account,
                        adminAccount and admin, below the config file and the flags.
   --out-dir PATH       your own folder, outside deployments/ (refused inside it)
-  --stage STAGE        compute, creates, precheck, rehearse, materialize, verify, status, log, report,
-                       progress, abandon, or all (default)
+  --stage STAGE        compute, creates, precheck, rehearse, materialize, verify, explorers, status, log,
+                       report, progress, abandon, or all (default). explorers publishes the source of the new
+                       implementations on the chain's block explorers; a failure there never fails all
   --account NAME       keystore of the account sending the creates (any funded account)
   --admin-account NAME keystore of the admin, which sends the one ACLOwner.upgrade
   --rpc-url URL        overrides the latest record's RPC (e.g. a fork)
@@ -328,6 +329,7 @@ const ALL_STAGES = [
   'rehearse',
   'materialize',
   'verify',
+  'explorers',
   'status',
   'log',
   'report',
@@ -336,12 +338,12 @@ const ALL_STAGES = [
   'all',
 ] as const;
 
-const HOTFIX_FLOW: Flow = {
+export const HOTFIX_FLOW: Flow = {
   name: 'hotfix',
   help: HELP,
   defaultConfigName: 'hotfix.config.json',
   stages: ALL_STAGES,
-  runOrder: ['compute', 'creates', 'rehearse', 'materialize', 'verify'],
+  runOrder: ['compute', 'creates', 'rehearse', 'materialize', 'verify', 'explorers'],
   reportSteps: [
     { label: 'creates', title: 'every CREATE2 through the factory' },
     { label: 'D', title: 'ACLOwner.upgrade — plain re-points' },
@@ -349,7 +351,7 @@ const HOTFIX_FLOW: Flow = {
   needsChain: (stage) => stage !== 'log' && stage !== 'report' && stage !== 'progress',
   needsDeployerKey: (stage) => stage === 'compute' || stage === 'creates' || stage === 'all',
   adminSendingStages: ['materialize'],
-  readOnlyStages: ['precheck', 'verify', 'status'],
+  readOnlyStages: ['precheck', 'verify', 'explorers', 'status'],
   existingRoles: EXISTING_ROLES,
 };
 
