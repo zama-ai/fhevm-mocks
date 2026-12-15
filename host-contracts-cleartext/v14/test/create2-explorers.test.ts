@@ -12,12 +12,13 @@ import test from 'node:test';
 import {
   explorerKeyVariable,
   explorersOutcome,
-  factoryInitCode,
+  factoryCall,
   isRateLimited,
   loadExplorers,
   matchCreates,
   parseExplorers,
   submissionFailure,
+  submits,
   verifyContractArgs,
   type ExplorerResult,
 } from '../create2-deploy/ts/explorers.ts';
@@ -28,11 +29,17 @@ const IMPL_CODE = '6080604052bb';
 const ARGS_A = '00'.repeat(12) + '11'.repeat(20);
 const ARGS_B = '00'.repeat(12) + '22'.repeat(20);
 
-void test('the init code of a factory CREATE2 is its calldata after the 32-byte salt', () => {
-  assert.equal(factoryInitCode(`0x${SALT}${PROXY_CODE}${ARGS_A}`), `${PROXY_CODE}${ARGS_A}`);
-  assert.equal(factoryInitCode(`0X${SALT.toUpperCase()}${IMPL_CODE.toUpperCase()}`), IMPL_CODE);
-  assert.throws(() => factoryInitCode(`0x${SALT}`), /no init code/);
-  assert.throws(() => factoryInitCode('0x1234'), /no init code/);
+void test('a factory CREATE2 call is its 32-byte salt, then the init code', () => {
+  assert.deepEqual(factoryCall(`0x${SALT}${PROXY_CODE}${ARGS_A}`), {
+    salt: `0x${SALT}`,
+    initCode: `${PROXY_CODE}${ARGS_A}`,
+  });
+  assert.deepEqual(factoryCall(`0X${SALT.toUpperCase()}${IMPL_CODE.toUpperCase()}`), {
+    salt: `0x${SALT}`,
+    initCode: IMPL_CODE,
+  });
+  assert.throws(() => factoryCall(`0x${SALT}`), /no init code/);
+  assert.throws(() => factoryCall('0x1234'), /no init code/);
 });
 
 void test('each create is matched to the artifact whose bytecode starts its init code', () => {
@@ -52,6 +59,37 @@ void test('each create is matched to the artifact whose bytecode starts its init
     { contract: 'ERC1967Proxy', address: '0x02', id: 'pkg/src/erc1967/ERC1967Proxy.sol:ERC1967Proxy', args: ARGS_B },
     { contract: 'CleartextACL', address: '0x03', id: 'pkg/src/cleartext/CleartextACL.sol:CleartextACL', args: '' },
   ]);
+});
+
+void test('a create the journal does not name is found by its init code alone', () => {
+  // A create sent by hand is journaled from the chain, with no contract name: only its code can tell what it is.
+  const artifacts = [
+    { name: 'ERC1967Proxy', source: 'dependencies/oz/ERC1967Proxy.sol', bytecode: `0x${PROXY_CODE}` },
+    { name: 'ERC1967Proxy', source: 'pkg/src/erc1967/ERC1967Proxy.sol', bytecode: `0x${PROXY_CODE}` },
+    { name: 'Short', source: 'pkg/src/Short.sol', bytecode: '0x6080604052' },
+    { name: 'CleartextACL', source: 'pkg/src/cleartext/CleartextACL.sol', bytecode: `0x${IMPL_CODE}` },
+  ];
+  const { targets, mismatches } = matchCreates(
+    [
+      { contract: null, address: '0x01', initCode: `${PROXY_CODE}${ARGS_A}` },
+      { contract: null, address: '0x03', initCode: IMPL_CODE },
+    ],
+    artifacts,
+  );
+  assert.deepEqual(mismatches, []);
+  assert.deepEqual(targets, [
+    // The longest bytecode that starts the init code wins over a shorter one that also does; on a tie, the
+    // source of this package wins over a dependency that compiles to the same bytes.
+    { contract: 'ERC1967Proxy', address: '0x01', id: 'pkg/src/erc1967/ERC1967Proxy.sol:ERC1967Proxy', args: ARGS_A },
+    { contract: 'CleartextACL', address: '0x03', id: 'pkg/src/cleartext/CleartextACL.sol:CleartextACL', args: '' },
+  ]);
+});
+
+void test('the stage submits nothing on an anvil, in a fork simulation, or with --dry-run', () => {
+  assert.equal(submits({ dryRun: false, fork: null, anvil: false }), true);
+  assert.equal(submits({ dryRun: true, fork: null, anvil: false }), false);
+  assert.equal(submits({ dryRun: false, fork: 'http://127.0.0.1:8556', anvil: false }), false);
+  assert.equal(submits({ dryRun: false, fork: null, anvil: true }), false, 'an anvil fork of Hoodi keeps its chain id');
 });
 
 void test('a create that no rebuilt artifact matches is a mismatch, never a guess', () => {
@@ -207,4 +245,27 @@ void test('deploy-cli lists the explorers stage', () => {
   const cli = join(import.meta.dirname, '..', 'create2-deploy', 'deploy-cli');
   const r = spawnSync(cli, ['--help'], { encoding: 'utf8' });
   assert.match(`${r.stdout}${r.stderr}`, /explorers\s+publish the source/);
+});
+
+void test('upgrade-cli and hotfix-cli list the explorers stage too', () => {
+  for (const cli of [join('upgrade', 'upgrade-cli'), 'hotfix-cli']) {
+    const r = spawnSync(join(import.meta.dirname, '..', 'create2-deploy', cli), ['--help'], { encoding: 'utf8' });
+    assert.match(`${r.stdout}${r.stderr}`, /explorers/, cli);
+  }
+});
+
+void test('a hotfix publishes after it verifies, and reads only', async () => {
+  const { HOTFIX_FLOW } = await import('../create2-deploy/ts/hotfix.ts');
+  assert.deepEqual(HOTFIX_FLOW.runOrder.slice(-2), ['verify', 'explorers']);
+  assert.ok(HOTFIX_FLOW.stages.includes('explorers'));
+  assert.ok(HOTFIX_FLOW.readOnlyStages.includes('explorers'));
+  assert.equal(HOTFIX_FLOW.needsDeployerKey('explorers'), false);
+});
+
+void test('the explorers stage never scans the chain for unrecorded transactions', async () => {
+  // It reads the creates the journal holds, on a stack that verify already passed. A deployer key that sent
+  // anything else since would make preflight scan every block from the event to the head: hours on Sepolia.
+  const { reconcilesJournal } = await import('../create2-deploy/ts/common.ts');
+  assert.equal(reconcilesJournal('explorers'), false);
+  for (const stage of ['creates', 'materialize', 'verify', 'status']) assert.equal(reconcilesJournal(stage), true);
 });
