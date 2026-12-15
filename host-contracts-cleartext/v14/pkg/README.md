@@ -18,4 +18,4 @@ production stack, with FHE operations computed on plaintext values, for local de
 npm install @fhevm/host-contracts-cleartext@^0.14.0
 ```
 
-Part of the [zama-ai/fhevm](https://github.com/zama-ai/fhevm) monorepo. Licensed under BSD-3-Clause-Clear; see `LICENSE`.
+Licensed under BSD-3-Clause-Clear; see `LICENSE`.
