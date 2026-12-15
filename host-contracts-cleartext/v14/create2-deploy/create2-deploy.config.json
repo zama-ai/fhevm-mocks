@@ -6,8 +6,9 @@
     "mainnets is also blocked in ts/common.ts (KNOWN_MAINNET_CHAIN_IDS), so adding one of those here by mistake",
     "still fails. A chain also needs the canonical CREATE2 factory at 0x4e59b448... with the pinned code",
     "hash, which preflight checks.",
-    "A chain may list its block explorers (explorers): etherscan, or blockscout with its /api/ URL. The explorers",
-    "stage publishes the source of the stack on each of them."
+    "A chain may list its block explorers (explorers): etherscan, and blockscout. Blockscout without a url is its",
+    "central API, keyed by FHEVM_BLOCKSCOUT_API_KEY; with a url, one instance's own /api/, keyless and slower.",
+    "The explorers stage publishes the source of the stack on each of them."
   ],
   "allowedChains": [
     { "chainId": 11155111, "name": "Sepolia" },
@@ -17,7 +18,7 @@
     {
       "chainId": 560048,
       "name": "Hoodi",
-      "explorers": [{ "kind": "etherscan" }, { "kind": "blockscout", "url": "https://eth-hoodi.blockscout.com/api/" }]
+      "explorers": [{ "kind": "etherscan" }, { "kind": "blockscout" }]
     },
     { "chainId": 97, "name": "BNB Smart Chain Testnet" },
     { "chainId": 80002, "name": "Polygon Amoy" },

@@ -26,7 +26,11 @@ import { banner, captureOrFail, ensureDir, fail, readJson, run, say, sleep, warn
 
 export type ExplorerKind = 'etherscan' | 'blockscout';
 
-/** One explorer of a chain. Etherscan's API is one endpoint for every chain, so only Blockscout has a URL. */
+/**
+ * One explorer of a chain. Etherscan's API serves every chain, so it has no URL. Blockscout without a URL is its
+ * central API, which serves a chain by its id and needs a key; with a URL it is one instance's own `/api/`, which
+ * needs no key and is slower: Blockscout no longer documents its rate limits.
+ */
 export type Explorer = { readonly kind: ExplorerKind; readonly url: string | null };
 
 /** A CREATE2 of the deploy: the contract the journal names, where it landed, and the init code it sent. */
@@ -56,12 +60,21 @@ const KINDS: readonly ExplorerKind[] = ['etherscan', 'blockscout'];
 /** Etherscan's multichain API: the chain is a parameter. */
 const ETHERSCAN_API = 'https://api.etherscan.io/v2/api';
 
+/** Blockscout's central API: one host for every chain it serves. */
+const BLOCKSCOUT_API = 'https://api.blockscout.com';
+
 /** Where the deployment's `addresses.sol` is copied, relative to the package root, so its published path is too. */
 const CONFIG_COPY_DIR = 'create2-deploy/.explorers';
 
-/** Pauses that keep a free explorer API under its rate limit: between two submissions, and between status reads. */
+/** The pause between two submissions: short with a key, longer on a keyless instance API. */
 const SUBMIT_PAUSE_MS = 3_000;
+const SUBMIT_PAUSE_WITH_KEY_MS = 300;
+/** The waits between status reads after a submission. */
 const STATUS_WAITS_MS: readonly number[] = [10_000, 15_000, 20_000, 30_000, 45_000, 60_000];
+/** The waits before a submission that hit a rate limit is sent again. */
+const RATE_LIMIT_WAITS_MS: readonly number[] = [30_000, 60_000, 120_000];
+/** The longest failure reason printed: a submission's output holds every source file. */
+const REASON_MAX = 200;
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -122,10 +135,14 @@ export function parseExplorers(value: unknown, where: string): Explorer[] {
       if (e.url !== undefined) throw new Error(`${at}: etherscan takes no url, its API serves every chain.`);
       out.push({ kind, url: null });
     } else {
-      if (typeof e.url !== 'string') throw new Error(`${at}.url is required for blockscout.`);
-      if (!e.url.startsWith('https://')) throw new Error(`${at}.url must be an https URL.`);
-      if (!e.url.endsWith('/api/')) throw new Error(`${at}.url must end with /api/, as forge expects.`);
-      out.push({ kind, url: e.url });
+      if (e.url === undefined) {
+        out.push({ kind, url: null });
+      } else {
+        if (typeof e.url !== 'string' || !e.url.startsWith('https://'))
+          throw new Error(`${at}.url must be an https URL.`);
+        if (!e.url.endsWith('/api/')) throw new Error(`${at}.url must end with /api/, as forge expects.`);
+        out.push({ kind, url: e.url });
+      }
     }
     if (out.filter((x) => x.kind === kind).length > 1) throw new Error(`${at}: ${kind} is listed twice.`);
   });
@@ -164,10 +181,57 @@ export function verifyContractArgs(target: Target, explorer: Explorer, chainId: 
     chainId,
     '--verifier',
     explorer.kind,
-    ...(explorer.url === null ? [] : ['--verifier-url', explorer.url]),
+    ...verifierUrlArgs(explorer, chainId),
     ...(target.args === '' ? [] : ['--constructor-args', `0x${target.args}`]),
     '--skip-is-verified-check',
+    // One attempt: the stage waits out a rate limit itself, and forge's quick retries only spend more of it.
+    '--retries',
+    '1',
   ];
+}
+
+/** The `--verifier-url` of an explorer, if it needs one. */
+function verifierUrlArgs(explorer: Explorer, chainId: string): string[] {
+  if (explorer.kind === 'etherscan') return [];
+  return ['--verifier-url', explorer.url ?? `${BLOCKSCOUT_API}/v2/api?chain_id=${chainId}`];
+}
+
+/** The environment variable that holds the key of an explorer, or null when it needs none. */
+export function explorerKeyVariable(explorer: Explorer): string | null {
+  if (explorer.kind === 'etherscan') return 'ETHERSCAN_API_KEY';
+  return explorer.url === null ? 'FHEVM_BLOCKSCOUT_API_KEY' : null;
+}
+
+/** The key of an explorer, from its variable. Empty when it is not set or the explorer needs none. */
+function explorerKey(explorer: Explorer): string {
+  switch (explorerKeyVariable(explorer)) {
+    case 'ETHERSCAN_API_KEY':
+      return process.env.ETHERSCAN_API_KEY ?? '';
+    case 'FHEVM_BLOCKSCOUT_API_KEY':
+      return process.env.FHEVM_BLOCKSCOUT_API_KEY ?? '';
+    case null:
+      return '';
+    default:
+      return fail('Error: an explorer key variable that explorerKey does not read.');
+  }
+}
+
+/** Did the explorer refuse because of its rate limit? */
+export function isRateLimited(output: string): boolean {
+  return /too many requests|rate limit/i.test(output);
+}
+
+/**
+ * Why forge failed, in one line: the explorer's message, or its `Details`, never the payload forge prints with it,
+ * which holds every source file. Anything else is cut short.
+ */
+export function submissionFailure(output: string): string {
+  const message = /message=(.*?)(?:, result=|$)/m.exec(output)?.[1];
+  if (message !== undefined) return message.trim().replace(/\.$/, '');
+  const details = /Details: `([^`]*)`/.exec(output)?.[1];
+  if (details !== undefined) return details;
+  const first = output.split('\n').find((l) => l.trim() !== '' && !l.trim().startsWith('{')) ?? 'forge failed';
+  return first.trim().slice(0, REASON_MAX);
 }
 
 /**
@@ -204,7 +268,11 @@ async function isVerified(
       const source = (body.result[0] as { SourceCode?: unknown } | undefined)?.SourceCode;
       return typeof source === 'string' && source !== '';
     }
-    const res = await fetch(`${explorer.url ?? ''}v2/smart-contracts/${address}`, {
+    const url =
+      explorer.url === null
+        ? `${BLOCKSCOUT_API}/${chainId}/api/v2/smart-contracts/${address}?apikey=${apiKey}`
+        : `${explorer.url}v2/smart-contracts/${address}`;
+    const res = await fetch(url, {
       signal: AbortSignal.timeout(30_000),
     });
     if (res.status === 404) return false;
@@ -216,17 +284,16 @@ async function isVerified(
   }
 }
 
-/** `isVerified`, asked again while the explorer gives no usable answer or, after a submission, still says no. */
+/** After an accepted submission: `isVerified`, asked again until it says yes or the waits run out. */
 async function settledVerified(
   explorer: Explorer,
   chainId: string,
   address: string,
   apiKey: string,
-  untilTrue: boolean,
 ): Promise<boolean | null> {
   let answer = await isVerified(explorer, chainId, address, apiKey);
   for (const wait of STATUS_WAITS_MS) {
-    if (answer === true || (answer === false && !untilTrue)) return answer;
+    if (answer === true) return answer;
     await sleep(wait);
     answer = await isVerified(explorer, chainId, address, apiKey);
   }
@@ -253,6 +320,30 @@ function loadArtifacts(buildOut: string, names: ReadonlySet<string>): Artifact[]
   return out;
 }
 
+/**
+ * One submission, through forge. A rate limit is waited out, longer each time, then the same submission is sent
+ * again; any other refusal is returned at once. Returns forge's output.
+ */
+async function submit(
+  target: Target,
+  explorer: Explorer,
+  chainId: string,
+  env: NodeJS.ProcessEnv,
+  label: string,
+): Promise<string> {
+  for (let attempt = 0; ; attempt++) {
+    const r = spawnSync('forge', verifyContractArgs(target, explorer, chainId), {
+      encoding: 'utf8',
+      env: { ...process.env, ...env },
+    });
+    const output = `${r.stdout}\n${r.stderr}`;
+    const wait = RATE_LIMIT_WAITS_MS[attempt];
+    if (!isRateLimited(output) || wait === undefined) return output;
+    say(`         ${label}: ${explorer.kind} is rate-limiting, trying again in ${String(wait / 1000)} s`);
+    await sleep(wait);
+  }
+}
+
 /** Submit every target to one explorer, skipping what it already shows. Never throws. */
 async function publishOn(
   explorer: Explorer,
@@ -260,45 +351,44 @@ async function publishOn(
   chainId: string,
   env: NodeJS.ProcessEnv,
 ): Promise<ExplorerResult> {
-  const apiKey = process.env.ETHERSCAN_API_KEY ?? '';
-  if (explorer.kind === 'etherscan' && apiKey === '') {
-    return { explorer: explorer.kind, verified: [], failed: [], skipped: 'ETHERSCAN_API_KEY is not set' };
+  const keyVariable = explorerKeyVariable(explorer);
+  const apiKey = explorerKey(explorer);
+  if (keyVariable !== null && apiKey === '') {
+    return { explorer: explorer.kind, verified: [], failed: [], skipped: `${keyVariable} is not set` };
   }
+  // forge reads the key of every Etherscan-compatible verifier from ETHERSCAN_API_KEY, Blockscout's included.
+  // Set per explorer, so one explorer's key never reaches another; empty for an instance that needs none.
+  const child: { readonly env: NodeJS.ProcessEnv } = { env: { ...env, ETHERSCAN_API_KEY: apiKey } };
+  const pause = apiKey === '' ? SUBMIT_PAUSE_MS : SUBMIT_PAUSE_WITH_KEY_MS;
   const verified: string[] = [];
   const failed: string[] = [];
-  say('', `  --- ${explorer.kind}${explorer.url === null ? '' : ` (${explorer.url})`} ---`);
+  const where = explorer.kind === 'etherscan' ? '' : ` (${explorer.url ?? `${BLOCKSCOUT_API}, chain ${chainId}`})`;
+  say('', `  --- ${explorer.kind}${where} ---`);
   for (const target of targets) {
     const label = `${target.contract.padEnd(24)} ${target.address}`;
     try {
-      if ((await settledVerified(explorer, chainId, target.address, apiKey, false)) === true) {
+      // Asked once: without a clear yes, submitting is cheaper than waiting for one.
+      if ((await isVerified(explorer, chainId, target.address, apiKey)) === true) {
         say(`    ok   ${label} (already published)`);
         verified.push(target.address);
         continue;
       }
-      const r = spawnSync('forge', verifyContractArgs(target, explorer, chainId), {
-        encoding: 'utf8',
-        env: { ...process.env, ...env },
-      });
-      const output = `${r.stdout}\n${r.stderr}`;
+      const output = await submit(target, explorer, chainId, child.env, label);
       const accepted = /submitted contract for verification|successfully verified|already verified/i.test(output);
-      const confirmed = await settledVerified(explorer, chainId, target.address, apiKey, true);
+      // Read back only what the explorer accepted: a refused submission has nothing to wait for.
+      const confirmed = accepted ? await settledVerified(explorer, chainId, target.address, apiKey) : false;
       if (confirmed === true || (confirmed === null && accepted)) {
         say(`    ok   ${label}${confirmed === true ? '' : ' (accepted; the explorer did not answer the read-back)'}`);
         verified.push(target.address);
       } else {
-        const reason =
-          output
-            .split('\n')
-            .find((l) => /Details:|Error|error:/.test(l))
-            ?.trim() ?? `forge exit ${String(r.status)}`;
-        say(`    FAIL ${label}: ${reason}`);
+        say(`    FAIL ${label}: ${submissionFailure(output)}`);
         failed.push(target.address);
       }
     } catch (e) {
       say(`    FAIL ${label}: ${(e as Error).message}`);
       failed.push(target.address);
     }
-    await sleep(SUBMIT_PAUSE_MS);
+    await sleep(pause);
   }
   return { explorer: explorer.kind, verified, failed, skipped: null };
 }
