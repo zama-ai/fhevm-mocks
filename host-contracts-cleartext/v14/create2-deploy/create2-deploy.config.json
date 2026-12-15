@@ -5,14 +5,20 @@
     "published mnemonic, so on a mainnet anyone can sign for it. Never add one. A short list of well-known",
     "mainnets is also blocked in ts/common.ts (KNOWN_MAINNET_CHAIN_IDS), so adding one of those here by mistake",
     "still fails. A chain also needs the canonical CREATE2 factory at 0x4e59b448... with the pinned code",
-    "hash, which preflight checks."
+    "hash, which preflight checks.",
+    "A chain may list its block explorers (explorers): etherscan, or blockscout with its /api/ URL. The explorers",
+    "stage publishes the source of the stack on each of them."
   ],
   "allowedChains": [
     { "chainId": 11155111, "name": "Sepolia" },
     { "chainId": 17000, "name": "Holesky" },
     { "chainId": 84532, "name": "Base Sepolia" },
     { "chainId": 421614, "name": "Arbitrum Sepolia" },
-    { "chainId": 560048, "name": "Hoodi" },
+    {
+      "chainId": 560048,
+      "name": "Hoodi",
+      "explorers": [{ "kind": "etherscan" }, { "kind": "blockscout", "url": "https://eth-hoodi.blockscout.com/api/" }]
+    },
     { "chainId": 97, "name": "BNB Smart Chain Testnet" },
     { "chainId": 80002, "name": "Polygon Amoy" },
     { "chainId": 936486, "name": "Zenith TREX Testnet" },

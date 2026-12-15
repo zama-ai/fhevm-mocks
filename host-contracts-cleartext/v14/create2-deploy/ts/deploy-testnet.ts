@@ -79,6 +79,7 @@ import {
   stageReport,
   traceArgs,
 } from './common.ts';
+import { stageExplorers } from './explorers.ts';
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -92,6 +93,7 @@ export type Stage =
   | 'offer-admin'
   | 'accept-admin'
   | 'verify'
+  | 'explorers'
   | 'status'
   | 'log'
   | 'report'
@@ -111,6 +113,7 @@ const ALL_STAGES: readonly Stage[] = [
   'offer-admin',
   'accept-admin',
   'verify',
+  'explorers',
   'status',
   'log',
   'report',
@@ -146,12 +149,17 @@ const RUN_ORDER: readonly Stage[] = [
 ];
 
 /** Every stage `--stage all` runs, in order: what the `N/M:` in front of a stage banner counts. */
-const SEQUENCE: readonly Stage[] = ['compute', ...RUN_ORDER, 'verify'];
+const SEQUENCE: readonly Stage[] = ['compute', ...RUN_ORDER, 'verify', 'explorers'];
 
-/** A stage's banner, numbered by its place in the full run (`7/9: 📥 Step F: …`), standalone or not. */
+/** A stage's banner, numbered by its place in the full run (`7/10: 📥 Step F: …`), standalone or not. */
 function stageBanner(stage: Stage, title: string): void {
+  banner(stageTitle(stage, title));
+}
+
+/** The title of a stage's banner. The explorers stage prints its own banner, so it gets the title only. */
+function stageTitle(stage: Stage, title = '🔎 Explorers: publish the source'): string {
   const at = SEQUENCE.indexOf(stage);
-  banner(at < 0 ? title : `${String(at + 1)}/${String(SEQUENCE.length)}: ${title}`);
+  return at < 0 ? title : `${String(at + 1)}/${String(SEQUENCE.length)}: ${title}`;
 }
 
 const HELP = `
@@ -222,6 +230,9 @@ Usage: deploy-cli --rpc-url URL --account NAME --admin 0x... --deployment-id ID 
                          offer-admin   E      ACLOwner.transferOwnership(admin) — offers only
                          accept-admin  F      ACLOwner.acceptOwnership()  — SENT BY THE ADMIN
                          verify               the terminal conditions           (no tx)
+                         explorers     publish the source on the chain's block explorers (no tx).
+                                       Each explorer on its own; in \`all\` a failure here never
+                                       fails the run. Etherscan needs ETHERSCAN_API_KEY
                        or \`all\` (default) to run every one of them in that order.
                        Three more are accepted out of band, and none of them sends anything:
                          status        what is done, what is left, and WHY   (reads the chain)
@@ -273,7 +284,7 @@ function needsChain(stage: string): boolean {
  * nobody holds the key to.
  */
 function needsDeployerKey(stage: string): boolean {
-  return stage !== 'verify' && stage !== 'status' && stage !== 'report' && stage !== 'log';
+  return stage !== 'verify' && stage !== 'explorers' && stage !== 'status' && stage !== 'report' && stage !== 'log';
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -440,6 +451,7 @@ function prerequisitesFor(ctx: Ctx, stage: Stage): Prerequisite[] {
     // stages of their own (`all` runs the others).
     case 'compute':
     case 'creates':
+    case 'explorers':
     case 'status':
     case 'log':
     case 'report':
@@ -744,6 +756,11 @@ async function runStage(ctx: Ctx, stage: Stage): Promise<void> {
     case 'verify':
       await stageVerify(ctx);
       return;
+    case 'explorers': {
+      const code = await stageExplorers(ctx, 'stage', stageTitle('explorers'));
+      if (code !== 0) process.exit(code);
+      return;
+    }
     case 'status':
       stageStatus(ctx);
       return;
@@ -774,7 +791,7 @@ const DEPLOY_FLOW: Flow = {
   needsChain,
   needsDeployerKey,
   adminSendingStages: ['accept-admin'],
-  readOnlyStages: ['verify', 'status'],
+  readOnlyStages: ['verify', 'explorers', 'status'],
   existingRoles: [],
 };
 
@@ -820,6 +837,7 @@ async function main(): Promise<void> {
 
     for (const stage of RUN_ORDER) await runStage(ctx, stage);
     await stageVerify(ctx);
+    await stageExplorers(ctx, 'all', stageTitle('explorers'));
   } else {
     await runStage(ctx, opt.stage as Stage);
   }

@@ -1,0 +1,385 @@
+/**
+ * The `explorers` stage: publish the source of a deployed stack on the block explorers of its chain.
+ *
+ * Read-only on chain: it sends no transaction, needs no key, and can be run again at any time. Each explorer is
+ * independent of the others, and in `--stage all` a missing verification never fails the deploy: the stack is
+ * complete once `verify` passes, and an explorer outage is not a fact about the stack.
+ *
+ * What it publishes is never assumed. The stack is rebuilt against the deployment's own `addresses.sol`, and each
+ * contract is matched against the init code that its CREATE2 actually sent through the factory: the matched
+ * artifact names the source, and what follows its bytecode is the constructor arguments. A contract that no
+ * artifact matches is reported and never submitted.
+ *
+ * The rebuild uses the package's own foundry.toml, not the generated per-run config: that one holds absolute
+ * paths, and the source paths a compilation uses become the file names an explorer publishes. With the package
+ * config every published path is relative to the package root. For the same reason the deployment's
+ * `addresses.sol` is copied into the package (`create2-deploy/.explorers/`, ignored by git) rather than read from
+ * the out dir, which can be anywhere on the operator's machine.
+ */
+
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fhevmConfigRemappingPrefix } from '../../internal/configRemapping.ts';
+import { CHAINS_CONFIG_PATH, PACKAGE_ROOT, readJournal, type Ctx } from './common.ts';
+import { banner, captureOrFail, ensureDir, fail, readJson, run, say, sleep, warn } from './utils.ts';
+
+export type ExplorerKind = 'etherscan' | 'blockscout';
+
+/** One explorer of a chain. Etherscan's API is one endpoint for every chain, so only Blockscout has a URL. */
+export type Explorer = { readonly kind: ExplorerKind; readonly url: string | null };
+
+/** A CREATE2 of the deploy: the contract the journal names, where it landed, and the init code it sent. */
+export type Create = { readonly contract: string; readonly address: string; readonly initCode: string };
+
+/** A rebuilt artifact: its contract name, its source path, and its creation bytecode. */
+export type Artifact = { readonly name: string; readonly source: string; readonly bytecode: string };
+
+/** A contract to publish: `id` is `<source path>:<name>`, `args` its ABI-encoded constructor arguments, as hex. */
+export type Target = {
+  readonly contract: string;
+  readonly address: string;
+  readonly id: string;
+  readonly args: string;
+};
+
+/** What one explorer ended with. `skipped` says why nothing was tried. */
+export type ExplorerResult = {
+  readonly explorer: ExplorerKind;
+  readonly verified: readonly string[];
+  readonly failed: readonly string[];
+  readonly skipped: string | null;
+};
+
+const KINDS: readonly ExplorerKind[] = ['etherscan', 'blockscout'];
+
+/** Etherscan's multichain API: the chain is a parameter. */
+const ETHERSCAN_API = 'https://api.etherscan.io/v2/api';
+
+/** Where the deployment's `addresses.sol` is copied, relative to the package root, so its published path is too. */
+const CONFIG_COPY_DIR = 'create2-deploy/.explorers';
+
+/** Pauses that keep a free explorer API under its rate limit: between two submissions, and between status reads. */
+const SUBMIT_PAUSE_MS = 3_000;
+const STATUS_WAITS_MS: readonly number[] = [10_000, 15_000, 20_000, 30_000, 45_000, 60_000];
+
+////////////////////////////////////////////////////////////////////////////////
+
+/** The init code of a call to the CREATE2 factory: its calldata after the 32-byte salt, lowercase, without `0x`. */
+export function factoryInitCode(calldata: string): string {
+  const hex = calldata.replace(/^0x/i, '').toLowerCase();
+  if (hex.length <= 64) throw new Error(`a factory call carries no init code after its salt: ${calldata}`);
+  return hex.slice(64);
+}
+
+/**
+ * Match each create to the artifact whose creation bytecode starts its init code.
+ *
+ * Only an artifact with the create's contract name is tried, and the first one that matches wins. The rest of
+ * the init code is the constructor arguments. A create that nothing matches is a mismatch: the rebuild is not
+ * what was deployed, and nothing about it may be published.
+ */
+export function matchCreates(
+  creates: readonly Create[],
+  artifacts: readonly Artifact[],
+): { readonly targets: Target[]; readonly mismatches: string[] } {
+  const targets: Target[] = [];
+  const mismatches: string[] = [];
+  for (const create of creates) {
+    const initCode = create.initCode.replace(/^0x/i, '').toLowerCase();
+    const hit = artifacts.find((a) => {
+      const code = a.bytecode.replace(/^0x/i, '').toLowerCase();
+      return a.name === create.contract && code !== '' && initCode.startsWith(code);
+    });
+    if (hit === undefined) {
+      mismatches.push(`${create.contract} at ${create.address}: no rebuilt artifact matches its init code`);
+      continue;
+    }
+    targets.push({
+      contract: create.contract,
+      address: create.address,
+      id: `${hit.source}:${hit.name}`,
+      args: initCode.slice(hit.bytecode.replace(/^0x/i, '').length),
+    });
+  }
+  return { targets, mismatches };
+}
+
+/** Validate the `explorers` of one chain entry. Absent means none. Throws on anything else that is not valid. */
+export function parseExplorers(value: unknown, where: string): Explorer[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value)) throw new Error(`${where}: "explorers" must be an array.`);
+  const out: Explorer[] = [];
+  value.forEach((entry: unknown, i: number) => {
+    const at = `${where}: explorers[${String(i)}]`;
+    const e = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>;
+    if (!KINDS.includes(e.kind as ExplorerKind)) throw new Error(`${at}.kind must be one of ${KINDS.join(', ')}.`);
+    const kind = e.kind as ExplorerKind;
+    for (const key of Object.keys(e)) {
+      if (key !== 'kind' && key !== 'url') throw new Error(`${at}: unknown key '${key}'.`);
+    }
+    if (kind === 'etherscan') {
+      if (e.url !== undefined) throw new Error(`${at}: etherscan takes no url, its API serves every chain.`);
+      out.push({ kind, url: null });
+    } else {
+      if (typeof e.url !== 'string') throw new Error(`${at}.url is required for blockscout.`);
+      if (!e.url.startsWith('https://')) throw new Error(`${at}.url must be an https URL.`);
+      if (!e.url.endsWith('/api/')) throw new Error(`${at}.url must end with /api/, as forge expects.`);
+      out.push({ kind, url: e.url });
+    }
+    if (out.filter((x) => x.kind === kind).length > 1) throw new Error(`${at}: ${kind} is listed twice.`);
+  });
+  return out;
+}
+
+/** The explorers that create2-deploy.config.json lists for a chain. A chain that lists none has none. */
+export function loadExplorers(chainId: string): readonly Explorer[] {
+  const raw = readJson<{ allowedChains?: unknown }>(CHAINS_CONFIG_PATH);
+  const chains = Array.isArray(raw?.allowedChains) ? (raw.allowedChains as unknown[]) : [];
+  const entry = chains.find(
+    (c) => typeof c === 'object' && c !== null && String((c as Record<string, unknown>).chainId) === chainId,
+  ) as Record<string, unknown> | undefined;
+  if (entry === undefined) return [];
+  try {
+    return parseExplorers(entry.explorers, `${CHAINS_CONFIG_PATH}, chain ${chainId}`);
+  } catch (e) {
+    return fail(`Error: ${(e as Error).message}`);
+  }
+}
+
+/**
+ * The arguments of `forge verify-contract` for one target on one explorer.
+ *
+ * `--skip-is-verified-check`: this stage asks each explorer itself, before and after, and forge's own check
+ * fails on a Blockscout answer it cannot parse before anything is submitted. No `--watch`: forge's polling spends
+ * the free rate limit of an explorer, and the stage reads the status back itself. The Etherscan key is never an
+ * argument: forge reads it from ETHERSCAN_API_KEY, so it appears in no process list and no log.
+ */
+export function verifyContractArgs(target: Target, explorer: Explorer, chainId: string): string[] {
+  return [
+    'verify-contract',
+    target.address,
+    target.id,
+    '--chain',
+    chainId,
+    '--verifier',
+    explorer.kind,
+    ...(explorer.url === null ? [] : ['--verifier-url', explorer.url]),
+    ...(target.args === '' ? [] : ['--constructor-args', `0x${target.args}`]),
+    '--skip-is-verified-check',
+  ];
+}
+
+/**
+ * What the results mean for the run. An explorer is complete when it verified every target and skipped nothing.
+ * In `--stage all` the exit code is always 0: the deploy is done whatever the explorers say. Run on its own, the
+ * stage exits 1 when any explorer is incomplete, so a script can tell.
+ */
+export function explorersOutcome(
+  results: readonly ExplorerResult[],
+  mode: 'all' | 'stage',
+): { readonly exitCode: number; readonly complete: ExplorerKind[]; readonly incomplete: ExplorerKind[] } {
+  const complete = results.filter((r) => r.skipped === null && r.failed.length === 0).map((r) => r.explorer);
+  const incomplete = results.filter((r) => !complete.includes(r.explorer)).map((r) => r.explorer);
+  return { exitCode: mode === 'stage' && incomplete.length > 0 ? 1 : 0, complete, incomplete };
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+/** Is the source of `address` published on `explorer`? `null` when the explorer did not give a usable answer. */
+async function isVerified(
+  explorer: Explorer,
+  chainId: string,
+  address: string,
+  apiKey: string,
+): Promise<boolean | null> {
+  try {
+    if (explorer.kind === 'etherscan') {
+      const url = `${ETHERSCAN_API}?chainid=${chainId}&module=contract&action=getsourcecode&address=${address}&apikey=${apiKey}`;
+      const body = (await (await fetch(url, { signal: AbortSignal.timeout(30_000) })).json()) as {
+        status?: string;
+        result?: unknown;
+      };
+      if (body.status !== '1' || !Array.isArray(body.result)) return null;
+      const source = (body.result[0] as { SourceCode?: unknown } | undefined)?.SourceCode;
+      return typeof source === 'string' && source !== '';
+    }
+    const res = await fetch(`${explorer.url ?? ''}v2/smart-contracts/${address}`, {
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (res.status === 404) return false;
+    if (!res.ok) return null;
+    const body = (await res.json()) as { is_verified?: unknown };
+    return body.is_verified === true;
+  } catch {
+    return null;
+  }
+}
+
+/** `isVerified`, asked again while the explorer gives no usable answer or, after a submission, still says no. */
+async function settledVerified(
+  explorer: Explorer,
+  chainId: string,
+  address: string,
+  apiKey: string,
+  untilTrue: boolean,
+): Promise<boolean | null> {
+  let answer = await isVerified(explorer, chainId, address, apiKey);
+  for (const wait of STATUS_WAITS_MS) {
+    if (answer === true || (answer === false && !untilTrue)) return answer;
+    await sleep(wait);
+    answer = await isVerified(explorer, chainId, address, apiKey);
+  }
+  return answer;
+}
+
+/** The rebuilt artifacts of the given contract names, every source that defines one. */
+function loadArtifacts(buildOut: string, names: ReadonlySet<string>): Artifact[] {
+  const out: Artifact[] = [];
+  for (const dir of readdirSync(buildOut)) {
+    for (const name of names) {
+      const path = join(buildOut, dir, `${name}.json`);
+      if (!existsSync(path)) continue;
+      const art = readJson<{
+        bytecode?: { object?: string };
+        metadata?: { settings?: { compilationTarget?: Record<string, string> } };
+        ast?: { absolutePath?: string };
+      }>(path);
+      const target = Object.keys(art?.metadata?.settings?.compilationTarget ?? {})[0] ?? art?.ast?.absolutePath;
+      const bytecode = art?.bytecode?.object ?? '';
+      if (target !== undefined && bytecode !== '' && bytecode !== '0x') out.push({ name, source: target, bytecode });
+    }
+  }
+  return out;
+}
+
+/** Submit every target to one explorer, skipping what it already shows. Never throws. */
+async function publishOn(
+  explorer: Explorer,
+  targets: readonly Target[],
+  chainId: string,
+  env: NodeJS.ProcessEnv,
+): Promise<ExplorerResult> {
+  const apiKey = process.env.ETHERSCAN_API_KEY ?? '';
+  if (explorer.kind === 'etherscan' && apiKey === '') {
+    return { explorer: explorer.kind, verified: [], failed: [], skipped: 'ETHERSCAN_API_KEY is not set' };
+  }
+  const verified: string[] = [];
+  const failed: string[] = [];
+  say('', `  --- ${explorer.kind}${explorer.url === null ? '' : ` (${explorer.url})`} ---`);
+  for (const target of targets) {
+    const label = `${target.contract.padEnd(24)} ${target.address}`;
+    try {
+      if ((await settledVerified(explorer, chainId, target.address, apiKey, false)) === true) {
+        say(`    ok   ${label} (already published)`);
+        verified.push(target.address);
+        continue;
+      }
+      const r = spawnSync('forge', verifyContractArgs(target, explorer, chainId), {
+        encoding: 'utf8',
+        env: { ...process.env, ...env },
+      });
+      const output = `${r.stdout}\n${r.stderr}`;
+      const accepted = /submitted contract for verification|successfully verified|already verified/i.test(output);
+      const confirmed = await settledVerified(explorer, chainId, target.address, apiKey, true);
+      if (confirmed === true || (confirmed === null && accepted)) {
+        say(`    ok   ${label}${confirmed === true ? '' : ' (accepted; the explorer did not answer the read-back)'}`);
+        verified.push(target.address);
+      } else {
+        const reason =
+          output
+            .split('\n')
+            .find((l) => /Details:|Error|error:/.test(l))
+            ?.trim() ?? `forge exit ${String(r.status)}`;
+        say(`    FAIL ${label}: ${reason}`);
+        failed.push(target.address);
+      }
+    } catch (e) {
+      say(`    FAIL ${label}: ${(e as Error).message}`);
+      failed.push(target.address);
+    }
+    await sleep(SUBMIT_PAUSE_MS);
+  }
+  return { explorer: explorer.kind, verified, failed, skipped: null };
+}
+
+/**
+ * The stage. Returns the exit code: see `explorersOutcome`. In `--stage all` it never stops the run, and a
+ * problem before any submission (no journal, a mismatch) is a warning there too.
+ */
+export async function stageExplorers(ctx: Ctx, mode: 'all' | 'stage', title: string): Promise<number> {
+  banner(title);
+  const explorers = loadExplorers(ctx.chainId);
+  if (explorers.length === 0) {
+    say(`  chain ${ctx.chainId} lists no explorer in ${CHAINS_CONFIG_PATH}: nothing to publish.`);
+    return 0;
+  }
+  const notDone = (why: string): number => {
+    warn(why, 'Nothing was submitted. Fix it, then run: deploy-cli --stage explorers');
+    return explorersOutcome(
+      explorers.map((e) => ({ explorer: e.kind, verified: [], failed: [], skipped: why })),
+      mode,
+    ).exitCode;
+  };
+
+  const addresses = join(ctx.outDir, 'addresses.sol');
+  if (!existsSync(addresses)) return notDone(`no ${addresses}: this deployment is not sealed.`);
+  const creates = readJournal(ctx).filter(
+    (e) =>
+      e.type === 'CREATE2' &&
+      e.status === 'ok' &&
+      e.hash !== null &&
+      typeof e.contract === 'string' &&
+      typeof e.address === 'string',
+  );
+  if (creates.length === 0) return notDone(`the journal ${ctx.journalPath} holds no mined CREATE2.`);
+
+  // The rebuild, against the deployment's addresses, with the package's own config and paths.
+  ensureDir(join(PACKAGE_ROOT, CONFIG_COPY_DIR));
+  copyFileSync(addresses, join(PACKAGE_ROOT, CONFIG_COPY_DIR, 'addresses.sol'));
+  const buildOut = join(ctx.outDir, 'explorers', 'out');
+  const remapping = `${fhevmConfigRemappingPrefix()}=${CONFIG_COPY_DIR}/`;
+  const cachePath = join(ctx.outDir, 'explorers', 'cache');
+  const forge: { readonly env: NodeJS.ProcessEnv } = {
+    env: { FOUNDRY_REMAPPINGS: remapping, FOUNDRY_OUT: buildOut, FOUNDRY_CACHE_PATH: cachePath },
+  };
+  const env = forge.env;
+  say(`  rebuilding the stack against ${addresses}`);
+  if (run('forge', ['build', '--skip', 'test'], env) !== 0) return notDone('the rebuild failed.');
+
+  // What each CREATE2 sent through the factory, read from the chain.
+  const sent: Create[] = creates.map((e) => ({
+    contract: e.contract ?? '',
+    address: e.address ?? '',
+    initCode: factoryInitCode(captureOrFail('cast', ['tx', e.hash ?? '', 'input', '--rpc-url', ctx.opt.rpcUrl])),
+  }));
+  const { targets, mismatches } = matchCreates(sent, loadArtifacts(buildOut, new Set(sent.map((c) => c.contract))));
+  if (mismatches.length > 0) {
+    for (const m of mismatches) say(`    MISMATCH ${m}`);
+    return notDone(
+      `${String(mismatches.length)} contract(s) do not match the rebuild: this checkout is not what was deployed.`,
+    );
+  }
+  say(`  every one of the ${String(targets.length)} contracts matches the init code it was deployed with.`);
+
+  // One explorer after the other, each on its own: what one does never changes what the other does.
+  const results: ExplorerResult[] = [];
+  for (const explorer of explorers) results.push(await publishOn(explorer, targets, ctx.chainId, env));
+
+  const outcome = explorersOutcome(results, mode);
+  say('');
+  for (const r of results) {
+    const state =
+      r.skipped !== null
+        ? `skipped: ${r.skipped}`
+        : `${String(r.verified.length)}/${String(targets.length)} published${r.failed.length > 0 ? `, ${String(r.failed.length)} failed` : ''}`;
+    say(`  ${r.explorer.padEnd(10)} ${state}`);
+  }
+  if (outcome.incomplete.length > 0) {
+    warn(
+      `not published everywhere yet: ${outcome.incomplete.join(', ')}.`,
+      'The stack itself is complete. To try again, run: deploy-cli --stage explorers',
+    );
+  }
+  return outcome.exitCode;
+}

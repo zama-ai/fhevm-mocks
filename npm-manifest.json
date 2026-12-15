@@ -134,8 +134,10 @@
   "toolEnvVarNames": [
     "CI",
     "ETH_RPC_URL",
+    "FOUNDRY_CACHE_PATH",
     "FOUNDRY_CONFIG",
     "FOUNDRY_NO_STORAGE_CACHING",
+    "FOUNDRY_OUT",
     "FOUNDRY_PROFILE",
     "FOUNDRY_REMAPPINGS",
     "GIT_CONFIG_KEY_<N>",
