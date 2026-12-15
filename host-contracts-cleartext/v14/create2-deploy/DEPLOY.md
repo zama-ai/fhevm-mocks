@@ -232,6 +232,9 @@ deploy-cli --stage all
 
 You should see `OK - every terminal condition for the deploy`.
 
+The last stage then publishes the source on the block explorers of the chain. For Etherscan, set
+`ETHERSCAN_API_KEY` before you run `all`. See [Publish the source on the block explorers](#publish-the-source-on-the-block-explorers).
+
 ### Step 10: check the result
 
 ```sh
@@ -331,12 +334,27 @@ Run one with `deploy-cli --stage <stage>`. Every stage can be run again: what is
 | `offer-admin`  | E    | offers `ACLOwner` to the admin. The deployer is still root                          | deployer |
 | `accept-admin` | F    | the admin accepts: it owns the stack. With a multisig, waits for its transaction    | admin    |
 | `verify`       |      | checks every final condition; fails if one is not met                               | no tx    |
-| `all`          |      | the default: `compute` (skipped once anything was sent), `creates` to `accept-admin`, then `verify` | both |
+| `explorers`    |      | publishes the source on the block explorers of the chain. A failure here never fails `all` | no tx |
+| `all`          |      | the default: `compute` (skipped once anything was sent), `creates` to `accept-admin`, `verify`, then `explorers` | both |
 | `status`       |      | reads the chain: what is done, what is left, and why                                | no tx    |
 | `report`       |      | which steps ran, with their transactions. Local files only, no network. Also `--report` | no tx |
 | `log`          |      | every transaction sent, in order. Local files only, no network                      | no tx    |
 
 Add `--dry-run` to any single stage to simulate it without sending anything.
+
+### Publish the source on the block explorers
+
+`explorers` is the last stage of `all`. It publishes the source of every contract of the stack on the block
+explorers that `create2-deploy.config.json` lists for the chain, such as Etherscan and Blockscout on Hoodi.
+
+- It sends no transaction and needs no key. Run it again at any time: `deploy-cli --stage explorers`.
+- Etherscan needs an API key in `ETHERSCAN_API_KEY`. Without it, the stage skips Etherscan and says so.
+- It first rebuilds the stack against your `out/addresses.sol`, and checks that every contract matches the code
+  that was deployed. If one does not match, it submits nothing.
+- Each explorer is handled on its own: a failure on one does not stop the other.
+- In `all`, a failure here never fails the run: the stack is complete once `verify` passes. Run on its own, the
+  stage exits with an error while an explorer is missing a contract.
+- Free explorer APIs limit how fast you can call them, so the stage waits between calls. Expect a few minutes.
 
 ## 5. Hotfix a deployed stack
 
