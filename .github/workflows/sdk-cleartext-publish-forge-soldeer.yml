@@ -37,7 +37,9 @@ name: sdk-cleartext-publish-forge-soldeer
 #   resolve  no secret. Gate, the release commit and its version.
 #   prepare  no secret. pkg/ is what npm publishes, npm first, Soldeer state, build and check the zip, hand
 #            the files over.
-#   publish  the only job with the Soldeer token (environment `soldeer-publish`, release/* only). No
+#   token-check  pre-check only (check_only). The token reaches the job and soldeer.xyz accepts it; nothing
+#            pushed. Environment `soldeer-publish`, no checkout.
+#   publish  the job with the Soldeer token that pushes (environment `soldeer-publish`, release/* only). No
 #            checkout, no repository or dependency code: it pushes the files `prepare` checked.
 #   verify   no secret. What Soldeer serves is exactly pkg/ at the release commit.
 #   consumer-test  no secret. A fresh Foundry project installs that version from Soldeer as the README
@@ -46,8 +48,10 @@ name: sdk-cleartext-publish-forge-soldeer
 # Prerequisites:
 #   - the project @fhevm-forge exists on soldeer.xyz, owned by the account whose token is SOLDEER_TOKEN
 #     (created 2026-12-14);
-#   - environment `soldeer-publish` holds SOLDEER_TOKEN (created 2026-12-04). Environment secrets reach the
-#     `publish` job through `environment:`, also when this workflow is called: the caller passes no secret.
+#   - environment `soldeer-publish` holds SOLDEER_TOKEN (created 2026-12-04). Run by hand, the `publish` job
+#     reads it through `environment:`. Called, it gets it only if the caller passes SOLDEER_TOKEN by name
+#     (see `on.workflow_call.secrets`): GitHub gives a called workflow an empty string, with no error, for an
+#     environment secret its caller does not pass, even in a job that names the environment.
 #   - a manual run needs a copy of this workflow's `name` and inputs on main (GitHub lists a manual workflow
 #     only when its file exists on the default branch), like the other publish workflows.
 
@@ -69,6 +73,12 @@ on:
         required: false
         default: false
         type: boolean
+    secrets:
+      # An environment secret of `soldeer-publish`, passed by name by the caller (see the header). Not
+      # required: a dry run never reads it. A real run or a pre-check without it stops at its empty-token
+      # guard, before any push.
+      SOLDEER_TOKEN:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
@@ -488,6 +498,35 @@ jobs:
             echo ""
             echo "**Pre-check: nothing was pushed.** Step 4 of the release pushes ${NAME}~${VERSION} once npm serves it."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  # The pre-check of the token: the release workflow's `soldeer-check` runs it before anything is published,
+  # in a dry run too, so that a token missing in the called workflow, empty or refused stops the release
+  # before step 1, not at step 4 after npm. Logs in, pushes nothing.
+  token-check:
+    name: sdk-cleartext-publish-forge-soldeer/token-check
+    needs: resolve
+    if: ${{ inputs.check_only && needs.resolve.outputs.skip == 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: soldeer-publish
+    permissions: {} # no checkout: this job runs no repository code
+    steps:
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        with:
+          version: v1.5.1
+          cache: false # no restored cache in a job that holds the token
+
+      # `forge soldeer login --token` checks the token with soldeer.xyz, as in `publish`. FHEVM_PUSH_TOKEN as
+      # in `publish` (R-10).
+      - name: Check the Soldeer token
+        env:
+          FHEVM_PUSH_TOKEN: ${{ secrets.SOLDEER_TOKEN }}
+        run: |
+          set -euo pipefail
+          [[ -n "$FHEVM_PUSH_TOKEN" ]] || { echo "::error::SOLDEER_TOKEN is empty: the caller must pass it by name, and environment soldeer-publish must hold it"; exit 1; }
+          forge soldeer login --token "$FHEVM_PUSH_TOKEN" < /dev/null
+          echo "| Soldeer token | ✅ present and accepted by soldeer.xyz (login only, nothing pushed) |" >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     name: sdk-cleartext-publish-forge-soldeer/publish
