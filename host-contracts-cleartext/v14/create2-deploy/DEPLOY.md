@@ -232,8 +232,8 @@ deploy-cli --stage all
 
 You should see `OK - every terminal condition for the deploy`.
 
-The last stage then publishes the source on the block explorers of the chain. For Etherscan, set
-`ETHERSCAN_API_KEY` before you run `all`. See [Publish the source on the block explorers](#publish-the-source-on-the-block-explorers).
+The last stage then publishes the source on the block explorers of the chain. Set `ETHERSCAN_API_KEY` and
+`FHEVM_BLOCKSCOUT_API_KEY` before you run `all`. See [Publish the source on the block explorers](#publish-the-source-on-the-block-explorers).
 
 ### Step 10: check the result
 
@@ -348,13 +348,15 @@ Add `--dry-run` to any single stage to simulate it without sending anything.
 explorers that `create2-deploy.config.json` lists for the chain, such as Etherscan and Blockscout on Hoodi.
 
 - It sends no transaction and needs no key. Run it again at any time: `deploy-cli --stage explorers`.
-- Etherscan needs an API key in `ETHERSCAN_API_KEY`. Without it, the stage skips Etherscan and says so.
+- Etherscan needs an API key in `ETHERSCAN_API_KEY`, and Blockscout one in `FHEVM_BLOCKSCOUT_API_KEY`, from
+  [dev.blockscout.com](https://dev.blockscout.com). Without its key, the stage skips that explorer and says so.
 - It first rebuilds the stack against your `out/addresses.sol`, and checks that every contract matches the code
   that was deployed. If one does not match, it submits nothing.
 - Each explorer is handled on its own: a failure on one does not stop the other.
 - In `all`, a failure here never fails the run: the stack is complete once `verify` passes. Run on its own, the
   stage exits with an error while an explorer is missing a contract.
-- Free explorer APIs limit how fast you can call them, so the stage waits between calls. Expect a few minutes.
+- With both keys the stage takes a few minutes. A chain that Blockscout's central API does not serve can list the
+  instance's own `/api/` URL instead: it needs no key, but it is much slower, because it limits the rate of calls.
 
 ## 5. Hotfix a deployed stack
 
