@@ -353,6 +353,10 @@ explorers that `create2-deploy.config.json` lists for the chain, such as Ethersc
 - It first rebuilds the stack against your `out/addresses.sol`, and checks that every contract matches the code
   that was deployed. If one does not match, it submits nothing.
 - Each explorer is handled on its own: a failure on one does not stop the other.
+- It finds what to publish on chain: every factory call of the `creates` stage, by its salt and code. A contract
+  sent by hand, with no name in the journal, is found the same way.
+- With `--dry-run`, on an anvil, or in a `--fork` simulation, it matches every contract and submits nothing.
+- `upgrade-cli` and `hotfix-cli` run it too, as their last stage, for the implementations they create.
 - In `all`, a failure here never fails the run: the stack is complete once `verify` passes. Run on its own, the
   stage exits with an error while an explorer is missing a contract.
 - With both keys the stage takes a few minutes. A chain that Blockscout's central API does not serve can list the
@@ -382,6 +386,9 @@ hotfix-cli --deployment $STACK --out-dir record \
   --account fhevm-deployer --admin-account fhevm-admin --real <deploymentId>
 ```
 
-You should see `done (all)`. Then archive `record/` and `hotfix.config.json` as the stack's next event,
+You should see `done (all)`. Its last stage publishes the source of the new implementations on the chain's block
+explorers, as the deploy does ([Publish the source on the block explorers](#publish-the-source-on-the-block-explorers)):
+set the two keys first, or run `hotfix-cli --deployment $STACK --out-dir record --stage explorers` later. Then archive
+`record/` and `hotfix.config.json` as the stack's next event,
 `deployments/<chain>/<deploymentId>/<NN>-hotfix-v<N>.<p>-<date>/`, as
 [deployments/README.md](../../../deployments/README.md) describes, and run `make check`.

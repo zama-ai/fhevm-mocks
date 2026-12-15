@@ -369,6 +369,11 @@ upgrade-cli --stage verify
 You should see `OK - every terminal condition for the upgrade`, `v13 getter readings survived`,
 `cleartext handle(s) survived` and `one atomic ACLOwner.upgrade`.
 
+`all` then publishes the source of the new implementations on the chain's block explorers, as the deploy does:
+see [Publish the source on the block explorers](DEPLOY.md#publish-the-source-on-the-block-explorers). Set
+`ETHERSCAN_API_KEY` and `FHEVM_BLOCKSCOUT_API_KEY` first. A failure there never fails the upgrade. To publish
+again, run `upgrade-cli --stage explorers`; `--dry-run` matches the contracts and submits nothing.
+
 ### Step 17: commit the record
 
 ```sh
