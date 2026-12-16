@@ -51,6 +51,7 @@ import { cleanForgeDependencies } from './commands/clean-forge-dependencies.ts';
 import { installForgeDependencies } from './commands/install-forge-dependencies.ts';
 import { listForgeStdApi } from './commands/list-forge-std-api.ts';
 import { listPackages } from './commands/list-packages.ts';
+import { pathStatusCommand } from './commands/path-status.ts';
 import { scaffoldCommand } from './commands/scaffold.ts';
 import { publishCheck } from './commands/publish-check.ts';
 import { regCommand } from './commands/reg.ts';
@@ -266,6 +267,10 @@ async function run(options: ParsedRun): Promise<void> {
   }
   if (options.command === 'list-forge-std-api') {
     listForgeStdApi(options.workspaceRoot);
+    return;
+  }
+  if (options.command === 'path-status') {
+    process.exitCode = pathStatusCommand({ workspaceRoot: options.workspaceRoot, manifest, path: options.path });
     return;
   }
   if (options.command === 'list-packages') {

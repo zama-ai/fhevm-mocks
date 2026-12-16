@@ -58,6 +58,7 @@ export type CliOptions = {
     | 'install-forge-dependencies'
     | 'list-forge-std-api'
     | 'list-packages'
+    | 'path-status'
     | 'reg'
     | 'check-rule'
     | 'scaffold'
@@ -102,6 +103,10 @@ export type CliOptions = {
   | {
       readonly command: 'list-packages';
       readonly discovered: boolean;
+    }
+  | {
+      readonly command: 'path-status';
+      readonly path: string;
     }
   | {
       readonly command: 'reg';
@@ -330,6 +335,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let listForgeStdApiSelected = false;
   let listPackagesSelected = false;
   let listDiscoveredPackages = false;
+  let pathStatusPath: string | undefined;
   let regQuery: RegCommandInput | undefined;
   let checkRuleId: string | undefined;
   let scaffoldOptions:
@@ -906,6 +912,16 @@ Why:
       listDiscoveredPackages = options.discovered;
     });
   program
+    .command('path-status <path>')
+    .description(
+      'Tell where a path sits: its package, kind, installation root and dev owner, and whether you may edit it ' +
+        'in place. Exit 0: editable, or outside the manifest. Exit 1: frozen (a previous generation) or vendored ' +
+        '(a copy that a command refreshes). Exit 2: outside the workspace root.',
+    )
+    .action((path: string) => {
+      pathStatusPath = path;
+    });
+  program
     .command('reg [id]')
     .description(
       'Print one entry of the rule books, such as TOPOD-02, or with --section one of its sections only. ' +
@@ -1133,6 +1149,7 @@ Why:
     cleanForgeDependencies === undefined &&
     !listForgeStdApiSelected &&
     !listPackagesSelected &&
+    pathStatusPath === undefined &&
     regQuery === undefined &&
     checkRuleId === undefined &&
     scaffoldOptions === undefined &&
@@ -1444,6 +1461,16 @@ Why:
   if (listForgeStdApiSelected) {
     return {
       command: 'list-forge-std-api',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (pathStatusPath !== undefined) {
+    return {
+      command: 'path-status',
+      path: pathStatusPath,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,
