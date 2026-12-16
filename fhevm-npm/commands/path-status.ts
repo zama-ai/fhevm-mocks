@@ -1,40 +1,66 @@
-import { closeSync, existsSync, openSync, readSync, statSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import type { NpmManifest } from '../manifest.ts';
-import { type PathStatusFiles, pathStatus } from '../base/path-status.ts';
+import type { Verbosity } from '../base/verbosity.ts';
+import {
+  CONTAINED_KINDS,
+  type Contained,
+  type ContainedKind,
+  type PathStatusFiles,
+  pathStatus,
+} from '../base/path-status.ts';
+import { readHead } from '../base/checks/generated.ts';
 import { toolRoot } from '../base/paths.ts';
 import { gitVisibleFiles } from '../base/repository.ts';
-
-/** Enough bytes for the first lines of any file, read without loading the whole file. */
-const HEAD_BYTES = 4096;
 
 /** What `path-status` is asked for. */
 export type PathStatusCommandInput = {
   readonly workspaceRoot: string;
   readonly manifest: NpmManifest;
   readonly path: string;
+  /**
+   * 0: no `path` line, and one `contains` line that counts what lies below, per kind. 1 or more (`-v`): the
+   * `path` line from the workspace root, and one `contains` line per item.
+   */
+  readonly verbosity: Verbosity;
+  /** The kinds of `contains` items to list, one line each, in place of the counts. */
+  readonly show?: readonly ContainedKind[] | undefined;
 };
 
 /**
  * Prints where a path sits in the topology, one `field: value` per line, and returns the exit code: 0 when the
- * path is editable or outside the manifest, 1 when it is frozen, vendored or do-not-edit. `exists: no` marks a path
- * that does not exist yet. A `contains` line names a frozen or
- * vendored path below it, which does not change the exit code. A path outside the workspace root
- * throws, which the CLI turns into exit 2.
+ * path is editable or outside the manifest (no known reason not to edit it, which proves nothing), 1 when it is
+ * ignored, frozen, vendored, generated or do-not-edit. `exists: no` marks a path that does not exist yet. A
+ * `contains` line names what is not editable below a folder, which does not change the exit code. A path outside
+ * the workspace root throws, which the CLI turns into exit 2.
  */
 export function pathStatusCommand(input: PathStatusCommandInput): number {
-  const result = pathStatus({ ...input, toolRoot, files: diskFiles(input.workspaceRoot) });
+  const result = pathStatus({
+    workspaceRoot: input.workspaceRoot,
+    manifest: input.manifest,
+    path: input.path,
+    toolRoot,
+    files: diskFiles(input.workspaceRoot),
+  });
+  const contains =
+    input.show !== undefined
+      ? result.contains.filter(({ kind }) => input.show?.includes(kind)).map(({ text }) => text)
+      : input.verbosity > 0
+        ? result.contains.map(({ text }) => text)
+        : summary(result.contains);
   const lines: [string, string | undefined][] = [
-    ['path', result.path],
+    ['path', input.verbosity > 0 ? result.path : undefined],
     ['exists', result.exists ? undefined : 'no'],
     ['package', result.package],
     ['kind', result.kind],
-    ['installation root', result.installationRoot],
+    ['install in', installInLine(result.package, result.installIn, input.verbosity)],
     ['dev owner', result.devOwner],
+    ['sensitive', result.sensitive],
     ['status', result.status],
     ...result.reasons.map((reason): [string, string] => ['reason', reason]),
-    ...result.contains.map((zone): [string, string] => ['contains', zone]),
+    ...contains.map((line): [string, string] => ['contains', line]),
   ];
   for (const [field, value] of lines) if (value !== undefined) console.log(`${field}: ${value}`);
   return result.status === 'editable' || result.status === 'outside-manifest' ? 0 : 1;
@@ -46,20 +72,42 @@ function diskFiles(workspaceRoot: string): PathStatusFiles {
   let visible: readonly string[] | undefined;
   return {
     exists: (key) => existsSync(absolute(key)),
-    head: (key) => {
-      const path = absolute(key);
-      if (!existsSync(path) || !statSync(path).isFile()) return undefined;
-      const descriptor = openSync(path, 'r');
-      try {
-        const buffer = Buffer.alloc(HEAD_BYTES);
-        return buffer.toString('utf8', 0, readSync(descriptor, buffer, 0, HEAD_BYTES, 0));
-      } finally {
-        closeSync(descriptor);
-      }
-    },
+    head: (key) => readHead(absolute(key)),
     filesBelow: (key) => {
       visible ??= gitVisibleFiles(workspaceRoot).map((file) => `./${file}`);
       return visible.filter((file) => key === '.' || file.startsWith(`${key}/`));
     },
+    ignored: (key) =>
+      key !== '.' && spawnSync('git', ['-C', workspaceRoot, 'check-ignore', '-q', '--', key.slice(2)]).status === 0,
   };
+}
+
+/** One line that counts, per kind, what lies below a folder; none when nothing does. */
+function summary(contains: readonly Contained[]): readonly string[] {
+  if (contains.length === 0) return [];
+  const counts = CONTAINED_KINDS.map((kind) => ({
+    kind,
+    count: contains.filter((item) => item.kind === kind).reduce((total, item) => total + item.count, 0),
+  })).filter(({ count }) => count > 0);
+  const label = ({ kind, count }: { kind: Contained['kind']; count: number }): string =>
+    kind === 'published'
+      ? `${count} published package${count === 1 ? '' : 's'}`
+      : kind === 'do-not-edit'
+        ? `${count} do-not-edit file${count === 1 ? '' : 's'}`
+        : `${count} ${kind} path${count === 1 ? '' : 's'}`;
+  return [`${counts.map(label).join(', ')} below; --show <kinds> or -v lists them`];
+}
+
+/**
+ * The `install in` value: none by default for the workspace root `.`, where most packages install; `none` for a
+ * package that nothing installs on its own; nothing for a path that no entry holds. `-v` prints `.` as well.
+ */
+function installInLine(
+  packageKey: string | undefined,
+  installIn: string | undefined,
+  verbosity: Verbosity,
+): string | undefined {
+  if (packageKey === undefined) return undefined;
+  if (installIn === undefined) return 'none';
+  return installIn === '.' && verbosity === 0 ? undefined : installIn;
 }

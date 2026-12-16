@@ -15,6 +15,7 @@ export type UnruledCheck =
   | 'fhevm-chains-origin'
   | 'forge-fhevm-std-parity'
   | 'forge-scripts'
+  | 'generated-declared'
   | 'json-schema-coverage'
   | 'json-schema-document'
   | 'json-schema-reference'

@@ -270,7 +270,13 @@ async function run(options: ParsedRun): Promise<void> {
     return;
   }
   if (options.command === 'path-status') {
-    process.exitCode = pathStatusCommand({ workspaceRoot: options.workspaceRoot, manifest, path: options.path });
+    process.exitCode = pathStatusCommand({
+      workspaceRoot: options.workspaceRoot,
+      manifest,
+      path: options.path,
+      verbosity: options.verbosity,
+      show: options.show,
+    });
     return;
   }
   if (options.command === 'list-packages') {

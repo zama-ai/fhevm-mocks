@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
+import { regHasBook, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
 
 const CLI = fileURLToPath(new URL('../fhevm-npm.ts', import.meta.url));
 
@@ -306,6 +306,33 @@ test('reg --list <head> lists only the IDs that start with <head>-', () => {
   );
 });
 
+test('reg --list <area prefix> lists the definitions, then the rules, of that area', () => {
+  const books = fixture();
+
+  assert.deepEqual(regList({ ...books, head: 'TOPO' }), ['TOPOD-02', 'TOPOR-01', 'TOPOR-02', 'TOPOR-03', 'TOPOR-10']);
+  assert.equal(regHasBook({ ...books, head: 'TOPO' }), true);
+  assert.equal(regHasBook({ ...books, head: 'TOPOR' }), true);
+  assert.equal(regHasBook({ ...books, head: 'XYZD' }), false);
+  assert.equal(regHasBook({ ...books, head: 'TOP' }), false);
+});
+
+test('reg --list TOPO prints every topology definition and rule, and no issue', () => {
+  const result = spawnSync(process.execPath, [CLI, 'reg', '--list', 'TOPO'], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const ids = result.stdout.trim().split('\n');
+  assert.equal(ids[0], 'TOPOD-01');
+  assert.ok(ids.includes('TOPOR-01'), result.stdout);
+  assert.ok(ids.indexOf('TOPOD-13') < ids.indexOf('TOPOR-01'), 'the definitions come first');
+  assert.ok(!ids.some((id) => id.startsWith('TOPOI-')), 'issues are listed with --list TOPOI only');
+});
+
+test('reg --list with a head that names no book exits 1 and says so', () => {
+  const result = spawnSync(process.execPath, [CLI, 'reg', '--list', 'NOPE'], { encoding: 'utf8' });
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /no book/);
+});
+
 test('reg --list prints the topology definitions from TOPOD-01 to TOPOD-13', () => {
   const result = spawnSync(process.execPath, [CLI, 'reg', '--list', 'TOPOD'], {
     encoding: 'utf8',
@@ -508,7 +535,7 @@ test('reg --list <rule ID> lists the sub-rule IDs of ## Rule, in their order, an
   assert.equal(unknown, false);
 });
 
-test('reg --list TOPOR-01 prints TOPOR-01.1 to TOPOR-01.4, and an unknown rule exits 1', () => {
+test('reg --list TOPOR-01 prints TOPOR-01.1 to TOPOR-01.5, and an unknown rule exits 1', () => {
   const list = (head: string): ReturnType<typeof spawnSync> =>
     spawnSync(process.execPath, [CLI, 'reg', '--list', head], {
       encoding: 'utf8',
@@ -517,7 +544,7 @@ test('reg --list TOPOR-01 prints TOPOR-01.1 to TOPOR-01.4, and an unknown rule e
   const known = list('TOPOR-01');
   assert.equal(known.stderr, '');
   assert.equal(known.status, 0);
-  assert.equal(known.stdout, 'TOPOR-01.1\nTOPOR-01.2\nTOPOR-01.3\nTOPOR-01.4\n');
+  assert.equal(known.stdout, 'TOPOR-01.1\nTOPOR-01.2\nTOPOR-01.3\nTOPOR-01.4\nTOPOR-01.5\n');
 
   const unknown = list('TOPOR-99');
   assert.equal(unknown.status, 1);

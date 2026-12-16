@@ -377,6 +377,7 @@ const NOT_PATHS = new Set([
   '#/$defs/pinnedSource/properties/tag',
   '#/$defs/pinnedSource/properties/commit',
   '#/$defs/pinnedSource/properties/digest',
+  '#/$defs/generatedElement/properties/by',
   '#/$defs/vendoredElement/properties/reason',
   '#/$defs/vendoredElement/properties/rewrites/items/properties/from',
   '#/$defs/vendoredElement/properties/rewrites/items/properties/to',

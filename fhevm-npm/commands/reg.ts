@@ -1,6 +1,6 @@
 import type { RegLookup } from '../base/reg.ts';
 import { fileURLToPath } from 'node:url';
-import { isEntryId, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
+import { isEntryId, regHasBook, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
 
 /** The books and their kinds, in the repository that holds this tool, as enforced-rules.ts reads them. */
 const RULES_ROOT = fileURLToPath(new URL('../../rules', import.meta.url));
@@ -29,7 +29,7 @@ export type RegCommandInput =
 /**
  * Prints one entry of the rule books, one section of it, its section names, the list of IDs, or the sub-rule
  * IDs of a rule, and returns the exit code: 0 when found, 1 when the ID or the section does not exist.
- * `exists` prints nothing. A list exits 0, even when empty. A book that cannot be read throws, and the CLI
+ * `exists` prints nothing. A list exits 0, even when empty, and 1 when its head names no book and no area. A book that cannot be read throws, and the CLI
  * exits 2.
  */
 export function regCommand(input: RegCommandInput): number {
@@ -44,11 +44,14 @@ export function regCommand(input: RegCommandInput): number {
   }
 
   if (input.mode === 'list') {
-    const ids = regList({
-      rulesRoot: RULES_ROOT,
-      kindsRoot: KINDS_ROOT,
-      head: input.head,
-    });
+    const books = { rulesRoot: RULES_ROOT, kindsRoot: KINDS_ROOT };
+    if (input.head !== undefined && !regHasBook({ ...books, head: input.head })) {
+      console.error(
+        `🛑 no book holds IDs that start with '${input.head}-', and no area has the prefix '${input.head}'`,
+      );
+      return 1;
+    }
+    const ids = regList({ ...books, head: input.head });
     if (ids.length > 0) console.log(ids.join('\n'));
     return 0;
   }

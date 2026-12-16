@@ -205,6 +205,14 @@ const deployedFromOlderSchema = z
   })
   .strict();
 
+/** A file or a folder, relative to the entry, that a generator writes: edit its source, then rerun `by`. */
+const generatedElementSchema = z
+  .object({
+    relPath: z.string().regex(PREFIXED_PATH, 'must be a safe path with a leading ./'),
+    by: z.string().min(1),
+  })
+  .strict();
+
 const vendoredElementSchema = z
   .object({
     relPath: z.string().regex(PREFIXED_PATH, 'must be a safe path with a leading ./'),
@@ -310,6 +318,7 @@ const packageEntrySchema = z
     distribution: distributionSchema.optional(),
     mirror: mirrorSchema.optional(),
     vendored: z.array(vendoredElementSchema).min(1).optional(),
+    generated: z.array(generatedElementSchema).min(1).optional(),
     note: z.string().min(1).optional(),
   })
   .strict()
@@ -321,6 +330,11 @@ const packageEntrySchema = z
     }
     if (entry.memberOf === '.') {
       issue(context, ['memberOf'], "'.' is the default installation root — omit memberOf");
+    }
+
+    if (entry.generated !== undefined) {
+      const paths = entry.generated.map((element) => element.relPath);
+      if (new Set(paths).size !== paths.length) issue(context, ['generated'], 'must not contain duplicate relPath');
     }
 
     if (entry.vendored !== undefined) {
@@ -391,6 +405,7 @@ const packageEntrySchema = z
       forbid(entry.consumerTests, context, 'consumerTests', 'a non-package cannot select consumer tests');
       forbid(entry.mirror, context, 'mirror', 'a non-package cannot be mirrored');
       forbid(entry.vendored, context, 'vendored', 'a non-package cannot own vendored content');
+      forbid(entry.generated, context, 'generated', 'a non-package cannot own generated content: its package does');
     }
 
     if (entry.kind === 'workspace-root') {

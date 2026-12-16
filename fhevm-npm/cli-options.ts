@@ -1,5 +1,6 @@
 import type { RegCommandInput } from './commands/reg.ts';
-import { Command, Option } from 'commander';
+import { Command, InvalidArgumentError, Option } from 'commander';
+import { CONTAINED_KINDS, type ContainedKind } from './base/path-status.ts';
 import { resolve } from 'node:path';
 
 import { defaultWorkspaceRoot } from './base/paths.ts';
@@ -107,6 +108,8 @@ export type CliOptions = {
   | {
       readonly command: 'path-status';
       readonly path: string;
+      /** The kinds of `contains` items to list; undefined lists none, only their counts (or all with -v). */
+      readonly show: readonly ContainedKind[] | undefined;
     }
   | {
       readonly command: 'reg';
@@ -306,6 +309,15 @@ function addRuleIdOptionBelow(
   }
 }
 
+function parseContainedKinds(value: string): readonly ContainedKind[] {
+  const kinds = value.split(',').map((kind) => kind.trim());
+  const unknown = kinds.filter((kind) => !(CONTAINED_KINDS as readonly string[]).includes(kind));
+  if (unknown.length > 0) {
+    throw new InvalidArgumentError(`unknown kind ${unknown.join(', ')}: use ${CONTAINED_KINDS.join(', ')}`);
+  }
+  return kinds as ContainedKind[];
+}
+
 export function parseCliOptions(argv: readonly string[], ran: { commandPath?: string } = {}): CliOptions {
   const program = new Command()
     .name('fhevm-npm')
@@ -336,6 +348,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let listPackagesSelected = false;
   let listDiscoveredPackages = false;
   let pathStatusPath: string | undefined;
+  let pathStatusShow: readonly ContainedKind[] | undefined;
   let regQuery: RegCommandInput | undefined;
   let checkRuleId: string | undefined;
   let scaffoldOptions:
@@ -914,12 +927,23 @@ Why:
   program
     .command('path-status <path>')
     .description(
-      'Tell where a path sits: its package, kind, installation root and dev owner, and whether you may edit it ' +
-        'in place. Exit 0: editable, or outside the manifest. Exit 1: frozen (a previous generation) or vendored ' +
-        '(a copy that a command refreshes). Exit 2: outside the workspace root.',
+      'Tell where a path sits: its package, kind, where to install it, its dev owner, whether npm publishes it ' +
+        '(sensitive), and whether you may edit it in place. Exit 0: editable or outside-manifest (no known reason ' +
+        'not to edit it, which proves nothing). Exit 1: ignored (git ignores it), frozen (a previous generation), ' +
+        'vendored (a copy that a command refreshes), generated (a declared generated path: rerun its command) or ' +
+        'do-not-edit (a lockfile, or its first lines say so). Exit 2: outside the workspace root. For a folder, ' +
+        'one contains line counts what lies below that is published or not editable; --show or -v lists them. ' +
+        'install in: where to run npm install when it is not the workspace root (.), or none when nothing ' +
+        'installs the package on its own; sensitive: npm may publish the path.',
     )
-    .action((path: string) => {
+    .option(
+      '--show <kinds>',
+      `list the contains items of these kinds, comma-separated: ${CONTAINED_KINDS.join(', ')}`,
+      parseContainedKinds,
+    )
+    .action((path: string, options: { readonly show?: readonly ContainedKind[] }) => {
       pathStatusPath = path;
+      pathStatusShow = options.show;
     });
   program
     .command('reg [id]')
@@ -932,8 +956,9 @@ Why:
     .option('--exists', 'print nothing; exit 0 if the ID (and the --section) exists, 1 if not', false)
     .option(
       '--list [head]',
-      'print every ID, one per line; with <head>, such as TOPOD, only the IDs of that book; with a rule ID, such as ' +
-        'TOPOR-01, its sub-rule IDs',
+      'print every ID, one per line; with <head>, such as TOPOD, only the IDs of that book; with the prefix of an ' +
+        'area, such as TOPO, its definitions then its rules; with a rule ID, such as TOPOR-01, its sub-rule IDs. ' +
+        'Exit 1 when <head> names no book and no area',
     )
     .action((id: string | undefined, options: RawRegOptions) => {
       regQuery = regCommandInput({
@@ -1471,6 +1496,7 @@ Why:
     return {
       command: 'path-status',
       path: pathStatusPath,
+      show: pathStatusShow,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,

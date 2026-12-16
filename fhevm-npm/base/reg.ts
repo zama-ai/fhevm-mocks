@@ -18,7 +18,10 @@ export type RegLookupInput = {
 export type RegListInput = {
   readonly rulesRoot: string;
   readonly kindsRoot: string;
-  /** Keep only the IDs that start with `<head>-`, such as TOPOD; absent for every ID. */
+  /**
+   * Keep only the IDs that start with `<head>-`, such as TOPOD; or, for the prefix of an area, such as TOPO,
+   * the IDs of its definitions and its rules. Absent for every ID.
+   */
   readonly head?: string | undefined;
 };
 
@@ -33,11 +36,19 @@ export type RegLookup =
       readonly reason: string;
     };
 
-/** One book: the folder of its entries, and the head every ID of the book starts with, as `TOPOD`. */
+/**
+ * One book: the folder of its entries, the head every ID of the book starts with, as `TOPOD`, the prefix of its
+ * area, as `TOPO`, and its kind, as `definitions`.
+ */
 type Book = {
   readonly entries: string;
   readonly head: string;
+  readonly prefix: string;
+  readonly kind: string;
 };
+
+/** The kinds that an area prefix lists, in this order: the terms before the rules that use them. */
+const AREA_KINDS: readonly string[] = ['definitions', 'rules'];
 
 const README = 'README.md';
 const ENTRIES = 'entries';
@@ -177,8 +188,25 @@ function readEntry(input: RegLookupInput): RegLookup {
  * entry files that have the ID form of their book. Book by book, and in number order within a book.
  */
 export function regList(input: RegListInput): string[] {
-  const books = loadBooks(input).filter((book: Book) => input.head === undefined || book.head === input.head);
-  return books.flatMap((book: Book) => bookIds(book));
+  return selectBooks(input).flatMap((book: Book) => bookIds(book));
+}
+
+/** True when `head` names a book, as TOPOD, or the prefix of an area that has definitions or rules, as TOPO. */
+export function regHasBook(input: RegListInput & { readonly head: string }): boolean {
+  return selectBooks(input).length > 0;
+}
+
+function selectBooks(input: RegListInput): Book[] {
+  const books = loadBooks(input);
+  const head = input.head;
+  if (head === undefined) return books;
+
+  const exact = books.filter((book: Book) => book.head === head);
+  if (exact.length > 0) return exact;
+
+  return books
+    .filter((book: Book) => head !== '' && book.prefix === head && AREA_KINDS.includes(book.kind))
+    .sort((a: Book, b: Book) => AREA_KINDS.indexOf(a.kind) - AREA_KINDS.indexOf(b.kind));
 }
 
 /** The IDs of one book, in number order: TOPOR-02 before TOPOR-10. */
@@ -234,6 +262,8 @@ function loadBooks(input: RegListInput): Book[] {
 
     books.push({
       entries: join(folder, ENTRIES),
+      prefix,
+      kind,
       head: `${prefix}${kindLetter({
         kindsRoot: input.kindsRoot,
         kind,

@@ -605,6 +605,15 @@ function copyRealTree(): RealTreeCopy {
     mkdirSync(dirname(target), { recursive: true });
     cpSync(join(packageDirectory(SOURCE_WORKSPACE, key), 'package.json'), target);
   }
+  // TOPOR-01.5: every declared generated path exists.
+  for (const [key, entry] of Object.entries(SOURCE_MANIFEST['packages'] as JsonObject)) {
+    for (const element of ((entry as JsonObject)['generated'] ?? []) as JsonObject[]) {
+      const relPath = String(element['relPath']).slice(2);
+      cpSync(join(packageDirectory(SOURCE_WORKSPACE, key), relPath), join(packageDirectory(workspace, key), relPath), {
+        recursive: true,
+      });
+    }
+  }
 
   return {
     workspace,

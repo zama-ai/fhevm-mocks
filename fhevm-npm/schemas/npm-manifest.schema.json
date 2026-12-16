@@ -311,6 +311,23 @@
         }
       }
     },
+    "generatedElement": {
+      "type": "object",
+      "description": "One file or folder that a generator writes, and the command that writes it.",
+      "required": ["relPath", "by"],
+      "additionalProperties": false,
+      "properties": {
+        "relPath": {
+          "description": "The generated file or folder, relative to this entry's own key and written with a leading `./`.",
+          "$ref": "#/$defs/prefixedRelativePath"
+        },
+        "by": {
+          "type": "string",
+          "description": "The command that writes it: edit its source, then run this command.",
+          "minLength": 1
+        }
+      }
+    },
     "vendoredElement": {
       "type": "object",
       "description": "One directory of byte-for-byte copies: the whole directory when `files` is absent, otherwise only the files named.",
@@ -567,6 +584,16 @@
             "$ref": "#/$defs/vendoredElement"
           }
         },
+        "generated": {
+          "type": "array",
+          "description": "Files or folders inside this package that a generator writes: never edited by hand. Omitted when the package holds no generated file.",
+          "$comment": "A file whose first lines carry a generated banner must lie under one of these paths or under a vendored one; `check --rule TOPOR-01` fails otherwise (TOPOR-01.5).",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/generatedElement"
+          }
+        },
         "note": {
           "type": "string",
           "description": "Anything else a reader needs that no package.json field can hold. Prose, one sentence.",
@@ -717,6 +744,9 @@
                 },
                 {
                   "required": ["vendored"]
+                },
+                {
+                  "required": ["generated"]
                 }
               ]
             }

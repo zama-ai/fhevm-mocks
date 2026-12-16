@@ -2,8 +2,7 @@
 
 Topology is how the workspace is cut into packages: which packages exist, the kind of each, where each installs, and
 which package owns which. Read this page before you edit a file, add, remove, move or rename a package, or change
-`npm-manifest.json`. Each ID below is one entry: `./fhevm-npm-cli reg <ID>` prints it, `reg --list TOPOD` and
-`reg --list TOPOR` list the terms and the rules.
+`npm-manifest.json`. Each ID below is one entry: `./fhevm-npm-cli reg <ID>` prints it.
 
 ## The model
 
@@ -11,7 +10,9 @@ which package owns which. Read this page before you edit a file, add, remove, mo
   (TOPOD-02).
 - **`npm-manifest.json` is the source of truth** (TOPOD-03). A package is a folder with a `package.json`, and each has
   one entry, keyed `./<folder>`. The entries give each package its kind, its membership, its installation root and its
-  dev owner. Every `package.json` that git sees has an entry (TOPOR-01).
+  dev owner. Every `package.json` that git sees has an entry, except under a folder of `inventory.exclude` and under
+  `fhevm-npm/`, the validator (TOPOR-01.1). A file that a generator writes lies under a `generated` path of its entry
+  (TOPOR-01.5).
 - **Kinds**: each entry has one.
 
   | Kind                | What it is                                                           | Member | Leaves the workspace |
@@ -35,21 +36,30 @@ which package owns which. Read this page before you edit a file, add, remove, mo
 
 The data changes: read it from the CLI, never from memory.
 
-- `./fhevm-npm-cli list-packages`: every entry with its kind. `--discovered`: every `package.json` git sees.
-- `./fhevm-npm-cli path-status <path>`: the package, kind, installation root and dev owner of a path, and whether you
-  may edit it. Exit 1 means don't edit it: the status is `frozen` (a previous generation), `vendored` (a copy) or
-  `do-not-edit` (the file says so), and each `reason` line says what to do instead. For a folder, `contains` lines
-  name what is read-only below it.
+- `./fhevm-npm-cli list-packages`: every entry with its kind. `--discovered`: the package folders that TOPOR-01.1
+  counts.
+- `./fhevm-npm-cli path-status <path>`: where a path sits and whether you may edit it. For a folder,
+  `--show <kinds>` lists what lies below, such as `--show vendored,generated`. `path-status --help` lists every
+  status, option and exit code.
+- `./fhevm-npm-cli reg --list TOPOD`: the IDs of the topology definitions, one per line.
+- `./fhevm-npm-cli reg --list TOPOR`: the IDs of the topology rules, one per line. `reg --list TOPO` prints both.
 - `./fhevm-npm-cli reg <ID>`: one entry. `reg --sections <ID>`: its sections, such as `definition` or `rule`.
 
 ## Where to work
 
-- Run `path-status` before you edit a path. Exit 1: don't edit it, follow its `reason`.
-- Install at the `installation root` that `path-status` prints, never in the package folder. `make install` installs
-  every root.
+- Run `path-status` before you edit a path. Exit 1: don't edit it, follow its `reason`. Exit 0 is no proof that an
+  edit is safe.
+- A `sensitive` line: npm may publish the path. Put nothing private there.
+- Run `npm install` at the workspace root `.`, never in the package folder. When `path-status` prints `install in`,
+  run it there instead; `install in: none`: nothing installs the package on its own. `make install` installs every
+  root.
+- Do: when a generator writes a new file with a generated banner, add its path to `generated` of its entry in
+  `npm-manifest.json`, with the command that writes it. TOPOR-01.5 fails until you do.
 
 ## Verify
 
 - After a topology change, run `./fhevm-npm-cli check --rule TOPOR-<NN> --root .` for 01, 03, 04 and 05. Exit 0: the
   rule holds. Exit 1: each line is a finding.
 - No make target runs `check --rule`: run it yourself.
+- These checks don't cover dependencies or moves. A move, a rename or a dependency change can pass every check and
+  still be incomplete.

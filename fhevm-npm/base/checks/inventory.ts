@@ -4,6 +4,7 @@ import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
 import type { DuplicateJsonKey } from '../json.ts';
 import { duplicateJsonKeys } from '../json.ts';
+import { inspectGeneratedDeclared } from './generated.ts';
 import { packageJsonPath } from './package-names.ts';
 import { packageDirectory, toolRoot } from '../paths.ts';
 import { gitVisibleFiles } from '../repository.ts';
@@ -23,6 +24,7 @@ export function inspectInventory(workspaceRoot: string, manifest: NpmManifest): 
       workspaceRoot,
       manifest,
     }),
+    ...inspectGeneratedDeclared(workspaceRoot, manifest),
   ];
   return {
     checkedPackageKeys: [...new Set([...Object.keys(manifest.packages), ...discoveredPackageKeys])].sort(),
@@ -111,7 +113,7 @@ export type InventoryPathsInput = {
 
 /**
  * NR-73: each manifest path that exists resolves, after following symlinks, inside its root: the workspace root,
- * or the entry's folder for `vendored[].relPath`.
+ * or the entry's folder for `vendored[].relPath` and `generated[].relPath`.
  */
 export function validateInventoryPaths(input: InventoryPathsInput): readonly Violation[] {
   const { workspaceRoot, manifest } = input;
@@ -148,6 +150,16 @@ export function validateInventoryPaths(input: InventoryPathsInput): readonly Vio
         `'publishedRelPath'`,
         packageDirectory(workspaceRoot, entry.publishedRelPath),
         workspaceRoot,
+      );
+    }
+
+    for (const [index, generated] of (entry.generated ?? []).entries()) {
+      checkExistingPath(
+        violations,
+        key,
+        `'generated[${index}].relPath'`,
+        resolve(directory, generated.relPath.slice(2)),
+        directory,
       );
     }
 
