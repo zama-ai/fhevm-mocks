@@ -5,10 +5,6 @@ group: Packages
 short: Each installation root lists exactly its members by explicit path; the kind decides membership, a published name has one member, and a member lives in its root's folder.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - TOPOI-07
-  - TOPOI-08
-  - TOPOI-09
 ---
 
 ## Rule

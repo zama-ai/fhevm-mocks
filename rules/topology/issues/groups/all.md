@@ -24,54 +24,6 @@ first, then resolve the field.
 
 Affects TOPOR-01.3.
 
-<a id="topoi-07"></a>
-
-## TOPOI-07: Glob entries never shown failing `[TODO]`
-
-> No test shows check workspaces failing on a glob entry in the real tree.
-
-#### Gap
-
-`check workspaces` has the check of TOPOR-03.1, but no test shows it failing in the real tree.
-
-#### Fix
-
-Add a test that fails on a glob entry in a copy of the real tree.
-
-Affects TOPOR-03.1.
-
-<a id="topoi-08"></a>
-
-## TOPOI-08: Shared member names never shown failing `[TODO]`
-
-> No test shows check workspaces failing on a name held by two published members in the real tree.
-
-#### Gap
-
-`check workspaces` has the check of TOPOR-03.4, but no test shows it failing in the real tree.
-
-#### Fix
-
-Add a test that fails on two published members with one name, in a copy of the real tree.
-
-Affects TOPOR-03.4.
-
-<a id="topoi-09"></a>
-
-## TOPOI-09: A member inside another root never shown failing `[TODO]`
-
-> No test shows check workspaces failing on a member of the `.` root that lies inside another installation root.
-
-#### Gap
-
-No test shows the check of TOPOR-03.5 failing on a `.` member inside another root, in the real tree.
-
-#### Fix
-
-Add a test that fails on such a member, in a copy of the real tree.
-
-Affects TOPOR-03.5.
-
 <a id="topoi-10"></a>
 
 ## TOPOI-10: A published name ending in -dev never shown failing `[TODO]`
