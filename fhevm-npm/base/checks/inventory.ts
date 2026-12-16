@@ -1,8 +1,9 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
-
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
+import type { DuplicateJsonKey } from '../json.ts';
+import { duplicateJsonKeys } from '../json.ts';
 import { packageJsonPath } from './package-names.ts';
 import { packageDirectory, toolRoot } from '../paths.ts';
 import { gitRepositoryRoot, gitVisibleFiles } from '../repository.ts';
@@ -15,7 +16,9 @@ export type InventoryInspection = {
 export function inspectInventory(workspaceRoot: string, manifest: NpmManifest): InventoryInspection {
   const discoveredPackageKeys = discoverPackageKeys(workspaceRoot, manifest);
   const repositoryRoot = gitRepositoryRoot(workspaceRoot);
+  const manifestText = readFileSync(resolve(workspaceRoot, 'npm-manifest.json'), 'utf8');
   const violations = [
+    ...validateUniquePackageKeys(manifestText),
     ...validateInventorySets(manifest, discoveredPackageKeys),
     ...validateInventoryPaths(workspaceRoot, repositoryRoot, manifest),
   ];
@@ -50,6 +53,20 @@ export function discoverPackageKeys(
   }
 
   return [...keys].sort();
+}
+
+/**
+ * NR-71: `npm-manifest.json` writes each key of `packages` once. `JSON.parse` keeps only the last copy of a key
+ * written twice, so this check reads the raw text.
+ */
+export function validateUniquePackageKeys(manifestText: string): readonly Violation[] {
+  return duplicateJsonKeys(manifestText)
+    .filter((duplicate: DuplicateJsonKey) => duplicate.pointer === '/packages')
+    .map((duplicate: DuplicateJsonKey) => ({
+      rule: 'NR-71',
+      packageKey: './npm-manifest.json',
+      message: `key '${duplicate.key}' is written ${duplicate.count} times in packages`,
+    }));
 }
 
 export function validateInventorySets(

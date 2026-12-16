@@ -5,7 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { discoverPackageKeys, validateInventoryPaths, validateInventorySets } from '../base/checks/inventory.ts';
+import {
+  discoverPackageKeys,
+  inspectInventory,
+  validateInventoryPaths,
+  validateInventorySets,
+} from '../base/checks/inventory.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
 test('manifest coverage excludes configured trees and the autonomous validator package', () => {
@@ -78,6 +83,41 @@ test('manifest coverage keeps a package whose path git quotes: a non-ASCII chara
       recursive: true,
       force: true,
     });
+  }
+});
+
+test('manifest coverage reports a packages key written twice, which JSON.parse merges into one', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-inventory-duplicate-'));
+  try {
+    execFileSync('git', ['init', '--quiet', workspace]);
+    writePackageJson(workspace);
+    writePackageJson(join(workspace, 'standalone'));
+
+    const root = '{ "kind": "workspace-root", "name": "workspace", "private": true, "member": false }';
+    const standalone = '{ "kind": "standalone", "name": "consumer", "member": false }';
+    const text = [
+      '{',
+      '  "packageJson": { "published": { "required": ["name", "version"], "excluded": ["private"] } },',
+      '  "packages": {',
+      `    ".": ${root},`,
+      `    "./standalone": ${standalone},`,
+      `    "./standalone": ${standalone}`,
+      '  }',
+      '}',
+      '',
+    ].join('\n');
+    writeFileSync(join(workspace, 'npm-manifest.json'), text);
+
+    const manifest = parseTestNpmManifest(JSON.parse(text) as Parameters<typeof parseTestNpmManifest>[0]);
+    assert.deepEqual(inspectInventory(workspace, manifest).violations, [
+      {
+        rule: 'NR-71',
+        packageKey: './npm-manifest.json',
+        message: "key './standalone' is written 2 times in packages",
+      },
+    ]);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
   }
 });
 
