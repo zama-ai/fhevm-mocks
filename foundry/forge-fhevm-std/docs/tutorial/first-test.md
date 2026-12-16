@@ -5,7 +5,7 @@ description: Encrypt an input, call FHECounter as the right account, and decrypt
 
 # Write the first test
 
-The test does three things, in this order: encrypt an amount, send the amount to `FHECounter`, and decrypt `_count`.
+The test encrypts an amount, sends it to `FHECounter`, and decrypts `_count`.
 
 ## The test
 
@@ -62,19 +62,15 @@ contract FHECounterTest is TestFhevm {
 }
 ```
 
-## What each part does
+## Notes
 
-- **`is TestFhevm`.** `TestFhevm` extends the `Test` of forge-std, and the constructor of `TestFhevm` deploys the
-  cleartext FHEVM stack. Keep the call to `super.setUp()` when you override `setUp`.
-- **`test_countStartsUninitialized`.** Before the first `increment`, `_count` is the zero handle: no encrypted value
-  exists yet. The test compares the handle, with `euint32.unwrap`, not a decrypted value.
-- **`encryptUint32(5, address(counter), alice)`.** Encrypts 5 for one contract and one account. The call returns the
-  encrypted amount and the input proof, which `FHECounter` passes to `FHE.fromExternal`.
-- **`vm.prank(alice)`.** The input proof is valid only when the account that the input was encrypted for sends the
-  transaction. [Reading an error](reading-an-error.md) shows what happens otherwise.
-- **`decrypt(counter.getCount(), address(counter), "alice")`.** Decrypts `_count` as Alice, the account of
-  `makeAddr("alice")`. The decryption works because `FHECounter` called `FHE.allow(_count, msg.sender)` with Alice as
-  the sender. The result is typed: `uint32` for an `euint32`.
+- `TestFhevm`'s constructor deploys the cleartext FHEVM stack. Keep the `super.setUp()` call when you override
+  `setUp`.
+- `test_countStartsUninitialized` compares handles with `euint32.unwrap`: before the first `increment`, `_count` is
+  the zero handle, and there is no value to decrypt.
+- `decrypt` returns a typed value: `uint32` for an `euint32`. `"alice"` is the wallet label that `makeAddr("alice")`
+  uses.
+- [Reading an error](reading-an-error.md) shows what fails without `vm.prank(alice)`.
 
 ## Run the test
 
@@ -94,8 +90,8 @@ Suite result: ok. 3 passed; 0 failed; 0 skipped
 
 ## Learn more
 
-The [API reference](../../reference/) lists every form of `encryptUint32` and `decrypt`, as a private key or a signed
-permit instead of a wallet label.
+- [Encryption](../../reference/encrypt/) and [User decryption](../../reference/decrypt/): every form of
+  `encryptUint32` and `decrypt`, such as with a private key or a signed permit.
 
 ## Next
 

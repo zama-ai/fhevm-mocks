@@ -53,10 +53,10 @@ The index also lists older versions of the Solidity guides, as `v0.11` and `v0.1
 | Expect a revert | [Test permissions and reverts](guides/testing/test-permissions-and-reverts.md) | [SDK functions and cheatcodes](concepts/sdk-functions-and-cheatcodes.md) |
 | Read a value without permission | [Read values without permission](guides/testing/read-values-without-permission.md) | [Handles, inputs and the ACL](concepts/handles-inputs-and-the-acl.md) |
 | Measure HCU | [Measure HCU](guides/testing/measure-hcu.md) | |
-| Fork a public chain | [Fork a public chain](guides/where-tests-run/fork-a-public-chain.md) | [Chains and RPC](reference/chains-and-rpc.md) |
-| Fork a chain that the table does not list | [Fork a chain that the table does not list](guides/where-tests-run/fork-a-public-chain.md#fork-a-chain-that-the-table-does-not-list) | [Chains and RPC](reference/chains-and-rpc.md) |
-| A constructor reverts with `ZamaProtocolUnsupported()` on a fork | [See why a production contract reverts](guides/where-tests-run/test-on-a-chain-without-fhevm.md#see-why-a-production-contract-reverts) | [Give a contract its FHEVM stack](guides/where-tests-run/give-a-contract-its-fhevm-stack.md) |
-| Read a value computed before the fork | [Handle values from before the fork](guides/where-tests-run/handle-values-from-before-the-fork.md) | [Unknown handles on a fork](concepts/unknown-handles-on-a-fork.md) |
+| Fork a public chain | [Fork a public chain](guides/forking/fork-a-public-chain.md) | [Chains and RPC](reference/chains-and-rpc.md) |
+| Fork a chain that the table does not list | [Fork a chain that the table does not list](guides/forking/fork-a-public-chain.md#fork-a-chain-that-the-table-does-not-list) | [Chains and RPC](reference/chains-and-rpc.md) |
+| A constructor reverts with `ZamaProtocolUnsupported()` on a fork | [See why a production contract reverts](guides/forking/test-on-a-chain-without-fhevm.md#see-why-a-production-contract-reverts) | [Give a contract its FHEVM stack](guides/forking/give-a-contract-its-fhevm-stack.md) |
+| Read a value computed before the fork | [Handle values from before the fork](guides/forking/handle-values-from-before-the-fork.md) | [Unknown handles on a fork](concepts/unknown-handles-on-a-fork.md) |
 | Run the tests in CI | [Run in CI](guides/run-in-ci.md) | [Local and forked stacks](concepts/local-and-forked-stacks.md) |
 | Upgrade `@fhevm/forge` | [Upgrade @fhevm/forge](#upgrade-fhevmforge) | [Changelog](changelog.md) |
 | Fix a failing test | [Troubleshooting](troubleshooting.md) | [Errors of @fhevm/forge](reference/errors.md), [Errors of the host contracts](reference/host-contract-errors.md) |
@@ -69,14 +69,12 @@ these steps in order.
 
 1. Run the test suite on the installed version first, and record the failing tests. A test that fails before the
    upgrade is not a failure of the upgrade.
-2. Change the version of the dependency, with the method that installed it (see
-   [Installation](installation.md#updating)):
-   - forge install: `forge install zama-ai/fhevm-forge@v<version>`. The command moves `lib/fhevm-forge` to the tag
-     and records the tag in `foundry.lock`.
+2. Change the version of the dependency.
+   - npm: `npm install --save-dev @fhevm/forge@<version>`.
+   - forge install: `forge install zama-ai/fhevm-forge@v<version>`.
    - Soldeer: `forge soldeer uninstall @fhevm-forge`, then `forge soldeer install @fhevm-forge~<version>`. The
-     uninstall first keeps one version only under `dependencies/`: two versions would give Forge two `@fhevm/forge/`
+     uninstall keeps one version only under `dependencies/`: two versions would give Forge two `@fhevm/forge/`
      remappings.
-   - npm: `npm install @fhevm/forge@<version>`.
    - Check the installed version: run `forge remappings`, find the `@fhevm/forge/=` line, and read the constant
      `VERSION` of `StdFhevmVersion.sol` in the folder that the line names.
 3. Read the changelog, from the section after the installed version up to the section of the new version. Each

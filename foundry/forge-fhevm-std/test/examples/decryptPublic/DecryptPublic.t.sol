@@ -31,7 +31,6 @@ contract DecryptPublicExample is TestFhevm {
 
     // [!region one]
     function test_decryptOnePublicValue() public {
-        // No reader and no permit: the vault made the value publicly decryptable.
         uint32 clear = decryptPublic(vault.eUint32());
 
         assertEq(clear, 70_000);
@@ -85,7 +84,6 @@ contract DecryptPublicExample is TestFhevm {
         assertEq(clears.uint8At(0), 255);
         assertEq(clears.uint32At(1), 70_000);
 
-        // The three arguments of FHE.checkSignatures, as the dApp receives them.
         vault.verify(clears.handles(), clears.abiEncoded(), decryptionProof);
     }
 

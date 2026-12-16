@@ -49,6 +49,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check installed-optionals': ['NR-93'],
   'check forge-std-chains': ['NR-91'],
   'check fhevm-chains-origin': ['NR-95'],
+  'check gitbook-sync': ['NR-115'],
   'check fhetest-deployments': ['NR-111'],
   'check fhetest-consistency': ['NR-112'],
   'check host-contract-versions': ['NR-114'],

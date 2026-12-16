@@ -54,15 +54,13 @@ contract ForkCleartextReadsTest is TestFhevm {
     function test_aForkComputesAndDecryptsWithNoReplay() public {
         vm.skip(!forked);
 
-        // -- 1. an ordinary fork. The real chain runs the production executor, and does not after this.
         fhevm.createSelectFork(sepolia, blockA);
         assertTrue(LibCleartextProbe.isCleartext(sepolia.fhevmExecutor), "the forked stack is cleartext now");
         assertEq(LibFhevmProtocol.currentConfig().plaintexts, sepolia.fhevmExecutor, "and is its own plaintext source");
 
-        // -- 2. the value this account already held cannot be known, so the test states it -------------
+        // Stored before the fork, so the test states it.
         forkUnknown(FHE_TEST.getEuint32Of(SENDER), 1000);
 
-        // -- 3. what a user's test looks like ----------------------------------------------------------
         (externalEuint32 input, bytes memory proof) = encryptUint32(5, address(FHE_TEST), SENDER);
         vm.prank(SENDER);
         FHE_TEST.addEuint32(input, proof, 5, true);

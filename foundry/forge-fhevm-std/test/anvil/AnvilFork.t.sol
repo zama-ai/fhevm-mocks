@@ -32,7 +32,7 @@ contract AnvilForkTest is TestFhevm {
     // [!region anvilSetUp]
     function setUp() public override {
         if (bytes(vm.envOr("ANVIL_RPC_URL", string(""))).length == 0) return; // opt in: ANVIL_RPC_URL
-        anvil = getFhevmChain("local", "anvil"); // ANVIL_RPC_URL resolves through the alias
+        anvil = getFhevmChain("local", "anvil");
         alice = makeAddr("alice");
         hasNode = true;
     }

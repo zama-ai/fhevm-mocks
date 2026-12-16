@@ -41,12 +41,12 @@
 #   -h, --help      print this header and exit.
 #
 # SOLDEER MODE. The user installs every package with `forge soldeer install`, as the README section
-# "Without npm: Soldeer" and the docs pages installation.md, quickstart.md and tutorial/setup.md say. Their `foundry.toml` and `remappings.txt`
+# "Without npm: Soldeer" and the docs pages installation.md and quickstart.md say. Their `foundry.toml` and `remappings.txt`
 # are not written here: they are the blocks after the `<!-- consumer-test-soldeer: <path> -->` markers of
 # the README of @fhevm/forge, so the test runs the documented setup as written. SRC is either
 #   - a local folder (foundry/forge-fhevm-std/pkg), for a version not on Soldeer yet: the other packages
-#     come from Soldeer, and the folder is copied where Soldeer would put @fhevm-forge; installation.md,
-#     quickstart.md and tutorial/setup.md in this checkout must show the same two blocks as its README;
+#     come from Soldeer, and the folder is copied where Soldeer would put @fhevm-forge; installation.md
+#     and quickstart.md in this checkout must show the same two blocks as its README;
 #   - a version X.Y.Z on Soldeer: everything comes from Soldeer, and the installed @fhevm-forge must be
 #     exactly the zip Soldeer serves for X.Y.Z, whose README gave the two blocks.
 # In both, the README's foundry.toml must install @fhevm-forge at the version of SRC. The remapping guards,
@@ -281,7 +281,7 @@ for file in foundry.toml remappings.txt; do
 done
 if [[ -n "$soldeer_local" ]]; then
   # The docs pages must show the same setup as the README they are published with.
-  for page in installation.md quickstart.md tutorial/setup.md; do
+  for page in installation.md quickstart.md; do
     mkdir .page
     page_files="$(cd .page && extract_blocks "$SOLDEER_MARKER_PREFIX" "$root/$STD_PATH/docs/$page" | sort)"
     [[ "$page_files" == "$extracted" ]] \

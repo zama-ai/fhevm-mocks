@@ -27,9 +27,8 @@ contract ZamaConfigVariantExample is TestFhevm {
     }
 
     // [!region doVariant]
-    /// DO: compiled against a `ZamaConfig` that lists foo, the production contract deploys on foo.
     function test_DO_aZamaConfigThatListsFoo_deploysTheProductionContract() public {
-        assertEq(block.chainid, 0xdeadbeef); // the fork of foo
+        assertEq(block.chainid, 0xdeadbeef);
 
         AddOneEthereumWithFoo addOne = new AddOneEthereumWithFoo();
 

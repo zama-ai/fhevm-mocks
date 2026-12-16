@@ -42,6 +42,7 @@ export type CliOptions = {
   readonly command:
     | CommandName
     | 'check-fhevm-chains-origin'
+    | 'check-gitbook-sync'
     | 'check-fhetest-deployments'
     | 'check-host-contract-versions'
     | 'check-fhetest-consistency'
@@ -131,6 +132,7 @@ export type CliOptions = {
   | { readonly command: 'version-check' }
   | { readonly command: 'version-list'; readonly checkNpmjs: boolean; readonly json: boolean }
   | { readonly command: 'check-fhevm-chains-origin' }
+  | { readonly command: 'check-gitbook-sync' }
   | { readonly command: 'check-fhetest-consistency' }
   | {
       readonly command: 'check-fhetest-deployments';
@@ -353,6 +355,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
     | undefined;
   let syncFhevmChains: { readonly commit?: string; readonly latest: boolean } | undefined;
   let checkFhevmChainsOrigin = false;
+  let checkGitbookSync = false;
   let checkFhetestConsistency = false;
   let checkFhetestDeployments: { readonly chain?: string } | undefined;
   let checkHostContractVersions: { readonly chain?: string } | undefined;
@@ -789,6 +792,15 @@ Why:
     .action(() => {
       checkFhevmChainsOrigin = true;
     });
+  // Network-dependent: it clones the doc space of npm-manifest.json#docs.target, which is private. Run by hand.
+  check
+    .command('gitbook-sync')
+    .description(
+      'Check that the GitBook export of each product of npm-manifest.json#docs equals the doc on the target branch, file by file.',
+    )
+    .action(() => {
+      checkGitbookSync = true;
+    });
   check
     .command('fhetest-consistency')
     .description(
@@ -1103,6 +1115,7 @@ Why:
     syncFhevmChains === undefined &&
     syncHhV2Constants === undefined && // hh-v2-constants
     !checkFhevmChainsOrigin &&
+    !checkGitbookSync &&
     !checkFhetestConsistency &&
     checkFhetestDeployments === undefined &&
     checkHostContractVersions === undefined &&
@@ -1269,6 +1282,15 @@ Why:
   if (checkFhevmChainsOrigin) {
     return {
       command: 'check-fhevm-chains-origin',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (checkGitbookSync) {
+    return {
+      command: 'check-gitbook-sync',
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,

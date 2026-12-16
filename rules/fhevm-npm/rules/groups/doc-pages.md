@@ -336,12 +336,15 @@ product, next to `SUMMARY.md` ([NR-99](../entries/NR-99.md)):
   zama-ai/fhevm, with their public URL. GitBook builds the URL from the nesting of the `SUMMARY.md` of the space, so
   the URL cannot be computed from the file.
 
-Each source has one target, and no two sources share a target, so the export never writes one page over another. A
-target is a relative `.md` path that stays inside the space. A target file that another page of the space already
+Each source has one target, and no two sources share a target, so the export never writes one page over another. One
+case is not a second page: a group of the reference that holds one constant targets the page of the group whose
+functions the type of the constant declares, as the group of `fhevm`, of type `IFhevm`, and the functions of `IFhevm`.
+The page opens on the constant that a test calls the functions on. A target is a relative `.md` path that stays inside
+the space. A target file that another page of the space already
 links keeps its name, as `foundry/setup.md`.
 
 `fhevm-npm check docs` fails on a docs folder with pages and no map, a map with no `root`, a page with no target, a map entry that is no
-page, a target outside the space, outside `root`, or not a `.md` file, a shared target, a group of the reference with no target, and an
+page, a target outside the space, outside `root`, or not a `.md` file, a shared target, the case of one constant aside, a group of the reference with no target, and an
 `outside` entry that is not `<space>/<file>.md` or whose URL is not on https://docs.zama.org/. A docs folder with only
 `skills/` needs no map.
 
@@ -565,3 +568,38 @@ protocol, and not how a plugin of that tool works.
 - **Do** give a concept of the protocol, as a handle or public decryption itself, one sentence and a link to the
   protocol docs, never a copy. How the product lets a test use the concept is the product's own mechanism, explained
   in steps as the Structure section says.
+
+<a id="nr-115"></a>
+
+## NR-115: fhevm-mocks is the only writer of the product docs in zama-ai/fhevm `[GAP]`
+
+> The GitBook pages of each product that `npm-manifest.json#docs` lists equal, file by file, what its generator renders from the product's docs folder into the target branch.
+
+Check: script.
+
+Checked by: `./fhevm-npm-cli check gitbook-sync`
+
+Evidence:
+
+- Gap, loose check: `check gitbook-sync` reports each difference but exits 0, on purpose, until the doc workflow between the teams is defined. Fix: make a difference fail once the workflow is settled.
+
+The doc of a product lands in a GitBook space of zama-ai/fhevm ([NR-106](../entries/NR-106.md)), and only from here: a change is
+made in the docs folder of the product, rendered by its generator, and sent to the target branch as a pull request.
+Nobody edits these pages on the target, in a file or in the GitBook editor, because the next export overwrites the
+edit, and because the doc in this repository would no longer say what users read.
+
+`npm-manifest.json#docs` names the target once: the repository and the branch, the release branch of the same version
+as this branch, as `release/0.14.x`. It lists each product by its docs folder, with the script that renders it. The
+space and the folder of the product come from its `export-map.json`.
+
+`fhevm-npm check gitbook-sync` clones the space of the target branch, renders each product into a copy of it, and
+compares the copy with the space, file by file, byte for byte. It reports every difference, whatever its cause: a
+page edited on the target, a change here that was not exported, a file only one side has, or a generator whose output
+changed. For now it reports them and does not fail on them, on purpose: the doc workflow between the teams is not
+settled yet. It fails only when it cannot compare, as on a generator error. It never writes to the target, and it
+never decides which side is right: this repository always is, and a change made on the target is ported here, then
+exported again.
+
+The space of zama-ai/fhevm is private, so the check needs the network and an authenticated `gh`, and the target
+branch changes without any change here. That is why neither `check-pre` nor `ci` runs it. Run
+`make check-gitbook-sync` before and after a doc pull request to the target.

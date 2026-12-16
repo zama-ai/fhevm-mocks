@@ -44,7 +44,7 @@ contract OneOperationDapp {
 /// without being allowlisted and be admitted later. So the allowlist is always off: the in-memory stack starts with
 /// it off, and on a fork both paths switch it off (`LibForkWrapper.wrapWithCleartext`, and
 /// `LibForkWrapper.swapWithCleartext`, the default). The real chain is not touched. Doc:
-/// docs/guides/where-tests-run/fork-a-public-chain.md, "The HCU allowlist is off".
+/// docs/guides/forking/fork-a-public-chain.md, "The HCU allowlist is off".
 ///
 /// Offline: the in-memory stack's executor and `HCULimit` proxies run the production v14 code (v0.14.7, `HCULimit`
 /// v0.5.0, the one with the allowlist, as on Ethereum mainnet), with the allowlist switched on, as a chain whose

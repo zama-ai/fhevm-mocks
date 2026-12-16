@@ -123,7 +123,7 @@ Affects [NR-05](../../fhevm-npm/rules/entries/NR-05.md), [NR-25](../../fhevm-npm
 
 <a id="i-09"></a>
 
-## I-09: Rules labelled no check that describe a partial check `[QUESTION]`
+## I-09: Rules labeled no check that describe a partial check `[QUESTION]`
 
 > Five npm rules say "no check" in their evidence, and the same evidence describes a partial check.
 
@@ -601,13 +601,13 @@ Write rule 3.4.7, or point the label to an existing rule.
 
 ## I-45: A `memberOf` error carries the label of another rule `[TODO]`
 
-> A `memberOf` error is labelled `2.1.6`, the entry-point rule.
+> A `memberOf` error is labeled `2.1.6`, the entry-point rule.
 
 Old number: T4.
 
 #### Gap
 
-A `memberOf` error is labelled `2.1.6`, the entry-point rule.
+A `memberOf` error is labeled `2.1.6`, the entry-point rule.
 
 #### Where
 

@@ -3,7 +3,7 @@
 A test that forks a chain needs two facts about the chain: where the FHEVM contracts of the chain are, and which RPC
 endpoint serves the chain. `@fhevm/forge` holds both in a table of chains, and `getFhevmChain` reads the table. This
 page lists the chains of the table, the order in which an RPC URL is found, and the functions that read and change the
-table. [Fork a public chain](../guides/where-tests-run/fork-a-public-chain.md) shows them in a test.
+table. [Fork a public chain](../guides/forking/fork-a-public-chain.md) shows them in a test.
 
 ## Groups and aliases
 
@@ -34,10 +34,10 @@ from the table. The [contract addresses](https://docs.zama.org/protocol/solidity
 page of the protocol lists every stack. The tables below are those of the version of this page.
 
 - A chain that runs FHEVM but is missing from the table:
-  [register its stack](../guides/where-tests-run/fork-a-public-chain.md#fork-a-chain-that-the-table-does-not-list).
-- A chain that runs no FHEVM: [fork it with `cleartextChain`](../guides/where-tests-run/test-on-a-chain-without-fhevm.md).
+  [register its stack](../guides/forking/fork-a-public-chain.md#fork-a-chain-that-the-table-does-not-list).
+- A chain that runs no FHEVM: [fork it with `cleartextChain`](../guides/forking/test-on-a-chain-without-fhevm.md).
 - Avoid choosing `cleartextChain` because a chain is missing from the table:
-  [a later version can list the chain](../guides/where-tests-run/fork-a-public-chain.md#name-the-chains-that-run-no-fhevm).
+  [a later version can list the chain](../guides/forking/fork-a-public-chain.md#name-the-chains-that-run-no-fhevm).
 - After an upgrade, read the Chains section of the version in the [changelog](../changelog.md): a new chain changes
   what `getFhevmChains` returns for its chain id.
 
@@ -195,8 +195,8 @@ Every function below is a function of the test contract, from `StdFhevmChains`.
 
 ## Learn more
 
-- [Fork a public chain](../guides/where-tests-run/fork-a-public-chain.md): pick the group, the RPC URL and the block.
-- [Test on a chain without FHEVM](../guides/where-tests-run/test-on-a-chain-without-fhevm.md): `cleartextChain`.
-- [Give a contract its FHEVM stack](../guides/where-tests-run/give-a-contract-its-fhevm-stack.md): the `fhevm-debug`
+- [Fork a public chain](../guides/forking/fork-a-public-chain.md): pick the group, the RPC URL and the block.
+- [Test on a chain without FHEVM](../guides/forking/test-on-a-chain-without-fhevm.md): `cleartextChain`.
+- [Give a contract its FHEVM stack](../guides/forking/give-a-contract-its-fhevm-stack.md): the `fhevm-debug`
   build profile, and the other ways to give a contract the addresses of the stack.
 - [Local and forked stacks](../concepts/local-and-forked-stacks.md): what `fhevm.createSelectFork` does to a fork.

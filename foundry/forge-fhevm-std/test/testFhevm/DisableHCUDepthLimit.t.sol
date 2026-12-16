@@ -42,7 +42,7 @@ contract DisableHCUDepthLimitTest is TestFhevm {
     // [!region depthCapTrips]
     function test_theLocalStackCapsDepth() public {
         vm.expectRevert(IHCULimit.HCUTransactionDepthLimitExceeded.selector);
-        chain.run(TOO_DEEP);
+        chain.run(TOO_DEEP); // 40 dependent additions in one call
     }
 
     // [!endregion depthCapTrips]
@@ -79,7 +79,7 @@ contract DisableHCUDepthLimitTest is TestFhevm {
     /// transaction it is part of.
     // [!region lastHCU]
     function test_lastHCUReadsWhatTheCallCost() public {
-        chain.run(10);
+        chain.run(10); // 10 dependent additions
 
         FhevmHCUMeter memory hcu = lastHCU();
 

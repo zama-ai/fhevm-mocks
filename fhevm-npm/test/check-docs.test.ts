@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { NpmManifest } from '../manifest.ts';
-import { type DocsTools, type ToolReads, inspectDocs } from '../base/checks/docs.ts';
+import { type DocsTools, type ReferenceApi, type ToolReads, inspectDocs } from '../base/checks/docs.ts';
 
 const ROOT = '/repo';
 const manifest = { packages: { './lib/plugin/pkg': { kind: 'published' } } } as unknown as NpmManifest;
@@ -22,14 +22,23 @@ function tools(overrides: Partial<DocsTools> & { folders: readonly string[] }): 
         throw new Error(`unexpected read of ${path}`);
       }),
     listReferenceGroups: overrides.listReferenceGroups ?? (() => []),
+    readReferenceGroup: overrides.readReferenceGroup ?? (() => []),
   };
 }
 
-/** A docs folder with pages: the files of `pages`, written with these contents, next to one skill. */
-function withPages(pages: Readonly<Record<string, string>>, groups: readonly string[] = []): DocsTools {
+/**
+ * A docs folder with pages: the files of `pages`, written with these contents, next to one skill. `groups` are the
+ * groups of the reference, and `apis` the `api` block of the elements of each.
+ */
+function withPages(
+  pages: Readonly<Record<string, string>>,
+  groups: readonly string[] = [],
+  apis: Readonly<Record<string, readonly ReferenceApi[]>> = {},
+): DocsTools {
   return tools({
     folders: ['lib/plugin/docs'],
     listReferenceGroups: () => groups,
+    readReferenceGroup: (_root, _folder, group) => apis[group] ?? [],
     listFiles: () => ['docs/skills/setup/SKILL.md', ...Object.keys(pages).map((page) => `docs/${page}`)].sort(),
     readFile: (path) => {
       const page = path.replace(/^\/repo\/lib\/plugin\/docs\//, '');
@@ -269,6 +278,81 @@ test('check docs: a page with no target, a target that is no page, a bad target,
     ],
     ['./lib/plugin/docs/guides/guide.md', 'export-map.json gives it no target'],
     ['./lib/plugin/docs/export-map.json', 'reference: the group decrypt has no target'],
+  ]);
+});
+
+/** The pages of a docs folder whose export map gives the groups of the reference these targets. */
+const withReference = (
+  reference: Readonly<Record<string, string>>,
+  apis: Readonly<Record<string, readonly ReferenceApi[]>>,
+): DocsTools =>
+  withPages(
+    {
+      'SUMMARY.md': SUMMARY,
+      'index.md': '# O\n',
+      'guides/guide.md': '# G\n',
+      'export-map.json': JSON.stringify({
+        target: 'docs/solidity-guides',
+        root: 'plugin',
+        pages: { 'index.md': 'plugin/README.md', 'guides/guide.md': 'plugin/guides/guide.md' },
+        reference,
+        referenceOverview: 'plugin/reference/api/README.md',
+        outside: {},
+      }),
+    },
+    Object.keys(apis),
+    apis,
+  );
+
+test('check docs: a group of one constant shares the page of the group that its type declares', () => {
+  const page = 'plugin/reference/api/fhevm.md';
+  const inspection = inspectDocs(
+    ROOT,
+    manifest,
+    withReference(
+      { base: page, fhevm: page },
+      {
+        base: [{ kind: 'constant', contract: 'StdFhevmBase', type: 'IFhevm' }],
+        fhevm: [{ contract: 'IFhevm' }, { contract: 'IFhevm' }],
+      },
+    ),
+  );
+  assert.deepEqual(inspection.violations, []);
+});
+
+test('check docs: a group of one constant on the page of a group that its type does not declare is refused', () => {
+  const page = 'plugin/reference/api/decrypt.md';
+  const inspection = inspectDocs(
+    ROOT,
+    manifest,
+    withReference(
+      { decrypt: page, base: page },
+      {
+        base: [{ kind: 'constant', contract: 'StdFhevmBase', type: 'IFhevm' }],
+        decrypt: [{ contract: 'StdFhevmDecrypt' }],
+      },
+    ),
+  );
+  assert.deepEqual(nr106(inspection), [
+    ['./lib/plugin/docs/export-map.json', `${page} is the target of the group decrypt and the group base`],
+  ]);
+});
+
+test('check docs: two groups of functions on one page are refused, even when one has a constant', () => {
+  const page = 'plugin/reference/api/fhevm.md';
+  const inspection = inspectDocs(
+    ROOT,
+    manifest,
+    withReference(
+      { base: page, fhevm: page },
+      {
+        base: [{ kind: 'constant', contract: 'StdFhevmBase', type: 'IFhevm' }, { contract: 'StdFhevmBase' }],
+        fhevm: [{ contract: 'IFhevm' }],
+      },
+    ),
+  );
+  assert.deepEqual(nr106(inspection), [
+    ['./lib/plugin/docs/export-map.json', `${page} is the target of the group base and the group fhevm`],
   ]);
 });
 

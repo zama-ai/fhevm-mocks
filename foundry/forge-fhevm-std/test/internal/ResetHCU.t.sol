@@ -50,7 +50,8 @@ contract ResetHCUTest is TestFhevm {
      */
     // [!region resetBetweenCalls]
     function test_aResetMakesEachCallMeasurableOnItsOwn() public {
-        _increment(1); // warm-up: initialises the counter, so the measured calls do equal work
+        // Warm-up: the first increment also encrypts the counter's initial zero, so it costs more.
+        _increment(1);
 
         resetHCU();
         _increment(1);

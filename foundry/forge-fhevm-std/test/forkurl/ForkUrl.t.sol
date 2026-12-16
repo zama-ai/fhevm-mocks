@@ -82,19 +82,16 @@ contract ForkUrlTest is TestFhevm, DevnetChainsRegistry {
         FhevmChain memory sepolia = getFhevmChain("testnet", "sepolia");
         euint32 unknownEuint32 = FHE_TEST.getEuint32Of(SENDER);
 
-        // Encrypt 337 to compute FHETest.current(euint32) + 337
+        // The first library call: it reads FHE_TEST's coprocessor configuration to find the stack.
         (externalEuint32 input, bytes memory proof) = encryptUint32(337, address(FHE_TEST), SENDER);
         assertEq(LibFhevmProtocol.currentConfig().acl, sepolia.acl, "resolved from the dApp");
 
-        // We cannot know the value if `unknownEuint32`
-        // So we say "Ok, if you encounter this encrypted data, make as if it was 1000"
+        // The value was stored before the fork: state what it reads as.
         uint32 knownEuint32 = 1000;
         forkUnknown(unknownEuint32, knownEuint32);
 
-        // FHE.add(unknownEuint32 = 1000, 337)
-        // `true` make it publicly decryptable
         vm.prank(SENDER);
-        FHE_TEST.addEuint32(input, proof, 337, true);
+        FHE_TEST.addEuint32(input, proof, 337, true); // true: the sum is publicly decryptable
 
         assertEq(decryptPublic(FHE_TEST.getEuint32Of(SENDER)), knownEuint32 + 337);
     }

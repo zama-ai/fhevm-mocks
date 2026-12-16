@@ -233,7 +233,7 @@ abstract contract FutureClassificationBase is TestFhevm {
     //
     // SCOPE: a supported stack draws nothing.                -> test_aSupportedStackForkDrawsNothingFromTheGenerator
     //
-    // Doc: docs/guides/where-tests-run/fork-a-public-chain.md. A later version may stop drawing from the generator;
+    // Doc: docs/guides/forking/fork-a-public-chain.md. A later version may stop drawing from the generator;
     // the DO pattern stays right either way.
 
     /// AVOID. The seed is set, then the fork prepares a future stack: the values drawn next are NOT those of the seed.
@@ -243,8 +243,8 @@ abstract contract FutureClassificationBase is TestFhevm {
         _mockVersion(chain.fhevmExecutor, FUTURE_EXECUTOR);
 
         // [!region avoidSeedBeforeFork]
-        vm.setSeed(SEED); // AVOID: the fork below draws from the generator
-        fhevm.createSelectFork(chain, blockNumber);
+        vm.setSeed(SEED);
+        fhevm.createSelectFork(chain, blockNumber); // the self-check draws from the generator
         uint256 value = vm.randomUint(); // not the seed's first value
         // [!endregion avoidSeedBeforeFork]
 
@@ -259,7 +259,7 @@ abstract contract FutureClassificationBase is TestFhevm {
 
         // [!region seedAfterFork]
         fhevm.createSelectFork(chain, blockNumber);
-        vm.setSeed(SEED); // DO: the fork is prepared, nothing draws from the generator any more
+        vm.setSeed(SEED); // the fork is prepared: nothing draws from the generator any more
         // [!endregion seedAfterFork]
 
         for (uint256 i = 0; i < 3; i++) {

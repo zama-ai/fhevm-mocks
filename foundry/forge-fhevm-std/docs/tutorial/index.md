@@ -18,13 +18,12 @@ At the end, you can:
 
 ## Before you start
 
-- [Foundry](https://getfoundry.sh) is installed. The tutorial uses Foundry only: forge and Soldeer.
-- You can read Solidity and have written a Forge test before.
+- A Foundry project with `@fhevm/forge` installed: see [Installation](../installation.md).
+- Experience with Solidity and Forge tests.
 
 ## The pages
 
-1. [Set up](setup.md): create the project.
-2. [First contract](first-contract.md): write `FHECounter`.
-3. [First test](first-test.md): encrypt, call, and decrypt.
-4. [Public decryption](public-decryption.md): make `_count` public.
-5. [Reading an error](reading-an-error.md): the wrong sender, and the wrong reader.
+1. [First contract](first-contract.md): write `FHECounter`.
+2. [First test](first-test.md): encrypt, call, and decrypt.
+3. [Public decryption](public-decryption.md): make `_count` public.
+4. [Reading an error](reading-an-error.md): the wrong sender, and the wrong reader.

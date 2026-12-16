@@ -315,7 +315,7 @@ contract StdFhevmChainsTest is Test, StdFhevmChains {
     }
 
     /// The label moves: `setDefaultFhevmGroup` changes what the shortcut means, and refuses a group that does
-    /// not serve the alias. A custom alias is labelled with the group it was first registered under.
+    /// not serve the alias. A custom alias is labeled with the group it was first registered under.
     function test_setDefaultFhevmGroup() public {
         _registerDevnet();
         setDefaultFhevmGroup("sepolia", "devnet");

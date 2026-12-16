@@ -5,12 +5,11 @@ description: The two errors that a new FHEVM test meets most often, the wrong se
 
 # Read an error
 
-An encrypted input belongs to one account, and a decryption needs a permission. Each of these rules has an error.
+An encrypted input belongs to one account, and a decryption needs a permission. Here is the error for each rule.
 
 > [!WARNING]
-> The SDK functions of `@fhevm/forge` are internal: `vm.expectRevert` and `vm.prank` cannot target one directly. A test
-> that calls `vm.expectRevert(); decryptPublic(handle);` fails.
-> [SDK functions and cheatcodes](../concepts/sdk-functions-and-cheatcodes.md) explains why, and how to write the test.
+> `vm.expectRevert` and `vm.prank` can't target an `@fhevm/forge` function directly:
+> [Test permissions and reverts](../guides/testing/test-permissions-and-reverts.md) shows how.
 
 ## The wrong sender: `InvalidSigner`
 
@@ -28,10 +27,8 @@ The test fails:
 [FAIL: InvalidSigner(0x443E536c22E919377c55E78Bf385c8964c0d1101)] test_incrementAsBob() (gas: ...)
 ```
 
-`FHE.fromExternal` asks the `InputVerifier` contract to check the input proof. The coprocessors signed the proof for
-the pair of Alice and `FHECounter`. With Bob as the sender, the verifier checks the signatures for Bob instead, and
-recovers an address that is not a coprocessor. That address changes at each run: the error says that the proof does
-not match the sender, not which account was expected.
+The proof was signed for Alice and `FHECounter`. With Bob as the sender, signature recovery yields an address that
+isn't a coprocessor. That address changes at each run: it only tells you the proof doesn't match the sender.
 
 **Fix:** encrypt the input for the account that sends the transaction, or send the transaction as that account, with
 `vm.prank`.
@@ -52,8 +49,8 @@ The test fails:
 [FAIL: CleartextErrorUserNotAuthorizedForDecrypt(0xf852…0400, 0x1D96F2f6BeF1202E4Ce1Ff6Dad0c2CB002861d3e)] test_decryptAsBob() (gas: ...)
 ```
 
-The first argument is the handle of `_count`, and the second one is the account of Bob. `FHECounter` called
-`FHE.allow(_count, msg.sender)` with Alice as the sender, so only Alice may decrypt `_count`.
+The arguments are `_count`'s handle and Bob's address. `FHECounter` allowed only the sender, Alice, to decrypt
+`_count`.
 
 **Fix:** decrypt as an account that the contract allowed, or make the contract allow the reader.
 
@@ -84,7 +81,7 @@ contract WrongSenderTest is TestFhevm {
     function test_anInputOfAliceSentByBobReverts() public {
         (externalEuint32 encryptedAmount, bytes memory inputProof) = encryptUint32(5, address(counter), alice);
 
-        // The input proof binds the input to Alice: `FHECounter` rejects the input when Bob sends the input.
+        // The proof binds the input to Alice.
         vm.prank(bob);
         vm.expectRevert();
         counter.increment(encryptedAmount, inputProof);
@@ -95,7 +92,6 @@ contract WrongSenderTest is TestFhevm {
         vm.prank(alice);
         counter.increment(encryptedAmount, inputProof);
 
-        // `FHECounter` allowed Alice, not Bob: the decryption as Bob reverts.
         vm.expectRevert();
         this.decryptCountAs("bob");
     }
@@ -107,12 +103,12 @@ contract WrongSenderTest is TestFhevm {
 }
 ```
 
-`decrypt` makes several calls. `vm.expectRevert` applies to the next call only, so the second test moves the
-decryption into an external function, `decryptCountAs`, and expects that one call to revert.
+`decrypt` makes several calls, and `vm.expectRevert` applies to the next call only. Wrapping it in an external
+function turns the decryption into one call.
 
 ## Learn more
 
-- [Troubleshooting](../troubleshooting.md): more symptoms, with the cause and the fix.
+- [Troubleshooting](../troubleshooting.md): more errors, with the cause and the fix.
 - [Test permissions and reverts](../guides/testing/test-permissions-and-reverts.md): assert on ACL failures and custom
   errors.
-- [Where tests run](../guides/where-tests-run/fork-a-public-chain.md): run the same tests on a fork of Sepolia.
+- [Fork a public chain](../guides/forking/fork-a-public-chain.md): run the same tests on a fork of Sepolia.

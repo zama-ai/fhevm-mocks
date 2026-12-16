@@ -11,7 +11,6 @@ contract EncryptValuesExample is TestFhevm {
         address alice = makeAddr("alice");
         Vault vault = new Vault();
 
-        // Two values, one input: one proof covers both handles.
         EncryptedInput memory input = encryptValues(tvUint32(7), tvUint64(9), address(vault), alice);
 
         vm.startPrank(alice);
@@ -30,7 +29,6 @@ contract EncryptValuesExample is TestFhevm {
         address alice = makeAddr("alice");
         Vault vault = new Vault();
 
-        // More than five values, or a number known only at run time: pass an array.
         TypedValue[] memory values = new TypedValue[](2);
         values[0] = tvBool(true);
         values[1] = tvAddress(address(0xA11CE));

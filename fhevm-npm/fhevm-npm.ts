@@ -33,6 +33,7 @@ import { checkTestPorts } from './commands/check-test-ports.ts';
 import { checkTscMode } from './commands/check-tsc-mode.ts';
 import { checkTsconfigPaths } from './commands/check-tsconfig-paths.ts';
 import { checkFhevmChainsOrigin } from './commands/check-fhevm-chains-origin.ts';
+import { checkGitbookSync } from './commands/check-gitbook-sync.ts';
 import { checkFhetestDeployments } from './commands/check-fhetest-deployments.ts';
 import { checkHostContractVersions } from './commands/check-host-contract-versions.ts';
 import { checkFhetestConsistency } from './commands/check-fhetest-consistency.ts';
@@ -192,6 +193,12 @@ async function run(options: ParsedRun): Promise<void> {
     return;
   }
   const manifest = loadNpmManifest(options.manifestFile);
+  if (options.command === 'check-gitbook-sync') {
+    const report = checkGitbookSync({ workspaceRoot: options.workspaceRoot, manifest });
+    printReport(report, options.verbosity);
+    if (report.violations.length > 0) process.exitCode = 1;
+    return;
+  }
   if (options.command === 'sync-pinned') {
     const report = syncPinnedCommand({ workspaceRoot: options.workspaceRoot, manifest, check: options.check });
     printReport(report, options.verbosity);

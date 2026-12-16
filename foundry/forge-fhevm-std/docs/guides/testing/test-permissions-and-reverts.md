@@ -1,21 +1,14 @@
 ---
 title: Test permissions and reverts
-description: Assert input and ACL failures with vm.expectRevert, and keep SDK calls out of a pranked or expected call.
+description: Assert input and ACL errors with vm.expectRevert, and keep SDK calls out of a pranked or expected call.
 ---
 
 # Test permissions and reverts
 
 An FHEVM contract reverts with a custom error when an input belongs to another account, or when the contract uses a
-handle it has no permission on. Assert these errors with the `vm.expectRevert` cheatcodes of forge-std, and make every
-SDK call before you arm a cheatcode.
+handle it has no permission on. Assert these errors with forge-std's `vm.expectRevert` cheatcodes.
 
-> [!WARNING]
-> The SDK functions of `@fhevm/forge` are internal: `vm.expectRevert` and `vm.prank` cannot target one directly. A test
-> that calls `vm.expectRevert(); decryptPublic(handle);` fails.
-> [SDK functions and cheatcodes](../../concepts/sdk-functions-and-cheatcodes.md) explains why, and how to write
-> the test.
-
-## Expect an error of the input verifier
+## Expect an input verifier error
 
 <!-- source: test/examples/FHECounterOnBehalf.t.sol#wrongSender -->
 
@@ -31,15 +24,9 @@ function test_bobCannotUseAlicesInput() public {
 }
 ```
 
-An encrypted input belongs to the account it was encrypted for. Here the input is encrypted for Alice, but Bob sends
-the input, so `FHE.fromExternal` rejects the input with `InvalidSigner`.
-
-`vm.expectPartialRevert` matches the selector of the error and ignores its arguments. Use it here: the address in
-`InvalidSigner` is recovered from the proof and changes at each run.
-
-```sh
-forge test --match-path test/examples/FHECounterOnBehalf.t.sol --match-test '^test_bobCannotUseAlicesInput\('
-```
+The input is encrypted for Alice but sent by Bob, so `FHE.fromExternal` rejects it with `InvalidSigner`.
+`vm.expectPartialRevert` matches the selector only: the address in `InvalidSigner` is recovered from the proof and
+changes at each run.
 
 ## Expect an ACL failure
 
@@ -53,90 +40,105 @@ function test_failsWithoutAclPermission() public {
 }
 ```
 
-A contract needs a permission on a handle to compute on the handle. `TestTrivialPermissions` stores `FHE.asEuint32(123)`
-in its constructor and never calls `FHE.allowThis`, so the permission ended with the deployment transaction.
-`computeFheAdd` then calls `FHE.add` on the handle, and the FHEVM executor reverts with
-`ACLNotAllowed(handle, account)`, where `account` is the address of `TestTrivialPermissions`. `IFHEVMExecutor`
-declares the error: import it from `@fhevm/forge/interfaces/IFHEVMExecutor.sol`.
-
-The sender does not change the result: the permission that is missing belongs to the contract, not to Carol.
-
-```sh
-forge test --match-path test/examples/TestTrivialPermissions.t.sol --match-test '^test_failsWithoutAclPermission\('
-```
+`TestTrivialPermissions` stores `FHE.asEuint32(123)` in its constructor and never calls `FHE.allowThis`, so its
+permission ended with the deployment transaction. When `computeFheAdd` calls `FHE.add` on the handle, the FHEVM executor
+reverts with `ACLNotAllowed(handle, account)`, where `account` is the contract's address. The missing permission is the
+contract's, so the sender does not matter. Import `IFHEVMExecutor` from `@fhevm/forge/interfaces/IFHEVMExecutor.sol`.
 
 ## Make SDK calls before you arm a cheatcode
 
-`vm.prank` and `vm.expectRevert` apply to the next call only. The SDK functions, such as `encryptUint32` and
-`decryptPublic`, and the getters of your contract make calls too. Call them first, then arm the cheatcode.
+`vm.prank` and `vm.expectRevert` apply to the next call only. SDK functions, such as `encryptUint32` and
+`decryptPublic`, and your contract's getters make calls too. Call them first, then arm the cheatcode.
 
 ### With `vm.prank`
 
-❌ Not OK:
-
+{% tabs %}
+{% tab title="Do" %}
+```solidity
+(externalEuint32 v, bytes memory proof) = encryptUint32(5, address(counter), alice);
+vm.prank(alice);
+counter.increment(v, proof);
+```
+{% endtab %}
+{% tab title="Avoid" %}
 ```solidity
 vm.prank(alice);
-(externalEuint32 v, bytes memory proof) = encryptUint32(5, address(counter), alice); // the encryption takes the prank
-counter.increment(v, proof); // sent by the test, not by Alice: reverts with InvalidSigner
+(externalEuint32 v, bytes memory proof) = encryptUint32(5, address(counter), alice);
+counter.increment(v, proof); // reverts with InvalidSigner: the test sends it, not Alice
 ```
+{% endtab %}
+{% endtabs %}
 
-✅ OK:
-
-```solidity
-(externalEuint32 v, bytes memory proof) = encryptUint32(5, address(counter), alice); // encrypt first
-vm.prank(alice); // then arm the prank
-counter.increment(v, proof); // sent by Alice
-```
+In the avoided form, the encryption takes the prank.
 
 ### With `vm.expectRevert`
 
-❌ Not OK:
-
+{% tabs %}
+{% tab title="Do" %}
+```solidity
+euint32 count = counter.getCount();
+vm.expectRevert();
+this.decryptPublicExternally(count);
+```
+{% endtab %}
+{% tab title="Avoid" %}
 ```solidity
 vm.expectRevert();
-this.decryptPublicExternally(counter.getCount()); // counter.getCount() runs first and takes the cheatcode: the test fails
+this.decryptPublicExternally(counter.getCount());
 ```
+{% endtab %}
+{% endtabs %}
 
-✅ OK:
-
-```solidity
-euint32 count = counter.getCount(); // read the handle first
-vm.expectRevert(); // then arm the cheatcode
-this.decryptPublicExternally(count); // the call that reverts
-```
+In the avoided form, `counter.getCount()` runs first and takes the cheatcode, so the test fails.
 
 ## Expect a revert from an SDK call
 
-The SDK functions, such as `decryptPublic`, are internal: calling one is not a call. The function runs in the test and
-makes several calls of its own. `vm.expectRevert` catches only the next call, and the first call of the SDK function
-succeeds, so the test fails. Wrap the SDK call in an external function of the test, and call that function through
-`this`: the whole decryption is then one call.
+SDK functions are internal: calling one is not a call, and its first inner call succeeds, so `vm.expectRevert` fails.
+Wrap the SDK call in an external function of the test and call it through `this`, so the whole decryption is one call.
+[SDK functions and cheatcodes](../../concepts/sdk-functions-and-cheatcodes.md) explains why.
 
-❌ Not OK:
-
+{% tabs %}
+{% tab title="Do" %}
 ```solidity
 euint32 count = counter.getCount();
 vm.expectRevert();
-decryptPublic(count); // not a call: the first call inside the decryption succeeds, and the test fails
-```
-
-✅ OK:
-
-```solidity
-euint32 count = counter.getCount();
-vm.expectRevert();
-this.decryptPublicExternally(count); // one call: the revert of the decryption is the revert of this call
+this.decryptPublicExternally(count);
 
 function decryptPublicExternally(euint32 value) external returns (uint32) {
     return decryptPublic(value);
 }
 ```
+{% endtab %}
+{% tab title="Avoid" %}
+```solidity
+euint32 count = counter.getCount();
+vm.expectRevert();
+decryptPublic(count);
+```
+{% endtab %}
+{% endtabs %}
 
-The same wrapper works for every SDK function that can revert, as `decrypt`, `plaintextOf` or `toEuint32`.
+The same wrapper works for every SDK function that can revert, such as `decrypt`, `plaintextOf`, or `toEuint32`.
+
+### Accessors
+
+Accessors such as `Plaintexts`'s `uint32At` or `EncryptedInput`'s `externalEuint32At` make no call at all, so Forge
+fails with `call didn't revert at a lower depth than cheatcode call depth`. Use the same wrapper, or allow internal
+reverts for that one test:
+
+```solidity
+/// forge-config: default.allow_internal_expect_revert = true
+function test_anIndexOutOfBoundsReverts() public {
+    vm.expectRevert();
+    clears.uint32At(5); // `clears` holds fewer than 6 values
+}
+```
+
+This setting works only for accessors, not for SDK functions.
 
 ## Learn more
 
-- [Reading an error](../../tutorial/reading-an-error.md): the two errors that a new test meets most often.
-- [Handles, inputs and the ACL](../../concepts/handles-inputs-and-the-acl.md): who may use a handle, and for how long.
-- [Access control list](https://docs.zama.org/protocol/solidity-guides/smart-contract/acl), in the protocol docs.
-- [Troubleshooting](../../troubleshooting.md): more symptoms, with the cause and the fix.
+- [Reading an error](../../tutorial/reading-an-error.md): the two most common errors.
+- [Handles, inputs and the ACL](../../concepts/handles-inputs-and-the-acl.md)
+- [Access Control List](https://docs.zama.org/protocol/solidity-guides/smart-contract/acl)
+- [Troubleshooting](../../troubleshooting.md)

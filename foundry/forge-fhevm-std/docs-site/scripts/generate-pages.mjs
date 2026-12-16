@@ -10,16 +10,17 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { convertAlerts, mdx, vocsAlert } from './markdown.mjs';
+import { convertAlerts, linkName, mdx, vocsAlert } from './markdown.mjs';
 import { writeTree } from './output.mjs';
+import { apiLayout, kebab, readReference } from './reference-render.mjs';
+import { siteUrls, TEST_FHEVM_URL } from './site-urls.mjs';
+import { pagesOf, readSummary, REFERENCE_LINK } from './summary.mjs';
 
 const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const docsRoot = resolve(siteRoot, '../docs');
 const pagesRoot = join(siteRoot, 'src/pages');
 const sidebarFile = join(siteRoot, 'src/sidebar.pages.generated.ts');
 
-/** A link of SUMMARY.md to the reference folder of the product, which the site renders under /reference/api. */
-const REFERENCE_LINK = '../reference/';
 const API_URL = '/reference/api';
 
 const fail = (message) => {
@@ -33,43 +34,6 @@ const urlOfPage = (path) => `/${path.replace(/\.md$/, '').replace(/(^|\/)index$/
 ////////////////////////////////////////////////////////////////////////////////
 // SUMMARY.md -> sections and sidebar
 ////////////////////////////////////////////////////////////////////////////////
-
-/**
- * The sections of SUMMARY.md: a `## <section>` heading, then a list of links, where a list item with no link
- * opens a group, and the items indented under it belong to it.
- */
-function readSummary() {
-  const file = join(docsRoot, 'SUMMARY.md');
-  if (!existsSync(file)) fail(`${file} does not exist: there are no pages to render.`);
-  const sections = [];
-  readFileSync(file, 'utf8')
-    .split('\n')
-    .forEach((line, index) => {
-      const where = `SUMMARY.md:${index + 1}`;
-      const heading = /^## (.+)$/.exec(line);
-      if (heading) {
-        sections.push({ text: heading[1].trim(), items: [] });
-        return;
-      }
-      const item = /^( *)- (?:\[([^\]]+)\]\(([^)]+)\)|(.+))$/.exec(line);
-      if (!item) return;
-      const section = sections.at(-1);
-      if (!section) fail(`${where}: a list item comes before the first section heading.`);
-      const [, indent, text, path, group] = item;
-      const entry = group === undefined ? { text, path } : { text: group.trim(), items: [] };
-      if (indent.length === 0) {
-        section.items.push(entry);
-        return;
-      }
-      const parent = section.items.at(-1);
-      if (parent?.items === undefined) fail(`${where}: an indented item is not under a group.`);
-      if (entry.items) fail(`${where}: a group inside a group.`);
-      parent.items.push(entry);
-    });
-  return sections;
-}
-
-const pagesOf = (items) => items.flatMap((item) => (item.items ? pagesOf(item.items) : [item]));
 
 function sidebarOf(sections) {
   const itemOf = (item) => {
@@ -88,12 +52,37 @@ function sidebarOf(sections) {
 // One page of ../docs/ -> one Vocs page
 ////////////////////////////////////////////////////////////////////////////////
 
+const reference = readReference();
+const { urlOf, groupPageUrl } = siteUrls(reference, apiLayout(reference));
+
+/**
+ * A link of a page into the reference: `../reference/<group>/` is the page of the group, or its section of the
+ * overview; `../reference/<group>/<name>` is the page of a function or a type, as `../reference/decrypt/decrypt`.
+ */
+function referenceUrl(resolved) {
+  const item = /^\.\.\/reference\/(\w+)\/(\w+)$/.exec(resolved);
+  if (item) {
+    if (!reference.byId.has(`${item[1]}.${item[2]}`)) fail(`a page links ${item[1]}.${item[2]}, which the reference does not have.`);
+    return urlOf(`${item[1]}.${item[2]}`);
+  }
+  const group = /^\.\.\/reference\/(\w+)\/?$/.exec(resolved)?.[1];
+  if (group === undefined) return undefined;
+  if (!reference.groups.has(group) && !reference.typeByGroup.has(group)) fail(`a page links the group '${group}', which the reference does not have.`);
+  // `TestFhevm` has a page of its own: the contract, and what a test gets from it.
+  return group === 'testFhevm' ? TEST_FHEVM_URL : groupPageUrl(group);
+}
+
 /** A relative link of a page into a site URL; any other link, as a web link or an anchor, stays as it is. */
 function siteLink(from, target) {
   if (/^[a-z]+:|^\/|^#/i.test(target)) return target;
   const [path, anchor] = target.split('#');
   const resolved = posix.normalize(posix.join(posix.dirname(from), path));
-  const url = resolved === '../reference' || resolved === '../reference/' ? API_URL : urlOfPage(resolved);
+  const folder = path.endsWith('/') && !resolved.startsWith('../') ? `${resolved.replace(/\/$/, '')}/index.md` : undefined;
+  if (folder !== undefined && !indexes.has(folder)) fail(`${from} links ${path}, which is not the folder of a section or a group with an index page.`);
+  const url =
+    resolved === '../reference' || resolved === '../reference/'
+      ? API_URL
+      : (referenceUrl(resolved) ?? urlOfPage(folder ?? resolved));
   return anchor === undefined ? url : `${url}#${anchor}`;
 }
 
@@ -103,23 +92,74 @@ function render(path) {
   const markdown = readFileSync(file, 'utf8')
     .replace(/<!--[\s\S]*?-->\n?/g, '')
     .replace(/\]\(([^)\s]+)\)/g, (_, target) => `](${siteLink(path, target)})`);
-  return mdx(convertAlerts(markdown, vocsAlert)).replace(/\n{3,}/g, '\n\n');
+  // `TestFhevm` links to its reference page, once per section.
+  return mdx(convertAlerts(linkName(markdown, 'TestFhevm', TEST_FHEVM_URL), vocsAlert)).replace(/\n{3,}/g, '\n\n');
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-const sections = readSummary();
+const sections = readSummary(join(docsRoot, 'SUMMARY.md'));
+
+////////////////////////////////////////////////////////////////////////////////
+// Index pages: the same as the GitBook export writes, at the same folders
+////////////////////////////////////////////////////////////////////////////////
+
+/** The `description` of the front matter of a page, or ''. */
+function descriptionOf(page) {
+  const match = /^---\n[\s\S]*?^description:\s*(.*)$[\s\S]*?\n---/m.exec(readFileSync(join(docsRoot, page), 'utf8'));
+  if (!match) return '';
+  const value = match[1].trim();
+  return value.startsWith('"') ? JSON.parse(value) : value;
+}
+
+/**
+ * The index pages, by their path under src/pages, as `guides/testing/index.md`: one for each group, and one for each
+ * section but the first, a section of one page, and a section that opens on its own `index.md` page. The folder is
+ * the section, then the group, in kebab case, as in generate-gitbook.mjs. Each lists its items with the description
+ * that SUMMARY.md gives them, else the `description` of the front matter of the page.
+ */
+function indexesOf(sections) {
+  const out = new Map();
+  const folderOf = (text) => kebab(text.replace(/\s+/g, '-'));
+  const linkOf = (item, folder) =>
+    item.path === REFERENCE_LINK
+      ? { url: API_URL, description: 'Every function of the API, by group.' }
+      : item.items
+        ? { url: `/${folder}/${folderOf(item.text)}`, description: item.description ?? '' }
+        : { url: urlOfPage(item.path), description: item.description ?? descriptionOf(item.path) };
+  const add = (path, title, items, folder) => {
+    const lines = [`# ${title}`, ''];
+    for (const item of items) {
+      const { url, description } = linkOf(item, folder);
+      lines.push(`- [${item.text}](${url})${description ? `: ${description.split('\n').join('\n  ')}` : ''}`);
+    }
+    out.set(path, mdx(`${lines.join('\n')}\n`));
+  };
+  sections.forEach((section, index) => {
+    const folder = folderOf(section.text);
+    for (const item of section.items) if (item.items) add(`${folder}/${folderOf(item.text)}/index.md`, item.text, item.items, folder);
+    if (index === 0) return;
+    if (section.items.length === 1 && !section.items[0].items && section.items[0].path !== REFERENCE_LINK) return;
+    if (section.items[0].path?.endsWith('/index.md')) return;
+    add(`${folder}/index.md`, section.text, section.items, folder);
+  });
+  return out;
+}
+const indexes = indexesOf(sections);
 const pages = sections.flatMap((section) => pagesOf(section.items)).filter((page) => page.path !== REFERENCE_LINK);
 for (const page of pages) {
   if (!page.path.endsWith('.md') || page.path.startsWith('../') || page.path.startsWith('skills/')) {
     fail(`SUMMARY.md lists ${page.path}: a page is a .md file of ../docs/, outside skills/.`);
   }
 }
+for (const page of indexes.keys()) {
+  if (pages.some((p) => p.path === page)) fail(`the index page of ${page.replace(/\/index\.md$/, '/')} would overwrite the page ${page}.`);
+}
 
 // Everything under src/pages is build output. The API pages belong to generate-reference.mjs: leave them.
 writeTree(
   pagesRoot,
-  new Map(pages.map((page) => [page.path, render(page.path)])),
+  new Map([...indexes, ...pages.map((page) => [page.path, render(page.path)])]),
   (path) => path === 'reference/api/' || path.startsWith('reference/api/'),
 );
 

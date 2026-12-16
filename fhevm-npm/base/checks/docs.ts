@@ -31,6 +31,13 @@ const SCAN_EXCLUSIONS = new Set(['.git', 'node_modules', 'dependencies', 'out', 
 
 export type ToolReads = { readonly file: string; readonly prettier: boolean; readonly eslint: boolean };
 
+/** The part of the `api` block of an element of the reference that the check reads; a function has no `kind`. */
+export type ReferenceApi = {
+  readonly kind?: string;
+  readonly contract?: string;
+  readonly type?: string;
+};
+
 /** What the check asks of the outside world, injectable so the tests need neither git, Prettier nor ESLint. */
 export type DocsTools = {
   /** Every folder named `docs`, relative to the workspace root, written with `/`. */
@@ -45,6 +52,8 @@ export type DocsTools = {
   readonly readFile: (path: string) => string;
   /** The groups of the reference of a package, the folders of `<package>/reference/`; none without a reference. */
   readonly listReferenceGroups: (workspaceRoot: string, packageFolder: string) => readonly string[];
+  /** The `api` block of each element of a group of the reference of a package. */
+  readonly readReferenceGroup: (workspaceRoot: string, packageFolder: string, group: string) => readonly ReferenceApi[];
 };
 
 export type DocsInspection = {
@@ -252,7 +261,15 @@ function inspectExportMap(
     if (!pages.includes(page) || page === DOCS_SUMMARY) atMap(`pages: ${page} is not a page of the docs folder`);
     claim('pages', page, target);
   }
-  for (const [group, target] of Object.entries(reference)) claim('reference', `the group ${group}`, target);
+  // A group of one constant shares the page of the group whose functions its type declares, as `fhevm` and the
+  // functions of `IFhevm`: the page of the functions opens on the constant that a test calls them on.
+  const groups = tools.listReferenceGroups(workspaceRoot, packageFolder);
+  const hostOf = constantHosts(groups, (group) => tools.readReferenceGroup(workspaceRoot, packageFolder, group));
+  for (const [group, target] of Object.entries(reference)) {
+    const host = hostOf.get(group);
+    if (host !== undefined && reference[host] === target) continue;
+    claim('reference', `the group ${group}`, target);
+  }
   if (typeof map.referenceOverview === 'string') claim('referenceOverview', 'the overview', map.referenceOverview);
   for (const [file, url] of Object.entries(outside)) {
     if (!/^[a-z0-9-]+\/.+\.md$/.test(file)) atMap(`outside: ${file} is not <space>/<file>.md`);
@@ -264,10 +281,35 @@ function inspectExportMap(
       fail(`${DOCS_DIRECTORY}/${page}`, `${DOCS_EXPORT_MAP} gives it no target`);
     }
   }
-  for (const group of tools.listReferenceGroups(workspaceRoot, packageFolder)) {
+  for (const group of groups) {
     if (reference[group] === undefined) atMap(`reference: the group ${group} has no target`);
   }
   return violations;
+}
+
+/**
+ * For each group of one constant, the group whose functions the type of the constant declares, as `fhevm` for the
+ * group of the constant `fhevm`, of type `IFhevm`. A group of one constant whose type declares no group has none.
+ */
+function constantHosts(
+  groups: readonly string[],
+  apisOf: (group: string) => readonly ReferenceApi[],
+): ReadonlyMap<string, string> {
+  const apis = new Map(groups.map((group) => [group, apisOf(group)]));
+  const hosts = new Map<string, string>();
+  for (const [group, list] of apis) {
+    const constant = list.length === 1 && list[0]?.kind === 'constant' ? list[0] : undefined;
+    if (constant?.type === undefined) continue;
+    const host = groups.find(
+      (other) =>
+        other !== group &&
+        (apis.get(other) ?? []).some(
+          (api) => (api.kind ?? 'function') === 'function' && api.contract === constant.type,
+        ),
+    );
+    if (host !== undefined) hosts.set(group, host);
+  }
+  return hosts;
 }
 
 /** The folders that hold a published `pkg/`, as `hardhat/v3/plugin`. */
@@ -320,6 +362,15 @@ const defaultTools: DocsTools = {
   },
   readFile(path) {
     return readFileSync(path, 'utf8');
+  },
+  readReferenceGroup(workspaceRoot, packageFolder, group) {
+    const folder = join(workspaceRoot, packageFolder, 'reference', group);
+    return readdirSync(folder)
+      .filter((file) => file.endsWith('.json'))
+      .sort()
+      .map(
+        (file) => (JSON.parse(readFileSync(join(folder, file), 'utf8')) as { readonly api?: ReferenceApi }).api ?? {},
+      );
   },
   listReferenceGroups(workspaceRoot, packageFolder) {
     const reference = join(workspaceRoot, packageFolder, 'reference');

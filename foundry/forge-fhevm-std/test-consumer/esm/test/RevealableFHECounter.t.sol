@@ -20,7 +20,6 @@ contract RevealableFHECounterTest is TestFhevm {
     function test_anyoneReadsTheRevealedCount() public {
         counter.revealCount();
 
-        // No account and no permit: `_count` is public now.
         assertEq(decryptPublic(counter.getCount()), 5);
     }
 }

@@ -127,6 +127,52 @@
         }
       }
     },
+    "docs": {
+      "type": "object",
+      "description": "Where the GitBook export of each product's doc lands (NR-115), and the script that renders it. `check gitbook-sync` renders each product into a copy of the target and fails on any difference. The space and the product's folder in it come from the product's export-map.json.",
+      "required": ["target", "products"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "object",
+          "description": "The repository and the branch that hold the GitBook space, for every product.",
+          "required": ["repository", "branch"],
+          "additionalProperties": false,
+          "properties": {
+            "repository": {
+              "type": "string",
+              "description": "The GitHub repository, as https://github.com/zama-ai/fhevm.",
+              "pattern": "^https://github\\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$"
+            },
+            "branch": {
+              "type": "string",
+              "description": "The branch of the space, as release/0.14.x: the release branch of the same version as this workspace's.",
+              "pattern": "^[A-Za-z0-9._/-]+$"
+            }
+          }
+        },
+        "products": {
+          "type": "object",
+          "description": "Each product's docs folder, with its SUMMARY.md and export-map.json, and its generator.",
+          "minProperties": 1,
+          "additionalProperties": false,
+          "patternProperties": {
+            "^\\.(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)*$": {
+              "type": "object",
+              "required": ["generator"],
+              "additionalProperties": false,
+              "properties": {
+                "generator": {
+                  "type": "string",
+                  "description": "The script that writes the GitBook pages, called with --summary <space>/SUMMARY.md --docs <docs folder>.",
+                  "pattern": "^\\./(?!\\.{1,2}/)[A-Za-z0-9._/-]+\\.mjs$"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "packageJson": {
       "type": "object",
       "description": "Required and excluded package.json fields, selected by manifest package kind.",

@@ -74,3 +74,44 @@ export function resolveDocsLinks(markdown, toUrl) {
 
 /** The URL of a page of ../docs/ on the site: `concepts/x.md` → `/concepts/x`, `index.md` → `/`. */
 export const siteUrlOfPage = (page) => `/${page.replace(/\.md$/, '').replace(/(^|\/)index$/, '')}`;
+
+/**
+ * Links a name of the API to its page: the first `` `name` `` of each part of the page (the text before the first
+ * `## ` heading, then each `## ` section) becomes `` [`name`](url) ``. Front matter, headings, blocks of code and
+ * existing links are left as they are, so a page that mentions the name often links it once per section.
+ */
+export function linkName(markdown, name, url) {
+  const code = `\`${name}\``;
+  const frontMatter = /^---\n[\s\S]*?\n---\n/.exec(markdown)?.[0] ?? '';
+  let linked = false;
+  const body = markdown
+    .slice(frontMatter.length)
+    .split(/(```[\s\S]*?```)/)
+    .map((part, index) => {
+      if (index % 2 === 1) return part;
+      return part
+        .split('\n')
+        .map((line) => {
+          if (/^## /.test(line)) linked = false;
+          if (linked || /^#{1,6} /.test(line)) return line;
+          const at = line.split(code).length > 1 ? findFree(line, code) : -1;
+          if (at === -1) return line;
+          linked = true;
+          return `${line.slice(0, at)}[${code}](${url})${line.slice(at + code.length)}`;
+        })
+        .join('\n');
+    })
+    .join('');
+  return frontMatter + body;
+}
+
+/** The first place of `code` in `line` that is not already the text of a link, as `` [`name`](…) ``; -1 if none. */
+function findFree(line, code) {
+  let at = line.indexOf(code);
+  while (at !== -1) {
+    const inLink = line[at - 1] === '[' && line.slice(at + code.length, at + code.length + 2) === '](';
+    if (!inLink) return at;
+    at = line.indexOf(code, at + code.length);
+  }
+  return -1;
+}

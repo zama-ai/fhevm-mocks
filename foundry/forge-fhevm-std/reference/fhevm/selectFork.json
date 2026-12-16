@@ -22,7 +22,7 @@
   },
   "doc": {
     "summary": "Selects a fork that `fhevm` created, and points the library at the FHEVM stack of that fork.",
-    "description": "`fhevm.selectFork` does what `vm.selectFork` does, then points the SDK functions at the stack of the selected fork. A fork that `fhevm.createFork` created is prepared the first time the test selects it.\n\nForge has no way back to the in-memory stack: once a test runs on a fork, it selects only forks. [Switch forks and snapshots](docs:guides/where-tests-run/switch-forks-and-snapshots.md) shows several forks in one test.",
+    "description": "`fhevm.selectFork` does what `vm.selectFork` does, then points the SDK functions at the stack of the selected fork. A fork that `fhevm.createFork` created is prepared the first time the test selects it.\n\nForge has no way back to the in-memory stack: once a test runs on a fork, it selects only forks. [Switch forks and snapshots](docs:guides/forking/switch-forks-and-snapshots.md) shows several forks in one test.",
     "callouts": [],
     "examples": [
       { "path": "test/examples/fhevm/Forks.t.sol", "region": "selectFork" },

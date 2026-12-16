@@ -24,24 +24,21 @@ contract NoFhevmChainsExample is TestFhevm {
         vm.setEnv("FOO_RPC_URL", "http://127.0.0.1:1"); // never reached: nothing forks
     }
 
-    // [!region avoidHelper]
-    /// AVOID: when a later version lists the chain, the test changes stack without any error.
-    function _chainOfAvoid(uint256 chainId, string memory chainAlias) internal returns (FhevmChain memory) {
-        FhevmChain[] memory stacks = getFhevmChains(chainId);
-        return stacks.length == 0 ? cleartextChain(chainAlias) : stacks[0];
-    }
-
-    // [!endregion avoidHelper]
-
-    // [!region doHelper]
-    /// DO: the chains that run no FHEVM, named one by one. Any other chain goes through `getFhevmChain`.
+    // [!region doNamed]
     function _chainOf(string memory chainAlias) internal returns (FhevmChain memory) {
         bytes32 a = keccak256(bytes(chainAlias));
         if (a == keccak256("arbitrum") || a == keccak256("base")) return cleartextChain(chainAlias);
         return getFhevmChain(chainAlias); // reverts on an FHEVM chain that the table does not list
     }
 
-    // [!endregion doHelper]
+    function test_DO_namedNoFhevmChains_revertOnAChainMissingFromTheTable() public {
+        vm.expectRevert(
+            bytes('StdFhevmChains getFhevmChain(string): Chain with alias "foo" not found in any FHEVM group.')
+        );
+        this.chainOfExternally("foo");
+    }
+
+    // [!endregion doNamed]
 
     function chainOfExternally(string memory chainAlias) external returns (FhevmChain memory) {
         return _chainOf(chainAlias);
@@ -69,30 +66,23 @@ contract NoFhevmChainsExample is TestFhevm {
     }
 
     // [!region avoidSwitch]
-    /// AVOID: the same helper picks the cleartext stack, then the stack of foo once the table lists foo.
+    function _chainOfAvoid(uint256 chainId, string memory chainAlias) internal returns (FhevmChain memory) {
+        FhevmChain[] memory stacks = getFhevmChains(chainId);
+        return stacks.length == 0 ? cleartextChain(chainAlias) : stacks[0];
+    }
+
     function test_AVOID_missingFromTheTableReadAsNoFhevm_switchesStackSilently() public {
         FhevmChain memory before = _chainOfAvoid(FOO_CHAIN_ID, "foo");
-        assertEq(before.fhevmGroup, "local"); // the cleartext stack
+        assertEq(before.fhevmGroup, "local");
 
-        _registerFoo(); // plays the part of the upgrade that lists foo
+        _registerFoo();
 
         FhevmChain memory afterUpgrade = _chainOfAvoid(FOO_CHAIN_ID, "foo");
-        assertEq(afterUpgrade.fhevmGroup, "mainnet"); // the stack of foo: no error, another stack
+        assertEq(afterUpgrade.fhevmGroup, "mainnet"); // another stack, and no error
         assertNotEq(afterUpgrade.acl, before.acl);
     }
 
     // [!endregion avoidSwitch]
-
-    // [!region doReverts]
-    /// DO: on a chain that the helper does not name and that the table does not list, the helper reverts.
-    function test_DO_namedNoFhevmChains_revertOnAChainMissingFromTheTable() public {
-        vm.expectRevert(
-            bytes('StdFhevmChains getFhevmChain(string): Chain with alias "foo" not found in any FHEVM group.')
-        );
-        this.chainOfExternally("foo");
-    }
-
-    // [!endregion doReverts]
 
     /// DO: once the stack of foo is registered, or a later version lists foo, the helper returns that stack.
     function test_DO_namedNoFhevmChains_returnTheRegisteredStack() public {

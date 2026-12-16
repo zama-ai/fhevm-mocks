@@ -116,6 +116,38 @@ const generationsSchema = z
   .record(z.string().regex(UNPREFIXED_PATH, 'a family is a safe directory path below sdk/'), generationPairSchema)
   .refine((families) => Object.keys(families).length > 0, 'must name at least one package family');
 
+/**
+ * Where the GitBook export of each product's doc lands, and what renders it (NR-115). The repository and
+ * the branch are written once, for every product: a release branch of this workspace pairs with the
+ * release branch of the same version there. The space and the product's folder in it come from the
+ * product's `export-map.json`, never from here. `check gitbook-sync` reads this entry.
+ */
+const docsTargetSchema = z
+  .object({
+    repository: z
+      .string()
+      .regex(/^https:\/\/github\.com\/[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/, 'must be https://github.com/<owner>/<repo>'),
+    branch: z.string().regex(/^[A-Za-z0-9._/-]+$/, 'must be a branch name'),
+  })
+  .strict();
+
+const docsProductSchema = z
+  .object({
+    generator: z
+      .string()
+      .regex(/^\.\/(?!\.{1,2}\/)[A-Za-z0-9._/-]+\.mjs$/, 'must be an sdk-relative path to a .mjs script'),
+  })
+  .strict();
+
+const docsSchema = z
+  .object({
+    target: docsTargetSchema,
+    products: z
+      .record(z.string().regex(PACKAGE_KEY, 'must be the sdk-relative docs folder of a product'), docsProductSchema)
+      .refine((products) => Object.keys(products).length > 0, 'must name at least one product'),
+  })
+  .strict();
+
 const packageJsonFieldNamesSchema = z
   .array(z.string().regex(/^[A-Za-z][A-Za-z0-9._-]*$/, 'must be a top-level package.json field name'))
   .superRefine(uniqueStrings);
@@ -416,6 +448,7 @@ const npmManifestSchema = z
     foundry: foundryPolicySchema.optional(),
     tarballs: tarballsPolicySchema.optional(),
     generations: generationsSchema.optional(),
+    docs: docsSchema.optional(),
     envVarNames: envVarNamesSchema.optional(),
     toolEnvVarNames: envVarNamesSchema.optional(),
     packageJson: packageJsonPolicySchema,
