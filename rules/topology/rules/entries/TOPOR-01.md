@@ -16,7 +16,8 @@ issues:
 
 Terms: TOPOD-01 workspace root, TOPOD-03 workspace manifest.
 
-Scope: the workspace manifest, and every `package.json` that git lists under `{param:root}`.
+Scope: the workspace manifest, and every `package.json` that git lists under `{param:root}`, as
+`./fhevm-npm-cli list-packages --discovered --root {param:root}` prints their keys.
 
 **TOPOR-01.1** The discovered set is every `package.json` that git lists under `{param:root}`, tracked or untracked and
 not ignored, that exists on disk, minus those inside a folder of `inventory.exclude` or inside the validator's folder
