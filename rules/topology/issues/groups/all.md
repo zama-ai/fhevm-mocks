@@ -4,23 +4,6 @@
 
 This page holds the full text of every live issue of [README.md](../README.md), sorted by ID.
 
-<a id="topoi-02"></a>
-
-## TOPOI-02: A key written twice `[TODO]`
-
-> check manifest-coverage misses a key written twice in packages.
-
-#### Gap
-
-`JSON.parse` keeps the last of two equal keys, so a key written twice in `packages` passes.
-
-#### Fix
-
-Add a test with a key written twice that fails first, then read the raw keys of `packages`, as `jq --stream` does in
-`TOPOR-01.check.sh`.
-
-Affects TOPOR-01.2.
-
 <a id="topoi-03"></a>
 
 ## TOPOI-03: Paths the inventory check does not resolve `[TODO]`

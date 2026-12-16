@@ -1,18 +1,9 @@
 ---
 id: TOPOI-02
-tag: TODO
+tag: RETIRED
 group: Code
 title: A key written twice
-short: check manifest-coverage misses a key written twice in packages.
+short: No longer used.
 ---
 
-## Gap
-
-`JSON.parse` keeps the last of two equal keys, so a key written twice in `packages` passes.
-
-## Fix
-
-Add a test with a key written twice that fails first, then read the raw keys of `packages`, as `jq --stream` does in
-`TOPOR-01.check.sh`.
-
-Affects TOPOR-01.2.
+> No longer used.
