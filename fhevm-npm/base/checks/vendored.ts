@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
@@ -179,33 +178,6 @@ export function pinnedVendoredTargets(workspaceRoot: string, manifest: NpmManife
   );
 }
 
-/** The `.sol` files the pinned tree holds at its commit, relative to `source.from`. */
-export function upstreamVendoredFiles(
-  repositoryRoot: string,
-  source: PinnedVendoredTarget['source'],
-): readonly string[] {
-  execFileSync('git', ['-C', repositoryRoot, 'cat-file', '-e', `${source.commit}^{commit}`], { stdio: 'ignore' });
-  return execFileSync('git', ['-C', repositoryRoot, 'ls-tree', '-r', '--name-only', source.commit, '--', source.from], {
-    encoding: 'utf8',
-  })
-    .split('\n')
-    .filter((file) => file.endsWith('.sol'))
-    .map((file) => file.slice(source.from.length + 1))
-    .sort();
-}
-
-/** One upstream file, normalized the way the destination stores it. */
-export function upstreamVendoredContent(
-  repositoryRoot: string,
-  source: PinnedVendoredTarget['source'],
-  file: string,
-): string {
-  const upstream = execFileSync('git', ['-C', repositoryRoot, 'show', `${source.commit}:${source.from}/${file}`], {
-    encoding: 'utf8',
-  });
-  return execFileSync('forge', ['fmt', '--raw', '-'], { encoding: 'utf8', input: upstream });
-}
-
 export function vendoredPackageKeys(workspaceRoot: string, manifest: NpmManifest): readonly string[] {
   return loadPackages(workspaceRoot, manifest)
     .filter((entry) => (entry.inventory.vendored ?? []).length > 0)
@@ -252,9 +224,6 @@ function validateLoadedPackage(workspaceRoot: string, published: LoadedPackage):
   const entries = published.inventory.vendored ?? [];
 
   const startedAt = performance.now();
-  // Resolved on demand: only a LOCAL entry needs it, to turn a repository-root-relative source into a
-  // path. A package whose entries are all pinned is now verified by digest alone, and asking git where
-  // the repository is would fail a copied tree for a reason that no longer applies to it.
   const successes: string[] = [];
   const violations: Violation[] = [];
   const spend = emptySpend();
@@ -529,14 +498,6 @@ export function localVendoredManifest(manifest: NpmManifest): CommonVendoredMani
     source: source.startsWith('./') ? source.slice(2) : source,
     destinations: [...grouped.values()],
   };
-}
-
-export function gitRepositoryRoot(workspaceRoot: string): string {
-  try {
-    return execFileSync('git', ['-C', workspaceRoot, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-  } catch (error) {
-    throw new Error(`Unable to locate the Git repository containing ${workspaceRoot}: ${errorMessage(error)}`);
-  }
 }
 
 function listFiles(root: string, extension: string, current = root): string[] {
