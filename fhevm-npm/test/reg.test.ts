@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { regList, regLookup, regSections } from '../base/reg.ts';
+import { regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
 
 const CLI = fileURLToPath(new URL('../fhevm-npm.ts', import.meta.url));
 
@@ -93,6 +93,13 @@ function fixture(): Fixture {
     {
       path: 'global/rules/README.md',
       text: readme('rules', "''"),
+    },
+    {
+      path: 'topology/rules/entries/TOPOR-03.md',
+      text:
+        '---\nid: TOPOR-03\n---\n\n## Rule\n\nTerms: TOPOD-02 repository root.\n\n' +
+        '**TOPOR-03.1** The first sub-rule,\non two lines.\n\n**TOPOR-03.2** The second.\n\n' +
+        '## Check\n\n**TOPOR-03.3** Not a sub-rule: it is under Check.\n',
     },
     {
       path: 'topology/rules/entries/TOPOR-10.md',
@@ -267,10 +274,10 @@ test('reg exits 1 on an unknown ID, with the reason on stderr only', () => {
 test('reg --list lists every ID of every book, in number order within a book', () => {
   const books = fixture();
 
-  assert.deepEqual(regList(books).toSorted(), ['R-07', 'TOPOD-02', 'TOPOR-01', 'TOPOR-02', 'TOPOR-10']);
+  assert.deepEqual(regList(books).toSorted(), ['R-07', 'TOPOD-02', 'TOPOR-01', 'TOPOR-02', 'TOPOR-03', 'TOPOR-10']);
 
   const topologyRules: readonly string[] = regList(books).filter((id: string) => id.startsWith('TOPOR-'));
-  assert.deepEqual(topologyRules, ['TOPOR-01', 'TOPOR-02', 'TOPOR-10']);
+  assert.deepEqual(topologyRules, ['TOPOR-01', 'TOPOR-02', 'TOPOR-03', 'TOPOR-10']);
 });
 
 test('reg --list <head> lists only the IDs that start with <head>-', () => {
@@ -281,7 +288,7 @@ test('reg --list <head> lists only the IDs that start with <head>-', () => {
       ...books,
       head: 'TOPOR',
     }),
-    ['TOPOR-01', 'TOPOR-02', 'TOPOR-10'],
+    ['TOPOR-01', 'TOPOR-02', 'TOPOR-03', 'TOPOR-10'],
   );
   assert.deepEqual(
     regList({
@@ -383,4 +390,136 @@ test('reg TOPOD-02 --sections prints the section names of the topology entry', (
   assert.equal(result.stderr, '');
   assert.equal(result.status, 0);
   assert.equal(result.stdout, 'definition\ntest\n');
+});
+
+test('reg <rule ID>.<n> prints the paragraph of that sub-rule in ## Rule, without its bold ID', () => {
+  const books = fixture();
+
+  assert.deepEqual(
+    regLookup({
+      ...books,
+      id: 'TOPOR-03.1',
+    }),
+    {
+      found: true,
+      text: 'The first sub-rule,\non two lines.',
+    },
+  );
+  assert.deepEqual(
+    regLookup({
+      ...books,
+      id: 'TOPOR-03.2',
+    }),
+    {
+      found: true,
+      text: 'The second.',
+    },
+  );
+});
+
+test('reg finds no sub-rule outside ## Rule, none past the last, and none of a missing rule', () => {
+  const books = fixture();
+
+  for (const id of ['TOPOR-03.3', 'TOPOR-03.9', 'TOPOR-99.1', 'TOPOD-02.1']) {
+    const result = regLookup({
+      ...books,
+      id,
+    });
+    assert.equal(result.found, false, id);
+  }
+});
+
+test('reg refuses --section and --sections on a sub-rule ID, which take a rule ID', () => {
+  const books = fixture();
+
+  assert.throws(
+    () =>
+      regLookup({
+        ...books,
+        id: 'TOPOR-03.1',
+        section: 'rule',
+      }),
+    /TOPOR-03\.1 is a sub-rule/,
+  );
+  assert.throws(
+    () =>
+      regSections({
+        ...books,
+        id: 'TOPOR-03.1',
+      }),
+    /TOPOR-03\.1 is a sub-rule/,
+  );
+});
+
+test('reg TOPOR-01.4 --exists exits 0, and TOPOR-01.9 --exists exits 1', () => {
+  const exists = (id: string): number | null =>
+    spawnSync(process.execPath, [CLI, 'reg', id, '--exists'], {
+      encoding: 'utf8',
+    }).status;
+
+  assert.equal(exists('TOPOR-01.4'), 0);
+  assert.equal(exists('TOPOR-01.9'), 1);
+});
+
+test('reg TOPOR-01.4 prints the TOPOR-01.4 paragraph of the topology book, without its bold ID', () => {
+  const entry = fileURLToPath(new URL('../../rules/topology/rules/entries/TOPOR-01.md', import.meta.url));
+  const paragraph = readFileSync(entry, 'utf8')
+    .split('\n\n')
+    .find((block: string) => block.startsWith('**TOPOR-01.4**'));
+
+  const result = spawnSync(process.execPath, [CLI, 'reg', 'TOPOR-01.4'], {
+    encoding: 'utf8',
+  });
+
+  assert.notEqual(paragraph, undefined);
+  assert.equal(result.stderr, '');
+  assert.equal(result.status, 0);
+  assert.equal(result.stdout, `${paragraph?.slice('**TOPOR-01.4** '.length)}\n`);
+});
+
+test('reg --list <rule ID> lists the sub-rule IDs of ## Rule, in their order, and none under ## Check', () => {
+  const books = fixture();
+
+  assert.deepEqual(
+    regSubRules({
+      ...books,
+      id: 'TOPOR-03',
+    }),
+    {
+      found: true,
+      text: 'TOPOR-03.1\nTOPOR-03.2',
+    },
+  );
+  assert.deepEqual(
+    regSubRules({
+      ...books,
+      id: 'TOPOR-01',
+    }),
+    {
+      found: true,
+      text: '',
+    },
+  );
+
+  const unknown: boolean = regSubRules({
+    ...books,
+    id: 'TOPOR-99',
+  }).found;
+  assert.equal(unknown, false);
+});
+
+test('reg --list TOPOR-01 prints TOPOR-01.1 to TOPOR-01.4, and an unknown rule exits 1', () => {
+  const list = (head: string): ReturnType<typeof spawnSync> =>
+    spawnSync(process.execPath, [CLI, 'reg', '--list', head], {
+      encoding: 'utf8',
+    });
+
+  const known = list('TOPOR-01');
+  assert.equal(known.stderr, '');
+  assert.equal(known.status, 0);
+  assert.equal(known.stdout, 'TOPOR-01.1\nTOPOR-01.2\nTOPOR-01.3\nTOPOR-01.4\n');
+
+  const unknown = list('TOPOR-99');
+  assert.equal(unknown.status, 1);
+  assert.equal(unknown.stdout, '');
 });

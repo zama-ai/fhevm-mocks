@@ -888,7 +888,11 @@ Why:
     .option('--section <name>', 'print only the text under this ## heading, in any case, such as definition')
     .option('--sections', 'print the ## section names of the entry, one per line, as --section takes them', false)
     .option('--exists', 'print nothing; exit 0 if the ID (and the --section) exists, 1 if not', false)
-    .option('--list [head]', 'print every ID, one per line; with <head>, such as TOPOD, only the IDs of that book')
+    .option(
+      '--list [head]',
+      'print every ID, one per line; with <head>, such as TOPOD, only the IDs of that book; with a rule ID, such as ' +
+        'TOPOR-01, its sub-rule IDs',
+    )
     .action((id: string | undefined, options: RawRegOptions) => {
       regQuery = regCommandInput({
         id,

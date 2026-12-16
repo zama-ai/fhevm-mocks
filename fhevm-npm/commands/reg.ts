@@ -1,5 +1,6 @@
+import type { RegLookup } from '../base/reg.ts';
 import { fileURLToPath } from 'node:url';
-import { regList, regLookup, regSections } from '../base/reg.ts';
+import { isEntryId, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
 
 /** The books and their kinds, in the repository that holds this tool, as enforced-rules.ts reads them. */
 const RULES_ROOT = fileURLToPath(new URL('../../rules', import.meta.url));
@@ -26,11 +27,22 @@ export type RegCommandInput =
     };
 
 /**
- * Prints one entry of the rule books, one section of it, its section names, or the list of IDs, and returns the exit code: 0
- * when found, 1 when the ID or the section does not exist. `exists` prints nothing. A list exits 0, even
- * when empty. A book that cannot be read throws, and the CLI exits 2.
+ * Prints one entry of the rule books, one section of it, its section names, the list of IDs, or the sub-rule
+ * IDs of a rule, and returns the exit code: 0 when found, 1 when the ID or the section does not exist.
+ * `exists` prints nothing. A list exits 0, even when empty. A book that cannot be read throws, and the CLI
+ * exits 2.
  */
 export function regCommand(input: RegCommandInput): number {
+  if (input.mode === 'list' && input.head !== undefined && isEntryId(input.head)) {
+    return print(
+      regSubRules({
+        rulesRoot: RULES_ROOT,
+        kindsRoot: KINDS_ROOT,
+        id: input.head,
+      }),
+    );
+  }
+
   if (input.mode === 'list') {
     const ids = regList({
       rulesRoot: RULES_ROOT,
@@ -57,11 +69,18 @@ export function regCommand(input: RegCommandInput): number {
 
   if (input.mode === 'exists') return result.found ? 0 : 1;
 
+  return print(result);
+}
+
+/**
+ * Prints what was found, nothing for an empty text, or the reason on stderr, and returns the exit code.
+ */
+function print(result: RegLookup): number {
   if (!result.found) {
     console.error(`🛑 ${result.reason}.`);
     return 1;
   }
 
-  console.log(result.text);
+  if (result.text !== '') console.log(result.text);
   return 0;
 }

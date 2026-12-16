@@ -42,16 +42,31 @@ type Book = {
 const README = 'README.md';
 const ENTRIES = 'entries';
 const ID = /^([A-Z]+)-\d+[a-z]?$/;
+/** A sub-rule ID: the rule ID, a dot, the number of the sub-rule in `## Rule`, as TOPOR-01.4. */
+const SUB_RULE_ID = /^([A-Z]+-\d+[a-z]?)\.\d+$/;
+/** The bold sub-rule ID that starts a sub-rule paragraph of `## Rule`, as `**TOPOR-01.4**`. */
+const BOLD_SUB_RULE_ID = /^\*\*([A-Z]+-\d+[a-z]?\.\d+)\*\*/;
 const FENCE = /^\s*(```|~~~)/;
 const SECTION_HEADING = /^## +(.+?)\s*$/;
 const TOP_HEADING = /^#{1,2} /;
 
 /**
  * Finds the entry of an ID in the books under `rulesRoot`, and returns the entry, or one `##` section of it,
- * trimmed. Throws when a book cannot be read: its README.md has a kind but no prefix, or the kind has no
- * KIND.json with a letter.
+ * trimmed. A sub-rule ID, as TOPOR-01.4, returns its paragraph of `## Rule`, without its bold ID. Throws
+ * when a book cannot be read: its README.md has a kind but no prefix, or the kind has no KIND.json with a
+ * letter; and when a section is asked of a sub-rule ID.
  */
 export function regLookup(input: RegLookupInput): RegLookup {
+  const ruleId = SUB_RULE_ID.exec(input.id)?.[1];
+  if (ruleId !== undefined) {
+    if (input.section !== undefined) throw new Error(subRuleTakesNoSection(input.id));
+
+    return subRuleLookup({
+      ...input,
+      ruleId,
+    });
+  }
+
   const entry = readEntry(input);
   if (!entry.found || input.section === undefined) return entry;
 
@@ -69,10 +84,73 @@ export function regLookup(input: RegLookupInput): RegLookup {
  * Throws as regLookup does.
  */
 export function regSections(input: RegLookupInput): RegLookup {
+  if (SUB_RULE_ID.test(input.id)) throw new Error(subRuleTakesNoSection(input.id));
+
   const entry = readEntry(input);
   if (!entry.found) return entry;
 
   return found(sectionNames(entry.text).join('\n'));
+}
+
+function subRuleTakesNoSection(id: string): string {
+  return `${id} is a sub-rule: --section and --sections take the ID of its rule.`;
+}
+
+type SubRuleLookupInput = RegLookupInput & {
+  /** The ID of the rule that holds the sub-rule, as TOPOR-01 for TOPOR-01.4. */
+  readonly ruleId: string;
+};
+
+/**
+ * The paragraph of `## Rule` that starts with the bold sub-rule ID, as `**TOPOR-01.4**`, without that ID, or why
+ * there is none.
+ */
+function subRuleLookup(input: SubRuleLookupInput): RegLookup {
+  const entry = readEntry({
+    ...input,
+    id: input.ruleId,
+  });
+  if (!entry.found) return entry;
+
+  const paragraph = ruleParagraphs(entry.text).find((block: string) => block.startsWith(`**${input.id}**`));
+  if (paragraph === undefined) return notFound(`${input.ruleId} has no sub-rule ${input.id} in its '## Rule'`);
+
+  return found(paragraph.slice(`**${input.id}**`.length).trim());
+}
+
+/**
+ * The sub-rule IDs of a rule, one per line in their order in `## Rule`: each paragraph that starts with
+ * `**<rule ID>.<n>**`. Empty when the rule has none; not found when the rule does not exist. Throws as
+ * regLookup does.
+ */
+export function regSubRules(input: RegLookupInput): RegLookup {
+  const entry = readEntry(input);
+  if (!entry.found) return entry;
+
+  const ids = ruleParagraphs(entry.text).flatMap((block: string) => {
+    const id = BOLD_SUB_RULE_ID.exec(block)?.[1];
+    return id !== undefined && SUB_RULE_ID.exec(id)?.[1] === input.id ? [id] : [];
+  });
+
+  return found(ids.join('\n'));
+}
+
+/**
+ * True for a rule, definition or issue ID, as TOPOR-01; false for a sub-rule ID or a book head.
+ */
+export function isEntryId(value: string): boolean {
+  return ID.test(value);
+}
+
+/**
+ * The paragraphs of the `## Rule` section of an entry, split at blank lines; none when it has no such section.
+ */
+function ruleParagraphs(entryText: string): string[] {
+  const rule = sectionText({
+    text: entryText,
+    name: 'rule',
+  });
+  return rule === undefined ? [] : rule.split(/\n\s*\n/);
 }
 
 /**
