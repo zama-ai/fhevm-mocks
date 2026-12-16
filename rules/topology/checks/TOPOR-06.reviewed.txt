@@ -1,0 +1,42 @@
+fhevm-npm/base/checks/commit-scope.ts:const repoRoot = resolveRepoRoot(workspaceRoot);
+fhevm-npm/base/checks/commit-scope.ts:const workspacePrefix = relative(repoRoot, resolve(workspaceRoot));
+fhevm-npm/base/checks/commit-scope.ts:for (const line of readStatus(repoRoot).split('\n')) {
+fhevm-npm/base/checks/commit-scope.ts:function gitRepoRoot(workspaceRoot: string): string {
+fhevm-npm/base/checks/commit-scope.ts:function gitStatusPorcelain(repoRoot: string): string {
+fhevm-npm/base/checks/commit-scope.ts:readStatus: (repoRoot: string) => string = gitStatusPorcelain,
+fhevm-npm/base/checks/commit-scope.ts:resolveRepoRoot: (workspaceRoot: string) => string = gitRepoRoot,
+fhevm-npm/base/checks/commit-scope.ts:return execFileSync('git', ['rev-parse', '--show-toplevel'], { cwd: workspaceRoot, encoding: 'utf8' }).trim();
+fhevm-npm/base/checks/commit-scope.ts:return execFileSync('git', ['status', '--porcelain'], { cwd: repoRoot, encoding: 'utf8' });
+fhevm-npm/base/checks/forge-fhevm-std-parity.ts:const ref = resolveRef(git, repoRoot, requested);
+fhevm-npm/base/checks/forge-fhevm-std-parity.ts:const repoRoot = git(['rev-parse', '--show-toplevel'], workspaceRoot).trim();
+fhevm-npm/base/checks/forge-fhevm-std-parity.ts:function resolveRef(git: GitRunner, repoRoot: string, ref: string): string | undefined {
+fhevm-npm/base/checks/forge-fhevm-std-parity.ts:git(['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`], repoRoot);
+fhevm-npm/base/checks/generation-parity.ts:const pathspec = relative(repoRoot, resolve(workspaceRoot, key)).split(sep).join('/');
+fhevm-npm/base/checks/generation-parity.ts:const ref = resolveRef(git, repoRoot, branch);
+fhevm-npm/base/checks/generation-parity.ts:const repoRoot = git(['rev-parse', '--show-toplevel'], workspaceRoot).trim();
+fhevm-npm/base/checks/generation-parity.ts:const tracked = lines(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', pathspec], repoRoot));
+fhevm-npm/base/checks/generation-parity.ts:for (const line of lines(git(['diff', '--name-status', '--no-renames', ref, 'HEAD', '--', pathspec], repoRoot))) {
+fhevm-npm/base/checks/generation-parity.ts:function resolveRef(git: GitRunner, repoRoot: string, branch: string): string | undefined {
+fhevm-npm/base/checks/generation-parity.ts:git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], repoRoot);
+fhevm-npm/base/checks/inventory.ts:...validateInventoryPaths(workspaceRoot, repositoryRoot, manifest),
+fhevm-npm/base/checks/inventory.ts:const repositoryRoot = gitRepositoryRoot(workspaceRoot);
+fhevm-npm/base/checks/inventory.ts:import { gitRepositoryRoot, gitVisibleFiles } from '../repository.ts';
+fhevm-npm/base/checks/inventory.ts:repositoryRoot: string,
+fhevm-npm/base/checks/mirror.ts:['-C', repositoryRoot, 'ls-files', '--cached', '--others', '--exclude-standard', '--', localPrefix],
+fhevm-npm/base/checks/mirror.ts:const localPrefix = `${relative(repositoryRoot, localDirectory).split(sep).join('/')}/`;
+fhevm-npm/base/checks/mirror.ts:const repositoryRoot = gitRepositoryRoot(workspaceRoot);
+fhevm-npm/base/checks/mirror.ts:import { gitRepositoryRoot } from '../repository.ts';
+fhevm-npm/base/checks/vendored.ts:const upstream = execFileSync('git', ['-C', repositoryRoot, 'show', `${source.commit}:${source.from}/${file}`], {
+fhevm-npm/base/checks/vendored.ts:execFileSync('git', ['-C', repositoryRoot, 'cat-file', '-e', `${source.commit}^{commit}`], { stdio: 'ignore' });
+fhevm-npm/base/checks/vendored.ts:export function gitRepositoryRoot(workspaceRoot: string): string {
+fhevm-npm/base/checks/vendored.ts:repositoryRoot: string,
+fhevm-npm/base/checks/vendored.ts:return execFileSync('git', ['-C', repositoryRoot, 'ls-tree', '-r', '--name-only', source.commit, '--', source.from], {
+fhevm-npm/base/checks/vendored.ts:return execFileSync('git', ['-C', workspaceRoot, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+fhevm-npm/base/repository.ts:export function gitRepositoryRoot(path: string): string {
+fhevm-npm/base/repository.ts:return execFileSync('git', ['-C', path, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '.'], {
+fhevm-npm/base/repository.ts:return execFileSync('git', ['-C', path, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+fhevm-npm/base/version-apply.ts:const changed = git(['diff', '--unified=0', '--', lock], workspaceRoot)
+fhevm-npm/base/version-apply.ts:const lines = git(['status', '--porcelain', '--', '.'], workspaceRoot)
+fhevm-npm/base/version-apply.ts:const stray = git(['status', '--porcelain', '--', '.'], workspaceRoot)
+fhevm-npm/base/version-apply.ts:if (git(['diff', '--name-only', 'HEAD', '--', lock], workspaceRoot).trim() !== '') {
+fhevm-npm/base/version-apply.ts:return git(['rev-parse', '--show-prefix'], workspaceRoot).trim();
