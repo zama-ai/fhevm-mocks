@@ -87,7 +87,7 @@ void test('a create the journal does not name is found by its init code alone', 
 void test('the stage submits nothing on an anvil, in a fork simulation, or with --dry-run', () => {
   assert.equal(submits({ dryRun: false, fork: null, anvil: false }), true);
   assert.equal(submits({ dryRun: true, fork: null, anvil: false }), false);
-  assert.equal(submits({ dryRun: false, fork: 'http://127.0.0.1:8556', anvil: false }), false);
+  assert.equal(submits({ dryRun: false, fork: 'http://anvil-fork.invalid', anvil: false }), false);
   assert.equal(submits({ dryRun: false, fork: null, anvil: true }), false, 'an anvil fork of Hoodi keeps its chain id');
 });
 
