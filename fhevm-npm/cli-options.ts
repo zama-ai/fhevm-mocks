@@ -98,7 +98,10 @@ export type CliOptions = {
       readonly force: boolean;
     }
   | { readonly command: 'list-forge-std-api' }
-  | { readonly command: 'list-packages' }
+  | {
+      readonly command: 'list-packages';
+      readonly discovered: boolean;
+    }
   | {
       readonly command: 'reg';
       readonly query: RegCommandInput;
@@ -321,6 +324,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
     { readonly packageSelector?: string; readonly dryRun: boolean; readonly force: boolean } | undefined;
   let listForgeStdApiSelected = false;
   let listPackagesSelected = false;
+  let listDiscoveredPackages = false;
   let regQuery: RegCommandInput | undefined;
   let scaffoldOptions:
     | { readonly selector: string; readonly out: string; readonly registry?: string; readonly force: boolean }
@@ -876,8 +880,14 @@ Why:
   program
     .command('list-packages')
     .description('List every package the manifest knows about, with its kind.')
-    .action(() => {
+    .option(
+      '--discovered',
+      'list instead the packages that git sees under the root, one key per line: the set the manifest must cover',
+      false,
+    )
+    .action((options: { readonly discovered: boolean }) => {
       listPackagesSelected = true;
+      listDiscoveredPackages = options.discovered;
     });
   program
     .command('reg [id]')
@@ -1416,6 +1426,7 @@ Why:
   if (listPackagesSelected) {
     return {
       command: 'list-packages',
+      discovered: listDiscoveredPackages,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,

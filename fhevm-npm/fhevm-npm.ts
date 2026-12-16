@@ -260,7 +260,11 @@ async function run(options: ParsedRun): Promise<void> {
     return;
   }
   if (options.command === 'list-packages') {
-    listPackages(manifest);
+    listPackages({
+      workspaceRoot: options.workspaceRoot,
+      manifest,
+      discovered: options.discovered,
+    });
     return;
   }
   if (options.command === 'scaffold') {
