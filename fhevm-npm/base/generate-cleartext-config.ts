@@ -1,4 +1,4 @@
-// Renders sdk/cleartext-config.json — the source of truth for the cleartext stack's shared values —
+// Renders cleartext-config.json — the source of truth for the cleartext stack's shared values —
 // into every file generated FROM it. Three faces:
 //
 //   common-vendored/src/cleartext-config-<gen>.ts              one COMPLETE TypeScript face per generation:

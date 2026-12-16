@@ -58,7 +58,7 @@ test('reports missing faces, then a clean report once generated, then the one dr
       drifted.violations.map((violation) => violation.packageKey),
       ['./host-contracts-cleartext/v13/scripts/cleartext-config.sh'],
     );
-    assert.match(drifted.violations[0]?.message ?? '', /differs from sdk\/cleartext-config\.json/);
+    assert.match(drifted.violations[0]?.message ?? '', /differs from cleartext-config\.json/);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }

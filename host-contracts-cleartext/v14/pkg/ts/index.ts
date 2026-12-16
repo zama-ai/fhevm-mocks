@@ -79,7 +79,7 @@ export type {
   Create2Addresses,
 } from './types/public.js';
 
-// The gateway the cleartext stack is bootstrapped against. Decided in `sdk/cleartext-config.json` and
+// The gateway the cleartext stack is bootstrapped against. Decided in `cleartext-config.json` and
 // copied here byte-for-byte (rule 23), so a consumer that needs these — the hardhat plugin builds its
 // EIP-712 domain from them — reads the source of truth instead of transcribing it. A transcription is
 // how the plugin came to hold a stale gateway chain id, which made every input-proof signature recover

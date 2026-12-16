@@ -3,7 +3,7 @@ import { relative } from 'node:path';
 import type { CheckCommand } from '../base/command.ts';
 import { generateCleartextConfig } from '../base/generate-cleartext-config.ts';
 
-// Read-only: every face of sdk/cleartext-config.json is re-rendered in memory and compared against the
+// Read-only: every face of cleartext-config.json is re-rendered in memory and compared against the
 // committed file. The check-* spelling of `generate-cleartext-config --check`, so the audit surface is
 // uniform — same report shape, same exit codes, same verbosity handling as every other check.
 export const checkCleartextConfig: CheckCommand = (context) => {
@@ -22,7 +22,7 @@ export const checkCleartextConfig: CheckCommand = (context) => {
         message:
           output.status === 'missing'
             ? `generated face is missing — run \`fhevm-npm generate cleartext-config\` (a step of \`make generate\`)`
-            : `generated face differs from sdk/cleartext-config.json — regenerate with ` +
+            : `generated face differs from cleartext-config.json — regenerate with ` +
               `\`fhevm-npm generate cleartext-config\` (never edit the face)`,
       })),
   };

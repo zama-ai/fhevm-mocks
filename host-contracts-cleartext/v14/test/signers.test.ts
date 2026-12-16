@@ -63,7 +63,7 @@ function readInstalledSdkSigners(): string {
 }
 
 // The shared cleartext config, not ts/constants.ts: the mnemonic and HD paths live in
-// pkg/ts/cleartext-config.ts, generated from sdk/cleartext-config.json and synced from common-vendored.
+// pkg/ts/cleartext-config.ts, generated from cleartext-config.json and synced from common-vendored.
 const HOST_CONFIG_PATH = join(PKG_DIR_ABS_PATH, 'ts', 'cleartext-config.ts');
 const HOST_COPROCESSOR_SIGNERS_PATH = join(PKG_DIR_ABS_PATH, 'ts', 'signers', 'defaultCoprocessorSigners.ts');
 const HOST_KMS_SIGNERS_PATH = join(PKG_DIR_ABS_PATH, 'ts', 'signers', 'defaultKmsSigners.ts');

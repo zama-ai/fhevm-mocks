@@ -17,7 +17,7 @@ export function generateCleartextConfigCommand(options: {
   const stale = statuses.filter((output) => output.status !== 'identical');
   if (stale.length > 0) {
     for (const output of stale) console.error(`❌ ${display(output.path)} (${output.status})`);
-    throw new Error('Generated cleartext-config faces do not match sdk/cleartext-config.json');
+    throw new Error('Generated cleartext-config faces do not match cleartext-config.json');
   }
-  for (const output of statuses) console.log(`✅ ${display(output.path)} matches sdk/cleartext-config.json`);
+  for (const output of statuses) console.log(`✅ ${display(output.path)} matches cleartext-config.json`);
 }

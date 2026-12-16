@@ -9,7 +9,7 @@
 #                (default: CLEARTEXT_KMS_NODES_TX_SENDER_MNEMONIC_PATH)
 #
 # Both defaults come from scripts/cleartext-config.sh — the generated shell face of
-# sdk/cleartext-config.json — so they cannot drift from the pools the stack actually registers. Named
+# cleartext-config.json — so they cannot drift from the pools the stack actually registers. Named
 # rather than quoted in this help text for the same reason: a literal here would be a fourth copy.
 #
 # Examples:

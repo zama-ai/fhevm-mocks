@@ -3,7 +3,7 @@ import { DEFAULT_KMS_NODE_ADDRESSES } from './signers/defaultKmsSigners.js';
 import { DEFAULT_KMS_NODE_TX_SENDER_ADDRESSES } from './signers/defaultKmsTxSenderSigners.js';
 import type { BootstrapConfig, KmsNodeParams, KmsThresholds } from './types/public.js';
 // Every scalar the cleartext stack is configured with comes from here — the generated TypeScript face of
-// sdk/cleartext-config.json, synced from common-vendored/src. The values are deliberately NOT re-exported
+// cleartext-config.json, synced from common-vendored/src. The values are deliberately NOT re-exported
 // under `DEFAULT_*` aliases: an alias is a second name for one value, which is how the two copies of this
 // config drifted in the first place.
 import {

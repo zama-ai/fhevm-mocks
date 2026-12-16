@@ -13,7 +13,7 @@
 // `pkg/ts/index.ts` does not export the cleartext config, so the payload cannot supply them.
 // Whether it should is an open decision — plans/CLEARTEXT_CONFIG_SOURCE_OF_TRUTH_PLAN.md item 3.
 //
-// So this file is a FACE of `sdk/cleartext-config.json` in exactly the sense RULES.md rule 23 means — the
+// So this file is a FACE of `cleartext-config.json` in exactly the sense RULES.md rule 23 means — the
 // one still hand-written, safe because it is *checked*. `test/cleartext-config-mirror.test.ts` compares
 // the three values below against the source of truth, so this is one verified copy in place of seven
 // unverified ones.

@@ -1,4 +1,4 @@
-// `sdk/cleartext-config.json` is the source of truth for the cleartext stack's shared values;
+// `cleartext-config.json` is the source of truth for the cleartext stack's shared values;
 // `pkg/ts/cleartext-config.ts` (generated from the JSON, synced from common-vendored/src) and
 // `pkg/src/cleartext/shared/LibFhevmCleartextConfig.sol` (generated directly) are faces of it — same names,
 // same order, equal values. A face is only safe because it is CHECKED — generated or not, this file is
@@ -330,7 +330,7 @@ void test('the Solidity face matches the source of truth', () => {
     [...face.keys()],
     [...truth.keys()],
     `pkg/src/cleartext/shared/LibFhevmCleartextConfig.sol declares a different set of constants, or in a\n` +
-      `different order, than sdk/cleartext-config.json. The file is generated: rerun \`make generate\`,\n` +
+      `different order, than cleartext-config.json. The file is generated: rerun \`make generate\`,\n` +
       `never edit it. The mirror is COMPLETE, not trimmed to what today's scripts use — and a\n` +
       `Solidity-only value (a role name, an artifact path) does not belong in the JSON at all.`,
   );
@@ -351,7 +351,7 @@ void test('the Solidity face matches the source of truth', () => {
   assert.deepEqual(
     diffs,
     [],
-    `value drift between sdk/cleartext-config.json and LibFhevmCleartextConfig.sol.\n` +
+    `value drift between cleartext-config.json and LibFhevmCleartextConfig.sol.\n` +
       `A trailing "/" on a mnemonic path is compared exactly and is load-bearing: vm.deriveKey derives at\n` +
       `{path}{index}, so dropping it derives a real key at the wrong path.`,
   );
@@ -416,7 +416,7 @@ function thisGeneration(l: Localhost): NonceTable {
   const table = l.generations[key];
   assert.ok(
     table,
-    `sdk/cleartext-config.json has no localhost.generations["${key}"]. It holds: ` +
+    `cleartext-config.json has no localhost.generations["${key}"]. It holds: ` +
       `${Object.keys(l.generations).join(', ')}. A new generation must add its own nonce table — the ` +
       `addresses are positional, so borrowing another generation's would name the wrong contracts.`,
   );
@@ -611,7 +611,7 @@ void test('the generated LocalHostAddresses.sol matches the source of truth', ()
   assert.deepEqual(
     diffs,
     [],
-    `sdk/cleartext-config.json and the generated LocalHostAddresses.sol disagree.\n` +
+    `cleartext-config.json and the generated LocalHostAddresses.sol disagree.\n` +
       `The generated file is rebuilt by \`npm run generate:local-host-bytecode\`; if it is the JSON that is\n` +
       `wrong, note that every address is re-derived by the test above, so a value can only be wrong here by\n` +
       `being attached to the wrong ROLE — check the nonce, not the hex.`,
@@ -740,5 +740,5 @@ void test('the vitest bootstrap fixture matches the source of truth', () => {
     // minimal type says — a `number` here would change the call, not just the literal.
     if (!literal.endsWith('n')) diffs.push(`${name}: must be a bigint literal, found ${literal}`);
   }
-  assert.deepEqual(diffs, [], 'test/ts/utils/expectedBootstrap.ts disagrees with sdk/cleartext-config.json');
+  assert.deepEqual(diffs, [], 'test/ts/utils/expectedBootstrap.ts disagrees with cleartext-config.json');
 });

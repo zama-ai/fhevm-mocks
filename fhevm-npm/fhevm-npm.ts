@@ -125,7 +125,7 @@ async function run(options: ParsedRun): Promise<void> {
     generateExportsCommand({ manifestFile: options.exportManifestFile, check: options.check });
     return;
   }
-  // Also manifest-free: it reads sdk/cleartext-config.json and writes the faces generated from it.
+  // Also manifest-free: it reads cleartext-config.json and writes the faces generated from it.
   if (options.command === 'generate-cleartext-config') {
     generateCleartextConfigCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
     return;

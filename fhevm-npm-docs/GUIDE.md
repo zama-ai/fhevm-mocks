@@ -32,7 +32,7 @@ Regenerate ONLY after changing a generator input (a contract in pkg/src, an expo
 cleartext config, a vendored pin), then inspect the diff and commit it.
 
 ```sh
-# ALL packages — the complete, always-correct form: renders sdk/cleartext-config.json into its faces
+# ALL packages — the complete, always-correct form: renders cleartext-config.json into its faces
 # (common-vendored/src/cleartext-config.ts plus each generation's FhevmCleartextConfig.sol and
 # scripts/cleartext-config.sh), syncs vendored content, then runs each generating package's own
 # `generate` (pre-phase -> forge compile -> post-phase):
@@ -43,7 +43,7 @@ npm run generate -w @fhevm/host-contracts-cleartext-v12-dev
 npm run generate -w @fhevm/host-contracts-cleartext-v13-dev
 
 # A single package's `generate` assumes vendored content is already in sync (it is committed, so
-# this holds unless you changed common-vendored/, a vendored pin, or sdk/cleartext-config.json —
+# this holds unless you changed common-vendored/, a vendored pin, or cleartext-config.json —
 # in that case regenerate the vendored sources and sync first):
 ./fhevm-npm-cli generate cleartext-config
 ./fhevm-npm-cli sync vendored
@@ -54,10 +54,10 @@ make check-vendored
 make check-vendored FHEVM_NPM_ARGS=-vv
 
 # To AUDIT the generated cleartext-config faces without writing anything: re-renders every face of
-# sdk/cleartext-config.json in memory and fails if a committed one differs.
+# cleartext-config.json in memory and fails if a committed one differs.
 make check-cleartext-config
 
-# Deployed chain addresses (sdk/fhevm-chains.config.json): every fhevm host-contract and gateway
+# Deployed chain addresses (fhevm-chains.config.json): every fhevm host-contract and gateway
 # address on mainnet and testnet, rendered from the private protocol registry (source.commit records
 # the revision of the last sync). Both need the network and an authenticated `gh`.
 ./fhevm-npm-cli sync fhevm-chains --latest          # catch up with the registry's main head

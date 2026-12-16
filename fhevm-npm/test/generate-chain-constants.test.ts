@@ -194,7 +194,7 @@ test('the rendered module is prettier-clean under the workspace style', async ()
   assert.equal(await check(output, { ...options, parser: 'typescript' }), true);
 });
 
-test('renders the real sdk/fhevm-chains.config.json without complaint', () => {
+test('renders the real fhevm-chains.config.json without complaint', () => {
   const text = readFileSync(join(import.meta.dirname, '..', '..', 'fhevm-chains.config.json'), 'utf8');
   const output = renderChainConstants(parseChainsConfig(text));
   assert.ok(output.includes("      ethereum_sepolia: {\n        name: 'ethereum_sepolia',\n        id: 11155111,"));

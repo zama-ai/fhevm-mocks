@@ -203,7 +203,7 @@ check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-er
 check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures ## Run all checks that do not require build output
 
 # Vendored content settles FIRST — and in two steps: common-vendored's own `generate` renders
-# sdk/cleartext-config.json into common-vendored/src, THEN sync fans the sources out into pkg/src and
+# cleartext-config.json into common-vendored/src, THEN sync fans the sources out into pkg/src and
 # pkg/ts, which the generators read and forge compiles. Each package's `generate` then owns its internal
 # straddle (pre → forge → post).
 generate: ## Write every generated file (then commit the result)
@@ -1245,9 +1245,9 @@ bump-vendored: ## Move every vendored pin under PKG to TAG (manifest, digests, c
 	@test -n "$(PKG)" -a -n "$(TAG)" || { echo "usage: make bump-vendored PKG=<package key> TAG=<tag> [COMMIT=<sha>] [CHECK=1]"; exit 2; }
 	$(call run-fhevm-npm,bump vendored $(PKG) --tag $(TAG) $(if $(COMMIT),--commit $(COMMIT),) $(if $(CHECK),--check,))
 
-# Read-only: re-renders every face of sdk/cleartext-config.json in memory and fails if a committed one
+# Read-only: re-renders every face of cleartext-config.json in memory and fails if a committed one
 # differs. The direct guard for the faces nothing else reads back — scripts/cleartext-config.sh above all.
-check-cleartext-config: ## Does every generated cleartext-config face match sdk/cleartext-config.json
+check-cleartext-config: ## Does every generated cleartext-config face match cleartext-config.json
 	$(call run-fhevm-npm,check cleartext-config)
 
 check-vendored-origin: ## Does each local vendored folder match its declared origin (git commit)

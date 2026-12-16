@@ -208,5 +208,5 @@ export type ContractName = keyof typeof CONSTANT_NAMES;
 
 // The bootstrap defaults the deploy applies when no config is supplied used to be echoed here, as a
 // hand-kept transcription of ts/constants.ts. They now live in `pkg/ts/cleartext-config.ts` — generated
-// from sdk/cleartext-config.json and synced from common-vendored/src — so the harness and `pkg/ts` read
+// from cleartext-config.json and synced from common-vendored/src — so the harness and `pkg/ts` read
 // the same literals. Harness code imports `@fhevm/sdk-vendored-dev/cleartext-config.ts`, the same bytes.

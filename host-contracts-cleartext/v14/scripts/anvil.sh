@@ -94,7 +94,7 @@ start_anvil
 wait_for_node
 
 # ZAMA_LOCAL_ACL / _COPROCESSOR / _KMS_VERIFIER come from scripts/cleartext-config.sh, the generated
-# shell face of sdk/cleartext-config.json. This script used to redeclare all three, which made it a
+# shell face of cleartext-config.json. This script used to redeclare all three, which made it a
 # second copy of a value the sourced config already had.
 #
 # The check below is here rather than in deploy.sh because deploy.sh serves any network, while this script

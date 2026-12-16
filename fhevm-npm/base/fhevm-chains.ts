@@ -1,4 +1,4 @@
-// Renders sdk/fhevm-chains.config.json from Zama's protocol registry — the single source of truth for
+// Renders fhevm-chains.config.json from Zama's protocol registry — the single source of truth for
 // every deployed address (see its DEVELOPERS.md). The file lists EVERY fhevm host-contract and gateway
 // address on mainnet and testnet, and follows the vendored paradigm: it records the registry commit it
 // was rendered from (`source.commit`), `sync-fhevm-chains` writes it at a pin, and

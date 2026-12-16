@@ -15,7 +15,7 @@ export function generateChainConstantsCommand(options: {
   }
   if (output.status !== 'identical') {
     console.error(`❌ ${display} (${output.status})`);
-    throw new Error('The generated chain constants do not match sdk/fhevm-chains.config.json');
+    throw new Error('The generated chain constants do not match fhevm-chains.config.json');
   }
-  console.log(`✅ ${display} matches sdk/fhevm-chains.config.json`);
+  console.log(`✅ ${display} matches fhevm-chains.config.json`);
 }
