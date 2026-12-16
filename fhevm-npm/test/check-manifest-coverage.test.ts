@@ -161,7 +161,10 @@ test('rejects a manifest package directory symlink escaping the workspace', () =
       },
     });
 
-    const violations = validateInventoryPaths(workspace, root, manifest);
+    const violations = validateInventoryPaths({
+      workspaceRoot: workspace,
+      manifest,
+    });
     assert.equal(violations.length, 1);
     assert.equal(violations[0]?.rule, 'NR-73');
     assert.equal(violations[0]?.packageKey, './escaped');
@@ -189,11 +192,57 @@ test('rejects a tarballs.relPath symlink escaping the workspace', () => {
       },
     });
 
-    const violations = validateInventoryPaths(workspace, root, manifest);
+    const violations = validateInventoryPaths({
+      workspaceRoot: workspace,
+      manifest,
+    });
     assert.equal(violations.length, 1);
     assert.equal(violations[0]?.rule, 'NR-73');
     assert.equal(violations[0]?.packageKey, '.');
     assert.match(violations[0]?.message ?? '', /^'tarballs.relPath' resolves outside /);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('resolves a string vendored source from the workspace root, also in a subfolder of the repository', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-paths-vendored-'));
+  const workspace = join(root, 'sdk');
+  const outside = join(root, 'outside');
+  try {
+    mkdirSync(join(workspace, 'lib'), { recursive: true });
+    mkdirSync(outside);
+    writePackageJson(workspace);
+    writePackageJson(join(workspace, 'lib'));
+    symlinkSync(outside, join(workspace, 'shared'), 'dir');
+    const manifest = parseTestNpmManifest({
+      packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+      packages: {
+        '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+        './lib': {
+          kind: 'published',
+          name: 'lib',
+          member: false,
+          vendored: [
+            {
+              relPath: './src/local',
+              files: ['a.ts'],
+              source: './shared',
+              reason: 'copy',
+            },
+          ],
+        },
+      },
+    });
+
+    const violations = validateInventoryPaths({
+      workspaceRoot: workspace,
+      manifest,
+    });
+    assert.equal(violations.length, 1);
+    assert.equal(violations[0]?.rule, 'NR-73');
+    assert.equal(violations[0]?.packageKey, './lib');
+    assert.match(violations[0]?.message ?? '', /^'vendored\[0\]\.source' resolves outside /);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

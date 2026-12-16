@@ -6,7 +6,7 @@ import type { DuplicateJsonKey } from '../json.ts';
 import { duplicateJsonKeys } from '../json.ts';
 import { packageJsonPath } from './package-names.ts';
 import { packageDirectory, toolRoot } from '../paths.ts';
-import { gitRepositoryRoot, gitVisibleFiles } from '../repository.ts';
+import { gitVisibleFiles } from '../repository.ts';
 
 export type InventoryInspection = {
   readonly checkedPackageKeys: readonly string[];
@@ -15,12 +15,14 @@ export type InventoryInspection = {
 
 export function inspectInventory(workspaceRoot: string, manifest: NpmManifest): InventoryInspection {
   const discoveredPackageKeys = discoverPackageKeys(workspaceRoot, manifest);
-  const repositoryRoot = gitRepositoryRoot(workspaceRoot);
   const manifestText = readFileSync(resolve(workspaceRoot, 'npm-manifest.json'), 'utf8');
   const violations = [
     ...validateUniquePackageKeys(manifestText),
     ...validateInventorySets(manifest, discoveredPackageKeys),
-    ...validateInventoryPaths(workspaceRoot, repositoryRoot, manifest),
+    ...validateInventoryPaths({
+      workspaceRoot,
+      manifest,
+    }),
   ];
   return {
     checkedPackageKeys: [...new Set([...Object.keys(manifest.packages), ...discoveredPackageKeys])].sort(),
@@ -99,11 +101,17 @@ export function validateInventorySets(
   return violations;
 }
 
-export function validateInventoryPaths(
-  workspaceRoot: string,
-  repositoryRoot: string,
-  manifest: NpmManifest,
-): readonly Violation[] {
+export type InventoryPathsInput = {
+  readonly workspaceRoot: string;
+  readonly manifest: NpmManifest;
+};
+
+/**
+ * NR-73: each manifest path that exists resolves, after following symlinks, inside its root: the workspace root,
+ * or the entry's folder for `vendored[].relPath`.
+ */
+export function validateInventoryPaths(input: InventoryPathsInput): readonly Violation[] {
+  const { workspaceRoot, manifest } = input;
   const violations: Violation[] = [];
 
   for (const excluded of manifest.inventory?.exclude ?? []) {
@@ -153,8 +161,8 @@ export function validateInventoryPaths(
           violations,
           key,
           `'vendored[${index}].source'`,
-          resolve(repositoryRoot, vendored.source.slice(2)),
-          repositoryRoot,
+          resolve(workspaceRoot, vendored.source.slice(2)),
+          workspaceRoot,
         );
       }
     }
