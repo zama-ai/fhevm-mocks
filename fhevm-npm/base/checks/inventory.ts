@@ -116,6 +116,16 @@ export function validateInventoryPaths(
     );
   }
 
+  if (manifest.tarballs !== undefined) {
+    checkExistingPath(
+      violations,
+      '.',
+      `'tarballs.relPath'`,
+      packageDirectory(workspaceRoot, manifest.tarballs.relPath),
+      workspaceRoot,
+    );
+  }
+
   for (const [key, entry] of Object.entries(manifest.packages)) {
     const directory = packageDirectory(workspaceRoot, key);
     checkExistingPath(violations, key, 'package.json', join(directory, 'package.json'), workspaceRoot);

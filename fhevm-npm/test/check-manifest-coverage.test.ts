@@ -170,6 +170,35 @@ test('rejects a manifest package directory symlink escaping the workspace', () =
   }
 });
 
+test('rejects a tarballs.relPath symlink escaping the workspace', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-paths-tarballs-'));
+  const workspace = join(root, 'sdk');
+  const outside = join(root, 'outside');
+  try {
+    mkdirSync(workspace);
+    mkdirSync(outside);
+    writePackageJson(workspace);
+    symlinkSync(outside, join(workspace, 'tarballs'), 'dir');
+    const manifest = parseTestNpmManifest({
+      tarballs: {
+        relPath: './tarballs',
+      },
+      packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+      packages: {
+        '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+      },
+    });
+
+    const violations = validateInventoryPaths(workspace, root, manifest);
+    assert.equal(violations.length, 1);
+    assert.equal(violations[0]?.rule, 'NR-73');
+    assert.equal(violations[0]?.packageKey, '.');
+    assert.match(violations[0]?.message ?? '', /^'tarballs.relPath' resolves outside /);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 function writePackageJson(directory: string): void {
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'package.json'), '{}\n');
