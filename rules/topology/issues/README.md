@@ -32,23 +32,23 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 ## Code
 
-| ID                                          | Issue                                               | Short issue                                                                                                  | Old number |
-| ------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------- |
-| [TOPOI-01](entries/TOPOI-01.md) `[RETIRED]` | Quoted paths in the discovered set                  | No longer used.                                                                                              |            |
-| [TOPOI-02](entries/TOPOI-02.md) `[RETIRED]` | A key written twice                                 | No longer used.                                                                                              |            |
-| [TOPOI-03](entries/TOPOI-03.md) `[TODO]`    | Paths the inventory check does not resolve          | check manifest-coverage does not check the docs.products keys or generator.                                  |            |
-| [TOPOI-04](entries/TOPOI-04.md) `[RETIRED]` | Vendored source resolved from the repository root   | No longer used.                                                                                              |            |
-| [TOPOI-05](entries/TOPOI-05.md) `[RETIRED]` | Path fields with a pattern of their own             | No longer used.                                                                                              |            |
-| [TOPOI-06](entries/TOPOI-06.md) `[RETIRED]` | Conditions missing from the schema                  | No longer used.                                                                                              |            |
-| [TOPOI-07](entries/TOPOI-07.md) `[RETIRED]` | Glob entries never shown failing                    | No longer used.                                                                                              |            |
-| [TOPOI-08](entries/TOPOI-08.md) `[RETIRED]` | Shared member names never shown failing             | No longer used.                                                                                              |            |
-| [TOPOI-09](entries/TOPOI-09.md) `[RETIRED]` | A member inside another root never shown failing    | No longer used.                                                                                              |            |
-| [TOPOI-10](entries/TOPOI-10.md) `[RETIRED]` | A published name ending in -dev never shown failing | No longer used.                                                                                              |            |
-| [TOPOI-11](entries/TOPOI-11.md) `[RETIRED]` | A target of another kind never shown failing        | No longer used.                                                                                              |            |
-| [TOPOI-12](entries/TOPOI-12.md) `[RETIRED]` | What pack:tarball runs                              | No longer used.                                                                                              |            |
-| [TOPOI-13](entries/TOPOI-13.md) `[TODO]`    | A workspace path passed as a pathspec               | forge-fhevm-std-parity.ts passes the workspace path foundry/forge-fhevm-std/pkg as a git pathspec.           |            |
-| [TOPOI-14](entries/TOPOI-14.md) `[TODO]`    | No test below the repository root                   | No test runs the checks with the workspace root below the repository root.                                   |            |
-| [TOPOI-15](entries/TOPOI-15.md) `[TODO]`    | The gate runs checks before check manifest-coverage | The recipe check-npm-cli-pre-build runs check foundry and check json-schemas before check manifest-coverage. |            |
-| [TOPOI-16](entries/TOPOI-16.md) `[RETIRED]` | Every string field of the schema classified         | No longer used.                                                                                              |            |
+| ID                                          | Issue                                               | Short issue                                                                 | Old number |
+| ------------------------------------------- | --------------------------------------------------- | --------------------------------------------------------------------------- | ---------- |
+| [TOPOI-01](entries/TOPOI-01.md) `[RETIRED]` | Quoted paths in the discovered set                  | No longer used.                                                             |            |
+| [TOPOI-02](entries/TOPOI-02.md) `[RETIRED]` | A key written twice                                 | No longer used.                                                             |            |
+| [TOPOI-03](entries/TOPOI-03.md) `[TODO]`    | Paths the inventory check does not resolve          | check manifest-coverage does not check the docs.products keys or generator. |            |
+| [TOPOI-04](entries/TOPOI-04.md) `[RETIRED]` | Vendored source resolved from the repository root   | No longer used.                                                             |            |
+| [TOPOI-05](entries/TOPOI-05.md) `[RETIRED]` | Path fields with a pattern of their own             | No longer used.                                                             |            |
+| [TOPOI-06](entries/TOPOI-06.md) `[RETIRED]` | Conditions missing from the schema                  | No longer used.                                                             |            |
+| [TOPOI-07](entries/TOPOI-07.md) `[RETIRED]` | Glob entries never shown failing                    | No longer used.                                                             |            |
+| [TOPOI-08](entries/TOPOI-08.md) `[RETIRED]` | Shared member names never shown failing             | No longer used.                                                             |            |
+| [TOPOI-09](entries/TOPOI-09.md) `[RETIRED]` | A member inside another root never shown failing    | No longer used.                                                             |            |
+| [TOPOI-10](entries/TOPOI-10.md) `[RETIRED]` | A published name ending in -dev never shown failing | No longer used.                                                             |            |
+| [TOPOI-11](entries/TOPOI-11.md) `[RETIRED]` | A target of another kind never shown failing        | No longer used.                                                             |            |
+| [TOPOI-12](entries/TOPOI-12.md) `[RETIRED]` | What pack:tarball runs                              | No longer used.                                                             |            |
+| [TOPOI-13](entries/TOPOI-13.md) `[RETIRED]` | A workspace path passed as a pathspec               | No longer used.                                                             |            |
+| [TOPOI-14](entries/TOPOI-14.md) `[RETIRED]` | No test below the repository root                   | No longer used.                                                             |            |
+| [TOPOI-15](entries/TOPOI-15.md) `[RETIRED]` | The gate runs checks before check manifest-coverage | No longer used.                                                             |            |
+| [TOPOI-16](entries/TOPOI-16.md) `[RETIRED]` | Every string field of the schema classified         | No longer used.                                                             |            |
 
 <!-- END GENERATED INDEX -->
