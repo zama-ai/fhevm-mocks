@@ -808,10 +808,10 @@ check-rules-links: ## Prove every rule's checked-by by asking its check (slow; n
 # eslint configs, and neither is package metadata. A stamp whose inputs are incomplete SKIPS a check that
 # should have run. Re-running a cheap check costs seconds; missing one costs a broken release.
 check-npm-cli-pre-build: # Internal: run fhevm-npm checks that do not require generated output
-	$(call run-fhevm-npm,check foundry)
-	$(call run-fhevm-npm,check json-schemas)
 	$(call run-fhevm-npm,check fhetest-consistency)
 	$(call run-fhevm-npm,check manifest-coverage)
+	$(call run-fhevm-npm,check foundry)
+	$(call run-fhevm-npm,check json-schemas)
 	$(call run-fhevm-npm,version check)
 # hh-v2-constants: Hardhat 2 only, delete the next line with hardhat/v2.
 	$(call run-fhevm-npm,sync hh-v2-constants --check)
