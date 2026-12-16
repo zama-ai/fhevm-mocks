@@ -6,7 +6,6 @@ short: The workspace manifest lists every package that git sees under the worksp
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - TOPOI-01
   - TOPOI-02
   - TOPOI-03
   - TOPOI-04

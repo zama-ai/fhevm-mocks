@@ -34,7 +34,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | ID                                          | Issue                                               | Short issue                                                                                                    | Old number |
 | ------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ---------- |
-| [TOPOI-01](entries/TOPOI-01.md) `[TODO]`    | Quoted paths in the discovered set                  | check manifest-coverage drops a package.json whose path git quotes.                                            |            |
+| [TOPOI-01](entries/TOPOI-01.md) `[RETIRED]` | Quoted paths in the discovered set                  | No longer used.                                                                                                |            |
 | [TOPOI-02](entries/TOPOI-02.md) `[TODO]`    | A key written twice                                 | check manifest-coverage misses a key written twice in packages.                                                |            |
 | [TOPOI-03](entries/TOPOI-03.md) `[TODO]`    | Paths the inventory check does not resolve          | check manifest-coverage does not check tarballs.relPath, the docs.products keys or generator.                  |            |
 | [TOPOI-04](entries/TOPOI-04.md) `[TODO]`    | Vendored source resolved from the repository root   | The inventory check resolves a string vendored[].source from the repository root, not the workspace root.      |            |

@@ -4,23 +4,6 @@
 
 Each issue is a change to the code repository, and a new or tighter check fails first. This page holds the full text of the live issues of the group, from [README.md](../README.md).
 
-<a id="topoi-01"></a>
-
-## TOPOI-01: Quoted paths in the discovered set `[TODO]`
-
-> check manifest-coverage drops a package.json whose path git quotes.
-
-#### Gap
-
-`check manifest-coverage` reads `git ls-files` without `-z`. Git quotes a path with a non-ASCII character, `"`, `\` or a
-control character, and the check drops it from the discovered set.
-
-#### Fix
-
-Add a test with such a path that fails first, then read the list with `git ls-files -z`.
-
-Affects TOPOR-01.1.
-
 <a id="topoi-02"></a>
 
 ## TOPOI-02: A key written twice `[TODO]`
