@@ -1,0 +1,280 @@
+import type { Dirent } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+
+/** Where the books and their kinds live, and what `reg` is asked for. */
+export type RegLookupInput = {
+  /** The `rules/` folder: each book is a folder whose README.md front matter names its kind and prefix. */
+  readonly rulesRoot: string;
+  /** The folder of the `reg-<kind>/KIND.json` files, which give each kind its ID letter. */
+  readonly kindsRoot: string;
+  /** A rule, definition or issue ID, such as TOPOD-02. */
+  readonly id: string;
+  /** The heading of one `##` section, in any case, such as `definition`; absent for the whole entry. */
+  readonly section?: string | undefined;
+};
+
+/** Where the books and their kinds live, and which IDs `reg --list` keeps. */
+export type RegListInput = {
+  readonly rulesRoot: string;
+  readonly kindsRoot: string;
+  /** Keep only the IDs that start with `<head>-`, such as TOPOD; absent for every ID. */
+  readonly head?: string | undefined;
+};
+
+/** The text that `reg` prints, or why it found nothing. */
+export type RegLookup =
+  | {
+      readonly found: true;
+      readonly text: string;
+    }
+  | {
+      readonly found: false;
+      readonly reason: string;
+    };
+
+/** One book: the folder of its entries, and the head every ID of the book starts with, as `TOPOD`. */
+type Book = {
+  readonly entries: string;
+  readonly head: string;
+};
+
+const README = 'README.md';
+const ENTRIES = 'entries';
+const ID = /^([A-Z]+)-\d+[a-z]?$/;
+const FENCE = /^\s*(```|~~~)/;
+const SECTION_HEADING = /^## +(.+?)\s*$/;
+const TOP_HEADING = /^#{1,2} /;
+
+/**
+ * Finds the entry of an ID in the books under `rulesRoot`, and returns the entry, or one `##` section of it,
+ * trimmed. Throws when a book cannot be read: its README.md has a kind but no prefix, or the kind has no
+ * KIND.json with a letter.
+ */
+export function regLookup(input: RegLookupInput): RegLookup {
+  const entry = readEntry(input);
+  if (!entry.found || input.section === undefined) return entry;
+
+  const section = sectionText({
+    text: entry.text,
+    name: input.section,
+  });
+  if (section === undefined) return notFound(`${input.id} has no '## ${input.section}' section`);
+
+  return found(section);
+}
+
+/**
+ * The `##` section names of the entry of an ID, in lower case, one per line, as `--section` takes them.
+ * Throws as regLookup does.
+ */
+export function regSections(input: RegLookupInput): RegLookup {
+  const entry = readEntry(input);
+  if (!entry.found) return entry;
+
+  return found(sectionNames(entry.text).join('\n'));
+}
+
+/**
+ * The whole entry of an ID, trimmed, or why no entry holds it.
+ */
+function readEntry(input: RegLookupInput): RegLookup {
+  const head = ID.exec(input.id)?.[1];
+  if (head === undefined) return notFound(`'${input.id}' is not an ID, such as TOPOD-02 or NR-55`);
+
+  const book = loadBooks(input).find((candidate: Book) => candidate.head === head);
+  if (book === undefined) return notFound(`no book holds IDs that start with '${head}-'`);
+
+  const path = join(book.entries, `${input.id}.md`);
+  if (!existsSync(path)) {
+    const shown = relative(dirname(input.rulesRoot), book.entries).split(sep).join('/');
+    return notFound(`${input.id} has no entry in ${shown}`);
+  }
+
+  return found(readFileSync(path, 'utf8').trim());
+}
+
+/**
+ * Every ID of every book under `rulesRoot`, or of the book whose IDs start with `head`: the names of the
+ * entry files that have the ID form of their book. Book by book, and in number order within a book.
+ */
+export function regList(input: RegListInput): string[] {
+  const books = loadBooks(input).filter((book: Book) => input.head === undefined || book.head === input.head);
+  return books.flatMap((book: Book) => bookIds(book));
+}
+
+/** The IDs of one book, in number order: TOPOR-02 before TOPOR-10. */
+function bookIds(book: Book): string[] {
+  if (!existsSync(book.entries)) return [];
+
+  return readdirSync(book.entries)
+    .filter((name: string) => name.endsWith('.md'))
+    .map((name: string) => name.slice(0, -'.md'.length))
+    .filter((id: string) => ID.exec(id)?.[1] === book.head)
+    .sort((a: string, b: string) =>
+      a.localeCompare(b, 'en', {
+        numeric: true,
+      }),
+    );
+}
+
+function found(text: string): RegLookup {
+  return {
+    found: true,
+    text,
+  };
+}
+
+function notFound(reason: string): RegLookup {
+  return {
+    found: false,
+    reason,
+  };
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Books
+////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * Every book under `rulesRoot`: a README.md one or two folders down whose front matter has a `kind`. A
+ * README.md without a kind, such as the one that lists the books, is not a book.
+ */
+function loadBooks(input: RegListInput): Book[] {
+  const books: Book[] = [];
+
+  for (const folder of bookFolderCandidates(input.rulesRoot)) {
+    const readme = join(folder, README);
+    if (!existsSync(readme)) continue;
+
+    const front = frontMatter(readFileSync(readme, 'utf8'));
+    const kind = front.get('kind');
+    if (kind === undefined) continue;
+
+    const prefix = front.get('prefix');
+    if (prefix === undefined) throw new Error(`${readme} names the kind '${kind}' but no prefix.`);
+
+    books.push({
+      entries: join(folder, ENTRIES),
+      head: `${prefix}${kindLetter({
+        kindsRoot: input.kindsRoot,
+        kind,
+      })}`,
+    });
+  }
+
+  return books;
+}
+
+/** The folders one and two levels below `rulesRoot`, such as `__issues__` and `topology/definitions`. */
+function bookFolderCandidates(rulesRoot: string): string[] {
+  const children = subfolders(rulesRoot);
+  return [...children, ...children.flatMap((child: string) => subfolders(child))];
+}
+
+function subfolders(folder: string): string[] {
+  return readdirSync(folder, {
+    withFileTypes: true,
+  })
+    .filter((entry: Dirent) => entry.isDirectory())
+    .map((entry: Dirent) => join(folder, entry.name));
+}
+
+type KindLetterInput = {
+  readonly kindsRoot: string;
+  readonly kind: string;
+};
+
+/**
+ * The ID letter of a kind, from `reg-<kind>/KIND.json`: the one file the registry scripts read it from too.
+ */
+function kindLetter(input: KindLetterInput): string {
+  const path = join(input.kindsRoot, `reg-${input.kind}`, 'KIND.json');
+  if (!existsSync(path)) throw new Error(`The kind '${input.kind}' has no ${path}.`);
+
+  const letter: unknown = (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>).letter;
+  if (typeof letter !== 'string' || !/^[A-Z]$/.test(letter)) throw new Error(`${path} has no one-letter "letter".`);
+
+  return letter;
+}
+
+/**
+ * The `key: value` lines at the top level of a front matter, values unquoted. Nested lines, such as the
+ * groups of a README.md, are skipped.
+ */
+function frontMatter(text: string): Map<string, string> {
+  const values = new Map<string, string>();
+  const lines = text.split('\n');
+  if (lines[0] !== '---') return values;
+
+  for (const line of lines.slice(1)) {
+    if (line === '---') break;
+
+    const match = /^([a-z][a-z-]*):\s*(.*)$/.exec(line);
+    if (match?.[1] === undefined || match[2] === undefined) continue;
+
+    values.set(match[1], unquote(match[2].trim()));
+  }
+
+  return values;
+}
+
+function unquote(value: string): string {
+  return /^(['"]).*\1$/.test(value) ? value.slice(1, -1) : value;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// Sections
+////////////////////////////////////////////////////////////////////////////////
+
+type SectionTextInput = {
+  readonly text: string;
+  readonly name: string;
+};
+
+/**
+ * The lines under the `## <name>` heading, compared in any case, up to the next `#` or `##` heading outside
+ * a code block, trimmed; undefined when no such heading exists.
+ */
+function sectionText(input: SectionTextInput): string | undefined {
+  const wanted = input.name.trim().toLowerCase();
+  const body: string[] = [];
+  let inside = false;
+  let inFence = false;
+
+  for (const line of input.text.split('\n')) {
+    const heading = inFence ? undefined : SECTION_HEADING.exec(line)?.[1];
+
+    if (inside && !inFence && TOP_HEADING.test(line)) break;
+    if (FENCE.test(line)) inFence = !inFence;
+
+    if (inside) {
+      body.push(line);
+      continue;
+    }
+
+    if (heading?.toLowerCase() === wanted) inside = true;
+  }
+
+  return inside ? body.join('\n').trim() : undefined;
+}
+
+/**
+ * The names of the `##` headings outside a code block, in lower case, in their order.
+ */
+function sectionNames(text: string): string[] {
+  const names: string[] = [];
+  let inFence = false;
+
+  for (const line of text.split('\n')) {
+    if (FENCE.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+
+    const heading = inFence ? undefined : SECTION_HEADING.exec(line)?.[1];
+    if (heading !== undefined) names.push(heading.toLowerCase());
+  }
+
+  return names;
+}

@@ -1,3 +1,4 @@
+import type { RegCommandInput } from './commands/reg.ts';
 import { Command, Option } from 'commander';
 import { resolve } from 'node:path';
 
@@ -57,6 +58,7 @@ export type CliOptions = {
     | 'install-forge-dependencies'
     | 'list-forge-std-api'
     | 'list-packages'
+    | 'reg'
     | 'scaffold'
     | 'version-apply'
     | 'version-check'
@@ -97,6 +99,10 @@ export type CliOptions = {
     }
   | { readonly command: 'list-forge-std-api' }
   | { readonly command: 'list-packages' }
+  | {
+      readonly command: 'reg';
+      readonly query: RegCommandInput;
+    }
   | {
       readonly command: 'scaffold';
       readonly selector: string;
@@ -315,6 +321,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
     { readonly packageSelector?: string; readonly dryRun: boolean; readonly force: boolean } | undefined;
   let listForgeStdApiSelected = false;
   let listPackagesSelected = false;
+  let regQuery: RegCommandInput | undefined;
   let scaffoldOptions:
     | { readonly selector: string; readonly out: string; readonly registry?: string; readonly force: boolean }
     | undefined;
@@ -873,6 +880,22 @@ Why:
       listPackagesSelected = true;
     });
   program
+    .command('reg [id]')
+    .description(
+      'Print one entry of the rule books, such as TOPOD-02, or with --section one of its sections only. ' +
+        'Exit 1 when the ID or the section does not exist.',
+    )
+    .option('--section <name>', 'print only the text under this ## heading, in any case, such as definition')
+    .option('--sections', 'print the ## section names of the entry, one per line, as --section takes them', false)
+    .option('--exists', 'print nothing; exit 0 if the ID (and the --section) exists, 1 if not', false)
+    .option('--list [head]', 'print every ID, one per line; with <head>, such as TOPOD, only the IDs of that book')
+    .action((id: string | undefined, options: RawRegOptions) => {
+      regQuery = regCommandInput({
+        id,
+        options,
+      });
+    });
+  program
     .command('scaffold <package>')
     .description('Copy a package out as a standalone project a user could install from a registry.')
     .requiredOption('-o, --out <path>', 'directory to write the project into')
@@ -1080,6 +1103,7 @@ Why:
     cleanForgeDependencies === undefined &&
     !listForgeStdApiSelected &&
     !listPackagesSelected &&
+    regQuery === undefined &&
     scaffoldOptions === undefined &&
     listVersions === undefined &&
     !versionCheckSelected &&
@@ -1116,6 +1140,16 @@ Why:
   }
   const options = program.opts<RawOptions>();
   const workspaceRoot = resolve(options.root);
+  if (regQuery !== undefined) {
+    return {
+      command: 'reg',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+      query: regQuery,
+    };
+  }
   if (syncPinned !== undefined) {
     return {
       command: 'sync-pinned',
@@ -1482,6 +1516,53 @@ Why:
     manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
     verbosity: options.verbose,
     sortPackageJson,
+  };
+}
+
+type RawRegOptions = {
+  readonly section?: string | undefined;
+  readonly exists: boolean;
+  readonly sections: boolean;
+  readonly list?: string | true | undefined;
+};
+
+type RegCommandInputSource = {
+  readonly id: string | undefined;
+  readonly options: RawRegOptions;
+};
+
+/**
+ * Turns the arguments of `reg` into one query: `--list` takes no ID, every other form needs one.
+ */
+function regCommandInput(input: RegCommandInputSource): RegCommandInput {
+  const { id, options } = input;
+
+  if (options.list !== undefined) {
+    if (id !== undefined || options.section !== undefined || options.exists || options.sections) {
+      throw new Error('reg --list takes no ID, no --section, no --sections and no --exists.');
+    }
+    return {
+      mode: 'list',
+      head: options.list === true ? undefined : options.list,
+    };
+  }
+
+  if (id === undefined) throw new Error('reg needs an ID, such as TOPOD-02, or --list.');
+
+  if (options.sections) {
+    if (options.section !== undefined || options.exists) {
+      throw new Error('reg --sections takes no --section and no --exists.');
+    }
+    return {
+      mode: 'sections',
+      id,
+    };
+  }
+
+  return {
+    mode: options.exists ? 'exists' : 'show',
+    id,
+    section: options.section,
   };
 }
 

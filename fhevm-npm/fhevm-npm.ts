@@ -52,6 +52,7 @@ import { listForgeStdApi } from './commands/list-forge-std-api.ts';
 import { listPackages } from './commands/list-packages.ts';
 import { scaffoldCommand } from './commands/scaffold.ts';
 import { publishCheck } from './commands/publish-check.ts';
+import { regCommand } from './commands/reg.ts';
 import { publishOrder } from './commands/publish-order.ts';
 import { publishPack } from './commands/publish-pack.ts';
 import { publishRehearse } from './commands/publish-rehearse.ts';
@@ -103,6 +104,11 @@ const commands: Readonly<Record<CommandName, CheckCommand>> = {
 };
 
 async function run(options: ParsedRun): Promise<void> {
+  // Manifest-free: it reads the rule books of the repository that holds this tool.
+  if (options.command === 'reg') {
+    process.exitCode = regCommand(options.query);
+    return;
+  }
   // Before the workspace manifest is loaded: this one is driven by a package's own export manifest and
   // needs nothing from npm-manifest.json.
   if (options.command === 'generate-exports') {
