@@ -404,7 +404,44 @@
             }
           }
         }
-      }
+      },
+      "dependentRequired": {
+        "deployedFromOlder": ["deployed"]
+      },
+      "allOf": [
+        {
+          "$comment": "Only a pinned copy can take its content from a deployed tree.",
+          "if": {
+            "properties": {
+              "source": {
+                "type": "string"
+              }
+            },
+            "required": ["source"]
+          },
+          "then": {
+            "not": {
+              "required": ["deployed"]
+            }
+          }
+        },
+        {
+          "$comment": "Only a local (in-repository) copy can be renamed.",
+          "if": {
+            "properties": {
+              "source": {
+                "type": "object"
+              }
+            },
+            "required": ["source"]
+          },
+          "then": {
+            "not": {
+              "required": ["renamed"]
+            }
+          }
+        }
+      ]
     },
     "package": {
       "type": "object",
@@ -742,6 +779,124 @@
                   "required": ["vendored"]
                 }
               ]
+            }
+          }
+        },
+        {
+          "$comment": "Only a published payload has distribution channels.",
+          "if": {
+            "properties": {
+              "kind": {
+                "not": {
+                  "const": "published"
+                }
+              }
+            },
+            "required": ["kind"]
+          },
+          "then": {
+            "not": {
+              "required": ["distribution"]
+            }
+          }
+        },
+        {
+          "$comment": "Consumer tests are registered only on npm-distributed packages: an explicit distribution lists npm.",
+          "if": {
+            "required": ["consumerTests", "distribution"]
+          },
+          "then": {
+            "properties": {
+              "distribution": {
+                "contains": {
+                  "const": "npm"
+                }
+              }
+            }
+          }
+        },
+        {
+          "$comment": "The 'mirror' channel and the mirror block are two halves of one fact: the channel needs the block.",
+          "if": {
+            "properties": {
+              "distribution": {
+                "contains": {
+                  "const": "mirror"
+                }
+              }
+            },
+            "required": ["distribution"]
+          },
+          "then": {
+            "required": ["mirror"]
+          }
+        },
+        {
+          "$comment": "The other half: a mirror block with an explicit distribution lists the 'mirror' channel.",
+          "if": {
+            "required": ["mirror", "distribution"]
+          },
+          "then": {
+            "properties": {
+              "distribution": {
+                "contains": {
+                  "const": "mirror"
+                }
+              }
+            }
+          }
+        },
+        {
+          "$comment": "An ESM-only package does not require a CJS consumer.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "esm"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "consumerTests": {
+                "not": {
+                  "required": ["cjs"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "$comment": "A CJS-only package does not require an ESM consumer.",
+          "if": {
+            "properties": {
+              "type": {
+                "const": "cjs"
+              }
+            },
+            "required": ["type"]
+          },
+          "then": {
+            "properties": {
+              "consumerTests": {
+                "not": {
+                  "required": ["esm"]
+                }
+              }
+            }
+          }
+        },
+        {
+          "$comment": "Only a workspace member declares which installation root it belongs to.",
+          "if": {
+            "required": ["memberOf"]
+          },
+          "then": {
+            "required": ["member"],
+            "properties": {
+              "member": {
+                "const": true
+              }
             }
           }
         }
