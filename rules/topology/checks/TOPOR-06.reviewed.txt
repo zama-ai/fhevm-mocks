@@ -25,12 +25,6 @@ fhevm-npm/base/checks/mirror.ts:['-C', repositoryRoot, 'ls-files', '--cached', '
 fhevm-npm/base/checks/mirror.ts:const repositoryRoot = gitRepositoryRoot(workspaceRoot);
 fhevm-npm/base/checks/mirror.ts:import { gitRepositoryRoot, repositoryPath } from '../repository.ts';
 fhevm-npm/base/checks/mirror.ts:repositoryRoot,
-fhevm-npm/base/checks/vendored.ts:const upstream = execFileSync('git', ['-C', repositoryRoot, 'show', `${source.commit}:${source.from}/${file}`], {
-fhevm-npm/base/checks/vendored.ts:execFileSync('git', ['-C', repositoryRoot, 'cat-file', '-e', `${source.commit}^{commit}`], { stdio: 'ignore' });
-fhevm-npm/base/checks/vendored.ts:export function gitRepositoryRoot(workspaceRoot: string): string {
-fhevm-npm/base/checks/vendored.ts:repositoryRoot: string,
-fhevm-npm/base/checks/vendored.ts:return execFileSync('git', ['-C', repositoryRoot, 'ls-tree', '-r', '--name-only', source.commit, '--', source.from], {
-fhevm-npm/base/checks/vendored.ts:return execFileSync('git', ['-C', workspaceRoot, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 fhevm-npm/base/repository.ts:export function gitRepositoryRoot(path: string): string {
 fhevm-npm/base/repository.ts:readonly repositoryRoot: string;
 fhevm-npm/base/repository.ts:return execFileSync('git', ['-C', path, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
