@@ -45,6 +45,42 @@ test('manifest coverage excludes configured trees and the autonomous validator p
   }
 });
 
+test('manifest coverage keeps a package whose path git quotes: a non-ASCII character, a quote, a backslash', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-inventory-quoted-'));
+  try {
+    execFileSync('git', ['init', '--quiet', workspace]);
+    writePackageJson(workspace);
+    writePackageJson(join(workspace, 'café'));
+    writePackageJson(join(workspace, 'say"hi'));
+    writePackageJson(join(workspace, 'back\\slash'));
+    execFileSync('git', ['-C', workspace, 'add', 'café/package.json']);
+
+    const manifest = parseTestNpmManifest({
+      packageJson: {
+        published: {
+          required: ['name', 'version'],
+          excluded: ['private'],
+        },
+      },
+      packages: {
+        '.': {
+          kind: 'workspace-root',
+          name: 'workspace',
+          private: true,
+          member: false,
+        },
+      },
+    });
+
+    assert.deepEqual(discoverPackageKeys(workspace, manifest, []), ['.', './back\\slash', './café', './say"hi']);
+  } finally {
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
+  }
+});
+
 test('reports both missing and stale inventory entries', () => {
   const manifest = parseTestNpmManifest({
     packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
