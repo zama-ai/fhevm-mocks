@@ -311,7 +311,7 @@ test('a vendored copy of a marked source stays vendored, and names the marker of
 test('reasons spell out the full command', () => {
   assert.match(
     status('/ws/fam/v2/pkg/src/contracts/A.sol').reasons[0] ?? '',
-    /\.\/fhevm-npm-cli bump vendored \.\/fam\/v2\/pkg --tag <tag>/,
+    /\.\/fhevm-npm-cli bump vendored \.\/fam\/v2 --tag <tag>/,
   );
 });
 
@@ -321,6 +321,30 @@ test('a folder names, per folder, the do-not-edit files below it', () => {
     './hh holds 1 do-not-edit file, such as ./hh/package-lock.json',
     './hh/plugin/src holds 3 do-not-edit files, such as ./hh/plugin/src/generated.ts',
   ]);
+});
+
+test('the bump selector of a pin is its generation, so the pins of a generation move together (NR-42c)', () => {
+  const reason = status('/ws/fam/v2/pkg/src/contracts/A.sol').reasons[0] ?? '';
+  assert.match(reason, / bump vendored \.\/fam\/v2 --tag <tag>,/);
+  assert.doesNotMatch(reason, /bump vendored \.\/fam\/v2\/pkg /);
+});
+
+test('outside a generation, the bump selector of a published pin is its dev owner', () => {
+  const manifest = {
+    packages: {
+      '.': { kind: 'workspace-root' },
+      './tool': { kind: 'dev', member: true, publishedRelPath: './tool/pkg' },
+      './tool/pkg': { kind: 'published', member: true, vendored: [{ relPath: './src', source: PINNED }] },
+    },
+  } as unknown as NpmManifest;
+  const found = pathStatus({
+    workspaceRoot: ROOT,
+    toolRoot: TOOL_ROOT,
+    manifest,
+    path: '/ws/tool/pkg/src/A.sol',
+    files: fakeFiles(),
+  });
+  assert.match(found.reasons[0] ?? '', / bump vendored \.\/tool --tag <tag>,/);
 });
 
 test('a path that does not exist says so, and keeps its other fields', () => {
@@ -433,6 +457,11 @@ test('path-status prints install in only for another root, a standalone project 
   assert.equal(line([join(WORKSPACE_ROOT, 'foundry', 'forge-fhevm-std', 'pkg')]), undefined);
   assert.equal(line([join(WORKSPACE_ROOT, 'fhevm-npm', 'fhevm-npm.ts')]), undefined);
   assert.equal(line([join(WORKSPACE_ROOT, 'host-contracts-cleartext', 'v13', 'pkg')]), 'install in: none');
+});
+
+test('path-status on a pinned copy of the repository names the generation as the bump selector', () => {
+  const run = cli(['path-status', join(WORKSPACE_ROOT, 'host-contracts-cleartext', 'v14', 'pkg', 'src', 'contracts')]);
+  assert.match(run.stdout, /bump vendored \.\/host-contracts-cleartext\/v14 --tag <tag>,/);
 });
 
 test('path-status exits 1 on an ignored path and on a lockfile of the repository', () => {

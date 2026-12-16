@@ -245,7 +245,7 @@ function readOnlyBelow(manifest: NpmManifest, files: PathStatusFiles, path: stri
           .map(({ at, file }) => ({
             at,
             kind: 'vendored' as const,
-            reason: vendoredReason(files, key, element, destination, file),
+            reason: vendoredReason(files, bumpSelector(manifest, key), element, destination, file),
           }));
       }),
     ),
@@ -322,7 +322,7 @@ function vendoredReasons(manifest: NpmManifest, files: PathStatusFiles, path: st
       const destination = join(key, element.relPath);
       const file = vendoredFile(element, destination, path);
       if (file === undefined) continue;
-      reasons.push(vendoredReason(files, key, element, destination, file));
+      reasons.push(vendoredReason(files, bumpSelector(manifest, key), element, destination, file));
     }
   }
   return reasons;
@@ -335,6 +335,18 @@ function vendoredReasons(manifest: NpmManifest, files: PathStatusFiles, path: st
 function vendoredFile(element: VendoredElement, destination: string, path: string): string | undefined {
   if (element.files === undefined) return isUnder(destination, path) ? '' : undefined;
   return element.files.find((file) => path === `${destination}/${file}`);
+}
+
+/**
+ * The package key that `bump vendored` takes to move the pin of `owner`: the generation that holds it, so its pins
+ * move together (NR-42c); else the dev owner of a published entry, which covers its `pkg`; else the entry itself.
+ */
+function bumpSelector(manifest: NpmManifest, owner: string): string {
+  const generation = Object.values(manifest.generations ?? {})
+    .flatMap(({ current, previous }) => [current, previous])
+    .find((key) => key !== undefined && isUnder(key, owner));
+  if (generation !== undefined) return generation;
+  return manifest.packages[owner]?.kind === 'published' ? (devOwnerOf(manifest, owner) ?? owner) : owner;
 }
 
 function vendoredReason(
