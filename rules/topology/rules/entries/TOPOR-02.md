@@ -5,8 +5,6 @@ group: Manifest
 short: The workspace manifest validates against its JSON Schema, each path field of the schema takes one of four path patterns by `$ref`, the loader accepts the same values, the manifest's values match them, the schema states every loader check it can express, and the manifest loads.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - TOPOI-06
 ---
 
 ## Rule

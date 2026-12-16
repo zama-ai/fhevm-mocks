@@ -390,7 +390,8 @@ const NOT_PATHS = new Set([
   '#/$defs/deployedFromOlder/properties/tag',
   '#/$defs/deployedFromOlder/properties/commit',
 ]);
-const SKIPPED_KEYWORDS = new Set(['enum', 'const', 'examples', 'default', 'description', '$comment']);
+// An `if` only tests a value, it defines no field.
+const SKIPPED_KEYWORDS = new Set(['enum', 'const', 'examples', 'default', 'description', '$comment', 'if']);
 const unusedNotPaths = new Set(NOT_PATHS);
 const stringFields = (node, pointer) => {
   if (Array.isArray(node)) return node.forEach((item, index) => stringFields(item, `${pointer}/${index}`));

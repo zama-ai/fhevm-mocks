@@ -75,24 +75,6 @@ workspace root.
 
 Affects TOPOR-01.3, TOPOR-06.1.
 
-<a id="topoi-06"></a>
-
-## TOPOI-06: Conditions missing from the schema `[TODO]`
-
-> The manifest schema lacks conditions of TOPOR-02.5.
-
-#### Gap
-
-The schema lacks at least: `distribution` off `published`, `consumerTests` off npm, the `mirror` channel and block, the
-module type of consumer tests, `deployed` on a local copy, `deployedFromOlder` without `deployed`, `renamed` on a pinned
-copy, and `memberOf` on a non-member.
-
-#### Fix
-
-Add a test for each condition that fails first, then add the condition to the schema.
-
-Affects TOPOR-02.5.
-
 <a id="topoi-07"></a>
 
 ## TOPOI-07: Glob entries never shown failing `[TODO]`
