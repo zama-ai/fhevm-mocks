@@ -13,13 +13,14 @@ Each issue is a change to the code repository, and a new or tighter check fails 
 #### Gap
 
 `check manifest-coverage` resolves `inventory.exclude[]`, `publishedRelPath`, `tarballs.relPath` and `vendored[]`, but
-not the `docs.products` keys or `docs.products.*.generator`. The loader in `fhevm-npm/manifest.ts` has no `docs` field
-on this branch, so these paths are not read at all.
+not the `docs.products` keys or `docs.products.*.generator`. The `docs` field comes with PR #298 (NR-115, `check
+gitbook-sync`), not yet merged into `release/0.14.x`: until then the loader in `fhevm-npm/manifest.ts` has no `docs`
+field, and these paths are not read at all.
 
 #### Fix
 
-When the loader reads `docs.products`, add a test for each field with a path outside the root, failing first, then
-resolve the field.
+Once PR #298 is merged, rebase on `release/0.14.x`, add a test for each field with a path outside the root, failing
+first, then resolve the field.
 
 Affects TOPOR-01.3.
 
