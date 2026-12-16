@@ -1,3 +1,4 @@
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -32,7 +33,7 @@ test('accepts conventional scripts on each resolved test owner', () => {
     compile: 'tsc',
     clean: 'rm -rf ./dist *.tsbuildinfo',
     lint: 'eslint .',
-    'pack:tarball': 'npm pack ./pkg',
+    'pack:tarball': 'node ../fhevm-npm/fhevm-npm.ts publish pack ./library',
     'prettier:check': 'prettier --check .',
     'prettier:write': 'prettier --write .',
     fmt: 'npm run prettier:write',
@@ -62,6 +63,36 @@ test('accepts conventional scripts on each resolved test owner', () => {
     ),
     [],
   );
+});
+
+test('TOPOR-05.6: pack:tarball runs publish pack with the key of its owner and nothing else', () => {
+  const published = publishedPackage({});
+  const packTarballViolations = (command: string): readonly string[] =>
+    validateScripts(
+      [devOwner({ 'pack:tarball': command }), published],
+      () => false,
+      () => true,
+    )
+      .filter((violation: Violation) => violation.message.includes("'pack:tarball'"))
+      .map((violation: Violation) => `${violation.rule} ${violation.message}`);
+
+  assert.deepEqual(packTarballViolations('node ../fhevm-npm/fhevm-npm.ts publish pack ./library'), []);
+  assert.deepEqual(packTarballViolations('../fhevm-npm-cli publish pack ./library'), []);
+  for (const command of [
+    'npm pack',
+    'npm pack ./pkg',
+    'node ../fhevm-npm/fhevm-npm.ts publish pack ./other',
+    'node ../fhevm-npm/fhevm-npm.ts publish pack ./library && echo done',
+    'rm -rf dist; node ../fhevm-npm/fhevm-npm.ts publish pack ./library',
+  ]) {
+    assert.deepEqual(
+      packTarballViolations(command),
+      [
+        `NR-03 'pack:tarball' must be the fhevm-npm command 'publish pack ./library' and nothing else, not '${command}'`,
+      ],
+      command,
+    );
+  }
 });
 
 test('reports missing scripts, unresolved owners, and scripts on the wrong kind', () => {
@@ -218,7 +249,7 @@ test('requires a consumerTests registration for every module format a payload ex
     compile: 'tsc',
     clean: 'rm -rf ./dist *.tsbuildinfo',
     lint: 'eslint .',
-    'pack:tarball': 'npm pack ./pkg',
+    'pack:tarball': 'node ../fhevm-npm/fhevm-npm.ts publish pack ./library',
     'prettier:check': 'prettier --check .',
     'prettier:write': 'prettier --write .',
     fmt: 'npm run prettier:write',
@@ -256,7 +287,7 @@ test('accepts a manifest-selected consumer instead of a sibling fixture', () => 
     compile: 'tsc',
     clean: 'rm -rf ./dist *.tsbuildinfo',
     lint: 'eslint .',
-    'pack:tarball': 'npm pack ./pkg',
+    'pack:tarball': 'node ../fhevm-npm/fhevm-npm.ts publish pack ./library',
     'prettier:check': 'prettier --check .',
     'prettier:write': 'prettier --write .',
     fmt: 'npm run prettier:write',
@@ -297,7 +328,7 @@ test('validates every consumer of a registration array, holding a registered con
     build: 'tsc --build',
     clean: 'rm -rf ./dist *.tsbuildinfo',
     lint: 'eslint .',
-    'pack:tarball': 'npm pack ./pkg',
+    'pack:tarball': 'node ../fhevm-npm/fhevm-npm.ts publish pack ./library',
     'prettier:check': 'prettier --check .',
     'prettier:write': 'prettier --write .',
     fmt: 'npm run prettier:write',
@@ -351,7 +382,7 @@ test('validates each format-specific consumer fixture', () => {
     compile: 'tsc',
     clean: 'rm -rf ./dist *.tsbuildinfo',
     lint: 'eslint .',
-    'pack:tarball': 'npm pack ./pkg',
+    'pack:tarball': 'node ../fhevm-npm/fhevm-npm.ts publish pack ./library',
     'prettier:check': 'prettier --check .',
     'prettier:write': 'prettier --write .',
     fmt: 'npm run prettier:write',
@@ -422,7 +453,7 @@ test("requires serial execution when a consumer fixture uses 'node --test'", () 
     compile: 'tsc',
     clean: 'rm -rf ./dist *.tsbuildinfo',
     lint: 'eslint .',
-    'pack:tarball': 'npm pack ./pkg',
+    'pack:tarball': 'node ../fhevm-npm/fhevm-npm.ts publish pack ./library',
     'prettier:check': 'prettier --check .',
     'prettier:write': 'prettier --write .',
     fmt: 'npm run prettier:write',
@@ -472,7 +503,7 @@ test('requires Forge scripts on the owner of a published payload containing Soli
     compile: 'tsc',
     clean: 'rm -rf ./dist *.tsbuildinfo',
     lint: 'eslint .',
-    'pack:tarball': 'npm pack ./pkg',
+    'pack:tarball': 'node ../fhevm-npm/fhevm-npm.ts publish pack ./library',
     'prettier:check': 'prettier --check .',
     'prettier:write': 'prettier --write .',
     fmt: 'npm run prettier:write',

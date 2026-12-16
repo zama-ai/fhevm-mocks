@@ -12,6 +12,28 @@ import { DOCS_DIRECTORY } from '../paths.ts';
 
 const sharedForgeConfigReader = memoizedForgeConfigReader();
 
+/** The fhevm-npm command `publish pack <key>`, through `node …fhevm-npm.ts` or `…fhevm-npm-cli`, alone. */
+const PACK_TARBALL_COMMAND = /^(?:node \S*fhevm-npm\.ts|\S*fhevm-npm-cli) publish pack (\S+)$/;
+
+/**
+ * TOPOR-05.6: the dev owner of an npm-distributed payload sets `pack:tarball` to `publish pack <its own key>` and
+ * nothing else. An empty or missing script is the business of the non-empty check.
+ */
+function validatePackTarball(owner: LoadedPackage): readonly Violation[] {
+  const command = owner.packageJson.scripts?.['pack:tarball'];
+  if (command === undefined || command.trim() === '') return [];
+
+  if (PACK_TARBALL_COMMAND.exec(command)?.[1] === owner.key) return [];
+
+  return [
+    {
+      rule: 'NR-03',
+      packageKey: packageJsonPath(owner.key),
+      message: `'pack:tarball' must be the fhevm-npm command 'publish pack ${owner.key}' and nothing else, not '${command}'`,
+    },
+  ];
+}
+
 export function validateScripts(
   packages: readonly LoadedPackage[],
   hasSolidityFiles?: (pkg: LoadedPackage) => boolean,
@@ -60,6 +82,7 @@ export function validateScripts(
       owner.inventory.publishedRelPath === undefined ? undefined : packagesByKey.get(owner.inventory.publishedRelPath);
     if (payload !== undefined && isNpmDistributed(payload)) {
       requireScript(owner, 'pack:tarball', 'NR-03', `npm-distributed payload '${payload.key}'`);
+      violations.push(...validatePackTarball(owner));
     }
     requireScript(owner, 'prettier:check', 'NR-43', `published payload '${owner.inventory.publishedRelPath}'`);
     requireScript(owner, 'prettier:write', 'NR-43', `published payload '${owner.inventory.publishedRelPath}'`);

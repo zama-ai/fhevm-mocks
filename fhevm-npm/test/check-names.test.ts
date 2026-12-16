@@ -27,6 +27,31 @@ test('reports suffix, privacy, and inventory mismatches', () => {
   assert.deepEqual(violations.map((violation) => violation.rule).sort(), ['NR-40', 'NR-40', 'package-name']);
 });
 
+test('TOPOR-04.4: a published package whose name ends in -dev fails', () => {
+  const violations = validatePackageNames([
+    loadedPackage(
+      './library/pkg',
+      {
+        kind: 'published',
+        name: '@scope/library-dev',
+        member: true,
+      },
+      {
+        name: '@scope/library-dev',
+        version: '1.0.0',
+      },
+    ),
+  ]);
+
+  assert.deepEqual(violations, [
+    {
+      rule: 'NR-40',
+      packageKey: './library/pkg/package.json',
+      message: 'published package name "@scope/library-dev" cannot end in -dev',
+    },
+  ]);
+});
+
 test('a published package that sets private breaks the published field policy', () => {
   const violations = validatePackageNames([
     loadedPackage(

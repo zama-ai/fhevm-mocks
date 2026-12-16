@@ -24,6 +24,31 @@ test('reports invalid targets, missing owners, and multiple owners', () => {
   assert.ok(violations.some((violation) => violation.packageKey === './orphan/pkg/package.json'));
 });
 
+test('TOPOR-05.2: a publishedRelPath whose target is an entry of another kind fails', () => {
+  const owner = devOwner('./library', './library/pkg');
+  const target = loadedPackage(
+    './library/pkg',
+    {
+      kind: 'internal-consumer',
+      name: '@scope/library-pkg-dev',
+      private: true,
+      member: true,
+    },
+    {
+      name: '@scope/library-pkg-dev',
+      private: true,
+    },
+  );
+
+  assert.deepEqual(validateOwnership([owner, target]), [
+    {
+      rule: 'NR-55',
+      packageKey: './library/package.json',
+      message: "'publishedRelPath' target './library/pkg' has kind 'internal-consumer', not 'published'",
+    },
+  ]);
+});
+
 function devOwner(key: string, publishedRelPath: string) {
   return loadedPackage(
     key,
