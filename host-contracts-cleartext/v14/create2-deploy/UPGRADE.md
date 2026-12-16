@@ -65,6 +65,7 @@ check, see [upgrade/RUNBOOK.md](upgrade/RUNBOOK.md) and [README.md](README.md#up
 | your KMS nodes' `v14` metadata                  | each node's party id, MPC identity, CA certificate and storage prefix, plus the KMS software version and PCR values. New in `v14`, not on the `v13` chain |
 | an RPC that serves `eth_getLogs`              | verify reads the upgrade's events                       |
 | an **archive** RPC (step 10 only)             | the fork simulation reads the chain's state at a pinned block |
+| `ETHERSCAN_API_KEY` and `FHEVM_BLOCKSCOUT_API_KEY` (optional) | the last stage publishes the new implementations on the chain's block explorers. See [DEPLOY.md, 1.3](DEPLOY.md#13-explorer-api-keys) |
 
 ## 2. Step by step
 
@@ -368,6 +369,11 @@ upgrade-cli --stage verify
 
 You should see `OK - every terminal condition for the upgrade`, `v13 getter readings survived`,
 `cleartext handle(s) survived` and `one atomic ACLOwner.upgrade`.
+
+`all` then publishes the source of the 7 new implementations on the chain's block explorers, and ends with one
+line per explorer, such as `etherscan  7/7 published`. A failure there never fails the upgrade. To publish again,
+run `upgrade-cli --stage explorers`. See
+[Publish the source on the block explorers](DEPLOY.md#publish-the-source-on-the-block-explorers).
 
 ### Step 17: commit the record
 

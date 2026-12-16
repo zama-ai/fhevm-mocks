@@ -32,4 +32,6 @@ broadcast
 # Test-owned scratch is named .out-test-* (a dir a coordinator writes) or .test-* (any other file).
 .out
 .out-*
+# The explorers stage copies a deployment's addresses.sol here, so its published path is package-relative.
+create2-deploy/.explorers/
 .test-*

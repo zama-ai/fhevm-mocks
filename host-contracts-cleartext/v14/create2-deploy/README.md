@@ -43,8 +43,9 @@ Read it, decide whether the shape is right, then throw it away and write the rea
 | [upgrade/RUNBOOK.md](upgrade/RUNBOOK.md) | — | the upgrade as terminal commands, in order, with what "good" looks like at each step |
 | [ts/common.ts](ts/common.ts) | — | everything the two coordinators share: options, config file, preflight, journal, broadcast |
 | [ts/utils.ts](ts/utils.ts) | — | dependency-free helpers: process running, JSONL, path containment |
+| [ts/explorers.ts](ts/explorers.ts) | — | the `explorers` stage of all three tools: finds the creates on chain, matches them to the build, submits to each explorer |
 | `deploy.config.json` | — | optional, read from the current directory: the stable arguments, so they aren't retyped |
-| [create2-deploy.config.json](create2-deploy.config.json) | — | the testnets the tool may broadcast to |
+| [create2-deploy.config.json](create2-deploy.config.json) | — | the testnets the tool may broadcast to, and the block explorers of each |
 | [anvil-config.json](anvil-config.json) | — | ready-made config for the local rehearsal — see GUIDE |
 | [tsconfig.json](tsconfig.json) | — | editor + `tsc --noEmit` only; nothing is ever built from it |
 | [script/FhevmCreate2Base.s.sol](script/FhevmCreate2Base.s.sol) | §3, §5.4, §9 | env config, role table, salts, initcode, factory call, manifest codec |
@@ -93,6 +94,7 @@ accept-admin     F    — SENT BY THE ADMIN, the only stage that isn't the deplo
    ⏸  …if the admin is a multisig, F polls instead of sending. Ctrl-C is safe here.
 
 verify           §7's terminal conditions, against the chain and the manifest
+explorers        the source of every create on the chain's explorers; never fails `all`
 ```
 
 Every stage is separately runnable (`--stage`), and every stage is idempotent. Re-running **is** the

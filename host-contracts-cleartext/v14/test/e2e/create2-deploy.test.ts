@@ -293,6 +293,10 @@ void test(
           assert.fail(`${GENERATION} create2 deploy failed${detail}:\n${output.slice(-4000)}`);
         }
         assert.match(output, /OK - every terminal condition/, 'the deploy ran its own verify');
+        // The last stage finds every create of the deploy on chain and matches it to this build. On an anvil it
+        // submits nothing.
+        assert.match(output, /every one of the 22 contracts matches the init code/, 'the explorers stage matched');
+        assert.match(output, /dry run \(an anvil\): nothing submitted/);
         // Every value step D seeded is checked against LibFhevmCleartextConfig, not only the signer sets.
         for (const check of [
           'InputVerifier EIP-712 domain chainId (gateway chain)',

@@ -45,6 +45,7 @@ step, see [GUIDE.md](GUIDE.md) and [README.md](README.md).
 1. [Requirements](#1-requirements)
    - [1.1 Tools](#11-tools)
    - [1.2 Wallets](#12-wallets)
+   - [1.3 Explorer API keys](#13-explorer-api-keys)
 2. [Step by step](#2-step-by-step)
    - [Step 1: install the tool](#step-1-install-the-tool)
    - [Step 2: create your deployment folder](#step-2-create-your-deployment-folder)
@@ -61,6 +62,7 @@ step, see [GUIDE.md](GUIDE.md) and [README.md](README.md).
    - [If something goes wrong](#if-something-goes-wrong)
 3. [Warnings and security notes](#3-warnings-and-security-notes)
 4. [Stages](#4-stages)
+   - [Publish the source on the block explorers](#publish-the-source-on-the-block-explorers)
 5. [Hotfix a deployed stack](#5-hotfix-a-deployed-stack)
 
 ## 1. Requirements
@@ -85,6 +87,26 @@ Two wallets, both funded with testnet ETH on the target chain:
 | **admin**    | a second key, or a multisig. Sends one transaction at the end, to accept ownership of the stack. It owns the stack afterwards | a little testnet ETH (a multisig pays its own gas) |
 
 They must be two different addresses. Steps 3 to 5 set them up.
+
+### 1.3 Explorer API keys
+
+The last stage publishes the source of the stack on the chain's block explorers. Each explorer needs an API
+key, read from your shell:
+
+| variable                   | explorer                         | where to get it                                      |
+| -------------------------- | -------------------------------- | ---------------------------------------------------- |
+| `ETHERSCAN_API_KEY`        | Etherscan, every chain           | [etherscan.io/myapikey](https://etherscan.io/myapikey) |
+| `FHEVM_BLOCKSCOUT_API_KEY` | Blockscout's central API (`proapi_…`) | [dev.blockscout.com](https://dev.blockscout.com)   |
+
+Set them before step 9:
+
+```sh
+export ETHERSCAN_API_KEY=<your Etherscan key>
+export FHEVM_BLOCKSCOUT_API_KEY=<your Blockscout key>
+```
+
+Without a key, the deploy still completes: the stage skips that explorer, and you can publish later. See
+[Publish the source on the block explorers](#publish-the-source-on-the-block-explorers).
 
 ## 2. Step by step
 
@@ -232,6 +254,11 @@ deploy-cli --stage all
 
 You should see `OK - every terminal condition for the deploy`.
 
+The last stage then publishes the source on the chain's block explorers, with the keys of
+[1.3](#13-explorer-api-keys). It ends with one line per explorer, such as `etherscan  22/22 published`. A
+failure there does not fail the deploy: see
+[Publish the source on the block explorers](#publish-the-source-on-the-block-explorers).
+
 ### Step 10: check the result
 
 ```sh
@@ -331,12 +358,72 @@ Run one with `deploy-cli --stage <stage>`. Every stage can be run again: what is
 | `offer-admin`  | E    | offers `ACLOwner` to the admin. The deployer is still root                          | deployer |
 | `accept-admin` | F    | the admin accepts: it owns the stack. With a multisig, waits for its transaction    | admin    |
 | `verify`       |      | checks every final condition; fails if one is not met                               | no tx    |
-| `all`          |      | the default: `compute` (skipped once anything was sent), `creates` to `accept-admin`, then `verify` | both |
+| `explorers`    |      | publishes the source on the block explorers of the chain. A failure here never fails `all` | no tx |
+| `all`          |      | the default: `compute` (skipped once anything was sent), `creates` to `accept-admin`, `verify`, then `explorers` | both |
 | `status`       |      | reads the chain: what is done, what is left, and why                                | no tx    |
 | `report`       |      | which steps ran, with their transactions. Local files only, no network. Also `--report` | no tx |
 | `log`          |      | every transaction sent, in order. Local files only, no network                      | no tx    |
 
 Add `--dry-run` to any single stage to simulate it without sending anything.
+
+### Publish the source on the block explorers
+
+`explorers` is the last stage of `all`, in `deploy-cli`, `upgrade-cli` and `hotfix-cli`. It publishes the source
+of every contract the run created on the block explorers that `create2-deploy.config.json` lists for the chain,
+such as Etherscan and Blockscout on Hoodi. It sends no transaction and needs no wallet key, only the API keys of
+[1.3](#13-explorer-api-keys). It takes a few minutes.
+
+To publish again, for example after an explorer outage or once you have a missing key, run the stage on its own
+from your deployment folder:
+
+```sh
+deploy-cli --stage explorers
+```
+
+It skips what an explorer already shows. With `upgrade-cli` or `hotfix-cli`, run the same stage with that tool.
+
+**What it checks before it submits.** It reads from the chain every factory call of the `creates` stage, and
+computes each contract's address from the call's salt and init code. It rebuilds the stack against your
+`out/addresses.sol`, and matches each contract to the build by its init code. A contract that does not match is
+reported as `MISMATCH` and nothing is submitted: your checkout is not the one that deployed the stack.
+
+**A dry run.** Add `--dry-run` to match every contract and submit nothing. On an anvil, and in a `--fork`
+simulation, the stage always runs this way, so a rehearsal never publishes to the real chain's explorers.
+
+```sh
+deploy-cli --stage explorers --dry-run
+```
+
+You should see `every one of the 22 contracts matches the init code it was deployed with`.
+
+**When it fails.**
+
+- Each explorer is handled on its own: a failure on one does not stop the other.
+- In `all`, a failure here never fails the run: the stack is complete once `verify` passes.
+- Run on its own, the stage exits with an error when an explorer was skipped or is missing a contract, or when a
+  contract does not match.
+
+| what you see                         | do                                                                   |
+| ------------------------------------ | -------------------------------------------------------------------- |
+| `skipped: <variable> is not set`     | set the key ([1.3](#13-explorer-api-keys)), then run the stage again |
+| `FAIL <contract> <address>: <reason>` | run the stage again: it retries only what is missing                 |
+| `MISMATCH`                           | check out the commit that deployed the stack, as `tool-commit.txt` of its record names |
+
+**Add the explorers of a chain.** In `create2-deploy.config.json`, give the chain's entry an `explorers` list:
+
+```json
+{
+  "chainId": 560048,
+  "name": "Hoodi",
+  "explorers": [{ "kind": "etherscan" }, { "kind": "blockscout" }]
+}
+```
+
+- `etherscan` takes no `url`: its API serves every chain.
+- `blockscout` without a `url` uses Blockscout's central API, which serves the chain by its id.
+- For a chain that the central API does not serve, give the instance's own API instead, such as
+  `{ "kind": "blockscout", "url": "https://eth-hoodi.blockscout.com/api/" }`. It needs no key, but it limits the
+  rate of calls, so the stage waits between them and takes much longer.
 
 ## 5. Hotfix a deployed stack
 
@@ -362,6 +449,10 @@ hotfix-cli --deployment $STACK --out-dir record \
   --account fhevm-deployer --admin-account fhevm-admin --real <deploymentId>
 ```
 
-You should see `done (all)`. Then archive `record/` and `hotfix.config.json` as the stack's next event,
+You should see `done (all)`. Its last stage publishes the source of the new implementations on the chain's block
+explorers ([Publish the source on the block explorers](#publish-the-source-on-the-block-explorers)). Set the keys of
+[1.3](#13-explorer-api-keys) first, or publish later with
+`hotfix-cli --deployment $STACK --out-dir record --stage explorers`. Then archive
+`record/` and `hotfix.config.json` as the stack's next event,
 `deployments/<chain>/<deploymentId>/<NN>-hotfix-v<N>.<p>-<date>/`, as
 [deployments/README.md](../../../deployments/README.md) describes, and run `make check`.

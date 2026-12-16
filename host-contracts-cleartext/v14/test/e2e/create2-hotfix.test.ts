@@ -292,6 +292,9 @@ void test(
     );
     assert.ok(hotfixed.ok, `hotfix failed:\n${hotfixed.output.slice(-4000)}`);
     assert.match(hotfixed.output, /REHEARSAL PASSED/);
+    // The last stage matches the one new implementation to this build, and submits nothing on an anvil.
+    assert.match(hotfixed.output, /every one of the 1 contracts matches the init code/, 'the explorers stage matched');
+    assert.match(hotfixed.output, /dry run \(an anvil\): nothing submitted/);
 
     // 4. Exactly CleartextDB moved, running the new code.
     const manifest = readJson<Manifest>(join(hotfixOps, 'record', 'manifest.json'));

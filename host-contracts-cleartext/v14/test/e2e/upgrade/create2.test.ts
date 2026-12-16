@@ -724,6 +724,9 @@ void test('create2-deploy: fresh anvil, v13 stack, then the v14 upgrade', { skip
           ...existingAddressArgs(v13),
         ]);
         assert.ok(ok, `v14 create2 upgrade failed:\n${output.slice(-4000)}`);
+        // The last stage matches the seven new implementations to this build, and submits nothing on an anvil.
+        assert.match(output, /every one of the 7 contracts matches the init code/, 'the explorers stage matched');
+        assert.match(output, /dry run \(an anvil\): nothing submitted/);
         v14Upgraded = true;
       },
     );
