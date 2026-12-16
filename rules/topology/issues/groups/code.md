@@ -8,17 +8,18 @@ Each issue is a change to the code repository, and a new or tighter check fails 
 
 ## TOPOI-03: Paths the inventory check does not resolve `[TODO]`
 
-> check manifest-coverage does not check tarballs.relPath, the docs.products keys or generator.
+> check manifest-coverage does not check the docs.products keys or generator.
 
 #### Gap
 
-`check manifest-coverage` resolves `inventory.exclude[]`, `publishedRelPath` and `vendored[]`, but not
-`tarballs.relPath`, the `docs.products` keys or `docs.products.*.generator`. A path of these fields can resolve outside
-its root and pass.
+`check manifest-coverage` resolves `inventory.exclude[]`, `publishedRelPath`, `tarballs.relPath` and `vendored[]`, but
+not the `docs.products` keys or `docs.products.*.generator`. The loader in `fhevm-npm/manifest.ts` has no `docs` field
+on this branch, so these paths are not read at all.
 
 #### Fix
 
-Add a test for each field with a path outside the root, failing first, then resolve the field.
+When the loader reads `docs.products`, add a test for each field with a path outside the root, failing first, then
+resolve the field.
 
 Affects TOPOR-01.3.
 
