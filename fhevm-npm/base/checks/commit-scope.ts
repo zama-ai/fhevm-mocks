@@ -2,10 +2,9 @@
 // the sdk workspace. The sdk is developed inside a larger monorepo, and a commit from here must never
 // smuggle a change into someone else's tree.
 
-import { execFileSync } from 'node:child_process';
-import { relative, resolve, sep } from 'node:path';
-
 import type { Violation } from '../diagnostics.ts';
+import { execFileSync } from 'node:child_process';
+import { repositoryPath } from '../repository.ts';
 
 export type CommitScopeInspection = {
   readonly checkedFileKeys: readonly string[];
@@ -37,7 +36,10 @@ export function inspectCommitScope(
   resolveRepoRoot: (workspaceRoot: string) => string = gitRepoRoot,
 ): CommitScopeInspection {
   const repoRoot = resolveRepoRoot(workspaceRoot);
-  const workspacePrefix = relative(repoRoot, resolve(workspaceRoot));
+  const workspacePrefix = repositoryPath({
+    repositoryRoot: repoRoot,
+    path: workspaceRoot,
+  });
 
   const checkedFileKeys: string[] = [];
   const violations: Violation[] = [];
@@ -45,7 +47,7 @@ export function inspectCommitScope(
     if (line === '') continue;
     for (const path of pathsOfPorcelainLine(line)) {
       checkedFileKeys.push(path);
-      if (workspacePrefix === '' || path === workspacePrefix || path.startsWith(`${workspacePrefix}${sep}`)) {
+      if (workspacePrefix === '' || path === workspacePrefix || path.startsWith(`${workspacePrefix}/`)) {
         continue;
       }
       violations.push({

@@ -1,6 +1,10 @@
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-
 import {
   type GitRunner,
   inspectGenerationParity,
@@ -8,7 +12,7 @@ import {
   releaseBranchOf,
 } from '../base/checks/generation-parity.ts';
 import { printReport } from '../base/diagnostics.ts';
-import { parseTestNpmManifest } from './helpers.ts';
+import { commitAll, parseTestNpmManifest, writeWorkspaceFile } from './helpers.ts';
 
 const FAMILY = 'host-contracts-cleartext';
 const CURRENT = `./${FAMILY}/v14`;
@@ -304,4 +308,41 @@ test('an override for another generation leaves this one on its release branch',
 
   assert.deepEqual(inspection.overridden, []);
   assert.deepEqual(inspection.successes, [`${PREVIOUS}: 0 tracked file(s) compared with release/0.13.x`]);
+});
+
+test('below the repository root: a file of the previous generation that differs from its release branch fails', () => {
+  const repository = mkdtempSync(join(tmpdir(), 'fhevm-npm-generation-parity-'));
+  const workspace = join(repository, 'sdk');
+  const file = `${PREVIOUS.slice(2)}/pkg/ts/deploy.ts`;
+  try {
+    writeWorkspaceFile({
+      workspace,
+      path: file,
+      text: 'one\n',
+    });
+    commitAll({
+      repository,
+      message: 'base',
+    });
+    execFileSync('git', ['-C', repository, 'branch', 'release/0.13.x']);
+
+    writeWorkspaceFile({
+      workspace,
+      path: file,
+      text: 'two\n',
+    });
+    commitAll({
+      repository,
+      message: 'change',
+    });
+
+    const inspection = inspectGenerationParity(workspace, manifest());
+    assert.deepEqual(
+      inspection.violations.map((violation: Violation) => violation.packageKey),
+      [`./sdk/${file}`],
+    );
+    assert.deepEqual(inspection.successes, [`${PREVIOUS}: 1 tracked file(s) compared with release/0.13.x`]);
+  } finally {
+    rmSync(repository, { recursive: true, force: true });
+  }
 });

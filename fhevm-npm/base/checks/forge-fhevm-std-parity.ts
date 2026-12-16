@@ -26,6 +26,7 @@
 import { execFileSync } from 'node:child_process';
 
 import type { Violation } from '../diagnostics.ts';
+import { repositoryPath } from '../repository.ts';
 
 export const RULE = 'forge-fhevm-std-parity';
 
@@ -137,12 +138,20 @@ export function inspectForgeStdParity(
   const violations: Violation[] = [];
   let exempted = 0;
 
-  for (const line of lines(
-    git(['diff', '--name-status', '--no-renames', ref, 'HEAD', '--', PACKAGE_PATHSPEC], repoRoot),
-  )) {
+  // git runs from the repository root, so the pathspec and the paths git prints are repository paths. The
+  // exemptions and the report speak workspace paths: strip the workspace's own folder from each.
+  const workspacePrefix = repositoryPath({
+    repositoryRoot: repoRoot,
+    path: workspaceRoot,
+  });
+  const pathspec = workspacePrefix === '' ? PACKAGE_PATHSPEC : `${workspacePrefix}/${PACKAGE_PATHSPEC}`;
+  const workspacePath = (path: string): string =>
+    workspacePrefix === '' ? path : path.slice(workspacePrefix.length + 1);
+
+  for (const line of lines(git(['diff', '--name-status', '--no-renames', ref, 'HEAD', '--', pathspec], repoRoot))) {
     const tab = line.indexOf('\t');
     const status = line.slice(0, tab);
-    const path = line.slice(tab + 1);
+    const path = workspacePath(line.slice(tab + 1));
 
     const because = isExempt(path);
     if (because !== undefined) {
@@ -166,7 +175,7 @@ export function inspectForgeStdParity(
     });
   }
 
-  const tracked = lines(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', PACKAGE_PATHSPEC], repoRoot));
+  const tracked = lines(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', pathspec], repoRoot));
   return {
     checkedKeys: [`./${PACKAGE_PATHSPEC}`],
     successes: [

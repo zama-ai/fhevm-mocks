@@ -1,12 +1,17 @@
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
-import { cleartextPayloadSpec, patchHardhatTemplateV2Manifest } from '../base/mirrors/hardhat-template-v2.ts';
+import { validateMirror } from '../base/checks/mirror.ts';
+import {
+  cleartextPayloadSpec,
+  hardhatTemplateV2PackageKey,
+  patchHardhatTemplateV2Manifest,
+} from '../base/mirrors/hardhat-template-v2.ts';
 import { VERSIONS_SCHEMA_REFERENCE } from '../base/versions.ts';
-import { parseTestNpmManifest } from './helpers.ts';
+import { commitAll, parseTestNpmManifest, writeWorkspaceFile } from './helpers.ts';
 
 const FAMILY = 'host-contracts-cleartext';
 const TEMPLATE_KEY = './hardhat/v2/fhevm-hardhat-template/pkg';
@@ -125,3 +130,115 @@ test('follows the generation pair instead of a spec written down here', () => {
     /names no current generation whose payload publishes @fhevm\/host-contracts-cleartext/,
   );
 });
+
+test('below the repository root: check mirror lists the files of the local mirror', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-mirror-'));
+  const repository = join(root, 'repository');
+  const upstream = join(root, 'upstream');
+  const workspace = join(repository, 'sdk');
+  const upstreamUrl = 'https://github.com/zama-ai/fhevm-hardhat-template';
+  const savedEnv = {
+    count: process.env['GIT_CONFIG_COUNT'],
+    key: process.env['GIT_CONFIG_KEY_0'],
+    value: process.env['GIT_CONFIG_VALUE_0'],
+  };
+  try {
+    writeWorkspaceFile({
+      workspace: upstream,
+      path: 'contracts/A.sol',
+      text: 'contract A {}\n',
+    });
+    commitAll({
+      repository: upstream,
+      message: 'upstream',
+    });
+
+    for (const key of [
+      '.',
+      'hardhat/v2',
+      'hardhat/v2/fhevm-hardhat-template',
+      'hardhat/v2/fhevm-hardhat-template/pkg',
+    ]) {
+      writeWorkspaceFile({
+        workspace,
+        path: `${key}/package.json`,
+        text: '{}\n',
+      });
+    }
+    writeWorkspaceFile({
+      workspace,
+      path: 'hardhat/v2/fhevm-hardhat-template/pkg/contracts/A.sol',
+      text: 'contract A {}\n',
+    });
+    commitAll({
+      repository,
+      message: 'workspace',
+    });
+
+    // The manifest names the public URL; git clones the local upstream in its place.
+    process.env['GIT_CONFIG_COUNT'] = '1';
+    process.env['GIT_CONFIG_KEY_0'] = `url.${upstream}.insteadOf`;
+    process.env['GIT_CONFIG_VALUE_0'] = upstreamUrl;
+
+    const manifest = parseTestNpmManifest({
+      packageJson: { published: { required: ['name'], excluded: ['private'] } },
+      packages: {
+        '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+        './hardhat/v2': { kind: 'workspace-root', name: 'hardhat-v2', private: true, member: false },
+        './hardhat/v2/fhevm-hardhat-template': {
+          kind: 'dev',
+          name: 'template-dev',
+          private: true,
+          member: true,
+          memberOf: './hardhat/v2',
+          publishedRelPath: './hardhat/v2/fhevm-hardhat-template/pkg',
+        },
+        [hardhatTemplateV2PackageKey]: {
+          kind: 'published',
+          name: 'fhevm-hardhat-template-v2',
+          member: true,
+          memberOf: './hardhat/v2',
+          distribution: ['mirror'],
+          mirror: {
+            repository: upstreamUrl,
+          },
+        },
+      },
+    });
+
+    const validation = validateMirror(workspace, manifest, hardhatTemplateV2PackageKey);
+    assert.equal(validation.comparedFiles, 1);
+    assert.deepEqual(
+      validation.violations.map((violation: Violation) => violation.message),
+      ["mirror has unexpected file 'package.json'"],
+    );
+  } finally {
+    restoreEnv({
+      name: 'GIT_CONFIG_COUNT',
+      value: savedEnv.count,
+    });
+    restoreEnv({
+      name: 'GIT_CONFIG_KEY_0',
+      value: savedEnv.key,
+    });
+    restoreEnv({
+      name: 'GIT_CONFIG_VALUE_0',
+      value: savedEnv.value,
+    });
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+type RestoreEnvInput = {
+  readonly name: string;
+  readonly value: string | undefined;
+};
+
+function restoreEnv(input: RestoreEnvInput): void {
+  if (input.value === undefined) {
+    delete process.env[input.name];
+    return;
+  }
+
+  process.env[input.name] = input.value;
+}

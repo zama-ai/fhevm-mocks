@@ -34,11 +34,11 @@
 // resolve FAILS rather than skips: the skip above is for a branch that was never created, whereas a
 // ref someone typed is a ref they expect to exist.
 
-import { execFileSync } from 'node:child_process';
-import { relative, resolve, sep } from 'node:path';
-
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
+import { repositoryPath } from '../repository.ts';
 import {
   generationNameFromEnvSuffix,
   generationVersionLabel,
@@ -180,7 +180,10 @@ export function inspectGenerationParity(
     }
     checkedKeys.push(key);
 
-    const pathspec = relative(repoRoot, resolve(workspaceRoot, key)).split(sep).join('/');
+    const pathspec = repositoryPath({
+      repositoryRoot: repoRoot,
+      path: resolve(workspaceRoot, key),
+    });
     const tracked = lines(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', pathspec], repoRoot));
     // The generation's own package.json is the one file a rotation is REQUIRED to edit in place, so
     // byte-identity cannot apply to it: NR-26 says <vN-1> must not declare `test:upgrade`, and

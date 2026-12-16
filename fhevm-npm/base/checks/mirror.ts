@@ -1,13 +1,12 @@
+import type { NpmManifest } from '../../manifest.ts';
+import type { Violation } from '../diagnostics.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative, sep } from 'node:path';
-
-import type { NpmManifest } from '../../manifest.ts';
-import type { Violation } from '../diagnostics.ts';
+import { join } from 'node:path';
 import { hardhatTemplateV2PackageKey, patchHardhatTemplateV2Manifest } from '../mirrors/hardhat-template-v2.ts';
 import { loadPackages } from '../npm.ts';
-import { gitRepositoryRoot } from '../repository.ts';
+import { gitRepositoryRoot, repositoryPath } from '../repository.ts';
 
 export type MirrorValidation = {
   readonly packageKey: string;
@@ -44,7 +43,10 @@ function compareHardhatTemplate(
   const ignored = (path: string): boolean => path === 'package-lock.json' || path.startsWith('.github/');
   const upstreamFiles = gitFiles(upstreamDirectory).filter((path) => !ignored(path));
   const repositoryRoot = gitRepositoryRoot(workspaceRoot);
-  const localPrefix = `${relative(repositoryRoot, localDirectory).split(sep).join('/')}/`;
+  const localPrefix = `${repositoryPath({
+    repositoryRoot,
+    path: localDirectory,
+  })}/`;
   const localFiles = execFileSync(
     'git',
     ['-C', repositoryRoot, 'ls-files', '--cached', '--others', '--exclude-standard', '--', localPrefix],

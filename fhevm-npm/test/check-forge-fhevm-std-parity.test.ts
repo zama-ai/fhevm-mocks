@@ -1,6 +1,10 @@
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
-
 import {
   EXEMPT,
   EXEMPT_PREFIX,
@@ -9,9 +13,11 @@ import {
   REF_VAR,
   inspectForgeStdParity,
 } from '../base/checks/forge-fhevm-std-parity.ts';
+import { commitAll, writeWorkspaceFile } from './helpers.ts';
 
 const REPO_ROOT = '/repo';
 const WORKSPACE_ROOT = '/repo/sdk';
+const REPOSITORY_PATHSPEC = `sdk/${PACKAGE_PATHSPEC}`;
 
 /**
  * A git that answers the four things the check asks: where the repository root is, whether a ref
@@ -26,8 +32,10 @@ function fakeGit(options: { readonly diff?: string; readonly resolves?: readonly
       if (!resolves.includes(ref)) throw new Error(`unknown revision ${ref}`);
       return `${ref}\n`;
     }
+    // Like git run from the repository root: it takes the repository pathspec and prints repository paths.
+    assert.equal(args.at(-1), REPOSITORY_PATHSPEC);
     if (args[0] === 'ls-tree') return 'a\nb\nc\n';
-    return options.diff ?? '';
+    return (options.diff ?? '').replaceAll(/\t/g, '\tsdk/');
   };
 }
 
@@ -104,5 +112,54 @@ void test('every exemption states why it cannot be closed', () => {
   for (const entry of EXEMPT) {
     assert.ok(entry.because.length > 20, `${entry.path} must say why it is exempt`);
     assert.ok(entry.path.startsWith(PACKAGE_PATHSPEC), `${entry.path} must be inside the package`);
+  }
+});
+
+void test('below the repository root: a differing file still fails, and an exempt one still passes', () => {
+  const repository = mkdtempSync(join(tmpdir(), 'fhevm-npm-forge-std-parity-'));
+  const workspace = join(repository, 'sdk');
+  const exempt = EXEMPT[0]!.path;
+  try {
+    writeWorkspaceFile({
+      workspace,
+      path: `${PACKAGE_PATHSPEC}/src/Changed.sol`,
+      text: 'one\n',
+    });
+    writeWorkspaceFile({
+      workspace,
+      path: exempt,
+      text: 'one\n',
+    });
+    commitAll({
+      repository,
+      message: 'base',
+    });
+    execFileSync('git', ['-C', repository, 'branch', 'other-branch']);
+
+    writeWorkspaceFile({
+      workspace,
+      path: `${PACKAGE_PATHSPEC}/src/Changed.sol`,
+      text: 'two\n',
+    });
+    writeWorkspaceFile({
+      workspace,
+      path: exempt,
+      text: 'two\n',
+    });
+    commitAll({
+      repository,
+      message: 'change',
+    });
+
+    const inspection = inspectForgeStdParity(workspace, { [REF_VAR]: 'other-branch' });
+    assert.deepEqual(
+      inspection.violations.map((violation: Violation) => violation.packageKey),
+      [`./${PACKAGE_PATHSPEC}/src/Changed.sol`],
+    );
+    assert.deepEqual(inspection.successes, [
+      `./${PACKAGE_PATHSPEC}: 2 tracked file(s) compared with other-branch, 1 exempt`,
+    ]);
+  } finally {
+    rmSync(repository, { recursive: true, force: true });
   }
 });
