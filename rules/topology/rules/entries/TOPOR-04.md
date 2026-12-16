@@ -14,7 +14,8 @@ issues:
 Terms: TOPOD-03 workspace manifest, TOPOD-13 private development package, TOPOD-06 published package.
 
 Scope: the `package.json` of each private development package (TOPOR-04.1 to TOPOR-04.3) and of each published package
-(TOPOR-04.4).
+(TOPOR-04.4): the entries of kind `dev`, `shared-helper` or `internal-consumer`, and of kind `published`, as
+`./fhevm-npm-cli list-packages --root {param:root}` lists them with their kind.
 
 **TOPOR-04.1** Its `name` ends in `-dev`.
 

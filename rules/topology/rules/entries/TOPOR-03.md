@@ -16,7 +16,8 @@ issues:
 Terms: TOPOD-03 workspace manifest, TOPOD-04 installation root, TOPOD-05 member, TOPOD-06, TOPOD-08 to TOPOD-13 package
 kinds.
 
-Scope: the `package.json` of every entry of the workspace manifest's `packages`.
+Scope: the `package.json` of every entry of the workspace manifest's `packages`, as
+`./fhevm-npm-cli list-packages --root {param:root}` lists the entries, each with its kind.
 
 **TOPOR-03.1** No `workspaces` entry, in any package, contains `*`, `?`, `[`, `]`, `{` or `}`. In an installation root,
 replace it with the paths TOPOR-03.2 expects; in another package, delete the `workspaces` field.

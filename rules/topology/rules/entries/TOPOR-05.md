@@ -15,7 +15,8 @@ issues:
 Terms: TOPOD-03 workspace manifest, TOPOD-06 published package, TOPOD-08 dev package (dev owner), TOPOD-07
 npm-distributed payload.
 
-Scope: the entries of the workspace manifest and the `package.json` of each.
+Scope: the entries of the workspace manifest and the `package.json` of each, as
+`./fhevm-npm-cli list-packages --root {param:root}` lists the entries, each with its kind.
 
 **TOPOR-05.1** The `publishedRelPath` of a `dev` entry is its own key followed by `/pkg`.
 
