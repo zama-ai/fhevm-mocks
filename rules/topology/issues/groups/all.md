@@ -24,55 +24,6 @@ first, then resolve the field.
 
 Affects TOPOR-01.3.
 
-<a id="topoi-10"></a>
-
-## TOPOI-10: A published name ending in -dev never shown failing `[TODO]`
-
-> No test shows check names failing on a published package whose name ends in -dev.
-
-#### Gap
-
-`check names` has the check of TOPOR-04.4, but no test shows it failing.
-
-#### Fix
-
-Add a test that fails on a published package named `…-dev`.
-
-Affects TOPOR-04.4.
-
-<a id="topoi-11"></a>
-
-## TOPOI-11: A target of another kind never shown failing `[TODO]`
-
-> No test shows the ownership checks failing on a publishedRelPath whose target is not a published entry.
-
-#### Gap
-
-No test shows the check of TOPOR-05.2 failing on a `publishedRelPath` whose target is an entry of another kind.
-
-#### Fix
-
-Add a test that fails on such a target.
-
-Affects TOPOR-05.2.
-
-<a id="topoi-12"></a>
-
-## TOPOI-12: What pack:tarball runs `[TODO]`
-
-> check scripts checks that pack:tarball is set, not what it runs.
-
-#### Gap
-
-`check scripts` checks that `pack:tarball` is not empty. A value such as `npm pack` passes, though TOPOR-05.6 asks for
-`publish pack <its own key>` and nothing else.
-
-#### Fix
-
-Add a test with `npm pack` that fails first, then check the value against the pattern of `TOPOR-05.check.sh`.
-
-Affects TOPOR-05.6.
-
 <a id="topoi-13"></a>
 
 ## TOPOI-13: A workspace path passed as a pathspec `[TODO]`

@@ -1,12 +1,10 @@
 ---
 id: TOPOR-04
-tag: GAP
+tag: HOLD
 group: Packages
 short: 'A `dev`, `shared-helper` or `internal-consumer` package is named `…-dev`, sets `"private": true` and `"version": "0.0.0"`; a `published` name never ends in `-dev`.'
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - TOPOI-10
 ---
 
 ## Rule
