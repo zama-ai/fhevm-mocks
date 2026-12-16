@@ -1,6 +1,6 @@
 ---
 id: TOPOR-03
-tag: GAP
+tag: HOLD
 group: Packages
 short: Each installation root lists exactly its members by explicit path; the kind decides membership, a published name has one member, and a member lives in its root's folder.
 params:
