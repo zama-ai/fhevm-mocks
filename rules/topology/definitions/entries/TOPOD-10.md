@@ -13,4 +13,4 @@ imports. It uses packages of the workspace, as an end-to-end suite or a template
 
 ## Test
 
-`jq -r '.packages["<key>"].kind' npm-manifest.json` prints `internal-consumer`.
+`./fhevm-npm-cli path-status <dir>` prints `kind: internal-consumer`.

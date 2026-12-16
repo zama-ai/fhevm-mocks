@@ -13,4 +13,4 @@ TOPOD-08 dev package, a TOPOD-09 shared helper or a TOPOD-10 internal consumer.
 
 ## Test
 
-`jq -r '.packages["<key>"].kind' npm-manifest.json` prints `dev`, `shared-helper` or `internal-consumer`.
+`./fhevm-npm-cli path-status <dir>` prints `kind: dev`, `kind: shared-helper` or `kind: internal-consumer`.

@@ -8,9 +8,9 @@ short: 'An entry of the workspace manifest that installs on its own, with its ow
 
 ## Definition
 
-A standalone project is an entry of the TOPOD-03 workspace manifest that installs on its own: it has its own
-`package-lock.json`, runs its own install, and is no TOPOD-04 installation root.
+A standalone project is an entry of the TOPOD-03 workspace manifest with its own `package-lock.json` and its own
+install. It is no TOPOD-04 installation root.
 
 ## Test
 
-`jq -r '.packages["<key>"].kind' npm-manifest.json` prints `standalone`.
+`./fhevm-npm-cli path-status <dir>` prints `kind: standalone`.

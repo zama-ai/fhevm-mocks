@@ -15,7 +15,7 @@ distributes.
 
 ## Test
 
-`jq -r '.packages["<key>"].kind' npm-manifest.json` prints `published`.
+`./fhevm-npm-cli path-status <dir>` prints `kind: published`.
 
 ## Examples
 

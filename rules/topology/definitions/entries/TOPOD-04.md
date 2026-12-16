@@ -15,7 +15,7 @@ directory with `workspaces` and a lockfile but another kind is no installation r
 ## Test
 
 `jq -r '.packages | to_entries[] | select(.value.kind == "workspace-root") | .key' npm-manifest.json` lists the
-installation roots: today `.`, `./hardhat/v2` and `./hardhat/v3`.
+installation roots.
 
 ## Examples
 

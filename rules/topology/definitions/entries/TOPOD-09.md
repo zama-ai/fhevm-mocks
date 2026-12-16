@@ -13,4 +13,4 @@ of the workspace import.
 
 ## Test
 
-`jq -r '.packages["<key>"].kind' npm-manifest.json` prints `shared-helper`.
+`./fhevm-npm-cli path-status <dir>` prints `kind: shared-helper`.

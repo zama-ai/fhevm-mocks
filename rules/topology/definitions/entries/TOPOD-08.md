@@ -9,10 +9,9 @@ short: 'A private development package that owns one published package and holds 
 
 ## Definition
 
-A dev package is a TOPOD-13 private development package that owns one TOPOD-06 published package, which its
-`publishedRelPath` names. It holds the scripts, configuration and tests of that package, and is also called the dev
-owner of that package: the dev owner of a published package is the dev package whose `publishedRelPath` is its key.
+A dev package, also called the dev owner, is a TOPOD-13 private development package that owns one TOPOD-06 published
+package: the one its `publishedRelPath` names. It holds the scripts, configuration and tests of that package.
 
 ## Test
 
-`jq -r '.packages["<key>"].kind' npm-manifest.json` prints `dev`.
+`./fhevm-npm-cli path-status <dir>` prints `kind: dev`.
