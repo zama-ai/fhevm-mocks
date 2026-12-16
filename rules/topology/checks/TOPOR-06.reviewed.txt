@@ -18,10 +18,6 @@ fhevm-npm/base/checks/generation-parity.ts:const tracked = lines(git(['ls-tree',
 fhevm-npm/base/checks/generation-parity.ts:for (const line of lines(git(['diff', '--name-status', '--no-renames', ref, 'HEAD', '--', pathspec], repoRoot))) {
 fhevm-npm/base/checks/generation-parity.ts:function resolveRef(git: GitRunner, repoRoot: string, branch: string): string | undefined {
 fhevm-npm/base/checks/generation-parity.ts:git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], repoRoot);
-fhevm-npm/base/checks/inventory.ts:...validateInventoryPaths(workspaceRoot, repositoryRoot, manifest),
-fhevm-npm/base/checks/inventory.ts:const repositoryRoot = gitRepositoryRoot(workspaceRoot);
-fhevm-npm/base/checks/inventory.ts:import { gitRepositoryRoot, gitVisibleFiles } from '../repository.ts';
-fhevm-npm/base/checks/inventory.ts:repositoryRoot: string,
 fhevm-npm/base/checks/mirror.ts:['-C', repositoryRoot, 'ls-files', '--cached', '--others', '--exclude-standard', '--', localPrefix],
 fhevm-npm/base/checks/mirror.ts:const localPrefix = `${relative(repositoryRoot, localDirectory).split(sep).join('/')}/`;
 fhevm-npm/base/checks/mirror.ts:const repositoryRoot = gitRepositoryRoot(workspaceRoot);

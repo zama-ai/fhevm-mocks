@@ -6,7 +6,6 @@ short: 'The checks resolve every workspace path from the workspace root, a test 
 params:
   - 'root (dir, default .): The repository of the validator: the directory that holds fhevm-npm/ and the Makefile.'
 issues:
-  - TOPOI-04
   - TOPOI-13
   - TOPOI-14
   - TOPOI-15
