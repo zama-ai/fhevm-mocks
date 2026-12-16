@@ -121,6 +121,7 @@ test("forbids 'forge:fmt' in a published package", () => {
     assert.deepEqual(inspection.violations, [
       {
         rule: 'NR-03',
+        subRule: 'TOPOR-05.5',
         packageKey: './member/package.json',
         message: "published package must not declare 'forge:fmt'; the script and foundry.toml belong on its dev owner",
       },
@@ -144,6 +145,7 @@ test("forbids 'forge:lint' in a published package", () => {
     assert.deepEqual(inspection.violations, [
       {
         rule: 'NR-03',
+        subRule: 'TOPOR-05.5',
         packageKey: './member/package.json',
         message: "published package must not declare 'forge:lint'; the script and foundry.toml belong on its dev owner",
       },

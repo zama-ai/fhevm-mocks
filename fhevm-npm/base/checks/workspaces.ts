@@ -39,6 +39,7 @@ function validateOneRoot(
     if (GLOB_CHARACTER.test(entry)) {
       violations.push({
         rule: 'NR-02',
+        subRule: 'TOPOR-03.1',
         packageKey: packageJsonPath(root.key),
         message: `workspace entry '${entry}' must be an explicit relative path, not a glob`,
       });
@@ -49,6 +50,7 @@ function validateOneRoot(
     const inventoried = packages.find((pkg) => pkg.key === key);
     violations.push({
       rule: inventoried?.inventory.kind === 'standalone' ? 'NR-05' : 'NR-02',
+      subRule: inventoried?.inventory.kind === 'standalone' ? 'TOPOR-03.3' : 'TOPOR-03.2',
       packageKey: packageJsonPath(inventoried?.key ?? root.key),
       message:
         inventoried?.inventory.kind === 'standalone'
@@ -61,6 +63,7 @@ function validateOneRoot(
     if (!actualSet.has(entry)) {
       violations.push({
         rule: 'NR-02',
+        subRule: 'TOPOR-03.2',
         packageKey: packageJsonPath(pkg.key),
         message: `manifest member is missing from ${workspacesFile} as '${entry}'`,
       });
@@ -73,6 +76,7 @@ function validateOneRoot(
       if (installationRootOf(pkg) !== '.' || !pkg.key.startsWith(`${root.key}/`)) continue;
       violations.push({
         rule: 'member-of',
+        subRule: 'TOPOR-03.5',
         packageKey: packageJsonPath(pkg.key),
         message: `a member inside installation root '${root.key}' must declare memberOf: "${root.key}"`,
       });
@@ -101,6 +105,7 @@ function validatePublishedMemberNames(packages: readonly LoadedPackage[], violat
     for (const pkg of sameName) {
       violations.push({
         rule: 'NR-04',
+        subRule: 'TOPOR-03.4',
         packageKey: packageJsonPath(pkg.key),
         message: `published name '${name}' has more than one workspace member, across every installation root: ${packageKeys}`,
       });
@@ -117,6 +122,7 @@ function workspaceGlobsOutsideRoots(packages: readonly LoadedPackage[]): readonl
         .filter((entry) => GLOB_CHARACTER.test(entry))
         .map((entry) => ({
           rule: 'NR-02',
+          subRule: 'TOPOR-03.1',
           packageKey: packageJsonPath(pkg.key),
           message: `workspace entry '${entry}' must be an explicit relative path, not a glob`,
         })),

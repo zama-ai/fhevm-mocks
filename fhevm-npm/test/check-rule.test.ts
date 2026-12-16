@@ -1,0 +1,663 @@
+import type { CheckRuleResult } from '../commands/check-rule.ts';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { checkRule } from '../commands/check-rule.ts';
+import { packageDirectory } from '../base/paths.ts';
+
+// `check --rule <ID>` on a copy of the real tree: the manifest and the package.json of each of its entries, in a
+// git repository of its own. Each test applies one mutant and expects the line of the sub-rule it breaks.
+
+const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
+const SOURCE_MANIFEST = JSON.parse(readFileSync(join(SOURCE_WORKSPACE, 'npm-manifest.json'), 'utf8')) as JsonObject;
+
+const ROOT_KEY = '.';
+const SHARED_HELPER = './common';
+const DEV_OWNER = './host-contracts-cleartext/v14';
+const NPM_PAYLOAD = './host-contracts-cleartext/v14/pkg';
+const OTHER_PAYLOAD = './foundry/forge-fhevm-std/pkg';
+const OTHER_OWNER = './foundry/forge-fhevm-std';
+const STANDALONE = './host-contracts-cleartext/v14/test-consumer/esm';
+const CLUSTER_ROOT = './hardhat/v3';
+const CLUSTER_MEMBER = './hardhat/v3/e2e';
+const PUBLISHED_WITH_CJS_CONSUMER = './host-contracts-cleartext/v14/pkg';
+
+type JsonObject = Record<string, unknown>;
+
+type Mutant = {
+  readonly name: string;
+  readonly ruleId: string;
+  readonly subRule: string;
+  readonly apply: (workspace: string) => void;
+};
+
+type EditJsonInput = {
+  readonly file: string;
+  readonly edit: (value: JsonObject) => void;
+};
+
+/** One entry of a manifest, by its key. */
+type ManifestEntryInput = {
+  readonly manifest: JsonObject;
+  readonly key: string;
+};
+
+/** The package.json of one entry of a workspace. */
+type PackageJsonInput = {
+  readonly workspace: string;
+  readonly key: string;
+};
+
+type WriteJsonInput = {
+  readonly file: string;
+  readonly value: unknown;
+};
+
+type EditManifestInput = {
+  readonly workspace: string;
+  readonly edit: (manifest: JsonObject) => void;
+};
+
+type EditPackageJsonInput = {
+  readonly workspace: string;
+  readonly key: string;
+  readonly edit: (packageJson: JsonObject) => void;
+};
+
+type RealTreeCopy = {
+  readonly workspace: string;
+  readonly cleanup: () => void;
+};
+
+test('the real tree as copied: the guards on the mutants hold', () => {
+  const kinds: Readonly<Record<string, string>> = {
+    [ROOT_KEY]: 'workspace-root',
+    [SHARED_HELPER]: 'shared-helper',
+    [DEV_OWNER]: 'dev',
+    [NPM_PAYLOAD]: 'published',
+    [OTHER_PAYLOAD]: 'published',
+    [OTHER_OWNER]: 'dev',
+    [STANDALONE]: 'standalone',
+    [CLUSTER_ROOT]: 'workspace-root',
+    [CLUSTER_MEMBER]: 'internal-consumer',
+  };
+
+  for (const [key, kind] of Object.entries(kinds)) {
+    assert.equal(
+      manifestEntry({
+        manifest: SOURCE_MANIFEST,
+        key: key,
+      })['kind'],
+      kind,
+      key,
+    );
+  }
+  assert.ok(
+    Array.isArray(
+      consumerTests({
+        manifest: SOURCE_MANIFEST,
+        key: PUBLISHED_WITH_CJS_CONSUMER,
+      })['cjs'],
+    ),
+  );
+});
+
+for (const ruleId of ['TOPOR-01', 'TOPOR-03', 'TOPOR-04', 'TOPOR-05']) {
+  test(`${ruleId} holds on the copy of the real tree: exit 0 and no line`, () => {
+    const copy = copyRealTree();
+    try {
+      const result = checkRule({
+        workspaceRoot: copy.workspace,
+        ruleId,
+      });
+
+      assert.deepEqual(result.findings, []);
+      assert.deepEqual(result.undecided, []);
+      assert.equal(result.exitCode, 0);
+    } finally {
+      copy.cleanup();
+    }
+  });
+}
+
+const MUTANTS: readonly Mutant[] = [
+  {
+    name: 'a package.json on disk that the manifest does not list',
+    ruleId: 'TOPOR-01',
+    subRule: 'TOPOR-01.2',
+    apply: (workspace: string) =>
+      writeJson({
+        file: join(workspace, 'extra', 'package.json'),
+        value: {},
+      }),
+  },
+  {
+    name: 'a packages key written twice',
+    ruleId: 'TOPOR-01',
+    subRule: 'TOPOR-01.2',
+    apply: (workspace: string) => {
+      const file = join(workspace, 'npm-manifest.json');
+      const text = readFileSync(file, 'utf8');
+      const copy = JSON.stringify(
+        manifestEntry({
+          manifest: SOURCE_MANIFEST,
+          key: SHARED_HELPER,
+        }),
+      );
+      writeFileSync(file, text.replace('"packages": {', `"packages": {\n    "${SHARED_HELPER}": ${copy},`));
+    },
+  },
+  {
+    name: 'a tarballs.relPath that is a symlink out of the workspace',
+    ruleId: 'TOPOR-01',
+    subRule: 'TOPOR-01.3',
+    apply: (workspace: string) => {
+      const relPath = (SOURCE_MANIFEST['tarballs'] as JsonObject)['relPath'] as string;
+      const outside = mkdtempSync(join(tmpdir(), 'fhevm-npm-check-rule-outside-'));
+      symlinkSync(outside, join(workspace, relPath.slice(2)), 'dir');
+    },
+  },
+  {
+    name: 'a consumerTests value that names no key',
+    ruleId: 'TOPOR-01',
+    subRule: 'TOPOR-01.4',
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          consumerTests({
+            manifest: manifest,
+            key: PUBLISHED_WITH_CJS_CONSUMER,
+          })['cjs'] = ['./missing'];
+        },
+      }),
+  },
+  {
+    name: 'a glob in the workspaces of the . root',
+    ruleId: 'TOPOR-03',
+    subRule: 'TOPOR-03.1',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: ROOT_KEY,
+        edit: (packageJson: JsonObject) => {
+          packageJson['workspaces'] = [...(packageJson['workspaces'] as string[]), 'mutant/*'];
+        },
+      }),
+  },
+  {
+    name: 'a member missing from the workspaces of its root',
+    ruleId: 'TOPOR-03',
+    subRule: 'TOPOR-03.2',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: ROOT_KEY,
+        edit: (packageJson: JsonObject) => {
+          packageJson['workspaces'] = (packageJson['workspaces'] as string[]).filter(
+            (entry: string) => entry !== SHARED_HELPER.slice(2),
+          );
+        },
+      }),
+  },
+  {
+    name: 'a standalone entry listed in the workspaces of a root',
+    ruleId: 'TOPOR-03',
+    subRule: 'TOPOR-03.3',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: ROOT_KEY,
+        edit: (packageJson: JsonObject) => {
+          packageJson['workspaces'] = [...(packageJson['workspaces'] as string[]), STANDALONE.slice(2)];
+        },
+      }),
+  },
+  {
+    name: 'a standalone entry marked as a member, which the loader rejects',
+    ruleId: 'TOPOR-03',
+    subRule: 'TOPOR-03.3',
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          manifestEntry({
+            manifest: manifest,
+            key: STANDALONE,
+          })['member'] = true;
+        },
+      }),
+  },
+  {
+    name: 'two published members with one name',
+    ruleId: 'TOPOR-03',
+    subRule: 'TOPOR-03.4',
+    apply: (workspace: string) => {
+      const name = readPackageJson({
+        workspace: workspace,
+        key: NPM_PAYLOAD,
+      })['name'];
+      editPackageJson({
+        workspace,
+        key: OTHER_PAYLOAD,
+        edit: (packageJson: JsonObject) => {
+          packageJson['name'] = name;
+        },
+      });
+    },
+  },
+  {
+    name: 'a member of . inside another installation root',
+    ruleId: 'TOPOR-03',
+    subRule: 'TOPOR-03.5',
+    apply: (workspace: string) => {
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          delete manifestEntry({
+            manifest: manifest,
+            key: CLUSTER_MEMBER,
+          })['memberOf'];
+        },
+      });
+      editPackageJson({
+        workspace,
+        key: ROOT_KEY,
+        edit: (packageJson: JsonObject) => {
+          packageJson['workspaces'] = [...(packageJson['workspaces'] as string[]), CLUSTER_MEMBER.slice(2)];
+        },
+      });
+      editPackageJson({
+        workspace,
+        key: CLUSTER_ROOT,
+        edit: (packageJson: JsonObject) => {
+          packageJson['workspaces'] = (packageJson['workspaces'] as string[]).filter(
+            (entry: string) => entry !== CLUSTER_MEMBER.slice(CLUSTER_ROOT.length + 1),
+          );
+        },
+      });
+    },
+  },
+  {
+    name: 'a member outside the folder of its root, which the loader rejects',
+    ruleId: 'TOPOR-03',
+    subRule: 'TOPOR-03.5',
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          manifestEntry({
+            manifest: manifest,
+            key: SHARED_HELPER,
+          })['memberOf'] = CLUSTER_ROOT;
+        },
+      }),
+  },
+  {
+    name: 'a private development package whose name does not end in -dev',
+    ruleId: 'TOPOR-04',
+    subRule: 'TOPOR-04.1',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: SHARED_HELPER,
+        edit: (packageJson: JsonObject) => {
+          packageJson['name'] = 'mutant-common';
+        },
+      }),
+  },
+  {
+    name: 'a private development package that does not set private: true',
+    ruleId: 'TOPOR-04',
+    subRule: 'TOPOR-04.2',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: SHARED_HELPER,
+        edit: (packageJson: JsonObject) => {
+          delete packageJson['private'];
+        },
+      }),
+  },
+  {
+    name: 'a private development package whose version is not 0.0.0',
+    ruleId: 'TOPOR-04',
+    subRule: 'TOPOR-04.3',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: SHARED_HELPER,
+        edit: (packageJson: JsonObject) => {
+          packageJson['version'] = '1.0.0';
+        },
+      }),
+  },
+  {
+    name: 'a published package whose name ends in -dev',
+    ruleId: 'TOPOR-04',
+    subRule: 'TOPOR-04.4',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: NPM_PAYLOAD,
+        edit: (packageJson: JsonObject) => {
+          packageJson['name'] = `${String(packageJson['name'])}-dev`;
+        },
+      }),
+  },
+  {
+    name: 'a dev publishedRelPath that does not end in /pkg, which the loader rejects',
+    ruleId: 'TOPOR-05',
+    subRule: 'TOPOR-05.1',
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          manifestEntry({
+            manifest: manifest,
+            key: DEV_OWNER,
+          })['publishedRelPath'] = `${DEV_OWNER}/out`;
+        },
+      }),
+  },
+  {
+    name: 'a publishedRelPath whose target is an entry of another kind',
+    ruleId: 'TOPOR-05',
+    subRule: 'TOPOR-05.2',
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          (manifest['packages'] as JsonObject)[OTHER_PAYLOAD] = {
+            kind: 'non-package',
+            type: 'esm',
+            browser: false,
+            member: false,
+          };
+        },
+      }),
+  },
+  {
+    name: 'a published entry with two dev owners',
+    ruleId: 'TOPOR-05',
+    subRule: 'TOPOR-05.3',
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          manifestEntry({
+            manifest: manifest,
+            key: OTHER_OWNER,
+          })['publishedRelPath'] = NPM_PAYLOAD;
+        },
+      }),
+  },
+  {
+    name: 'an npm-distributed published package with devDependencies',
+    ruleId: 'TOPOR-05',
+    subRule: 'TOPOR-05.4',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: NPM_PAYLOAD,
+        edit: (packageJson: JsonObject) => {
+          packageJson['devDependencies'] = {
+            typescript: '^5.0.0',
+          };
+        },
+      }),
+  },
+  {
+    name: 'a published package that declares forge:fmt',
+    ruleId: 'TOPOR-05',
+    subRule: 'TOPOR-05.5',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: OTHER_PAYLOAD,
+        edit: (packageJson: JsonObject) => {
+          packageJson['scripts'] = {
+            'forge:fmt': 'forge fmt',
+          };
+        },
+      }),
+  },
+  {
+    name: 'a pack:tarball that is not publish pack with its own key',
+    ruleId: 'TOPOR-05',
+    subRule: 'TOPOR-05.6',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: DEV_OWNER,
+        edit: (packageJson: JsonObject) => {
+          (packageJson['scripts'] as JsonObject)['pack:tarball'] = 'npm pack';
+        },
+      }),
+  },
+  {
+    name: 'a package other than dev that declares test:consumer',
+    ruleId: 'TOPOR-05',
+    subRule: 'TOPOR-05.7',
+    apply: (workspace: string) =>
+      editPackageJson({
+        workspace,
+        key: SHARED_HELPER,
+        edit: (packageJson: JsonObject) => {
+          packageJson['scripts'] = {
+            ...(packageJson['scripts'] as JsonObject | undefined),
+            'test:consumer': 'node ./test.ts',
+          };
+        },
+      }),
+  },
+];
+
+for (const mutant of MUTANTS) {
+  test(`${mutant.subRule}: ${mutant.name} fails check --rule ${mutant.ruleId}`, () => {
+    const copy = copyRealTree();
+    try {
+      mutant.apply(copy.workspace);
+
+      const result = checkRule({
+        workspaceRoot: copy.workspace,
+        ruleId: mutant.ruleId,
+      });
+
+      assert.ok(
+        result.findings.some((line: string) => line.startsWith(`${mutant.subRule} `)),
+        describe(result),
+      );
+      assert.ok(
+        result.findings.every((line: string) => line.startsWith(`${mutant.ruleId}.`)),
+        describe(result),
+      );
+      assert.equal(result.exitCode, 1, describe(result));
+    } finally {
+      copy.cleanup();
+    }
+  });
+}
+
+test('A3: a rule is still decided when the manifest does not load', () => {
+  const copy = copyRealTree();
+  try {
+    editManifest({
+      workspace: copy.workspace,
+      edit: (manifest: JsonObject) => {
+        manifestEntry({
+          manifest: manifest,
+          key: SHARED_HELPER,
+        })['memberOf'] = CLUSTER_ROOT;
+      },
+    });
+
+    const names = checkRule({
+      workspaceRoot: copy.workspace,
+      ruleId: 'TOPOR-04',
+    });
+    assert.deepEqual(names.findings, [], describe(names));
+    assert.equal(names.exitCode, 0, describe(names));
+
+    editPackageJson({
+      workspace: copy.workspace,
+      key: SHARED_HELPER,
+      edit: (packageJson: JsonObject) => {
+        packageJson['version'] = '1.0.0';
+      },
+    });
+    const broken = checkRule({
+      workspaceRoot: copy.workspace,
+      ruleId: 'TOPOR-04',
+    });
+    assert.ok(
+      broken.findings.some((line: string) => line.startsWith('TOPOR-04.3 ')),
+      describe(broken),
+    );
+    assert.equal(broken.exitCode, 1, describe(broken));
+  } finally {
+    copy.cleanup();
+  }
+});
+
+test('a manifest that is not JSON leaves every rule undecided: exit 2 with the reason', () => {
+  const copy = copyRealTree();
+  try {
+    writeFileSync(join(copy.workspace, 'npm-manifest.json'), '{ not json');
+
+    const result = checkRule({
+      workspaceRoot: copy.workspace,
+      ruleId: 'TOPOR-03',
+    });
+
+    assert.deepEqual(result.findings, []);
+    assert.equal(result.undecided.length, 1);
+    assert.equal(result.exitCode, 2);
+  } finally {
+    copy.cleanup();
+  }
+});
+
+test('a rule that the CLI does not check yet, or an unknown ID, exits 2 with the reason', () => {
+  for (const ruleId of ['TOPOR-02', 'TOPOR-06', 'TOPOR-99', 'TOPOR-05.6', 'NR-03']) {
+    const result = checkRule({
+      workspaceRoot: SOURCE_WORKSPACE,
+      ruleId,
+    });
+
+    assert.deepEqual(result.findings, [], ruleId);
+    assert.equal(result.undecided.length, 1, ruleId);
+    assert.equal(result.exitCode, 2, ruleId);
+  }
+});
+
+test('the CLI runs check --rule: lines on stdout, exit 1 on a finding', () => {
+  const copy = copyRealTree();
+  try {
+    editPackageJson({
+      workspace: copy.workspace,
+      key: SHARED_HELPER,
+      edit: (packageJson: JsonObject) => {
+        packageJson['version'] = '1.0.0';
+      },
+    });
+
+    let status = 0;
+    let stdout = '';
+    try {
+      execFileSync(
+        process.execPath,
+        [join(SOURCE_WORKSPACE, 'fhevm-npm', 'fhevm-npm.ts'), 'check', '--rule', 'TOPOR-04', '--root', copy.workspace],
+        {
+          encoding: 'utf8',
+          stdio: 'pipe',
+        },
+      );
+    } catch (error) {
+      const failure = error as {
+        readonly status: number;
+        readonly stdout: string;
+      };
+      status = failure.status;
+      stdout = failure.stdout;
+    }
+
+    assert.equal(status, 1);
+    assert.match(stdout, /^TOPOR-04\.3 \.\/common\/package\.json: /m);
+  } finally {
+    copy.cleanup();
+  }
+});
+
+/**
+ * Copies the real manifest and the package.json of each of its entries into a new git repository.
+ */
+function copyRealTree(): RealTreeCopy {
+  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-check-rule-'));
+  execFileSync('git', ['init', '--quiet', workspace]);
+
+  cpSync(join(SOURCE_WORKSPACE, 'npm-manifest.json'), join(workspace, 'npm-manifest.json'));
+  for (const key of Object.keys(SOURCE_MANIFEST['packages'] as JsonObject)) {
+    const target = join(packageDirectory(workspace, key), 'package.json');
+    mkdirSync(dirname(target), { recursive: true });
+    cpSync(join(packageDirectory(SOURCE_WORKSPACE, key), 'package.json'), target);
+  }
+
+  return {
+    workspace,
+    cleanup: () => rmSync(workspace, { recursive: true, force: true }),
+  };
+}
+
+function describe(result: CheckRuleResult): string {
+  return JSON.stringify(result, undefined, 2);
+}
+
+function manifestEntry(input: ManifestEntryInput): JsonObject {
+  return (input.manifest['packages'] as JsonObject)[input.key] as JsonObject;
+}
+
+function consumerTests(input: ManifestEntryInput): JsonObject {
+  return manifestEntry(input)['consumerTests'] as JsonObject;
+}
+
+function readPackageJson(input: PackageJsonInput): JsonObject {
+  const file = join(packageDirectory(input.workspace, input.key), 'package.json');
+
+  return JSON.parse(readFileSync(file, 'utf8')) as JsonObject;
+}
+
+function writeJson(input: WriteJsonInput): void {
+  mkdirSync(dirname(input.file), {
+    recursive: true,
+  });
+
+  writeFileSync(input.file, `${JSON.stringify(input.value, undefined, 2)}\n`);
+}
+
+function editJson(input: EditJsonInput): void {
+  const value = JSON.parse(readFileSync(input.file, 'utf8')) as JsonObject;
+  input.edit(value);
+
+  writeJson({
+    file: input.file,
+    value,
+  });
+}
+
+function editManifest(input: EditManifestInput): void {
+  editJson({
+    file: join(input.workspace, 'npm-manifest.json'),
+    edit: input.edit,
+  });
+}
+
+function editPackageJson(input: EditPackageJsonInput): void {
+  editJson({
+    file: join(packageDirectory(input.workspace, input.key), 'package.json'),
+    edit: input.edit,
+  });
+}

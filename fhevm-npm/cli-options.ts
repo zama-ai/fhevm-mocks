@@ -59,6 +59,7 @@ export type CliOptions = {
     | 'list-forge-std-api'
     | 'list-packages'
     | 'reg'
+    | 'check-rule'
     | 'scaffold'
     | 'version-apply'
     | 'version-check'
@@ -105,6 +106,10 @@ export type CliOptions = {
   | {
       readonly command: 'reg';
       readonly query: RegCommandInput;
+    }
+  | {
+      readonly command: 'check-rule';
+      readonly ruleId: string;
     }
   | {
       readonly command: 'scaffold';
@@ -326,6 +331,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let listPackagesSelected = false;
   let listDiscoveredPackages = false;
   let regQuery: RegCommandInput | undefined;
+  let checkRuleId: string | undefined;
   let scaffoldOptions:
     | { readonly selector: string; readonly out: string; readonly registry?: string; readonly force: boolean }
     | undefined;
@@ -392,7 +398,17 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   // instead of the top level carrying nineteen check-* siblings.
   const check = program
     .command('check')
-    .description('Check the workspace against the project rules. Only reads files, never changes them.');
+    .description('Check the workspace against the project rules. Only reads files, never changes them.')
+    .option(
+      '--rule <id>',
+      'print the findings of one topology rule, such as TOPOR-05, each under its sub-rule ID; exit 0 holds, ' +
+        '1 findings, 2 not decided',
+    )
+    .action((options: { readonly rule?: string }) => {
+      if (options.rule === undefined) check.help({ error: true });
+
+      checkRuleId = options.rule;
+    });
   check
     .command('names')
     .description('Check every package name, its -dev suffix and its private flag.')
@@ -1118,6 +1134,7 @@ Why:
     !listForgeStdApiSelected &&
     !listPackagesSelected &&
     regQuery === undefined &&
+    checkRuleId === undefined &&
     scaffoldOptions === undefined &&
     listVersions === undefined &&
     !versionCheckSelected &&
@@ -1154,6 +1171,16 @@ Why:
   }
   const options = program.opts<RawOptions>();
   const workspaceRoot = resolve(options.root);
+  if (checkRuleId !== undefined) {
+    return {
+      command: 'check-rule',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+      ruleId: checkRuleId,
+    };
+  }
   if (regQuery !== undefined) {
     return {
       command: 'reg',

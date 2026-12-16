@@ -13,6 +13,7 @@ export function validateOwnership(packages: readonly LoadedPackage[]): readonly 
     if (targetKey === undefined) {
       violations.push({
         rule: 'NR-55',
+        subRule: 'TOPOR-05.1',
         packageKey: packageJsonPath(owner.key),
         message: `dev owner has no 'publishedRelPath'`,
       });
@@ -23,6 +24,7 @@ export function validateOwnership(packages: readonly LoadedPackage[]): readonly 
     if (targetKey !== expectedTargetKey) {
       violations.push({
         rule: 'NR-03',
+        subRule: 'TOPOR-05.1',
         packageKey: packageJsonPath(owner.key),
         message: `'publishedRelPath' is '${targetKey}'; a dev owner's payload must be '${expectedTargetKey}'`,
       });
@@ -32,6 +34,7 @@ export function validateOwnership(packages: readonly LoadedPackage[]): readonly 
     if (target === undefined) {
       violations.push({
         rule: 'NR-55',
+        subRule: 'TOPOR-05.2',
         packageKey: packageJsonPath(owner.key),
         message: `'publishedRelPath' target '${targetKey}' is absent from the manifest`,
       });
@@ -40,6 +43,7 @@ export function validateOwnership(packages: readonly LoadedPackage[]): readonly 
     if (target.inventory.kind !== 'published') {
       violations.push({
         rule: 'NR-55',
+        subRule: 'TOPOR-05.2',
         packageKey: packageJsonPath(owner.key),
         message: `'publishedRelPath' target '${targetKey}' has kind '${target.inventory.kind}', not 'published'`,
       });
@@ -56,6 +60,7 @@ export function validateOwnership(packages: readonly LoadedPackage[]): readonly 
     if (owners.length === 1) continue;
     violations.push({
       rule: 'NR-55',
+      subRule: 'TOPOR-05.3',
       packageKey: packageJsonPath(published.key),
       message:
         owners.length === 0

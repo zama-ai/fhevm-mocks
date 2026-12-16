@@ -16,6 +16,37 @@ export type FoundryInspection = {
 
 export type ForgeVersionReader = () => string;
 
+export type PublishedForgeScriptsInput = {
+  readonly workspaceRoot: string;
+  readonly manifest: NpmManifest;
+};
+
+/**
+ * TOPOR-05.5: a `published` package declares no non-empty `forge:fmt` or `forge:lint`; they and `foundry.toml` go on
+ * its dev owner.
+ */
+export function validatePublishedForgeScripts(input: PublishedForgeScriptsInput): readonly Violation[] {
+  const violations: Violation[] = [];
+
+  for (const key of Object.keys(input.manifest.packages).sort()) {
+    if (input.manifest.packages[key]?.kind !== 'published') continue;
+
+    const packageJsonFile = join(packageDirectory(input.workspaceRoot, key), 'package.json');
+    for (const script of ['forge:fmt', 'forge:lint'] as const) {
+      if (!declaresScript(packageJsonFile, script)) continue;
+
+      violations.push({
+        rule: 'NR-03',
+        subRule: 'TOPOR-05.5',
+        packageKey: packageJsonPath(key),
+        message: `published package must not declare '${script}'; the script and foundry.toml belong on its dev owner`,
+      });
+    }
+  }
+
+  return violations;
+}
+
 export function inspectFoundry(
   workspaceRoot: string,
   manifest: NpmManifest,
@@ -32,18 +63,16 @@ export function inspectFoundry(
         existsSync(join(packageDirectory(workspaceRoot, key), 'foundry.toml')),
     );
 
+  violations.push(
+    ...validatePublishedForgeScripts({
+      workspaceRoot,
+      manifest,
+    }),
+  );
+
   for (const key of Object.keys(manifest.packages).sort()) {
     const directory = packageDirectory(workspaceRoot, key);
     const packageJsonFile = join(directory, 'package.json');
-    for (const script of ['forge:fmt', 'forge:lint'] as const) {
-      if (!declaresScript(packageJsonFile, script) || manifest.packages[key]?.kind !== 'published') continue;
-      violations.push({
-        rule: 'NR-03',
-        packageKey: packageJsonPath(key),
-        message: `published package must not declare '${script}'; the script and foundry.toml belong on its dev owner`,
-      });
-    }
-
     if (!declaresScript(packageJsonFile, 'forge:fmt')) continue;
     if (manifest.packages[key]?.kind === 'published') {
       continue;

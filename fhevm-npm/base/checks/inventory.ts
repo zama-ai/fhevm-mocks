@@ -66,6 +66,7 @@ export function validateUniquePackageKeys(manifestText: string): readonly Violat
     .filter((duplicate: DuplicateJsonKey) => duplicate.pointer === '/packages')
     .map((duplicate: DuplicateJsonKey) => ({
       rule: 'NR-71',
+      subRule: 'TOPOR-01.2',
       packageKey: './npm-manifest.json',
       message: `key '${duplicate.key}' is written ${duplicate.count} times in packages`,
     }));
@@ -83,6 +84,7 @@ export function validateInventorySets(
     if (!declared.has(key)) {
       violations.push({
         rule: 'NR-72',
+        subRule: 'TOPOR-01.2',
         packageKey: packageJsonPath(key),
         message: `source package.json is missing from npm-manifest.json`,
       });
@@ -92,6 +94,7 @@ export function validateInventorySets(
     if (!discovered.has(key)) {
       violations.push({
         rule: 'NR-72',
+        subRule: 'TOPOR-01.2',
         packageKey: './npm-manifest.json',
         message: `entry '${key}' has no discoverable source package.json`,
       });
@@ -195,6 +198,7 @@ function checkExistingPath(
   if (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) return;
   violations.push({
     rule: 'NR-73',
+    subRule: 'TOPOR-01.3',
     packageKey,
     message: `${field} resolves outside '${realRoot}' to '${realCandidate}'`,
   });

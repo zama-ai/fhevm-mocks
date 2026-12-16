@@ -75,6 +75,7 @@ test('TOPOR-03.1: a glob in the workspaces of a package that is not a root fails
     assert.deepEqual(checkWorkspaces(copy.workspace), [
       {
         rule: 'NR-02',
+        subRule: 'TOPOR-03.1',
         packageKey: `${key}/package.json`,
         message: "workspace entry 'mutant/*' must be an explicit relative path, not a glob",
       },
@@ -144,6 +145,7 @@ test('TOPOR-03.5: a member of the . root inside another installation root fails,
     assert.deepEqual(checkWorkspaces(copy.workspace), [
       {
         rule: 'member-of',
+        subRule: 'TOPOR-03.5',
         packageKey: `${member}/package.json`,
         message: `a member inside installation root '${root}' must declare memberOf: "${root}"`,
       },

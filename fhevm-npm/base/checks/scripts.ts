@@ -2,7 +2,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { type ConsumerModuleKind, registeredConsumerKeys } from '../../manifest.ts';
-import type { Violation, ViolationTag } from '../diagnostics.ts';
+import type { TopologySubRuleId, Violation, ViolationTag } from '../diagnostics.ts';
+import { subRuleField } from '../diagnostics.ts';
 import { packageJsonPath } from './package-names.ts';
 import { forgeArtifactDirectories, memoizedForgeConfigReader } from '../forge-config.ts';
 import { collectModuleSpecifiers, packageNameFromSpecifier } from '../imports.ts';
@@ -14,6 +15,15 @@ const sharedForgeConfigReader = memoizedForgeConfigReader();
 
 /** The fhevm-npm command `publish pack <key>`, through `node …fhevm-npm.ts` or `…fhevm-npm-cli`, alone. */
 const PACK_TARBALL_COMMAND = /^(?:node \S*fhevm-npm\.ts|\S*fhevm-npm-cli) publish pack (\S+)$/;
+
+/** A script that a package must define, with the rule that asks for it and the reason given in the finding. */
+type RequiredScript = {
+  readonly owner: LoadedPackage;
+  readonly script: string;
+  readonly rule: ViolationTag;
+  readonly subRule?: TopologySubRuleId | undefined;
+  readonly reason: string;
+};
 
 /**
  * TOPOR-05.6: the dev owner of an npm-distributed payload sets `pack:tarball` to `publish pack <its own key>` and
@@ -28,6 +38,7 @@ function validatePackTarball(owner: LoadedPackage): readonly Violation[] {
   return [
     {
       rule: 'NR-03',
+      subRule: 'TOPOR-05.6',
       packageKey: packageJsonPath(owner.key),
       message: `'pack:tarball' must be the fhevm-npm command 'publish pack ${owner.key}' and nothing else, not '${command}'`,
     },
@@ -50,7 +61,7 @@ export function validateScripts(
 
   const violations: Violation[] = [];
   const checkedRequirements = new Set<string>();
-  const requireScript = (owner: LoadedPackage, script: string, rule: ViolationTag, reason: string): void => {
+  const requireScript = ({ owner, script, rule, subRule, reason }: RequiredScript): void => {
     const requirementKey = `${owner.key}\0${script}`;
     if (checkedRequirements.has(requirementKey)) return;
     checkedRequirements.add(requirementKey);
@@ -58,6 +69,7 @@ export function validateScripts(
     if (command === undefined || command.trim() === '') {
       violations.push({
         rule,
+        ...subRuleField(subRule),
         packageKey: packageJsonPath(owner.key),
         message: `package must define a non-empty '${script}' script for ${reason}`,
       });
@@ -69,27 +81,74 @@ export function validateScripts(
     if (Object.keys(pkg.packageJson.scripts ?? {}).length === 0) continue;
     violations.push({
       rule: 'NR-03',
+      subRule: 'TOPOR-05.4',
       packageKey: packageJsonPath(pkg.key),
       message: "npm-distributed published package must not contain 'scripts'; scripts belong on its dev owner",
     });
   }
 
   for (const owner of packages.filter((pkg) => pkg.inventory.kind === 'dev')) {
-    requireScript(owner, 'compile', 'NR-43a', `published payload '${owner.inventory.publishedRelPath}'`);
-    requireScript(owner, 'clean', 'NR-43c', `published payload '${owner.inventory.publishedRelPath}'`);
-    requireScript(owner, 'lint', 'NR-43', `published payload '${owner.inventory.publishedRelPath}'`);
+    requireScript({
+      owner: owner,
+      script: 'compile',
+      rule: 'NR-43a',
+      reason: `published payload '${owner.inventory.publishedRelPath}'`,
+    });
+    requireScript({
+      owner: owner,
+      script: 'clean',
+      rule: 'NR-43c',
+      reason: `published payload '${owner.inventory.publishedRelPath}'`,
+    });
+    requireScript({
+      owner: owner,
+      script: 'lint',
+      rule: 'NR-43',
+      reason: `published payload '${owner.inventory.publishedRelPath}'`,
+    });
     const payload =
       owner.inventory.publishedRelPath === undefined ? undefined : packagesByKey.get(owner.inventory.publishedRelPath);
     if (payload !== undefined && isNpmDistributed(payload)) {
-      requireScript(owner, 'pack:tarball', 'NR-03', `npm-distributed payload '${payload.key}'`);
+      requireScript({
+        owner: owner,
+        script: 'pack:tarball',
+        rule: 'NR-03',
+        subRule: 'TOPOR-05.6',
+        reason: `npm-distributed payload '${payload.key}'`,
+      });
       violations.push(...validatePackTarball(owner));
     }
-    requireScript(owner, 'prettier:check', 'NR-43', `published payload '${owner.inventory.publishedRelPath}'`);
-    requireScript(owner, 'prettier:write', 'NR-43', `published payload '${owner.inventory.publishedRelPath}'`);
+    requireScript({
+      owner: owner,
+      script: 'prettier:check',
+      rule: 'NR-43',
+      reason: `published payload '${owner.inventory.publishedRelPath}'`,
+    });
+    requireScript({
+      owner: owner,
+      script: 'prettier:write',
+      rule: 'NR-43',
+      reason: `published payload '${owner.inventory.publishedRelPath}'`,
+    });
     if (payload !== undefined && isNpmDistributed(payload)) {
-      requireScript(owner, 'check', 'NR-47', `npm-distributed payload '${payload.key}'`);
-      requireScript(owner, 'check:publint', 'NR-47', `npm-distributed payload '${payload.key}'`);
-      requireScript(owner, 'test:consumer', 'NR-54', `npm-distributed payload '${payload.key}'`);
+      requireScript({
+        owner: owner,
+        script: 'check',
+        rule: 'NR-47',
+        reason: `npm-distributed payload '${payload.key}'`,
+      });
+      requireScript({
+        owner: owner,
+        script: 'check:publint',
+        rule: 'NR-47',
+        reason: `npm-distributed payload '${payload.key}'`,
+      });
+      requireScript({
+        owner: owner,
+        script: 'test:consumer',
+        rule: 'NR-54',
+        reason: `npm-distributed payload '${payload.key}'`,
+      });
     }
   }
 
@@ -97,11 +156,36 @@ export function validateScripts(
     ['dev', 'shared-helper', 'internal-consumer'].includes(candidate.inventory.kind),
   )) {
     const formatOwner = adjacentDevOwnerOf(pkg, packagesByKey) ?? pkg;
-    requireScript(formatOwner, 'fmt', 'NR-43', 'private workspace hygiene');
-    requireScript(formatOwner, 'fmt:check', 'NR-43', 'private workspace hygiene');
-    requireScript(pkg, 'lint', 'NR-43', 'private workspace hygiene');
-    requireScript(pkg, 'prettier:check', 'NR-43', 'private workspace hygiene');
-    requireScript(pkg, 'prettier:write', 'NR-43', 'private workspace hygiene');
+    requireScript({
+      owner: formatOwner,
+      script: 'fmt',
+      rule: 'NR-43',
+      reason: 'private workspace hygiene',
+    });
+    requireScript({
+      owner: formatOwner,
+      script: 'fmt:check',
+      rule: 'NR-43',
+      reason: 'private workspace hygiene',
+    });
+    requireScript({
+      owner: pkg,
+      script: 'lint',
+      rule: 'NR-43',
+      reason: 'private workspace hygiene',
+    });
+    requireScript({
+      owner: pkg,
+      script: 'prettier:check',
+      rule: 'NR-43',
+      reason: 'private workspace hygiene',
+    });
+    requireScript({
+      owner: pkg,
+      script: 'prettier:write',
+      rule: 'NR-43',
+      reason: 'private workspace hygiene',
+    });
   }
 
   // A package that generates must expose the full round trip: `clean:generated` deletes and `generate`
@@ -111,8 +195,18 @@ export function validateScripts(
   // aggregates cannot round-trip, and aggregates without leaves are dead wiring.
   for (const pkg of packages) {
     if (hasGenerateLeaf(pkg)) {
-      requireScript(pkg, 'generate', 'NR-43b', "the 'generate:*' scripts it defines");
-      requireScript(pkg, 'clean:generated', 'NR-43b', "the 'generate:*' scripts it defines");
+      requireScript({
+        owner: pkg,
+        script: 'generate',
+        rule: 'NR-43b',
+        reason: "the 'generate:*' scripts it defines",
+      });
+      requireScript({
+        owner: pkg,
+        script: 'clean:generated',
+        rule: 'NR-43b',
+        reason: "the 'generate:*' scripts it defines",
+      });
       continue;
     }
     for (const script of ['generate', 'clean:generated'] as const) {
@@ -207,7 +301,12 @@ export function validateScripts(
     ['dev', 'shared-helper', 'internal-consumer'].includes(candidate.inventory.kind),
   )) {
     if (isMirrorOnlyOwner(pkg, packages)) continue;
-    requireScript(pkg, 'clean', 'NR-43c', 'removing its own build output');
+    requireScript({
+      owner: pkg,
+      script: 'clean',
+      rule: 'NR-43c',
+      reason: 'removing its own build output',
+    });
 
     const cleanScript = pkg.packageJson.scripts?.clean;
     if (cleanScript === undefined || cleanScript.trim() === '') continue;
@@ -266,9 +365,24 @@ export function validateScripts(
       // payload's dev owner; do not force Forge scripts into the template users will eventually receive.
       owner = adjacentDevOwnerOf(pkg, packagesByKey) ?? pkg;
     }
-    requireScript(owner, 'forge:fmt', 'forge-scripts', `package '${pkg.key}' containing Solidity`);
-    requireScript(owner, 'forge:fmt:check', 'forge-scripts', `package '${pkg.key}' containing Solidity`);
-    requireScript(owner, 'forge:lint', 'forge-scripts', `package '${pkg.key}' containing Solidity`);
+    requireScript({
+      owner: owner,
+      script: 'forge:fmt',
+      rule: 'forge-scripts',
+      reason: `package '${pkg.key}' containing Solidity`,
+    });
+    requireScript({
+      owner: owner,
+      script: 'forge:fmt:check',
+      rule: 'forge-scripts',
+      reason: `package '${pkg.key}' containing Solidity`,
+    });
+    requireScript({
+      owner: owner,
+      script: 'forge:lint',
+      rule: 'forge-scripts',
+      reason: `package '${pkg.key}' containing Solidity`,
+    });
   }
 
   for (const published of packages.filter((pkg) => pkg.inventory.kind === 'published' && isNpmDistributed(pkg))) {
@@ -323,7 +437,12 @@ export function validateScripts(
         if (resolvedOwner === undefined) continue;
         owner = resolvedOwner;
       }
-      requireScript(owner, script, 'NR-42', `the '${pkg.key}' capability`);
+      requireScript({
+        owner: owner,
+        script: script,
+        rule: 'NR-42',
+        reason: `the '${pkg.key}' capability`,
+      });
     }
   }
 
@@ -333,6 +452,7 @@ export function validateScripts(
       if (pkg.packageJson.scripts?.[script] !== undefined) {
         violations.push({
           rule: 'NR-55',
+          subRule: 'TOPOR-05.7',
           packageKey: packageJsonPath(pkg.key),
           message: `'${script}' belongs on a dev owner, not kind '${pkg.inventory.kind}'`,
         });

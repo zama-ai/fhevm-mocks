@@ -112,6 +112,7 @@ test('manifest coverage reports a packages key written twice, which JSON.parse m
     assert.deepEqual(inspectInventory(workspace, manifest).violations, [
       {
         rule: 'NR-71',
+        subRule: 'TOPOR-01.2',
         packageKey: './npm-manifest.json',
         message: "key './standalone' is written 2 times in packages",
       },
@@ -132,11 +133,13 @@ test('reports both missing and stale inventory entries', () => {
   assert.deepEqual(validateInventorySets(manifest, ['.', './missing']), [
     {
       rule: 'NR-72',
+      subRule: 'TOPOR-01.2',
       packageKey: './missing/package.json',
       message: 'source package.json is missing from npm-manifest.json',
     },
     {
       rule: 'NR-72',
+      subRule: 'TOPOR-01.2',
       packageKey: './npm-manifest.json',
       message: "entry './stale' has no discoverable source package.json",
     },

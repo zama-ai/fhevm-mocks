@@ -43,6 +43,7 @@ test('TOPOR-05.2: a publishedRelPath whose target is an entry of another kind fa
   assert.deepEqual(validateOwnership([owner, target]), [
     {
       rule: 'NR-55',
+      subRule: 'TOPOR-05.2',
       packageKey: './library/package.json',
       message: "'publishedRelPath' target './library/pkg' has kind 'internal-consumer', not 'published'",
     },

@@ -291,6 +291,7 @@ test('forbids devDependencies in npm-distributed published packages but permits 
     [
       {
         rule: 'NR-03',
+        subRule: 'TOPOR-05.4',
         packageKey: './library/pkg/package.json',
         message:
           "npm-distributed published package must not contain 'devDependencies'; development dependencies belong on its dev owner",

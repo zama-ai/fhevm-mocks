@@ -66,6 +66,7 @@ export function validatePackageJson(
       if (isNpmDistributed(pkg) && Object.hasOwn(pkg.packageJson, 'devDependencies')) {
         violations.push({
           rule: 'NR-03',
+          subRule: 'TOPOR-05.4',
           packageKey: packageJsonKey,
           message:
             "npm-distributed published package must not contain 'devDependencies'; development dependencies belong on its dev owner",

@@ -30,11 +30,28 @@ export type UnruledCheck =
   | 'vendored-bump'
   | 'vendored-sync';
 
+/** The ID of a sub-rule of rules/topology/rules/, as `TOPOR-05.6`. */
+export type TopologySubRuleId = `TOPOR-${string}.${string}`;
+
 export type Violation = {
   readonly rule: ViolationTag;
   readonly packageKey: string;
   readonly message: string;
+  /** The topology sub-rule the violation breaks, which `check --rule` reports it under. */
+  readonly subRule?: TopologySubRuleId | undefined;
 };
+
+/**
+ * The `subRule` field of a violation, or no field at all when there is no sub-rule, so that a violation without
+ * one stays equal to one written without the field.
+ */
+export function subRuleField(subRule: TopologySubRuleId | undefined): Pick<Violation, 'subRule'> {
+  return subRule === undefined
+    ? {}
+    : {
+        subRule,
+      };
+}
 
 /** One measured cost, printed at `-vv` or above so an expensive check can say where its time went. */
 export type Timing = { readonly label: string; readonly milliseconds: number };

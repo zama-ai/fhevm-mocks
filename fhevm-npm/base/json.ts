@@ -138,3 +138,10 @@ function skipWhitespace(cursor: Cursor): void {
 function escapePointerToken(token: string): string {
   return token.replaceAll('~', '~0').replaceAll('/', '~1');
 }
+
+/**
+ * Whether a parsed JSON value is an object, not an array or `null`.
+ */
+export function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}

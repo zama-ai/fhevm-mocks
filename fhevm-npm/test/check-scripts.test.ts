@@ -150,6 +150,7 @@ test('forbids scripts in npm-distributed published packages but preserves mirror
     [
       {
         rule: 'NR-03',
+        subRule: 'TOPOR-05.4',
         packageKey: './library/pkg/package.json',
         message: "npm-distributed published package must not contain 'scripts'; scripts belong on its dev owner",
       },

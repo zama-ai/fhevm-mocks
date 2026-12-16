@@ -46,6 +46,7 @@ test('TOPOR-04.4: a published package whose name ends in -dev fails', () => {
   assert.deepEqual(violations, [
     {
       rule: 'NR-40',
+      subRule: 'TOPOR-04.4',
       packageKey: './library/pkg/package.json',
       message: 'published package name "@scope/library-dev" cannot end in -dev',
     },
@@ -83,11 +84,13 @@ test('reports missing and nonzero private development package versions', () => {
   assert.deepEqual(violations, [
     {
       rule: 'NR-01',
+      subRule: 'TOPOR-04.3',
       packageKey: './missing-version/package.json',
       message: 'private development package version <missing> must be "0.0.0"',
     },
     {
       rule: 'NR-01',
+      subRule: 'TOPOR-04.3',
       packageKey: './released-version/package.json',
       message: 'private development package version "1.2.3" must be "0.0.0"',
     },

@@ -36,6 +36,7 @@ import { checkFhevmChainsOrigin } from './commands/check-fhevm-chains-origin.ts'
 import { checkFhetestDeployments } from './commands/check-fhetest-deployments.ts';
 import { checkHostContractVersions } from './commands/check-host-contract-versions.ts';
 import { checkFhetestConsistency } from './commands/check-fhetest-consistency.ts';
+import { checkRuleCommand } from './commands/check-rule.ts';
 import { checkDeployments } from './commands/check-deployments.ts';
 import { checkMdLinks } from './commands/check-md-links.ts';
 import { checkVendoredOrigin } from './commands/check-vendored-origin.ts';
@@ -107,6 +108,14 @@ async function run(options: ParsedRun): Promise<void> {
   // Manifest-free: it reads the rule books of the repository that holds this tool.
   if (options.command === 'reg') {
     process.exitCode = regCommand(options.query);
+    return;
+  }
+  // It reads the manifest itself, and still decides when the loader rejects it.
+  if (options.command === 'check-rule') {
+    process.exitCode = checkRuleCommand({
+      workspaceRoot: options.workspaceRoot,
+      ruleId: options.ruleId,
+    });
     return;
   }
   // Before the workspace manifest is loaded: this one is driven by a package's own export manifest and

@@ -530,6 +530,26 @@ export class ManifestValidationError extends Error {
   }
 }
 
+/** One reason the loader rejects a manifest: the path of the value in the manifest, and the message. */
+export type NpmManifestIssue = {
+  readonly path: readonly string[];
+  readonly message: string;
+};
+
+/**
+ * Every reason the loader rejects `value`, or none when it accepts it. `parseNpmManifest` throws on the same
+ * reasons, as one message.
+ */
+export function npmManifestIssues(value: unknown): readonly NpmManifestIssue[] {
+  const result = npmManifestSchema.safeParse(value);
+  if (result.success) return [];
+
+  return result.error.issues.map((zodIssue: z.core.$ZodIssue) => ({
+    path: zodIssue.path.map((segment: PropertyKey) => String(segment)),
+    message: zodIssue.message,
+  }));
+}
+
 export function parseNpmManifest(value: unknown): NpmManifest {
   const result = npmManifestSchema.safeParse(value);
   if (!result.success) throw new ManifestValidationError('npm-manifest.json', z.prettifyError(result.error));
