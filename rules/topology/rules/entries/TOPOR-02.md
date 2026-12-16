@@ -11,10 +11,12 @@ params:
 
 Terms: TOPOD-03 workspace manifest.
 
-The schema of the workspace manifest is `{param:root}/fhevm-npm/schemas/npm-manifest.schema.json`, its loader
-`fhevm-npm/manifest.ts`. The four path patterns are the schema's `$defs` `packageKey`, `prefixedRelativePath`,
-`unprefixedRelativePath` and `filename`. A path field is a field whose value, or whose keys, name a file or a folder;
-`vendored[].rewrites[].from` and `vendored[].rewrites[].to` are import strings, not path fields.
+Scope: the workspace manifest, its schema `{param:root}/fhevm-npm/schemas/npm-manifest.schema.json` and its loader
+`fhevm-npm/manifest.ts`.
+
+The four path patterns are the schema's `$defs` `packageKey`, `prefixedRelativePath`, `unprefixedRelativePath` and
+`filename`. A path field is a field whose value, or whose keys, name a file or a folder; `vendored[].rewrites[].from`
+and `vendored[].rewrites[].to` are import strings, not path fields.
 
 **TOPOR-02.1** The workspace manifest names its schema in `$schema` and validates against it.
 
