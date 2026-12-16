@@ -79,9 +79,8 @@
       "additionalProperties": false,
       "properties": {
         "relPath": {
-          "type": "string",
           "description": "sdk-relative output directory, e.g. ./tarballs.",
-          "pattern": "^\\./[^.]"
+          "$ref": "#/$defs/prefixedRelativePath"
         }
       }
     },
@@ -108,21 +107,21 @@
       "description": "Names <vN> and <vN-1> of a multi-generation package family. Keyed by the family's directory (e.g. host-contracts-cleartext). Exactly two generations are live at any time: <vN> is the one every consumer depends on, and <vN-1> exists only so the upgrade path of <vN> from it can be built and tested.",
       "$comment": "Shape only. The TypeScript validator additionally requires both values to be inventory entries of kind dev living under the family directory, and distinct.",
       "minProperties": 1,
-      "additionalProperties": false,
-      "patternProperties": {
-        "^(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)*$": {
-          "type": "object",
-          "required": ["current", "previous"],
-          "additionalProperties": false,
-          "properties": {
-            "current": {
-              "$ref": "#/$defs/packageKey",
-              "description": "The dev package of <vN>, as ./host-contracts-cleartext/<vN>."
-            },
-            "previous": {
-              "$ref": "#/$defs/packageKey",
-              "description": "The dev package of <vN-1>, as ./host-contracts-cleartext/<vN-1>. Always present: the upgrade suite of <vN> upgrades from it."
-            }
+      "propertyNames": {
+        "$ref": "#/$defs/unprefixedRelativePath"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": ["current", "previous"],
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "$ref": "#/$defs/packageKey",
+            "description": "The dev package of <vN>, as ./host-contracts-cleartext/<vN>."
+          },
+          "previous": {
+            "$ref": "#/$defs/packageKey",
+            "description": "The dev package of <vN-1>, as ./host-contracts-cleartext/<vN-1>. Always present: the upgrade suite of <vN> upgrades from it."
           }
         }
       }
@@ -465,8 +464,7 @@
           "$comment": "Duplicating `workspaces` deliberately: the gate that compares the two is what catches a member added in one place and forgotten in the other."
         },
         "memberOf": {
-          "type": "string",
-          "pattern": "^\\.(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+)+$",
+          "$ref": "#/$defs/prefixedRelativePath",
           "description": "The installation root this member belongs to \u2014 a non-'.' workspace-root entry (a cluster with its own lockfile and hoisting). Omitted means the sdk root workspace.",
           "$comment": "One npm installation root per hardhat major: hoisting inside a root is what guarantees a single hardhat instance without symlinks."
         },

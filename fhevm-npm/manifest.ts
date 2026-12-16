@@ -94,7 +94,7 @@ const foundryPolicySchema = z
 
 const tarballsPolicySchema = z
   .object({
-    relPath: z.string().regex(/^\.\/[^.]/, 'must be an sdk-relative path such as ./tarballs'),
+    relPath: z.string().regex(PREFIXED_PATH, 'must be a safe sdk-relative path with a leading ./, such as ./tarballs'),
   })
   .strict();
 
