@@ -331,6 +331,22 @@ test('VENDR-01.5: two generations pinned at two tags are not compared with each 
   assert.equal(findings(factsOf(manifest))['VENDR-01.5'], undefined);
 });
 
+test('VENDR-01.5: a pin without tag at the commit of its generation agrees; at another commit it is reported', () => {
+  const manifest = realManifest();
+  delete pinnedSource(manifest, './host-contracts-cleartext/v14/pkg').tag;
+
+  assert.deepEqual(findings(factsOf(manifest)), {});
+
+  pinnedSource(manifest, './host-contracts-cleartext/v14/pkg').commit = '0'.repeat(40);
+  assert.deepEqual(findings(factsOf(manifest)), {
+    'VENDR-01.5': ['./host-contracts-cleartext/v14', './host-contracts-cleartext/v14/pkg'],
+  });
+  assert.match(
+    messages(factsOf(manifest), 'VENDR-01.5')['./host-contracts-cleartext/v14/pkg'] ?? '',
+    / \(pins: 0{40}\)$/,
+  );
+});
+
 /** The message of each finding, by entry key, for the rules whose ID is `id`. */
 function messages(facts: Facts, id: string): Record<string, string> {
   return Object.fromEntries(

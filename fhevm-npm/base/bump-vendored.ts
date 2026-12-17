@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { type NpmManifest, parseNpmManifest } from '../manifest.ts';
 import { bumpInstruction } from './bump-selector.ts';
 import { parseForgeVersion } from './checks/foundry.ts';
-import { type PinnedVendoredTarget, pinnedVendoredTargets } from './checks/vendored.ts';
+import { type PinnedVendoredTarget, pinnedAt, pinnedVendoredTargets } from './checks/vendored.ts';
 import type { RuleDecision } from './checks/vendoring-rules.ts';
 import type { SubRuleId, Violation } from './diagnostics.ts';
 import {
@@ -46,9 +46,13 @@ export type BumpVendoredOptions = {
   readonly selector: string;
   /** Required only when the selection pins more than one repository; otherwise derived. */
   readonly repository?: string;
-  readonly tag: string;
-  /** Pins this commit instead of resolving `tag`; for a commit no tag names yet. */
-  readonly commit?: string;
+  /**
+   * The upstream tag to pin. With `commit`, recorded only when it names that commit upstream (W2); without, the commit
+   * it names is pinned. At least one of the two is given.
+   */
+  readonly tag?: string | undefined;
+  /** Pins this commit instead of resolving `tag`; for a commit no tag names, the pin then records no tag (VENDD-03). */
+  readonly commit?: string | undefined;
   /** Resolve, compute and compare, but write nothing. */
   readonly check: boolean;
   readonly onProgress?: ProgressLogger;
@@ -65,8 +69,8 @@ export type BumpVendoredOptions = {
 export type BumpedEntry = {
   readonly packageKey: string;
   readonly relPath: string;
-  readonly from: { readonly tag: string; readonly commit: string; readonly digest?: string };
-  readonly to: { readonly tag: string; readonly commit: string; readonly digest: string };
+  readonly from: { readonly tag?: string | undefined; readonly commit: string; readonly digest?: string };
+  readonly to: { readonly tag?: string | undefined; readonly commit: string; readonly digest: string };
   /** Whether the copies on disk differ from what the new pin implies — the signal the checklist keys off. */
   readonly copiesChange: boolean;
 };
@@ -101,16 +105,15 @@ async function bumpWith(options: BumpVendoredOptions): Promise<BumpVendoredResul
   const json = JSON.parse(text) as ManifestJson;
   const selected = selectPinned(json, options.selector);
   const repository = chooseRepository(selected, options);
-  const commit = options.commit ?? resolveTag(repository, options.tag, options.remoteRefs ?? gitLsRemote);
-  if (!COMMIT.test(commit)) {
-    throw new Error(`bump vendored: --commit expects a full 40-hex lowercase sha, got '${commit}'`);
-  }
-  options.onProgress?.(`🔖 ${options.tag} is ${commit} in ${repository}`);
+  const remoteRefs = options.remoteRefs ?? gitLsRemote;
+  const commit = pinnedCommit(repository, options, remoteRefs);
+  const tag = recordedTag(repository, commit, options, remoteRefs);
+  options.onProgress?.(`🔖 ${tag ?? 'no tag'} is ${commit} in ${repository}`);
 
   const entries: BumpedEntry[] = [];
   const violations: Violation[] = [];
   if (options.check) {
-    violations.push(...olderTagViolations(selected, repository, options.remoteRefs ?? gitLsRemote));
+    violations.push(...olderTagViolations(selected, repository, remoteRefs));
   }
 
   for (const { packageKey, element } of selected) {
@@ -118,13 +121,13 @@ async function bumpWith(options: BumpVendoredOptions): Promise<BumpVendoredResul
     if (normalizeRepository(source.repository) !== repository) continue;
 
     const next: PinnedSource = { repository: source.repository, commit, from: source.from };
-    options.onProgress?.(`→ ${packageKey} ${element.relPath} (${source.from}: ${source.tag} → ${options.tag})`);
+    options.onProgress?.(`→ ${packageKey} ${element.relPath} (${source.from}: ${pinnedAt(source)} → ${tag ?? commit})`);
     let digest: string;
     try {
       // The whole entry, so an entry whose content comes from a deployed tree gets the digest its copies will have.
       digest = upstreamEntryDigest(
         {
-          source: { ...next, tag: options.tag, exclude: source.exclude },
+          source: { ...next, tag, exclude: source.exclude },
           deployed: element.deployed,
           deployedFromOlder: element.deployedFromOlder,
         },
@@ -145,12 +148,13 @@ async function bumpWith(options: BumpVendoredOptions): Promise<BumpVendoredResul
       packageKey,
       relPath: element.relPath,
       from: { tag: source.tag, commit: source.commit, digest: source.digest },
-      to: { tag: options.tag, commit, digest },
+      to: { tag, commit, digest },
       // Compared against the copies as they are NOW, before anything is written: in check mode nothing
       // ever is, and this is still the answer the operator came for.
       copiesChange: onDiskDigest(options.workspaceRoot, packageKey, element.relPath) !== digest,
     });
-    source.tag = options.tag;
+    if (tag === undefined) delete source.tag;
+    else source.tag = tag;
     source.commit = commit;
     source.digest = digest;
   }
@@ -231,6 +235,42 @@ function chooseRepository(selected: readonly SelectedPin[], options: BumpVendore
   return repositories[0]!;
 }
 
+/** The commit to pin: `--commit`, else the commit `--tag` names upstream. */
+function pinnedCommit(repository: string, options: BumpVendoredOptions, remoteRefs: RemoteRefs): string {
+  if (options.commit === undefined && options.tag === undefined) {
+    throw new Error('bump vendored: pass --tag or --commit');
+  }
+  const commit = options.commit ?? resolveTag(repository, options.tag ?? '', remoteRefs);
+  if (!COMMIT.test(commit)) {
+    throw new Error(`bump vendored: --commit expects a full 40-hex lowercase sha, got '${commit}'`);
+  }
+  return commit;
+}
+
+/**
+ * The tag the pin records: `--tag` when it names the pinned commit upstream, else none (W2). A `--tag` that names
+ * another commit, or none, or that cannot be read, is dropped with a progress note, never recorded unproven.
+ */
+function recordedTag(
+  repository: string,
+  commit: string,
+  options: BumpVendoredOptions,
+  remoteRefs: RemoteRefs,
+): string | undefined {
+  if (options.tag === undefined || options.commit === undefined) return options.tag;
+
+  let named: string;
+  try {
+    named = resolveTag(repository, options.tag, remoteRefs);
+  } catch (error) {
+    options.onProgress?.(`🔖 ${options.tag} not recorded: ${errorText(error)}`);
+    return undefined;
+  }
+  if (named === commit) return options.tag;
+  options.onProgress?.(`🔖 ${options.tag} not recorded: it names ${named}, not ${commit}`);
+  return undefined;
+}
+
 /** What the copies hash to today, or undefined when there are none yet (a pin being bootstrapped). */
 function onDiskDigest(workspaceRoot: string, packageKey: string, relPath: string): string | undefined {
   const directory = join(workspaceRoot, packageKey, relPath);
@@ -244,7 +284,9 @@ function onDiskDigest(workspaceRoot: string, packageKey: string, relPath: string
 
 /** In check mode a manifest that would change is a finding, named per entry, not a silent no-op. */
 function manifestViolation(entries: readonly BumpedEntry[]): Violation {
-  const moved = entries.map((entry) => `${entry.packageKey} ${entry.relPath}: ${entry.from.tag} → ${entry.to.tag}`);
+  const moved = entries.map(
+    (entry) => `${entry.packageKey} ${entry.relPath}: ${pinnedAt(entry.from)} → ${pinnedAt(entry.to)}`,
+  );
   return { rule: RULE, packageKey: './npm-manifest.json', message: `would move ${moved.join('; ')}` };
 }
 
@@ -440,7 +482,7 @@ function contentDecision(manifest: NpmManifest, target: PinnedVendoredTarget, re
   const implied = contentsDigest(expected.contents);
   if (source.digest === undefined || source.digest === implied) return { violations: [], undecided: [] };
 
-  const instruction = source.tag === undefined ? '' : ` — ${bumpInstruction(manifest, packageKey, source.tag)}`;
+  const instruction = ` — ${bumpInstruction(manifest, packageKey, source)}`;
   return {
     violations: [
       upstreamFinding(
@@ -569,14 +611,17 @@ function canonical(value: unknown): string {
   return JSON.stringify(value);
 }
 
-/** One block with `tag`, `commit` and `digest` set to the entry's; `digest` appended after `commit` if absent. */
+/**
+ * One block with `tag`, `commit` and `digest` set to the entry's: `tag` inserted before `commit` when the block has
+ * none, or removed when the entry has none; `digest` appended after `commit` if absent.
+ */
 function rewriteBlock(block: string, source: PinnedElement['source']): string {
   const set = (input: string, key: 'tag' | 'commit' | 'digest', value: string): string =>
     input.replace(
       new RegExp(`("${key}":\\s*)"(?:[^"\\\\]|\\\\.)*"`),
       (_all, prefix: string) => `${prefix}${JSON.stringify(value)}`,
     );
-  let next = set(set(block, 'tag', source.tag), 'commit', source.commit);
+  let next = set(withTag(block, source.tag), 'commit', source.commit);
   if (source.digest !== undefined) {
     next = /"digest":/.test(next)
       ? set(next, 'digest', source.digest)
@@ -587,10 +632,28 @@ function rewriteBlock(block: string, source: PinnedElement['source']): string {
   return next;
 }
 
+/** The block with its `tag` set, inserted before `commit`, or removed with the comma that joined it. */
+function withTag(block: string, tag: string | undefined): string {
+  const value = String.raw`"tag":\s*"(?:[^"\\]|\\.)*"`;
+  const present = new RegExp(value).test(block);
+  if (tag === undefined) {
+    if (!present) return block;
+    const followed = new RegExp(String.raw`${value}\s*,\s*`);
+    return followed.test(block)
+      ? block.replace(followed, '')
+      : block.replace(new RegExp(String.raw`\s*,\s*${value}`), '');
+  }
+  if (present) return block.replace(new RegExp(value), () => `"tag": ${JSON.stringify(tag)}`);
+  return block.replace(
+    /(\s*)("commit":)/,
+    (_all, ws: string, key: string) => `${ws}"tag": ${JSON.stringify(tag)},${ws}${key}`,
+  );
+}
+
 /** Only the slice of npm-manifest.json this command touches; everything else passes through untouched. */
 type PinnedElement = {
   relPath: string;
-  source: { repository: string; tag: string; commit: string; from: string; digest?: string; exclude?: string[] };
+  source: { repository: string; tag?: string; commit: string; from: string; digest?: string; exclude?: string[] };
   deployed?: DeployedSource;
   deployedFromOlder?: DeployedFromOlder;
 };

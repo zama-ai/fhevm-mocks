@@ -4,5 +4,5 @@ self.packages.filter(k, has(self.packages[k].generation) && self.packages[k].pin
   self.packages.exists(o, has(self.packages[o].generation)
     && self.packages[o].generation == self.packages[k].generation
     && self.packages[o].pins.exists(w, w.repository.lowerAscii() == v.repository.lowerAscii()
-      && (w.tag != v.tag || w.commit != v.commit)))))
-  .map(k, [k, 'pins: ' + self.packages[k].pins.map(v, v.tag + ' ' + v.commit).join(', ')])
+      && (w.commit != v.commit || (has(w.tag) && has(v.tag) && w.tag != v.tag))))))
+  .map(k, [k, 'pins: ' + self.packages[k].pins.map(v, (has(v.tag) ? v.tag + ' ' : '') + v.commit).join(', ')])

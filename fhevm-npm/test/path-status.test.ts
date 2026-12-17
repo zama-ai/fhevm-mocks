@@ -557,3 +557,28 @@ test('path-status exits 2 on a path outside the workspace root', () => {
   assert.equal(run.status, 2);
   assert.match(run.stderr, /outside the workspace root/);
 });
+
+test('a pinned copy without tag names its commit, and says to bump it with --commit (VENDD-03)', () => {
+  const manifest = structuredClone(MANIFEST) as unknown as {
+    packages: Record<string, { vendored: Array<{ source: Record<string, unknown> }> }>;
+  };
+  delete manifest.packages['./fam/v2/pkg']!.vendored[0]!.source['tag'];
+  const found = pathStatus({
+    workspaceRoot: ROOT,
+    toolRoot: TOOL_ROOT,
+    manifest: manifest as unknown as NpmManifest,
+    path: '/ws/fam/v2/pkg/src/contracts/sub/A.sol',
+    files: fakeFiles(FILES),
+  });
+
+  assert.equal(
+    found.source,
+    'https://github.com/example/upstream 0123456789abcdef0123456789abcdef01234567 contracts/sub/A.sol',
+  );
+  assert.equal(
+    found.reasons[0],
+    './fam/v2/pkg/src/contracts is vendored from https://github.com/example/upstream ' +
+      '0123456789abcdef0123456789abcdef01234567 contracts: move it with ' +
+      './fhevm-npm-cli bump vendored ./fam/v2 --commit <sha>, never by hand (VENDR-02)',
+  );
+});

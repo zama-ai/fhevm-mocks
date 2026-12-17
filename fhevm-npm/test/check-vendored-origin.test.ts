@@ -142,6 +142,37 @@ test('requires package.json fhevm.vendoredFrom to match the pinned manifest sour
   ]);
 });
 
+test('a pin without tag matches a vendoredFrom without tag, and a tag on one side only is a difference', () => {
+  const entry = {
+    relPath: './src/contracts',
+    source: {
+      repository: 'https://github.com/example/repository',
+      commit: '0123456789abcdef0123456789abcdef01234567',
+      from: 'contracts',
+    },
+    reason: 'The upstream source is not available as an npm dependency.',
+  };
+  const valid = {
+    repository: entry.source.repository,
+    commit: entry.source.commit,
+    from: entry.source.from,
+    to: 'src/contracts',
+  };
+
+  assert.deepEqual(
+    validateVendoredMetadata({ fhevm: { vendoredFrom: valid } }, [
+      entry as unknown as Parameters<typeof validateVendoredMetadata>[1][number],
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    validateVendoredMetadata({ fhevm: { vendoredFrom: { ...valid, tag: 'v1.2.3' } } }, [
+      entry as unknown as Parameters<typeof validateVendoredMetadata>[1][number],
+    ]),
+    ['package.json#fhevm.vendoredFrom differs from npm-manifest.json: tag="v1.2.3" (expected undefined)'],
+  );
+});
+
 test('rejects stale fhevm.vendoredFrom metadata for a package with only local vendored sources', () => {
   const localEntry = {
     relPath: './src/vendored',

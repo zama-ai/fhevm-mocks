@@ -42,7 +42,7 @@ const commonVendoredManifestSchema = z
 const publishedVendoredFromSchema = z
   .object({
     repository: z.string().url(),
-    tag: z.string().min(1),
+    tag: z.string().min(1).optional(),
     commit: z.string().regex(/^[0-9a-f]{40}$/),
     from: z.string().min(1),
     to: z.string().min(1),
@@ -133,6 +133,11 @@ export function expectedVendoredContent(sourceText: string, mapping: CommonDesti
     }
   }
   return { content };
+}
+
+/** How a message names the state of a pin: its tag, or its commit when no tag names it (VENDD-03). */
+export function pinnedAt(source: { readonly tag?: string | undefined; readonly commit: string }): string {
+  return source.tag ?? source.commit;
 }
 
 /**
@@ -365,14 +370,14 @@ function validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntr
       output,
       published.key,
       `${entry.relPath}: content is ${actual}, but npm-manifest.json records ${entry.source.digest}. ` +
-        `The copies were edited, or the pin moved — run 'fhevm-npm sync vendored' to rewrite them from ${entry.source.tag}.`,
+        `The copies were edited, or the pin moved — run 'fhevm-npm sync vendored' to rewrite them from ${pinnedAt(entry.source)}.`,
       'VENDR-02.2',
       'NR-42a',
     );
     return;
   }
 
-  output.successes.push(`${published.key} ${entry.relPath}: matches the recorded digest of ${entry.source.tag}`);
+  output.successes.push(`${published.key} ${entry.relPath}: matches the recorded digest of ${pinnedAt(entry.source)}`);
 }
 
 /**

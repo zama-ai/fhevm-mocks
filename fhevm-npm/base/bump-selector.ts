@@ -25,9 +25,14 @@ export function bumpSelector(manifest: NpmManifest, owner: string): string {
 }
 
 /**
- * How to record the digest of a pinned copy: never by hand, but with the one writer at the pin's own tag, which
+ * How to record the digest of a pinned copy: never by hand, but with the one writer at the pin's own tag, or its commit when no tag names it, which
  * computes it from upstream (NR-42a).
  */
-export function bumpInstruction(manifest: NpmManifest, owner: string, tag: string): string {
-  return `run 'fhevm-npm bump vendored ${bumpSelector(manifest, owner)} --tag ${tag}', which records the digest of ${tag} from upstream`;
+export function bumpInstruction(
+  manifest: NpmManifest,
+  owner: string,
+  pin: { readonly tag?: string | undefined; readonly commit: string },
+): string {
+  const at = pin.tag === undefined ? `--commit ${pin.commit}` : `--tag ${pin.tag}`;
+  return `run 'fhevm-npm bump vendored ${bumpSelector(manifest, owner)} ${at}', which records the digest of ${pin.tag ?? pin.commit} from upstream`;
 }

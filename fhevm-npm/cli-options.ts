@@ -70,6 +70,7 @@ export type CliOptions = {
     | 'publish-check'
     | 'distribution-can-publish'
     | 'check-distribution-guards'
+    | 'check-distribution-npm-equals-git'
     | 'publish-rehearse'
     | 'publish-order'
     | 'publish-pack'
@@ -145,6 +146,7 @@ export type CliOptions = {
     }
   | { readonly command: 'publish-order' }
   | { readonly command: 'check-distribution-guards' }
+  | { readonly command: 'check-distribution-npm-equals-git'; readonly key?: string }
   | {
       readonly command: 'distribution-can-publish';
       readonly key: string;
@@ -203,7 +205,7 @@ export type CliOptions = {
       readonly command: 'bump-vendored';
       readonly selector: string;
       readonly repository?: string;
-      readonly tag: string;
+      readonly tag?: string;
       readonly commit?: string;
       readonly check: boolean;
     }
@@ -389,6 +391,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let publishRender: { readonly payload: string; readonly json: boolean } | undefined;
   let publishPack: { readonly payload: string; readonly outDir?: string } | undefined;
   let distributionGuardsSelected = false;
+  let npmEqualsGitRequest: { readonly key?: string } | undefined;
   let canPublishRequest: { readonly key: string; readonly to: 'npm'; readonly ref?: string } | undefined;
   let publishRehearse: { readonly auditLevel: AuditLevel; readonly outDir?: string } | undefined;
   let publishCheck:
@@ -411,7 +414,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
     | {
         readonly selector: string;
         readonly repository?: string;
-        readonly tag: string;
+        readonly tag?: string;
         readonly commit?: string;
         readonly check: boolean;
       }
@@ -536,17 +539,28 @@ Prerequisite:
     .action(() => {
       selected = 'forge-std-chains';
     });
-  check
-    .command('distribution')
-    .description('Check where the payloads go (DISTD-01).')
+  const checkDistribution = check.command('distribution').description('Check where the payloads go (DISTD-01).');
+  checkDistribution
     .command('guards')
     .description(
-      'Check that every workflow job that writes to npmjs.com runs distribution can-publish --to npm --ref first, on ' +
-        'the payload its job chain packs, in that job or a job it needs, and that no workflow that publishes writes ' +
-        'the release branch as a literal (DISTR-06). Exit 0: holds; 1: findings; 2: a workflow it cannot read.',
+      'Check that every workflow job that writes to npmjs.com needs a job of its own, with no credential, that runs ' +
+        'distribution can-publish --to npm --ref on the payload its job chain packs, and that no workflow that ' +
+        'publishes writes the release branch as a literal (DISTR-06). Exit 0: holds; 1: findings; 2: a workflow it ' +
+        'cannot read.',
     )
     .action(() => {
       distributionGuardsSelected = true;
+    });
+  checkDistribution
+    .command('npm-equals-git [key]')
+    .description(
+      'Check that the tarball publish pack makes for an npm-published entry with a tree Git copy or a Soldeer copy ' +
+        'holds exactly its tracked files at HEAD, path by path and byte by byte (DISTR-07). With no key, every such ' +
+        'entry. Example: check distribution npm-equals-git ./foundry/forge-fhevm-std/pkg. Exit 0: holds; 1: ' +
+        'findings, each naming the file; 2: not decided (a key out of scope, no Git history, a pack that failed).',
+    )
+    .action((key: string | undefined) => {
+      npmEqualsGitRequest = key === undefined ? {} : { key };
     });
   check
     .command('generation-parity')
@@ -814,22 +828,26 @@ Why:
   bump
     .command('vendored <package>')
     .description(
-      'Move every pinned vendored source under a package (key or key prefix) to a tag: manifest, digests, copies, package.json.',
+      'Move every pinned vendored source under a package (key or key prefix) to a tag or a commit: manifest, digests, ' +
+        'copies, package.json.',
     )
-    .requiredOption('--tag <tag>', 'the upstream tag to pin')
+    .option('--tag <tag>', 'the upstream tag to pin; with --commit, recorded only when it names that commit')
     .option('--repository <url>', 'which upstream, when the selection pins more than one')
-    .option('--commit <sha>', 'pin this commit instead of resolving the tag (full 40-hex sha)')
+    .option('--commit <sha>', 'pin this commit, recorded without a tag unless --tag names it (full 40-hex sha)')
     .option('--check', 'resolve and compare, and fail on any difference, writing nothing', false)
     .action(
       (
         selector: string,
         options: {
-          readonly tag: string;
+          readonly tag?: string;
           readonly repository?: string;
           readonly commit?: string;
           readonly check: boolean;
         },
       ) => {
+        if (options.tag === undefined && options.commit === undefined) {
+          throw new Error('bump vendored: pass --tag or --commit');
+        }
         bumpVendored = { selector, ...options };
       },
     );
@@ -1280,6 +1298,7 @@ Why:
     publishPack === undefined &&
     canPublishRequest === undefined &&
     !distributionGuardsSelected &&
+    npmEqualsGitRequest === undefined &&
     publishCheck === undefined &&
     publishRehearse === undefined &&
     !regenerateConsumerPackageLocks &&
@@ -1651,6 +1670,16 @@ Why:
   if (distributionGuardsSelected) {
     return {
       command: 'check-distribution-guards',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (npmEqualsGitRequest !== undefined) {
+    return {
+      command: 'check-distribution-npm-equals-git',
+      ...npmEqualsGitRequest,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,

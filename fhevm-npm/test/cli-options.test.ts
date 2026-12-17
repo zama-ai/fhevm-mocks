@@ -97,3 +97,16 @@ test("test-consumer accepts '--test-file' without implicitly enabling '--run'", 
   assert.equal(options.testFile, 'test/fhe-rand.test.ts');
   assert.equal(options.run, false);
 });
+
+test("'bump vendored' takes --commit without --tag, and refuses neither (D2)", () => {
+  const sha = '096ad11a3ac3aff466f2a5cf03788eae655311ca';
+  const commitOnly = parseCliOptions(['bump', 'vendored', './gen', '--commit', sha]);
+  if (commitOnly.command !== 'bump-vendored') throw new Error('unreachable');
+  assert.deepEqual([commitOnly.tag, commitOnly.commit], [undefined, sha]);
+
+  const tagOnly = parseCliOptions(['bump', 'vendored', './gen', '--tag', 'v1.2.3']);
+  if (tagOnly.command !== 'bump-vendored') throw new Error('unreachable');
+  assert.deepEqual([tagOnly.tag, tagOnly.commit], ['v1.2.3', undefined]);
+
+  assert.throws(() => parseCliOptions(['bump', 'vendored', './gen']), /--tag or --commit/);
+});

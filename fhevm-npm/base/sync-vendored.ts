@@ -22,6 +22,7 @@ import {
   type PinnedVendoredTarget,
   expectedVendoredContent,
   localVendoredManifest,
+  pinnedAt,
   pinnedVendoredTargets,
   sourceFileName,
 } from './checks/vendored.ts';
@@ -258,7 +259,7 @@ export function syncPinnedVendored(options: SyncPinnedOptions): SyncVendoredResu
       mkdirSync(target.directory, { recursive: true });
     }
     const startedAt = performance.now();
-    options.onProgress?.(`→ ${targetLabel(target)} (${target.source.from} at ${target.source.tag})`);
+    options.onProgress?.(`→ ${targetLabel(target)} (${target.source.from} at ${pinnedAt(target.source)})`);
 
     // Checking compares the recorded digest against the copies on disk: no download, no git, no
     // upstream repository. Writing is the only path that reaches the network, and CI mode keeps a
@@ -297,7 +298,7 @@ function checkDigestOnlyInCi(
 
   if (violations.length === before) {
     notes.push(
-      `${targetLabel(target)}: not compared with ${target.source.repository} at ${target.source.tag} in CI mode, ` +
+      `${targetLabel(target)}: not compared with ${target.source.repository} at ${pinnedAt(target.source)} in CI mode, ` +
         `because npm-manifest.json sets "ci": "digest-only" on it. ${CI_UNDECIDED}`,
     );
   }
@@ -381,7 +382,7 @@ export function expectedFromSources(
   cacheRoot?: string,
 ): { readonly contents: ReadonlyMap<string, string>; readonly problems: readonly SourceProblem[] } {
   const { source, deployed } = entry;
-  const sourceLabel = `${source.repository} at ${source.tag ?? source.commit}`;
+  const sourceLabel = `${source.repository} at ${pinnedAt(source)}`;
 
   let upstream: Map<string, string>;
   try {
@@ -564,7 +565,7 @@ function reportUpstreamDigest(
       : target.source.digest === undefined
         ? ''
         : ` (npm-manifest.json currently records ${target.source.digest})`;
-  console.log(`${target.packageKey} ${target.relPath} at ${target.source.tag}: ${digest}${state}`);
+  console.log(`${target.packageKey} ${target.relPath} at ${pinnedAt(target.source)}: ${digest}${state}`);
   return 1;
 }
 
@@ -589,7 +590,7 @@ function checkPinnedDigest(options: SyncPinnedOptions, target: PinnedVendoredTar
       packageKey: `./${targetLabel(target)}`,
       message:
         `${target.relPath}: content is ${actual}, but npm-manifest.json records ${target.source.digest}. ` +
-        `The copies were edited, or the pin moved — run 'fhevm-npm sync vendored' to rewrite them from ${target.source.tag}.`,
+        `The copies were edited, or the pin moved — run 'fhevm-npm sync vendored' to rewrite them from ${pinnedAt(target.source)}.`,
     });
     return 1;
   }
@@ -658,7 +659,7 @@ function syncDeployedOnlyInCi(
   if (violations.length === before) {
     notes.push(
       `${targetLabel(target)}: compared with ${deployed.repository} at ${deployed.tag}, but not with ` +
-        `${target.source.repository} at ${target.source.tag} in CI mode, because npm-manifest.json sets "ci": ` +
+        `${target.source.repository} at ${pinnedAt(target.source)} in CI mode, because npm-manifest.json sets "ci": ` +
         `"digest-only" on its source. ${CI_UNDECIDED}`,
     );
   }
@@ -727,7 +728,7 @@ function reportDigest(options: SyncPinnedOptions, target: PinnedVendoredTarget, 
     packageKey: `./${targetLabel(target)}`,
     message:
       `${target.relPath}: recorded digest is ${target.source.digest}, ` +
-      `content is ${digest} — ${bumpInstruction(options.manifest, target.packageKey, target.source.tag)}`,
+      `content is ${digest} — ${bumpInstruction(options.manifest, target.packageKey, target.source)}`,
   });
 }
 
@@ -753,7 +754,7 @@ function removeStale(
       violations.push({
         rule: RULE,
         packageKey: `./${targetLabel(target)}`,
-        message: `${target.relPath}/${file}: absent from ${target.source.from} at ${target.source.tag}`,
+        message: `${target.relPath}/${file}: absent from ${target.source.from} at ${pinnedAt(target.source)}`,
       });
       continue;
     }

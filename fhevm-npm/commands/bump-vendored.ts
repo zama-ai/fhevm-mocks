@@ -2,8 +2,8 @@ import { type BumpVendoredResult, bumpVendored } from '../base/bump-vendored.ts'
 import type { CommandReport } from '../base/diagnostics.ts';
 
 /**
- * `bump vendored <package> --tag <tag> [--repository <url>] [--commit <sha>] [--check]`: every pin under
- * that package moves to the tag, and everything derived from the pin follows — digests, copies, and each
+ * `bump vendored <package> [--tag <tag>] [--commit <sha>] [--repository <url>] [--check]`: every pin
+ * under that package moves to the tag or the commit, at least one given, and everything derived from the pin follows — digests, copies, and each
  * owning package.json's `fhevm.vendoredFrom`. What it does NOT decide is what the new upstream means for
  * the code that wraps it; the report says whether the copies change, which is when that question arises.
  */
@@ -12,8 +12,8 @@ export async function bumpVendoredCommand(options: {
   readonly manifestFile: string;
   readonly selector: string;
   readonly repository?: string;
-  readonly tag: string;
-  readonly commit?: string;
+  readonly tag?: string | undefined;
+  readonly commit?: string | undefined;
   readonly check: boolean;
   readonly verbose: boolean;
 }): Promise<CommandReport> {
@@ -36,7 +36,7 @@ export function bumpReport(result: BumpVendoredResult, check: boolean): CommandR
       : check
         ? 'copies WOULD change'
         : `${String(touched)} file(s) rewritten`;
-    return `${entry.packageKey} ${entry.relPath}: ${entry.from.tag} (${entry.from.commit.slice(0, 12)}) → ${entry.to.tag} (${entry.to.commit.slice(0, 12)}), ${change}`;
+    return `${entry.packageKey} ${entry.relPath}: ${entry.from.tag ?? 'no tag'} (${entry.from.commit.slice(0, 12)}) → ${entry.to.tag ?? 'no tag'} (${entry.to.commit.slice(0, 12)}), ${change}`;
   });
 
   return {

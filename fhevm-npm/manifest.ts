@@ -275,7 +275,8 @@ const packageJsonPolicySchema = z
 const pinnedSourceSchema = z
   .object({
     repository: z.string().regex(HTTPS_URL, 'must be an HTTPS repository URL'),
-    tag: z.string().min(1),
+    // Absent for a commit no tag names: the commit decides (VENDD-03).
+    tag: z.string().min(1).optional(),
     commit: z.string().regex(/^[0-9a-f]{40}$/, 'must be a full lowercase commit SHA'),
     from: z.string().regex(UNPREFIXED_PATH, 'must be a safe repository-relative path'),
     // Optional so a new pin can be added before its copies exist; the checks report an absent digest

@@ -96,3 +96,32 @@ test('list-vendored --pins tells a copy that differs from its recorded digest fr
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('list-vendored names a pin without tag by its commit, and its writer takes --commit (VENDD-03)', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-list-vendored-'));
+  try {
+    mkdirSync(join(root, 'a', 'copy'), { recursive: true });
+    writeFileSync(join(root, 'a', 'copy', 'A.sol'), 'contract A {}\n');
+    const pin = {
+      repository: 'https://github.com/example/upstream',
+      commit: '0'.repeat(40),
+      from: 'contracts',
+      digest: vendoredDigest(join(root, 'a', 'copy')),
+    };
+    const manifest = {
+      packages: {
+        './a': { kind: 'dev', vendored: [{ relPath: './copy', source: pin, reason: 'r' }] },
+      },
+    } as unknown as NpmManifest;
+
+    assert.deepEqual(listVendored({ workspaceRoot: root, manifest, pinned: false, local: false, pins: true }), [
+      `./a/copy: generation none; pin https://github.com/example/upstream ${'0'.repeat(40)}; digest matches`,
+    ]);
+    assert.deepEqual(listVendored({ workspaceRoot: root, manifest, pinned: false, local: false, pins: false }), [
+      `./a/copy: pinned; source https://github.com/example/upstream ${'0'.repeat(40)} contracts; owner ./a; ` +
+        'writer ./fhevm-npm-cli bump vendored ./a --commit <sha>',
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

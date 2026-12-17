@@ -55,7 +55,7 @@ function unreachable(calls: string[]): Downloader {
  * A workspace with one dev package pinning `./internal/zama-config`. The copy on disk is what the
  * recorded digest says, unless `edited` is set.
  */
-function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boolean }): {
+function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boolean; readonly tagless?: boolean }): {
   readonly root: string;
   readonly sync: (options: {
     readonly ci: boolean;
@@ -92,7 +92,7 @@ function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boole
             relPath: './internal/zama-config',
             source: {
               repository: 'https://github.com/zama-ai/fhevm',
-              tag: 'v0.14.7',
+              ...(input.tagless === true ? {} : { tag: 'v0.14.7' }),
               commit: source.commit,
               from: 'library-solidity/config',
               digest,
@@ -137,6 +137,30 @@ test('in CI mode, a digest-only pin is not downloaded: its copies are checked ag
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a pin without tag is named by its commit in the CI note and in the digest finding (VENDD-03)', () => {
+  const note = workspace({ ci: 'digest-only', tagless: true });
+  try {
+    const result = note.sync({ ci: true, download: unreachable([]) });
+    assert.match(
+      result.notes[0] ?? '',
+      new RegExp(`not compared with https://github\\.com/zama-ai/fhevm at ${source.commit} in CI`),
+    );
+    assert.doesNotMatch(result.notes.join('\n'), /undefined/);
+  } finally {
+    rmSync(note.root, { recursive: true, force: true });
+  }
+
+  const edited = workspace({ ci: 'digest-only', edited: true, tagless: true });
+  try {
+    const result = edited.sync({ ci: true, download: unreachable([]) });
+    assert.equal(result.violations.length, 1);
+    assert.doesNotMatch(result.violations[0]?.message ?? '', /undefined/);
+    assert.match(result.violations[0]?.message ?? '', new RegExp(`from ${source.commit}\\.`));
+  } finally {
+    rmSync(edited.root, { recursive: true, force: true });
   }
 });
 

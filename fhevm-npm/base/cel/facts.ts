@@ -27,7 +27,7 @@ const DERIVED_TOP_LEVEL_FIELDS = ['releaseLine', 'releaseLineNote'] as const;
  * The document CEL rules read as `self`: the workspace manifest, each entry with
  * - `packageJson`: its own package.json, read raw (`{}` when it has none);
  * - `generation`: the live generation key that holds it, absent outside every live generation;
- * - `pins`: its pinned copies, `relPath`, `repository` (normalized), `tag`, `commit`, `from`;
+ * - `pins`: its pinned copies, `relPath`, `repository` (normalized), `tag` (absent when the pin has none), `commit`, `from`;
  * - `devOwners`: the keys of the dev entries whose `publishedRelPath` is its key;
  * - `installationRoot`, for a member inside the folder of its root only: the key of its installation root, `memberOf` or `.`;
  * - `workspacesEntry`, for the same members: its key as its root's `workspaces` writes it, relative to the root,

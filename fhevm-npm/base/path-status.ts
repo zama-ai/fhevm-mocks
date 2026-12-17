@@ -54,7 +54,7 @@ export type PathStatus = {
   readonly reasons: readonly string[];
   /**
    * Where a vendored path takes its content from: the VENDD-02 source file of a local copy, or
-   * `<repository>@<tag> <commit> <path>` upstream for a VENDD-03 pinned copy.
+   * `<repository>@<tag> <commit> <path>` upstream for a VENDD-03 pinned copy, without `@<tag>` when it has none.
    */
   readonly source?: string;
   /** Each local copy of the path, when the path is the source file of one, with the command to run after an edit. */
@@ -368,9 +368,11 @@ function vendoredReason(
       : `${copy} is a copy of ${source}: ${action}; the source is not edited by hand either, ${sourceMarker}`;
   }
   const { repository, tag, from } = element.source;
+  const at = tag === undefined ? `${element.source.commit}` : tag;
+  const writer = tag === undefined ? '--commit <sha>' : '--tag <tag>';
   return (
-    `${destination} is vendored from ${repository} ${tag} ${from}: move it with ` +
-    `./fhevm-npm-cli bump vendored ${owner} --tag <tag>, never by hand (VENDR-02)`
+    `${destination} is vendored from ${repository} ${at} ${from}: move it with ` +
+    `./fhevm-npm-cli bump vendored ${owner} ${writer}, never by hand (VENDR-02)`
   );
 }
 
@@ -385,7 +387,7 @@ function vendoredSource(manifest: NpmManifest, path: string): string | undefined
 
       const below = path === destination ? '' : path.slice(destination.length);
       const { repository, tag, commit, from } = element.source;
-      return `${repository}@${tag} ${commit} ${from}${below}`;
+      return `${tag === undefined ? repository : `${repository}@${tag}`} ${commit} ${from}${below}`;
     }
   }
   return undefined;

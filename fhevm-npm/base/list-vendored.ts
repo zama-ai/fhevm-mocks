@@ -30,7 +30,7 @@ type Copy = {
  * One line per VENDD-01 vendored copy of the manifest, sorted by folder: `<folder>: <local|pinned>; source …;
  * files … (local); deployed …, deployedFromOlder … (pinned, when present); owner <copy owner>; writer <command>`.
  * With `pins`, one line per pinned copy instead: `<folder>: generation <folder> (current|previous), or none; pin <repository>@<tag>
- * <commit>; digest matches|differs|missing`, the digest of the copy on disk against its recorded one.
+ * <commit> (no `@<tag>` without a tag); digest matches|differs|missing`, the digest of the copy on disk against its recorded one.
  */
 export function listVendored(options: ListVendoredOptions): readonly string[] {
   const copies = vendoredCopies(options.manifest).filter(({ element }) =>
@@ -70,7 +70,7 @@ function copyLine(manifest: NpmManifest, { key, element, destination }: Copy): s
     `source ${pinText(source)} ${source.from}`,
     ...deployedParts(element),
     `owner ${owner}`,
-    `writer ./fhevm-npm-cli bump vendored ${bumpSelector(manifest, key)} --tag <tag>`,
+    `writer ./fhevm-npm-cli bump vendored ${bumpSelector(manifest, key)} ${source.tag === undefined ? '--commit <sha>' : '--tag <tag>'}`,
   ].join('; ');
 }
 
@@ -95,7 +95,7 @@ function pinLine(options: ListVendoredOptions, { key, element, destination }: Co
 }
 
 function pinText(source: PinnedSource): string {
-  return `${source.repository}@${source.tag} ${source.commit}`;
+  return `${source.tag === undefined ? source.repository : `${source.repository}@${source.tag}`} ${source.commit}`;
 }
 
 /** The entry, or its TOPOD-08 dev owner when the entry is a published package (VENDD-01 copy owner). */

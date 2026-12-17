@@ -1223,11 +1223,12 @@ sync-common-vendored: ## Write every vendored destination from its source of tru
 # digest, the copies, each owning package.json. Read the diff it leaves, then the generation's checklist.
 #
 #   make bump-vendored PKG=./host-contracts-cleartext/<vN-1> TAG=v<N-1>.<patch>
-#   make bump-vendored PKG=… TAG=… COMMIT=<sha>          # a commit no tag names yet
+#   make bump-vendored PKG=… COMMIT=<sha>                # a commit no tag names: the pin records no tag
+#   make bump-vendored PKG=… TAG=… COMMIT=<sha>          # TAG recorded only when it names COMMIT upstream
 #   make bump-vendored PKG=… TAG=… CHECK=1               # say what would move, write nothing
-bump-vendored: ## Move every vendored pin under PKG to TAG (manifest, digests, copies, package.json)
-	@test -n "$(PKG)" -a -n "$(TAG)" || { echo "usage: make bump-vendored PKG=<package key> TAG=<tag> [COMMIT=<sha>] [CHECK=1]"; exit 2; }
-	$(call run-fhevm-npm,bump vendored $(PKG) --tag $(TAG) $(if $(COMMIT),--commit $(COMMIT),) $(if $(CHECK),--check,))
+bump-vendored: ## Move every vendored pin under PKG to TAG or COMMIT (manifest, digests, copies, package.json)
+	@test -n "$(PKG)" -a -n "$(TAG)$(COMMIT)" || { echo "usage: make bump-vendored PKG=<package key> TAG=<tag> | COMMIT=<sha> [CHECK=1]"; exit 2; }
+	$(call run-fhevm-npm,bump vendored $(PKG) $(if $(TAG),--tag $(TAG),) $(if $(COMMIT),--commit $(COMMIT),) $(if $(CHECK),--check,))
 
 # Read-only: re-renders every face of cleartext-config.json in memory and fails if a committed one
 # differs. The direct guard for the faces nothing else reads back — scripts/cleartext-config.sh above all.

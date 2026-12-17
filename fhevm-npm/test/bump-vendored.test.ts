@@ -222,6 +222,92 @@ test('every pin from the repository moves together; another repository is untouc
   }
 });
 
+/** The `tag` of the fhevm pins after a bump of `./gen` with `options`, in the manifest and in each `vendoredFrom`. */
+async function tagsAfterBump(options: { readonly tag?: string; readonly commit?: string }): Promise<unknown[]> {
+  const { root, manifestFile, cacheRoot } = workspace();
+  try {
+    await bumpVendored({
+      workspaceRoot: root,
+      manifestFile,
+      selector: './gen',
+      ...options,
+      check: false,
+      download: serving(trees),
+      remoteRefs,
+      cacheRoot,
+    });
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as Record<string, unknown>;
+    const packages = manifest['packages'] as Record<string, { vendored: Array<{ source: Record<string, unknown> }> }>;
+    const declared = [join(root, 'gen'), join(root, 'gen', 'pkg')].map((dir) => {
+      const packageJson = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+        fhevm: { vendoredFrom: Record<string, unknown> };
+      };
+      assert.equal(packageJson.fhevm.vendoredFrom['commit'], NEW);
+      return packageJson.fhevm.vendoredFrom['tag'];
+    });
+    for (const key of ['./gen', './gen/pkg']) assert.equal(packages[key]!.vendored[0]!.source['commit'], NEW);
+    return [
+      packages['./gen']!.vendored[0]!.source['tag'],
+      packages['./gen/pkg']!.vendored[0]!.source['tag'],
+      ...declared,
+    ];
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(cacheRoot, { recursive: true, force: true });
+  }
+}
+
+test('bump --commit without --tag pins the commit and records no tag (D2)', async () => {
+  assert.deepEqual(await tagsAfterBump({ commit: NEW }), [undefined, undefined, undefined, undefined]);
+});
+
+test('bump --commit records --tag only when the tag names the commit upstream (W2)', async () => {
+  assert.deepEqual(await tagsAfterBump({ tag: 'v0.13.6', commit: NEW }), ['v0.13.6', 'v0.13.6', 'v0.13.6', 'v0.13.6']);
+  assert.deepEqual(await tagsAfterBump({ tag: 'v9.9.9', commit: NEW }), [undefined, undefined, undefined, undefined]);
+});
+
+test('a tagless pin is bumped to a tag, and back to a commit without tag', async () => {
+  const { root, manifestFile, cacheRoot } = workspace();
+  try {
+    editManifestJson(manifestFile, (manifest) => {
+      delete payloadSource(manifest)['tag'];
+    });
+    const common = {
+      workspaceRoot: root,
+      manifestFile,
+      selector: './gen',
+      check: false,
+      download: serving(trees),
+      remoteRefs,
+      cacheRoot,
+    };
+    const tagged = await bumpVendored({ ...common, tag: 'v0.13.6' });
+    assert.deepEqual(tagged.violations, []);
+    assert.equal(payloadSource(JSON.parse(readFileSync(manifestFile, 'utf8')))['tag'], 'v0.13.6');
+
+    const back = await bumpVendored({ ...common, commit: OLD, download: serving({ [OLD]: trees[NEW] }) });
+    assert.deepEqual(back.violations, []);
+    assert.equal(payloadSource(JSON.parse(readFileSync(manifestFile, 'utf8')))['tag'], undefined);
+    assert.equal(payloadSource(JSON.parse(readFileSync(manifestFile, 'utf8')))['commit'], OLD);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(cacheRoot, { recursive: true, force: true });
+  }
+});
+
+test('bump without --tag and without --commit is refused', async () => {
+  const { root, manifestFile, cacheRoot } = workspace();
+  try {
+    await assert.rejects(
+      bumpVendored({ workspaceRoot: root, manifestFile, selector: './gen', check: true, remoteRefs, cacheRoot }),
+      /--tag or --commit/,
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(cacheRoot, { recursive: true, force: true });
+  }
+});
+
 test('--check writes nothing and names what would move', async () => {
   const { root, manifestFile, cacheRoot } = workspace();
   try {
@@ -700,4 +786,29 @@ test('the report of a bump whose copies failed to sync says the manifest was not
 
   const unread = bumpReport({ ...base, manifestWritten: false, sync: undefined, violations: [finding] }, false);
   assert.ok(unread.notes?.includes('npm-manifest.json not written'), JSON.stringify(unread.notes));
+});
+
+test('check --rule VENDR-03: a pin without tag has no tag to resolve, and the rule holds (VENDD-03)', async () => {
+  const result = await checkUpstream({ remoteRefs: () => '' }, (file) =>
+    editManifestJson(file, (manifest) => {
+      for (const element of Object.values(manifest['packages'] as Record<string, { vendored?: unknown[] }>)) {
+        for (const each of element.vendored ?? []) delete (each as { source: Record<string, unknown> }).source['tag'];
+      }
+    }),
+  );
+
+  assert.deepEqual(result, { findings: [], undecided: [], exitCode: 0 });
+});
+
+test('check --rule VENDR-03: the digest finding of a pin without tag says to bump it with --commit', async () => {
+  const result = await checkUpstream({}, (file) =>
+    editManifestJson(file, (manifest) => {
+      delete payloadSource(manifest)['tag'];
+      payloadSource(manifest)['digest'] = 'sha256-recorded';
+    }),
+  );
+
+  assert.equal(result.exitCode, 1, JSON.stringify(result));
+  assert.equal(result.findings.length, 1, JSON.stringify(result));
+  assert.match(result.findings[0] ?? '', /^VENDR-03\.3 .*bump vendored \.\/gen --commit [0-9a-f]{40}'/);
 });

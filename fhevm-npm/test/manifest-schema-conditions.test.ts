@@ -201,6 +201,14 @@ for (const { name, change } of CASES) {
   });
 }
 
+test('the loader and the schema both accept a pinned copy without tag: the commit decides (VENDD-03)', () => {
+  const manifest = base();
+  delete ((copies(manifest)[1] ?? {}).source as Record<string, unknown>).tag;
+
+  assert.doesNotThrow(() => parseNpmManifest(manifest), 'the loader rejects it');
+  assert.equal(validate(manifest), true, JSON.stringify(validate.errors));
+});
+
 // DISTR-01.1 to DISTR-01.6: `distribution` is an object keyed by destination, `npm`, `git` and `soldeer`.
 
 const HASH = '0123456789abcdef0123456789abcdef01234567';
