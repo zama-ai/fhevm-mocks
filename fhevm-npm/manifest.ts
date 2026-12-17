@@ -468,7 +468,7 @@ const packageEntrySchema = z
       issue(context, ['consumerTests'], 'only a published package can select its consumer tests');
     }
 
-    if (entry.consumerTests !== undefined && entry.distribution !== undefined && entry.distribution.npm === undefined) {
+    if (entry.consumerTests !== undefined && entry.distribution?.npm === undefined) {
       issue(context, ['consumerTests'], 'consumer tests are registered only on npm-distributed packages');
     }
     if (entry.consumerTests?.cjs !== undefined && entry.type === 'esm') {

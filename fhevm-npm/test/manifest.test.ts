@@ -103,6 +103,7 @@ function consumerManifest(consumerTests: unknown) {
         name: '@scope/feature',
         member: true,
         consumerTests,
+        distribution: NPM_DISTRIBUTION,
       },
       './consumer/cjs': { kind: 'standalone', type: 'cjs', browser: false, name: 'consumer-cjs', member: false },
       './consumer/esm': { kind: 'standalone', type: 'esm', browser: false, name: 'consumer-esm', member: false },

@@ -92,6 +92,7 @@ function base(): Manifest {
           cjs: ['./consumer/cjs'],
           esm: ['./consumer/esm'],
         },
+        distribution: { npm: { release: 'here', since: '0.0.1' } },
         vendored: [LOCAL_COPY, PINNED_COPY],
       },
       './consumer/cjs': {
@@ -352,6 +353,14 @@ for (const [name, distribution] of [
 test('DISTR-01.1: the loader and the schema both reject consumerTests beside a distribution without npm', () => {
   const manifest = base();
   published(manifest).distribution = { git: GIT_TWO_WAY };
+  assert.throws(() => parseNpmManifest(manifest), ManifestValidationError, 'the loader accepts it');
+  assert.equal(validate(manifest), false, 'the schema accepts it');
+});
+
+test('DISTR-01.1 (c4): the loader and the schema both reject consumerTests on an entry with no distribution', () => {
+  const manifest = base();
+  assert.ok(published(manifest).consumerTests !== undefined, 'the base entry registers consumer tests');
+  delete published(manifest).distribution;
   assert.throws(() => parseNpmManifest(manifest), ManifestValidationError, 'the loader accepts it');
   assert.equal(validate(manifest), false, 'the schema accepts it');
 });

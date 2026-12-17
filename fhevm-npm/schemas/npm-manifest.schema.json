@@ -881,11 +881,12 @@
           }
         },
         {
-          "$comment": "DISTR-01.1, until c4 lands: consumer tests beside a distribution require npm.",
+          "$comment": "DISTR-01.1 (c4): consumer tests require distribution.npm.",
           "if": {
-            "required": ["consumerTests", "distribution"]
+            "required": ["consumerTests"]
           },
           "then": {
+            "required": ["distribution"],
             "properties": {
               "distribution": {
                 "required": ["npm"]
