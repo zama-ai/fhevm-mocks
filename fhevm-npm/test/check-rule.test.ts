@@ -582,8 +582,28 @@ test('a manifest that is not JSON leaves every rule undecided: exit 2 with the r
   }
 });
 
+test('TOPOR-06: check --rule decides it on the real tree, and holds', () => {
+  assert.deepEqual(checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'TOPOR-06' }), {
+    findings: [],
+    undecided: [],
+    exitCode: 0,
+  });
+});
+
+test('TOPOR-06: a root without the code of fhevm-npm is not decided, never passed', () => {
+  const copy = copyRealTree();
+  try {
+    const result = checkRule({ workspaceRoot: copy.workspace, ruleId: 'TOPOR-06' });
+
+    assert.equal(result.exitCode, 2);
+    assert.match(result.undecided[0] ?? '', /the checks of TOPOR-06 could not run/);
+  } finally {
+    copy.cleanup();
+  }
+});
+
 test('a rule that the CLI does not check yet, or an unknown ID, exits 2 with the reason', () => {
-  for (const ruleId of ['TOPOR-02', 'TOPOR-06', 'TOPOR-99', 'TOPOR-05.6', 'NR-03']) {
+  for (const ruleId of ['TOPOR-02', 'TOPOR-99', 'TOPOR-05.6', 'NR-03']) {
     const result = checkRule({
       workspaceRoot: SOURCE_WORKSPACE,
       ruleId,
