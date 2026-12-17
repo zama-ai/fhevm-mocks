@@ -168,7 +168,7 @@ test('a listed file of a local vendored copy names its source', () => {
 test('a source file of a local copy names each copy that takes it, and the command to run after an edit', () => {
   const found = result('/ws/shared/src/copied.ts');
   assert.deepEqual(found.copiedTo, [
-    './fam/v2/pkg/ts/copied.ts: after an edit, run ./fhevm-npm-cli sync vendored (VENDR-02)',
+    './fam/v2/pkg/ts/copied.ts: after an edit, run ./fhevm-npm-cli sync vendored --local (VENDR-02)',
   ]);
   assert.equal(found.source, undefined);
 });
@@ -192,6 +192,14 @@ test('a file under a pinned copy names its repository, tag, commit and upstream 
     result('/ws/fam/v2/pkg/src/contracts').source,
     'https://github.com/example/upstream@v1.2.3 0123456789abcdef0123456789abcdef01234567 contracts',
   );
+});
+
+test('the reason of a copy cites VENDR-02; a local copy names sync vendored --local', () => {
+  const local = status('/ws/fam/v2/pkg/ts/copied.ts').reasons[0] ?? '';
+  const pinned = status('/ws/fam/v2/pkg/src/contracts/sub/A.sol').reasons[0] ?? '';
+
+  assert.match(local, /then run \.\/fhevm-npm-cli sync vendored --local \(VENDR-02\)/);
+  assert.match(pinned, /never by hand \(VENDR-02\)$/);
 });
 
 test('a file beside the listed files of a vendored copy is editable', () => {

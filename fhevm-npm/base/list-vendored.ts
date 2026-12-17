@@ -61,7 +61,7 @@ function copyLine(manifest: NpmManifest, { key, element, destination }: Copy): s
       `source ${source}`,
       `files ${files.join(', ')}`,
       `owner ${owner}`,
-      'writer ./fhevm-npm-cli sync vendored',
+      'writer ./fhevm-npm-cli sync vendored --local',
     ].join('; ');
   }
 

@@ -362,7 +362,7 @@ function vendoredReason(
     const source = file === '' ? element.source : `${element.source}/${element.renamed?.[file] ?? file}`;
     const copy = file === '' ? destination : `${destination}/${file}`;
     const sourceMarker = file === '' ? undefined : markerReason(files, source);
-    const action = 'edit the source, then run ./fhevm-npm-cli sync vendored';
+    const action = 'edit the source, then run ./fhevm-npm-cli sync vendored --local (VENDR-02)';
     return sourceMarker === undefined
       ? `${copy} is a copy of ${source}: ${action}`
       : `${copy} is a copy of ${source}: ${action}; the source is not edited by hand either, ${sourceMarker}`;
@@ -370,7 +370,7 @@ function vendoredReason(
   const { repository, tag, from } = element.source;
   return (
     `${destination} is vendored from ${repository} ${tag} ${from}: move it with ` +
-    `./fhevm-npm-cli bump vendored ${owner} --tag <tag>, never by hand (NR-42a)`
+    `./fhevm-npm-cli bump vendored ${owner} --tag <tag>, never by hand (VENDR-02)`
   );
 }
 
@@ -402,7 +402,7 @@ function copiesOf(manifest: NpmManifest, path: string): readonly string[] {
       const destination = join(key, element.relPath);
       for (const file of element.files ?? []) {
         if (`${source}/${element.renamed?.[file] ?? file}` !== path) continue;
-        copies.push(`${destination}/${file}: after an edit, run ./fhevm-npm-cli sync vendored (VENDR-02)`);
+        copies.push(`${destination}/${file}: after an edit, run ./fhevm-npm-cli sync vendored --local (VENDR-02)`);
       }
     }
   }

@@ -38,7 +38,7 @@ test('list-vendored prints one line per vendored copy: kind, source, owner and w
     local,
     './host-contracts-cleartext/v14/pkg/ts: local; source ./common-vendored/src; ' +
       'files cleartext-config.ts (from cleartext-config-v14.ts); owner ./host-contracts-cleartext/v14; ' +
-      'writer ./fhevm-npm-cli sync vendored',
+      'writer ./fhevm-npm-cli sync vendored --local',
   );
   assert.match(pinned ?? '', new RegExp(`: pinned; source ${PIN.source} host-contracts/contracts; deployed `));
   assert.match(pinned ?? '', /; owner \.\/host-contracts-cleartext\/v14; /);
