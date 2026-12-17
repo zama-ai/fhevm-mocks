@@ -84,7 +84,7 @@ export function validatePackageVersions(
     const frozen = previousFolders.some((folder) => isUnder(folder, pkg.key));
     return [
       {
-        rule: 'NR-37',
+        rule: 'VERSR-02',
         subRule: 'VERSR-02.1',
         packageKey: packageJsonPath(pkg.key),
         message: frozen
@@ -107,7 +107,7 @@ export function validateLockfileMemberVersions(
       memberEntries(lock, pkg.directory)
         .filter(([, entry]) => entry.version !== central)
         .map(([path, entry]) => ({
-          rule: 'NR-37',
+          rule: 'VERSR-02',
           subRule: 'VERSR-02.2',
           packageKey: lockfilePath(lock.rootKey),
           message:
@@ -151,7 +151,7 @@ export function validateGeneratedVersions(
     if (central === undefined || version === central) return [];
     return [
       {
-        rule: 'NR-37',
+        rule: 'VERSR-02',
         subRule: 'VERSR-02.3',
         packageKey: `${file.packageKey}/${file.path}`,
         message:
@@ -215,7 +215,7 @@ export function validateConsumerLockfileVersions(
     if (central === undefined || pin.version === central) return [];
     return [
       {
-        rule: 'NR-37',
+        rule: 'VERSR-02',
         subRule: 'VERSR-02.4',
         packageKey: pin.lockKey,
         message:

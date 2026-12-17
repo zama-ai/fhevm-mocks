@@ -1232,128 +1232,6 @@ workspace ever built against.
 "peerDependencies": { "ethers": "^6.16.0" }
 ```
 
-<a id="nr-36"></a>
-
-## NR-36: Central versions live in versions.json `[GAP]`
-
-> `versions.json` is the only authority for a published payload's version.
-
-Old number: 4.3.2.
-
-Check: script.
-
-Checked by: `./fhevm-npm-cli version check`
-
-Evidence:
-
-- Gap, loose check: Set a mirror-only published payload's central and derived package version to 1.0.0-01. The version parser and JSON schema both accept the numeric prerelease identifier with a leading zero; isCanonicalVersion returned true in memory. Using a mirror-only payload avoids relying on npm pack's separate version validation, since published-files skips that payload. Fix: issue I-91.
-
-Issues: I-07.
-
-Exactly one entry per
-`kind: published` manifest package, keyed by its manifest key (names are not unique: two generations share
-`@fhevm/host-contracts-cleartext`), listed in manifest order, every value canonical SemVer (`x.y.z` or `x.y.z-pre`).
-`fhevm-npm version check` enforces coverage both ways, the value shape and the
-order; it runs in `check-pre`. A missing entry is never inferred from a package's `package.json`,
-because that would let derived state become authoritative — it is added by hand, once.
-
-```jsonc
-// ✅ versions.json: the manifest's published payloads, in the manifest's order.
-{ "schemaVersion": 1, "packages": { "./host-contracts-cleartext/<vN>/pkg": "<N>.0", "./hardhat/v3/plugin/pkg": "<N>.0" } }
-
-// ❌ A range, and a payload the manifest does not publish.
-{ "packages": { "./hardhat/v3/plugin/pkg": "^<N>.0", "./hardhat/v3/e2e": "0.0.0" } }
-```
-
-<a id="nr-37"></a>
-
-## NR-37: Derived versions equal the central version `[GAP]`
-
-> Every derived version equals the central one.
-
-Old number: 4.3.3.
-
-Check: script.
-
-Checked by: `./fhevm-npm-cli version check`
-
-Evidence:
-
-- Gap, loose check: Delete the `version` field of the member's entry (for example `plugin/pkg` in hardhat/v3/package-lock.json): memberEntries() at version-check.ts:234 keeps only entries with `version !== undefined`, so the entry is skipped and `version check` passes; the `?? 'no version'` branch at :96 is unreachable. Low severity: npm writes the field itself. A missing root lockfile is also skipped (:207), but 6.1.1 reports that. Fix: issue I-92.
-
-Issues: I-01, I-07.
-
-A payload's `package.json` version; in every
-installation root whose lockfile records the member — its own root, and any root that links it cross-root — the
-`version` npm wrote for it; the version a committed generated file embeds, such as
-`foundry/forge-fhevm-std/pkg/src/StdFhevmVersion.sol` or the `pkg/README.md` of [NR-105](../entries/NR-105.md); and the
-version each isolated consumer
-fixture's lockfile pins the payload at ([NR-66](../entries/NR-66.md)). The remedy is `fhevm-npm version apply`:
-edit `versions.json`, preview with `--dry-run`, apply. It accepts a clean worktree or exactly one unstaged change, that
-file; a central version only moves forward; `--allow-downgrade` waives that test whenever it is passed. It is meant for
-an old version nothing was ever published under, which the flag does not check: `--check-npmjs` asks the registry only
-whether the new version is already there. No dependency spec changes, because member edges are `file:` links ([NR-15](../entries/NR-15.md)).
-When a generated file no longer embeds a version, or a consumer lockfile records none, `version apply` cannot rewrite
-it, and the check names the generator or the lockfile regeneration to run instead. `npm version` is not a supported path
-— it writes derived state first and `version check` fails on it.
-
-```sh
-# ✅ The whole workflow. `version apply` writes every derived place; none is edited by hand.
-$EDITOR versions.json && make version-plan && make version-apply && git add -A . && git commit
-
-# ❌ Writes package.json first, so the authority is now the one out of date.
-npm --prefix hardhat/v3/plugin/pkg version patch
-```
-
-<a id="nr-38"></a>
-
-## NR-38: Rendered ranges stop at the generation `[GAP]`
-
-> A rendered dependency range is `~<version>`: the target's central version, up to the end of its generation.
-
-Old number: 4.3.4.
-
-Check: script.
-
-Checked by: `./fhevm-npm-cli publish check`
-
-Evidence:
-
-- Gap, wrong check: Two installation roots contain same-named published payloads at 1.0.1 and 2.0.1. A plugin links the second directory and correctly renders ~2.0.1. validateRenderedRanges chooses the first same-named member and rejects it in favor of ~1.0.1. Reproduced; names are not globally unique. Fix: issue I-93.
-
-Issues: I-01, I-123.
-
-A generation is `major.minor` at every version, so a rendered range is a tilde on the target's central version. A
-payload built against contracts `<N>.4` renders `~<N>.4`: at least the version it was built and tested against, up to
-the next generation, which the tilde excludes. A tilde stops at the end of the generation both below 1.0
-(`~0.14.4` stops before `0.15.0`) and from 1.0 on (`~1.0.4` stops before `1.1.0`). A caret does not: below 1.0 it
-accepts the same versions as the tilde, but from 1.0 on `^1.0.4` accepts `1.1.0`, the next generation.
-
-The floor is never lower than the version the payload was built against: a lower one lets a consumer who upgrades the
-payload keep, from their lockfile, an older dependency that may lack a fix the payload relies on. A contracts patch
-still never forces a payload release; the payload raises its floor on its next release. A prerelease central version
-renders exactly, since a tilde range does not match prereleases. This is the one range policy; there is no per-edge
-configuration.
-
-The floor makes the publish order binding: `publish check --check-npmjs` requires a published version that satisfies
-the range, so the target's version must be on npmjs.com before the payload that renders it.
-
-```jsonc
-// ✅ In the v3 plugin's tarball, rendered from the file: link by `publish pack` (target central <N>.4).
-"@fhevm/host-contracts-cleartext": "~<N>.4"
-
-// ❌ A caret: from 1.0 on, ^<N>.4 accepts the next generation.
-"@fhevm/host-contracts-cleartext": "^<N>.4"
-
-// ❌ The generation floor: a consumer upgrading the plugin can keep contracts <N>.0-<N>.3 and miss a fix.
-"@fhevm/host-contracts-cleartext": "~<N>.0"
-
-// ❌ Exact: every contracts patch would force a plugin release, or leave consumers with two copies.
-"@fhevm/host-contracts-cleartext": "<N>.4"
-```
-
-> **Changed.** Until issue I-123, the renderer wrote a caret below 1.0 and a tilde from 1.0 on. Below 1.0 both accept the same versions, so no published range changes its meaning.
-
 <a id="nr-39"></a>
 
 ## NR-39: Standalone projects state their own versions `[GAP]`
@@ -2406,7 +2284,7 @@ fixtures one at a time.
 
 <a id="nr-63"></a>
 
-## NR-63: A tarball carries only registry specs `[GAP]`
+## NR-63: A tarball carries only registry specs `[HOLD]`
 
 > A tarball for an npm-distributed payload carries only registry specs and the central version.
 
@@ -2416,21 +2294,16 @@ Check: script.
 
 Checked by: `./fhevm-npm-cli publish check`
 
-Evidence:
-
-- Gap, wrong check: The same-named payloads in separate roots counterexample from NR-38 makes a correct ~2.0.1 tarball fail against the first member's ~1.0.1. Fix: issue I-112.
-
 Issues: I-48.
 
 `file:` links
 are right in the tree ([NR-15](../entries/NR-15.md)) and wrong on npmjs.com, which cannot resolve a path; `fhevm-npm publish pack` is the only
-producer of a tarball, and it renders every link per [NR-38](../entries/NR-38.md) into a staged copy before `npm pack`, so the tree is never
+producer of a tarball, and it renders every link per [VERSD-03](../../../versioning/definitions/entries/VERSD-03.md) into a staged copy before `npm pack`, so the tree is never
 touched. `fhevm-npm publish check <payload>` reads the tarball with `tar` and fails on any surviving `file:` spec, a
-version other than the central one, a dependency on another payload whose range is not what that payload's
-central version renders to, or an entry point the shipped `package.json` declares (`main`, `module`,
+version other than the central one, or an entry point the shipped `package.json` declares (`main`, `module`,
 `types`, `bin`, any `exports` leaf) that the tarball does not contain — `files` is a whitelist, so a built
 entry point left out of it publishes a package that resolves to nothing, and the `publint`/`attw` gate of
-[NR-61](../entries/NR-61.md) inspects the payload directory rather than this artifact. With `--check-npmjs` it also requires every rendered range to
+[NR-61](../entries/NR-61.md) inspects the payload directory rather than this artifact. Its range findings are those of [VERSR-03.1](../../../versioning/rules/entries/VERSR-03.md). With `--check-npmjs` it also requires every rendered range to
 have a published satisfying version — retried, because the previous release job publishes the dependency moments earlier
 — and the payload's own version to be absent, never retried. `fhevm-npm publish order` derives a sequence from the
 links. The release workflow writes a dependency order down by hand, as one job per payload, each waiting for the one
@@ -3153,7 +3026,7 @@ them at run time:
 
 Each block carries its version twice, in the comment above it and in its `version` field. Both equal the source.
 
-`version apply` writes the derived versions of [NR-37](../entries/NR-37.md) and `sync pinned` writes the pins of
+`version apply` writes the derived versions of [VERSR-02](../../../versioning/rules/entries/VERSR-02.md) and `sync pinned` writes the pins of
 [NR-21](../entries/NR-21.md), but neither touches this file. Without this rule it drifts silently after a version bump or a pin
 change, and the plugin then describes a package that the workspace no longer builds. The remedy is
 `fhevm-npm sync hh-v2-constants`, which rewrites only those four spots. `--check` compares instead of writing, and runs
@@ -3914,7 +3787,7 @@ hand ([R-02](../../../global/rules/entries/R-02.md)): edit its sources, then reg
   package's Prettier config, because the package's `fmt:check` also reads `pkg/README.md`, and the two checks must
   agree.
 - **Version.** The README embeds the version twice: the range of the quickstart's `package.json` and the release branch
-  of its URLs. So `version apply` runs `sync readme` after it writes the new version ([NR-37](../entries/NR-37.md)).
+  of its URLs. No command writes it from `versions.json` yet.
 - **Commit.** A change to a source of the README and the regenerated `pkg/README.md` go in one commit, because the
   check fails at a commit that holds only one of them. This is the exception of
   [R-12](../../../global/rules/entries/R-12.md) for a doc that cannot pass the checks without another file, and the

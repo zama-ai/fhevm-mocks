@@ -17,7 +17,7 @@ The manifest lists three workspace roots: `.`, `./hardhat/v2`, and `./hardhat/v3
 - **Answer A (recommended):** "Workspace root" and "Installation root" become global definitions, because R-02 and FR-28 use the workspace root too.
 - **Answer B:** both become npm definitions, after the package kinds.
 
-Affects [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [NR-02](../../fhevm-npm/rules/entries/NR-02.md), [NR-04](../../fhevm-npm/rules/entries/NR-04.md), [NR-15](../../fhevm-npm/rules/entries/NR-15.md), [NR-18](../../fhevm-npm/rules/entries/NR-18.md), [NR-19](../../fhevm-npm/rules/entries/NR-19.md), [NR-21](../../fhevm-npm/rules/entries/NR-21.md), [NR-25](../../fhevm-npm/rules/entries/NR-25.md), [NR-28](../../fhevm-npm/rules/entries/NR-28.md), [NR-30](../../fhevm-npm/rules/entries/NR-30.md), [NR-31](../../fhevm-npm/rules/entries/NR-31.md), [NR-32](../../fhevm-npm/rules/entries/NR-32.md), [NR-37](../../fhevm-npm/rules/entries/NR-37.md), [NR-38](../../fhevm-npm/rules/entries/NR-38.md), [NR-39](../../fhevm-npm/rules/entries/NR-39.md), [NR-45](../../fhevm-npm/rules/entries/NR-45.md), [NR-46](../../fhevm-npm/rules/entries/NR-46.md), [NR-56](../../fhevm-npm/rules/entries/NR-56.md), [NR-59](../../fhevm-npm/rules/entries/NR-59.md), [NR-64](../../fhevm-npm/rules/entries/NR-64.md), [NR-69](../../fhevm-npm/rules/entries/NR-69.md), [NR-70](../../fhevm-npm/rules/entries/NR-70.md), [NR-71](../../fhevm-npm/rules/entries/NR-71.md), [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md), [NR-74](../../fhevm-npm/rules/entries/NR-74.md), [R-02](../../global/rules/entries/R-02.md).
+Affects [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [NR-02](../../fhevm-npm/rules/entries/NR-02.md), [NR-04](../../fhevm-npm/rules/entries/NR-04.md), [NR-15](../../fhevm-npm/rules/entries/NR-15.md), [NR-18](../../fhevm-npm/rules/entries/NR-18.md), [NR-19](../../fhevm-npm/rules/entries/NR-19.md), [NR-21](../../fhevm-npm/rules/entries/NR-21.md), [NR-25](../../fhevm-npm/rules/entries/NR-25.md), [NR-28](../../fhevm-npm/rules/entries/NR-28.md), [NR-30](../../fhevm-npm/rules/entries/NR-30.md), [NR-31](../../fhevm-npm/rules/entries/NR-31.md), [NR-32](../../fhevm-npm/rules/entries/NR-32.md), [NR-39](../../fhevm-npm/rules/entries/NR-39.md), [NR-45](../../fhevm-npm/rules/entries/NR-45.md), [NR-46](../../fhevm-npm/rules/entries/NR-46.md), [NR-56](../../fhevm-npm/rules/entries/NR-56.md), [NR-59](../../fhevm-npm/rules/entries/NR-59.md), [NR-64](../../fhevm-npm/rules/entries/NR-64.md), [NR-69](../../fhevm-npm/rules/entries/NR-69.md), [NR-70](../../fhevm-npm/rules/entries/NR-70.md), [NR-71](../../fhevm-npm/rules/entries/NR-71.md), [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md), [NR-74](../../fhevm-npm/rules/entries/NR-74.md), [R-02](../../global/rules/entries/R-02.md), [VERSR-02](../../versioning/rules/entries/VERSR-02.md), [VERSR-03](../../versioning/rules/entries/VERSR-03.md).
 
 <a id="i-02"></a>
 
@@ -107,7 +107,7 @@ Most labels were old rule numbers. A few were names, listed in the old table "Wh
 
 **Current state:** the labels are now rule IDs, as in `❌ [NR-72]`, or the names of checks that no rule covers, which `UnruledCheck` in `fhevm-npm/base/diagnostics.ts` lists. A label no longer needs resolving, so this question can be closed with that answer.
 
-Affects [NR-72](../../fhevm-npm/rules/entries/NR-72.md), [NR-53](../../fhevm-npm/rules/entries/NR-53.md), [NR-43a](../../fhevm-npm/rules/entries/NR-43a.md), [NR-36](../../fhevm-npm/rules/entries/NR-36.md), [NR-37](../../fhevm-npm/rules/entries/NR-37.md).
+Affects [NR-72](../../fhevm-npm/rules/entries/NR-72.md), [NR-53](../../fhevm-npm/rules/entries/NR-53.md), [NR-43a](../../fhevm-npm/rules/entries/NR-43a.md), [VERSR-01](../../versioning/rules/entries/VERSR-01.md), [VERSR-02](../../versioning/rules/entries/VERSR-02.md).
 
 <a id="i-08"></a>
 
@@ -325,7 +325,7 @@ Two new global definitions, "Definition" and "Rule", would go through the review
 
 Old number: Q7c.
 
-Review ND-01 "Generation family", ND-02 "Live generation", ND-03 "Published package", and ND-04 "npm-distributed payload". Then link the rules that use the terms, as NR-22 to NR-27, NR-36, NR-52, NR-53, NR-54, and NR-87 do.
+Review ND-01 "Generation family", ND-02 "Live generation", ND-03 "Published package", and ND-04 "npm-distributed payload". Then link the rules that use the terms, as NR-22 to NR-27, VERSR-01, NR-52, NR-53, NR-54, and NR-87 do.
 
 Affects [ND-01](../../fhevm-npm/definitions/entries/ND-01.md), [ND-02](../../fhevm-npm/definitions/entries/ND-02.md), [TOPOD-06](../../topology/definitions/entries/TOPOD-06.md), [ND-04](../../fhevm-npm/definitions/entries/ND-04.md).
 
@@ -2125,7 +2125,7 @@ Old number: T85.
 
 Commit the change with the failing run above.
 
-Affects [NR-38](../../fhevm-npm/rules/entries/NR-38.md).
+Affects [VERSD-03](../../versioning/definitions/entries/VERSD-03.md).
 
 <a id="i-124"></a>
 

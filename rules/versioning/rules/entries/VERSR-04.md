@@ -33,3 +33,5 @@ Script: `./fhevm-npm-cli check --rule VERSR-04 --root {param:root}`, run where t
 first: a tag missing from the clone is not seen). Each line is one finding, under the sub-rule ID it starts with. Exit
 0: VERSR-04 holds. Exit 1: findings. Exit 2: not decided, without git, or when the clone is shallow or holds no `v*`
 tag. A central version that breaks VERSR-01.1 is not judged: run `check --rule VERSR-01` first. Level: TypeScript (git).
+
+`./fhevm-npm-cli version apply` refuses a central version that breaks VERSR-04.1 (To fix).

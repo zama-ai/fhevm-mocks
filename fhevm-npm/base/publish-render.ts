@@ -145,7 +145,7 @@ export function linkedPayload(
   return packages.find((candidate) => resolve(candidate.directory) === target);
 }
 
-// NR-38: `^<version>` of the target's central version; a link to anything unpublishable cannot render.
+// VERSD-03: the rendered range of the target's central version; a link to anything unpublishable cannot render.
 function renderedSpec(
   pkg: LoadedPackage,
   declaration: DependencyDeclaration,

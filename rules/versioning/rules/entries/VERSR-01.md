@@ -40,3 +40,6 @@ starts with. Exit 0: VERSR-01 holds. Exit 1: findings, schema pattern errors und
 `versions.json` unreadable, or off its schema other than by a value's pattern (VERSR-01.1), or a package at `0.0.0` off
 its line and the tags not fetched (no git, a shallow clone, or no `v*` tag). Level: the schema for .1; TypeScript for .2
 and .3; CEL for .4, and TypeScript (git) for its `0.0.0` exemption.
+
+Among their own findings, `./fhevm-npm-cli version check` and `./fhevm-npm-cli version apply` print those of .1 to .3,
+and `./fhevm-npm-cli check cel` those of .4.

@@ -56,7 +56,7 @@ export function decideVersr01(workspaceRoot: string, manifest: NpmManifest, git:
       if (key !== undefined && error.keyword === 'pattern') {
         const value = (raw as { packages: Record<string, unknown> }).packages[key];
         violations.push({
-          rule: 'NR-36',
+          rule: 'VERSR-01',
           subRule: 'VERSR-01.1',
           packageKey: VERSIONS_KEY,
           message: `'${key}' is ${JSON.stringify(value)}, not canonical SemVer (x.y.z or x.y.z-pre, no leading zero)`,
@@ -125,7 +125,7 @@ function zeroVersionExemption(workspaceRoot: string, manifest: NpmManifest, git:
     const release = highest(releasesOf(workspaceRoot, key, { git }));
     if (release === undefined) continue;
     violations.push({
-      rule: 'NR-36',
+      rule: 'VERSR-01',
       subRule: 'VERSR-01.4',
       packageKey: VERSIONS_KEY,
       message: `'${key}' is 0.0.0, ${where}, after its release ${release}`,
@@ -209,7 +209,7 @@ export function renderedRangeFindings(
     if (replacement.to === expected) return [];
     return [
       {
-        rule: 'NR-38',
+        rule: 'VERSR-03',
         subRule: 'VERSR-03.1',
         packageKey: `${pkg.key}/package.json`,
         message: `renders '${replacement.name}' as "${replacement.to}"; the payload its file: link resolves to (${target.key}) is at ${central}, so "${expected}"`,

@@ -107,7 +107,7 @@ test('a file: link to another payload must carry exactly the range its central v
   for (const wrong of ['^0.13.0', '^0.13.4', '0.13.4', '~0.12.0', '~0.14.0', 'not-a-version']) {
     const violations = validateRenderedRanges(plugin, shipped(wrong), [library, plugin], central);
     assert.equal(violations.length, 1, wrong);
-    assert.deepEqual([violations[0]?.rule, violations[0]?.subRule], ['NR-38', 'VERSR-03.1']);
+    assert.deepEqual([violations[0]?.rule, violations[0]?.subRule], ['VERSR-03', 'VERSR-03.1']);
     assert.match(violations[0]?.message ?? '', /resolves to \(\.\/library\/pkg\) renders to "~0\.13\.4"/);
   }
   // An external dependency is not ours to judge, and a name that is no payload is left alone.
@@ -142,7 +142,7 @@ test('VERSR-03.1: the range is that of the payload the file: link resolves to by
     validateRenderedRanges(plugin, shipped('~0.14.2'), packages, central).map((v) => [v.rule, v.subRule, v.message]),
     [
       [
-        'NR-38',
+        'VERSR-03',
         'VERSR-03.1',
         `tarball asks for '@scope/library' as "~0.14.2"; the payload its file: link resolves to (./library/v13/pkg) renders to "~0.13.4"`,
       ],

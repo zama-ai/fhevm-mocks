@@ -71,7 +71,7 @@ function comparePrerelease(left: readonly string[], right: readonly string[]): n
 }
 
 /**
- * The range a published tarball carries for a dependency at this central version (NR-38): the version itself as
+ * The range a published tarball carries for a dependency at this central version (VERSD-03, VERSR-03): the version itself as
  * the floor, and a tilde, which stops at the end of its generation. A generation is `major.minor` at every
  * version, and a tilde stays in it both below 1.0 (`~0.13.4` stops before 0.14.0) and from 1.0 on (`~1.0.2` stops
  * before 1.1.0, where a caret would accept 1.1.x, another generation). The floor is the version the payload was

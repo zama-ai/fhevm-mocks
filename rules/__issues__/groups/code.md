@@ -1596,7 +1596,7 @@ Old number: T85.
 
 Commit the change with the failing run above.
 
-Affects [NR-38](../../fhevm-npm/rules/entries/NR-38.md).
+Affects [VERSD-03](../../versioning/definitions/entries/VERSD-03.md).
 
 <a id="i-124"></a>
 

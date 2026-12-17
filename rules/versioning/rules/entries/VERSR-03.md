@@ -28,3 +28,5 @@ VERSD-03, with no pack: it derives the range with the renderer's own formula, so
 After `./fhevm-npm-cli publish pack <key>`, `./fhevm-npm-cli publish check <key>` judges the DISTD-06 npm render, its
 range findings under VERSR-03.1; without the tarball it exits 2. Each line is one finding, under the sub-rule ID it
 starts with. Exit 0: VERSR-03 holds. Exit 1: findings. Exit 2: not decided. Level: TypeScript.
+
+Among its own findings, `./fhevm-npm-cli publish rehearse` prints those of `publish check`.

@@ -30,7 +30,7 @@ const RULE_BOOKS = [
 const UNKNOWN_RULE = 'NR-00';
 const LAUNCHER = './fhevm-npm-cli ';
 /** A rule ID in quotes, of any book: NR-, FR- or R-, followed by any text, so that a malformed one is caught too. */
-const RULE_ID_IN_QUOTES = /['"`]((?:NR|FR|R)-[^'"`]*)['"`]/g;
+const RULE_ID_IN_QUOTES = /['"`]((?:NR|FR|R)-[^'"`]*|VERSR-[0-9]+)['"`]/g;
 
 /** Runs the CLI from an empty folder with an empty workspace root, so nothing it answers can come from files. */
 function runCli(args: readonly string[]): { readonly status: number | null; readonly output: string } {
@@ -103,7 +103,7 @@ test('--rule-id exits 0 when the command enforces the rule and 1 when it does no
 
 test('--rule-id answers before required arguments and options are checked', () => {
   // `publish check` requires <payload>: the answer must not depend on it.
-  assert.equal(runCli(['publish', 'check', '--rule-id', 'NR-38']).status, 0);
+  assert.equal(runCli(['publish', 'check', '--rule-id', 'VERSR-03']).status, 0);
   // `scaffold` requires the option -o: the answer must not depend on it either.
   assertNo(['scaffold', '--rule-id', UNKNOWN_RULE]);
 });
@@ -232,7 +232,7 @@ test('every rule of the table is a live rule checked by a script', () => {
   const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
   for (const [command, ids] of Object.entries(ENFORCED_RULES)) {
     for (const id of ids) {
-      if (id.startsWith('DISTR-') || id.startsWith('VENDR-')) {
+      if (id.startsWith('DISTR-') || id.startsWith('VENDR-') || id.startsWith('VERSR-')) {
         assertBookRuleNamesCommand(id, command);
         continue;
       }
@@ -289,7 +289,18 @@ test('every rule ID a violation reports is a live rule', () => {
     // Any quote, and any text after NR-, so that a malformed ID such as NR-4 or NR-42A is caught too.
     for (const match of text.matchAll(RULE_ID_IN_QUOTES)) {
       found += 1;
-      assert.ok(live.has(match[1] ?? ''), `${source} reports ${match[1]}, which is not a live rule`);
+      const id = match[1] ?? '';
+      if (id.startsWith('VERSR-')) {
+        const file = fileURLToPath(new URL(`../../${ruleFile(id as RuleId)}`, import.meta.url));
+        assert.ok(existsSync(file), `${source} reports ${id}, which has no file in the rule books`);
+        assert.doesNotMatch(
+          readFileSync(file, 'utf8').split('\n---')[0] ?? '',
+          /^tag: RETIRED$/m,
+          `${source} reports ${id}, which is retired`,
+        );
+        continue;
+      }
+      assert.ok(live.has(id), `${source} reports ${id}, which is not a live rule`);
     }
   }
   assert.ok(found > 50, `found only ${found} rule IDs in the sources; the scan is broken`);
@@ -325,6 +336,8 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/vendoring-rules.ts': [],
   // The same for the Versioning book: check --rule prints the VERSR sub-rule of each finding.
   'base/checks/versioning-rules.ts': [],
+  // `check --rule <ID>` prints the ID it was given: the rule is the argument, not a table entry.
+  'commands/check-rule.ts': [],
   'commands/check-cleartext-config.ts': ['check cleartext-config'],
   'base/checks/fhetest-consistency.ts': ['check fhetest-consistency'],
   'base/checks/fhetest-deployments.ts': ['check fhetest-deployments'],
@@ -445,4 +458,16 @@ test('a rule id names its book: NR- the npm rules, FR- the forge-fhevm-std rules
   assert.equal(ruleFile('DISTR-01' as RuleId), 'rules/distribution/rules/entries/DISTR-01.md');
   assert.equal(ruleFile('VERSR-04' as RuleId), 'rules/versioning/rules/entries/VERSR-04.md');
   assert.equal(ruleFileState('VERSR-04' as RuleId), 'live');
+});
+
+test('the Versioning commands answer for the VERSR rules, not the retired NR-36, NR-37 and NR-38', () => {
+  assert.equal(answer('version check', 'VERSR-01'), true);
+  assert.equal(answer('version check', 'VERSR-02'), true);
+  assert.equal(answer('version apply', 'VERSR-04'), true);
+  assert.equal(answer('check cel', 'VERSR-01'), true);
+  assert.equal(answer('publish check', 'VERSR-03'), true);
+  for (const id of ['NR-36', 'NR-37', 'NR-38']) {
+    for (const [command, ids] of Object.entries(ENFORCED_RULES))
+      assert.ok(!ids.includes(id as RuleId), `${command} ${id}`);
+  }
 });

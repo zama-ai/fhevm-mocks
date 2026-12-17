@@ -77,6 +77,7 @@ import { inspectDistributionGuards } from './base/checks/distribution-guards.ts'
 import { inspectNpmEqualsGit } from './base/checks/npm-equals-git.ts';
 import { DESTINATION_CHECKS } from './base/checks/destinations.ts';
 import { consumerTest } from './base/consumer-test.ts';
+import { runMirror } from './base/mirror.ts';
 import { canPublish } from './base/distribution-guard.ts';
 import { loadNpmManifest } from './manifest.ts';
 
@@ -351,6 +352,18 @@ async function run(options: ParsedRun): Promise<void> {
     );
     if (inspection.violations.length > 0) process.exitCode = 1;
     else if (inspection.undecided.length > 0) process.exitCode = 2;
+    return;
+  }
+  if (options.command === 'mirror') {
+    process.exitCode = await runMirror({
+      workspaceRoot: options.workspaceRoot,
+      manifest,
+      step: options.step,
+      key: options.key,
+      ...(options.tag === undefined ? {} : { tag: options.tag }),
+      all: options.all,
+      options: options.options,
+    });
     return;
   }
   if (options.command === 'consumer-test') {

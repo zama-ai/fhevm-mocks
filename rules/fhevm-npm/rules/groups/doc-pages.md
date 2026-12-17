@@ -280,7 +280,7 @@ hand ([R-02](../../../global/rules/entries/R-02.md)): edit its sources, then reg
   package's Prettier config, because the package's `fmt:check` also reads `pkg/README.md`, and the two checks must
   agree.
 - **Version.** The README embeds the version twice: the range of the quickstart's `package.json` and the release branch
-  of its URLs. So `version apply` runs `sync readme` after it writes the new version ([NR-37](../entries/NR-37.md)).
+  of its URLs. No command writes it from `versions.json` yet.
 - **Commit.** A change to a source of the README and the regenerated `pkg/README.md` go in one commit, because the
   check fails at a commit that holds only one of them. This is the exception of
   [R-12](../../../global/rules/entries/R-12.md) for a doc that cannot pass the checks without another file, and the

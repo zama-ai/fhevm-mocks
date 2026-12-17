@@ -204,7 +204,7 @@ export function validateRenderedRanges(
     if (declaration.spec === expected) return [];
     return [
       {
-        rule: 'NR-38',
+        rule: 'VERSR-03',
         subRule: 'VERSR-03.1',
         packageKey: packageJsonPath(pkg.key),
         message: `tarball asks for '${declaration.name}' as "${declaration.spec}"; the payload its file: link resolves to (${target.key}) renders to "${expected}"`,

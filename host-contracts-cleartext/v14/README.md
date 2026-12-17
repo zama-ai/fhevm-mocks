@@ -201,7 +201,7 @@ Two details help:
 
 ### 8. Set the version
 
-The root `versions.json` is the only authority for the payload version (NR-36). `version apply` copies it into
+The root `versions.json` is the only authority for the payload version (VERSD-01). `version apply` copies it into
 `pkg/package.json`, so never edit the version there. Its `major.minor` must be `<N>`: `create2-deploy` derives its
 `FHEVM_VERSION` from it, and the test of step 5 compares it with the config prefix. `version apply` refuses a worktree that has changes besides `versions.json`,
 so commit steps 1 to 7 first. Then follow [VERSION_BUMP_RUNBOOK.md](../../fhevm-npm-docs/VERSION_BUMP_RUNBOOK.md).

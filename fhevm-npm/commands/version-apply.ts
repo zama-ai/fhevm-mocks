@@ -23,7 +23,7 @@ export async function versionApply(
   if (options.checkNpmjs) await guardNpmjs(plan.transitions, packages, registryFetch);
   if (options.dryRun || plan.writes.length === 0) return;
   applyPlan(workspaceRoot, manifest, plan);
-  // The doc pages show the new version in their generated blocks (NR-103, NR-37).
+  // The doc pages show the new version in their generated blocks (NR-103).
   const docs = syncDocVersions({ workspaceRoot, check: false });
   for (const page of docs.changed) console.log(`✏️ ${page}`);
   for (const violation of docs.violations) console.error(`❌ ${violation}`);

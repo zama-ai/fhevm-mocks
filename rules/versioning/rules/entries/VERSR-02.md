@@ -54,3 +54,5 @@ Script: `./fhevm-npm-cli check --rule VERSR-02 --root {param:root}`. Each line i
 starts with. Exit 0: VERSR-02 holds. Exit 1: findings. Exit 2: not decided, also while `versions.json` breaks
 VERSR-01.1, VERSR-01.2 or VERSR-01.3. Level: TypeScript (lockfiles and file text); the schema and the loader for the
 form of `versionPattern`.
+
+Among their own findings, `./fhevm-npm-cli version check` and `./fhevm-npm-cli version apply` print those of .1 to .4.
