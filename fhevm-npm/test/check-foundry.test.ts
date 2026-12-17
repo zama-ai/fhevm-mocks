@@ -107,53 +107,7 @@ test("requires a package declaring 'forge:fmt' to own foundry.toml", () => {
   }
 });
 
-test("forbids 'forge:fmt' in a published package", () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-foundry-'));
-  try {
-    mkdirSync(join(workspace, 'member'), { recursive: true });
-    writeFileSync(join(workspace, 'member', 'package.json'), '{"scripts":{"forge:fmt":"forge fmt"}}\n');
-
-    const inspection = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable', 'published'),
-      () => 'forge Version: 1.5.1-stable\n',
-    );
-    assert.deepEqual(inspection.violations, [
-      {
-        rule: 'NR-03',
-        subRule: 'TOPOR-05.5',
-        packageKey: './member/package.json',
-        message: "published package must not declare 'forge:fmt'; the script and foundry.toml belong on its dev owner",
-      },
-    ]);
-  } finally {
-    rmSync(workspace, { recursive: true, force: true });
-  }
-});
-
-test("forbids 'forge:lint' in a published package", () => {
-  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-foundry-'));
-  try {
-    mkdirSync(join(workspace, 'member'), { recursive: true });
-    writeFileSync(join(workspace, 'member', 'package.json'), '{"scripts":{"forge:lint":"forge lint"}}\n');
-
-    const inspection = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable', 'published'),
-      () => 'forge Version: 1.5.1-stable\n',
-    );
-    assert.deepEqual(inspection.violations, [
-      {
-        rule: 'NR-03',
-        subRule: 'TOPOR-05.5',
-        packageKey: './member/package.json',
-        message: "published package must not declare 'forge:lint'; the script and foundry.toml belong on its dev owner",
-      },
-    ]);
-  } finally {
-    rmSync(workspace, { recursive: true, force: true });
-  }
-});
+// A non-empty forge:fmt or forge:lint in a published package is TOPOR-05.5, a CEL rule: test/check-cel.test.ts.
 
 test('requires foundry.toml to explicitly extend the workspace base', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-foundry-'));

@@ -185,7 +185,7 @@ test('every command of the table answers yes for each of its rules and no for an
 test('a rule that two commands check between them is answered yes by both', () => {
   assert.equal(answer('check package-json', 'NR-53'), true);
   assert.equal(answer('check published-files', 'NR-53'), true);
-  assert.equal(answer('check ownership', 'NR-55'), true);
+  assert.equal(answer('check cel', 'NR-55'), true);
   assert.equal(answer('check scripts', 'NR-55'), true);
 });
 
@@ -307,7 +307,6 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/inventory.ts': ['check manifest-coverage'],
   'base/checks/lint-policy.ts': ['check lint-policy'],
   'base/checks/lockfiles.ts': ['check lockfiles'],
-  'base/checks/ownership.ts': ['check ownership'],
   'base/checks/package-json-paths.ts': ['check package-json-paths'],
   'base/checks/package-json.ts': ['check package-json'],
   'base/checks/package-names.ts': ['check names'],

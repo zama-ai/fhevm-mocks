@@ -169,12 +169,109 @@ test('TOPOR-04.4: a published package whose name ends in -dev is reported, never
   );
 });
 
+/** The `scripts` of the package.json of `key`, in `facts`, created when absent, for a mutant to change. */
+function scriptsOf(facts: Facts, key: string): Record<string, unknown> {
+  const packageJson = facts.packages[key]!.packageJson;
+  packageJson.scripts ??= {};
+  return packageJson.scripts as Record<string, unknown>;
+}
+
+const TEMPLATE_PAYLOAD = './hardhat/v2/fhevm-hardhat-template/pkg';
+
+test('TOPOR-05.1: a dev entry whose publishedRelPath is not its own key followed by /pkg is reported', () => {
+  const facts = factsOf(realManifest());
+  (facts.packages['./hardhat/v2/plugin'] as Record<string, unknown>).publishedRelPath = './hardhat/v3/plugin/pkg';
+
+  assert.deepEqual(findings(facts), { 'TOPOR-05.1': ['./hardhat/v2/plugin'] });
+  assert.match(
+    messages(facts, 'TOPOR-05.1')['./hardhat/v2/plugin'] ?? '',
+    / \(\.\/hardhat\/v3\/plugin\/pkg, not \.\/hardhat\/v2\/plugin\/pkg\)$/,
+  );
+});
+
+test('TOPOR-05.4: an npm-distributed payload with devDependencies or scripts is reported, a mirror-only one is not', () => {
+  const facts = factsOf(realManifest());
+  facts.packages['./host-contracts-cleartext/v14/pkg']!.packageJson.devDependencies = {};
+  scriptsOf(facts, './host-contracts-cleartext/v14/pkg')['build'] = 'tsc';
+  scriptsOf(facts, './hardhat/v2/plugin/pkg')['test'] = 'node --test';
+  facts.packages[TEMPLATE_PAYLOAD]!.packageJson.devDependencies = {};
+
+  assert.deepEqual(findings(facts), {
+    'TOPOR-05.4': ['./host-contracts-cleartext/v14/pkg', './hardhat/v2/plugin/pkg'],
+  });
+  assert.match(
+    messages(facts, 'TOPOR-05.4')['./host-contracts-cleartext/v14/pkg'] ?? '',
+    / \(devDependencies, scripts build\)$/,
+  );
+  assert.match(messages(facts, 'TOPOR-05.4')['./hardhat/v2/plugin/pkg'] ?? '', / \(scripts test\)$/);
+});
+
+test('TOPOR-05.5: a published package, mirror-only included, with a non-empty forge:fmt or forge:lint is reported', () => {
+  const facts = factsOf(realManifest());
+  scriptsOf(facts, TEMPLATE_PAYLOAD)['forge:fmt'] = 'forge fmt';
+  scriptsOf(facts, TEMPLATE_PAYLOAD)['forge:lint'] = '  ';
+
+  assert.deepEqual(findings(facts), { 'TOPOR-05.5': [TEMPLATE_PAYLOAD] });
+  assert.match(messages(facts, 'TOPOR-05.5')[TEMPLATE_PAYLOAD] ?? '', / \(forge:fmt\)$/);
+});
+
+test('TOPOR-05.6: the owner of an npm-distributed payload with a missing or wrong pack:tarball is reported', () => {
+  const facts = factsOf(realManifest());
+  scriptsOf(facts, './host-contracts-cleartext/v14')['pack:tarball'] = 'npm pack';
+  scriptsOf(facts, './host-contracts-cleartext/v13')['pack:tarball'] =
+    'node ../../fhevm-npm/fhevm-npm.ts publish pack ./host-contracts-cleartext/v14';
+  delete scriptsOf(facts, './hardhat/v2/plugin')['pack:tarball'];
+  // The owner of a mirror-only payload needs none.
+  delete scriptsOf(facts, './hardhat/v2/fhevm-hardhat-template')['pack:tarball'];
+
+  assert.deepEqual(findings(facts), {
+    'TOPOR-05.6': ['./host-contracts-cleartext/v13', './host-contracts-cleartext/v14', './hardhat/v2/plugin'],
+  });
+  const lines = messages(facts, 'TOPOR-05.6');
+  assert.match(lines['./hardhat/v2/plugin'] ?? '', / \(no pack:tarball\)$/);
+  assert.match(lines['./host-contracts-cleartext/v14'] ?? '', / \(pack:tarball npm pack\)$/);
+  assert.match(lines['./host-contracts-cleartext/v13'] ?? '', /publish pack \.\/host-contracts-cleartext\/v14\)$/);
+});
+
+test('TOPOR-05.6: pack:tarball is publish pack with the key of its owner, through node or the launcher, and nothing else', () => {
+  const owner = './host-contracts-cleartext/v14';
+  const reported = (command: string): boolean => {
+    const facts = factsOf(realManifest());
+    scriptsOf(facts, owner)['pack:tarball'] = command;
+    return (findings(facts)['TOPOR-05.6'] ?? []).includes(owner);
+  };
+
+  assert.equal(reported(`node ../../fhevm-npm/fhevm-npm.ts publish pack ${owner}`), false);
+  assert.equal(reported(`../../fhevm-npm-cli publish pack ${owner}`), false);
+  for (const command of [
+    'npm pack',
+    'npm pack ./pkg',
+    'node ../../fhevm-npm/fhevm-npm.ts publish pack ./other',
+    `node ../../fhevm-npm/fhevm-npm.ts publish pack ${owner} && echo done`,
+    `rm -rf dist; node ../../fhevm-npm/fhevm-npm.ts publish pack ${owner}`,
+    `node ../../fhevm-npm/fhevm-npm.ts publish pack ${owner}/pkg`,
+  ]) {
+    assert.equal(reported(command), true, command);
+  }
+});
+
+test('TOPOR-05.7: a package other than dev that declares check:publint or test:consumer is reported', () => {
+  const facts = factsOf(realManifest());
+  scriptsOf(facts, './common')['test:consumer'] = 'node ./test.ts';
+  scriptsOf(facts, './hardhat/v3/e2e')['check:publint'] = 'publint';
+
+  assert.deepEqual(findings(facts), { 'TOPOR-05.7': ['./common', './hardhat/v3/e2e'] });
+  assert.match(messages(facts, 'TOPOR-05.7')['./common'] ?? '', / \(test:consumer\)$/);
+});
+
 test('TOPOR-05.2: a dev entry whose publishedRelPath names no published entry is reported', () => {
   const manifest = realManifest();
   manifest.packages['./hardhat/v2/plugin']!.publishedRelPath = './hardhat/v2/nowhere/pkg';
 
-  // The payload it no longer names has no dev owner left: TOPOR-05.3 reports it too.
+  // The path is not its own key followed by /pkg (TOPOR-05.1), and the payload it no longer names has no dev owner
+  // left (TOPOR-05.3).
   assert.deepEqual(findings(factsOf(manifest)), {
+    'TOPOR-05.1': ['./hardhat/v2/plugin'],
     'TOPOR-05.2': ['./hardhat/v2/plugin'],
     'TOPOR-05.3': ['./hardhat/v2/plugin/pkg'],
   });
@@ -187,14 +284,17 @@ test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
     publishedRelPath: './hardhat/v2/plugin/pkg',
   };
 
-  // The new entry is a member its root does not list (TOPOR-03.2), with no package.json (TOPOR-04.1 to 04.3).
+  // The new entry is a member its root does not list (TOPOR-03.2), with no package.json (TOPOR-04.1 to 04.3, and no
+  // pack:tarball: TOPOR-05.6), and a payload that is not its own key followed by /pkg (TOPOR-05.1).
   const second = ['./hardhat/v2/second-owner'];
   assert.deepEqual(findings(factsOf(manifest)), {
     'TOPOR-03.2': second,
     'TOPOR-04.1': second,
     'TOPOR-04.2': second,
     'TOPOR-04.3': second,
+    'TOPOR-05.1': second,
     'TOPOR-05.3': ['./hardhat/v2/plugin/pkg'],
+    'TOPOR-05.6': second,
   });
 });
 

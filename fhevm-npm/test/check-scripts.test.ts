@@ -65,37 +65,7 @@ test('accepts conventional scripts on each resolved test owner', () => {
   );
 });
 
-test('TOPOR-05.6: pack:tarball runs publish pack with the key of its owner and nothing else', () => {
-  const published = publishedPackage({});
-  const packTarballViolations = (command: string): readonly string[] =>
-    validateScripts(
-      [devOwner({ 'pack:tarball': command }), published],
-      () => false,
-      () => true,
-    )
-      .filter((violation: Violation) => violation.message.includes("'pack:tarball'"))
-      .map((violation: Violation) => `${violation.rule} ${violation.message}`);
-
-  assert.deepEqual(packTarballViolations('node ../fhevm-npm/fhevm-npm.ts publish pack ./library'), []);
-  assert.deepEqual(packTarballViolations('../fhevm-npm-cli publish pack ./library'), []);
-  for (const command of [
-    'npm pack',
-    'npm pack ./pkg',
-    'node ../fhevm-npm/fhevm-npm.ts publish pack ./other',
-    'node ../fhevm-npm/fhevm-npm.ts publish pack ./library && echo done',
-    'rm -rf dist; node ../fhevm-npm/fhevm-npm.ts publish pack ./library',
-  ]) {
-    assert.deepEqual(
-      packTarballViolations(command),
-      [
-        `NR-03 'pack:tarball' must be the fhevm-npm command 'publish pack ./library' and nothing else, not '${command}'`,
-      ],
-      command,
-    );
-  }
-});
-
-test('reports missing scripts, unresolved owners, and scripts on the wrong kind', () => {
+test('reports missing scripts and unresolved owners', () => {
   const owner = devOwner({});
   const published = publishedPackage(
     { vendored: [vendoredCapability()], consumerTests: { cjs: ['./library/test-consumer/cjs'] } },
@@ -119,7 +89,8 @@ test('reports missing scripts, unresolved owners, and scripts on the wrong kind'
     () => false,
     () => true,
   );
-  assert.equal(violations.filter((violation) => violation.rule === 'NR-03').length, 2);
+  // The missing pack:tarball (TOPOR-05.6) and test:consumer on the payload (TOPOR-05.4, 05.7) are CEL rules.
+  assert.equal(violations.filter((violation) => violation.rule === 'NR-03').length, 0);
   assert.equal(violations.filter((violation) => violation.rule === 'NR-42').length, 1);
   // Which script each missing-script violation names, so a duplicate cannot stand in for a missing one.
   const missingScripts = (rule: string) =>
@@ -138,25 +109,11 @@ test('reports missing scripts, unresolved owners, and scripts on the wrong kind'
   assert.deepEqual(missingScripts('NR-43c'), ['./library/package.json clean']);
   assert.equal(violations.filter((violation) => violation.rule === 'NR-47').length, 2);
   assert.equal(violations.filter((violation) => violation.rule === 'NR-54').length, 1);
-  assert.equal(violations.filter((violation) => violation.rule === 'NR-55').length, 1);
+  assert.equal(violations.filter((violation) => violation.rule === 'NR-55').length, 0);
 });
 
-test('forbids scripts in npm-distributed published packages but preserves mirror-only consumer scripts', () => {
-  const npmPackage = publishedPackage({}, { build: 'tsc' });
-  const mirrorPackage = publishedPackage({ distribution: ['mirror'] }, { build: 'tsc' });
-
-  assert.deepEqual(
-    validateScripts([npmPackage, mirrorPackage]).filter((violation) => violation.rule === 'NR-03'),
-    [
-      {
-        rule: 'NR-03',
-        subRule: 'TOPOR-05.4',
-        packageKey: './library/pkg/package.json',
-        message: "npm-distributed published package must not contain 'scripts'; scripts belong on its dev owner",
-      },
-    ],
-  );
-});
+// TOPOR-05.4, 05.6 and 05.7 (no scripts on an npm-distributed payload, pack:tarball of its owner, check:publint and
+// test:consumer only on dev) are CEL rules: test/check-cel.test.ts.
 
 test('preserves the upstream packaging, consumer, formatting and linting policy of a mirror-only payload', () => {
   const owner = devOwner({
