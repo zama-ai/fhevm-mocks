@@ -32,7 +32,7 @@ export type UnruledCheck =
   | 'vendored-bump'
   | 'vendored-sync';
 
-/** The ID of a sub-rule of a rule book under rules/, as `TOPOR-05.6` or `R-01.2`. */
+/** The ID of a sub-rule of any rule book under rules/, as `TOPOR-05.6`; the head may be R alone. */
 export type SubRuleId = `${string}R-${string}.${string}`;
 
 export type Violation = {

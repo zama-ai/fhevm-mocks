@@ -10,7 +10,7 @@ export const CEL_RULES_FILE = join('fhevm-npm', 'cel', 'npm-manifest.rules.json'
 /** The rule books, relative to the workspace root: each rule's expression is `<book>/checks/<id>.cel`. */
 const RULE_BOOKS = 'rules';
 
-/** A sub-rule of any rule book, as TOPOR-05.6 or R-01.2: the ID `check --rule` reports a finding under. */
+/** A sub-rule of any rule book, as TOPOR-05.6 (the head may be R alone): the ID `check --rule` reports a finding under. */
 const SUB_RULE_ID = /^[A-Z]*R-\d{2}[a-z]?\.\d+$/;
 
 /**
