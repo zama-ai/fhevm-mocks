@@ -7,7 +7,6 @@ params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
   - VENDI-09
-  - VENDI-10
   - VENDI-11
   - VENDI-13
 ---
