@@ -34,7 +34,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | ID                                          | Issue                                                              | Short issue                                                                                                  | Old number |
 | ------------------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ | ---------- |
-| [VENDI-01](entries/VENDI-01.md) `[TODO]`    | Fields a pinned copy must not carry                                | The loader accepts `files` or `rewrites` on a pinned copy, and a rewrite on a file outside `files`.          |            |
+| [VENDI-01](entries/VENDI-01.md) `[TODO]`    | A rewrite on a file outside files                                  | No check reports a rewrite whose file is not in files.                                                       |            |
 | [VENDI-02](entries/VENDI-02.md) `[TODO]`    | Two copies of an entry that share a file                           | The loader rejects only identical copies, not two copies that write one file.                                |            |
 | [VENDI-03](entries/VENDI-03.md) `[RETIRED]` | No schema requires a digest                                        | No longer used.                                                                                              |            |
 | [VENDI-04](entries/VENDI-04.md) `[TODO]`    | A vendoredFrom on an entry without a pinned copy                   | No check reads the vendoredFrom of an entry that has no vendored field.                                      |            |
