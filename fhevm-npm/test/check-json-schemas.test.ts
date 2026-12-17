@@ -270,3 +270,22 @@ for (const { name, change } of [
     }
   });
 }
+
+test('a central version with a leading zero in a prerelease identifier is rejected by the schema (VERSR-01.1)', () => {
+  const workspace = makeWorkspace();
+  try {
+    const file = join(workspace, 'versions.json');
+    const real = JSON.parse(readFileSync(file, 'utf8')) as { packages: Record<string, string> };
+    const [key] = Object.keys(real.packages);
+    if (key === undefined) throw new Error('versions.json lists no package');
+    real.packages[key] = '0.14.2-01';
+    writeFileSync(file, JSON.stringify(real));
+
+    const result = report(workspace);
+    assert.equal(result.violations.length, 1);
+    assert.equal(result.violations[0]?.packageKey, './versions.json');
+    assert.match(result.violations[0]?.message ?? '', /packages/);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});

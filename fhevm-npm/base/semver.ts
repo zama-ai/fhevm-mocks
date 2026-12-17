@@ -10,8 +10,12 @@ export type ParsedVersion = {
   readonly prerelease: readonly string[];
 };
 
-// Canonical: three numbers without leading zeros, an optional prerelease, no build metadata.
-const CANONICAL = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
+// Canonical (VERSR-01.1): three numbers without leading zeros, an optional prerelease whose numeric identifiers have
+// no leading zero either, no build metadata. The same shape as the pattern of schemas/versions.schema.json.
+const IDENTIFIER = String.raw`(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)`;
+const CANONICAL = new RegExp(
+  String.raw`^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(${IDENTIFIER}(?:\.${IDENTIFIER})*))?$`,
+);
 
 /** The parsed version, or undefined when the text is not canonical SemVer. */
 export function parseVersion(value: string): ParsedVersion | undefined {

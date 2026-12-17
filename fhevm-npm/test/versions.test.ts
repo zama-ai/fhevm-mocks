@@ -12,7 +12,10 @@ import {
   publishedPayloadKeys,
   validateVersionGraph,
 } from '../base/versions.ts';
+import { loadNpmManifest } from '../manifest.ts';
 import { parseTestNpmManifest } from './helpers.ts';
+
+const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
 
 const manifest = () =>
   parseTestNpmManifest({
@@ -94,4 +97,16 @@ test('loadVersions reads the file at the workspace root and rejects a wrong shap
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('VERSR-01.1: a numeric prerelease identifier with a leading zero is not canonical, in the real tree', () => {
+  const real = loadVersions(SOURCE_WORKSPACE);
+  const [key] = Object.keys(real.packages);
+  if (key === undefined) throw new Error('versions.json lists no package');
+  const mutant = versions({ ...real.packages, [key]: '0.14.2-01' });
+  const found = validateVersionGraph(loadNpmManifest(join(SOURCE_WORKSPACE, 'npm-manifest.json')), mutant);
+  assert.deepEqual(
+    found.map((violation) => violation.message),
+    [`'${key}' is "0.14.2-01", not canonical SemVer (x.y.z or x.y.z-pre)`],
+  );
 });

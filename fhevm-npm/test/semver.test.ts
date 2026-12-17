@@ -17,8 +17,11 @@ const v = (text: string) => {
 };
 
 test('canonical SemVer: three numbers, no leading zeros, optional prerelease, no build metadata', () => {
-  for (const ok of ['0.0.0', '0.13.0', '1.2.3', '0.14.0-alpha.0', '2.0.0-rc.1']) assert.ok(isCanonicalVersion(ok), ok);
-  for (const bad of ['v1.2.3', '1.2', '01.2.3', '1.2.3+build', '^0.13.0', '1.2.3-', '']) {
+  for (const ok of ['0.0.0', '0.13.0', '1.2.3', '0.14.0-alpha.0', '2.0.0-rc.1', '1.0.0-0a', '1.0.0-x-01']) {
+    assert.ok(isCanonicalVersion(ok), ok);
+  }
+  // VERSR-01.1: a numeric prerelease identifier has no leading zero either.
+  for (const bad of ['v1.2.3', '1.2', '01.2.3', '1.2.3+build', '^0.13.0', '1.2.3-', '', '1.0.0-01', '1.0.0-alpha.01']) {
     assert.equal(isCanonicalVersion(bad), false, bad);
   }
   assert.deepEqual(v('0.14.0-alpha.0'), { major: 0, minor: 14, patch: 0, prerelease: ['alpha', '0'] });

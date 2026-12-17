@@ -16,7 +16,8 @@
       "propertyNames": { "pattern": "^\\./" },
       "additionalProperties": {
         "type": "string",
-        "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$"
+        "$comment": "VERSR-01.1: canonical SemVer; a numeric identifier, the prerelease included, has no leading zero; no build metadata. The same shape as CANONICAL in fhevm-npm/base/semver.ts.",
+        "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)(-(0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*)(\\.(0|[1-9]\\d*|\\d*[A-Za-z-][0-9A-Za-z-]*))*)?$"
       }
     }
   }
