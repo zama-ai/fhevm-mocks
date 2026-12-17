@@ -71,6 +71,10 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   // DISTR-06: the publish guard precedes every write to npmjs.com in .github/workflows/.
   'check distribution guards': ['DISTR-06'],
   'check distribution npm-equals-git': ['DISTR-07'],
+  'check distribution exists': ['DISTR-08'],
+  'check distribution npm': ['DISTR-09'],
+  'check distribution soldeer': ['DISTR-10'],
+  'check distribution git': ['DISTR-11'],
   'sync vendored': ['NR-42a', 'NR-42d', 'VENDR-01'],
   'sync pinned': ['NR-21'],
   'sync hh-v2-constants': ['NR-88'], // hh-v2-constants

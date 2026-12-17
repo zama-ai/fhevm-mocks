@@ -75,6 +75,8 @@ import { versionList } from './commands/version-list.ts';
 import { versionReleasesCommand } from './commands/version-releases.ts';
 import { inspectDistributionGuards } from './base/checks/distribution-guards.ts';
 import { inspectNpmEqualsGit } from './base/checks/npm-equals-git.ts';
+import { DESTINATION_CHECKS } from './base/checks/destinations.ts';
+import { consumerTest } from './base/consumer-test.ts';
 import { canPublish } from './base/distribution-guard.ts';
 import { loadNpmManifest } from './manifest.ts';
 
@@ -117,7 +119,7 @@ async function run(options: ParsedRun): Promise<void> {
   }
   // It reads the manifest itself, and still decides when the loader rejects it.
   if (options.command === 'check-rule') {
-    process.exitCode = checkRuleCommand({
+    process.exitCode = await checkRuleCommand({
       workspaceRoot: options.workspaceRoot,
       ruleId: options.ruleId,
     });
@@ -328,6 +330,40 @@ async function run(options: ParsedRun): Promise<void> {
     );
     if (inspection.violations.length > 0) process.exitCode = 1;
     else if (inspection.undecided.length > 0) process.exitCode = 2;
+    return;
+  }
+  if (options.command === 'check-distribution-destination') {
+    const inspection = await DESTINATION_CHECKS[options.destination](options.workspaceRoot, manifest, {
+      ...(options.key === undefined ? {} : { keys: [options.key] }),
+      ...(options.release === undefined ? {} : { release: options.release }),
+    });
+    printReport(
+      {
+        command: `check distribution ${options.destination}`,
+        checkedPackageKeys: inspection.checked,
+        checkedItemLabel: 'destination(s) and release(s), read over the network,',
+        verboseSuccesses: inspection.checked,
+        notes: inspection.undecided.map((reason) => `not decided: ${reason}`),
+        violations: inspection.violations,
+      },
+      options.verbosity,
+    );
+    if (inspection.violations.length > 0) process.exitCode = 1;
+    else if (inspection.undecided.length > 0) process.exitCode = 2;
+    return;
+  }
+  if (options.command === 'consumer-test') {
+    const result = consumerTest({
+      workspaceRoot: options.workspaceRoot,
+      manifest,
+      key: options.key,
+      from: options.from,
+      commit: options.commit,
+      ...(options.backfill === undefined ? {} : { backfill: options.backfill }),
+      keep: options.keep,
+    });
+    for (const line of result.lines) (result.exitCode === 0 ? console.log : console.error)(line);
+    process.exitCode = result.exitCode;
     return;
   }
   if (options.command === 'check-distribution-npm-equals-git') {

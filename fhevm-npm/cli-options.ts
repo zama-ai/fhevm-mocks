@@ -71,6 +71,8 @@ export type CliOptions = {
     | 'distribution-can-publish'
     | 'check-distribution-guards'
     | 'check-distribution-npm-equals-git'
+    | 'check-distribution-destination'
+    | 'consumer-test'
     | 'publish-rehearse'
     | 'publish-order'
     | 'publish-pack'
@@ -147,6 +149,20 @@ export type CliOptions = {
   | { readonly command: 'publish-order' }
   | { readonly command: 'check-distribution-guards' }
   | { readonly command: 'check-distribution-npm-equals-git'; readonly key?: string }
+  | {
+      readonly command: 'check-distribution-destination';
+      readonly destination: 'exists' | 'npm' | 'soldeer' | 'git';
+      readonly key?: string;
+      readonly release?: string;
+    }
+  | {
+      readonly command: 'consumer-test';
+      readonly key: string;
+      readonly from: string;
+      readonly commit: string;
+      readonly backfill?: string;
+      readonly keep: boolean;
+    }
   | {
       readonly command: 'distribution-can-publish';
       readonly key: string;
@@ -392,6 +408,18 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let publishPack: { readonly payload: string; readonly outDir?: string } | undefined;
   let distributionGuardsSelected = false;
   let npmEqualsGitRequest: { readonly key?: string } | undefined;
+  let destinationRequest:
+    | { readonly destination: 'exists' | 'npm' | 'soldeer' | 'git'; readonly key?: string; readonly release?: string }
+    | undefined;
+  let consumerTestRequest:
+    | {
+        readonly key: string;
+        readonly from: string;
+        readonly commit: string;
+        readonly backfill?: string;
+        readonly keep: boolean;
+      }
+    | undefined;
   let canPublishRequest: { readonly key: string; readonly to: 'npm'; readonly ref?: string } | undefined;
   let publishRehearse: { readonly auditLevel: AuditLevel; readonly outDir?: string } | undefined;
   let publishCheck:
@@ -562,6 +590,48 @@ Prerequisite:
     .action((key: string | undefined) => {
       npmEqualsGitRequest = key === undefined ? {} : { key };
     });
+  checkDistribution
+    .command('exists [key]')
+    .description(
+      'Read every destination of each distribution entry over the network, read-only and without credentials, and ' +
+        'check that it exists: the GitHub repository, the npm name, the Soldeer project (DISTR-08). With no key, every ' +
+        'entry. Example: check distribution exists ./foundry/forge-fhevm-std/pkg. Exit 0: holds; 1: findings; 2: a ' +
+        'destination that cannot be read.',
+    )
+    .action((key: string | undefined) => {
+      destinationRequest = { destination: 'exists', ...(key === undefined ? {} : { key }) };
+    });
+  const releasedDestinations = {
+    npm: 'npmjs.com serves each release from npm.since, its tarball matches its integrity and holds the files of its render (DISTR-09)',
+    soldeer:
+      'soldeer.xyz serves each release from soldeer.since and no prerelease, each zip holds the files of its render, ' +
+      'and npmjs.com serves each release Soldeer serves (DISTR-10)',
+    git:
+      'the GitHub repository holds the tag of each release from git.history.since on its layout, with the files of its ' +
+      'render, main at the highest release under lines, and only mirror commits on the refs the mirror owns (DISTR-11)',
+  } as const;
+  for (const [destination, what] of Object.entries(releasedDestinations) as ['npm' | 'soldeer' | 'git', string][]) {
+    checkDistribution
+      .command(`${destination} [key]`)
+      .description(
+        `Check, over the network and read-only, that ${what}. The releases: those of this branch's line from since ` +
+          '(--all), or one (--release). With no key, every entry with the destination. Example: check distribution ' +
+          `${destination} ./foundry/forge-fhevm-std/pkg --release 0.14.2. Exit 0: holds; 1: findings; 2: not decided ` +
+          '(a destination that cannot be read, a release that cannot be rendered).',
+      )
+      .option('--all', 'every release of this branch line from since')
+      .option('--release <X.Y.Z>', 'one release of this branch line from since')
+      .action((key: string | undefined, options: { readonly all?: boolean; readonly release?: string }) => {
+        if ((options.all === true) === (options.release !== undefined)) {
+          throw new Error(`check distribution ${destination}: pass exactly one of --all and --release X.Y.Z`);
+        }
+        destinationRequest = {
+          destination,
+          ...(key === undefined ? {} : { key }),
+          ...(options.release === undefined ? {} : { release: options.release }),
+        };
+      });
+  }
   check
     .command('generation-parity')
     .description('Check that the previous generation is byte-identical to its own release branch.')
@@ -1137,6 +1207,31 @@ Why:
         allowDowngrade: options.allowDowngrade,
       };
     });
+  program
+    .command('consumer-test <key>')
+    .description(
+      'Install one commit of a Git destination as its README tells a user, in an empty temporary folder, and use it ' +
+        '(MODEL 10.4). By git.content.kind: tree, Foundry installs it and runs the README quickstart ' +
+        '(scripts/forge-consumer-test.sh); rendered, the commit is cloned, then safe-chain npm install, npx hardhat ' +
+        'compile, npx hardhat test. Read-only: nothing is pushed. Example: consumer-test ' +
+        './foundry/forge-fhevm-std/pkg --from zama-ai/fhevm-forge --commit <40-hex sha>. Exit 0: passed; 1: failed; ' +
+        '2: not decided (no git destination, no safe-chain or forge on PATH, a clone that failed).',
+    )
+    .requiredOption(
+      '--from <repository>',
+      'owner/name on GitHub, a git URL, or a local folder holding a git repository',
+    )
+    .requiredOption('--commit <sha>', 'the full 40-hex commit to test')
+    .option('--backfill <tag>', 'tree only: a release tagged before the README had its consumer-test markers')
+    .option('--keep', 'keep the temporary project afterwards', false)
+    .action(
+      (
+        key: string,
+        options: { readonly from: string; readonly commit: string; readonly backfill?: string; readonly keep: boolean },
+      ) => {
+        consumerTestRequest = { key, ...options };
+      },
+    );
   // The distribution group: where a payload goes (DISTD-01), and whether the manifest lets it go there.
   const distribution = program
     .command('distribution')
@@ -1308,6 +1403,8 @@ Why:
     canPublishRequest === undefined &&
     !distributionGuardsSelected &&
     npmEqualsGitRequest === undefined &&
+    destinationRequest === undefined &&
+    consumerTestRequest === undefined &&
     publishCheck === undefined &&
     publishRehearse === undefined &&
     !regenerateConsumerPackageLocks &&
@@ -1679,6 +1776,26 @@ Why:
   if (distributionGuardsSelected) {
     return {
       command: 'check-distribution-guards',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (destinationRequest !== undefined) {
+    return {
+      command: 'check-distribution-destination',
+      ...destinationRequest,
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (consumerTestRequest !== undefined) {
+    return {
+      command: 'consumer-test',
+      ...consumerTestRequest,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,

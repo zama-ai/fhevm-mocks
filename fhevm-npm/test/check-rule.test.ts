@@ -119,10 +119,10 @@ test('the real tree as copied: the guards on the mutants hold', () => {
 });
 
 for (const ruleId of ['TOPOR-01', 'TOPOR-03', 'TOPOR-04', 'TOPOR-05', 'DISTR-01']) {
-  test(`${ruleId} holds on the copy of the real tree: exit 0 and no line`, () => {
+  test(`${ruleId} holds on the copy of the real tree: exit 0 and no line`, async () => {
     const copy = copyRealTree();
     try {
-      const result = checkRule({
+      const result = await checkRule({
         workspaceRoot: copy.workspace,
         ruleId,
       });
@@ -597,12 +597,12 @@ const CEL_LINES: Readonly<Record<string, string>> = Object.fromEntries(
 );
 
 for (const mutant of MUTANTS.filter((each) => CEL_LINES[each.subRule] !== undefined && each.loaderRejects !== true)) {
-  test(`${mutant.subRule}: check --rule ${mutant.ruleId} reports the CEL rule's finding for ${mutant.name}`, () => {
+  test(`${mutant.subRule}: check --rule ${mutant.ruleId} reports the CEL rule's finding for ${mutant.name}`, async () => {
     const copy = copyRealTree();
     try {
       mutant.apply(copy.workspace);
 
-      const result = checkRule({ workspaceRoot: copy.workspace, ruleId: mutant.ruleId });
+      const result = await checkRule({ workspaceRoot: copy.workspace, ruleId: mutant.ruleId });
 
       assert.ok(
         result.findings.some(
@@ -617,12 +617,12 @@ for (const mutant of MUTANTS.filter((each) => CEL_LINES[each.subRule] !== undefi
 }
 
 for (const mutant of MUTANTS) {
-  test(`${mutant.subRule}: ${mutant.name} fails check --rule ${mutant.ruleId}`, () => {
+  test(`${mutant.subRule}: ${mutant.name} fails check --rule ${mutant.ruleId}`, async () => {
     const copy = copyRealTree();
     try {
       mutant.apply(copy.workspace);
 
-      const result = checkRule({
+      const result = await checkRule({
         workspaceRoot: copy.workspace,
         ruleId: mutant.ruleId,
       });
@@ -673,7 +673,10 @@ function firstCopiedFile(input: {
 }
 
 /** check --rule `ruleId` on a copy of the real tree with its vendored copies, after `mutate`. */
-function checkVendoring(ruleId: string, mutate: (workspace: string) => void = () => {}): CheckRuleResult {
+async function checkVendoring(
+  ruleId: string,
+  mutate: (workspace: string) => void = () => {},
+): Promise<CheckRuleResult> {
   const copy = copyRealTree();
   try {
     copyVendoredCopies(copy.workspace);
@@ -681,22 +684,22 @@ function checkVendoring(ruleId: string, mutate: (workspace: string) => void = ()
       recursive: true,
     });
     mutate(copy.workspace);
-    return checkRule({ workspaceRoot: copy.workspace, ruleId });
+    return await checkRule({ workspaceRoot: copy.workspace, ruleId });
   } finally {
     copy.cleanup();
   }
 }
 
-test('VENDR-02 holds on a copy of the real tree with its vendored copies: exit 0 and no line', () => {
-  assert.deepEqual(checkVendoring('VENDR-02'), { findings: [], undecided: [], exitCode: 0 });
+test('VENDR-02 holds on a copy of the real tree with its vendored copies: exit 0 and no line', async () => {
+  assert.deepEqual(await checkVendoring('VENDR-02'), { findings: [], undecided: [], exitCode: 0 });
 });
 
 for (const [subRule, key, relPath] of [
   ['VENDR-02.1', './hardhat/v3/plugin/pkg', './src/internal/vendored'],
   ['VENDR-02.2', './host-contracts-cleartext/v14', './internal/zama-config'],
 ] as const) {
-  test(`${subRule}: a copy of ${key} ${relPath} edited by hand fails check --rule VENDR-02`, () => {
-    const result = checkVendoring('VENDR-02', (workspace: string) => {
+  test(`${subRule}: a copy of ${key} ${relPath} edited by hand fails check --rule VENDR-02`, async () => {
+    const result = await checkVendoring('VENDR-02', (workspace: string) => {
       const file = firstCopiedFile({ workspace, key, relPath });
       writeFileSync(file, `${readFileSync(file, 'utf8')}// edited by hand\n`);
     });
@@ -821,13 +824,13 @@ const VENDORING_MUTANTS: readonly {
   },
 ];
 
-test('VENDR-01 holds on a copy of the real tree with its vendored copies: exit 0 and no line', () => {
-  assert.deepEqual(checkVendoring('VENDR-01'), { findings: [], undecided: [], exitCode: 0 });
+test('VENDR-01 holds on a copy of the real tree with its vendored copies: exit 0 and no line', async () => {
+  assert.deepEqual(await checkVendoring('VENDR-01'), { findings: [], undecided: [], exitCode: 0 });
 });
 
 for (const mutant of VENDORING_MUTANTS) {
-  test(`${mutant.subRule}: ${mutant.name} fails check --rule VENDR-01`, () => {
-    const result = checkVendoring('VENDR-01', mutant.apply);
+  test(`${mutant.subRule}: ${mutant.name} fails check --rule VENDR-01`, async () => {
+    const result = await checkVendoring('VENDR-01', mutant.apply);
 
     assert.ok(
       result.findings.some((line: string) => line.startsWith(`${mutant.subRule} `)),
@@ -841,8 +844,8 @@ for (const mutant of VENDORING_MUTANTS) {
   });
 }
 
-test('VENDR-01: without the schema of npm-manifest.json, .1 and .3 are not decided, never passed', () => {
-  const result = checkVendoring('VENDR-01', (workspace: string) =>
+test('VENDR-01: without the schema of npm-manifest.json, .1 and .3 are not decided, never passed', async () => {
+  const result = await checkVendoring('VENDR-01', (workspace: string) =>
     rmSync(join(workspace, 'fhevm-npm', 'schemas'), { recursive: true, force: true }),
   );
 
@@ -851,7 +854,7 @@ test('VENDR-01: without the schema of npm-manifest.json, .1 and .3 are not decid
   assert.equal(result.exitCode, 2, describe(result));
 });
 
-test('A3: a rule is still decided when the manifest does not load', () => {
+test('A3: a rule is still decided when the manifest does not load', async () => {
   const copy = copyRealTree();
   try {
     editManifest({
@@ -864,7 +867,7 @@ test('A3: a rule is still decided when the manifest does not load', () => {
       },
     });
 
-    const names = checkRule({
+    const names = await checkRule({
       workspaceRoot: copy.workspace,
       ruleId: 'TOPOR-04',
     });
@@ -878,7 +881,7 @@ test('A3: a rule is still decided when the manifest does not load', () => {
         packageJson['version'] = '1.0.0';
       },
     });
-    const broken = checkRule({
+    const broken = await checkRule({
       workspaceRoot: copy.workspace,
       ruleId: 'TOPOR-04',
     });
@@ -892,12 +895,12 @@ test('A3: a rule is still decided when the manifest does not load', () => {
   }
 });
 
-test('a manifest that is not JSON leaves every rule undecided: exit 2 with the reason', () => {
+test('a manifest that is not JSON leaves every rule undecided: exit 2 with the reason', async () => {
   const copy = copyRealTree();
   try {
     writeFileSync(join(copy.workspace, 'npm-manifest.json'), '{ not json');
 
-    const result = checkRule({
+    const result = await checkRule({
       workspaceRoot: copy.workspace,
       ruleId: 'TOPOR-03',
     });
@@ -910,18 +913,18 @@ test('a manifest that is not JSON leaves every rule undecided: exit 2 with the r
   }
 });
 
-test('TOPOR-06: check --rule decides it on the real tree, and holds', () => {
-  assert.deepEqual(checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'TOPOR-06' }), {
+test('TOPOR-06: check --rule decides it on the real tree, and holds', async () => {
+  assert.deepEqual(await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'TOPOR-06' }), {
     findings: [],
     undecided: [],
     exitCode: 0,
   });
 });
 
-test('TOPOR-06: a root without the code of fhevm-npm is not decided, never passed', () => {
+test('TOPOR-06: a root without the code of fhevm-npm is not decided, never passed', async () => {
   const copy = copyRealTree();
   try {
-    const result = checkRule({ workspaceRoot: copy.workspace, ruleId: 'TOPOR-06' });
+    const result = await checkRule({ workspaceRoot: copy.workspace, ruleId: 'TOPOR-06' });
 
     assert.equal(result.exitCode, 2);
     assert.match(result.undecided[0] ?? '', /the checks of TOPOR-06 could not run/);
@@ -930,7 +933,7 @@ test('TOPOR-06: a root without the code of fhevm-npm is not decided, never passe
   }
 });
 
-test('DISTR-01: a schema finding on distribution, consumerTests or previous is not reported under TOPOR-02.1', () => {
+test('DISTR-01: a schema finding on distribution, consumerTests or previous is not reported under TOPOR-02.1', async () => {
   const copy = copyRealTree();
   try {
     const schema = join('fhevm-npm', 'schemas', 'npm-manifest.schema.json');
@@ -945,7 +948,7 @@ test('DISTR-01: a schema finding on distribution, consumerTests or previous is n
       },
     });
 
-    const result = checkRule({ workspaceRoot: copy.workspace, ruleId: 'TOPOR-02' });
+    const result = await checkRule({ workspaceRoot: copy.workspace, ruleId: 'TOPOR-02' });
 
     assert.deepEqual(
       result.findings.filter((line: string) =>
@@ -961,22 +964,22 @@ test('DISTR-01: a schema finding on distribution, consumerTests or previous is n
   }
 });
 
-test('DISTR-06: check --rule decides it on the real tree, and holds', () => {
-  const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'DISTR-06' });
+test('DISTR-06: check --rule decides it on the real tree, and holds', async () => {
+  const result = await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'DISTR-06' });
   assert.deepEqual(result, { findings: [], undecided: [], exitCode: 0 }, describe(result));
 });
 
-test('DISTR-06: a workflow job that writes to npmjs.com without the guard is a DISTR-06.1 finding; no workflows, not decided', () => {
+test('DISTR-06: a workflow job that writes to npmjs.com without the guard is a DISTR-06.1 finding; no workflows, not decided', async () => {
   const copy = copyRealTree();
   try {
-    assert.equal(checkRule({ workspaceRoot: copy.workspace, ruleId: 'DISTR-06' }).exitCode, 2);
+    assert.equal((await checkRule({ workspaceRoot: copy.workspace, ruleId: 'DISTR-06' })).exitCode, 2);
     const workflow = join(copy.workspace, '.github', 'workflows', 'rogue.yml');
     mkdirSync(dirname(workflow), { recursive: true });
     writeFileSync(
       workflow,
       'jobs:\n  ship:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Publish\n        run: npm publish x.tgz\n',
     );
-    const result = checkRule({ workspaceRoot: copy.workspace, ruleId: 'DISTR-06' });
+    const result = await checkRule({ workspaceRoot: copy.workspace, ruleId: 'DISTR-06' });
     assert.equal(result.exitCode, 1, describe(result));
     assert.match(
       result.findings[0] ?? '',
@@ -987,12 +990,12 @@ test('DISTR-06: a workflow job that writes to npmjs.com without the guard is a D
   }
 });
 
-test('DISTR-07: check --rule decides it on the real tree, and holds; a tree with no Git history is not decided', () => {
-  const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'DISTR-07' });
+test('DISTR-07: check --rule decides it on the real tree, and holds; a tree with no Git history is not decided', async () => {
+  const result = await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'DISTR-07' });
   assert.deepEqual(result, { findings: [], undecided: [], exitCode: 0 }, describe(result));
   const copy = copyRealTree();
   try {
-    const unread = checkRule({ workspaceRoot: copy.workspace, ruleId: 'DISTR-07' });
+    const unread = await checkRule({ workspaceRoot: copy.workspace, ruleId: 'DISTR-07' });
     assert.equal(unread.exitCode, 2, describe(unread));
     assert.match(unread.undecided[0] ?? '', /^\.\/foundry\/forge-fhevm-std\/pkg: /);
   } finally {
@@ -1000,18 +1003,18 @@ test('DISTR-07: check --rule decides it on the real tree, and holds; a tree with
   }
 });
 
-test('TOPOR-02: check --rule decides it on the real tree, and holds', () => {
-  assert.deepEqual(checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'TOPOR-02' }), {
+test('TOPOR-02: check --rule decides it on the real tree, and holds', async () => {
+  assert.deepEqual(await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'TOPOR-02' }), {
     findings: [],
     undecided: [],
     exitCode: 0,
   });
 });
 
-test('B0: a rule of another book with no check is not decided, and names its issues', () => {
+test('B0: a rule of another book with no check is not decided, and names its issues', async () => {
   const books = fixtureBooks();
   try {
-    const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'ZZR-01', books: books.books });
+    const result = await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'ZZR-01', books: books.books });
 
     assert.deepEqual(result.findings, [], describe(result));
     assert.equal(result.exitCode, 2, describe(result));
@@ -1021,13 +1024,13 @@ test('B0: a rule of another book with no check is not decided, and names its iss
   }
 });
 
-test('B0: a CEL rule of another book decides its rule, each finding under its sub-rule', () => {
+test('B0: a CEL rule of another book decides its rule, each finding under its sub-rule', async () => {
   const books = fixtureBooks();
   const copy = copyRealTree();
   try {
     addCelRule({ workspace: copy.workspace, id: 'ZZR-01.1', expr: `['${SHARED_HELPER}']` });
 
-    const result = checkRule({ workspaceRoot: copy.workspace, ruleId: 'ZZR-01', books: books.books });
+    const result = await checkRule({ workspaceRoot: copy.workspace, ruleId: 'ZZR-01', books: books.books });
 
     assert.deepEqual(result.findings, [`ZZR-01.1 ${SHARED_HELPER}: a mutant finding`], describe(result));
     assert.equal(result.exitCode, 1, describe(result));
@@ -1037,17 +1040,17 @@ test('B0: a CEL rule of another book decides its rule, each finding under its su
   }
 });
 
-test('B0: a CEL rule named by its rule ID, with no sub-rule, decides that rule', () => {
+test('B0: a CEL rule named by its rule ID, with no sub-rule, decides that rule', async () => {
   const books = fixtureBooks();
   const copy = copyRealTree();
   try {
     addCelRule({ workspace: copy.workspace, id: 'NR-01', expr: `['${SHARED_HELPER}']` });
-    const broken = checkRule({ workspaceRoot: copy.workspace, ruleId: 'NR-01' });
+    const broken = await checkRule({ workspaceRoot: copy.workspace, ruleId: 'NR-01' });
     assert.deepEqual(broken.findings, [`NR-01 ${SHARED_HELPER}: a mutant finding`], describe(broken));
     assert.equal(broken.exitCode, 1, describe(broken));
 
     addCelRule({ workspace: copy.workspace, id: 'ZZR-02', expr: '[]' });
-    const holds = checkRule({ workspaceRoot: copy.workspace, ruleId: 'ZZR-02', books: books.books });
+    const holds = await checkRule({ workspaceRoot: copy.workspace, ruleId: 'ZZR-02', books: books.books });
     assert.deepEqual(holds, { findings: [], undecided: [], exitCode: 0 });
   } finally {
     copy.cleanup();
@@ -1055,16 +1058,16 @@ test('B0: a CEL rule named by its rule ID, with no sub-rule, decides that rule',
   }
 });
 
-test('B0: a rule of the book whose prefix is empty, as R-01, is a rule ID', () => {
-  const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'R-01' });
+test('B0: a rule of the book whose prefix is empty, as R-01, is a rule ID', async () => {
+  const result = await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'R-01' });
 
   assert.equal(result.exitCode, 2, describe(result));
   assert.match(result.undecided[0] ?? '', /^R-01 has no check that check --rule runs yet/);
 });
 
-test('an unknown ID exits 2 with the reason', () => {
+test('an unknown ID exits 2 with the reason', async () => {
   for (const ruleId of ['TOPOR-99', 'TOPOR-05.6', 'NR-03', 'ZZZR-01', 'TOPOD-01']) {
-    const result = checkRule({
+    const result = await checkRule({
       workspaceRoot: SOURCE_WORKSPACE,
       ruleId,
     });
@@ -1242,9 +1245,9 @@ function addCelRule(input: { readonly workspace: string; readonly id: string; re
   writeFileSync(join(input.workspace, 'rules', 'fixture', 'checks', `${input.id}.cel`), `${input.expr}\n`);
 }
 
-test('VERSR-01 to VERSR-04: check --rule decides each on the real tree, and each holds', () => {
+test('VERSR-01 to VERSR-04: check --rule decides each on the real tree, and each holds', async () => {
   for (const ruleId of ['VERSR-01', 'VERSR-02', 'VERSR-03', 'VERSR-04']) {
-    const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
+    const result = await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
     assert.deepEqual(result, { findings: [], undecided: [], exitCode: 0 }, `${ruleId}: ${describe(result)}`);
   }
 });

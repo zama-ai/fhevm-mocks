@@ -660,7 +660,7 @@ async function checkUpstream(
   const fixture = await bumpedWorkspace();
   try {
     mutate(fixture.manifestFile);
-    return checkRule({
+    return await checkRule({
       workspaceRoot: fixture.root,
       ruleId: 'VENDR-03',
       upstream: {

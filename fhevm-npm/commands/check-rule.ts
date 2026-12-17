@@ -7,6 +7,7 @@ import { celFacts } from '../base/cel/facts.ts';
 import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { inspectDistributionGuards } from '../base/checks/distribution-guards.ts';
 import { inspectNpmEqualsGit } from '../base/checks/npm-equals-git.ts';
+import { inspectExists, inspectGit, inspectNpm, inspectSoldeer } from '../base/checks/destinations.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
 import { inspectPathFormsInWorkspace } from '../base/checks/path-forms.ts';
 import { REVIEWED_FILE, validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
@@ -67,7 +68,7 @@ const RULE_ID = /^[A-Z]*R-\d{2}[a-z]?$/;
  * The validators of each rule that the CLI checks. Each tags the violations it emits with their sub-rule, and says
  * why a part of the rule is not decided.
  */
-const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecision>> = {
+const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecision | Promise<RuleDecision>>> = {
   'TOPOR-01': (input: RuleChecksInput) => decided(inspectInventory(input.workspaceRoot, input.manifest).violations),
   'TOPOR-06': (input: RuleChecksInput) =>
     decided(
@@ -84,6 +85,11 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'DISTR-01': () => decided([]),
   'DISTR-06': (input: RuleChecksInput) => inspectDistributionGuards(input.workspaceRoot, input.manifest),
   'DISTR-07': (input: RuleChecksInput) => inspectNpmEqualsGit(input.workspaceRoot, input.manifest),
+  // DISTR-08 to DISTR-11 read the destinations over the network, read-only; an unreachable one is not decided.
+  'DISTR-08': (input: RuleChecksInput) => inspectExists(input.workspaceRoot, input.manifest),
+  'DISTR-09': (input: RuleChecksInput) => inspectNpm(input.workspaceRoot, input.manifest),
+  'DISTR-10': (input: RuleChecksInput) => inspectSoldeer(input.workspaceRoot, input.manifest),
+  'DISTR-11': (input: RuleChecksInput) => inspectGit(input.workspaceRoot, input.manifest),
   'VERSR-01': (input: RuleChecksInput) => decideVersr01(input.workspaceRoot, input.manifest),
   'VERSR-02': (input: RuleChecksInput) => decideVersr02(input.workspaceRoot, input.manifest),
   'VERSR-03': (input: RuleChecksInput) => decideVersr03(input.workspaceRoot, input.manifest),
@@ -123,7 +129,7 @@ const VENDORED_DECLARATION_ISSUES: readonly RegExp[] = [
 /**
  * Runs the checks of one rule and returns its findings, what stays undecided, and the exit code.
  */
-export function checkRule(input: CheckRuleInput): CheckRuleResult {
+export async function checkRule(input: CheckRuleInput): Promise<CheckRuleResult> {
   const { ruleId } = input;
 
   if (!RULE_ID.test(ruleId)) {
@@ -171,7 +177,7 @@ export function checkRule(input: CheckRuleInput): CheckRuleResult {
 
   try {
     const cel = celRules.length === 0 ? [] : celFindings(celRules, celFacts(input.workspaceRoot, manifest));
-    const decision = checks({ workspaceRoot: input.workspaceRoot, manifest, upstream: input.upstream });
+    const decision = await checks({ workspaceRoot: input.workspaceRoot, manifest, upstream: input.upstream });
     reasons.push(...decision.undecided);
     const own = decision.violations.filter((violation) => violation.subRule?.startsWith(`${ruleId}.`) === true);
     // The CEL rules are the rule's own: a rule named by its ID has no sub-rule, and its finding goes under the ID.
@@ -238,8 +244,8 @@ function checkPathForms(workspaceRoot: string): CheckRuleResult {
 /**
  * Prints the findings of one rule on stdout and what stays undecided on stderr; returns the exit code.
  */
-export function checkRuleCommand(input: CheckRuleInput): number {
-  const result = checkRule(input);
+export async function checkRuleCommand(input: CheckRuleInput): Promise<number> {
+  const result = await checkRule(input);
 
   for (const line of result.findings) console.log(line);
   for (const reason of result.undecided) console.error(`not decided: ${reason}`);
