@@ -1,7 +1,8 @@
 // `check distribution guards` (DISTR-06): every job of .github/workflows/ that writes to npmjs.com is preceded by the
 // publish guard (DISTD-15), `distribution can-publish <payload> --to npm --ref …`, on the payload its job chain packs,
-// in that job or in a job it needs; and no workflow that publishes writes the release branch as a literal. A job that
-// calls a reusable workflow is covered by the guard of the called workflow, which this check judges on its own.
+// in a job of its own that it needs, that every packing job needs, and that holds no credential; and no workflow that
+// publishes writes the release branch as a literal. A job that calls a reusable workflow is covered by the guard of the
+// called workflow, which this check judges on its own.
 
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
@@ -21,6 +22,7 @@ export type GuardsInspection = {
 };
 
 type Step = {
+  readonly job: string;
   readonly index: number;
   readonly name: string;
   readonly run: string;
@@ -30,7 +32,15 @@ type Step = {
   readonly continueOnError: string | undefined;
 };
 
-type Job = { readonly name: string; readonly needs: readonly string[]; readonly steps: readonly Step[] };
+type Job = {
+  readonly name: string;
+  readonly needs: readonly string[];
+  readonly steps: readonly Step[];
+  /** The job's `outputs`, by name, as written. */
+  readonly outputs: Readonly<Record<string, string>>;
+  /** Why the job holds a credential: an `id-token: write` permission, a `secrets.` it reads. Empty when none. */
+  readonly credentials: readonly string[];
+};
 
 const RULE = 'DISTR-06';
 
@@ -42,6 +52,11 @@ function publishes(step: Step): boolean {
 /** The guard on npm: `distribution can-publish … --to npm`. */
 function isGuard(step: Step): boolean {
   return /\bdistribution\s+can-publish\b/.test(step.run) && /--to(?:\s+|=)npm\b/.test(step.run);
+}
+
+/** A step that packs a payload: `publish pack`. */
+function packs(step: Step): boolean {
+  return /\bpublish\s+pack\b/.test(step.run);
 }
 
 /** The script of a step without its comment lines, so that a comment never counts as a command. */
@@ -56,13 +71,27 @@ function script(run: string): string {
  * The expression a step passes as the first argument of `command`: a `${{ … }}` written there, or the env value of
  * the variable written there. Undefined when it is neither.
  */
-function payloadExpression(step: Step, command: RegExp): string | undefined {
+function payloadExpression(step: Step, command: RegExp, jobs: ReadonlyMap<string, Job>): string | undefined {
   const match = new RegExp(`${command.source}\\s+("?)([^\\s"]+)\\1`).exec(step.run);
   const argument = match?.[2];
   if (argument === undefined) return undefined;
   const variable = /^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$/.exec(argument)?.[1];
   const expression = variable === undefined ? argument : step.env[variable];
-  return expression?.replace(/\s+/g, ' ').trim();
+  return expression === undefined ? undefined : resolveExpression(expression, step.job, jobs, 0);
+}
+
+/**
+ * An expression in a form comparable across the jobs of a workflow: `${{ needs.J.outputs.O }}` is replaced by job J's
+ * output O, and an expression that reads `steps.` is qualified by the job it is read in.
+ */
+function resolveExpression(expression: string, job: string, jobs: ReadonlyMap<string, Job>, depth: number): string {
+  const normalized = expression.replace(/\s+/g, ' ').trim();
+  const needed = /^\$\{\{ ?needs\.([\w-]+)\.outputs\.([\w-]+) ?\}\}$/.exec(normalized);
+  const output = needed === null ? undefined : jobs.get(needed[1] ?? '')?.outputs[needed[2] ?? ''];
+  if (needed !== null && output !== undefined && depth < jobs.size) {
+    return resolveExpression(output, needed[1] ?? '', jobs, depth + 1);
+  }
+  return /\bsteps\./.test(normalized) ? `job ${job}: ${normalized}` : normalized;
 }
 
 /** The jobs a job needs, directly or not. */
@@ -88,14 +117,26 @@ function asString(value: YamlValue | undefined): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
+/** Why a job holds a credential: its permissions (or the workflow's, when it declares none) and what it reads. */
+function credentialsOf(job: Readonly<Record<string, YamlValue>>, workflowPermissions: YamlValue | undefined): string[] {
+  const reasons: string[] = [];
+  const permissions = 'permissions' in job ? job['permissions'] : workflowPermissions;
+  if (permissions === 'write-all' || asRecord(permissions)['id-token'] === 'write') reasons.push('id-token: write');
+  if (/\bsecrets\./.test(JSON.stringify(job))) reasons.push('reads secrets.');
+  return reasons;
+}
+
 function readJobs(workflow: YamlValue): ReadonlyMap<string, Job> {
   const jobs = new Map<string, Job>();
+  const workflowPermissions = asRecord(workflow)['permissions'];
   for (const [name, value] of Object.entries(asRecord(asRecord(workflow)['jobs']))) {
     const job = asRecord(value);
     const needs = job['needs'];
     const steps = Array.isArray(job['steps']) ? (job['steps'] as readonly YamlValue[]) : [];
     jobs.set(name, {
       name,
+      outputs: Object.fromEntries(Object.entries(asRecord(job['outputs'])).map(([key, v]) => [key, asString(v) ?? ''])),
+      credentials: credentialsOf(job, workflowPermissions),
       needs:
         typeof needs === 'string' ? [needs] : Array.isArray(needs) ? needs.filter((n) => typeof n === 'string') : [],
       steps: steps.map((value, index): Step => {
@@ -104,6 +145,7 @@ function readJobs(workflow: YamlValue): ReadonlyMap<string, Job> {
           Object.entries(asRecord(step['env'])).map(([key, v]) => [key, asString(v) ?? '']),
         );
         return {
+          job: name,
           index,
           name: asString(step['name']) ?? asString(step['id']) ?? `step ${String(index + 1)}`,
           run: script(asString(step['run']) ?? ''),
@@ -150,7 +192,8 @@ export function inspectDistributionGuards(workspaceRoot: string, manifest: NpmMa
       if (write === undefined) continue;
       publishesHere = true;
       const where = `job ${job.name} writes to npmjs.com (step "${write.name}")`;
-      const before = [...chain(job, jobs).flatMap((needed) => needed.steps), ...job.steps.slice(0, write.index)];
+      const needed = chain(job, jobs);
+      const before = [...needed.flatMap((other) => other.steps), ...job.steps.slice(0, write.index)];
       const guard = before.find(isGuard);
       if (guard === undefined) {
         add(
@@ -160,11 +203,10 @@ export function inspectDistributionGuards(workspaceRoot: string, manifest: NpmMa
         );
         continue;
       }
-      const pack = [...chain(job, jobs).flatMap((needed) => needed.steps), ...job.steps].find((step) =>
-        /\bpublish\s+pack\b/.test(step.run),
-      );
-      const packed = pack === undefined ? undefined : payloadExpression(pack, /publish\s+pack/);
-      const checked = payloadExpression(guard, /distribution\s+can-publish/);
+      const pack = [...needed.flatMap((other) => other.steps), ...job.steps].find(packs);
+      const packed = pack === undefined ? undefined : payloadExpression(pack, /publish\s+pack/, jobs);
+      const checked = payloadExpression(guard, /distribution\s+can-publish/, jobs);
+      const findingsBefore = violations.length;
       if (packed === undefined) {
         undecided.push(
           `${file}: ${where}, but no publish pack in its job chain names the payload to compare the guard with`,
@@ -186,7 +228,35 @@ export function inspectDistributionGuards(workspaceRoot: string, manifest: NpmMa
       if (!/--ref(?:\s+|=)\S/.test(guard.run)) {
         add('DISTR-06.2', file, `${where}; its guard (step "${guard.name}") has no --ref, so it refuses no ref`);
       }
-      if (packed !== undefined && checked === packed) guarded.push(`${file}: ${where}, guarded by "${guard.name}"`);
+      // The guard's own job: third-party code installed for the build never runs next to it, nor it next to a credential.
+      const guardJob = jobs.get(guard.job);
+      if (guardJob !== undefined) {
+        if (guardJob.steps.some((step) => packs(step) || publishes(step))) {
+          add(
+            'DISTR-06.1',
+            file,
+            `${where}; its guard (step "${guard.name}") runs in job ${guardJob.name}, which also packs or writes to npmjs.com: the guard needs a job of its own`,
+          );
+        }
+        if (guardJob.credentials.length > 0) {
+          add(
+            'DISTR-06.1',
+            file,
+            `${where}; its guard (step "${guard.name}") runs in job ${guardJob.name}, which holds a credential (${guardJob.credentials.join(', ')})`,
+          );
+        }
+        for (const packer of [...needed, job].filter((other) => other.steps.some(packs))) {
+          if (packer !== guardJob && !chain(packer, jobs).includes(guardJob)) {
+            add(
+              'DISTR-06.1',
+              file,
+              `${where}; job ${packer.name} packs without needing job ${guardJob.name}, the job of its guard (step "${guard.name}")`,
+            );
+          }
+        }
+      }
+      if (violations.length === findingsBefore && packed !== undefined)
+        guarded.push(`${file}: ${where}, guarded by "${guard.name}"`);
     }
 
     // DISTR-06.2: the guard computes the release branch; a workflow that publishes never writes it by hand.

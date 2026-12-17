@@ -49,7 +49,7 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 | [DISTR-03](entries/DISTR-03.md) `[HOLD]` | A render resolves outside fhevm-mocks: no `file:` link with `tree` or Soldeer; with `rendered`, each `file:` target is npm-published.                           |            |        |
 | [DISTR-04](entries/DISTR-04.md) `[HOLD]` | No two distribution entries name the same `git.repository`.                                                                                                     |            |        |
 | [DISTR-05](entries/DISTR-05.md) `[HOLD]` | An npm-published entry's `package.json` does not set `private`.                                                                                                 |            |        |
-| [DISTR-06](entries/DISTR-06.md) `[HOLD]` | Every job that publishes to npmjs.com is preceded by the publish guard on the payload it publishes, in that job or in a job it needs.                           |            |        |
+| [DISTR-06](entries/DISTR-06.md) `[HOLD]` | Every job that publishes to npmjs.com needs a job of its own, with no credential, that runs the publish guard on the payload it publishes.                      |            |        |
 
 ## Destinations
 

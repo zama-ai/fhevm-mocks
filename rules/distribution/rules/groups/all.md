@@ -183,7 +183,7 @@ expression is `rules/distribution/checks/DISTR-05.1.cel`, listed in `fhevm-npm/c
 
 ## DISTR-06 `[HOLD]`
 
-> Every job that publishes to npmjs.com is preceded by the publish guard on the payload it publishes, in that job or in a job it needs.
+> Every job that publishes to npmjs.com needs a job of its own, with no credential, that runs the publish guard on the payload it publishes.
 
 Parameters:
 
@@ -196,8 +196,9 @@ Terms: DISTD-01 distribution entry, DISTD-15 publish guard, VERSD-05 branch rele
 Scope: every job of `{param:root}/.github/workflows/` that publishes to npmjs.com: a step runs `npm publish` or uses an
 npm-publish action. A workflow that calls one is covered by the guard of the called workflow. Level: TypeScript.
 
-**DISTR-06.1** The publish guard runs before the job's first write to npmjs.com, in that job or in a job it `needs`,
-on the same payload expression as the job chain's `publish pack`; a non-zero exit stops the job.
+**DISTR-06.1** The publish guard runs in a job that the publishing job and every packing job of its chain `need`, on
+the same payload expression as the chain's `publish pack`; a non-zero exit stops the job. The guard's job neither packs
+nor writes to npmjs.com, holds no `id-token: write` and reads no `secrets.`.
 
 **DISTR-06.2** The same guard refuses a run whose ref is not the VERSD-05 release branch; with no branch release line,
 it refuses every run.

@@ -66,50 +66,97 @@ test('the Hardhat 2 plugin workflow, restored, publishes through the guarded wor
   assert.notDeepEqual(canPublish({ manifest: MANIFEST, key: './hardhat/v2/plugin/pkg', to: 'npm' }), []);
 });
 
-const MUTANTS: readonly { readonly name: string; readonly subRule: string; readonly edit: (text: string) => string }[] =
-  [
-    {
-      name: 'no guard before the publish',
-      subRule: 'DISTR-06.1',
-      edit: (text) => replaceOnce(text, GUARD_RUN, 'echo no guard'),
-    },
-    {
-      name: 'a guard on another payload than publish pack',
-      subRule: 'DISTR-06.1',
-      edit: (text) =>
-        replaceOnce(
-          text,
-          GUARD_RUN,
-          './fhevm-npm-cli distribution can-publish ./foundry/forge-fhevm-std/pkg --to npm --ref "${REF}"',
-        ),
-    },
-    {
-      name: 'a guard whose failure does not stop the job',
-      subRule: 'DISTR-06.1',
-      edit: (text) => replaceOnce(text, GUARD_RUN, `${GUARD_RUN} || true`),
-    },
-    {
-      name: 'a guard without --ref',
-      subRule: 'DISTR-06.2',
-      edit: (text) => replaceOnce(text, GUARD_RUN, './fhevm-npm-cli distribution can-publish "${PAYLOAD}" --to npm'),
-    },
-    {
-      name: 'the release branch written as a literal, as ALLOWED_REF was',
-      subRule: 'DISTR-06.2',
-      edit: (text) =>
-        replaceOnce(
-          text,
-          '          REF: ${{ github.ref }}\n        run: |\n',
-          '          REF: ${{ github.ref }}\n          ALLOWED_REF: refs/heads/release/0.14.x\n        run: |\n',
-        ),
-    },
-  ];
+test('DISTR-06.1: the guard in the job that packs, as dbf20a1f had it, is a finding: it needs a job of its own', () => {
+  const before = execFileSync('git', ['show', `dbf20a1f:${WORKFLOWS_DIR}/${PACKAGE}`], {
+    cwd: WORKSPACE_ROOT,
+    encoding: 'utf8',
+  });
+  assert.deepEqual(lines(inspectCopy({ [PACKAGE]: () => before })), [
+    `${WORKFLOWS_DIR}/${PACKAGE}: DISTR-06.1: job publish writes to npmjs.com (step "Publish to npm"); its guard (step "Refuse a payload the manifest does not publish to npm") runs in job build, which also packs or writes to npmjs.com: the guard needs a job of its own`,
+  ]);
+});
+
+const MUTANTS: readonly {
+  readonly name: string;
+  readonly subRule: string;
+  readonly fragment?: string;
+  readonly edit: (text: string) => string;
+}[] = [
+  {
+    name: 'no guard before the publish',
+    subRule: 'DISTR-06.1',
+    edit: (text) => replaceOnce(text, GUARD_RUN, 'echo no guard'),
+  },
+  {
+    name: 'a guard on another payload than publish pack',
+    subRule: 'DISTR-06.1',
+    edit: (text) =>
+      replaceOnce(
+        text,
+        GUARD_RUN,
+        './fhevm-npm-cli distribution can-publish ./foundry/forge-fhevm-std/pkg --to npm --ref "${REF}"',
+      ),
+  },
+  {
+    name: 'a guard whose failure does not stop the job',
+    subRule: 'DISTR-06.1',
+    edit: (text) => replaceOnce(text, GUARD_RUN, `${GUARD_RUN} || true`),
+  },
+  {
+    name: 'a guard without --ref',
+    subRule: 'DISTR-06.2',
+    edit: (text) => replaceOnce(text, GUARD_RUN, './fhevm-npm-cli distribution can-publish "${PAYLOAD}" --to npm'),
+  },
+  {
+    name: 'a guard job that holds id-token: write',
+    subRule: 'DISTR-06.1',
+    fragment: 'runs in job guard, which holds a credential (id-token: write)',
+    edit: (text) =>
+      replaceOnce(
+        text,
+        '  guard:\n    name: sdk-publish-payload/guard\n    runs-on: ubuntu-latest\n    permissions:\n',
+        "  guard:\n    name: sdk-publish-payload/guard\n    runs-on: ubuntu-latest\n    permissions:\n      id-token: 'write'\n",
+      ),
+  },
+  {
+    name: 'a guard job that reads a secret',
+    subRule: 'DISTR-06.1',
+    fragment: 'runs in job guard, which holds a credential (reads secrets.)',
+    edit: (text) =>
+      replaceOnce(
+        text,
+        '          REF: ${{ github.ref }}\n        run: ./fhevm-npm-cli distribution can-publish',
+        '          REF: ${{ github.ref }}\n          TOKEN: ${{ secrets.NPM_TOKEN }}\n        run: ./fhevm-npm-cli distribution can-publish',
+      ),
+  },
+  {
+    name: 'a packing job that does not need the guard job',
+    subRule: 'DISTR-06.1',
+    fragment: 'job build packs without needing job guard',
+    edit: (text) =>
+      replaceOnce(
+        text.replaceAll('needs.guard.outputs.payload', 'inputs.payload'),
+        '    name: sdk-publish-payload/build\n    needs: guard\n',
+        '    name: sdk-publish-payload/build\n',
+      ),
+  },
+  {
+    name: 'the release branch written as a literal, as ALLOWED_REF was',
+    subRule: 'DISTR-06.2',
+    edit: (text) =>
+      replaceOnce(
+        text,
+        '          REF: ${{ github.ref }}\n        run: |\n',
+        '          REF: ${{ github.ref }}\n          ALLOWED_REF: refs/heads/release/0.14.x\n        run: |\n',
+      ),
+  },
+];
 
 for (const mutant of MUTANTS) {
   test(`${mutant.subRule}: ${mutant.name} is a finding`, () => {
     const result = inspectCopy({ [PACKAGE]: mutant.edit });
     assert.ok(
-      lines(result).some((line) => line.includes(`: ${mutant.subRule}: `)),
+      lines(result).some((line) => line.includes(`: ${mutant.subRule}: `) && line.includes(mutant.fragment ?? '')),
       JSON.stringify(result, undefined, 2),
     );
   });
