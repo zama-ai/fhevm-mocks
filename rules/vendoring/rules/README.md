@@ -40,10 +40,10 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Vendoring
 
-| ID                                       | Short rule                                                                                                                                                                                                                   | Old number | Issues   |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
-| [VENDR-01](entries/VENDR-01.md) `[HOLD]` | A vendored copy is declared once, on its entry, with its kind's fields; a pinned copy records a digest, is restated only in `vendoredFrom`, and shares its generation's pin.                                                 |            |          |
-| [VENDR-02](entries/VENDR-02.md) `[HOLD]` | Each file of a local copy equals its expected content, and the folder digest of a pinned copy equals its recorded digest; a copy is never edited by hand.                                                                    |            |          |
-| [VENDR-03](entries/VENDR-03.md) `[GAP]`  | A pinned copy agrees with upstream at its pin: `from` and `exclude` exist, each deployed file equals `source` at its commit or an older one, the recorded digest is the implied one, and each upstream tag names its commit. |            | VENDI-11 |
+| ID                                       | Short rule                                                                                                                                                                                                                   | Old number | Issues |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ |
+| [VENDR-01](entries/VENDR-01.md) `[HOLD]` | A vendored copy is declared once, on its entry, with its kind's fields; a pinned copy records a digest, is restated only in `vendoredFrom`, and shares its generation's pin.                                                 |            |        |
+| [VENDR-02](entries/VENDR-02.md) `[HOLD]` | Each file of a local copy equals its expected content, and the folder digest of a pinned copy equals its recorded digest; a copy is never edited by hand.                                                                    |            |        |
+| [VENDR-03](entries/VENDR-03.md) `[HOLD]` | A pinned copy agrees with upstream at its pin: `from` and `exclude` exist, each deployed file equals `source` at its commit or an older one, the recorded digest is the implied one, and each upstream tag names its commit. |            |        |
 
 <!-- END GENERATED INDEX -->

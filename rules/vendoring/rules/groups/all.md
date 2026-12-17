@@ -94,15 +94,13 @@ commands, which print the old IDs and check more than VENDR-02.
 
 <a id="vendr-03"></a>
 
-## VENDR-03 `[GAP]`
+## VENDR-03 `[HOLD]`
 
 > A pinned copy agrees with upstream at its pin: `from` and `exclude` exist, each deployed file equals `source` at its commit or an older one, the recorded digest is the implied one, and each upstream tag names its commit.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VENDI-11.
 
 #### Rule
 
@@ -134,4 +132,4 @@ writes too, and its note names what it leaves undecided. `bump vendored <key> --
 for the pins of one key.
 
 Until it exists: `rules/vendoring/checks/VENDR-03.sh {param:root}`, run from the validator's repository. It runs today's
-commands, which print the old IDs and check more than VENDR-03; exit 0 proves nothing on the open issues.
+commands, which print the old IDs and check more than VENDR-03.
