@@ -33,7 +33,8 @@ equal to its central version; when that node is a link, the node its `resolved` 
 `hardhat/v2/plugin/pkg/src/internal/constants.ts`, the `// <name>@X` comment and the `version` field, hold the central
 version of the payload that the plugin's `file:` link resolves to.
 
-To change: edit `versions.json`, then run `./fhevm-npm-cli version apply`; never edit a derived version by hand. When
+To change: edit `versions.json`, then run `./fhevm-npm-cli version apply`; never edit a derived version by hand.
+`version apply` does not write the VERSR-02.5 spots: then run `./fhevm-npm-cli sync hh-v2-constants`. When
 a generated file no longer matches its pattern, run the generator the finding names; when a consumer lock records no
 version, `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`. In a previous generation, set the
 package's `versions.json` value to its `package.json` version; `version apply` refuses to change it.
