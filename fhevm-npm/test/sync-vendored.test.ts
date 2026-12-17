@@ -540,7 +540,7 @@ test('two sources in CI mode: a copy that differs from the deployed tree is rewr
  */
 function localWorkspace(input: { readonly sources: readonly string[]; readonly present: readonly string[] }): {
   readonly root: string;
-  readonly sync: () => ReturnType<typeof syncVendored>;
+  readonly sync: (check?: boolean) => ReturnType<typeof syncVendored>;
 } {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-vendored-local-'));
   writeFileSync(join(root, 'package.json'), '{"name":"workspace","private":true}\n');
@@ -572,7 +572,7 @@ function localWorkspace(input: { readonly sources: readonly string[]; readonly p
     },
   });
 
-  return { root, sync: () => syncVendored({ workspaceRoot: root, manifest, check: true }) };
+  return { root, sync: (check = true) => syncVendored({ workspaceRoot: root, manifest, check }) };
 }
 
 test('local copies that disagree on their source are a finding, not an error (VENDR-01.2)', () => {
@@ -603,6 +603,18 @@ test('a manifest without a local copy has nothing to sync, and no error', () => 
     const result = sync();
     assert.deepEqual(result.violations, []);
     assert.equal(result.inspected, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a writing sync creates the missing folder of a local copy (VENDR-02)', () => {
+  const { root, sync } = localWorkspace({ sources: ['lib/a'], present: ['lib/a'] });
+  try {
+    rmSync(join(root, 'gen', 'pkg', 'copy0'), { recursive: true, force: true });
+    const result = sync(false);
+    assert.deepEqual(result.violations, []);
+    assert.equal(readFileSync(join(root, 'gen', 'pkg', 'copy0', 'a.ts'), 'utf8'), 'export const a = 1;\n');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

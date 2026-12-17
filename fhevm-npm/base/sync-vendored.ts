@@ -171,8 +171,10 @@ function syncOne(
       ? `listed here but absent from ${source}`
       : `renamed from ${sourceName}, which is absent from ${source}`;
   }
+  // A writer creates the folder it writes to; a check reports it missing.
   if (!existsSync(destinationDirectory)) {
-    return 'destination directory does not exist';
+    if (options.check) return 'destination directory does not exist';
+    mkdirSync(destinationDirectory, { recursive: true });
   }
 
   const expectation = expectedVendoredContent(readFileSync(sourceFile, 'utf8'), destination, file);
@@ -237,9 +239,13 @@ export function syncPinnedVendored(options: SyncPinnedOptions): SyncVendoredResu
       inspected += reportUpstreamDigest(target, violations, options.download, options.cacheRoot);
       continue;
     }
+    // A writer creates the folder it writes to; a check reports it missing.
     if (!existsSync(target.directory)) {
-      violations.push({ rule: 'NR-42a', packageKey: `./${targetLabel(target)}`, message: `destination missing` });
-      continue;
+      if (options.check) {
+        violations.push({ rule: 'NR-42a', packageKey: `./${targetLabel(target)}`, message: `destination missing` });
+        continue;
+      }
+      mkdirSync(target.directory, { recursive: true });
     }
     const startedAt = performance.now();
     options.onProgress?.(`→ ${targetLabel(target)} (${target.source.from} at ${target.source.tag})`);

@@ -136,7 +136,6 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
 
   const rendered = editPinnedSources(text, json);
   const manifestChanged = rendered !== text;
-  if (!options.check && manifestChanged) writeFileSync(options.manifestFile, rendered);
 
   // Check mode stops here: the copies are compared above, and running the sync's own check against a
   // manifest that names the NEW digest would only restate "the copies are not at the new pin yet".
@@ -151,8 +150,9 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
     };
   }
 
-  // The copies and every owning package.json follow the manifest that was just written — the same
-  // writer `sync vendored` is, restricted to the bumped entries so nothing else is touched.
+  // The copies and every owning package.json follow the new pins first — the same writer `sync vendored` is,
+  // restricted to the bumped entries so nothing else is touched. The manifest is written only once they pass:
+  // a failed sync leaves it at the old pins, and `sync vendored` puts the copies back.
   const manifest: NpmManifest = parseNpmManifest(json);
   const bumped = new Set(entries.map((entry) => `${entry.packageKey} ${entry.relPath}`));
   const sync = syncPinnedVendored({
@@ -165,7 +165,9 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
     only: (target: PinnedVendoredTarget) => bumped.has(`${target.packageKey} ${target.relPath}`),
   });
 
-  return { repository, commit, entries, manifestWritten: manifestChanged, sync, violations: sync.violations };
+  const manifestWritten = manifestChanged && sync.violations.length === 0;
+  if (manifestWritten) writeFileSync(options.manifestFile, rendered);
+  return { repository, commit, entries, manifestWritten, sync, violations: sync.violations };
 }
 
 type SelectedPin = { readonly packageKey: string; readonly element: PinnedElement };
@@ -255,7 +257,7 @@ export function normalizeRepository(url: string): string {
  * expanded objects and a mix of `\u` escapes and literal characters, none of which survive a round trip,
  * and a bump must read as a diff of the pin and nothing else.
  *
- * Each pinned entry is one `"source": { … }` block, and the blocks occur in the text in the same order
+ * Each pinned entry is one `"source": { … }` object, and the objects occur in the text in the same order
  * as the pinned entries occur in the parsed object — JSON.parse keeps key order and local sources are
  * strings, not blocks — so the n-th block is the n-th pinned entry. The result is parsed back and
  * compared with the mutated object, so a mismatch fails loudly rather than writing a lie.
@@ -264,7 +266,7 @@ export function editPinnedSources(text: string, json: ManifestJson): string {
   const pinned = Object.values(json.packages).flatMap((pkg) =>
     (pkg.vendored ?? []).filter((element): element is PinnedElement => typeof element.source !== 'string'),
   );
-  const blocks = [...text.matchAll(/"source":\s*\{[^}]*\}/g)];
+  const blocks = sourceObjects(text);
   if (blocks.length !== pinned.length) {
     throw new Error(
       `bump vendored: npm-manifest.json has ${String(blocks.length)} pinned source blocks but parses to ${String(pinned.length)}`,
@@ -273,11 +275,10 @@ export function editPinnedSources(text: string, json: ManifestJson): string {
 
   let out = '';
   let cursor = 0;
-  blocks.forEach((match, index) => {
+  blocks.forEach(({ start, end }, index) => {
     const element = pinned[index]!;
-    const start = match.index;
-    out += text.slice(cursor, start) + rewriteBlock(match[0], element.source);
-    cursor = start + match[0].length;
+    out += text.slice(cursor, start) + rewriteBlock(text.slice(start, end), element.source);
+    cursor = end;
   });
   out += text.slice(cursor);
 
@@ -290,6 +291,46 @@ export function editPinnedSources(text: string, json: ManifestJson): string {
     );
   }
   return out;
+}
+
+/** The index just past the closing quote of the JSON string that opens at `start`. */
+function stringEnd(text: string, start: number): number {
+  let index = start + 1;
+  while (text[index] !== '"') index += text[index] === '\\' ? 2 : 1;
+  return index + 1;
+}
+
+/**
+ * The span of each object that is the value of a `"source"` key, in document order. It reads the JSON structure:
+ * a key is a string followed by `:`, and a brace or a quote inside a string is text, never a boundary.
+ */
+function sourceObjects(text: string): readonly { readonly start: number; readonly end: number }[] {
+  const spans: { start: number; end: number }[] = [];
+  // The start of each open object, or -1 for an object that is not the value of a `"source"` key.
+  const open: number[] = [];
+  // Where the value of the last `"source"` key starts, while no other token has come.
+  let valueAt: number | undefined;
+  const colon = /\s*:\s*/y;
+  let index = 0;
+  while (index < text.length) {
+    if (text[index] === '"') {
+      const end = stringEnd(text, index);
+      colon.lastIndex = end;
+      const isKey = colon.test(text);
+      valueAt = isKey && JSON.parse(text.slice(index, end)) === 'source' ? colon.lastIndex : undefined;
+      // Past a key's colon, so the value is the next token.
+      index = isKey ? colon.lastIndex : end;
+      continue;
+    }
+    if (text[index] === '{') open.push(index === valueAt ? index : -1);
+    if (text[index] === '}') {
+      const start = open.pop();
+      if (start !== undefined && start >= 0) spans.push({ start, end: index + 1 });
+    }
+    if (index !== valueAt && !/\s/.test(text[index]!)) valueAt = undefined;
+    index += 1;
+  }
+  return spans.sort((left, right) => left.start - right.start);
 }
 
 /** JSON with every object's keys sorted, so two values compare by content rather than by insertion order. */
@@ -305,12 +346,15 @@ function canonical(value: unknown): string {
 /** One block with `tag`, `commit` and `digest` set to the entry's; `digest` appended after `commit` if absent. */
 function rewriteBlock(block: string, source: PinnedElement['source']): string {
   const set = (input: string, key: 'tag' | 'commit' | 'digest', value: string): string =>
-    input.replace(new RegExp(`("${key}":\\s*)"[^"]*"`), `$1${JSON.stringify(value)}`);
+    input.replace(
+      new RegExp(`("${key}":\\s*)"(?:[^"\\\\]|\\\\.)*"`),
+      (_all, prefix: string) => `${prefix}${JSON.stringify(value)}`,
+    );
   let next = set(set(block, 'tag', source.tag), 'commit', source.commit);
   if (source.digest !== undefined) {
     next = /"digest":/.test(next)
       ? set(next, 'digest', source.digest)
-      : next.replace(/("commit":\s*"[^"]*")(,?)(\s*)/, (_all, commit: string, _comma, ws: string) => {
+      : next.replace(/("commit":\s*"(?:[^"\\]|\\.)*")(,?)(\s*)/, (_all, commit: string, _comma, ws: string) => {
           return `${commit},${ws}"digest": ${JSON.stringify(source.digest)},${ws}`.replace(/,\s*$/, `,${ws}`);
         });
   }

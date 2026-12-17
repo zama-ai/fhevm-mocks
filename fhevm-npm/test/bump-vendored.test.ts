@@ -333,3 +333,83 @@ test('the manifest edit touches the moved fields only: expanded objects, escapes
   assert.equal(edited, expected);
   assert.deepEqual(JSON.parse(edited), json);
 });
+
+test('a pinned copy whose folder is missing is written, folder included (VENDR-02)', async () => {
+  const { root, manifestFile, cacheRoot } = workspace();
+  try {
+    rmSync(join(root, 'gen', 'internal', 'zama-config'), { recursive: true, force: true });
+    const result = await bumpVendored({
+      workspaceRoot: root,
+      manifestFile,
+      selector: './gen',
+      repository: REPOSITORY,
+      tag: 'v0.13.6',
+      check: false,
+      download: serving(trees),
+      remoteRefs,
+      cacheRoot,
+    });
+    assert.deepEqual(result.violations, []);
+    assert.ok(existsSync(join(root, 'gen', 'internal', 'zama-config', 'ZamaConfig.sol')));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(cacheRoot, { recursive: true, force: true });
+  }
+});
+
+test('a bump whose sync fails leaves the manifest as it was (VENDR-02)', async () => {
+  const { root, manifestFile, cacheRoot } = workspace();
+  try {
+    const before = readFileSync(manifestFile, 'utf8');
+    rmSync(join(root, 'gen', 'package.json'));
+    await assert.rejects(
+      bumpVendored({
+        workspaceRoot: root,
+        manifestFile,
+        selector: './gen',
+        repository: REPOSITORY,
+        tag: 'v0.13.6',
+        check: false,
+        download: serving(trees),
+        remoteRefs,
+        cacheRoot,
+      }),
+    );
+    assert.equal(readFileSync(manifestFile, 'utf8'), before);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(cacheRoot, { recursive: true, force: true });
+  }
+});
+
+test('the manifest edit finds each source by its JSON position: a brace or a quote inside a string is no boundary', () => {
+  const text = `{
+  "packages": {
+    "./gen": {
+      "note": "a string that reads \\"source\\": { like a block }",
+      "vendored": [
+        {
+          "relPath": "./src/contracts",
+          "source": {
+            "repository": "https://github.com/zama-ai/fhevm",
+            "tag": "v0.13.2-rc}\\"1",
+            "commit": "${OLD}",
+            "from": "host-contracts/contracts"
+          },
+          "reason": "r"
+        }
+      ]
+    }
+  }
+}
+`;
+  const json = JSON.parse(text) as Parameters<typeof editPinnedSources>[1];
+  const element = json.packages['./gen']!.vendored![0] as { source: { tag: string; commit: string; digest?: string } };
+  element.source.tag = 'v0.13.6';
+  element.source.commit = NEW;
+  element.source.digest = 'sha256-new';
+
+  const edited = JSON.parse(editPinnedSources(text, json)) as typeof json;
+  const source = (edited.packages['./gen']!.vendored![0] as typeof element).source;
+  assert.deepEqual([source.tag, source.commit, source.digest], ['v0.13.6', NEW, 'sha256-new']);
+});
