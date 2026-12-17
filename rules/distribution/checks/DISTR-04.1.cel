@@ -1,0 +1,12 @@
+// DISTR-04.1: no two entries have the same git.repository, compared without a trailing .git and without case.
+// Why: one manifest gives every payload the same X.Y (VERSR-01.4, with its exemption of a 0.0.0 package with no
+// release), so two entries on one repository would claim the same releases and lines.
+self.packages.filter(k, has(self.packages[k].distribution) && has(self.packages[k].distribution.git)
+  && self.packages.exists(o, o != k && has(self.packages[o].distribution) && has(self.packages[o].distribution.git)
+    && (self.packages[o].distribution.git.repository.lowerAscii().endsWith('.git')
+      ? self.packages[o].distribution.git.repository.lowerAscii().substring(0, self.packages[o].distribution.git.repository.size() - 4)
+      : self.packages[o].distribution.git.repository.lowerAscii())
+    == (self.packages[k].distribution.git.repository.lowerAscii().endsWith('.git')
+      ? self.packages[k].distribution.git.repository.lowerAscii().substring(0, self.packages[k].distribution.git.repository.size() - 4)
+      : self.packages[k].distribution.git.repository.lowerAscii())))
+  .map(k, [k, self.packages[k].distribution.git.repository])

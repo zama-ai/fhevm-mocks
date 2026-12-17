@@ -1,0 +1,4 @@
+// DISTR-05.1: an npm-published entry (DISTD-04) does not set private in its package.json.
+self.packages.filter(k, has(self.packages[k].distribution) && has(self.packages[k].distribution.npm)
+  && self.packages[k].distribution.npm.release == 'here' && has(self.packages[k].packageJson.private))
+  .map(k, [k, 'private ' + string(self.packages[k].packageJson.private)])

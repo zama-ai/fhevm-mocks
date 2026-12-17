@@ -1,0 +1,4 @@
+// DISTR-03.1: an entry with soldeer has no file: link.
+self.packages.filter(k, has(self.packages[k].distribution) && has(self.packages[k].distribution.soldeer)
+  && self.packages[k].fileLinks.size() > 0)
+  .map(k, [k, self.packages[k].fileLinks.map(l, l.field + ' ' + l.name + ' ' + l.spec).join(', ')])

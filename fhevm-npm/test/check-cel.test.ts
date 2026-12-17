@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -506,4 +506,123 @@ test('VENDR-01.4: a vendoredFrom on an entry without a pinned copy is reported, 
   facts.packages['./common']!.packageJson.fhevm = { vendoredFrom };
 
   assert.deepEqual(findings(facts), { 'VENDR-01.4': ['./common', './hardhat/v3/plugin/pkg'] });
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// Distribution (DISTR-02 to DISTR-05)
+////////////////////////////////////////////////////////////////////////////////
+
+type FileLink = { field: string; name: string; spec: string; target?: string };
+
+/** The `fileLinks` fact of `key`, in `facts`, for a mutant to change. */
+function fileLinksOf(facts: Facts, key: string): FileLink[] {
+  return (facts.packages[key] as unknown as { fileLinks: FileLink[] }).fileLinks;
+}
+
+/** The `distribution` of `key`, in `manifest`, for a mutant to change. */
+function distributionOf(manifest: Manifest, key: string): Record<string, unknown> {
+  const entry = manifest.packages[key] as unknown as { distribution?: Record<string, unknown> };
+  entry.distribution ??= {};
+  return entry.distribution;
+}
+
+const FORGE_PAYLOAD = './foundry/forge-fhevm-std/pkg';
+
+test('the fileLinks fact resolves each file: link of a package.json to its manifest key, nested overrides included', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-file-links-'));
+  try {
+    cpSync(join(SOURCE_WORKSPACE, 'npm-manifest.json'), join(root, 'npm-manifest.json'));
+    const dir = join(root, 'a', 'pkg');
+    mkdirSync(dir, { recursive: true });
+    mkdirSync(join(root, 'b'));
+    writeFileSync(join(root, 'b', 'package.json'), '{}');
+    writeFileSync(
+      join(dir, 'package.json'),
+      JSON.stringify({
+        dependencies: { b: 'file:../../b/', c: '^1.0.0' },
+        devDependencies: { gone: 'file:../nowhere' },
+        overrides: { x: { y: 'file:../../b' } },
+      }),
+    );
+    const manifest = {
+      packages: { './a/pkg': { kind: 'standalone', member: false }, './b': { kind: 'standalone', member: false } },
+    } as unknown as NpmManifest;
+    const facts = structuredClone(celFacts(root, manifest)) as unknown as Facts;
+
+    assert.deepEqual(fileLinksOf(facts, './a/pkg'), [
+      { field: 'dependencies', name: 'b', spec: 'file:../../b/', target: './b' },
+      { field: 'devDependencies', name: 'gone', spec: 'file:../nowhere' },
+      { field: 'overrides', name: 'y', spec: 'file:../../b', target: './b' },
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('DISTR-02.1: an entry inside the previous generation that carries a distribution is reported', () => {
+  const manifest = realManifest();
+  distributionOf(manifest, './host-contracts-cleartext/v13/pkg')['npm'] = { release: 'here', since: '0.13.0' };
+
+  assert.deepEqual(findings(factsOf(manifest)), { 'DISTR-02.1': ['./host-contracts-cleartext/v13/pkg'] });
+  assert.match(
+    messages(factsOf(manifest), 'DISTR-02.1')['./host-contracts-cleartext/v13/pkg'] ?? '',
+    / \(inside \.\/host-contracts-cleartext\/v13\)$/,
+  );
+});
+
+test('DISTR-02.2: a published entry outside the previous generation without a distribution is reported', () => {
+  const manifest = realManifest();
+  delete (manifest.packages['./host-contracts-cleartext/v14/pkg'] as { distribution?: unknown }).distribution;
+
+  assert.deepEqual(findings(factsOf(manifest)), { 'DISTR-02.2': ['./host-contracts-cleartext/v14/pkg'] });
+});
+
+test('DISTR-03.1 and DISTR-03.2: a file: link of an entry with soldeer, or with a tree, is reported', () => {
+  const facts = factsOf(realManifest());
+  fileLinksOf(facts, FORGE_PAYLOAD).push({ field: 'dependencies', name: 'b', spec: 'file:../b', target: './common' });
+
+  assert.deepEqual(findings(facts), { 'DISTR-03.1': [FORGE_PAYLOAD], 'DISTR-03.2': [FORGE_PAYLOAD] });
+  assert.match(messages(facts, 'DISTR-03.1')[FORGE_PAYLOAD] ?? '', / \(dependencies b file:\.\.\/b\)$/);
+
+  const tree = realManifest();
+  delete (distributionOf(tree, FORGE_PAYLOAD) as { soldeer?: unknown }).soldeer;
+  const treeFacts = factsOf(tree);
+  fileLinksOf(treeFacts, FORGE_PAYLOAD).push({ field: 'devDependencies', name: 'b', spec: 'file:../b' });
+
+  assert.deepEqual(findings(treeFacts), { 'DISTR-03.2': [FORGE_PAYLOAD] });
+});
+
+test('DISTR-03.3: a rendered entry whose file: link targets no npm-published entry is reported', () => {
+  const facts = factsOf(realManifest());
+  const [link] = fileLinksOf(facts, TEMPLATE_PAYLOAD);
+  assert.ok(link !== undefined);
+  link.target = './hardhat/v2/plugin/pkg';
+  fileLinksOf(facts, TEMPLATE_PAYLOAD).push({ field: 'devDependencies', name: 'gone', spec: 'file:../gone' });
+
+  assert.deepEqual(findings(facts), { 'DISTR-03.3': [TEMPLATE_PAYLOAD] });
+  assert.match(
+    messages(facts, 'DISTR-03.3')[TEMPLATE_PAYLOAD] ?? '',
+    / \(@fhevm\/hardhat-plugin-v3 \.\/hardhat\/v2\/plugin\/pkg, gone file:\.\.\/gone\)$/,
+  );
+});
+
+test('DISTR-04.1: two entries on one git.repository, spelled with .git or another case, are both reported', () => {
+  const manifest = realManifest();
+  const git = structuredClone(distributionOf(manifest, FORGE_PAYLOAD)['git']) as Record<string, unknown>;
+  git['repository'] = 'https://github.com/Zama-AI/fhevm-forge.git';
+  // Rendered, so the plugin's file: link to the npm-published v14 payload breaks no other rule.
+  git['content'] = { kind: 'rendered' };
+  distributionOf(manifest, './hardhat/v3/plugin/pkg')['git'] = git;
+
+  assert.deepEqual(findings(factsOf(manifest)), { 'DISTR-04.1': [FORGE_PAYLOAD, './hardhat/v3/plugin/pkg'] });
+});
+
+test('DISTR-05.1: an npm-published package.json that sets private is reported, never one that is not npm-published', () => {
+  const facts = factsOf(realManifest());
+  facts.packages['./host-contracts-cleartext/v14/pkg']!.packageJson.private = false;
+  facts.packages['./hardhat/v2/plugin/pkg']!.packageJson.private = true;
+  facts.packages[TEMPLATE_PAYLOAD]!.packageJson.private = true;
+
+  assert.deepEqual(findings(facts), { 'DISTR-05.1': ['./host-contracts-cleartext/v14/pkg'] });
+  assert.match(messages(facts, 'DISTR-05.1')['./host-contracts-cleartext/v14/pkg'] ?? '', / \(private false\)$/);
 });

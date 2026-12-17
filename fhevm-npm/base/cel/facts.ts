@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { type NpmManifest, isNpmPackage } from '../../manifest.ts';
 import { normalizeRepository } from '../bump-vendored.ts';
 import { isUnder } from '../bump-selector.ts';
@@ -13,6 +13,7 @@ const DERIVED_FIELDS = [
   'installationRoot',
   'workspacesEntry',
   'npmDistributed',
+  'fileLinks',
 ] as const;
 
 /**
@@ -25,6 +26,9 @@ const DERIVED_FIELDS = [
  * - `workspacesEntry`, for the same members: its key as its root's `workspaces` writes it, relative to the root,
  *   without a leading `./` (member `./hardhat/v2/plugin/pkg` of root `./hardhat/v2` is `plugin/pkg`).
  * - `npmDistributed`, for a `published` entry only: whether its `distribution` has the key `npm` (DISTD-04).
+ * - `fileLinks`: each `file:` link of its package.json, in `dependencies`, `devDependencies`, `peerDependencies`,
+ *   `optionalDependencies` or `overrides` (at any depth), as `field`, `name`, `spec`, and `target`: the manifest key
+ *   the link resolves to, absent when no entry has that key (DISTR-03.3).
  * Round-tripped through JSON, so no `undefined` reaches CEL.
  */
 export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly<Record<string, unknown>> {
@@ -55,16 +59,18 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
       const devOwners = Object.entries(manifest.packages)
         .filter(([, owner]) => owner.kind === 'dev' && owner.publishedRelPath === key)
         .map(([ownerKey]) => ownerKey);
+      const packageJson = readPackageJson(join(workspaceRoot, key, 'package.json'));
       return [
         key,
         {
           ...entry,
-          packageJson: readPackageJson(join(workspaceRoot, key, 'package.json')),
+          packageJson,
           ...(generation === undefined ? {} : { generation }),
           pins,
           devOwners,
           ...membership(key, entry),
           ...(entry.kind === 'published' ? { npmDistributed: isNpmPackage(entry) } : {}),
+          fileLinks: fileLinks(key, packageJson, manifest),
         },
       ];
     }),
@@ -83,6 +89,44 @@ function membership(
 
   const workspacesEntry = installationRoot === '.' ? key.slice('./'.length) : key.slice(installationRoot.length + 1);
   return { installationRoot, workspacesEntry };
+}
+
+/** The dependency fields of a package.json whose `file:` links a render must resolve (DISTR-03). */
+const LINK_FIELDS = [
+  'dependencies',
+  'devDependencies',
+  'peerDependencies',
+  'optionalDependencies',
+  'overrides',
+] as const;
+
+type FileLink = { readonly field: string; readonly name: string; readonly spec: string; readonly target?: string };
+
+/** Each `file:` link of a package.json, with the manifest key it resolves to from the folder of `key`. */
+function fileLinks(key: string, packageJson: unknown, manifest: NpmManifest): readonly FileLink[] {
+  if (!isRecord(packageJson)) return [];
+
+  return LINK_FIELDS.flatMap((field) =>
+    linksOf(packageJson[field]).map(({ name, spec }) => {
+      const resolved = posix.normalize(posix.join(key, spec.slice('file:'.length)));
+      const target = resolved === '.' ? '.' : `./${resolved.replace(/\/$/, '')}`;
+      return { field, name, spec, ...(target in manifest.packages ? { target } : {}) };
+    }),
+  );
+}
+
+/** The `file:` specs of a dependency field, nested overrides included, each under the name it is written for. */
+function linksOf(value: unknown): readonly { readonly name: string; readonly spec: string }[] {
+  if (!isRecord(value)) return [];
+
+  return Object.entries(value).flatMap(([name, spec]) => {
+    if (typeof spec === 'string') return spec.startsWith('file:') ? [{ name, spec }] : [];
+    return linksOf(spec);
+  });
+}
+
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function readPackageJson(path: string): unknown {

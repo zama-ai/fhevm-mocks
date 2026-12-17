@@ -1,0 +1,4 @@
+// DISTR-02.2: every published entry outside every previous generation's path carries a distribution.
+self.packages.filter(k, self.packages[k].kind == 'published' && !has(self.packages[k].distribution)
+  && !(has(self.generations) && self.generations.exists(f, has(self.generations[f].previous)
+    && (k == self.generations[f].previous.path || k.startsWith(self.generations[f].previous.path + '/')))))

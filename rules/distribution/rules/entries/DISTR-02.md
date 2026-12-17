@@ -1,12 +1,10 @@
 ---
 id: DISTR-02
-tag: GAP
+tag: HOLD
 group: Declaration
 short: A copy of the previous generation is never distributed; every other published entry is.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - DISTI-03
 ---
 
 ## Rule
@@ -24,7 +22,7 @@ Not DISTR-02: what the copy holds, NR-27.
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-02 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-02 holds. Exit 1: findings. Exit 2: not decided. Each sub-rule is an expression in
-`rules/distribution/checks/<sub-rule>.cel`, listed in `fhevm-npm/cel/npm-manifest.rules.json`.
+Script: `./fhevm-npm-cli check --rule DISTR-02 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-02 holds. Exit 1: findings. Exit 2: not decided. Each
+sub-rule is an expression in `rules/distribution/checks/<sub-rule>.cel`, listed in
+`fhevm-npm/cel/npm-manifest.rules.json`.

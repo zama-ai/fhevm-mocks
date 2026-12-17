@@ -93,6 +93,34 @@
       "id": "VENDR-01.4",
       "tag": "NR-42b",
       "message": "package.json declares fhevm.vendoredFrom, but the entry has no pinned copy"
+    },
+    {
+      "id": "DISTR-02.1",
+      "message": "an entry inside a previous generation carries a distribution"
+    },
+    {
+      "id": "DISTR-02.2",
+      "message": "a published entry outside every previous generation carries no distribution"
+    },
+    {
+      "id": "DISTR-03.1",
+      "message": "an entry with soldeer has a file: link"
+    },
+    {
+      "id": "DISTR-03.2",
+      "message": "an entry with git.content.kind tree has a file: link"
+    },
+    {
+      "id": "DISTR-03.3",
+      "message": "a rendered entry has a file: link whose target is not an npm-published entry"
+    },
+    {
+      "id": "DISTR-04.1",
+      "message": "its git.repository is the repository of another entry"
+    },
+    {
+      "id": "DISTR-05.1",
+      "message": "an npm-published package.json sets private"
     }
   ]
 }

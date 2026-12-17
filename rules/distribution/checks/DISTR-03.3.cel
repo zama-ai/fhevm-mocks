@@ -1,0 +1,8 @@
+// DISTR-03.3: with git.content.kind rendered, each file: link targets an npm-published entry (DISTD-04).
+self.packages.filter(k, has(self.packages[k].distribution) && has(self.packages[k].distribution.git)
+  && self.packages[k].distribution.git.content.kind == 'rendered'
+  && self.packages[k].fileLinks.exists(l, !(has(l.target) && has(self.packages[l.target].distribution)
+    && has(self.packages[l.target].distribution.npm) && self.packages[l.target].distribution.npm.release == 'here')))
+  .map(k, [k, self.packages[k].fileLinks.filter(l, !(has(l.target) && has(self.packages[l.target].distribution)
+    && has(self.packages[l.target].distribution.npm) && self.packages[l.target].distribution.npm.release == 'here'))
+    .map(l, l.name + ' ' + (has(l.target) ? l.target : l.spec)).join(', ')])

@@ -62,15 +62,13 @@ DISTR-01 holds. Exit 1: findings. Exit 2: not decided.
 
 <a id="distr-02"></a>
 
-## DISTR-02 `[GAP]`
+## DISTR-02 `[HOLD]`
 
 > A copy of the previous generation is never distributed; every other published entry is.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DISTI-03.
 
 #### Rule
 
@@ -87,22 +85,20 @@ Not DISTR-02: what the copy holds, NR-27.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-02 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-02 holds. Exit 1: findings. Exit 2: not decided. Each sub-rule is an expression in
-`rules/distribution/checks/<sub-rule>.cel`, listed in `fhevm-npm/cel/npm-manifest.rules.json`.
+Script: `./fhevm-npm-cli check --rule DISTR-02 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-02 holds. Exit 1: findings. Exit 2: not decided. Each
+sub-rule is an expression in `rules/distribution/checks/<sub-rule>.cel`, listed in
+`fhevm-npm/cel/npm-manifest.rules.json`.
 
 <a id="distr-03"></a>
 
-## DISTR-03 `[GAP]`
+## DISTR-03 `[HOLD]`
 
 > A render resolves outside fhevm-mocks: no `file:` link with `tree` or Soldeer; with `rendered`, each `file:` target is npm-published.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DISTI-03.
 
 #### Rule
 
@@ -121,23 +117,21 @@ Not DISTR-03: what an npm tarball may link to, NR-15. DISTR-07.1 implies DISTR-0
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-03 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-03 holds. Exit 1: findings. Exit 2: not decided. Each sub-rule is an expression in
-`rules/distribution/checks/<sub-rule>.cel`, listed in `fhevm-npm/cel/npm-manifest.rules.json`. It reads `package.json`
-through `fhevm-npm/base/cel/facts.ts`; DISTR-03.3 needs one new fact, the key a `file:` link resolves to.
+Script: `./fhevm-npm-cli check --rule DISTR-03 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-03 holds. Exit 1: findings. Exit 2: not decided. Each
+sub-rule is an expression in `rules/distribution/checks/<sub-rule>.cel`, listed in
+`fhevm-npm/cel/npm-manifest.rules.json`. It reads `package.json` through `fhevm-npm/base/cel/facts.ts`; DISTR-03.3 reads
+its fact `fileLinks`, the key each `file:` link resolves to.
 
 <a id="distr-04"></a>
 
-## DISTR-04 `[GAP]`
+## DISTR-04 `[HOLD]`
 
 > No two distribution entries name the same `git.repository`.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DISTI-03.
 
 #### Rule
 
@@ -150,22 +144,19 @@ trailing `.git` and without case.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-04 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-04 holds. Exit 1: findings. Exit 2: not decided. The expression is `rules/distribution/checks/DISTR-04.1.cel`,
-listed in `fhevm-npm/cel/npm-manifest.rules.json`.
+Script: `./fhevm-npm-cli check --rule DISTR-04 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-04 holds. Exit 1: findings. Exit 2: not decided. The
+expression is `rules/distribution/checks/DISTR-04.1.cel`, listed in `fhevm-npm/cel/npm-manifest.rules.json`.
 
 <a id="distr-05"></a>
 
-## DISTR-05 `[GAP]`
+## DISTR-05 `[HOLD]`
 
 > An npm-published entry's `package.json` does not set `private`.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DISTI-03.
 
 #### Rule
 
@@ -179,14 +170,9 @@ NR-09 cites this rule for `private`.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-05 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-05 holds. Exit 1: findings. Exit 2: not decided. The expression is `rules/distribution/checks/DISTR-05.1.cel`,
-listed in `fhevm-npm/cel/npm-manifest.rules.json`.
-
-Until then: `rules/distribution/checks/DISTR-05.sh {param:root}`, run from the validator's repository. It runs
-`check names`, which reads `kind: published`, finds `private: true` but not `private: false`, and prints NR-09; exit 0
-proves nothing on the open issues.
+Script: `./fhevm-npm-cli check --rule DISTR-05 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-05 holds. Exit 1: findings. Exit 2: not decided. The
+expression is `rules/distribution/checks/DISTR-05.1.cel`, listed in `fhevm-npm/cel/npm-manifest.rules.json`.
 
 <a id="distr-06"></a>
 

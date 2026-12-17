@@ -1,0 +1,7 @@
+// DISTR-02.1: no entry inside the path of a previous generation carries a distribution.
+self.packages.filter(k, has(self.packages[k].distribution) && has(self.generations)
+  && self.generations.exists(f, has(self.generations[f].previous)
+    && (k == self.generations[f].previous.path || k.startsWith(self.generations[f].previous.path + '/'))))
+  .map(k, [k, 'inside ' + self.generations.filter(f, has(self.generations[f].previous)
+    && (k == self.generations[f].previous.path || k.startsWith(self.generations[f].previous.path + '/')))
+    .map(f, self.generations[f].previous.path)[0]])

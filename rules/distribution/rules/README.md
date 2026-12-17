@@ -14,9 +14,8 @@ in [definitions/](../definitions/README.md), `DISTD-<NN>`, and the release in th
 
 ## Rule tags until `make ci` runs these checks
 
-No command decides a rule of this book yet: every rule is `GAP`, and its `issues` field names the issues that close the
-gap. A rule is `HOLD` when `./fhevm-npm-cli check --rule <ID>` exits 0 on the repository and its `issues` field names
-no open issue.
+A rule is `HOLD` when `./fhevm-npm-cli check --rule <ID>` exits 0 on the repository and its `issues` field names no
+open issue. Otherwise it is `GAP`, and its `issues` field names the issues that close the gap.
 
 <!-- BEGIN GENERATED INDEX. Edit the entry files, then run generate-index.mjs. -->
 
@@ -43,14 +42,14 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Declaration
 
-| ID                                      | Short rule                                                                                                                                                      | Old number | Issues   |
-| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
-| [DISTR-01](entries/DISTR-01.md) `[GAP]` | `distribution`, `consumerTests` and `previous` have the shape the schema states: which destinations, which fields each needs, and `null` written for "not yet". |            | DISTI-02 |
-| [DISTR-02](entries/DISTR-02.md) `[GAP]` | A copy of the previous generation is never distributed; every other published entry is.                                                                         |            | DISTI-03 |
-| [DISTR-03](entries/DISTR-03.md) `[GAP]` | A render resolves outside fhevm-mocks: no `file:` link with `tree` or Soldeer; with `rendered`, each `file:` target is npm-published.                           |            | DISTI-03 |
-| [DISTR-04](entries/DISTR-04.md) `[GAP]` | No two distribution entries name the same `git.repository`.                                                                                                     |            | DISTI-03 |
-| [DISTR-05](entries/DISTR-05.md) `[GAP]` | An npm-published entry's `package.json` does not set `private`.                                                                                                 |            | DISTI-03 |
-| [DISTR-06](entries/DISTR-06.md) `[GAP]` | Every job that publishes to npmjs.com is preceded by the publish guard on the payload it publishes, in that job or in a job it needs.                           |            | DISTI-04 |
+| ID                                       | Short rule                                                                                                                                                      | Old number | Issues   |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [DISTR-01](entries/DISTR-01.md) `[GAP]`  | `distribution`, `consumerTests` and `previous` have the shape the schema states: which destinations, which fields each needs, and `null` written for "not yet". |            | DISTI-02 |
+| [DISTR-02](entries/DISTR-02.md) `[HOLD]` | A copy of the previous generation is never distributed; every other published entry is.                                                                         |            |          |
+| [DISTR-03](entries/DISTR-03.md) `[HOLD]` | A render resolves outside fhevm-mocks: no `file:` link with `tree` or Soldeer; with `rendered`, each `file:` target is npm-published.                           |            |          |
+| [DISTR-04](entries/DISTR-04.md) `[HOLD]` | No two distribution entries name the same `git.repository`.                                                                                                     |            |          |
+| [DISTR-05](entries/DISTR-05.md) `[HOLD]` | An npm-published entry's `package.json` does not set `private`.                                                                                                 |            |          |
+| [DISTR-06](entries/DISTR-06.md) `[GAP]`  | Every job that publishes to npmjs.com is preceded by the publish guard on the payload it publishes, in that job or in a job it needs.                           |            | DISTI-04 |
 
 ## Destinations
 
