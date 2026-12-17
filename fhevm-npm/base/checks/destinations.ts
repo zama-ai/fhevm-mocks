@@ -446,8 +446,15 @@ export async function inspectGit(
   for (const [key, distribution] of entriesWith(manifest, report, options.keys, withGit, 'git')) {
     const git = distribution.git;
     if (git === undefined) continue;
+    // A two-way destination is DISTR-12's: named only when it was asked for.
+    if (git.sync.mode === 'two-way') {
+      if (options.keys !== undefined) {
+        report.undecided.push(`${key}: a two-way destination: check distribution git-sync (DISTR-12)`);
+      }
+      continue;
+    }
     if (git.content.kind !== 'tree') {
-      report.undecided.push(`${key}: the ${git.content.kind} content kind has no render yet (plan step 3.11)`);
+      report.undecided.push(`${key}: the ${git.content.kind} content kind has no one-way render`);
       continue;
     }
     const releases = releasesFrom(manifest, report, sources, key, git.history.since, options.release);

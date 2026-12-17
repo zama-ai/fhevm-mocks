@@ -47,3 +47,22 @@ Add the push through `mirror-<tag>` and a pull request that merges exactly the t
 "in sync" or "ahead". Run the first import, then the first push. Needs DISTI-07.
 
 Affects DISTR-12.1, DISTR-12.2, DISTR-12.3, DISTR-12.4, DISTR-12.5.
+
+<a id="disti-10"></a>
+
+## DISTI-10: No publish guard for Git and Soldeer `[TODO]`
+
+> distribution can-publish takes --to npm only; --to git and --to soldeer are missing.
+
+#### Gap
+
+The DISTD-15 publish guard, `distribution can-publish <key> --to npm`, guards npm only. No guard runs before the first
+write to a Git or a Soldeer destination.
+
+#### Fix
+
+Add `--to git`, which the mirror engine runs before its first write and which refuses a payload with no `git` block,
+and `--to soldeer`, one more CI step in the Soldeer workflow, which refuses a payload with no `soldeer` block. Owner
+decision, 2026-12-17 (MODEL 10.6, item 4).
+
+Affects DISTD-15.

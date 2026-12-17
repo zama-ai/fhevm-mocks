@@ -465,15 +465,21 @@ test('DISTR-11.6: a release the mirror holds and npm does not is a finding', asy
   hits(await inspectMirror(undefined, world), 'DISTR-11.6', `npmjs.com does not serve ${NAME}@0.14.0`);
 });
 
-test('DISTR-11: a mirror that cannot be fetched is not decided; the rendered template waits for 3.11', async () => {
+test('DISTR-11: a mirror that cannot be fetched is not decided; a two-way destination is left to DISTR-12', async () => {
   const unfetched = await inspectGit(WORKSPACE_ROOT, MANIFEST, OPTIONS(rightWorld()));
   assert.match(unfetched.undecided[0] ?? '', /cannot be fetched/);
   assert.deepEqual(unfetched.checked, []);
+  assert.deepEqual(
+    unfetched.undecided.filter((line) => line.includes('fhevm-hardhat-template')),
+    [],
+  );
   const template = await inspectGit(WORKSPACE_ROOT, MANIFEST, {
     ...OPTIONS(rightWorld()),
     keys: ['./hardhat/v3/fhevm-hardhat-template/pkg'],
   });
-  assert.match(template.undecided[0] ?? '', /rendered content kind has no render yet/);
+  assert.deepEqual(template.undecided, [
+    './hardhat/v3/fhevm-hardhat-template/pkg: a two-way destination: check distribution git-sync (DISTR-12)',
+  ]);
 });
 
 // ---------------------------------------------------------------------------------------------------------------------

@@ -21,8 +21,9 @@ Issues: DISTI-07.
 Terms: DISTD-01 distribution entry, VERSD-04 release, DISTD-04 npm-distributed package, DISTD-06 render, DISTD-07
 compared file, DISTD-08 since, DISTD-09 layout, DISTD-10 sync mode, DISTD-16 mirror commit.
 
-Scope: the `git` destination of every distribution entry, read on GitHub; DISTR-11.1 to DISTR-11.4 only with a
-non-`null` `git.history.since`, for each release from there. Level: TypeScript, network.
+Scope: the `git` destination of every distribution entry with `git.sync.mode: one-way` (a `two-way` one is DISTR-12's),
+read on GitHub; DISTR-11.1 to DISTR-11.4 only with a non-`null` `git.history.since`, for each release from there.
+Level: TypeScript, network.
 
 **DISTR-11.1** The destination holds the tag `vX.Y.Z` for each release from `git.history.since`. A prerelease tag
 `vX.Y.Z-A` is a finding; other tags are not the mirror's (DISTD-09).
