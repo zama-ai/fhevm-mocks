@@ -1221,7 +1221,7 @@ Why:
     .option(
       '--allow-downgrade',
       'accept a central version that does not increase against HEAD, for one that was never published; pair with ' +
-        '--check-npmjs. A central version below a release is refused all the same (VERSR-04)',
+        '--check-npmjs. A central version that breaks VERSR-04.1 is refused all the same',
       false,
     )
     .action((options: { readonly dryRun: boolean; readonly checkNpmjs: boolean; readonly allowDowngrade: boolean }) => {
@@ -1301,7 +1301,10 @@ Why:
     });
   publish
     .command('check <payload>')
-    .description('Build the tarball and check that it is safe to publish.')
+    .description(
+      'Check that the tarball `publish pack` built is safe to publish. It builds none: run `publish pack <payload>` first, ' +
+        'else it exits 2.',
+    )
     .option(
       '-o, --out-dir <dir>',
       'where `publish pack` put the tarball; defaults to npm-manifest.json#tarballs.relPath',
