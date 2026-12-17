@@ -7,6 +7,7 @@ import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
 import { inspectPathFormsInWorkspace } from '../base/checks/path-forms.ts';
 import { REVIEWED_FILE, validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
+import { vendoredOriginViolations } from '../base/checks/vendoring-rules.ts';
 import { isJsonObject } from '../base/json.ts';
 import { regLookup } from '../base/reg.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
@@ -59,6 +60,7 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => readonly 
       workspaceRoot: input.workspaceRoot,
       reviewed: readFileSync(join(VALIDATOR_REPOSITORY, REVIEWED_FILE), 'utf8').split('\n').filter(Boolean),
     }),
+  'VENDR-02': (input: RuleChecksInput) => vendoredOriginViolations(input.workspaceRoot, input.manifest),
 };
 
 /** The repository of this validator, which holds the reviewed list of TOPOR-06.1, whatever the root it checks. */

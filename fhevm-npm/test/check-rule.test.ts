@@ -523,6 +523,74 @@ for (const mutant of MUTANTS) {
   });
 }
 
+/** The vendored copies of the real tree, and the folders of their local sources, added to a copy of it. */
+function copyVendoredCopies(workspace: string): void {
+  for (const [key, entry] of Object.entries(SOURCE_MANIFEST['packages'] as JsonObject)) {
+    for (const element of ((entry as JsonObject)['vendored'] ?? []) as JsonObject[]) {
+      const relPath = String(element['relPath']).slice(2);
+      const from = join(packageDirectory(SOURCE_WORKSPACE, key), relPath);
+      const to = join(packageDirectory(workspace, key), relPath);
+      const files = element['files'] as string[] | undefined;
+      if (files === undefined) cpSync(from, to, { recursive: true });
+      for (const file of files ?? []) cpSync(join(from, file), join(to, file));
+      if (typeof element['source'] === 'string') {
+        const source = String(element['source']).slice(2);
+        cpSync(join(SOURCE_WORKSPACE, source), join(workspace, source), { recursive: true });
+      }
+    }
+  }
+}
+
+/** The first file of the first copy of `key` at `relPath`, in a copy of the real tree. */
+function firstCopiedFile(input: {
+  readonly workspace: string;
+  readonly key: string;
+  readonly relPath: string;
+}): string {
+  const folder = join(packageDirectory(input.workspace, input.key), input.relPath.slice(2));
+  const file = readdirSync(folder, { recursive: true, withFileTypes: true }).find((each) => each.isFile());
+  assert.ok(file, `${input.key} ${input.relPath} holds a file`);
+  return join(file.parentPath, file.name);
+}
+
+/** check --rule `ruleId` on a copy of the real tree with its vendored copies, after `mutate`. */
+function checkVendoring(ruleId: string, mutate: (workspace: string) => void = () => {}): CheckRuleResult {
+  const copy = copyRealTree();
+  try {
+    copyVendoredCopies(copy.workspace);
+    mutate(copy.workspace);
+    return checkRule({ workspaceRoot: copy.workspace, ruleId });
+  } finally {
+    copy.cleanup();
+  }
+}
+
+test('VENDR-02 holds on a copy of the real tree with its vendored copies: exit 0 and no line', () => {
+  assert.deepEqual(checkVendoring('VENDR-02'), { findings: [], undecided: [], exitCode: 0 });
+});
+
+for (const [subRule, key, relPath] of [
+  ['VENDR-02.1', './hardhat/v3/plugin/pkg', './src/internal/vendored'],
+  ['VENDR-02.2', './host-contracts-cleartext/v14', './internal/zama-config'],
+] as const) {
+  test(`${subRule}: a copy of ${key} ${relPath} edited by hand fails check --rule VENDR-02`, () => {
+    const result = checkVendoring('VENDR-02', (workspace: string) => {
+      const file = firstCopiedFile({ workspace, key, relPath });
+      writeFileSync(file, `${readFileSync(file, 'utf8')}// edited by hand\n`);
+    });
+
+    assert.ok(
+      result.findings.some((line: string) => line.startsWith(`${subRule} `)),
+      describe(result),
+    );
+    assert.ok(
+      result.findings.every((line: string) => line.startsWith('VENDR-02.')),
+      describe(result),
+    );
+    assert.equal(result.exitCode, 1, describe(result));
+  });
+}
+
 test('A3: a rule is still decided when the manifest does not load', () => {
   const copy = copyRealTree();
   try {
