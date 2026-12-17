@@ -91,8 +91,11 @@ export class MirrorFailure extends Error {}
 
 const RELEASE_TAG = /^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const GITHUB_SLUG = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-/** The consumer-test marker of a README (scripts/forge-consumer-test.sh); a release without it needs a backfill. */
-const MARKER = '<!-- consumer-test: ';
+/**
+ * The README markers the consumer test reads (scripts/forge-consumer-test.sh): the quickstart, and the foundry.toml
+ * of a forge install. A release whose README lacks one of them predates the markers, and needs a backfill (DISTI-09).
+ */
+const MARKERS = ['<!-- consumer-test: ', '<!-- consumer-test-forge: '] as const;
 
 export function processIo(workspaceRoot: string, manifest: NpmManifest, key: string): MirrorIo {
   return {
@@ -627,11 +630,11 @@ class MirrorRun {
   /** Given, or automatic for a release older than the first whose README has the markers; otherwise required. */
   private chooseBackfill(): void {
     if (this.backfill) return;
-    if (this.readme(this.tag).includes(MARKER)) return;
-    const first = this.lineReleasesAll().find((tag) => this.readme(tag).includes(MARKER));
+    if (this.hasMarkers(this.tag)) return;
+    const first = this.lineReleasesAll().find((tag) => this.hasMarkers(tag));
     if (first !== undefined && versionOrder(this.version, first.slice(1)) > 0) {
       throw new MirrorFailure(
-        `the README of ${this.tag} has no consumer-test marker, but ${first}'s has: give --backfill if that is intended`,
+        `the README of ${this.tag} lacks a consumer-test marker that ${first}'s has: give --backfill if that is intended`,
       );
     }
     this.backfill = true;
@@ -640,6 +643,11 @@ class MirrorRun {
 
   private lineReleasesAll(): readonly string[] {
     return releasesFromSince(this.workspaceRoot, this.key, this.entry.since);
+  }
+
+  private hasMarkers(tag: string): boolean {
+    const readme = this.readme(tag);
+    return MARKERS.every((marker) => readme.includes(marker));
   }
 
   private readme(tag: string): string {

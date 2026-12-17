@@ -13,7 +13,12 @@ import type { NpmManifest } from '../manifest.ts';
 
 const KEY = './pkg';
 const MIRROR = 'test-owner/test-mirror';
-const MARKER = '<!-- consumer-test: src/Counter.sol -->';
+/** The README markers the consumer test reads: the quickstart, and the foundry.toml of a forge install. */
+const MARKERS = {
+  all: '<!-- consumer-test: src/Counter.sol -->\n<!-- consumer-test-forge: foundry.toml -->',
+  quickstart: '<!-- consumer-test: src/Counter.sol -->',
+  none: '',
+} as const;
 
 type World = {
   readonly root: string;
@@ -53,7 +58,7 @@ function manifestOf(kind: 'tree' | 'rendered' = 'tree', since = '0.14.0'): NpmMa
 }
 
 /** Commits pkg/ at `version` and tags it, with fixed identities and dates so that builds are reproducible. */
-function release(source: string, version: string, index: number, markers = true): void {
+function release(source: string, version: string, index: number, markers: keyof typeof MARKERS = 'all'): void {
   mkdirSync(join(source, 'pkg', 'src'), { recursive: true });
   writeFileSync(
     join(source, 'pkg', 'package.json'),
@@ -63,7 +68,7 @@ function release(source: string, version: string, index: number, markers = true)
       repository: { type: 'git', url: 'git+https://github.com/test-owner/source.git', directory: 'pkg' },
     })}\n`,
   );
-  writeFileSync(join(source, 'pkg', 'README.md'), markers ? `# pkg\n\n${MARKER}\n` : '# pkg\n');
+  writeFileSync(join(source, 'pkg', 'README.md'), `# pkg\n\n${MARKERS[markers]}\n`);
   writeFileSync(join(source, 'pkg', 'src', 'A.sol'), `contract A { uint v${String(index)}; }\n`);
   const date = `2026-0${String(index + 1)}-01T12:00:00+02:00`;
   git(source, ['add', '-A']);
@@ -408,9 +413,9 @@ withWorld(
 withWorld(
   'a release without README markers older than the first with them gets the backfill; a later one is refused',
   async (world) => {
-    release(world.source, '0.14.0', 0, false);
-    release(world.source, '0.14.1', 1, true);
-    release(world.source, '0.14.2', 2, false);
+    release(world.source, '0.14.0', 0, 'none');
+    release(world.source, '0.14.1', 1, 'all');
+    release(world.source, '0.14.2', 2, 'none');
     git(world.source, ['push', '-q', 'origin', '--tags']);
     assert.equal(await step(world, 'main', 'v0.14.0'), 0);
     assert.equal(await step(world, 'build', 'v0.14.0'), 0);
@@ -526,3 +531,21 @@ test('forge-mirror-by-hand.sh pins the engine it runs, not only the scripts', ()
     /pinned_differences\(\) \{[^}]*git diff --name-only "\$PIN_COMMIT" -- "\$\{PINNED_PATHS\[@\]\}"[^}]*git ls-files --others/,
   );
 });
+
+withWorld(
+  'a release whose README lacks one of the markers predates them: final-check runs the backfill (DISTI-09)',
+  async (world) => {
+    // As v0.14.0 and v0.14.1 of zama-ai/fhevm-forge: the quickstart marker, not the forge install one.
+    release(world.source, '0.14.0', 0, 'quickstart');
+    release(world.source, '0.14.1', 1, 'all');
+    release(world.source, '0.14.2', 2, 'quickstart');
+    git(world.source, ['push', '-q', 'origin', '--tags']);
+    git(world.source, ['branch', 'forge-v0.14.0', buildLike(world, 'v0.14.0', '')]);
+    assert.equal(await step(world, 'test', 'v0.14.0'), 0, world.printed.join('\n'));
+    assert.match(world.tests.at(-1) ?? '', /backfill v0\.14\.0$/);
+    // After the first release with every marker, a README without one is refused.
+    git(world.source, ['branch', 'forge-v0.14.2', buildLike(world, 'v0.14.2', '')]);
+    assert.equal(await step(world, 'test', 'v0.14.2'), 1);
+  },
+  [],
+);

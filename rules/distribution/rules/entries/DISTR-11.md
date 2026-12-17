@@ -7,7 +7,6 @@ params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
   - DISTI-07
-  - DISTI-09
 ---
 
 ## Rule

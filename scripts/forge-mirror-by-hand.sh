@@ -68,7 +68,9 @@ PIN_BRANCH="release/0.14.x"                       # where the reviewed mirror sc
 # The reviewed code: the scripts, and the engine they call with what it reads.
 PINNED_PATHS=(scripts/forge-mirror-by-hand.sh scripts/forge-mirror.sh scripts/forge-consumer-test.sh fhevm-npm-cli fhevm-npm npm-manifest.json)
 TAG_FILES=(foundry/forge-fhevm-std/package.json foundry/forge-fhevm-std/foundry.toml) # read by the consumer test
-MARKER='<!-- consumer-test: ' # a README without it predates the markers: its consumer test reads TAG_FILES from the tag
+# The README markers the consumer test reads; a README without one of them predates the markers (DISTI-09): its
+# consumer test reads TAG_FILES from the tag.
+MARKERS=('<!-- consumer-test: ' '<!-- consumer-test-forge: ')
 PKG="foundry/forge-fhevm-std/pkg"
 PREVIEW="forge-${TAG}"
 
@@ -318,7 +320,7 @@ check_pins() { # [verbose]: the code is the reviewed one, and the consumer test 
   while IFS= read -r f; do
     [[ -z "$f" ]] || bad+=("$f")
   done < <(pinned_differences)
-  if git show "refs/tags/$TAG:$PKG/README.md" 2> /dev/null | grep -qF "$MARKER"; then # not a backfill release: the test reads them from this checkout
+  if has_markers; then # not a backfill release: the test reads them from this checkout
     for f in "${TAG_FILES[@]}"; do
       same_file "$f" "$(git rev-parse -q --verify "refs/tags/$TAG:$f" || true)" || versions+=("$f")
     done
@@ -342,6 +344,14 @@ check_pins() { # [verbose]: the code is the reviewed one, and the consumer test 
   fi
   [[ "${1:-}" != verbose ]] || echo "  ok: ${PINNED_PATHS[*]}; the consumer test reads the versions of $TAG"
   return 0
+}
+
+has_markers() { # → true if the README of $TAG has every marker the consumer test reads
+  local readme marker
+  readme="$(git show "refs/tags/$TAG:$PKG/README.md" 2> /dev/null)" || return 1
+  for marker in "${MARKERS[@]}"; do
+    grep -qF "$marker" <<< "$readme" || return 1
+  done
 }
 
 pinned_differences() { # → each pinned path that differs from PIN_COMMIT, or is untracked there, one per line

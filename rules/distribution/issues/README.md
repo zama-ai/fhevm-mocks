@@ -42,6 +42,6 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [DISTI-06](entries/DISTI-06.md) `[RETIRED]` | No network check of the destinations                              | No longer used.                                                                                                   |            |
 | [DISTI-07](entries/DISTI-07.md) `[TODO]`    | No write has run through the mirror engine yet                    | forge-mirror.sh and forge-mirror-by-hand.sh call the mirror command, but no release has been mirrored through it. |            |
 | [DISTI-08](entries/DISTI-08.md) `[TODO]`    | No two-way sync                                                   | no rendered Git render, no check distribution git-sync, no import.                                                |            |
-| [DISTI-09](entries/DISTI-09.md) `[TODO]`    | final-check fails on the releases before the forge install marker | mirror final-check v0.14.0 and v0.14.1 fail; their README lacks consumer-test-forge, and no backfill is chosen.   |            |
+| [DISTI-09](entries/DISTI-09.md) `[RETIRED]` | final-check fails on the releases before the forge install marker | No longer used.                                                                                                   |            |
 
 <!-- END GENERATED INDEX -->
