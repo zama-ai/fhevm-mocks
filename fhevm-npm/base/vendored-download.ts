@@ -41,6 +41,14 @@ export class PinnedTreeDownloadError extends Error {
 }
 
 /**
+ * The tree was read, and a manifest value names a path it does not hold: a finding about the manifest, never a
+ * failure to read, so a caller reports it as it is, with no hint about the download or the cache (VENDI-10).
+ */
+export class PinnedTreeValueError extends Error {
+  override readonly name = 'PinnedTreeValueError';
+}
+
+/**
  * Downloads through the GitHub CLI, which sends the credentials of `gh auth login` locally and of `GH_TOKEN`
  * in CI. An anonymous download no longer works: the upstream `zama-ai/fhevm` is a private repository, and
  * GitHub answers 404 to every anonymous request for it.
@@ -229,7 +237,7 @@ function subtreeOf(extracted: string, source: PinnedSource): string {
 
   const tree = join(extracted, root.name, source.from);
   if (!existsSync(tree)) {
-    throw new Error(`${source.from} does not exist in ${source.repository} at ${source.commit}`);
+    throw new PinnedTreeValueError(`${source.from} does not exist in ${source.repository} at ${source.commit}`);
   }
   return tree;
 }

@@ -32,6 +32,7 @@ import {
   type Downloader,
   type PinnedSource,
   PinnedTreeDownloadError,
+  PinnedTreeValueError,
   pinnedTreeCacheRoot,
   withPinnedTree,
 } from './vendored-download.ts';
@@ -440,7 +441,9 @@ function readOlderFile(
   cacheRoot?: string,
 ): string {
   const content = readTree({ ...source, commit: older.commit }, new Set([file]), download, cacheRoot).get(file);
-  if (content === undefined) throw new Error(`${source.from}/${file} does not exist at ${older.tag}`);
+  if (content === undefined) {
+    throw new PinnedTreeValueError(`${source.from}/${file} does not exist in ${source.repository} at ${older.tag}`);
+  }
   return content;
 }
 
@@ -454,7 +457,7 @@ function readDeployed(
     deployed,
     (tree) =>
       new Map(
-        [...selectDeployedFiles(tree, deployed.folders)].map(([file, path]) => [
+        [...selectDeployedFiles(tree, deployed)].map(([file, path]) => [
           file,
           formatSolidity(readFileSync(path, 'utf8')),
         ]),
@@ -473,10 +476,14 @@ function readDeployed(
  * Any other file comes from the first folder of the list that holds it, so the order decides which copy
  * wins. Files outside `<folder>/contracts/` (`addresses/`, `@openzeppelin/`) are not read.
  */
-export function selectDeployedFiles(tree: string, folders: readonly string[]): ReadonlyMap<string, string> {
-  const byFolder = folders.map((folder) => {
+export function selectDeployedFiles(tree: string, deployed: DeployedSource): ReadonlyMap<string, string> {
+  const byFolder = deployed.folders.map((folder) => {
     const directory = join(tree, folder, 'contracts');
-    if (!existsSync(directory)) throw new Error(`${folder}/contracts does not exist in the deployed tree`);
+    if (!existsSync(directory)) {
+      throw new PinnedTreeValueError(
+        `${folder}/contracts does not exist in ${deployed.repository} at ${deployed.commit}`,
+      );
+    }
 
     return { folder, directory, files: new Set(solidityFilesUnder(directory)) };
   });
@@ -645,13 +652,16 @@ function writeExpected(
 
 /**
  * Why a pinned tree could not be read. A failed download is reported as it is: it never reached the
- * cache, so a hint about the cache would send the reader the wrong way.
+ * cache, so a hint about the cache would send the reader the wrong way. A path the manifest names and a
+ * read tree does not hold is no read failure at all: its message is the finding.
  */
 export function unreadableTreeMessage(source: PinnedSource, error: unknown): string {
   const reason = `unable to read ${source.repository} at ${source.commit}: ${
     error instanceof Error ? error.message : String(error)
   }`;
 
+  // The tree was read: the manifest names a path it does not hold. That is the finding, whole.
+  if (error instanceof PinnedTreeValueError) return error.message;
   if (error instanceof PinnedTreeDownloadError) return reason;
 
   // A commit is immutable, so the tree is downloaded once and kept. The cache lives in the system temp

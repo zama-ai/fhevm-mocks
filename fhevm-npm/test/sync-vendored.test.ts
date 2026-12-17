@@ -492,6 +492,48 @@ test('two sources: a deployed file that upstream does not have, and a stale excl
   }
 });
 
+/** The findings of a sync against `trees`, each asserted to be a wrong manifest value, never a read failure. */
+function wrongValueFindings(trees: Readonly<Record<string, Readonly<Record<string, string>>>>): readonly string[] {
+  const { root, sync } = twoSourcesWorkspace(formattedExpected());
+  try {
+    const messages = sync({ ci: false, download: serving(trees, []) }).violations.map((violation) => violation.message);
+    for (const message of messages) {
+      assert.doesNotMatch(message, /unable to read|pruned/, message);
+    }
+    return messages;
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+}
+
+test('a `from` absent at a readable commit is a finding, not a read failure (VENDI-10, VENDR-03.1)', () => {
+  const moved = Object.fromEntries(
+    Object.entries(UPSTREAM_TREE).map(([path, content]) => [path.replace(UPSTREAM_FROM, 'moved/contracts'), content]),
+  );
+
+  assert.deepEqual(wrongValueFindings({ ...ALL_TREES, [UPSTREAM_COMMIT]: moved }), [
+    `${UPSTREAM_FROM} does not exist in https://github.com/zama-ai/fhevm at ${UPSTREAM_COMMIT}`,
+  ]);
+});
+
+test('a deployed folder without contracts/ at a readable commit is a finding, not a read failure (VENDI-10, VENDR-03.2)', () => {
+  const withoutFolder = Object.fromEntries(
+    Object.entries(DEPLOYED_TREE).filter(([path]) => !path.includes('/InputVerifier/contracts/')),
+  );
+
+  assert.deepEqual(wrongValueFindings({ ...ALL_TREES, [DEPLOYED_COMMIT]: withoutFolder }), [
+    `InputVerifier/contracts does not exist in https://github.com/zama-ai/zama-protocol at ${DEPLOYED_COMMIT}`,
+  ]);
+});
+
+test('a deployedFromOlder file absent at its readable commit is a finding, not a read failure (VENDI-10, VENDR-03.2)', () => {
+  const withoutFile = { [`${UPSTREAM_FROM}/ACL.sol`]: ACL_OLD };
+
+  assert.deepEqual(wrongValueFindings({ ...ALL_TREES, [OLDER_COMMIT]: withoutFile }), [
+    `${UPSTREAM_FROM}/InputVerifier.sol does not exist in https://github.com/zama-ai/fhevm at v0.12.5`,
+  ]);
+});
+
 test('two sources: the digest computed from upstream is the digest of the copies the sync writes', () => {
   const cacheRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-digest-cache-'));
   try {
