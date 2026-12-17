@@ -8,7 +8,7 @@ Read these rules before you change versions.json, a version a package carries, a
 
 ## VERSR-01 `[HOLD]`
 
-> `versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line.
+> `versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line, else on the branch release line.
 
 Parameters:
 
@@ -27,21 +27,25 @@ identifier, the prerelease included, and no build metadata.
 
 **VERSR-01.2** `versions.json#packages` has one key per published package, its manifest key, and no other key.
 
-**VERSR-01.3** Its keys follow the order of the manifest's `packages`.
+**VERSR-01.3** Its keys follow the order of the manifest's `packages`, as `npm-manifest.json` writes them (`list-packages`
+and `version list` sort by key); a VERSR-01.3 finding prints the expected order.
 
 **VERSR-01.4** The central version of a package inside the folder of a live generation starts with that generation's
 `X.Y`, as the D-02 table gives it, followed by `.`; any other starts with the branch release line followed by `.`. A
 generation that will never be released, or an absent branch release line, gives nothing to check. Exempt: a package with
 no release whose central version is `0.0.0`.
 
-To add a payload: add its key to `versions.json` at its manifest place, then run `./fhevm-npm-cli version apply`.
+To add a published package: commit the package, with a `version` in its `package.json`, and its manifest entry; then
+add its key to `versions.json` at its manifest place, with a value VERSR-01.4 allows, and run
+`./fhevm-npm-cli version apply` (on a clean tree: its `--help`).
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-01 --root {param:root}`, run from the validator's repository. Each line is
+Script: `./fhevm-npm-cli check --rule VERSR-01 --root {param:root}`. Each line is
 one finding, under the sub-rule ID it starts with. Exit 0: VERSR-01 holds. Exit 1: findings, schema pattern errors under
-VERSR-01.1. Exit 2: not decided: no readable `versions.json`, or a package at `0.0.0` off its line and the tags not
-fetched (a shallow clone, or no `v*` tag). Level: the schema for .1; TypeScript for .2 and .3; CEL for .4, and
+VERSR-01.1. Exit 2: not decided: `versions.json` unreadable, or off its schema other than by a value's
+pattern (VERSR-01.1), or a package at `0.0.0` off its line and the tags not fetched (no git, a shallow clone, or no
+`v*` tag). Level: the schema for .1; TypeScript for .2 and .3; CEL for .4, and
 TypeScript (git) for its `0.0.0` exemption.
 
 <a id="versr-02"></a>
@@ -77,28 +81,28 @@ the version. An existing file the pattern does not match breaks VERSR-02.3.
 equal to its central version; when that node is a link, the node its `resolved` path names has it.
 
 **VERSR-02.5** The two spots of `FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE` in
-`hardhat/v2/plugin/pkg/src/internal/constants.ts`, the `// <name>@X` comment and the `version` field, hold the central
-version of the payload that the plugin's `file:` link resolves to.
+`hardhat/v2/plugin/pkg/src/internal/constants.ts`, the `// <name>@X` comment and the `version` field, hold the central version of the published package that the plugin's `file:` link resolves to.
+
+Not VERSR-02: a missing lockfile, NR-64; a missing generated file, TOPOR-01.5; which package a consumer lock resolves
+to, NR-66; the `version` of a tarball, NR-63; a doc page's generated block, NR-103.
 
 To change: edit `versions.json`, then run `./fhevm-npm-cli version apply`, on a clean tree or with that one unstaged
-edit (its `--help`); never edit a derived version by hand.
-`version apply` does not write the VERSR-02.5 spots: then run `./fhevm-npm-cli sync hh-v2-constants`. When
-a generated file no longer matches its pattern, run the generator the finding names; when a consumer lock records no
-version, `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`. In a previous generation, set the package's `versions.json` value to its `package.json` version: the one change
-`version apply` accepts there, and it never writes inside that folder.
+edit (its `--help`); never edit a derived version by hand. `version apply` does not write the VERSR-02.5 spots: then run
+`./fhevm-npm-cli sync hh-v2-constants`. When a generated file no longer matches its pattern, run the generator the
+finding names; when a consumer lock records no version, `./fhevm-npm-cli test-consumer-regenerate-package-lock
+<consumer>`. In a previous generation, set the package's `versions.json` value to its `package.json` version: the one
+change `version apply` accepts there, and it never writes inside that folder.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-02 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: VERSR-02 holds. Exit 1: findings. Exit 2: not decided, also
-while `versions.json` breaks VERSR-01. Level: TypeScript (lockfiles and file text); the schema for the form of
-`versionPattern`.
+Script: `./fhevm-npm-cli check --rule VERSR-02 --root {param:root}`. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: VERSR-02 holds. Exit 1: findings. Exit 2: not decided, also while `versions.json` breaks VERSR-01.1, VERSR-01.2 or VERSR-01.3. Level: TypeScript (lockfiles and file text); the schema and the loader for the form of `versionPattern`.
 
 <a id="versr-03"></a>
 
 ## VERSR-03 `[HOLD]`
 
-> In a rendered payload, each `file:` link to another payload becomes the rendered range of the payload the link resolves to by folder.
+> In a rendered npm-distributed package, each `file:` link to another published package becomes the rendered range of the package the link resolves to by folder.
 
 Parameters:
 
@@ -111,22 +115,24 @@ Terms: VERSD-03 rendered range, DISTD-04 npm-distributed package, DISTD-06 rende
 Scope: the DISTD-04 npm-distributed packages that are npm-published: those `./fhevm-npm-cli version list --root
 {param:root}` prints with `npm` or `npm+…` in the column `distribution`, never `npm:none`.
 
-**VERSR-03.1** In the `package.json` of the DISTD-06 npm render of the payload (whose diff `publish render` prints), and
-in the tarball `publish pack` makes from it, each dependency that the source `package.json` declares as a `file:` link
-to another payload carries the rendered range of the payload the link resolves to by folder, not by name.
+**VERSR-03.1** In the rendered `package.json` that `publish render` prints, and in the DISTD-06 npm render (the tarball
+`publish pack` makes), each dependency that the source `package.json` declares as a `file:` link to another published
+package carries the rendered range of the package the link resolves to by folder, not by name.
+
+Not VERSR-03: a dependency that is no `file:` link, NR-15; a `file:` spec left in the tarball, NR-63; the `package.json`
+of a Git `rendered` render (DISTD-06), which no check judges yet.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}`, run from the validator's repository, judges the
-DISTD-06 npm render. `./fhevm-npm-cli publish check <payload>` judges the packed tarball, its range findings under
-VERSR-03.1. Each line is one finding, under the sub-rule ID it starts with. Exit 0: VERSR-03 holds. Exit 1: findings.
+Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}` judges the rendered `package.json`, with no pack.
+`./fhevm-npm-cli publish check <payload>` judges the DISTD-06 npm render, its range findings under VERSR-03.1. Each line is one finding, under the sub-rule ID it starts with. Exit 0: VERSR-03 holds. Exit 1: findings.
 Exit 2: not decided. Level: TypeScript.
 
 <a id="versr-04"></a>
 
 ## VERSR-04 `[HOLD]`
 
-> A central version is never below the highest release of its package on the same `X.Y` line.
+> A central version is never below the highest release of its package on the same `X.Y` line that `HEAD` reaches; a previous generation aside.
 
 Parameters:
 
@@ -137,18 +143,19 @@ Parameters:
 Terms: VERSD-01 central version, VERSD-04 release.
 
 Scope: each published package with a central version, as `./fhevm-npm-cli version list --root {param:root}` lists
-them, except the packages of a previous generation (`generations.<family>.previous.path`); and the releases whose
+them, except the packages of a previous generation (`npm-manifest.json#generations.<family>.previous.path`); and the releases whose
 tag `HEAD` reaches.
 
 **VERSR-04.1** A central version is never below the highest release of its package whose `X.Y` is the central
 version's, in SemVer precedence. Equal is allowed.
 
 To fix a finding: raise the central version to at least that release in `versions.json`, then run
-`./fhevm-npm-cli version apply`. With the release tags fetched, it refuses to apply a central version below a release; `--allow-downgrade`
-does not lift that refusal.
+`./fhevm-npm-cli version apply`. With the release tags fetched, it refuses any central version below a release; `--allow-downgrade` does not lift that
+refusal. It also refuses a changed central version that does not increase against `HEAD:versions.json`;
+`--allow-downgrade` lifts that refusal, and only that one.
 
 #### Check
 
 Script: `./fhevm-npm-cli check --rule VERSR-04 --root {param:root}`, run where the tags are fetched. Each line is one
-finding, under the sub-rule ID it starts with. Exit 0: VERSR-04 holds. Exit 1: findings. Exit 2: not decided, when the
-clone is shallow or holds no `v*` tag. Level: TypeScript (git).
+finding, under the sub-rule ID it starts with. Exit 0: VERSR-04 holds. Exit 1: findings. Exit 2: not decided, without git, or when the clone
+is shallow or holds no `v*` tag. Level: TypeScript (git).

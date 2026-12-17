@@ -3,15 +3,15 @@ id: VERSD-02
 tag: STABLE
 group: Versioning
 name: Derived version
-short: 'A value outside `versions.json` that must equal a VERSD-01 central version byte for byte: the places VERSR-02 lists.'
+short: A value at one of the places VERSR-02 lists; each must equal its VERSD-01 central version byte for byte.
 ---
 
 ## Definition
 
-A derived version is a value in a file other than `versions.json` that must equal a VERSD-01 central version byte for
-byte: the places VERSR-02 lists. A VERSD-03 rendered range is not one.
+A derived version is a value at one of the places VERSR-02.1 to VERSR-02.5 name; each must equal its VERSD-01 central
+version byte for byte. A VERSD-03 rendered range is not one, nor a version in any other place.
 
 ## Test
 
-`./fhevm-npm-cli version check` reads each place VERSR-02 lists; `version list --places` prints them: file,
-field, value, writer, and the rule that owns it, or `none`.
+`./fhevm-npm-cli version list --places` prints each one: file, field, value, writer (`none` in a previous generation)
+and sub-rule; a value it does not print is not one.

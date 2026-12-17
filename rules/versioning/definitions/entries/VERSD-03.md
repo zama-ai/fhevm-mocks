@@ -13,5 +13,6 @@ has a prerelease part. It is the range a rendered `package.json` gives a depende
 
 ## Test
 
-`./fhevm-npm-cli publish render <key>` shows, in its diff, the rendered range of each payload the `package.json` of
-`<key>` links to.
+For a DISTD-04 npm-distributed `<key>`, `./fhevm-npm-cli publish render <key>` shows, in its diff, the rendered range of
+each published package the `package.json` of `<key>` links to. For a Git `rendered` entry (DISTD-06), no command shows
+it yet.

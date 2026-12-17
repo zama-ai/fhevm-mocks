@@ -30,19 +30,19 @@ the version. An existing file the pattern does not match breaks VERSR-02.3.
 equal to its central version; when that node is a link, the node its `resolved` path names has it.
 
 **VERSR-02.5** The two spots of `FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE` in
-`hardhat/v2/plugin/pkg/src/internal/constants.ts`, the `// <name>@X` comment and the `version` field, hold the central
-version of the payload that the plugin's `file:` link resolves to.
+`hardhat/v2/plugin/pkg/src/internal/constants.ts`, the `// <name>@X` comment and the `version` field, hold the central version of the published package that the plugin's `file:` link resolves to.
+
+Not VERSR-02: a missing lockfile, NR-64; a missing generated file, TOPOR-01.5; which package a consumer lock resolves
+to, NR-66; the `version` of a tarball, NR-63; a doc page's generated block, NR-103.
 
 To change: edit `versions.json`, then run `./fhevm-npm-cli version apply`, on a clean tree or with that one unstaged
-edit (its `--help`); never edit a derived version by hand.
-`version apply` does not write the VERSR-02.5 spots: then run `./fhevm-npm-cli sync hh-v2-constants`. When
-a generated file no longer matches its pattern, run the generator the finding names; when a consumer lock records no
-version, `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`. In a previous generation, set the package's `versions.json` value to its `package.json` version: the one change
-`version apply` accepts there, and it never writes inside that folder.
+edit (its `--help`); never edit a derived version by hand. `version apply` does not write the VERSR-02.5 spots: then run
+`./fhevm-npm-cli sync hh-v2-constants`. When a generated file no longer matches its pattern, run the generator the
+finding names; when a consumer lock records no version, `./fhevm-npm-cli test-consumer-regenerate-package-lock
+<consumer>`. In a previous generation, set the package's `versions.json` value to its `package.json` version: the one
+change `version apply` accepts there, and it never writes inside that folder.
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-02 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: VERSR-02 holds. Exit 1: findings. Exit 2: not decided, also
-while `versions.json` breaks VERSR-01. Level: TypeScript (lockfiles and file text); the schema for the form of
-`versionPattern`.
+Script: `./fhevm-npm-cli check --rule VERSR-02 --root {param:root}`. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: VERSR-02 holds. Exit 1: findings. Exit 2: not decided, also while `versions.json` breaks VERSR-01.1, VERSR-01.2 or VERSR-01.3. Level: TypeScript (lockfiles and file text); the schema and the loader for the form of `versionPattern`.

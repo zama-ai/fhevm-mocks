@@ -8,7 +8,7 @@ What the central version of a published package is, its copies, its rendered ran
 
 ## VERSD-01: Central version `[STABLE]`
 
-> The value of `versions.json#packages.<key>` for a published package: the authority for its version.
+> The value of `versions.json#packages.<key>` for a published package: the authority for its version, except in a previous generation, where it follows the `package.json`.
 
 #### Definition
 
@@ -16,7 +16,7 @@ The central version of a TOPOD-06 published package is the value of `versions.js
 in the TOPOD-03 workspace manifest. It is the authority for the package's version: each VERSD-02 derived version
 copies it.
 
-Except in the previous generation of a family (ND-02, `generations.<family>.previous`): its packages are a frozen
+Except in the previous generation of a family (ND-02, `npm-manifest.json#generations.<family>.previous.path`): its packages are a frozen
 copy (R-04), and their central versions follow the copy's `package.json`.
 
 #### Test
@@ -27,17 +27,17 @@ copy (R-04), and their central versions follow the copy's `package.json`.
 
 ## VERSD-02: Derived version `[STABLE]`
 
-> A value outside `versions.json` that must equal a VERSD-01 central version byte for byte: the places VERSR-02 lists.
+> A value at one of the places VERSR-02 lists; each must equal its VERSD-01 central version byte for byte.
 
 #### Definition
 
-A derived version is a value in a file other than `versions.json` that must equal a VERSD-01 central version byte for
-byte: the places VERSR-02 lists. A VERSD-03 rendered range is not one.
+A derived version is a value at one of the places VERSR-02.1 to VERSR-02.5 name; each must equal its VERSD-01 central
+version byte for byte. A VERSD-03 rendered range is not one, nor a version in any other place.
 
 #### Test
 
-`./fhevm-npm-cli version check` reads each place VERSR-02 lists; `version list --places` prints them: file,
-field, value, writer, and the rule that owns it, or `none`.
+`./fhevm-npm-cli version list --places` prints each one: file, field, value, writer (`none` in a previous generation)
+and sub-rule; a value it does not print is not one.
 
 <a id="versd-03"></a>
 
@@ -52,8 +52,9 @@ has a prerelease part. It is the range a rendered `package.json` gives a depende
 
 #### Test
 
-`./fhevm-npm-cli publish render <key>` shows, in its diff, the rendered range of each payload the `package.json` of
-`<key>` links to.
+For a DISTD-04 npm-distributed `<key>`, `./fhevm-npm-cli publish render <key>` shows, in its diff, the rendered range of
+each published package the `package.json` of `<key>` links to. For a Git `rendered` entry (DISTD-06), no command shows
+it yet.
 
 <a id="versd-04"></a>
 
@@ -64,30 +65,31 @@ has a prerelease part. It is the range a rendered `package.json` gives a depende
 #### Definition
 
 A release of a package with a VERSD-01 central version, one of a previous generation included, is a version `X.Y.Z`,
-with no prerelease part, such that the TOPOD-02 repository has a tag `vX.Y.Z` (VERSR-04 says which ones it reads) at
-which the package's `package.json` says `"version": "X.Y.Z"`. The path of that `package.json` is the package's key under
+with no prerelease part, such that the TOPOD-02 repository has a tag `vX.Y.Z` at which the package's `package.json` says `"version": "X.Y.Z"`. The path of that `package.json` is the package's key under
 the workspace root's prefix in the repository (`git rev-parse --show-prefix`). Its release commit is the commit of the
 tag.
 
-A release is the tag, whatever its destinations received, and whether or not `HEAD` reaches it.
+The tag alone makes a release: whatever its destinations received, and whether or not `HEAD` reaches it (VERSR-04
+reads only the reached ones).
 
 #### Test
 
 `./fhevm-npm-cli version releases <key>` prints each release of the package, lowest first: its version, its tag, its
-release commit, and whether `HEAD` reaches it. It exits 2 when the tags cannot be read (no git, a shallow clone, no `v*`
-tag).
+release commit, and whether `HEAD` reaches it. It exits 2 when `<key>`, the manifest key (`./…`), has no central version, or when the tags
+cannot be read (no git, a shallow clone, no `v*` tag).
 
 <a id="versd-05"></a>
 
 ## VERSD-05: Branch release line `[STABLE]`
 
-> The `X.Y` of the current generation; absent without `generations`, with two lines, or for a generation in `NEVER_RELEASED_GENERATIONS`.
+> The `X.Y` of the current generation; absent without `generations`, when the current generations name two lines, or for a generation in `NEVER_RELEASED_GENERATIONS`.
 
 #### Definition
 
 The branch release line is the `X.Y` of the current generation, as the D-02 table gives it: the ND-02 live generation
 that `generations.<family>.current` names in the TOPOD-03 workspace manifest. A folder `v<N>` gives `0.<N>`, a folder
-`v<M>.<N>` gives `<M>.<N>`. Its release branch is `release/X.Y.x` of the TOPOD-02 repository.
+`v<M>.<N>` gives `<M>.<N>`. Its release branch is `release/X.Y.x` of the TOPOD-02 repository. A line is the `X.Y` of a version; the line of a
+generation is the one the D-02 table gives its folder.
 
 It is absent when the manifest has no `generations`, when the current generations name two lines, or when the
 current generation will never be released (`NEVER_RELEASED_GENERATIONS`, `fhevm-npm/base/generation-names.ts`).

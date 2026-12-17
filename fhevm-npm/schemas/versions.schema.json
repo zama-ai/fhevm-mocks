@@ -3,7 +3,7 @@
   "$id": "https://github.com/zama-ai/fhevm/blob/main/sdk/fhevm-npm/schemas/versions.schema.json",
   "title": "fhevm published package versions",
   "description": "The single authority for the version of every published payload, keyed by its npm-manifest.json package key. package.json versions are derived from this file by `fhevm-npm version apply`, never edited by hand.",
-  "$comment": "This schema validates local structure. fhevm-npm additionally requires exactly one entry per `kind: published` payload, in manifest order, with canonical SemVer values.",
+  "$comment": "VERSD-01. This schema states VERSR-01.1; VERSR-01.2 to VERSR-01.4 hold beyond it (check --rule VERSR-01).",
   "type": "object",
   "required": ["$schema", "schemaVersion", "packages"],
   "additionalProperties": false,

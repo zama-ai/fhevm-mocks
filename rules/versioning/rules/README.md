@@ -8,14 +8,13 @@ groups:
 # Versioning rules
 
 Where the version of each published package is decided, which files copy it, the range a rendered package gives a
-linked payload, and why a version never goes back. The terms are in [definitions/](../definitions/README.md),
+linked published package, and why a version never goes back. The terms are in [definitions/](../definitions/README.md),
 `VERSD-<NN>`.
 
 ## Rule tags until `make ci` runs these checks
 
-`./fhevm-npm-cli check --rule` does not decide these rules yet: the scripts in [checks/](../checks/) run by hand, from
-the validator's repository. That gap holds for every rule, so the rule tag leaves it out. A rule is `HOLD` when its
-script exits 0 on the repository and its `issues` field names no open issue. Otherwise the tags of
+`./fhevm-npm-cli check --rule VERSR-<NN> --root .` decides each rule. No make target and no CI job runs it yet. A rule
+is `HOLD` when that command exits 0 on the repository and its `issues` field names no open issue. Otherwise the tags of
 `.claude/skills/reg-rules/TAGS.json` apply as written.
 
 <!-- BEGIN GENERATED INDEX. Edit the entry files, then run generate-index.mjs. -->
@@ -41,11 +40,11 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Versioning
 
-| ID                                       | Short rule                                                                                                                                              | Old number | Issues |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ |
-| [VERSR-01](entries/VERSR-01.md) `[HOLD]` | `versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line.                         |            |        |
-| [VERSR-02](entries/VERSR-02.md) `[HOLD]` | Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version. |            |        |
-| [VERSR-03](entries/VERSR-03.md) `[HOLD]` | In a rendered payload, each `file:` link to another payload becomes the rendered range of the payload the link resolves to by folder.                   |            |        |
-| [VERSR-04](entries/VERSR-04.md) `[HOLD]` | A central version is never below the highest release of its package on the same `X.Y` line.                                                             |            |        |
+| ID                                       | Short rule                                                                                                                                                       | Old number | Issues |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ |
+| [VERSR-01](entries/VERSR-01.md) `[HOLD]` | `versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line, else on the branch release line. |            |        |
+| [VERSR-02](entries/VERSR-02.md) `[HOLD]` | Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.          |            |        |
+| [VERSR-03](entries/VERSR-03.md) `[HOLD]` | In a rendered npm-distributed package, each `file:` link to another published package becomes the rendered range of the package the link resolves to by folder.  |            |        |
+| [VERSR-04](entries/VERSR-04.md) `[HOLD]` | A central version is never below the highest release of its package on the same `X.Y` line that `HEAD` reaches; a previous generation aside.                     |            |        |
 
 <!-- END GENERATED INDEX -->
