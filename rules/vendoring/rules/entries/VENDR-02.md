@@ -6,7 +6,6 @@ short: Each file of a local copy equals its expected content, and the folder dig
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - VENDI-09
 ---
 
 ## Rule

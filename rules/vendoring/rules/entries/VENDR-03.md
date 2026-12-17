@@ -6,7 +6,6 @@ short: 'A pinned copy agrees with upstream at its pin: `from` and `exclude` exis
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - VENDI-09
   - VENDI-11
 ---
 

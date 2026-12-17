@@ -42,7 +42,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [VENDI-06](entries/VENDI-06.md) `[RETIRED]` | An owner neither published nor dev throws                          | No longer used.                                                        |            |
 | [VENDI-07](entries/VENDI-07.md) `[RETIRED]` | The writers of VENDR-02 fail on a missing folder or a partial bump | No longer used.                                                        |            |
 | [VENDI-08](entries/VENDI-08.md) `[RETIRED]` | A file that is not .sol in a pinned folder                         | No longer used.                                                        |            |
-| [VENDI-09](entries/VENDI-09.md) `[TODO]`    | sync vendored --ci skips and writes                                | --ci skips a digest-only source with exit 0, and writes the copies.    |            |
+| [VENDI-09](entries/VENDI-09.md) `[RETIRED]` | sync vendored --ci skips and writes                                | No longer used.                                                        |            |
 | [VENDI-10](entries/VENDI-10.md) `[RETIRED]` | A read failure and a wrong manifest value look alike               | No longer used.                                                        |            |
 | [VENDI-11](entries/VENDI-11.md) `[TODO]`    | forge fmt at any version                                           | sync vendored and bump vendored format with whatever forge is on PATH. |            |
 | [VENDI-12](entries/VENDI-12.md) `[RETIRED]` | A repository the fetch cannot read                                 | No longer used.                                                        |            |
