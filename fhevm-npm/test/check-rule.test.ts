@@ -1,4 +1,4 @@
-import type { CheckRuleResult } from '../commands/check-rule.ts';
+import type { CheckRuleResult, RuleBooks } from '../commands/check-rule.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
@@ -610,8 +610,62 @@ test('TOPOR-02: check --rule decides it on the real tree, and holds', () => {
   });
 });
 
+test('B0: a rule of another book with no check is not decided, and names its issues', () => {
+  const books = fixtureBooks();
+  try {
+    const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'ZZR-01', books: books.books });
+
+    assert.deepEqual(result.findings, [], describe(result));
+    assert.equal(result.exitCode, 2, describe(result));
+    assert.deepEqual(result.undecided, ['ZZR-01 has no check that check --rule runs yet; its issues: ZZI-01, ZZI-02']);
+  } finally {
+    books.cleanup();
+  }
+});
+
+test('B0: a CEL rule of another book decides its rule, each finding under its sub-rule', () => {
+  const books = fixtureBooks();
+  const copy = copyRealTree();
+  try {
+    addCelRule({ workspace: copy.workspace, id: 'ZZR-01.1', expr: `['${SHARED_HELPER}']` });
+
+    const result = checkRule({ workspaceRoot: copy.workspace, ruleId: 'ZZR-01', books: books.books });
+
+    assert.deepEqual(result.findings, [`ZZR-01.1 ${SHARED_HELPER}: a mutant finding`], describe(result));
+    assert.equal(result.exitCode, 1, describe(result));
+  } finally {
+    copy.cleanup();
+    books.cleanup();
+  }
+});
+
+test('B0: a CEL rule named by its rule ID, with no sub-rule, decides that rule', () => {
+  const books = fixtureBooks();
+  const copy = copyRealTree();
+  try {
+    addCelRule({ workspace: copy.workspace, id: 'NR-01', expr: `['${SHARED_HELPER}']` });
+    const broken = checkRule({ workspaceRoot: copy.workspace, ruleId: 'NR-01' });
+    assert.deepEqual(broken.findings, [`NR-01 ${SHARED_HELPER}: a mutant finding`], describe(broken));
+    assert.equal(broken.exitCode, 1, describe(broken));
+
+    addCelRule({ workspace: copy.workspace, id: 'ZZR-02', expr: '[]' });
+    const holds = checkRule({ workspaceRoot: copy.workspace, ruleId: 'ZZR-02', books: books.books });
+    assert.deepEqual(holds, { findings: [], undecided: [], exitCode: 0 });
+  } finally {
+    copy.cleanup();
+    books.cleanup();
+  }
+});
+
+test('B0: a rule of the book whose prefix is empty, as R-01, is a rule ID', () => {
+  const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'R-01' });
+
+  assert.equal(result.exitCode, 2, describe(result));
+  assert.match(result.undecided[0] ?? '', /^R-01 has no check that check --rule runs yet/);
+});
+
 test('an unknown ID exits 2 with the reason', () => {
-  for (const ruleId of ['TOPOR-99', 'TOPOR-05.6', 'NR-03']) {
+  for (const ruleId of ['TOPOR-99', 'TOPOR-05.6', 'NR-03', 'ZZZR-01', 'TOPOD-01']) {
     const result = checkRule({
       workspaceRoot: SOURCE_WORKSPACE,
       ruleId,
@@ -749,4 +803,33 @@ function editPackageJson(input: EditPackageJsonInput): void {
     file: join(packageDirectory(input.workspace, input.key), 'package.json'),
     edit: input.edit,
   });
+}
+
+/** A rules book of its own, prefix ZZ, beside the real kinds: ZZR-01 lists two issues, ZZR-02 none. */
+function fixtureBooks(): { readonly books: RuleBooks; readonly cleanup: () => void } {
+  const rulesRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-check-rule-books-'));
+  const book = join(rulesRoot, 'zz', 'rules');
+  mkdirSync(join(book, 'entries'), { recursive: true });
+  writeFileSync(join(book, 'README.md'), '---\nkind: rules\nprefix: ZZ\n---\n\n# ZZ rules\n');
+  const entry = (id: string, issues: string) =>
+    `---\nid: ${id}\ntag: GAP\nshort: A rule of the fixture.\nparams:\n  - 'root (dir, default .): The root.'\n${issues}---\n\n## Rule\n\n**${id}.1** A sub-rule.\n`;
+  writeFileSync(join(book, 'entries', 'ZZR-01.md'), entry('ZZR-01', 'issues:\n  - ZZI-01\n  - ZZI-02\n'));
+  writeFileSync(join(book, 'entries', 'ZZR-02.md'), entry('ZZR-02', ''));
+
+  return {
+    books: { rulesRoot, kindsRoot: join(SOURCE_WORKSPACE, '.claude', 'skills') },
+    cleanup: () => rmSync(rulesRoot, { recursive: true, force: true }),
+  };
+}
+
+/** Adds one CEL rule, with the message "a mutant finding", to the index and to rules/fixture/checks/ of a copy. */
+function addCelRule(input: { readonly workspace: string; readonly id: string; readonly expr: string }): void {
+  editJson({
+    file: join(input.workspace, CEL_RULES_FILE),
+    edit: (index: JsonObject) => {
+      (index['rules'] as JsonObject[]).push({ id: input.id, message: 'a mutant finding' });
+    },
+  });
+  mkdirSync(join(input.workspace, 'rules', 'fixture', 'checks'), { recursive: true });
+  writeFileSync(join(input.workspace, 'rules', 'fixture', 'checks', `${input.id}.cel`), `${input.expr}\n`);
 }

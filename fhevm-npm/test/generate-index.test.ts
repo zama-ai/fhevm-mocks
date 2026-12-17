@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+// The registry script, generate-index.mjs, on copies of real books and of a book in the newer entry form: a rule with
+// `params` and no `title`, `check` or `evidence`, and a definition with no `aliases`. Each mutant names the error it
+// must raise; the older form stays exactly as strict as before.
+
+const REPOSITORY = join(import.meta.dirname, '..', '..');
+const SCRIPT = join(REPOSITORY, '.claude', 'skills', 'reg', 'generate-index.mjs');
+const OLD_RULES = join(REPOSITORY, 'rules', 'fhevm-npm', 'rules');
+const OLD_DEFINITIONS = join(REPOSITORY, 'rules', 'global', 'definitions');
+
+type Run = { readonly status: number | null; readonly output: string };
+
+/** Runs the script on one book folder, with `--check` or without. */
+function generate(folder: string, check: boolean): Run {
+  const result = spawnSync(process.execPath, [SCRIPT, ...(check ? ['--check'] : []), folder], { encoding: 'utf8' });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+/** A copy of a book in a folder of its own, removed by `cleanup`. */
+function copyBook(source: string): { readonly folder: string; readonly cleanup: () => void } {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-generate-index-'));
+  const folder = join(root, 'book');
+  cpSync(source, folder, { recursive: true });
+  return { folder, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+/** A rules book in the newer form, prefix ZZ: two rules with `params`, ZZR-02 tagged GAP with an issue. */
+function newFormRules(): { readonly folder: string; readonly cleanup: () => void } {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-generate-index-'));
+  const folder = join(root, 'book');
+  mkdirSync(join(folder, 'entries'), { recursive: true });
+  writeFileSync(
+    join(folder, 'README.md'),
+    '---\nkind: rules\nprefix: ZZ\ngroups:\n  Fixture: The rules of the fixture.\n---\n\n# ZZ rules\n\n' +
+      '<!-- BEGIN GENERATED INDEX. Edit the entry files, then run generate-index.mjs. -->\n<!-- END GENERATED INDEX -->\n',
+  );
+  const entry = (id: string, tag: string, issues: string): string =>
+    `---\nid: ${id}\ntag: ${tag}\ngroup: Fixture\nshort: A rule of the fixture.\nparams:\n` +
+    `  - 'root (dir, default .): The root.'\n${issues}---\n\n## Rule\n\n**${id}.1** A sub-rule.\n`;
+  writeFileSync(join(folder, 'entries', 'ZZR-01.md'), entry('ZZR-01', 'HOLD', ''));
+  writeFileSync(join(folder, 'entries', 'ZZR-02.md'), entry('ZZR-02', 'GAP', 'issues:\n  - ZZI-01\n'));
+  return { folder, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+/** The first entry file of a book whose text matches `pattern`. */
+function entryMatching(folder: string, pattern: RegExp): string {
+  const name = readdirSync(join(folder, 'entries')).find((file: string) =>
+    pattern.test(readFileSync(join(folder, 'entries', file), 'utf8')),
+  );
+  assert.ok(name !== undefined, `no entry of ${folder} matches ${String(pattern)}`);
+  return join(folder, 'entries', name);
+}
+
+/** Rewrites one entry file. */
+function edit(file: string, change: (text: string) => string): void {
+  writeFileSync(file, change(readFileSync(file, 'utf8')));
+}
+
+test('the real books as copied pass, so each mutant below fails on its own change', () => {
+  for (const source of [OLD_RULES, OLD_DEFINITIONS]) {
+    const book = copyBook(source);
+    try {
+      assert.equal(generate(book.folder, true).status, 0, source);
+    } finally {
+      book.cleanup();
+    }
+  }
+});
+
+for (const mutant of [
+  { field: 'title', pattern: /^title: .*\n/m, error: /the field "title" is required when params absent/ },
+  { field: 'check', pattern: /^check: .*\n/m, error: /the field "check" is required when params absent/ },
+]) {
+  test(`an older rule without ${mutant.field} still fails`, () => {
+    const book = copyBook(OLD_RULES);
+    try {
+      edit(entryMatching(book.folder, /^check: script$/m), (text: string) => text.replace(mutant.pattern, ''));
+      const run = generate(book.folder, true);
+      assert.notEqual(run.status, 0);
+      assert.match(run.output, mutant.error);
+    } finally {
+      book.cleanup();
+    }
+  });
+}
+
+test('an older rule that is not HOLD still needs its evidence', () => {
+  const book = copyBook(OLD_RULES);
+  try {
+    edit(entryMatching(book.folder, /^tag: GAP$/m), (text: string) => text.replace(/^evidence:\n(?: {2}- .*\n)+/m, ''));
+    const run = generate(book.folder, true);
+    assert.notEqual(run.status, 0);
+    assert.match(run.output, /the field "evidence" is required when tag is not HOLD and params absent/);
+  } finally {
+    book.cleanup();
+  }
+});
+
+test('a rule in the newer form passes with params and no title, check or evidence', () => {
+  const book = newFormRules();
+  try {
+    assert.equal(generate(book.folder, false).status, 0);
+    assert.equal(generate(book.folder, true).status, 0);
+
+    const index = readFileSync(join(book.folder, 'README.md'), 'utf8');
+    assert.match(index, /^\| ID +\| Short rule +\| Old number +\| Issues +\|$/m, 'no Rule and no Check column');
+    const page = readFileSync(join(book.folder, 'groups', 'fixture.md'), 'utf8');
+    assert.match(page, /^## ZZR-01 `\[HOLD\]`$/m, 'a heading without a title');
+  } finally {
+    book.cleanup();
+  }
+});
+
+test('a rule without params needs title and check', () => {
+  const book = newFormRules();
+  try {
+    edit(join(book.folder, 'entries', 'ZZR-01.md'), (text: string) => text.replace(/^params:\n(?: {2}- .*\n)+/m, ''));
+    const run = generate(book.folder, true);
+    assert.notEqual(run.status, 0);
+    assert.match(run.output, /ZZR-01\.md: the field "title" is required when params absent/);
+    assert.match(run.output, /ZZR-01\.md: the field "check" is required when params absent/);
+  } finally {
+    book.cleanup();
+  }
+});
+
+test('a definition without aliases passes; an older one keeps its "aliases: []" as written', () => {
+  const book = copyBook(OLD_DEFINITIONS);
+  try {
+    const written = entryMatching(book.folder, /^aliases: \[\]$/m);
+    const before = readFileSync(written, 'utf8');
+    assert.equal(generate(book.folder, false).status, 0);
+    assert.equal(readFileSync(written, 'utf8'), before, 'the generator keeps "aliases: []"');
+
+    edit(written, (text: string) => text.replace(/^aliases: \[\]\n/m, ''));
+    assert.equal(generate(book.folder, true).status, 0, 'no aliases at all');
+  } finally {
+    book.cleanup();
+  }
+});
