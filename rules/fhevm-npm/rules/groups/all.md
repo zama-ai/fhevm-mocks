@@ -26,7 +26,7 @@ development naming boundary.
 
 <a id="nr-02"></a>
 
-## NR-02: Members are explicit paths, never globs `[GAP]`
+## NR-02: Members are explicit paths, never globs `[HOLD]`
 
 > Every installation root lists its members as explicit relative paths, never globs.
 
@@ -36,11 +36,7 @@ Check: script.
 
 Checked by: `./fhevm-npm-cli check cel`
 
-Evidence:
-
-- Gap, loose check: add `"workspaces": ["*"]` to a standalone project with its own lockfile, e.g. ./hardhat/v3/plugin/test-consumer/esm/package.json: it becomes an installation root with a glob, and no check reads its workspaces field (package-json policy for standalone excludes nothing). Fix: issue I-70.
-
-Issues: I-01, I-70.
+Issues: I-01.
 
 The policy never records a concrete workspace-member list. That is changing inventory data and belongs in
 `npm-manifest.json` and the root `package.json`. The central validator derives the expected `workspaces` array from

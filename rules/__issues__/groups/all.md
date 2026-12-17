@@ -1115,28 +1115,6 @@ Write each into its rule, or decide that it is an implementation detail.
 
 Affects [NR-79](../../fhevm-npm/rules/entries/NR-79.md), [NR-80](../../fhevm-npm/rules/entries/NR-80.md), [NR-81](../../fhevm-npm/rules/entries/NR-81.md).
 
-<a id="i-70"></a>
-
-## I-70: The check of NR-02 `[TODO]`
-
-> The check of NR-02 lets a violation pass.
-
-Old number: T32.
-
-#### Gap
-
-**Audit 2026-11-18, [GAP], loose check.** add "workspaces": ["*"] to a standalone project with its own lockfile, e.g. ./hardhat/v3/plugin/test-consumer/esm/package.json: it becomes an installation root with a glob, and no check reads its workspaces field (package-json policy for standalone excludes nothing)
-
-#### Where
-
-see `audit/audit-auditor-*.json` for NR-02
-
-#### Fix
-
-Make the check fail on this case first, then fix it; re-tag NR-02 `[HOLD]`.
-
-Affects [NR-02](../../fhevm-npm/rules/entries/NR-02.md).
-
 <a id="i-71"></a>
 
 ## I-71: The check of NR-03 `[TODO]`
