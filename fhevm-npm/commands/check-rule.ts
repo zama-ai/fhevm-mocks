@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { celFacts } from '../base/cel/facts.ts';
 import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
+import { inspectPathFormsInWorkspace } from '../base/checks/path-forms.ts';
 import { REVIEWED_FILE, validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
 import { isJsonObject } from '../base/json.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
@@ -53,11 +54,6 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => readonly 
 /** The repository of this validator, which holds the reviewed list of TOPOR-06.1, whatever the root it checks. */
 const VALIDATOR_REPOSITORY = join(import.meta.dirname, '..', '..');
 
-/** The rules that no CLI check covers yet, with the script that checks them meanwhile. */
-const RULES_NOT_IN_THE_CLI: Readonly<Record<string, string>> = {
-  'TOPOR-02': 'node --experimental-strip-types --no-warnings rules/topology/checks/TOPOR-02.check.mjs <root> .',
-};
-
 const PRIVATE_DEVELOPMENT_PRIVATE = /^(dev|shared-helper|internal-consumer) must set private: true$/;
 
 /**
@@ -70,8 +66,7 @@ export function checkRule(input: CheckRuleInput): CheckRuleResult {
     return undecided(`'${ruleId}' is not the ID of a topology rule, such as TOPOR-05`);
   }
 
-  const script = RULES_NOT_IN_THE_CLI[ruleId];
-  if (script !== undefined) return undecided(`no CLI check covers ${ruleId} yet: run ${script}`);
+  if (ruleId === 'TOPOR-02') return checkPathForms(input.workspaceRoot);
 
   let celRules: ReturnType<typeof readCelRules>;
   try {
@@ -128,6 +123,30 @@ export function checkRule(input: CheckRuleInput): CheckRuleResult {
     undecided: reasons,
     exitCode: unique.length > 0 ? 1 : reasons.length > 0 ? 2 : 0,
   };
+}
+
+/**
+ * TOPOR-02 reads the manifest, its schema and the loader itself, and judges the manifest even when it is not JSON or
+ * does not load: it needs neither the loader's routing nor CEL. Its lines owned by another rule are left out (A2).
+ */
+function checkPathForms(workspaceRoot: string): CheckRuleResult {
+  try {
+    const result = inspectPathFormsInWorkspace(workspaceRoot, VALIDATOR_REPOSITORY);
+    const findings = [
+      ...new Set(
+        result.findings
+          .filter((finding) => finding.id.startsWith('TOPOR-02.'))
+          .map((finding) => `${finding.id} ${finding.where}: ${finding.message}`),
+      ),
+    ];
+    return {
+      findings,
+      undecided: result.undecided,
+      exitCode: findings.length > 0 ? 1 : result.undecided.length > 0 ? 2 : 0,
+    };
+  } catch (error) {
+    return undecided(`the checks of TOPOR-02 could not run: ${errorMessage(error)}`);
+  }
 }
 
 /**

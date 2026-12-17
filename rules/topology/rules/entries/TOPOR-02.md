@@ -38,8 +38,6 @@ carry given its kind and other fields, the pattern of each other value, and leas
 Script: `./fhevm-npm-cli check --rule TOPOR-02 --root {param:root}`, run from the validator's repository. Each line is
 one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-02 holds. Exit 1: findings. Exit 2: not decided.
 
-Agent: until that command exists, run `node --experimental-strip-types --no-warnings
-rules/topology/checks/TOPOR-02.check.mjs {param:root} .` from the validator's repository. Each line is one finding,
-under the rule ID it starts with, which may be another rule's. Exit 2: not decided, the reason on stderr; the lines
-printed are still findings. It probes each field on one entry of each kind that holds it, and finds TOPOR-02.5 and
-TOPOR-02.6 only where the manifest breaks them. Report each finding once, under its rule ID.
+Limits: it probes each path field on one entry of each kind that holds it, and a field the manifest holds no instance
+of is not decided. It finds TOPOR-02.5 and TOPOR-02.6 only where the manifest breaks them. A loader rejection that
+another rule owns is reported under that rule, not here.
