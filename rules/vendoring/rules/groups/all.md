@@ -45,14 +45,9 @@ at one `relPath`, and no copy lies at or below a pinned copy's `relPath`.
 
 Script: `./fhevm-npm-cli check --rule VENDR-01 --root {param:root}`, run from the validator's repository.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-01 holds. Exit 1: findings. Exit 2: not
-decided. Level: the schema for .1's first sentence and .3, each block's `$comment` citing its sub-rule (the loader
+decided, as when the schema of npm-manifest.json cannot be applied. Level: the schema for .1's first sentence and .3, each block's `$comment` citing its sub-rule (the loader
 keeps `digest` optional so that `bump vendored` loads a new pin); CEL for the rest, where the loader's checks move when
 they next change.
-
-Today `check --rule VENDR-01` runs only the CEL rules, part of .1 and .4: its exit 0 does not decide VENDR-01. Until
-phase 4 registers the other checks, the check is `rules/vendoring/checks/VENDR-01.sh {param:root}`, run from the
-validator's repository. It runs every command that decides a part of VENDR-01; they print the old IDs and check more
-than VENDR-01.
 
 <a id="vendr-02"></a>
 
@@ -84,13 +79,9 @@ vendored`. To move a pin: `bump vendored <key> --tag <tag>` or `--commit <sha>`,
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VENDR-02 --root {param:root}` (planned), run from the validator's repository.
+Script: `./fhevm-npm-cli check --rule VENDR-02 --root {param:root}`, run from the validator's repository.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-02 holds. Exit 1: findings. Exit 2: not
-decided. Level: TypeScript. Today `sync vendored --check` and `check vendored-origin` decide .1 and .2, under
-the tags `vendored-sync`, `vendored-origin` and `NR-42a`.
-
-Until it exists: `rules/vendoring/checks/VENDR-02.sh {param:root}`, run from the validator's repository. It runs today's
-commands, which print the old IDs and check more than VENDR-02.
+decided. Level: TypeScript.
 
 <a id="vendr-03"></a>
 
@@ -124,12 +115,7 @@ that names its `commit`.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VENDR-03 --root {param:root}` (planned), run from the validator's repository.
+Script: `./fhevm-npm-cli check --rule VENDR-03 --root {param:root}`, run from the validator's repository.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-03 holds. Exit 1: findings. Exit 2: not
-decided, as when an upstream cannot be read. Level: TypeScript. Today `sync vendored`, without `--check`, `--ci` or
-`--digest`, decides .1 to .3 and writes the copies; with `--ci` on a digest-only source, it decides only VENDR-02.2,
-writes too, and its note names what it leaves undecided. `bump vendored <key> --tag <its tag> --check` decides .1 to .4
-for the pins of one key.
-
-Until it exists: `rules/vendoring/checks/VENDR-03.sh {param:root}`, run from the validator's repository. It runs today's
-commands, which print the old IDs and check more than VENDR-03.
+decided: an upstream or its tags cannot be read, or `forge` is not at `foundry.version`, which leaves .1 to .3 not
+decided and .4 decided. Level: TypeScript.

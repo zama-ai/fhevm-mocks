@@ -27,10 +27,6 @@ vendored`. To move a pin: `bump vendored <key> --tag <tag>` or `--commit <sha>`,
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule VENDR-02 --root {param:root}` (planned), run from the validator's repository.
+Script: `./fhevm-npm-cli check --rule VENDR-02 --root {param:root}`, run from the validator's repository.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-02 holds. Exit 1: findings. Exit 2: not
-decided. Level: TypeScript. Today `sync vendored --check` and `check vendored-origin` decide .1 and .2, under
-the tags `vendored-sync`, `vendored-origin` and `NR-42a`.
-
-Until it exists: `rules/vendoring/checks/VENDR-02.sh {param:root}`, run from the validator's repository. It runs today's
-commands, which print the old IDs and check more than VENDR-02.
+decided. Level: TypeScript.
