@@ -4,25 +4,6 @@
 
 This page holds the full text of every live issue of [README.md](../README.md), sorted by ID.
 
-<a id="versi-09"></a>
-
-## VERSI-09: version apply judges only the changed central versions against the releases `[TODO]`
-
-> version apply refuses a central version below a release only when that value is the one being changed.
-
-#### Gap
-
-VERSR-04 says `version apply` refuses to apply a central version below a release. `refuseBelowRelease`
-(`fhevm-npm/base/version-apply.ts`) reads only the values that differ from `HEAD`: a committed value below a release
-is applied without a refusal.
-
-#### Fix
-
-A test in a tagged repository, with a committed value below a release, fails first. Then, with the tags fetched,
-`version apply` judges every central version outside a previous generation against its releases.
-
-Affects VERSR-04.
-
 <a id="versi-10"></a>
 
 ## VERSI-10: The worktree condition of version apply is said nowhere `[TODO]`

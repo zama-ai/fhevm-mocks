@@ -1,12 +1,10 @@
 ---
 id: VERSR-04
-tag: GAP
+tag: HOLD
 group: Versioning
 short: A central version is never below the highest release of its package on the same `X.Y` line.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - VERSI-09
 ---
 
 ## Rule

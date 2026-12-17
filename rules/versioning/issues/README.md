@@ -42,7 +42,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [VERSI-06](entries/VERSI-06.md) `[RETIRED]` | version apply rewrites a previous generation's package                      | No longer used.                                                                                                          |            |
 | [VERSI-07](entries/VERSI-07.md) `[RETIRED]` | version apply accepts a central version below a release                     | No longer used.                                                                                                          |            |
 | [VERSI-08](entries/VERSI-08.md) `[RETIRED]` | version apply writes a previous generation's package.json                   | No longer used.                                                                                                          |            |
-| [VERSI-09](entries/VERSI-09.md) `[TODO]`    | version apply judges only the changed central versions against the releases | version apply refuses a central version below a release only when that value is the one being changed.                   |            |
+| [VERSI-09](entries/VERSI-09.md) `[RETIRED]` | version apply judges only the changed central versions against the releases | No longer used.                                                                                                          |            |
 | [VERSI-10](entries/VERSI-10.md) `[TODO]`    | The worktree condition of version apply is said nowhere                     | version apply runs only on a clean tree or one unstaged versions.json edit, and neither its --help nor an entry says so. |            |
 
 <!-- END GENERATED INDEX -->
