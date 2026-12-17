@@ -689,7 +689,10 @@ function formatSolidity(source: string): string {
   return execFileSync('forge', ['fmt', '--raw', '-'], { encoding: 'utf8', input: source });
 }
 
-/** Files the destination still holds that the pinned tree no longer has. A bump must prune them. */
+/**
+ * Files the destination holds that are not the copy's files: one the pinned tree no longer has, or any file that is
+ * not `.sol`. A bump must prune them, or the folder digest is not the recorded one (VENDR-02.2).
+ */
 function removeStale(
   options: SyncPinnedOptions,
   target: PinnedVendoredTarget,
@@ -698,7 +701,7 @@ function removeStale(
   violations: Violation[],
 ): void {
   const keep = new Set(upstream);
-  for (const file of solidityFilesUnder(target.directory)) {
+  for (const file of filesUnder(target.directory)) {
     if (keep.has(file)) continue;
     if (options.check) {
       violations.push({
@@ -743,12 +746,15 @@ function writeVendoredFrom(options: SyncPinnedOptions, target: PinnedVendoredTar
   writeFileSync(file, `${JSON.stringify(packageJson, null, 2)}\n`);
 }
 
-function solidityFilesUnder(directory: string, prefix = ''): readonly string[] {
+function filesUnder(directory: string, prefix = ''): readonly string[] {
   return readdirSync(join(directory, prefix), { withFileTypes: true }).flatMap((entry) => {
     const relativePath = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
-    if (entry.isDirectory()) return solidityFilesUnder(directory, relativePath);
-    return entry.name.endsWith('.sol') ? [relativePath] : [];
+    return entry.isDirectory() ? filesUnder(directory, relativePath) : [relativePath];
   });
+}
+
+function solidityFilesUnder(directory: string): readonly string[] {
+  return filesUnder(directory).filter((file) => file.endsWith('.sol'));
 }
 
 /** A destination's wall clock, for the progress line that closes it. */

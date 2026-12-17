@@ -401,6 +401,19 @@ test('two sources: upstream decides the files, the deployed tree their content, 
   }
 });
 
+test('a writing sync removes a file that is not .sol from a pinned folder, so the digest is the recorded one (VENDR-02.2)', () => {
+  const { root, contracts, sync } = twoSourcesWorkspace({ 'ACL.sol': fmt(ACL_OLD), 'NOTES.md': 'a note\n' });
+  try {
+    const result = sync({ ci: false, download: serving(ALL_TREES, []) });
+
+    assert.deepEqual(result.violations, []);
+    assert.equal(existsSync(join(contracts, 'NOTES.md')), false);
+    assert.ok(result.written.includes('removed ./src/contracts/NOTES.md'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test('two sources: a written copy whose digest differs from the recorded one names the one writer, not a value to paste (NR-42a)', () => {
   const { root, sync } = twoSourcesWorkspace({}, deployedFromOlder, 'sha256-recorded');
   try {
