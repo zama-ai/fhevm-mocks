@@ -45,7 +45,7 @@ const SOURCES: Readonly<Record<string, string>> = {
 
 function manifest(previous: string) {
   return parseTestNpmManifest({
-    generations: { [FAMILY]: { current: `./${CURRENT}`, previous: `./${previous}` } },
+    generations: { [FAMILY]: { current: `./${CURRENT}`, previous: { path: `./${previous}`, origin: null } } },
     packageJson: { published: { required: ['name'], excluded: ['private'] } },
     packages: {
       '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },

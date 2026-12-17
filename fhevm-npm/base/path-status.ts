@@ -232,8 +232,8 @@ function readOnlyBelow(manifest: NpmManifest, files: PathStatusFiles, path: stri
   const below = (candidate: string): boolean => candidate !== path && isUnder(path, candidate);
   const zones = [
     ...Object.entries(manifest.generations ?? {}).flatMap(([family, { previous }]) =>
-      previous !== undefined && below(previous)
-        ? [{ at: previous, kind: 'frozen' as const, reason: frozenReason(previous, family) }]
+      previous !== undefined && below(previous.path)
+        ? [{ at: previous.path, kind: 'frozen' as const, reason: frozenReason(previous.path, family) }]
         : [],
     ),
     ...Object.entries(manifest.packages).flatMap(([key, entry]) =>
@@ -301,7 +301,7 @@ function installIn(key: string, entry: NpmManifestEntry | undefined): string | u
 
 function frozenReasons(manifest: NpmManifest, path: string): readonly string[] {
   return Object.entries(manifest.generations ?? {}).flatMap(([family, { previous }]) =>
-    previous !== undefined && isUnder(previous, path) ? [frozenReason(previous, family)] : [],
+    previous !== undefined && isUnder(previous.path, path) ? [frozenReason(previous.path, family)] : [],
   );
 }
 

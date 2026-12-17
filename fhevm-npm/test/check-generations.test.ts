@@ -20,7 +20,9 @@ const PREVIOUS = `./${FAMILY}/v12`;
 
 // `null` means "no generations block at all"; `undefined` would select the default parameter instead.
 function manifest(
-  generations: Record<string, unknown> | null = { [FAMILY]: { current: CURRENT, previous: PREVIOUS } },
+  generations: Record<string, unknown> | null = {
+    [FAMILY]: { current: CURRENT, previous: { path: PREVIOUS, origin: null } },
+  },
 ) {
   return parseTestNpmManifest({
     ...(generations === null ? {} : { generations }),
@@ -242,7 +244,7 @@ test("requires <vN>'s payload to be the member and <vN-1>'s not to be", () => {
 
   // The flag a rotation forgets: the pair moves on, and the retired payload keeps claiming the shared
   // published name while the new <vN>'s payload is left out of every installation root.
-  const stale = manifest({ [FAMILY]: { current: `./${FAMILY}/v11`, previous: CURRENT } });
+  const stale = manifest({ [FAMILY]: { current: `./${FAMILY}/v11`, previous: { path: CURRENT, origin: null } } });
   const violations = validateGenerationMemberFlags(stale);
   assert.equal(violations.length, 2);
   assert.deepEqual(
@@ -360,7 +362,7 @@ test('requires every live generation to be among the directories that receive a 
 
   // The rotation that adds nothing: the new <vN> is missing from an entry that still lists <vN-1>.
   const notRotated = validateGenerationVendoredDestinations(
-    manifest({ [FAMILY]: { current: `./${FAMILY}/v11`, previous: CURRENT } }),
+    manifest({ [FAMILY]: { current: `./${FAMILY}/v11`, previous: { path: CURRENT, origin: null } } }),
     [{ to: [`${FAMILY}/v13/pkg/ts`] }],
   );
   assert.deepEqual(

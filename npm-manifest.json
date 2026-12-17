@@ -30,7 +30,43 @@
   "generations": {
     "host-contracts-cleartext": {
       "current": "./host-contracts-cleartext/v14",
-      "previous": "./host-contracts-cleartext/v13"
+      "previous": {
+        "path": "./host-contracts-cleartext/v13",
+        "origin": {
+          "repository": "https://github.com/zama-ai/fhevm-mocks",
+          "branch": "release/0.13.x",
+          "pin": {
+            "commit": "d62b626ca549542fb9c8769a2b626463ee376dd9"
+          },
+          "differs": [
+            "create2-deploy/script/upgrade/FhevmComputeUpgradeAddresses.s.sol",
+            "create2-deploy/script/upgrade/FhevmMaterializeUpgrade.s.sol",
+            "create2-deploy/script/upgrade/FhevmPreMaterializeCheck.s.sol",
+            "create2-deploy/script/upgrade/FhevmUpgradeBase.s.sol",
+            "create2-deploy/script/upgrade/FhevmUpgradeChecks.s.sol",
+            "create2-deploy/script/upgrade/FhevmUpgradeCreates.s.sol",
+            "create2-deploy/script/upgrade/FhevmVerifyUpgrade.s.sol",
+            "create2-deploy/script/upgrade/UpgradeInitData.sol",
+            "create2-deploy/upgrade/RUNBOOK.md",
+            "create2-deploy/upgrade/anvil-config.json",
+            "create2-deploy/upgrade/ts/testnet.ts",
+            "create2-deploy/upgrade/upgrade-cli",
+            "internal/upgrade/cli/runUpgradeE2e.ts",
+            "internal/upgrade/runUpgradeE2e.ts",
+            "package.json",
+            "pkg/README.md",
+            "test/e2e/upgrade/create2.test.ts",
+            "test/forge/ForkCleartextContext.t.sol",
+            "test/forge/ForkCleartextUpgrade.t.sol",
+            "test/forge/ForkUserDecrypt.t.sol",
+            "test/ts/upgrade/library.test.ts",
+            "test/ts/upgrade/tsconfig.json",
+            "test/ts/upgrade/vitest.config.ts",
+            "test/upgrade/Create2UpgradeOrdinals.t.sol",
+            "test/utils/ForkBlock.sol"
+          ]
+        }
+      }
     }
   },
   "envVarNames": [

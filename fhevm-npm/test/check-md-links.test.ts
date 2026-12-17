@@ -120,9 +120,9 @@ test('check md-links: the previous generations come from npm-manifest.json, and 
         generations: {
           'host-contracts-cleartext': {
             current: './host-contracts-cleartext/v14',
-            previous: './host-contracts-cleartext/v13',
+            previous: { path: './host-contracts-cleartext/v13', origin: null },
           },
-          other: { current: './other/v2', previous: './other/v1' },
+          other: { current: './other/v2', previous: { path: './other/v1', origin: null } },
         },
       }),
     );

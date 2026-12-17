@@ -32,7 +32,7 @@ export function generationFamilies(manifest: NpmManifest): readonly GenerationFa
   return Object.entries(manifest.generations ?? {}).map(([family, pair]) => ({
     family,
     current: pair.current,
-    previous: pair.previous,
+    previous: pair.previous?.path,
   }));
 }
 

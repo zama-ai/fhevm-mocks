@@ -28,7 +28,7 @@ const DERIVED_FIELDS = [
  */
 export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly<Record<string, unknown>> {
   const generationKeys = Object.values(manifest.generations ?? {})
-    .flatMap(({ current, previous }) => [current, previous])
+    .flatMap(({ current, previous }) => [current, previous?.path])
     .filter((key): key is string => key !== undefined);
 
   const packages = Object.fromEntries(

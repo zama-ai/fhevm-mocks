@@ -22,7 +22,7 @@ const PINNED = {
 /** Only the fields that pathStatus reads: the loader is not under test here. */
 const MANIFEST = {
   inventory: { exclude: ['./excluded'] },
-  generations: { fam: { current: './fam/v2', previous: './fam/v1' } },
+  generations: { fam: { current: './fam/v2', previous: { path: './fam/v1', origin: null } } },
   packages: {
     '.': { kind: 'workspace-root' },
     './shared': { kind: 'shared-helper', member: true },
@@ -369,7 +369,7 @@ function cli(args: readonly string[]): Run {
 
 const WORKSPACE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const REAL_MANIFEST = JSON.parse(readFileSync(join(WORKSPACE_ROOT, 'npm-manifest.json'), 'utf8')) as {
-  generations?: Record<string, { previous: string }>;
+  generations?: Record<string, { previous: { path: string } }>;
 };
 
 test('path-status exits 0 on an editable path and prints one field per line', () => {
@@ -384,7 +384,7 @@ test('path-status exits 0 on an editable path and prints one field per line', ()
 });
 
 test('path-status exits 1 on a previous generation of the repository', (context) => {
-  const previous = Object.values(REAL_MANIFEST.generations ?? {})[0]?.previous;
+  const previous = Object.values(REAL_MANIFEST.generations ?? {})[0]?.previous.path;
   if (previous === undefined) {
     context.skip('the manifest names no previous generation');
     return;

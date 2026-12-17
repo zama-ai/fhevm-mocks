@@ -61,7 +61,7 @@ DIR_COMMON_VENDORED  := common-vendored
 # (the Generations group of rules/fhevm-npm/rules/) and read here rather than repeated. Plain `node -p` on the JSON: no
 # dependencies, so it works before `make install`. `check-generations` is what validates the pair.
 manifest-generation  = $(patsubst ./%,%,$(shell node -p "require('./npm-manifest.json').generations?.['host-contracts-cleartext']?.$(1) ?? ''"))
-DIR_CLEARTEXT_V_PREV := $(call manifest-generation,previous)
+DIR_CLEARTEXT_V_PREV := $(call manifest-generation,previous?.path)
 DIR_CLEARTEXT_V_CUR  := $(call manifest-generation,current)
 ifneq ($(words $(DIR_CLEARTEXT_V_PREV) $(DIR_CLEARTEXT_V_CUR)),2)
 $(error cannot read npm-manifest.json#generations.host-contracts-cleartext (previous/current); run ./fhevm-npm-cli check generations)

@@ -119,7 +119,8 @@ const FIELD_FORM: Readonly<Record<string, FormName>> = {
   'packages keys': 'packageKey',
   'generations keys': 'unprefixedRelativePath',
   'generations.*.current': 'packageKey',
-  'generations.*.previous': 'packageKey',
+  'generations.*.previous.path': 'packageKey',
+  'generations.*.previous.origin.differs[]': 'unprefixedRelativePath',
   'docs.products keys': 'packageKey',
   'docs.products.*.generator': 'prefixedRelativePath',
   'inventory.exclude[]': 'prefixedRelativePath',
@@ -174,6 +175,10 @@ const NOT_PATHS: ReadonlySet<string> = new Set([
   '#/$defs/deployed/properties/commit',
   '#/$defs/deployedFromOlder/properties/tag',
   '#/$defs/deployedFromOlder/properties/commit',
+  '#/$defs/previousGeneration/properties/origin/oneOf/1/properties/repository',
+  '#/$defs/previousGeneration/properties/origin/oneOf/1/properties/branch',
+  '#/$defs/previousGeneration/properties/origin/oneOf/1/properties/pin/properties/commit',
+  '#/$defs/previousGeneration/properties/origin/oneOf/1/properties/pin/properties/tag',
 ]);
 
 /** Keywords that define no field: an `if` only tests a value. */
@@ -455,7 +460,18 @@ function probedFields(manifest: unknown): readonly ProbedField[] {
       value: (document: unknown) => structuredClone(get(document, ['generations', family ?? ''])),
     },
     { field: 'generations.*.current', kind: '', form: 'packageKey', path: ['generations', family, 'current'] },
-    { field: 'generations.*.previous', kind: '', form: 'packageKey', path: ['generations', family, 'previous'] },
+    {
+      field: 'generations.*.previous.path',
+      kind: '',
+      form: 'packageKey',
+      path: ['generations', family, 'previous', 'path'],
+    },
+    {
+      field: 'generations.*.previous.origin.differs[]',
+      kind: '',
+      form: 'unprefixedRelativePath',
+      path: ['generations', family, 'previous', 'origin', 'differs', 0],
+    },
     {
       field: 'docs.products keys',
       kind: '',
@@ -676,7 +692,14 @@ function manifestValues(manifest: unknown): readonly ManifestValue[] {
   for (const [family, pair] of objectEntries(get(manifest, ['generations']))) {
     add('generations keys', ['generations', family], family, undefined, true);
     add('generations.*.current', ['generations', family, 'current'], get(pair, ['current']));
-    add('generations.*.previous', ['generations', family, 'previous'], get(pair, ['previous']));
+    add('generations.*.previous.path', ['generations', family, 'previous', 'path'], get(pair, ['previous', 'path']));
+    arrayOf(get(pair, ['previous', 'origin', 'differs'])).forEach((value: unknown, index: number) =>
+      add(
+        'generations.*.previous.origin.differs[]',
+        ['generations', family, 'previous', 'origin', 'differs', index],
+        value,
+      ),
+    );
   }
   for (const [productKey, product] of objectEntries(get(manifest, ['docs', 'products']))) {
     add('docs.products keys', ['docs', 'products', productKey], productKey, undefined, true);

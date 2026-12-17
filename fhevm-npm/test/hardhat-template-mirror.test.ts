@@ -29,7 +29,9 @@ function workspace(version = '0.13.0'): string {
 // Only what the patch reads: the pinned specs it injects, and the generation pair it links against.
 function npmManifest(current = 'v13') {
   return parseTestNpmManifest({
-    generations: { [FAMILY]: { current: `./${FAMILY}/${current}`, previous: `./${FAMILY}/v12` } },
+    generations: {
+      [FAMILY]: { current: `./${FAMILY}/${current}`, previous: { path: `./${FAMILY}/v12`, origin: null } },
+    },
     dependencies: { forbidden: ['solhint'], pinned: { '@fhevm/sdk': '^0.13.4', '@fhevm/solidity': '^0.13.3' } },
     packageJson: { published: { required: ['name'], excluded: ['private'] } },
     packages: {

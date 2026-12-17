@@ -106,7 +106,7 @@ export function checkMdLinks(options: {
 }
 
 type RawManifest = {
-  readonly generations?: Readonly<Record<string, { readonly previous?: string }>>;
+  readonly generations?: Readonly<Record<string, { readonly previous?: { readonly path?: unknown } }>>;
   readonly packages?: Readonly<Record<string, { readonly vendored?: readonly { readonly relPath: string }[] }>>;
 };
 
@@ -133,7 +133,7 @@ function relativeSource(workspaceRoot: string, source: string): string {
 export const realMdLinksTools: MdLinksTools = {
   previousGenerations(workspaceRoot) {
     return Object.values(readRawManifest(workspaceRoot).generations ?? {})
-      .map((family) => family.previous)
+      .map((family) => family.previous?.path)
       .filter((folder): folder is string => typeof folder === 'string')
       .map(folderKey)
       .sort();

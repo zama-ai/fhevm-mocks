@@ -18,7 +18,7 @@ export function devOwnerOf(manifest: NpmManifest, publishedKey: string): string 
  */
 export function bumpSelector(manifest: NpmManifest, owner: string): string {
   const generation = Object.values(manifest.generations ?? {})
-    .flatMap(({ current, previous }) => [current, previous])
+    .flatMap(({ current, previous }) => [current, previous?.path])
     .find((key) => key !== undefined && isUnder(key, owner));
   if (generation !== undefined) return generation;
   return manifest.packages[owner]?.kind === 'published' ? (devOwnerOf(manifest, owner) ?? owner) : owner;

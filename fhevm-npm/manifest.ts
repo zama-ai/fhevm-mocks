@@ -105,10 +105,39 @@ const tarballsPolicySchema = z
  * values exist, are `dev` packages, live under the family directory, and differ — are in the manifest
  * refinement, because they need `packages`.
  */
+/**
+ * Where the folder of <vN-1> is copied from (DISTD-14, DISTR-01.7): a release branch of a repository, the commit of
+ * it the copy holds, and the files, relative to the folder, that may differ from that commit or exist only here.
+ * `null`: no branch owns the generation, and nothing is compared.
+ */
+const generationOriginSchema = z
+  .object({
+    repository: z.string().min(1),
+    branch: z.string().min(1),
+    pin: z
+      .object({
+        commit: z.string().regex(/^[0-9a-f]{40}$/, 'must be a full lowercase commit SHA'),
+        tag: z.string().regex(/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/, 'must be a release tag vX.Y.Z').optional(),
+      })
+      .strict(),
+    differs: z
+      .array(z.string().regex(UNPREFIXED_PATH, 'must be a safe path relative to the previous generation'))
+      .superRefine(uniqueStrings),
+  })
+  .strict()
+  .nullable();
+
+const previousGenerationSchema = z
+  .object({
+    path: z.string().regex(PACKAGE_KEY, 'must be a canonical sdk-relative package key'),
+    origin: generationOriginSchema,
+  })
+  .strict();
+
 const generationPairSchema = z
   .object({
     current: z.string().regex(PACKAGE_KEY, 'must be a canonical sdk-relative package key'),
-    previous: z.string().regex(PACKAGE_KEY, 'must be a canonical sdk-relative package key').optional(),
+    previous: previousGenerationSchema.optional(),
   })
   .strict();
 
@@ -449,24 +478,28 @@ const npmManifestSchema = z
     }
 
     for (const [family, pair] of Object.entries(manifest.generations ?? {})) {
-      const roles: readonly (readonly ['current' | 'previous', string | undefined])[] = [
-        ['current', pair.current],
-        ['previous', pair.previous],
+      const roles: readonly (readonly [readonly string[], string | undefined])[] = [
+        [['current'], pair.current],
+        [['previous', 'path'], pair.previous?.path],
       ];
       for (const [role, key] of roles) {
         if (key === undefined) continue;
         const entry = manifest.packages[key];
         if (entry === undefined) {
-          issue(context, ['generations', family, role], `'${key}' is not a manifest package`);
+          issue(context, ['generations', family, ...role], `'${key}' is not a manifest package`);
         } else if (entry.kind !== 'dev') {
-          issue(context, ['generations', family, role], `'${key}' is not a dev package (kind: ${entry.kind})`);
+          issue(context, ['generations', family, ...role], `'${key}' is not a dev package (kind: ${entry.kind})`);
         }
         if (!key.startsWith(`./${family}/`)) {
-          issue(context, ['generations', family, role], `'${key}' does not live under ./${family}/`);
+          issue(context, ['generations', family, ...role], `'${key}' does not live under ./${family}/`);
         }
       }
-      if (pair.previous !== undefined && pair.previous === pair.current) {
-        issue(context, ['generations', family, 'previous'], 'the previous generation must differ from the current one');
+      if (pair.previous !== undefined && pair.previous.path === pair.current) {
+        issue(
+          context,
+          ['generations', family, 'previous', 'path'],
+          'the previous generation must differ from the current one',
+        );
       }
     }
 

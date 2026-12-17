@@ -294,7 +294,7 @@ function generationDev(gen: string) {
 
 test('accepts a generations block naming <vN> and <vN-1> dev packages of one family', () => {
   const manifest = parseNpmManifest({
-    generations: { family: { current: './family/v13', previous: './family/v12' } },
+    generations: { family: { current: './family/v13', previous: { path: './family/v12', origin: null } } },
     packageJson: { published: { required: ['name'], excluded: ['private'] } },
     packages: {
       '.': generationRoot,
@@ -302,7 +302,9 @@ test('accepts a generations block naming <vN> and <vN-1> dev packages of one fam
       './family/v13': generationDev('v13'),
     },
   });
-  assert.deepEqual(manifest.generations, { family: { current: './family/v13', previous: './family/v12' } });
+  assert.deepEqual(manifest.generations, {
+    family: { current: './family/v13', previous: { path: './family/v12', origin: null } },
+  });
 
   const single = parseNpmManifest({
     generations: { family: { current: './family/v13' } },
@@ -329,8 +331,11 @@ test('rejects a generations block that does not name two distinct dev packages o
     [{ family: { current: './family/v14' } }, /not a manifest package/],
     [{ family: { current: './family/v13/pkg' } }, /not a dev package/],
     [{ family: { current: './elsewhere' } }, /does not live under \.\/family\//],
-    [{ family: { current: './family/v13', previous: './family/v13' } }, /must differ/],
-    [{ family: { current: './family/v13', previous: './family/v12', next: './family/v14' } }, /next/],
+    [{ family: { current: './family/v13', previous: { path: './family/v13', origin: null } } }, /must differ/],
+    [
+      { family: { current: './family/v13', previous: { path: './family/v12', origin: null }, next: './family/v14' } },
+      /next/,
+    ],
   ];
   for (const [generations, message] of cases) {
     assert.throws(() => parseNpmManifest({ ...base, generations }), message);

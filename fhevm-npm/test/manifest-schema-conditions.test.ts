@@ -223,3 +223,89 @@ for (const { name, change } of CASES) {
     assert.equal(validate(manifest), false, 'the schema accepts it');
   });
 }
+
+// DISTR-01.7: `generations.<family>.previous` is `{ path, origin }`. `origin` is null, or says which repository,
+// branch and pinned commit the folder is a copy of, and which files may differ (DISTD-14).
+
+const ORIGIN: Record<string, unknown> = {
+  repository: 'https://github.com/example/mocks',
+  branch: 'release/0.12.x',
+  pin: { tag: 'v0.12.3', commit: 'fedcba9876543210fedcba9876543210fedcba98' },
+  differs: ['test/utils/ForkBlock.sol'],
+};
+
+/** The base manifest with a family of two dev generations, <vN-1> given as `previous`. */
+function withPrevious(previous: unknown): Manifest {
+  const manifest = base();
+  for (const generation of ['v12', 'v13']) {
+    manifest.packages[`./family/${generation}`] = {
+      kind: 'dev',
+      type: 'esm',
+      browser: false,
+      name: `family-${generation}-dev`,
+      private: true,
+      member: true,
+      publishedRelPath: `./family/${generation}/pkg`,
+    };
+  }
+  manifest.generations = { family: { current: './family/v13', previous } };
+  return manifest;
+}
+
+/** `previous` with a full origin, changed by `edit`. */
+function previousWith(edit: (previous: Record<string, unknown>) => void): Record<string, unknown> {
+  const previous: Record<string, unknown> = { path: './family/v12', origin: structuredClone(ORIGIN) };
+  edit(previous);
+  return previous;
+}
+
+const origin = (previous: Record<string, unknown>): Record<string, unknown> =>
+  previous.origin as Record<string, unknown>;
+
+for (const [name, previous] of [
+  ['an origin with a pinned tag', previousWith(() => {})],
+  ['an origin with no tag', previousWith((p) => delete (origin(p).pin as Record<string, unknown>).tag)],
+  ['an origin with no file that differs', previousWith((p) => (origin(p).differs = []))],
+  ['a null origin: no branch owns the generation', { path: './family/v12', origin: null }],
+] as const) {
+  test(`DISTR-01.7: the loader and the schema accept previous with ${name}`, () => {
+    const manifest = withPrevious(previous);
+    assert.doesNotThrow(() => parseNpmManifest(manifest));
+    assert.equal(validate(manifest), true, JSON.stringify(validate.errors));
+  });
+}
+
+test('DISTR-01.7: the loader gives the previous generation its path and its origin', () => {
+  const manifest = parseNpmManifest(withPrevious(previousWith(() => {})));
+  assert.deepEqual(manifest.generations?.['family']?.previous, { path: './family/v12', origin: ORIGIN });
+});
+
+for (const [name, previous] of [
+  ['previous written as a path, the older form', './family/v12'],
+  ['previous without origin', { path: './family/v12' }],
+  ['previous without path', previousWith((p) => delete p.path)],
+  ['previous with a key of its own', previousWith((p) => (p.since = '0.12.0'))],
+  ['an origin without repository', previousWith((p) => delete origin(p).repository)],
+  ['an origin without branch', previousWith((p) => delete origin(p).branch)],
+  ['an origin without pin', previousWith((p) => delete origin(p).pin)],
+  ['an origin without differs', previousWith((p) => delete origin(p).differs)],
+  ['an origin with a key of its own', previousWith((p) => (origin(p).ref = 'main'))],
+  ['a pin without commit', previousWith((p) => delete (origin(p).pin as Record<string, unknown>).commit)],
+  [
+    'a pin commit that is not 40 hex digits',
+    previousWith((p) => ((origin(p).pin as Record<string, unknown>).commit = 'fedcba98')),
+  ],
+  [
+    'a pin tag that is not vX.Y.Z',
+    previousWith((p) => ((origin(p).pin as Record<string, unknown>).tag = 'release-0.12')),
+  ],
+  ['a pin with a key of its own', previousWith((p) => ((origin(p).pin as Record<string, unknown>).branch = 'main'))],
+  ['a differs path written with ./', previousWith((p) => (origin(p).differs = ['./test/a.t.sol']))],
+  ['a differs path that leaves path', previousWith((p) => (origin(p).differs = ['../v13/package.json']))],
+] as const) {
+  test(`DISTR-01.7: the loader and the schema both reject ${name}`, () => {
+    const manifest = withPrevious(previous);
+    assert.throws(() => parseNpmManifest(manifest), ManifestValidationError, 'the loader accepts it');
+    assert.equal(validate(manifest), false, 'the schema accepts it');
+  });
+}
