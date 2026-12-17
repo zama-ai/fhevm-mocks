@@ -151,9 +151,24 @@ export function pathStatus(input: PathStatusInput): PathStatus {
   };
 }
 
+/**
+ * Why a published package is sensitive. Only a DISTD-04 npm-published one is "published to npm"; any other may still
+ * leave the workspace, to the destinations its `distribution` names (T-03).
+ */
 function sensitiveReason(key: string, entry: NpmManifestEntry): string {
-  const name = entry.name === undefined ? '' : ` as ${entry.name}`;
-  return `${key} is published to npm${name}: what lies here may ship publicly, so it holds nothing private`;
+  const distribution = entry.distribution;
+  const elsewhere = [
+    ...(distribution?.git === undefined ? [] : [distribution.git.repository]),
+    ...(distribution?.soldeer === undefined ? [] : [`Soldeer as ${distribution.soldeer.name}`]),
+  ].join(' and ');
+  const why = ': what lies here may ship publicly, so it holds nothing private';
+  if (distribution?.npm?.release === 'here') {
+    const name = entry.name === undefined ? '' : ` as ${entry.name}`;
+    return `${key} is published to npm${name}${elsewhere === '' ? '' : `, and goes to ${elsewhere}`}${why}`;
+  }
+  const to = elsewhere === '' ? '' : `, to ${elsewhere}`;
+  const notNpm = distribution?.npm?.release === 'none' ? ', not to npm from this branch' : '';
+  return `${key} may leave the workspace${to}${notNpm}${why}`;
 }
 
 /** Every published package strictly below `path`: each is sensitive. */

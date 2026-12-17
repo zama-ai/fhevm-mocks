@@ -49,7 +49,12 @@ const MANIFEST = {
         { relPath: './gen/special.ts', by: 'npm run special' },
       ],
     },
-    './hh/plugin/pkg': { kind: 'published', member: true, memberOf: './hh' },
+    './hh/plugin/pkg': {
+      kind: 'published',
+      member: true,
+      memberOf: './hh',
+      distribution: { npm: { release: 'here', since: '0.1.0' } },
+    },
     './hh/plugin/test-consumer/esm': { kind: 'standalone' },
   },
 } as unknown as NpmManifest;
@@ -208,7 +213,9 @@ test('a folder names each listed vendored file below it, and nothing for a file'
 });
 
 test('the workspace root contains every frozen, vendored and generated path, sorted', () => {
-  const contains = status('/ws', fakeFiles()).contains.filter((line) => !line.includes(' is published to npm'));
+  const contains = status('/ws', fakeFiles()).contains.filter(
+    (line) => !/ is published to npm| may leave the workspace/.test(line),
+  );
   assert.equal(contains.length, 5);
   assert.match(contains[0] ?? '', /^\.\/fam\/v1 is the previous generation of fam/);
   assert.match(contains[1] ?? '', /^\.\/fam\/v2\/pkg\/src\/contracts is vendored/);
@@ -275,7 +282,9 @@ test('a path under a declared generated path is generated, and names the command
 });
 
 test('a folder names the generated paths below it, and leaves their files out of the do-not-edit counts', () => {
-  const contains = status('/ws/hh/plugin').contains.filter((line) => !line.includes(' is published to npm'));
+  const contains = status('/ws/hh/plugin').contains.filter(
+    (line) => !/ is published to npm| may leave the workspace/.test(line),
+  );
   assert.deepEqual(contains, [
     './hh/plugin/gen is generated: edit its source, then run npm run gen (TOPOR-01.5)',
     './hh/plugin/gen/special.ts is generated: edit its source, then run npm run special (TOPOR-01.5)',
@@ -288,7 +297,11 @@ test('a path of a published package is sensitive, which changes neither status n
   assert.equal(result.status, 'editable');
   assert.match(result.sensitive ?? '', /^\.\/hh\/plugin\/pkg is published to npm: what lies here may ship publicly/);
   assert.equal(status('/ws/hh/plugin/src/index.ts').sensitive, undefined);
-  assert.equal(status('/ws/fam/v2/pkg/ts/copied.ts').sensitive?.startsWith('./fam/v2/pkg is published'), true);
+  // Published, with no distribution: it may leave the workspace, but npm does not publish it (DISTD-04, T-03).
+  assert.equal(
+    status('/ws/fam/v2/pkg/ts/copied.ts').sensitive,
+    './fam/v2/pkg may leave the workspace: what lies here may ship publicly, so it holds nothing private',
+  );
   assert.deepEqual(
     status('/ws/hh/plugin').contains.filter((line) => line.includes('published')),
     ['./hh/plugin/pkg is published to npm: what lies here may ship publicly, so it holds nothing private'],
@@ -436,6 +449,29 @@ test('path-status prints sensitive for a file of a published package of the repo
   assert.match(
     run.stdout,
     /^sensitive: \.\/host-contracts-cleartext\/v14\/pkg is published to npm as @fhevm\/host-contracts-cleartext: /m,
+  );
+});
+
+test('path-status says published to npm only for an npm-published package, with its other destinations', () => {
+  const line = (...path: string[]): string =>
+    /^sensitive: (.*)$/m.exec(cli(['path-status', join(WORKSPACE_ROOT, ...path)]).stdout)?.[1] ?? '';
+  const why = ': what lies here may ship publicly, so it holds nothing private';
+  assert.equal(
+    line('foundry', 'forge-fhevm-std', 'pkg'),
+    './foundry/forge-fhevm-std/pkg is published to npm as @fhevm/forge, and goes to ' +
+      `https://github.com/zama-ai/fhevm-forge and Soldeer as @fhevm-forge${why}`,
+  );
+  assert.equal(
+    line('hardhat', 'v3', 'fhevm-hardhat-template', 'pkg'),
+    `./hardhat/v3/fhevm-hardhat-template/pkg may leave the workspace, to https://github.com/zama-ai/fhevm-hardhat-template${why}`,
+  );
+  assert.equal(
+    line('hardhat', 'v2', 'plugin', 'pkg'),
+    `./hardhat/v2/plugin/pkg may leave the workspace, not to npm from this branch${why}`,
+  );
+  assert.equal(
+    line('host-contracts-cleartext', 'v13', 'pkg'),
+    `./host-contracts-cleartext/v13/pkg may leave the workspace${why}`,
   );
 });
 
