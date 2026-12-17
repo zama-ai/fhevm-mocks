@@ -298,7 +298,7 @@ Old number: 5.3.2.
 
 Check: script.
 
-Checked by: `./fhevm-npm-cli check ownership`
+Checked by: `./fhevm-npm-cli check cel`
 
 The validator
 resolves each dev entry's `publishedRelPath`, checks the inverse (every published entry has exactly one dev owner),

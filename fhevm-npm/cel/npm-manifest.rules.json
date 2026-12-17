@@ -46,6 +46,11 @@
       "message": "the name of a published package ends in -dev"
     },
     {
+      "id": "TOPOR-05.1",
+      "tag": "NR-03",
+      "message": "the publishedRelPath of a dev entry is not its own key followed by /pkg"
+    },
+    {
       "id": "TOPOR-05.2",
       "tag": "NR-55",
       "message": "its publishedRelPath is not the key of a published entry"
@@ -54,6 +59,26 @@
       "id": "TOPOR-05.3",
       "tag": "NR-55",
       "message": "the published package has no dev owner, or more than one"
+    },
+    {
+      "id": "TOPOR-05.4",
+      "tag": "NR-03",
+      "message": "an npm-distributed published package.json has devDependencies or scripts, which belong on its dev owner"
+    },
+    {
+      "id": "TOPOR-05.5",
+      "tag": "NR-03",
+      "message": "a published package.json declares a non-empty forge:fmt or forge:lint, which belongs on its dev owner"
+    },
+    {
+      "id": "TOPOR-05.6",
+      "tag": "NR-03",
+      "message": "the pack:tarball of the dev owner of an npm-distributed payload is not publish pack with its own key"
+    },
+    {
+      "id": "TOPOR-05.7",
+      "tag": "NR-55",
+      "message": "a package other than dev declares check:publint or test:consumer"
     },
     {
       "id": "NR-42c",

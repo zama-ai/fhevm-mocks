@@ -15,7 +15,6 @@ export const commandNames = [
   'package-json',
   'package-json-paths',
   'workspaces',
-  'ownership',
   'scripts',
   'lockfiles',
   'consumer-lockfiles',
@@ -519,12 +518,6 @@ Prerequisite:
     .description("Check that forge-fhevm-std's published package is identical across generations.")
     .action(() => {
       selected = 'forge-fhevm-std-parity';
-    });
-  check
-    .command('ownership')
-    .description('Check that each published package has exactly one dev package owning it.')
-    .action(() => {
-      selected = 'ownership';
     });
   check
     .command('scripts')

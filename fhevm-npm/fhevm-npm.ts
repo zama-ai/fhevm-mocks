@@ -15,7 +15,6 @@ import { checkManifestCoverage } from './commands/check-manifest-coverage.ts';
 import { checkPublishedFiles } from './commands/check-published-files.ts';
 import { checkMirror } from './commands/check-mirror.ts';
 import { checkNames } from './commands/check-names.ts';
-import { checkOwnership } from './commands/check-ownership.ts';
 import { checkPackageJsonPaths } from './commands/check-package-json-paths.ts';
 import { checkPackageJson } from './commands/check-package-json.ts';
 import { checkPinnedDependencies } from './commands/check-pinned-dependencies.ts';
@@ -82,7 +81,6 @@ const commands: Readonly<Record<CommandName, CheckCommand>> = {
   'package-json': checkPackageJson,
   'package-json-paths': checkPackageJsonPaths,
   workspaces: checkWorkspaces,
-  ownership: checkOwnership,
   scripts: checkScripts,
   lockfiles: checkLockfiles,
   'consumer-lockfiles': checkConsumerLockfiles,

@@ -5,12 +5,7 @@ import { join } from 'node:path';
 import { celFacts } from '../base/cel/facts.ts';
 import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
-import { validateOwnership } from '../base/checks/ownership.ts';
-import { validatePackageJson } from '../base/checks/package-json.ts';
-import { validateScripts } from '../base/checks/scripts.ts';
-import { validatePublishedForgeScripts } from '../base/checks/foundry.ts';
 import { isJsonObject } from '../base/json.ts';
-import { loadPackages } from '../base/npm.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
 import { npmManifestIssues, parseNpmManifest } from '../manifest.ts';
 
@@ -47,16 +42,6 @@ const RULE_ID = /^TOPOR-\d{2}$/;
 /** The validators of each rule that the CLI checks. Each tags the violations it emits with their sub-rule. */
 const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => readonly Violation[]>> = {
   'TOPOR-01': (input: RuleChecksInput) => inspectInventory(input.workspaceRoot, input.manifest).violations,
-  'TOPOR-05': (input: RuleChecksInput) => {
-    const packages = loadPackages(input.workspaceRoot, input.manifest);
-
-    return [
-      ...validateOwnership(packages),
-      ...validatePackageJson(packages, input.manifest.packageJson),
-      ...validateScripts(packages),
-      ...validatePublishedForgeScripts(input),
-    ];
-  },
 };
 
 /** The rules that no CLI check covers yet, with the script that checks them meanwhile. */

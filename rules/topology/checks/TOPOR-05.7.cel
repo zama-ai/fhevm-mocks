@@ -1,0 +1,3 @@
+self.packages.filter(k, self.packages[k].kind != 'dev' && has(self.packages[k].packageJson.scripts)
+  && ['check:publint', 'test:consumer'].exists(s, s in self.packages[k].packageJson.scripts))
+  .map(k, [k, ['check:publint', 'test:consumer'].filter(s, s in self.packages[k].packageJson.scripts).join(', ')])

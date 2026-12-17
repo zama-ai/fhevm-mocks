@@ -74,7 +74,7 @@ Old number: 2.1.2.
 
 Check: script.
 
-Checked by: `./fhevm-npm-cli check ownership`
+Checked by: `./fhevm-npm-cli check cel`
 
 Evidence:
 

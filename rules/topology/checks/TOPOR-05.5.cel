@@ -1,0 +1,5 @@
+self.packages.filter(k, self.packages[k].kind == 'published' && has(self.packages[k].packageJson.scripts)
+  && ['forge:fmt', 'forge:lint'].exists(s, s in self.packages[k].packageJson.scripts
+    && self.packages[k].packageJson.scripts[s].trim() != ''))
+  .map(k, [k, ['forge:fmt', 'forge:lint'].filter(s, s in self.packages[k].packageJson.scripts
+    && self.packages[k].packageJson.scripts[s].trim() != '').join(', ')])

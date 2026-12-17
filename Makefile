@@ -818,7 +818,6 @@ check-npm-cli-pre-build: # Internal: run fhevm-npm checks that do not require ge
 	$(call run-fhevm-npm,sync hh-v2-constants --check)
 	$(call run-fhevm-npm,check names)
 	$(call run-fhevm-npm,check workspaces)
-	$(call run-fhevm-npm,check ownership)
 	$(call run-fhevm-npm,check package-json)
 	$(call run-fhevm-npm,check published-files)
 	$(call run-fhevm-npm,check dependencies)

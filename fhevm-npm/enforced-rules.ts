@@ -14,8 +14,7 @@ import { fileURLToPath } from 'node:url';
 export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check names': ['NR-09'],
   'check workspaces': ['NR-32'],
-  'check ownership': ['NR-03', 'NR-55'],
-  'check package-json': ['NR-03', 'NR-08', 'NR-09', 'NR-10', 'NR-11', 'NR-13', 'NR-53'],
+  'check package-json': ['NR-08', 'NR-09', 'NR-10', 'NR-11', 'NR-13', 'NR-53'],
   'check package-json-paths': ['NR-07'],
   'check tsconfig-paths': ['NR-06'],
   'check tsc-mode': ['NR-14'],
@@ -27,10 +26,9 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'generate cleartext-config': ['NR-90'],
   'check generations': ['NR-22', 'NR-23', 'NR-24', 'NR-25', 'NR-26'],
   'check generation-parity': ['NR-27'],
-  'check foundry': ['NR-03', 'NR-29', 'NR-30'],
-  // NR-55: the conventional scripts of each dev owner; `check ownership` checks that there is one owner.
+  'check foundry': ['NR-29', 'NR-30'],
+  // NR-55: a script required of the dev owner of a payload that has none, or more than one.
   'check scripts': [
-    'NR-03',
     'NR-42',
     'NR-43',
     'NR-43a',
@@ -59,7 +57,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check consumer-lockfiles': ['NR-66'],
   'check manifest-coverage': ['NR-70', 'NR-71', 'NR-72', 'NR-73'],
   'check json-schemas': ['NR-74', 'NR-87'],
-  'check cel': ['NR-01', 'NR-02', 'NR-04', 'NR-05', 'NR-40', 'NR-42c', 'NR-55'],
+  'check cel': ['NR-01', 'NR-02', 'NR-03', 'NR-04', 'NR-05', 'NR-40', 'NR-42c', 'NR-55'],
   'check lint-policy': ['NR-89'],
   'check md-links': ['R-07'],
   // NR-53: README.md and LICENSE in `files`; `check package-json` checks the license and the LICENSE file.

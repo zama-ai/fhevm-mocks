@@ -2,8 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { type ConsumerModuleKind, registeredConsumerKeys } from '../../manifest.ts';
-import type { TopologySubRuleId, Violation, ViolationTag } from '../diagnostics.ts';
-import { subRuleField } from '../diagnostics.ts';
+import type { Violation, ViolationTag } from '../diagnostics.ts';
 import { packageJsonPath } from './package-names.ts';
 import { forgeArtifactDirectories, memoizedForgeConfigReader } from '../forge-config.ts';
 import { collectModuleSpecifiers, packageNameFromSpecifier } from '../imports.ts';
@@ -13,37 +12,13 @@ import { DOCS_DIRECTORY } from '../paths.ts';
 
 const sharedForgeConfigReader = memoizedForgeConfigReader();
 
-/** The fhevm-npm command `publish pack <key>`, through `node …fhevm-npm.ts` or `…fhevm-npm-cli`, alone. */
-const PACK_TARBALL_COMMAND = /^(?:node \S*fhevm-npm\.ts|\S*fhevm-npm-cli) publish pack (\S+)$/;
-
 /** A script that a package must define, with the rule that asks for it and the reason given in the finding. */
 type RequiredScript = {
   readonly owner: LoadedPackage;
   readonly script: string;
   readonly rule: ViolationTag;
-  readonly subRule?: TopologySubRuleId | undefined;
   readonly reason: string;
 };
-
-/**
- * TOPOR-05.6: the dev owner of an npm-distributed payload sets `pack:tarball` to `publish pack <its own key>` and
- * nothing else. An empty or missing script is the business of the non-empty check.
- */
-function validatePackTarball(owner: LoadedPackage): readonly Violation[] {
-  const command = owner.packageJson.scripts?.['pack:tarball'];
-  if (command === undefined || command.trim() === '') return [];
-
-  if (PACK_TARBALL_COMMAND.exec(command)?.[1] === owner.key) return [];
-
-  return [
-    {
-      rule: 'NR-03',
-      subRule: 'TOPOR-05.6',
-      packageKey: packageJsonPath(owner.key),
-      message: `'pack:tarball' must be the fhevm-npm command 'publish pack ${owner.key}' and nothing else, not '${command}'`,
-    },
-  ];
-}
 
 export function validateScripts(
   packages: readonly LoadedPackage[],
@@ -61,7 +36,7 @@ export function validateScripts(
 
   const violations: Violation[] = [];
   const checkedRequirements = new Set<string>();
-  const requireScript = ({ owner, script, rule, subRule, reason }: RequiredScript): void => {
+  const requireScript = ({ owner, script, rule, reason }: RequiredScript): void => {
     const requirementKey = `${owner.key}\0${script}`;
     if (checkedRequirements.has(requirementKey)) return;
     checkedRequirements.add(requirementKey);
@@ -69,23 +44,14 @@ export function validateScripts(
     if (command === undefined || command.trim() === '') {
       violations.push({
         rule,
-        ...subRuleField(subRule),
         packageKey: packageJsonPath(owner.key),
         message: `package must define a non-empty '${script}' script for ${reason}`,
       });
     }
   };
 
-  for (const pkg of packages) {
-    if (pkg.inventory.kind !== 'published' || !isNpmDistributed(pkg)) continue;
-    if (Object.keys(pkg.packageJson.scripts ?? {}).length === 0) continue;
-    violations.push({
-      rule: 'NR-03',
-      subRule: 'TOPOR-05.4',
-      packageKey: packageJsonPath(pkg.key),
-      message: "npm-distributed published package must not contain 'scripts'; scripts belong on its dev owner",
-    });
-  }
+  // TOPOR-05.4, 05.6 and 05.7 (no scripts on an npm-distributed payload, pack:tarball of its owner, check:publint and
+  // test:consumer only on dev) are CEL rules: `check cel`.
 
   for (const owner of packages.filter((pkg) => pkg.inventory.kind === 'dev')) {
     requireScript({
@@ -108,16 +74,6 @@ export function validateScripts(
     });
     const payload =
       owner.inventory.publishedRelPath === undefined ? undefined : packagesByKey.get(owner.inventory.publishedRelPath);
-    if (payload !== undefined && isNpmDistributed(payload)) {
-      requireScript({
-        owner: owner,
-        script: 'pack:tarball',
-        rule: 'NR-03',
-        subRule: 'TOPOR-05.6',
-        reason: `npm-distributed payload '${payload.key}'`,
-      });
-      violations.push(...validatePackTarball(owner));
-    }
     requireScript({
       owner: owner,
       script: 'prettier:check',
@@ -443,20 +399,6 @@ export function validateScripts(
         rule: 'NR-42',
         reason: `the '${pkg.key}' capability`,
       });
-    }
-  }
-
-  for (const pkg of packages) {
-    if (pkg.inventory.kind === 'dev') continue;
-    for (const script of ['check:publint', 'test:consumer'] as const) {
-      if (pkg.packageJson.scripts?.[script] !== undefined) {
-        violations.push({
-          rule: 'NR-55',
-          subRule: 'TOPOR-05.7',
-          packageKey: packageJsonPath(pkg.key),
-          message: `'${script}' belongs on a dev owner, not kind '${pkg.inventory.kind}'`,
-        });
-      }
     }
   }
 
