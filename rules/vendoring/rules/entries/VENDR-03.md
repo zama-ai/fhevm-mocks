@@ -9,7 +9,6 @@ issues:
   - VENDI-09
   - VENDI-10
   - VENDI-11
-  - VENDI-12
   - VENDI-13
 ---
 
