@@ -316,7 +316,7 @@
     "pinnedSource": {
       "type": "object",
       "title": "Pinned external source",
-      "description": "A directory in another repository, frozen at one commit. Mirrors `fhevm.vendoredFrom` in the package.json of its entry, dev or published (VENDR-01.4), so a gate can compare the two.",
+      "description": "A directory in another repository, pinned at one commit. Mirrors `fhevm.vendoredFrom` in the package.json of its entry, dev or published (VENDR-01.4), so a gate can compare the two.",
       "$comment": "`to` from that field is deliberately not repeated here: the destination is the element's own `relPath`, and one fact recorded twice is one fact that can disagree with itself.",
       "required": ["repository", "commit", "from", "digest"],
       "additionalProperties": false,
@@ -435,7 +435,7 @@
         },
         "source": {
           "description": "Where the bytes come from. A string when the source is a directory in this repository; an object when it is a pinned point in another repository.",
-          "$comment": "Two shapes because there are two kinds of copy. A directory in this repository is always in step with the working tree, so a relative path is the whole answer. A copy from elsewhere is frozen at one commit, and without that commit nothing can tell a legitimate upstream change from drift in the copy.",
+          "$comment": "Two shapes because there are two kinds of copy. A directory in this repository is always in step with the working tree, so a relative path is the whole answer. A copy from elsewhere is pinned at one commit, and without that commit nothing can tell a legitimate upstream change from drift in the copy.",
           "oneOf": [
             {
               "title": "In-repository directory",
