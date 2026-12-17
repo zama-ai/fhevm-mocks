@@ -674,28 +674,6 @@ Make the check fail on this case first, then fix it; re-tag NR-07 `[HOLD]`.
 
 Affects [NR-07](../../fhevm-npm/rules/entries/NR-07.md).
 
-<a id="i-75"></a>
-
-## I-75: The check of NR-09 `[TODO]`
-
-> The check of NR-09 lets a violation pass.
-
-Old number: T37.
-
-#### Gap
-
-**Audit 2026-11-18, [GAP], loose check.** delete "private" from npm-manifest.json#packageJson.published.excluded and add "private": false to host-contracts-cleartext/v14/pkg/package.json: every check passes
-
-#### Where
-
-see `audit/audit-auditor-*.json` for NR-09
-
-#### Fix
-
-Make the check fail on this case first, then fix it; re-tag NR-09 `[HOLD]`.
-
-Affects [NR-09](../../fhevm-npm/rules/entries/NR-09.md).
-
 <a id="i-76"></a>
 
 ## I-76: The check of NR-10 `[TODO]`

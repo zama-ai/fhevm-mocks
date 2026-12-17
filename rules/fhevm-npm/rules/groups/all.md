@@ -255,8 +255,6 @@ Evidence:
 
 - Gap, loose check: delete "private" from npm-manifest.json#packageJson.published.excluded and add "private": false to host-contracts-cleartext/v14/pkg/package.json: every check passes. Fix: issue I-75.
 
-Issues: I-75.
-
 `npm-manifest.json#packageJson` maps package
 kinds to `required` and `excluded` top-level fields. The published policy excludes `private` entirely;
 `"private": false` is also forbidden so publishability has one canonical representation.
