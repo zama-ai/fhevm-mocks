@@ -28,18 +28,20 @@ To read the full text of every live definition on one page, open [groups/all.md]
 
 | Group                   | Description                                                 | Definitions | Full text                           |
 | ----------------------- | ----------------------------------------------------------- | ----------- | ----------------------------------- |
-| [Workspace](#workspace) | The workspace root, its manifest, and how packages install. | 5           | [workspace.md](groups/workspace.md) |
+| [Workspace](#workspace) | The workspace root, its manifest, and how packages install. | 7           | [workspace.md](groups/workspace.md) |
 | [Kinds](#kinds)         | The kind of each package of the workspace.                  | 8           | [kinds.md](groups/kinds.md)         |
 
 ## Workspace
 
-| ID                                         | Name               | Aliases | Short definition                                                                                                       | Issues |
-| ------------------------------------------ | ------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------- | ------ |
-| [TOPOD-01](entries/TOPOD-01.md) `[STABLE]` | Workspace root     |         | The directory that holds `npm-manifest.json`: the `--root` of an `fhevm-npm` check.                                    |        |
-| [TOPOD-02](entries/TOPOD-02.md) `[STABLE]` | Repository root    |         | The top folder of the git repository that holds the workspace root.                                                    |        |
-| [TOPOD-03](entries/TOPOD-03.md) `[STABLE]` | Workspace manifest |         | The file `npm-manifest.json` at the workspace root: the source of truth of the topology, with one entry per package.   |        |
-| [TOPOD-04](entries/TOPOD-04.md) `[STABLE]` | Installation root  |         | An entry of kind `workspace-root`: the directory where `npm install` runs once for the members its `workspaces` lists. |        |
-| [TOPOD-05](entries/TOPOD-05.md) `[STABLE]` | Member             |         | An entry of the workspace manifest with `member: true`; its `memberOf` names its installation root.                    |        |
+| ID                                         | Name               | Aliases | Short definition                                                                                                       | Issues   |
+| ------------------------------------------ | ------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------- | -------- |
+| [TOPOD-01](entries/TOPOD-01.md) `[STABLE]` | Workspace root     |         | The directory that holds `npm-manifest.json`: the `--root` of an `fhevm-npm` check.                                    |          |
+| [TOPOD-02](entries/TOPOD-02.md) `[STABLE]` | Repository root    |         | The top folder of the git repository that holds the workspace root.                                                    |          |
+| [TOPOD-03](entries/TOPOD-03.md) `[STABLE]` | Workspace manifest |         | The file `npm-manifest.json` at the workspace root: the source of truth of the topology, with one entry per package.   |          |
+| [TOPOD-04](entries/TOPOD-04.md) `[STABLE]` | Installation root  |         | An entry of kind `workspace-root`: the directory where `npm install` runs once for the members its `workspaces` lists. |          |
+| [TOPOD-05](entries/TOPOD-05.md) `[STABLE]` | Member             |         | An entry of the workspace manifest with `member: true`; its `memberOf` names its installation root.                    |          |
+| [TOPOD-14](entries/TOPOD-14.md) `[STABLE]` | Discovered set     |         | The package folders that git sees under the workspace root, which the workspace manifest must key one by one.          |          |
+| [TOPOD-15](entries/TOPOD-15.md) `[STABLE]` | Generated banner   |         | A line among the first 15 lines of a file that says a generator wrote the file.                                        | TOPOI-18 |
 
 ## Kinds
 

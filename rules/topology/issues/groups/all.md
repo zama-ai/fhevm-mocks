@@ -42,3 +42,39 @@ Add a TOPOR-04 sub-rule for the name match, listed for `check names`. Then `chec
 the `private` clause alone.
 
 Affects TOPOR-04.
+
+<a id="topoi-18"></a>
+
+## TOPOI-18: The banner line limit is printed nowhere `[TODO]`
+
+> No command prints how many first lines of a file can hold a generated banner.
+
+#### Gap
+
+TOPOD-15 and TOPOR-01.5 read a generated banner only in the first 15 lines of a file. `path-status --help` says only
+"its first lines say so", and no other command prints the limit, so the rule books must state the number by hand.
+
+#### Fix
+
+A test fails first, then `path-status --help` names the limit: "its first 15 lines say so". The rule books then cite
+the command instead of the number.
+
+Affects TOPOD-15, TOPOR-01.5.
+
+<a id="topoi-19"></a>
+
+## TOPOI-19: The banner check reads only the first 4,096 bytes of a file `[TODO]`
+
+> A generated banner within the first 15 lines but past the first 4,096 bytes is not read, so TOPOR-01.5 misses it.
+
+#### Gap
+
+TOPOD-15 counts a banner in the first 15 lines of a file. The check of TOPOR-01.5 and `path-status` read only the first
+4,096 bytes, so a banner after long first lines is not seen.
+
+#### Fix
+
+A test fails first on a file whose banner sits on line 15 after long lines, then the check reads the first 15 lines
+whatever their length.
+
+Affects TOPOR-01.5, TOPOD-15.

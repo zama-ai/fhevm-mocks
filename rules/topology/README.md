@@ -11,7 +11,7 @@ which package owns which. Read this page before you edit a file, add, remove, mo
 - **`npm-manifest.json` is the source of truth** (TOPOD-03). A package is a folder with a `package.json`, and each has
   one entry, keyed `./<folder>`. The entries give each package its kind, its membership, its installation root and its
   dev owner. Every `package.json` that git sees has an entry, except under a folder of `inventory.exclude` and under
-  `fhevm-npm/`, the validator (TOPOR-01.1). A file that a generator writes lies under a `generated` path of its entry
+  `fhevm-npm/`, the validator (TOPOD-14, TOPOR-01.1). A file that a generator writes lies under a `generated` path of its entry
   (TOPOR-01.5).
 - **Kinds**: each entry has one.
 
@@ -36,8 +36,7 @@ which package owns which. Read this page before you edit a file, add, remove, mo
 
 The data changes: read it from the CLI, never from memory.
 
-- `./fhevm-npm-cli list-packages`: every entry with its kind. `--discovered`: the package folders that TOPOR-01.1
-  counts.
+- `./fhevm-npm-cli list-packages`: every entry with its kind. `--discovered`: the TOPOD-14 discovered set.
 - `./fhevm-npm-cli path-status <path>`: where a path sits and whether you may edit it. For a folder,
   `--show <kinds>` lists what lies below, such as `--show vendored,generated`. `path-status --help` lists every
   status, option and exit code.
