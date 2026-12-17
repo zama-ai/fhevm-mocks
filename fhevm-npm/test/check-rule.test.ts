@@ -987,6 +987,19 @@ test('DISTR-06: a workflow job that writes to npmjs.com without the guard is a D
   }
 });
 
+test('DISTR-07: check --rule decides it on the real tree, and holds; a tree with no Git history is not decided', () => {
+  const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'DISTR-07' });
+  assert.deepEqual(result, { findings: [], undecided: [], exitCode: 0 }, describe(result));
+  const copy = copyRealTree();
+  try {
+    const unread = checkRule({ workspaceRoot: copy.workspace, ruleId: 'DISTR-07' });
+    assert.equal(unread.exitCode, 2, describe(unread));
+    assert.match(unread.undecided[0] ?? '', /^\.\/foundry\/forge-fhevm-std\/pkg: /);
+  } finally {
+    copy.cleanup();
+  }
+});
+
 test('TOPOR-02: check --rule decides it on the real tree, and holds', () => {
   assert.deepEqual(checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'TOPOR-02' }), {
     findings: [],

@@ -6,6 +6,7 @@ import { type UpstreamReaders, decideUpstream } from '../base/bump-vendored.ts';
 import { celFacts } from '../base/cel/facts.ts';
 import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { inspectDistributionGuards } from '../base/checks/distribution-guards.ts';
+import { inspectNpmEqualsGit } from '../base/checks/npm-equals-git.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
 import { inspectPathFormsInWorkspace } from '../base/checks/path-forms.ts';
 import { REVIEWED_FILE, validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
@@ -82,6 +83,7 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   // the schema reject the same values (TOPOR-02.5).
   'DISTR-01': () => decided([]),
   'DISTR-06': (input: RuleChecksInput) => inspectDistributionGuards(input.workspaceRoot, input.manifest),
+  'DISTR-07': (input: RuleChecksInput) => inspectNpmEqualsGit(input.workspaceRoot, input.manifest),
   'VERSR-01': (input: RuleChecksInput) => decideVersr01(input.workspaceRoot, input.manifest),
   'VERSR-02': (input: RuleChecksInput) => decideVersr02(input.workspaceRoot, input.manifest),
   'VERSR-03': (input: RuleChecksInput) => decideVersr03(input.workspaceRoot, input.manifest),
