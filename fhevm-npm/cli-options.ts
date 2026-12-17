@@ -135,6 +135,8 @@ export type CliOptions = {
   | {
       readonly command: 'check-rule';
       readonly ruleId: string;
+      /** VERSR-03 only: pack each npm-published package and judge its tarball. */
+      readonly pack: boolean;
     }
   | {
       readonly command: 'scaffold';
@@ -417,6 +419,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let pathStatusShow: readonly ContainedKind[] | undefined;
   let regQuery: RegCommandInput | undefined;
   let checkRuleId: string | undefined;
+  let checkRulePack = false;
   let scaffoldOptions:
     | { readonly selector: string; readonly out: string; readonly registry?: string; readonly force: boolean }
     | undefined;
@@ -513,10 +516,15 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
       'print the findings of one rule of any book, such as TOPOR-05 or R-01, each under its sub-rule ID; exit 0 holds, ' +
         '1 findings, 2 not decided',
     )
-    .action((options: { readonly rule?: string }) => {
+    .option(
+      '--pack',
+      'with --rule VERSR-03: pack each npm-published package into a temp folder and judge its tarball; no registry access',
+    )
+    .action((options: { readonly rule?: string; readonly pack?: boolean }) => {
       if (options.rule === undefined) check.help({ error: true });
 
       checkRuleId = options.rule;
+      checkRulePack = options.pack === true;
     });
   check
     .command('names')
@@ -1583,6 +1591,7 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       ruleId: checkRuleId,
+      pack: checkRulePack,
     };
   }
   if (regQuery !== undefined) {

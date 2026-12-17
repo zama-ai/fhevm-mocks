@@ -1,7 +1,8 @@
 // The checks of the Versioning book (rules/versioning/) that `check --rule` runs: VERSR-01 to VERSR-04. Each returns
 // its findings, each with its sub-rule, and what it cannot decide.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 
@@ -15,6 +16,8 @@ import { isUnder } from '../bump-selector.ts';
 import { celFacts } from '../cel/facts.ts';
 import type { Violation } from '../diagnostics.ts';
 import { type DependencyField, type LoadedPackage, loadPackages } from '../npm.ts';
+import { tarballPackageJson, validateRenderedRanges } from '../publish-check.ts';
+import { type Packer, publishPack } from '../publish-pack.ts';
 import { type RenderedPackageJson, linkedPayload, renderPackageJson } from '../publish-render.ts';
 import { type GitRunner, releasesOf, runGit, tagsNotFetched } from '../releases.ts';
 import { compareVersions, parseVersion } from '../semver.ts';
@@ -168,8 +171,19 @@ export function decideVersr02(workspaceRoot: string, manifest: NpmManifest): Rul
   return { violations, undecided };
 }
 
-/** VERSR-03: the DISTD-06 npm render of each npm-published payload, each `file:` link resolved by folder. */
-export function decideVersr03(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
+/** How `check --rule VERSR-03` judges: with a packer (`--pack`), the tarball of each package, else its render. */
+export type Versr03Options = { readonly packer?: Packer };
+
+/**
+ * VERSR-03: the DISTD-06 npm render of each npm-published payload, each `file:` link resolved by folder. With a
+ * packer, each payload is packed into a temp folder and the `package.json` inside its tarball is judged, as
+ * `publish check` judges it, with no registry access.
+ */
+export function decideVersr03(
+  workspaceRoot: string,
+  manifest: NpmManifest,
+  options: Versr03Options = {},
+): RuleDecision {
   let versions: VersionsFile;
   try {
     versions = loadVersions(workspaceRoot);
@@ -181,6 +195,16 @@ export function decideVersr03(workspaceRoot: string, manifest: NpmManifest): Rul
   const undecided: string[] = [];
   for (const pkg of packages) {
     if (pkg.inventory.kind !== 'published' || !isNpmPublished(pkg.inventory)) continue;
+    if (options.packer !== undefined) {
+      try {
+        violations.push(...packedRangeFindings(workspaceRoot, manifest, pkg, packages, versions, options.packer));
+      } catch (error) {
+        undecided.push(
+          `VERSR-03.1 ${pkg.key} is not decided: its tarball cannot be packed or read: ${errorMessage(error)}`,
+        );
+      }
+      continue;
+    }
     let rendered: RenderedPackageJson;
     try {
       rendered = renderPackageJson(pkg, packages, versions);
@@ -191,6 +215,24 @@ export function decideVersr03(workspaceRoot: string, manifest: NpmManifest): Rul
     violations.push(...renderedRangeFindings(pkg, rendered, packages, versions));
   }
   return { violations, undecided };
+}
+
+// Packs one payload into a temp folder, judges the ranges of its tarball's package.json, and removes the folder.
+function packedRangeFindings(
+  workspaceRoot: string,
+  manifest: NpmManifest,
+  pkg: LoadedPackage,
+  packages: readonly LoadedPackage[],
+  versions: VersionsFile,
+  packer: Packer,
+): readonly Violation[] {
+  const outDir = mkdtempSync(join(tmpdir(), 'fhevm-npm-versr-03-'));
+  try {
+    const tarball = publishPack(workspaceRoot, manifest, pkg.key, { outDir, pack: packer });
+    return validateRenderedRanges(pkg, tarballPackageJson(tarball), packages, versions);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
+  }
 }
 
 /** Each rendered `file:` link whose range is not the VERSD-03 rendered range of the payload it resolves to by folder. */
@@ -221,7 +263,12 @@ export function renderedRangeFindings(
 /** VERSR-04: no central version below the highest release on its line that HEAD reaches; the previous generation aside. */
 export function decideVersr04(workspaceRoot: string, manifest: NpmManifest, git: GitRunner = runGit): RuleDecision {
   const reason = tagsNotFetched(workspaceRoot, git);
-  if (reason !== undefined) return notDecided(`VERSR-04: ${reason}, so its releases are not known`);
+  if (reason !== undefined) {
+    const fetch = reason === 'the clone is shallow' ? 'git fetch --unshallow --tags' : 'git fetch --tags';
+    return notDecided(
+      `VERSR-04: ${reason}, so its releases are not known: fetch the release tags (\`${fetch}\`) and run it again`,
+    );
+  }
   let versions: VersionsFile;
   try {
     versions = loadVersions(workspaceRoot);

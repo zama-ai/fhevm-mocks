@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import type { CheckCommand } from './base/command.ts';
 import { printReport } from './base/diagnostics.ts';
+import { packOne } from './base/pack-tarball.ts';
 import { hasDetailedOutput } from './base/verbosity.ts';
 import { type CommandName, type ParsedRun, parseCli } from './cli-options.ts';
 import { checkWithoutRule, missingRuleFiles } from './enforced-rules.ts';
@@ -124,6 +125,7 @@ async function run(options: ParsedRun): Promise<void> {
     process.exitCode = await checkRuleCommand({
       workspaceRoot: options.workspaceRoot,
       ruleId: options.ruleId,
+      ...(options.pack ? { pack: packOne } : {}),
     });
     return;
   }

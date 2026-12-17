@@ -18,6 +18,7 @@ import {
   vendoredOriginViolations,
 } from '../base/checks/vendoring-rules.ts';
 import { isJsonObject } from '../base/json.ts';
+import type { Packer } from '../base/publish-pack.ts';
 import { decideVersr01, decideVersr02, decideVersr03, decideVersr04 } from '../base/checks/versioning-rules.ts';
 import { regLookup } from '../base/reg.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
@@ -35,6 +36,8 @@ export type CheckRuleInput = {
   readonly books?: RuleBooks | undefined;
   /** How VENDR-03 reads upstream and forge; absent for the real readers. */
   readonly upstream?: UpstreamReaders | undefined;
+  /** VERSR-03 only (`--pack`): packs each npm-published package, so its tarball is judged instead of its render. */
+  readonly pack?: Packer | undefined;
 };
 
 /** Where the rule books and the `reg-<kind>/KIND.json` files live. */
@@ -55,6 +58,7 @@ type RuleChecksInput = {
   readonly workspaceRoot: string;
   readonly manifest: NpmManifest;
   readonly upstream?: UpstreamReaders | undefined;
+  readonly pack?: Packer | undefined;
 };
 
 type RouteIssueInput = {
@@ -94,7 +98,8 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'DISTR-12': (input: RuleChecksInput) => inspectGitSync(input.workspaceRoot, input.manifest),
   'VERSR-01': (input: RuleChecksInput) => decideVersr01(input.workspaceRoot, input.manifest),
   'VERSR-02': (input: RuleChecksInput) => decideVersr02(input.workspaceRoot, input.manifest),
-  'VERSR-03': (input: RuleChecksInput) => decideVersr03(input.workspaceRoot, input.manifest),
+  'VERSR-03': (input: RuleChecksInput) =>
+    decideVersr03(input.workspaceRoot, input.manifest, input.pack === undefined ? {} : { packer: input.pack }),
   'VERSR-04': (input: RuleChecksInput) => decideVersr04(input.workspaceRoot, input.manifest),
 };
 
@@ -136,6 +141,10 @@ export async function checkRule(input: CheckRuleInput): Promise<CheckRuleResult>
 
   if (!RULE_ID.test(ruleId)) {
     return undecided(`'${ruleId}' is not the ID of a rule, such as TOPOR-05 or R-01`);
+  }
+
+  if (input.pack !== undefined && ruleId !== 'VERSR-03') {
+    return undecided(`--pack applies to VERSR-03 only, not to ${ruleId}`);
   }
 
   const entry = regLookup({ ...(input.books ?? BOOKS), id: ruleId });
@@ -186,7 +195,12 @@ export async function checkRule(input: CheckRuleInput): Promise<CheckRuleResult>
     reasons.push(`the CEL rules of ${ruleId} could not run${where}: ${errorMessage(error)}`);
   }
   try {
-    const decision = await checks({ workspaceRoot: input.workspaceRoot, manifest, upstream: input.upstream });
+    const decision = await checks({
+      workspaceRoot: input.workspaceRoot,
+      manifest,
+      upstream: input.upstream,
+      pack: input.pack,
+    });
     reasons.push(...decision.undecided);
     const own = decision.violations.filter((violation) => violation.subRule?.startsWith(`${ruleId}.`) === true);
     // The CEL rules are the rule's own: a rule named by its ID has no sub-rule, and its finding goes under the ID.
