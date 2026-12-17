@@ -61,15 +61,13 @@ Agent:
 
 <a id="versr-02"></a>
 
-## VERSR-02 `[GAP]`
+## VERSR-02 `[HOLD]`
 
 > Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VERSI-02.
 
 #### Rule
 

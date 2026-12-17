@@ -35,7 +35,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | ID                                          | Issue                                            | Short issue                                                                     | Old number |
 | ------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- | ---------- |
 | [VERSI-01](entries/VERSI-01.md) `[RETIRED]` | A leading zero in a prerelease identifier passes | No longer used.                                                                 |            |
-| [VERSI-02](entries/VERSI-02.md) `[TODO]`    | A lockfile entry with no version is skipped      | version check skips a lock entry or a consumer pin that records no version.     |            |
+| [VERSI-02](entries/VERSI-02.md) `[RETIRED]` | A lockfile entry with no version is skipped      | No longer used.                                                                 |            |
 | [VERSI-03](entries/VERSI-03.md) `[TODO]`    | The expected range is found by name              | publish check finds the payload a file link resolves to by name, not by folder. |            |
 | [VERSI-04](entries/VERSI-04.md) `[TODO]`    | No command decides VERSR-01.4                    | Only the temporary rules/versioning/checks/VERSR-01.sh decides VERSR-01.4.      |            |
 

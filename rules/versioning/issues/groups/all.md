@@ -4,26 +4,6 @@
 
 This page holds the full text of every live issue of [README.md](../README.md), sorted by ID.
 
-<a id="versi-02"></a>
-
-## VERSI-02: A lockfile entry with no version is skipped `[TODO]`
-
-> version check skips a lock entry or a consumer pin that records no version.
-
-#### Gap
-
-`memberEntries` keeps only the lock entries with a `version` (`fhevm-npm/base/version-check.ts:234`), so an entry of
-the package's folder with no `version` passes; the `?? 'no version'` at `:96` is unreachable. The same holds for a link
-pin of an isolated consumer (`:186`, `fhevm-npm/base/checks/consumer-lockfiles.ts:78`). This is I-92 of the shared
-issues book.
-
-#### Fix
-
-A test with the field deleted from a lock entry, and from a consumer's pin, fails first. Then an entry or pin without
-`version` is a finding.
-
-Affects VERSR-02.2, VERSR-02.4.
-
 <a id="versi-03"></a>
 
 ## VERSI-03: The expected range is found by name `[TODO]`
