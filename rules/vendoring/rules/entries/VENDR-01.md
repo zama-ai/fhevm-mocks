@@ -2,7 +2,7 @@
 id: VENDR-01
 tag: GAP
 group: Vendoring
-short: 'A vendored copy is declared once, on its entry, with its kind''s fields; a pinned copy records a digest, is restated only in `vendoredFrom`, and shares its generation''s pin.'
+short: A vendored copy is declared once, on its entry, with its kind's fields; a pinned copy records a digest, is restated only in `vendoredFrom`, and shares its generation's pin.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:

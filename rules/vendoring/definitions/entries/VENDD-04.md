@@ -3,8 +3,9 @@ id: VENDD-04
 tag: STABLE
 group: Vendoring
 name: Folder digest
-aliases: [content digest]
-short: 'The `sha256-` hash of every file of a folder, path and content; a pinned copy may record one, and implies one.'
+aliases:
+  - content digest
+short: The `sha256-` hash of every file of a folder, path and content; a pinned copy may record one, and implies one.
 ---
 
 ## Definition

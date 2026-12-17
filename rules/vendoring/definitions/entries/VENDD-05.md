@@ -3,7 +3,7 @@ id: VENDD-05
 tag: STABLE
 group: Vendoring
 name: Deployed tree
-short: "The `.sol` files that a pinned copy's `deployed` names, one folder per deployed contract, at one commit."
+short: The `.sol` files that a pinned copy's `deployed` names, one folder per deployed contract, at one commit.
 ---
 
 ## Definition

@@ -2,7 +2,7 @@
 id: VENDR-02
 tag: GAP
 group: Vendoring
-short: 'Each file of a local copy equals its expected content, and the folder digest of a pinned copy equals its recorded digest; a copy is never edited by hand.'
+short: Each file of a local copy equals its expected content, and the folder digest of a pinned copy equals its recorded digest; a copy is never edited by hand.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:

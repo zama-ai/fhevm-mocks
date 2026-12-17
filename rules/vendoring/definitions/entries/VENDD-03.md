@@ -3,7 +3,9 @@ id: VENDD-03
 tag: STABLE
 group: Vendoring
 name: Pinned copy
-aliases: [pinned entry, pinned vendored copy]
+aliases:
+  - pinned entry
+  - pinned vendored copy
 short: 'A vendored copy of the `.sol` files of a repository folder at a pin: a `commit` and an optional upstream `tag`.'
 ---
 
