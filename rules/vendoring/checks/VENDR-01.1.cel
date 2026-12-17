@@ -1,0 +1,23 @@
+// VENDR-01.1, the cases the schema cannot state: a rewrite on a file outside `files`, two local copies that list one
+// file at one relPath, and a copy at or below a pinned copy's relPath (the pinned copy itself is the one at it).
+self.packages.filter(k, has(self.packages[k].vendored) && [
+    self.packages[k].vendored.exists(c, has(c.rewrites)
+      && c.rewrites.exists(r, !has(c.files) || !(r.file in c.files))),
+    self.packages[k].vendored.exists(c, has(c.files)
+      && self.packages[k].vendored.filter(d, has(d.files) && d.relPath == c.relPath
+        && d.files.exists(f, f in c.files)).size() > 1),
+    self.packages[k].pins.exists(p, self.packages[k].vendored.filter(c, c.relPath == p.relPath
+      || c.relPath.startsWith(p.relPath + '/')).size() > 1)
+  ].exists(found, found))
+  .map(k, [k, (
+    (self.packages[k].vendored.exists(c, has(c.rewrites)
+      && c.rewrites.exists(r, !has(c.files) || !(r.file in c.files)))
+      ? ['a rewrite on a file outside files'] : [])
+    + (self.packages[k].vendored.exists(c, has(c.files)
+      && self.packages[k].vendored.filter(d, has(d.files) && d.relPath == c.relPath
+        && d.files.exists(f, f in c.files)).size() > 1)
+      ? ['two copies write one file'] : [])
+    + self.packages[k].pins.filter(p, self.packages[k].vendored.filter(c, c.relPath == p.relPath
+      || c.relPath.startsWith(p.relPath + '/')).size() > 1)
+      .map(p, 'a copy at or below the pinned ' + p.relPath)
+  ).join(', ')])

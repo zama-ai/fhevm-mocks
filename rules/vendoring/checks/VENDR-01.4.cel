@@ -1,0 +1,3 @@
+// VENDR-01.4: no pinned copy, no `fhevm.vendoredFrom`. Every entry's package.json is read, with or without `vendored`.
+self.packages.filter(k, self.packages[k].pins.size() == 0
+  && has(self.packages[k].packageJson.fhevm) && has(self.packages[k].packageJson.fhevm.vendoredFrom))

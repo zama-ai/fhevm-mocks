@@ -83,6 +83,16 @@
     {
       "id": "NR-42c",
       "message": "a pinned copy differs in tag or commit from another pin of its live generation from the same repository"
+    },
+    {
+      "id": "VENDR-01.1",
+      "tag": "NR-42b",
+      "message": "a vendored copy breaks a condition the schema cannot state"
+    },
+    {
+      "id": "VENDR-01.4",
+      "tag": "NR-42b",
+      "message": "package.json declares fhevm.vendoredFrom, but the entry has no pinned copy"
     }
   ]
 }

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -412,12 +412,11 @@ test('a rule that returns something other than a list of entry keys throws', () 
 function rulesWorkspace(): string {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-cel-'));
   cpSync(join(SOURCE_WORKSPACE, CEL_RULES_FILE), join(root, CEL_RULES_FILE));
-  cpSync(join(SOURCE_WORKSPACE, 'rules', 'topology', 'checks'), join(root, 'rules', 'topology', 'checks'), {
-    recursive: true,
-  });
-  cpSync(join(SOURCE_WORKSPACE, 'rules', 'fhevm-npm', 'checks'), join(root, 'rules', 'fhevm-npm', 'checks'), {
-    recursive: true,
-  });
+  // The checks folder of every book, as `readCelRules` looks for a rule's expression in each.
+  for (const book of readdirSync(join(SOURCE_WORKSPACE, 'rules'))) {
+    const checks = join(SOURCE_WORKSPACE, 'rules', book, 'checks');
+    if (existsSync(checks)) cpSync(checks, join(root, 'rules', book, 'checks'), { recursive: true });
+  }
   return root;
 }
 
@@ -448,4 +447,62 @@ test('a rule whose .cel file is missing, or found in two books, throws', () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+/** The `vendored` array of `key` in `manifest`, for a mutant to change. */
+function copiesOf(manifest: Manifest, key: string): Record<string, unknown>[] {
+  return manifest.packages[key]!.vendored as unknown as Record<string, unknown>[];
+}
+
+test('VENDR-01.1: a rewrite on a file outside files is reported', () => {
+  const manifest = realManifest();
+  const local = copiesOf(manifest, './hardhat/v3/plugin/pkg')[0]!;
+  local.rewrites = [...(local.rewrites as unknown[]), { file: 'absent.ts', from: 'a', to: 'b' }];
+
+  assert.deepEqual(findings(factsOf(manifest)), { 'VENDR-01.1': ['./hardhat/v3/plugin/pkg'] });
+  assert.match(
+    messages(factsOf(manifest), 'VENDR-01.1')['./hardhat/v3/plugin/pkg'] ?? '',
+    / \(a rewrite on a file outside files\)$/,
+  );
+});
+
+test('VENDR-01.1: two local copies of an entry that list one file at one relPath are reported', () => {
+  const manifest = realManifest();
+  copiesOf(manifest, './host-contracts-cleartext/v14/pkg').push({
+    relPath: './ts',
+    files: ['cleartext-config.ts'],
+    source: './common-vendored/src',
+    reason: 'a second copy of one file',
+  });
+
+  assert.deepEqual(findings(factsOf(manifest)), { 'VENDR-01.1': ['./host-contracts-cleartext/v14/pkg'] });
+  assert.match(
+    messages(factsOf(manifest), 'VENDR-01.1')['./host-contracts-cleartext/v14/pkg'] ?? '',
+    / \(two copies write one file\)$/,
+  );
+});
+
+test('VENDR-01.1: a copy at or below the relPath of a pinned copy is reported', () => {
+  const manifest = realManifest();
+  copiesOf(manifest, './host-contracts-cleartext/v14/pkg').push({
+    relPath: './src/contracts/extra',
+    files: ['cleartext-config.ts'],
+    source: './common-vendored/src',
+    reason: 'a copy inside a pinned folder',
+  });
+
+  assert.deepEqual(findings(factsOf(manifest)), { 'VENDR-01.1': ['./host-contracts-cleartext/v14/pkg'] });
+  assert.match(
+    messages(factsOf(manifest), 'VENDR-01.1')['./host-contracts-cleartext/v14/pkg'] ?? '',
+    / \(a copy at or below the pinned \.\/src\/contracts\)$/,
+  );
+});
+
+test('VENDR-01.4: a vendoredFrom on an entry without a pinned copy is reported, with or without vendored', () => {
+  const facts = factsOf(realManifest());
+  const vendoredFrom = { repository: 'https://github.com/zama-ai/fhevm', commit: '0'.repeat(40), from: 'a', to: 'b' };
+  facts.packages['./hardhat/v3/plugin/pkg']!.packageJson.fhevm = { vendoredFrom };
+  facts.packages['./common']!.packageJson.fhevm = { vendoredFrom };
+
+  assert.deepEqual(findings(facts), { 'VENDR-01.4': ['./common', './hardhat/v3/plugin/pkg'] });
 });
