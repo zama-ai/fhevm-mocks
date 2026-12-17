@@ -434,7 +434,7 @@ export function expectedFromSources(
         'VENDR-03.2',
         older === undefined
           ? `${file}: the deployed copy (${deployedLabel}) differs from ${sourceLabel}; if it was deployed from ` +
-              `an older release, list it in deployedFromOlder with that release`
+              `an older upstream tag, list it in deployedFromOlder with that tag`
           : `${file}: the deployed copy (${deployedLabel}) differs from ${source.repository} at ${older.tag}`,
       );
     }

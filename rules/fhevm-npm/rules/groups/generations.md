@@ -74,7 +74,7 @@ Check: script.
 Checked by: `./fhevm-npm-cli check generations`
 
 A copy of `common-vendored/src` is declared on its destination package's
-`vendored` entry in `npm-manifest.json` ([NR-42b](../entries/NR-42b.md)), and nowhere else. The check reads the destinations back out of those
+`vendored` entry in `npm-manifest.json` ([VENDR-01](../../../vendoring/rules/entries/VENDR-01.md)), and nowhere else. The check reads the destinations back out of those
 entries: the entries with a local `source` that carry the same `files` under the same `rewrites` and `renamed` form one
 destination; an entry pinned to an upstream origin is no part of one. A destination's `to` lists every directory that
 receives its files. That grouping is what lets the check ask whether every live generation is among them. Each path
@@ -87,7 +87,7 @@ that is what lets a missing generation be named as the entry to add. A destinati
 reported only as something to retarget.
 
 The one exception is a face NAMED for a generation, `<name>-<gen>.<ext>` by its SOURCE name — for
-example `cleartext-config-<vN>.ts`, the complete TypeScript face rule [NR-42c](../entries/NR-42c.md)'s generator emits for <vN>, which lands in <vN>'s
+example `cleartext-config-<vN>.ts`, the complete TypeScript face rule [NR-90](../entries/NR-90.md)'s generator emits for <vN>, which lands in <vN>'s
 pkg/ts `renamed` to the stable `cleartext-config.ts`. It exists for one generation by construction, so it is not
 demanded of the others; what is demanded is the converse, that it lands in the generation it is named for and nowhere
 else, and that it travels in an entry of its own. <vN>'s face copied into <vN-1> would hand <vN-1> constants its contracts

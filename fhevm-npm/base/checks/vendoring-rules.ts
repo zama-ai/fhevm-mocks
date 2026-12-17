@@ -50,7 +50,7 @@ export function vendoredOriginViolations(workspaceRoot: string, manifest: NpmMan
 
 /**
  * VENDR-01 but its CEL rules, which `check --rule` runs itself: the schema (.1, .3), `check vendored-origin` (.1, .4),
- * the local sources (.2), the CEL rule NR-42c (.5) and the scripts check (.6).
+ * the local sources (.2), the CEL rule VENDR-01.5 (.5) and the scripts check (.6).
  */
 export function decideVendoringDeclaration(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const schema = schemaDecision(workspaceRoot, manifest);

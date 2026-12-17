@@ -316,7 +316,7 @@
     "pinnedSource": {
       "type": "object",
       "title": "Pinned external source",
-      "description": "A directory in another repository, frozen at one commit. Mirrors `fhevm.vendoredFrom` in the published package.json, so a gate can compare the two.",
+      "description": "A directory in another repository, frozen at one commit. Mirrors `fhevm.vendoredFrom` in the package.json of its entry, dev or published (VENDR-01.4), so a gate can compare the two.",
       "$comment": "`to` from that field is deliberately not repeated here: the destination is the element's own `relPath`, and one fact recorded twice is one fact that can disagree with itself.",
       "required": ["repository", "tag", "commit", "from", "digest"],
       "additionalProperties": false,
@@ -415,7 +415,7 @@
         },
         "deployedFromOlder": {
           "type": "array",
-          "description": "Only with `deployed`: the deployed files that come from older releases of `source`. A file is listed in one element at most.",
+          "description": "Only with `deployed`: the deployed files that come from older upstream tags of `source`. A file is listed in one element at most.",
           "minItems": 1,
           "items": {
             "$ref": "#/$defs/deployedFromOlder"
@@ -998,19 +998,19 @@
     },
     "deployedFromOlder": {
       "type": "object",
-      "title": "Deployed from an older release",
-      "description": "Deployed files that are `source` code from an older release than `source`'s, never redeployed since. Each deployed file not listed must equal `source` at its own commit.",
+      "title": "Deployed from an older upstream tag",
+      "description": "Deployed files that are `source` code from an older upstream tag than `source`'s, never redeployed since. Each deployed file not listed must equal `source` at its own commit.",
       "required": ["tag", "commit", "files"],
       "additionalProperties": false,
       "properties": {
         "tag": {
           "type": "string",
-          "description": "The older release tag of `source`'s repository.",
+          "description": "The older upstream tag of `source`'s repository.",
           "minLength": 1
         },
         "commit": {
           "type": "string",
-          "description": "Full 40-character commit SHA of that release.",
+          "description": "Full 40-character commit SHA of that tag.",
           "pattern": "^[0-9a-f]{40}$"
         },
         "files": {

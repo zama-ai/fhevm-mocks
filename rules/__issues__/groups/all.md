@@ -17,7 +17,7 @@ The manifest lists three workspace roots: `.`, `./hardhat/v2`, and `./hardhat/v3
 - **Answer A (recommended):** "Workspace root" and "Installation root" become global definitions, because R-02 and FR-28 use the workspace root too.
 - **Answer B:** both become npm definitions, after the package kinds.
 
-Affects [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [NR-02](../../fhevm-npm/rules/entries/NR-02.md), [NR-04](../../fhevm-npm/rules/entries/NR-04.md), [NR-15](../../fhevm-npm/rules/entries/NR-15.md), [NR-18](../../fhevm-npm/rules/entries/NR-18.md), [NR-19](../../fhevm-npm/rules/entries/NR-19.md), [NR-21](../../fhevm-npm/rules/entries/NR-21.md), [NR-25](../../fhevm-npm/rules/entries/NR-25.md), [NR-28](../../fhevm-npm/rules/entries/NR-28.md), [NR-30](../../fhevm-npm/rules/entries/NR-30.md), [NR-31](../../fhevm-npm/rules/entries/NR-31.md), [NR-32](../../fhevm-npm/rules/entries/NR-32.md), [NR-37](../../fhevm-npm/rules/entries/NR-37.md), [NR-38](../../fhevm-npm/rules/entries/NR-38.md), [NR-39](../../fhevm-npm/rules/entries/NR-39.md), [NR-42b](../../fhevm-npm/rules/entries/NR-42b.md), [NR-45](../../fhevm-npm/rules/entries/NR-45.md), [NR-46](../../fhevm-npm/rules/entries/NR-46.md), [NR-56](../../fhevm-npm/rules/entries/NR-56.md), [NR-59](../../fhevm-npm/rules/entries/NR-59.md), [NR-64](../../fhevm-npm/rules/entries/NR-64.md), [NR-69](../../fhevm-npm/rules/entries/NR-69.md), [NR-70](../../fhevm-npm/rules/entries/NR-70.md), [NR-71](../../fhevm-npm/rules/entries/NR-71.md), [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md), [NR-74](../../fhevm-npm/rules/entries/NR-74.md), [R-02](../../global/rules/entries/R-02.md).
+Affects [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [NR-02](../../fhevm-npm/rules/entries/NR-02.md), [NR-04](../../fhevm-npm/rules/entries/NR-04.md), [NR-15](../../fhevm-npm/rules/entries/NR-15.md), [NR-18](../../fhevm-npm/rules/entries/NR-18.md), [NR-19](../../fhevm-npm/rules/entries/NR-19.md), [NR-21](../../fhevm-npm/rules/entries/NR-21.md), [NR-25](../../fhevm-npm/rules/entries/NR-25.md), [NR-28](../../fhevm-npm/rules/entries/NR-28.md), [NR-30](../../fhevm-npm/rules/entries/NR-30.md), [NR-31](../../fhevm-npm/rules/entries/NR-31.md), [NR-32](../../fhevm-npm/rules/entries/NR-32.md), [NR-37](../../fhevm-npm/rules/entries/NR-37.md), [NR-38](../../fhevm-npm/rules/entries/NR-38.md), [NR-39](../../fhevm-npm/rules/entries/NR-39.md), [NR-45](../../fhevm-npm/rules/entries/NR-45.md), [NR-46](../../fhevm-npm/rules/entries/NR-46.md), [NR-56](../../fhevm-npm/rules/entries/NR-56.md), [NR-59](../../fhevm-npm/rules/entries/NR-59.md), [NR-64](../../fhevm-npm/rules/entries/NR-64.md), [NR-69](../../fhevm-npm/rules/entries/NR-69.md), [NR-70](../../fhevm-npm/rules/entries/NR-70.md), [NR-71](../../fhevm-npm/rules/entries/NR-71.md), [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md), [NR-74](../../fhevm-npm/rules/entries/NR-74.md), [R-02](../../global/rules/entries/R-02.md).
 
 <a id="i-02"></a>
 
@@ -129,9 +129,9 @@ Affects [NR-05](../../fhevm-npm/rules/entries/NR-05.md), [NR-25](../../fhevm-npm
 
 Old number: N2.
 
-Should the evidence of NR-21, NR-26, NR-33, NR-42c, and NR-46 say "loose check" instead?
+Should the evidence of NR-21, NR-26, NR-33 and NR-46 say "loose check" instead?
 
-Affects [NR-21](../../fhevm-npm/rules/entries/NR-21.md), [NR-26](../../fhevm-npm/rules/entries/NR-26.md), [NR-33](../../fhevm-npm/rules/entries/NR-33.md), [NR-42c](../../fhevm-npm/rules/entries/NR-42c.md), [NR-46](../../fhevm-npm/rules/entries/NR-46.md).
+Affects [NR-21](../../fhevm-npm/rules/entries/NR-21.md), [NR-26](../../fhevm-npm/rules/entries/NR-26.md), [NR-33](../../fhevm-npm/rules/entries/NR-33.md), [NR-46](../../fhevm-npm/rules/entries/NR-46.md).
 
 <a id="i-10"></a>
 
@@ -272,7 +272,7 @@ A rule with parts of different status is split into sub-rules, as `FR-19a`, and 
 - **Allowed:** the sub-rules stay, and the skill says that a split narrows the parent.
 - **Not allowed:** each split parent is retired, and new IDs replace the parent and its sub-rules.
 
-Affects [FR-19a](../../forge-fhevm-std/rules/entries/FR-19a.md), [FR-19b](../../forge-fhevm-std/rules/entries/FR-19b.md), [FR-19c](../../forge-fhevm-std/rules/entries/FR-19c.md), [NR-42a](../../fhevm-npm/rules/entries/NR-42a.md), [NR-42b](../../fhevm-npm/rules/entries/NR-42b.md), [NR-42c](../../fhevm-npm/rules/entries/NR-42c.md), [NR-43a](../../fhevm-npm/rules/entries/NR-43a.md), [NR-43b](../../fhevm-npm/rules/entries/NR-43b.md), [NR-43c](../../fhevm-npm/rules/entries/NR-43c.md), [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md).
+Affects [FR-19a](../../forge-fhevm-std/rules/entries/FR-19a.md), [FR-19b](../../forge-fhevm-std/rules/entries/FR-19b.md), [FR-19c](../../forge-fhevm-std/rules/entries/FR-19c.md), [NR-42a](../../fhevm-npm/rules/entries/NR-42a.md), [NR-43a](../../fhevm-npm/rules/entries/NR-43a.md), [NR-43b](../../fhevm-npm/rules/entries/NR-43b.md), [NR-43c](../../fhevm-npm/rules/entries/NR-43c.md), [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md).
 
 <a id="i-22"></a>
 
@@ -827,9 +827,9 @@ Old number: T15.
 
 #### Fix
 
-Use `workspaceRoot` at `inventory.ts:128-130`. Add a test that runs the checks with the workspace one directory below the git root, covering every `--show-toplevel` caller (`commit-scope.ts`, `generation-parity.ts`, `forge-fhevm-std-parity.ts`, `mirror.ts`, `vendored.ts`). Then re-tag NR-42b and NR-73a `[HOLD]`.
+Use `workspaceRoot` at `inventory.ts:128-130`. Add a test that runs the checks with the workspace one directory below the git root, covering every `--show-toplevel` caller (`commit-scope.ts`, `generation-parity.ts`, `forge-fhevm-std-parity.ts`, `mirror.ts`, `vendored.ts`). Then re-tag NR-73a `[HOLD]`.
 
-Affects [NR-42b](../../fhevm-npm/rules/entries/NR-42b.md), [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md).
+Affects [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md).
 
 <a id="i-56"></a>
 
@@ -940,28 +940,6 @@ Old number: T22.
 Add a check that scans every source file under each published `pkg/` for an import or require of a specifier ending in `-dev`, and a test with a payload that imports one.
 
 Affects [NR-41](../../fhevm-npm/rules/entries/NR-41.md).
-
-<a id="i-61"></a>
-
-## I-61: No check enforces NR-42c `[TODO]`
-
-> No check enforces NR-42c.
-
-Old number: T23.
-
-#### Gap
-
-**[GAP], no check.** A generation's vendored entries must pin one upstream tag and commit, and the repository follows it, but each pinned entry is checked alone. Only the write tool keeps them together, so a hand edit that moves one entry passes, and `check:zama-config` then grades against the wrong commit. NR-42c is `[GAP]` until then.
-
-#### Where
-
-`fhevm-npm/base/checks/vendored.ts:362-397` (per-entry check); `fhevm-npm/base/bump-vendored.ts:8-10`
-
-#### Fix
-
-Add a check that groups a generation's pinned entries and fails when their `tag` or `commit` differ, and a test with two entries that disagree.
-
-Affects [NR-42c](../../fhevm-npm/rules/entries/NR-42c.md).
 
 <a id="i-62"></a>
 

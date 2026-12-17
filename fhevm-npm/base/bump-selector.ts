@@ -14,7 +14,7 @@ export function devOwnerOf(manifest: NpmManifest, publishedKey: string): string 
 
 /**
  * The package key that `bump vendored` takes to move the pin of `owner`: the generation that holds it, so its pins
- * move together (NR-42c); else the dev owner of a published entry, which covers its `pkg`; else the entry itself.
+ * move together (VENDR-01.5); else the dev owner of a published entry, which covers its `pkg`; else the entry itself.
  */
 export function bumpSelector(manifest: NpmManifest, owner: string): string {
   const generation = Object.values(manifest.generations ?? {})

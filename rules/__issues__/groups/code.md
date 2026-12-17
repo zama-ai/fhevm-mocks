@@ -298,9 +298,9 @@ Old number: T15.
 
 #### Fix
 
-Use `workspaceRoot` at `inventory.ts:128-130`. Add a test that runs the checks with the workspace one directory below the git root, covering every `--show-toplevel` caller (`commit-scope.ts`, `generation-parity.ts`, `forge-fhevm-std-parity.ts`, `mirror.ts`, `vendored.ts`). Then re-tag NR-42b and NR-73a `[HOLD]`.
+Use `workspaceRoot` at `inventory.ts:128-130`. Add a test that runs the checks with the workspace one directory below the git root, covering every `--show-toplevel` caller (`commit-scope.ts`, `generation-parity.ts`, `forge-fhevm-std-parity.ts`, `mirror.ts`, `vendored.ts`). Then re-tag NR-73a `[HOLD]`.
 
-Affects [NR-42b](../../fhevm-npm/rules/entries/NR-42b.md), [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md).
+Affects [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md).
 
 <a id="i-56"></a>
 
@@ -411,28 +411,6 @@ Old number: T22.
 Add a check that scans every source file under each published `pkg/` for an import or require of a specifier ending in `-dev`, and a test with a payload that imports one.
 
 Affects [NR-41](../../fhevm-npm/rules/entries/NR-41.md).
-
-<a id="i-61"></a>
-
-## I-61: No check enforces NR-42c `[TODO]`
-
-> No check enforces NR-42c.
-
-Old number: T23.
-
-#### Gap
-
-**[GAP], no check.** A generation's vendored entries must pin one upstream tag and commit, and the repository follows it, but each pinned entry is checked alone. Only the write tool keeps them together, so a hand edit that moves one entry passes, and `check:zama-config` then grades against the wrong commit. NR-42c is `[GAP]` until then.
-
-#### Where
-
-`fhevm-npm/base/checks/vendored.ts:362-397` (per-entry check); `fhevm-npm/base/bump-vendored.ts:8-10`
-
-#### Fix
-
-Add a check that groups a generation's pinned entries and fails when their `tag` or `commit` differ, and a test with two entries that disagree.
-
-Affects [NR-42c](../../fhevm-npm/rules/entries/NR-42c.md).
 
 <a id="i-62"></a>
 

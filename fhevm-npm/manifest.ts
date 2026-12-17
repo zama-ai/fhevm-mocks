@@ -319,7 +319,7 @@ const deployedSchema = z
   })
   .strict();
 
-// Deployed files that are `source` code from an older release than `source`'s, at that release's commit.
+// Deployed files that are `source` code from an older upstream tag than `source`'s, at that tag's commit.
 const deployedFromOlderSchema = z
   .object({
     tag: z.string().min(1),

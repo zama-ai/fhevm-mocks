@@ -179,7 +179,7 @@ make bump-vendored PKG=./host-contracts-cleartext/<vN> TAG=<tag>
 
 It resolves the tag to its commit with `git ls-remote`, downloads the upstream trees, rewrites the copies,
 writes the tag, commit and digest into `npm-manifest.json`, and regenerates `fhevm.vendoredFrom`. It needs
-the network. Every pin under `PKG` moves to the same commit (NR-42c).
+the network. Every pin under `PKG` moves to the same commit (VENDR-01.5).
 
 ## 2. Regenerate everything
 

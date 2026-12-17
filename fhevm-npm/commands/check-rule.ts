@@ -59,7 +59,7 @@ type RouteIssueInput = {
   readonly manifest: Record<string, unknown>;
 };
 
-/** A rule of any book, as TOPOR-05, NR-42c or R-01: its head ends in R, the letter of the rules kind. */
+/** A rule of any book, as TOPOR-05, NR-42a or R-01: its head ends in R, the letter of the rules kind. */
 const RULE_ID = /^[A-Z]*R-\d{2}[a-z]?$/;
 
 /**

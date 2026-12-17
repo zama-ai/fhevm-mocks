@@ -461,8 +461,8 @@ test('two sources: a deployed file that differs from upstream at its stated rele
         packageKey: './gen/pkg/src/contracts',
         message:
           'InputVerifier.sol: the deployed copy (https://github.com/zama-ai/zama-protocol at main) differs from ' +
-          'https://github.com/zama-ai/fhevm at v0.14.7; if it was deployed from an older release, list it in ' +
-          'deployedFromOlder with that release',
+          'https://github.com/zama-ai/fhevm at v0.14.7; if it was deployed from an older upstream tag, list ' +
+          'it in deployedFromOlder with that tag',
       },
     ]);
   } finally {
