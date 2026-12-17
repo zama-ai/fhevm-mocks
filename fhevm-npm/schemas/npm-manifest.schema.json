@@ -3,7 +3,7 @@
   "$id": "https://github.com/zama-ai/fhevm/blob/main/sdk/fhevm-npm/schemas/npm-manifest.schema.json",
   "title": "fhevm sdk npm manifest",
   "description": "Inventory of every source package.json in the discovery universe that the Inventory group of rules/fhevm-npm/rules/ defines, plus repository-wide npm and toolchain policy.",
-  "$comment": "This schema enforces manifest-local shape and kind invariants. A TypeScript validator must enforce filesystem, package.json and cross-entry invariants: complete discovery, key/path containment, member/workspaces equality, package names and privacy, required published package.json fields, private version 0.0.0, exports, dependency rules, dev/published ownership cardinality, and the conventional check:publint, npm-distribution-conditional test:consumer, conditional test:vendored scripts.",
+  "$comment": "This schema enforces manifest-local shape and kind invariants. A TypeScript validator must enforce filesystem, package.json and cross-entry invariants: complete discovery, key/path containment, member/workspaces equality, package names and privacy, required published package.json fields, private version 0.0.0, exports, dependency rules, dev/published ownership cardinality, and the conventional check:publint, npm-distribution-conditional test:consumer scripts, and the check:vendored-origin script that the owner of a copy declares (VENDR-01.6).",
   "type": "object",
   "required": ["packageJson", "packages"],
   "additionalProperties": false,
@@ -329,13 +329,13 @@
         },
         "tag": {
           "type": "string",
-          "description": "Release tag the copy was taken at. Human-readable, and the thing a reader compares against upstream.",
+          "description": "An upstream tag naming `commit` (VENDD-03).",
           "minLength": 1
         },
         "commit": {
           "type": "string",
           "description": "Full 40-character commit SHA the copy was taken at.",
-          "$comment": "Required alongside the tag because a tag can be moved and a commit cannot. The tag says which release was intended; the commit is what makes the copy reproducible.",
+          "$comment": "The commit decides; a tag can move (VENDD-03).",
           "pattern": "^[0-9a-f]{40}$"
         },
         "from": {
@@ -443,8 +443,8 @@
         },
         "reason": {
           "type": "string",
-          "description": "Why the original cannot simply be imported. Prose, one sentence.",
-          "$comment": "Required, and the most important field here. A copy whose reason no longer holds is a copy to delete, and nothing else in the repository records why one was made.",
+          "description": "Why the copy exists instead of a dependency (VENDD-01). Prose.",
+          "$comment": "Required, and the most important field here. A copy whose reason no longer holds is deleted (VENDR-01.7), and nothing else in the repository records why one was made.",
           "minLength": 1
         },
         "rewrites": {
@@ -633,7 +633,7 @@
         "vendored": {
           "type": "array",
           "description": "Directories or files inside this package that are byte-for-byte copies of something else, because importing the original is impossible. Omitted when the package vendors nothing.",
-          "$comment": "Vendoring is a last resort, so every element states why importing was impossible. Listing copies here makes them reviewable: a reason that has stopped being true is the signal to delete the copy and import instead. The implementation of the check is deliberately not stored per element; the TypeScript validator requires one conventional test:vendored script on the test owner, and CI executes it.",
+          "$comment": "Vendoring is a last resort, so every element states why importing was impossible. Listing copies here makes them reviewable: a reason that has stopped being true is the signal to delete the copy and depend on `source` instead (VENDR-01.7). The implementation of the check is deliberately not stored per element; the owner of a copy declares `check:vendored-origin` (VENDR-01.6).",
           "minItems": 1,
           "uniqueItems": true,
           "items": {
@@ -965,7 +965,7 @@
         },
         "tag": {
           "type": "string",
-          "description": "Release tag, or the branch when the repository has no release; `commit` is the pin.",
+          "description": "A label, often a branch (VENDD-05).",
           "minLength": 1
         },
         "commit": {
