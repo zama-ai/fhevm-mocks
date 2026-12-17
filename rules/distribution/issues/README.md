@@ -1,0 +1,46 @@
+---
+kind: issues
+prefix: DIST
+groups:
+  Code: Each issue is a change to the code repository, and a new or tighter check fails first.
+---
+
+# Distribution issues
+
+The open work on the checks of the distribution rules. A rule that an issue affects lists the issue in its `issues`
+field, and the issue names the sub-rules it affects.
+
+When an issue is closed, remove its ID from the `issues` field of each rule it affects, then retire it.
+
+<!-- BEGIN GENERATED INDEX. Edit the entry files, then run generate-index.mjs. -->
+
+The IDs in this file start with `DISTI-`.
+
+| Issue tag    | Meaning                                                                                                               |
+| ------------ | --------------------------------------------------------------------------------------------------------------------- |
+| `[QUESTION]` | The issue waits for a decision from the owner. The text says what each answer changes.                                |
+| `[TODO]`     | The decision is made, or none is needed. The text says what work is left.                                             |
+| `[RETIRED]`  | The issue is closed: the work is done, or another issue replaces it. Keep the ID, and never give it to another issue. |
+
+To read the full text of every live issue on one page, open [groups/all.md](groups/all.md).
+
+## Groups
+
+| Group         | Description                                                                            | Issues | Full text                 |
+| ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 8      | [code.md](groups/code.md) |
+
+## Code
+
+| ID                                       | Issue                                                      | Short issue                                                                                                      | Old number |
+| ---------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------- |
+| [DISTI-01](entries/DISTI-01.md) `[TODO]` | previous is a path, not an object                          | generations.<family>.previous is a string; DISTR-01.7 needs { path, origin }.                                    |            |
+| [DISTI-02](entries/DISTI-02.md) `[TODO]` | distribution is an array, and the data has no destinations | distribution is ["mirror"] on one entry; DISTR-01.1-01.6 need the object shape and every payload declared.       |            |
+| [DISTI-03](entries/DISTI-03.md) `[TODO]` | No CEL expression for the manifest constraints             | DISTR-02 to DISTR-05 have no expression in rules/distribution/checks/.                                           |            |
+| [DISTI-04](entries/DISTI-04.md) `[TODO]` | No publish guard                                           | distribution can-publish and check distribution guards do not exist.                                             |            |
+| [DISTI-05](entries/DISTI-05.md) `[TODO]` | npm and the Git copy compared only in the Soldeer workflow | no check distribution npm-equals-git; the comparison lives in the Soldeer workflow's prepare job.                |            |
+| [DISTI-06](entries/DISTI-06.md) `[TODO]` | No network check of the destinations                       | no check distribution exists \| npm \| soldeer \| git; parts live in forge-mirror.sh and the Soldeer verify job. |            |
+| [DISTI-07](entries/DISTI-07.md) `[TODO]` | The mirror is a shell script with no write guards          | no mirror command; forge-mirror.sh writes fhevm-forge and does not guard tags, main or npm order.                |            |
+| [DISTI-08](entries/DISTI-08.md) `[TODO]` | No two-way sync                                            | no rendered Git render, no check distribution git-sync, no import.                                               |            |
+
+<!-- END GENERATED INDEX -->

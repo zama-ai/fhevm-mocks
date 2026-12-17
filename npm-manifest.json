@@ -207,6 +207,18 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
+          "relPath": "./rules/distribution/definitions/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/distribution/issues/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/distribution/rules/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
           "relPath": "./rules/fhevm-npm/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
