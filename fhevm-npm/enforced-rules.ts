@@ -68,6 +68,8 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   // DISTR-01: the generated index and consumer tests follow export.manifest.json, which an npm-published payload
   // must give its consumer tests.
   'generate exports': ['DISTR-01'],
+  // DISTR-06: the publish guard precedes every write to npmjs.com in .github/workflows/.
+  'check distribution guards': ['DISTR-06'],
   'sync vendored': ['NR-42a', 'NR-42d'],
   'sync pinned': ['NR-21'],
   'sync hh-v2-constants': ['NR-88'], // hh-v2-constants

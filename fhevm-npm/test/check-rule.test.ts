@@ -961,6 +961,32 @@ test('DISTR-01: a schema finding on distribution, consumerTests or previous is n
   }
 });
 
+test('DISTR-06: check --rule decides it on the real tree, and holds', () => {
+  const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'DISTR-06' });
+  assert.deepEqual(result, { findings: [], undecided: [], exitCode: 0 }, describe(result));
+});
+
+test('DISTR-06: a workflow job that writes to npmjs.com without the guard is a DISTR-06.1 finding; no workflows, not decided', () => {
+  const copy = copyRealTree();
+  try {
+    assert.equal(checkRule({ workspaceRoot: copy.workspace, ruleId: 'DISTR-06' }).exitCode, 2);
+    const workflow = join(copy.workspace, '.github', 'workflows', 'rogue.yml');
+    mkdirSync(dirname(workflow), { recursive: true });
+    writeFileSync(
+      workflow,
+      'jobs:\n  ship:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Publish\n        run: npm publish x.tgz\n',
+    );
+    const result = checkRule({ workspaceRoot: copy.workspace, ruleId: 'DISTR-06' });
+    assert.equal(result.exitCode, 1, describe(result));
+    assert.match(
+      result.findings[0] ?? '',
+      /^DISTR-06\.1 \.github\/workflows\/rogue\.yml: job ship writes to npmjs\.com/,
+    );
+  } finally {
+    copy.cleanup();
+  }
+});
+
 test('TOPOR-02: check --rule decides it on the real tree, and holds', () => {
   assert.deepEqual(checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'TOPOR-02' }), {
     findings: [],

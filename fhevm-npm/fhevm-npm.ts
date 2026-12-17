@@ -72,6 +72,8 @@ import { updateDependenciesCommand } from './commands/update-dependencies.ts';
 import { versionApply } from './commands/version-apply.ts';
 import { versionCheck } from './commands/version-check.ts';
 import { versionList } from './commands/version-list.ts';
+import { inspectDistributionGuards } from './base/checks/distribution-guards.ts';
+import { canPublish } from './base/distribution-guard.ts';
 import { loadNpmManifest } from './manifest.ts';
 
 const commands: Readonly<Record<CommandName, CheckCommand>> = {
@@ -307,6 +309,34 @@ async function run(options: ParsedRun): Promise<void> {
       registry: options.registry,
       force: options.force,
     });
+    return;
+  }
+  if (options.command === 'check-distribution-guards') {
+    const inspection = inspectDistributionGuards(options.workspaceRoot, manifest);
+    printReport(
+      {
+        command: 'check distribution guards',
+        checkedPackageKeys: inspection.guarded,
+        checkedItemLabel: 'job(s) that write to npmjs.com, guarded',
+        verboseSuccesses: inspection.guarded,
+        notes: inspection.undecided.map((reason) => `not decided: ${reason}`),
+        violations: inspection.violations,
+      },
+      options.verbosity,
+    );
+    if (inspection.violations.length > 0) process.exitCode = 1;
+    else if (inspection.undecided.length > 0) process.exitCode = 2;
+    return;
+  }
+  if (options.command === 'distribution-can-publish') {
+    const refusals = canPublish({ manifest, key: options.key, to: options.to, ref: options.ref });
+    for (const refusal of refusals) console.error(`🛑 ${refusal}`);
+    if (refusals.length > 0) {
+      process.exitCode = 1;
+      return;
+    }
+    const from = options.ref === undefined ? '' : ` from ${options.ref}`;
+    console.log(`✅ ${options.key} may be published to ${options.to}${from}`);
     return;
   }
   if (options.command === 'publish-order') {

@@ -63,21 +63,22 @@ jobs:
     steps:
       # -----------------------------------------------------------------------
       # 0. Branch gate
-      #    Publish only from this branch's own release line. workflow_dispatch
-      #    lets anyone with write access pick any ref, which would publish
-      #    unreviewed code with the real token and a genuine provenance
-      #    attestation. In a reusable workflow github.ref is the caller's ref,
-      #    so this one step covers every publish workflow. Runs before checkout:
-      #    nothing from the refused ref is ever fetched or executed.
-      #    Update ALLOWED_REF when this file is carried to another release line.
+      #    Publish only from a release line. workflow_dispatch lets anyone with
+      #    write access pick any ref, which would publish unreviewed code with
+      #    the real token and a genuine provenance attestation. In a reusable
+      #    workflow github.ref is the caller's ref, so this one step covers every
+      #    publish workflow. Runs before checkout: nothing from a ref that is not
+      #    a release/X.Y.x branch is ever fetched or executed. Step 5b then
+      #    checks, from that branch's own npm-manifest.json, that it is the
+      #    release branch of the current generation (VERSD-05, DISTR-06.2): no
+      #    branch is written here by hand.
       # -----------------------------------------------------------------------
-      - name: Refuse any branch but the release line
+      - name: Refuse any branch but a release line
         env:
           REF: ${{ github.ref }}
-          ALLOWED_REF: refs/heads/release/0.14.x
         run: |
-          if [[ "$REF" != "$ALLOWED_REF" ]]; then
-            echo "::error::publishing is only allowed from ${ALLOWED_REF#refs/heads/}; this run is on ${REF}"
+          if [[ ! "$REF" =~ ^refs/heads/release/[0-9]+\.[0-9]+\.x$ ]]; then
+            echo "::error::publishing is only allowed from a release/X.Y.x branch; this run is on ${REF}"
             exit 1
           fi
           echo "Publishing from ${REF}"
@@ -227,6 +228,20 @@ jobs:
       # -----------------------------------------------------------------------
       - name: Install dependencies
         run: make install-ci
+
+      # -----------------------------------------------------------------------
+      # 5b. The publish guard (DISTD-15, DISTR-06)
+      #     npm-manifest.json must mark the payload npm-published (npm.release
+      #     here), and the run must be on the release branch of the current
+      #     generation. Runs before the build and the pack: a payload the
+      #     manifest does not publish to npm never reaches step 8.
+      #     `check distribution guards` proves this step precedes every publish.
+      # -----------------------------------------------------------------------
+      - name: Refuse a payload the manifest does not publish to npm
+        env:
+          PAYLOAD: ${{ steps.release_meta.outputs.payload }}
+          REF: ${{ github.ref }}
+        run: ./fhevm-npm-cli distribution can-publish "${PAYLOAD}" --to npm --ref "${REF}"
 
       # -----------------------------------------------------------------------
       # 6. Build

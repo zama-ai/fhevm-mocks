@@ -67,6 +67,8 @@ export type CliOptions = {
     | 'version-check'
     | 'version-list'
     | 'publish-check'
+    | 'distribution-can-publish'
+    | 'check-distribution-guards'
     | 'publish-rehearse'
     | 'publish-order'
     | 'publish-pack'
@@ -141,6 +143,13 @@ export type CliOptions = {
       readonly auditLevel?: AuditLevel;
     }
   | { readonly command: 'publish-order' }
+  | { readonly command: 'check-distribution-guards' }
+  | {
+      readonly command: 'distribution-can-publish';
+      readonly key: string;
+      readonly to: 'npm';
+      readonly ref?: string;
+    }
   | {
       readonly command: 'publish-rehearse';
       readonly auditLevel: AuditLevel;
@@ -371,6 +380,8 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let publishOrderSelected = false;
   let publishRender: { readonly payload: string; readonly json: boolean } | undefined;
   let publishPack: { readonly payload: string; readonly outDir?: string } | undefined;
+  let distributionGuardsSelected = false;
+  let canPublishRequest: { readonly key: string; readonly to: 'npm'; readonly ref?: string } | undefined;
   let publishRehearse: { readonly auditLevel: AuditLevel; readonly outDir?: string } | undefined;
   let publishCheck:
     | {
@@ -516,6 +527,18 @@ Prerequisite:
     .description("Check that forge-fhevm-std's StdFhevmChains.sol carries the addresses of fhevm-chains.config.json.")
     .action(() => {
       selected = 'forge-std-chains';
+    });
+  check
+    .command('distribution')
+    .description('Check where the payloads go (DISTD-01).')
+    .command('guards')
+    .description(
+      'Check that every workflow job that writes to npmjs.com runs distribution can-publish --to npm --ref first, on ' +
+        'the payload its job chain packs, in that job or a job it needs, and that no workflow that publishes writes ' +
+        'the release branch as a literal (DISTR-06). Exit 0: holds; 1: findings; 2: a workflow it cannot read.',
+    )
+    .action(() => {
+      distributionGuardsSelected = true;
     });
   check
     .command('generation-parity')
@@ -1061,6 +1084,25 @@ Why:
         allowDowngrade: options.allowDowngrade,
       };
     });
+  // The distribution group: where a payload goes (DISTD-01), and whether the manifest lets it go there.
+  const distribution = program
+    .command('distribution')
+    .description('Ask the manifest where a payload may go. Only reads files, never changes them.');
+  distribution
+    .command('can-publish <key>')
+    .description(
+      'The publish guard (DISTD-15): exit 0 when npm-manifest.json marks the payload npm-published (npm.release ' +
+        'here) and, with --ref, the ref is the release branch of the current generation; exit 1 with the reason ' +
+        'otherwise, exit 2 when the manifest cannot be read. Each workflow job that publishes to npmjs.com runs it ' +
+        'first (DISTR-06). Example: distribution can-publish ./foundry/forge-fhevm-std/pkg --to npm --ref ' +
+        '"$GITHUB_REF"',
+    )
+    .requiredOption('--to <destination>', 'the destination; only npm today')
+    .option('--ref <ref>', 'the ref of the run, such as refs/heads/release/0.14.x; refused unless the release branch')
+    .action((key: string, options: { readonly to: string; readonly ref?: string }) => {
+      if (options.to !== 'npm') throw new Error(`--to ${options.to}: only npm is a destination today`);
+      canPublishRequest = { key, to: 'npm', ...(options.ref === undefined ? {} : { ref: options.ref }) };
+    });
   // The publication group: what npmjs.com will see, and in which order payloads must get there.
   const publish = program
     .command('publish')
@@ -1209,6 +1251,8 @@ Why:
     !publishOrderSelected &&
     publishRender === undefined &&
     publishPack === undefined &&
+    canPublishRequest === undefined &&
+    !distributionGuardsSelected &&
     publishCheck === undefined &&
     publishRehearse === undefined &&
     !regenerateConsumerPackageLocks &&
@@ -1571,6 +1615,25 @@ Why:
     return {
       command: 'publish-check',
       ...publishCheck,
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (distributionGuardsSelected) {
+    return {
+      command: 'check-distribution-guards',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (canPublishRequest !== undefined) {
+    return {
+      command: 'distribution-can-publish',
+      ...canPublishRequest,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,

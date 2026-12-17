@@ -1,0 +1,143 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { type GuardsInspection, WORKFLOWS_DIR, inspectDistributionGuards } from '../base/checks/distribution-guards.ts';
+import { canPublish } from '../base/distribution-guard.ts';
+import { loadNpmManifest } from '../manifest.ts';
+
+// DISTR-06: every job that writes to npmjs.com is preceded by the publish guard, on the payload its chain packs, and
+// no workflow that publishes writes the release branch as a literal. Each mutant edits a copy of the real workflows.
+
+const WORKSPACE_ROOT = join(import.meta.dirname, '..', '..');
+const MANIFEST = loadNpmManifest(join(WORKSPACE_ROOT, 'npm-manifest.json'));
+const PACKAGE = 'sdk-cleartext-publish-package.yml';
+const GUARD_RUN = './fhevm-npm-cli distribution can-publish "${PAYLOAD}" --to npm --ref "${REF}"';
+
+/** Judges a copy of the real workflows, `edit` applied to the text of each file it names. */
+function inspectCopy(edits: Readonly<Record<string, (text: string) => string>> = {}): GuardsInspection {
+  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-guards-'));
+  try {
+    cpSync(join(WORKSPACE_ROOT, WORKFLOWS_DIR), join(workspace, WORKFLOWS_DIR), { recursive: true });
+    for (const [file, edit] of Object.entries(edits)) {
+      const path = join(workspace, WORKFLOWS_DIR, file);
+      let text = '';
+      try {
+        text = readFileSync(path, 'utf8');
+      } catch {
+        // a new file
+      }
+      writeFileSync(path, edit(text));
+    }
+    return inspectDistributionGuards(workspace, MANIFEST);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+}
+
+function lines(result: GuardsInspection): readonly string[] {
+  return result.violations.map((violation) => `${violation.packageKey}: ${violation.message}`);
+}
+
+function replaceOnce(text: string, from: string, to: string): string {
+  assert.equal(text.split(from).length, 2, `'${from}' is not in the workflow exactly once`);
+  return text.replace(from, to);
+}
+
+test('DISTR-06 holds on the real workflows: the one job that writes to npmjs.com is guarded', () => {
+  const result = inspectCopy();
+  assert.deepEqual(lines(result), []);
+  assert.deepEqual(result.undecided, []);
+  assert.deepEqual(result.guarded, [
+    `${WORKFLOWS_DIR}/${PACKAGE}: job publish writes to npmjs.com (step "Publish to npm"), guarded by "Refuse a payload the manifest does not publish to npm"`,
+  ]);
+});
+
+test('the Hardhat 2 plugin workflow, restored, publishes through the guarded workflow, whose guard refuses it', () => {
+  const restored = execFileSync(
+    'git',
+    ['show', '34e432eb^:.github/workflows/sdk-cleartext-publish-hardhat-plugin-v2.yml'],
+    { cwd: WORKSPACE_ROOT, encoding: 'utf8' },
+  );
+  const result = inspectCopy({ 'sdk-cleartext-publish-hardhat-plugin-v2.yml': () => restored });
+  assert.deepEqual(lines(result), []);
+  assert.notDeepEqual(canPublish({ manifest: MANIFEST, key: './hardhat/v2/plugin/pkg', to: 'npm' }), []);
+});
+
+const MUTANTS: readonly { readonly name: string; readonly subRule: string; readonly edit: (text: string) => string }[] =
+  [
+    {
+      name: 'no guard before the publish',
+      subRule: 'DISTR-06.1',
+      edit: (text) => replaceOnce(text, GUARD_RUN, 'echo no guard'),
+    },
+    {
+      name: 'a guard on another payload than publish pack',
+      subRule: 'DISTR-06.1',
+      edit: (text) =>
+        replaceOnce(
+          text,
+          GUARD_RUN,
+          './fhevm-npm-cli distribution can-publish ./foundry/forge-fhevm-std/pkg --to npm --ref "${REF}"',
+        ),
+    },
+    {
+      name: 'a guard whose failure does not stop the job',
+      subRule: 'DISTR-06.1',
+      edit: (text) => replaceOnce(text, GUARD_RUN, `${GUARD_RUN} || true`),
+    },
+    {
+      name: 'a guard without --ref',
+      subRule: 'DISTR-06.2',
+      edit: (text) => replaceOnce(text, GUARD_RUN, './fhevm-npm-cli distribution can-publish "${PAYLOAD}" --to npm'),
+    },
+    {
+      name: 'the release branch written as a literal, as ALLOWED_REF was',
+      subRule: 'DISTR-06.2',
+      edit: (text) =>
+        replaceOnce(
+          text,
+          '          REF: ${{ github.ref }}\n        run: |\n',
+          '          REF: ${{ github.ref }}\n          ALLOWED_REF: refs/heads/release/0.14.x\n        run: |\n',
+        ),
+    },
+  ];
+
+for (const mutant of MUTANTS) {
+  test(`${mutant.subRule}: ${mutant.name} is a finding`, () => {
+    const result = inspectCopy({ [PACKAGE]: mutant.edit });
+    assert.ok(
+      lines(result).some((line) => line.includes(`: ${mutant.subRule}: `)),
+      JSON.stringify(result, undefined, 2),
+    );
+  });
+}
+
+test('DISTR-06.1: a new workflow that runs npm publish with no guard is a finding; a comment is not a publish', () => {
+  const workflow = [
+    'name: rogue',
+    'on: workflow_dispatch',
+    'jobs:',
+    '  ship:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: Publish',
+    '        run: |',
+    '          # npm publish in a comment counts for nothing',
+    '          npm publish ./tarball.tgz',
+    '',
+  ].join('\n');
+  const result = inspectCopy({ 'rogue.yml': () => workflow });
+  assert.deepEqual(lines(result), [
+    `${WORKFLOWS_DIR}/rogue.yml: DISTR-06.1: job ship writes to npmjs.com (step "Publish") with no distribution can-publish --to npm before it, in that job or a job it needs`,
+  ]);
+  const comment = workflow.replace('          npm publish ./tarball.tgz\n', '          echo nothing\n');
+  assert.deepEqual(lines(inspectCopy({ 'rogue.yml': () => comment })), []);
+});
+
+test('a workflow the reader cannot read leaves DISTR-06 not decided, never passed', () => {
+  const result = inspectCopy({ 'anchors.yml': () => 'jobs:\n  a: &anchor\n    runs-on: x\n' });
+  assert.match(result.undecided[0] ?? '', /anchors\.yml cannot be read/);
+});

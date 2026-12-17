@@ -1,0 +1,206 @@
+// `check distribution guards` (DISTR-06): every job of .github/workflows/ that writes to npmjs.com is preceded by the
+// publish guard (DISTD-15), `distribution can-publish <payload> --to npm --ref …`, on the payload its job chain packs,
+// in that job or in a job it needs; and no workflow that publishes writes the release branch as a literal. A job that
+// calls a reusable workflow is covered by the guard of the called workflow, which this check judges on its own.
+
+import type { NpmManifest } from '../../manifest.ts';
+import type { Violation } from '../diagnostics.ts';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { releaseBranch } from '../distribution-guard.ts';
+import { type YamlValue, parseWorkflowYaml } from '../workflow-yaml.ts';
+
+export const WORKFLOWS_DIR = join('.github', 'workflows');
+
+export type GuardsInspection = {
+  readonly violations: readonly Violation[];
+  /** Why a part of DISTR-06 is not decided: a workflow the reader cannot read, a chain with nothing to compare. */
+  readonly undecided: readonly string[];
+  /** One line per publish job that holds, for the output. */
+  readonly guarded: readonly string[];
+};
+
+type Step = {
+  readonly index: number;
+  readonly name: string;
+  readonly run: string;
+  readonly uses: string;
+  readonly env: Readonly<Record<string, string>>;
+  readonly ifCondition: string | undefined;
+  readonly continueOnError: string | undefined;
+};
+
+type Job = { readonly name: string; readonly needs: readonly string[]; readonly steps: readonly Step[] };
+
+const RULE = 'DISTR-06';
+
+/** A step that writes to npmjs.com: `npm publish` in its script, or an npm-publish action. */
+function publishes(step: Step): boolean {
+  return /(^|[\s;&|(])npm\s+publish\b/m.test(step.run) || /npm-publish/i.test(step.uses);
+}
+
+/** The guard on npm: `distribution can-publish … --to npm`. */
+function isGuard(step: Step): boolean {
+  return /\bdistribution\s+can-publish\b/.test(step.run) && /--to(?:\s+|=)npm\b/.test(step.run);
+}
+
+/** The script of a step without its comment lines, so that a comment never counts as a command. */
+function script(run: string): string {
+  return run
+    .split('\n')
+    .filter((line) => !/^\s*#/.test(line))
+    .join('\n');
+}
+
+/**
+ * The expression a step passes as the first argument of `command`: a `${{ … }}` written there, or the env value of
+ * the variable written there. Undefined when it is neither.
+ */
+function payloadExpression(step: Step, command: RegExp): string | undefined {
+  const match = new RegExp(`${command.source}\\s+("?)([^\\s"]+)\\1`).exec(step.run);
+  const argument = match?.[2];
+  if (argument === undefined) return undefined;
+  const variable = /^\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?$/.exec(argument)?.[1];
+  const expression = variable === undefined ? argument : step.env[variable];
+  return expression?.replace(/\s+/g, ' ').trim();
+}
+
+/** The jobs a job needs, directly or not. */
+function chain(job: Job, jobs: ReadonlyMap<string, Job>): readonly Job[] {
+  const seen = new Map<string, Job>();
+  const visit = (name: string): void => {
+    const found = jobs.get(name);
+    if (found === undefined || seen.has(name)) return;
+    seen.set(name, found);
+    for (const need of found.needs) visit(need);
+  };
+  for (const need of job.needs) visit(need);
+  return [...seen.values()];
+}
+
+function asRecord(value: YamlValue | undefined): Readonly<Record<string, YamlValue>> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, YamlValue>)
+    : {};
+}
+
+function asString(value: YamlValue | undefined): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+function readJobs(workflow: YamlValue): ReadonlyMap<string, Job> {
+  const jobs = new Map<string, Job>();
+  for (const [name, value] of Object.entries(asRecord(asRecord(workflow)['jobs']))) {
+    const job = asRecord(value);
+    const needs = job['needs'];
+    const steps = Array.isArray(job['steps']) ? (job['steps'] as readonly YamlValue[]) : [];
+    jobs.set(name, {
+      name,
+      needs:
+        typeof needs === 'string' ? [needs] : Array.isArray(needs) ? needs.filter((n) => typeof n === 'string') : [],
+      steps: steps.map((value, index): Step => {
+        const step = asRecord(value);
+        const env = Object.fromEntries(
+          Object.entries(asRecord(step['env'])).map(([key, v]) => [key, asString(v) ?? '']),
+        );
+        return {
+          index,
+          name: asString(step['name']) ?? asString(step['id']) ?? `step ${String(index + 1)}`,
+          run: script(asString(step['run']) ?? ''),
+          uses: asString(step['uses']) ?? '',
+          env,
+          ifCondition: asString(step['if']),
+          continueOnError: asString(step['continue-on-error']),
+        };
+      }),
+    });
+  }
+  return jobs;
+}
+
+/** Judges every workflow under the workspace root against DISTR-06. */
+export function inspectDistributionGuards(workspaceRoot: string, manifest: NpmManifest): GuardsInspection {
+  const directory = join(workspaceRoot, WORKFLOWS_DIR);
+  const violations: Violation[] = [];
+  const undecided: string[] = [];
+  const guarded: string[] = [];
+  const add = (subRule: 'DISTR-06.1' | 'DISTR-06.2', file: string, message: string): void => {
+    violations.push({ rule: RULE, subRule, packageKey: file, message: `${subRule}: ${message}` });
+  };
+
+  if (!existsSync(directory)) return { violations, undecided: [`${WORKFLOWS_DIR} does not exist`], guarded };
+  const release = releaseBranch(manifest);
+
+  for (const name of readdirSync(directory)
+    .filter((file) => /\.ya?ml$/.test(file))
+    .sort()) {
+    const file = `${WORKFLOWS_DIR}/${name}`;
+    const source = readFileSync(join(directory, name), 'utf8');
+    let jobs: ReadonlyMap<string, Job>;
+    try {
+      jobs = readJobs(parseWorkflowYaml(source));
+    } catch (error) {
+      undecided.push(`${file} cannot be read: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+
+    let publishesHere = false;
+    for (const job of jobs.values()) {
+      const write = job.steps.find(publishes);
+      if (write === undefined) continue;
+      publishesHere = true;
+      const where = `job ${job.name} writes to npmjs.com (step "${write.name}")`;
+      const before = [...chain(job, jobs).flatMap((needed) => needed.steps), ...job.steps.slice(0, write.index)];
+      const guard = before.find(isGuard);
+      if (guard === undefined) {
+        add(
+          'DISTR-06.1',
+          file,
+          `${where} with no distribution can-publish --to npm before it, in that job or a job it needs`,
+        );
+        continue;
+      }
+      const pack = [...chain(job, jobs).flatMap((needed) => needed.steps), ...job.steps].find((step) =>
+        /\bpublish\s+pack\b/.test(step.run),
+      );
+      const packed = pack === undefined ? undefined : payloadExpression(pack, /publish\s+pack/);
+      const checked = payloadExpression(guard, /distribution\s+can-publish/);
+      if (packed === undefined) {
+        undecided.push(
+          `${file}: ${where}, but no publish pack in its job chain names the payload to compare the guard with`,
+        );
+      } else if (checked !== packed) {
+        add(
+          'DISTR-06.1',
+          file,
+          `${where}; its guard (step "${guard.name}") checks ${checked ?? 'no payload it can read'}, not ${packed}, the payload of publish pack`,
+        );
+      }
+      if (
+        guard.ifCondition !== undefined ||
+        guard.continueOnError !== undefined ||
+        /can-publish[^\n]*\|\|/.test(guard.run)
+      ) {
+        add('DISTR-06.1', file, `${where}; a non-zero exit of its guard (step "${guard.name}") does not stop the job`);
+      }
+      if (!/--ref(?:\s+|=)\S/.test(guard.run)) {
+        add('DISTR-06.2', file, `${where}; its guard (step "${guard.name}") has no --ref, so it refuses no ref`);
+      }
+      if (packed !== undefined && checked === packed) guarded.push(`${file}: ${where}, guarded by "${guard.name}"`);
+    }
+
+    // DISTR-06.2: the guard computes the release branch; a workflow that publishes never writes it by hand.
+    if (publishesHere && 'branch' in release) {
+      const literal = new RegExp(`(^|[^\\w./-])(refs/heads/)?${release.branch.replaceAll('.', '\\.')}($|[^\\w.-])`);
+      source.split('\n').forEach((line, index) => {
+        if (/^\s*#/.test(line) || !literal.test(line)) return;
+        add(
+          'DISTR-06.2',
+          `${file}:${String(index + 1)}`,
+          `writes the release branch ${release.branch} as a literal; the guard computes it`,
+        );
+      });
+    }
+  }
+  return { violations, undecided, guarded };
+}
