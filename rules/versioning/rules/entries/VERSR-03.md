@@ -9,14 +9,14 @@ params:
 
 ## Rule
 
-Terms: VERSD-03 rendered range, DISTD-04 npm-distributed package.
+Terms: VERSD-03 rendered range, DISTD-04 npm-distributed package, DISTD-06 render.
 
 Scope: the DISTD-04 npm-distributed packages that are npm-published: those `./fhevm-npm-cli version list --root
 {param:root}` prints with `npm` or `npm+…` in the column `distribution`, never `npm:none`.
 
-**VERSR-03.1** In the `package.json` that `publish render` makes for the payload, and in the tarball `publish pack`
-makes from it, each dependency that the source `package.json` declares as a `file:` link to another payload carries
-the rendered range of the payload the link resolves to by folder, not by name.
+**VERSR-03.1** In the `package.json` of the DISTD-06 npm render of the payload (whose diff `publish render` prints), and
+in the tarball `publish pack` makes from it, each dependency that the source `package.json` declares as a `file:` link
+to another payload carries the rendered range of the payload the link resolves to by folder, not by name.
 
 ## Check
 

@@ -59,15 +59,13 @@ Agent:
 
 <a id="versr-02"></a>
 
-## VERSR-02 `[GAP]`
+## VERSR-02 `[HOLD]`
 
 > Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VERSI-05.
 
 #### Rule
 
@@ -83,9 +81,9 @@ them, and the places below.
 `version`, equal to its central version.
 
 **VERSR-02.3** Each generated version file of the package that exists embeds its central version. A generated version
-file is a `generated` element of the package with a `versionPattern` (planned); until `versionPattern` lands, the
-generated version files are those `version check` reads (a list in code, VERSI-05); group 1 of the pattern, matched on
-the file's text, is the version. An existing file the pattern does not match breaks VERSR-02.3.
+file is a `generated` element of the package with a `versionPattern`
+(`npm-manifest.json#packages.<key>.generated[].versionPattern`); group 1 of the pattern, matched on the file's text, is
+the version. An existing file the pattern does not match breaks VERSR-02.3.
 
 **VERSR-02.4** In the lockfile of each isolated consumer (a standalone project that
 `./fhevm-npm-cli test-consumer --list` marks `lock: committed`), the lockfile node `node_modules/<name>` has `version`
@@ -125,14 +123,14 @@ Parameters:
 
 #### Rule
 
-Terms: VERSD-03 rendered range, DISTD-04 npm-distributed package.
+Terms: VERSD-03 rendered range, DISTD-04 npm-distributed package, DISTD-06 render.
 
 Scope: the DISTD-04 npm-distributed packages that are npm-published: those `./fhevm-npm-cli version list --root
 {param:root}` prints with `npm` or `npm+…` in the column `distribution`, never `npm:none`.
 
-**VERSR-03.1** In the `package.json` that `publish render` makes for the payload, and in the tarball `publish pack`
-makes from it, each dependency that the source `package.json` declares as a `file:` link to another payload carries
-the rendered range of the payload the link resolves to by folder, not by name.
+**VERSR-03.1** In the `package.json` of the DISTD-06 npm render of the payload (whose diff `publish render` prints), and
+in the tarball `publish pack` makes from it, each dependency that the source `package.json` declares as a `file:` link
+to another payload carries the rendered range of the payload the link resolves to by folder, not by name.
 
 #### Check
 

@@ -1,12 +1,10 @@
 ---
 id: VERSR-02
-tag: GAP
+tag: HOLD
 group: Versioning
 short: Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - VERSI-05
 ---
 
 ## Rule
@@ -23,9 +21,9 @@ them, and the places below.
 `version`, equal to its central version.
 
 **VERSR-02.3** Each generated version file of the package that exists embeds its central version. A generated version
-file is a `generated` element of the package with a `versionPattern` (planned); until `versionPattern` lands, the
-generated version files are those `version check` reads (a list in code, VERSI-05); group 1 of the pattern, matched on
-the file's text, is the version. An existing file the pattern does not match breaks VERSR-02.3.
+file is a `generated` element of the package with a `versionPattern`
+(`npm-manifest.json#packages.<key>.generated[].versionPattern`); group 1 of the pattern, matched on the file's text, is
+the version. An existing file the pattern does not match breaks VERSR-02.3.
 
 **VERSR-02.4** In the lockfile of each isolated consumer (a standalone project that
 `./fhevm-npm-cli test-consumer --list` marks `lock: committed`), the lockfile node `node_modules/<name>` has `version`
