@@ -18,5 +18,6 @@ A release is the tag, whatever its destinations received, and whether or not `HE
 
 ## Test
 
-For each tag `vX.Y.Z`, `git show vX.Y.Z:$(git rev-parse --show-prefix)<key without ./>/package.json` says
-`"version": "X.Y.Z"`.
+`./fhevm-npm-cli version releases <key>` prints each release of the package, lowest first: its version, its tag, its
+release commit, and whether `HEAD` reaches it. It exits 2 when the tags cannot be read (no git, a shallow clone, no `v*`
+tag).

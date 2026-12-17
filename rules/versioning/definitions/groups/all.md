@@ -36,7 +36,7 @@ byte: the places VERSR-02 lists. A VERSD-03 rendered range is not one.
 
 #### Test
 
-`./fhevm-npm-cli version check` reads each place VERSR-02 lists; `version list --places` (planned) prints them: file,
+`./fhevm-npm-cli version check` reads each place VERSR-02 lists; `version list --places` prints them: file,
 field, value, writer, and the rule that owns it, or `none`.
 
 <a id="versd-03"></a>
@@ -73,8 +73,9 @@ A release is the tag, whatever its destinations received, and whether or not `HE
 
 #### Test
 
-For each tag `vX.Y.Z`, `git show vX.Y.Z:$(git rev-parse --show-prefix)<key without ./>/package.json` says
-`"version": "X.Y.Z"`.
+`./fhevm-npm-cli version releases <key>` prints each release of the package, lowest first: its version, its tag, its
+release commit, and whether `HEAD` reaches it. It exits 2 when the tags cannot be read (no git, a shallow clone, no `v*`
+tag).
 
 <a id="versd-05"></a>
 
@@ -93,4 +94,4 @@ current generation will never be released (`NEVER_RELEASED_GENERATIONS`, `fhevm-
 
 #### Test
 
-`./fhevm-npm-cli version list` (planned header line) prints it, or why it is absent.
+The header line of `./fhevm-npm-cli version list` prints it, or why it is absent.

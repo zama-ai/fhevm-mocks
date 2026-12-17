@@ -17,4 +17,4 @@ current generation will never be released (`NEVER_RELEASED_GENERATIONS`, `fhevm-
 
 ## Test
 
-`./fhevm-npm-cli version list` (planned header line) prints it, or why it is absent.
+The header line of `./fhevm-npm-cli version list` prints it, or why it is absent.
