@@ -6,13 +6,15 @@ Read these rules before you change versions.json, a version a package carries, a
 
 <a id="versr-01"></a>
 
-## VERSR-01 `[HOLD]`
+## VERSR-01 `[GAP]`
 
 > `versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line, else on the branch release line.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
+
+Issues: VERSI-11.
 
 #### Rule
 
@@ -130,13 +132,15 @@ Exit 2: not decided. Level: TypeScript.
 
 <a id="versr-04"></a>
 
-## VERSR-04 `[HOLD]`
+## VERSR-04 `[GAP]`
 
 > A central version is never below the highest release of its package on the same `X.Y` line that `HEAD` reaches; a previous generation aside.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
+
+Issues: VERSI-12.
 
 #### Rule
 
