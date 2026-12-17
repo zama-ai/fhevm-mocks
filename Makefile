@@ -1222,7 +1222,7 @@ sync-common-vendored: ## Write every vendored destination from its source of tru
 # The one way a pin moves. Everything derived from it follows in the same run: the manifest's commit and
 # digest, the copies, each owning package.json. Read the diff it leaves, then the generation's checklist.
 #
-#   make bump-vendored PKG=./host-contracts-cleartext/<vN-1> TAG=v<N-1>.<patch>
+#   make bump-vendored PKG=./host-contracts-cleartext/<vN> TAG=v<N>.<patch>
 #   make bump-vendored PKG=… COMMIT=<sha>                # a commit no tag names: the pin records no tag
 #   make bump-vendored PKG=… TAG=… COMMIT=<sha>          # TAG recorded only when it names COMMIT upstream
 #   make bump-vendored PKG=… TAG=… CHECK=1               # say what would move, write nothing
@@ -1235,7 +1235,7 @@ bump-vendored: ## Move every vendored pin under PKG to TAG or COMMIT (manifest, 
 check-cleartext-config: ## Does every generated cleartext-config face match cleartext-config.json
 	$(call run-fhevm-npm,check cleartext-config)
 
-check-vendored-origin: ## Does each local vendored folder match its declared origin (git commit)
+check-vendored-origin: ## Does each copy equal its expected content and recorded digest (VENDR-02)
 	$(call run-fhevm-npm,check vendored-origin)
 
 # The full vendored audit, read-only: copies current (would the copier write anything?) AND
