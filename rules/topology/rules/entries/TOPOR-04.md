@@ -27,6 +27,3 @@ Scope: the `package.json` of each private development package (TOPOR-04.1 to TOP
 
 Script: `./fhevm-npm-cli check --rule TOPOR-04 --root {param:root}`, run from the validator's repository. Each line is
 one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-04 holds. Exit 1: findings. Exit 2: not decided.
-
-Agent: until that command exists, run `rules/topology/checks/TOPOR-04.check.sh {param:root}`, which prints the same
-lines and exits the same way. Report each finding once, under its sub-rule ID.

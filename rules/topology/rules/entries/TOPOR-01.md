@@ -44,6 +44,3 @@ To add a package: add its entry; a folder path that TOPOR-02 rejects as a key mu
 
 Script: `./fhevm-npm-cli check --rule TOPOR-01 --root {param:root}`, run from the validator's repository. Each line is
 one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-01 holds. Exit 1: findings. Exit 2: not decided.
-
-Agent: until that command exists, run `rules/topology/checks/TOPOR-01.check.sh {param:root}`, which prints the same
-lines, TOPOR-01.5 excepted, and exits the same way. Report each finding once, under its sub-rule ID.

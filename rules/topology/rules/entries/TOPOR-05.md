@@ -39,6 +39,3 @@ and `pack:tarball` on the owner when it is npm-distributed.
 
 Script: `./fhevm-npm-cli check --rule TOPOR-05 --root {param:root}`, run from the validator's repository. Each line is
 one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-05 holds. Exit 1: findings. Exit 2: not decided.
-
-Agent: until that command exists, run `rules/topology/checks/TOPOR-05.check.sh {param:root}`, which prints the same
-lines and exits the same way. Report each finding once, under its sub-rule ID.

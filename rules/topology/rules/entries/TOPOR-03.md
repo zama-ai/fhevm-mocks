@@ -41,6 +41,3 @@ To add a member: give its entry `member: true` (and `memberOf` when the root is 
 
 Script: `./fhevm-npm-cli check --rule TOPOR-03 --root {param:root}`, run from the validator's repository. Each line is
 one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-03 holds. Exit 1: findings. Exit 2: not decided.
-
-Agent: until that command exists, run `rules/topology/checks/TOPOR-03.check.sh {param:root}`, which prints the same
-lines and exits the same way. Report each finding once, under its sub-rule ID.
