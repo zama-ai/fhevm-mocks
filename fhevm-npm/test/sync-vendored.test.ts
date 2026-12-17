@@ -130,8 +130,9 @@ test('in CI mode, a digest-only pin is not downloaded: its copies are checked ag
     assert.deepEqual(result.written, []);
     assert.deepEqual(result.notes, [
       'gen/internal/zama-config: not compared with https://github.com/zama-ai/fhevm at v0.14.7 in CI mode, ' +
-        'because npm-manifest.json sets "ci": "digest-only" on it; its copies match the recorded digest. Run ' +
-        "'fhevm-npm sync vendored' where gh can read that repository to compare them with upstream.",
+        'because npm-manifest.json sets "ci": "digest-only" on it. Its copies match the recorded digest ' +
+        '(VENDR-02.2); VENDR-03.1 to VENDR-03.4 are not decided. Run ' +
+        "'fhevm-npm sync vendored' where gh can read that repository to decide VENDR-03.1 to VENDR-03.3.",
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -621,9 +622,9 @@ test('two sources in CI mode: the deployed tree is compared, upstream is not rea
     assert.deepEqual(result.notes, [
       'gen/pkg/src/contracts: compared with https://github.com/zama-ai/zama-protocol at main, but not with ' +
         'https://github.com/zama-ai/fhevm at v0.14.7 in CI mode, because npm-manifest.json sets "ci": ' +
-        '"digest-only" on its source: the file list, the files the deployed tree does not hold, and the release ' +
-        "each deployed file comes from are not checked; the copies match the recorded digest. Run 'fhevm-npm sync " +
-        "vendored' where gh can read that repository to check them.",
+        '"digest-only" on its source. Its copies match the recorded digest (VENDR-02.2); VENDR-03.1 to ' +
+        "VENDR-03.4 are not decided. Run 'fhevm-npm sync vendored' where gh can read that repository to " +
+        'decide VENDR-03.1 to VENDR-03.3.',
     ]);
   } finally {
     rmSync(root, { recursive: true, force: true });

@@ -74,6 +74,14 @@ export type SyncVendoredResult = {
 
 const RULE = 'vendored-sync';
 
+/**
+ * What `--ci` leaves undecided on a digest-only source. It still writes and exits 0, as the writer `make generate`
+ * runs in CI; deciding VENDR-03 is `check --rule VENDR-03`'s job, so the note names what this run did not decide.
+ */
+const CI_UNDECIDED =
+  'Its copies match the recorded digest (VENDR-02.2); VENDR-03.1 to VENDR-03.4 are not decided. Run ' +
+  "'fhevm-npm sync vendored' where gh can read that repository to decide VENDR-03.1 to VENDR-03.3.";
+
 /** The deployed tree a pinned entry takes its files' content from, as npm-manifest.json declares it. */
 export type DeployedSource = NonNullable<PinnedVendoredTarget['deployed']>;
 
@@ -289,8 +297,7 @@ function checkDigestOnlyInCi(
   if (violations.length === before) {
     notes.push(
       `${targetLabel(target)}: not compared with ${target.source.repository} at ${target.source.tag} in CI mode, ` +
-        `because npm-manifest.json sets "ci": "digest-only" on it; its copies match the recorded digest. Run ` +
-        `'fhevm-npm sync vendored' where gh can read that repository to compare them with upstream.`,
+        `because npm-manifest.json sets "ci": "digest-only" on it. ${CI_UNDECIDED}`,
     );
   }
 
@@ -621,9 +628,7 @@ function syncDeployedOnlyInCi(
     notes.push(
       `${targetLabel(target)}: compared with ${deployed.repository} at ${deployed.tag}, but not with ` +
         `${target.source.repository} at ${target.source.tag} in CI mode, because npm-manifest.json sets "ci": ` +
-        `"digest-only" on its source: the file list, the files the deployed tree does not hold, and the release ` +
-        `each deployed file comes from are not checked; the copies match the recorded digest. Run 'fhevm-npm ` +
-        `sync vendored' where gh can read that repository to check them.`,
+        `"digest-only" on its source. ${CI_UNDECIDED}`,
     );
   }
 
