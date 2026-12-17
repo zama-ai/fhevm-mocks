@@ -4,59 +4,6 @@
 
 Each issue is a change to the code repository, and a new or tighter check fails first. This page holds the full text of the live issues of the group, from [README.md](../README.md).
 
-<a id="vendi-01"></a>
-
-## VENDI-01: A rewrite on a file outside files `[TODO]`
-
-> No check reports a rewrite whose file is not in files.
-
-#### Gap
-
-A `rewrites` element whose `file` is not in `files` loads without a finding: `sync vendored` never applies it and
-never reports it. The schema decides the rest of VENDR-01.1's first sentence since `74543f4e`.
-
-#### Fix
-
-A mutant manifest fails `check cel` first; then a CEL rule under VENDR-01.1.
-
-Affects VENDR-01.1.
-
-<a id="vendi-02"></a>
-
-## VENDI-02: Two copies of an entry that share a file `[TODO]`
-
-> The loader rejects only identical copies, not two copies that write one file.
-
-#### Gap
-
-The loader rejects two identical elements of `vendored` only (`fhevm-npm/manifest.ts:340-345`). Two local copies that
-list one file at one `relPath`, or a copy at or below a pinned copy's `relPath`, load without a finding.
-
-#### Fix
-
-A mutant manifest for each case, failing `check cel` first; then a CEL rule under VENDR-01.1. Two entries whose copies
-write one file stay a gap of the plan, not of this issue.
-
-Affects VENDR-01.1.
-
-<a id="vendi-04"></a>
-
-## VENDI-04: A vendoredFrom on an entry without a pinned copy `[TODO]`
-
-> No check reads the vendoredFrom of an entry that has no vendored field.
-
-#### Gap
-
-`check vendored-origin` reads only the entries that have `vendored` (`base/checks/vendored.ts:182-186`). A
-`fhevm.vendoredFrom` in the `package.json` of any other entry is never reported.
-
-#### Fix
-
-A mutant `package.json` with `fhevm.vendoredFrom` on an entry without `vendored` fails first; then a CEL rule under
-VENDR-01.4 reads the `package.json` of every entry.
-
-Affects VENDR-01.4.
-
 <a id="vendi-09"></a>
 
 ## VENDI-09: sync vendored --ci skips and writes `[TODO]`

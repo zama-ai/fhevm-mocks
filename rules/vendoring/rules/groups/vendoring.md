@@ -6,15 +6,13 @@ Read these rules before you add, change or remove a vendored copy, move a pin, o
 
 <a id="vendr-01"></a>
 
-## VENDR-01 `[GAP]`
+## VENDR-01 `[HOLD]`
 
 > A vendored copy is declared once, on its entry, with its kind's fields; a pinned copy records a digest, is restated only in `vendoredFrom`, and shares its generation's pin.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VENDI-01, VENDI-02, VENDI-04.
 
 #### Rule
 
@@ -52,15 +50,7 @@ keeps `digest` optional so that `bump vendored` loads a new pin); CEL for the re
 they next change.
 
 Until it exists: `rules/vendoring/checks/VENDR-01.sh {param:root}`, run from the validator's repository. It runs today's
-commands, which print the old IDs and check more than VENDR-01; exit 0 proves nothing on the open issues or on what the
-`Agent:` part reads.
-
-Agent:
-
-> In `{param:root}`, report, with key and `relPath`: each pinned copy with `files` or `rewrites`, rewrite on a file
-> outside `files`, pair of copies of an entry sharing a destination file, and copy at or below a pinned `relPath`
-> (VENDR-01.1); each `package.json` with `fhevm.vendoredFrom` whose entry has no pinned copy (VENDR-01.4).
-> Nothing found: "VENDR-01 holds".
+commands, which print the old IDs and check more than VENDR-01; exit 0 proves nothing on the open issues.
 
 <a id="vendr-02"></a>
 

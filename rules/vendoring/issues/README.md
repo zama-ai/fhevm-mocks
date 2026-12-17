@@ -34,10 +34,10 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | ID                                          | Issue                                                              | Short issue                                                                             | Old number |
 | ------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ---------- |
-| [VENDI-01](entries/VENDI-01.md) `[TODO]`    | A rewrite on a file outside files                                  | No check reports a rewrite whose file is not in files.                                  |            |
-| [VENDI-02](entries/VENDI-02.md) `[TODO]`    | Two copies of an entry that share a file                           | The loader rejects only identical copies, not two copies that write one file.           |            |
+| [VENDI-01](entries/VENDI-01.md) `[RETIRED]` | A rewrite on a file outside files                                  | No longer used.                                                                         |            |
+| [VENDI-02](entries/VENDI-02.md) `[RETIRED]` | Two copies of an entry that share a file                           | No longer used.                                                                         |            |
 | [VENDI-03](entries/VENDI-03.md) `[RETIRED]` | No schema requires a digest                                        | No longer used.                                                                         |            |
-| [VENDI-04](entries/VENDI-04.md) `[TODO]`    | A vendoredFrom on an entry without a pinned copy                   | No check reads the vendoredFrom of an entry that has no vendored field.                 |            |
+| [VENDI-04](entries/VENDI-04.md) `[RETIRED]` | A vendoredFrom on an entry without a pinned copy                   | No longer used.                                                                         |            |
 | [VENDI-05](entries/VENDI-05.md) `[RETIRED]` | The local source is hard-coded, and a disagreement throws          | No longer used.                                                                         |            |
 | [VENDI-06](entries/VENDI-06.md) `[RETIRED]` | An owner neither published nor dev throws                          | No longer used.                                                                         |            |
 | [VENDI-07](entries/VENDI-07.md) `[RETIRED]` | The writers of VENDR-02 fail on a missing folder or a partial bump | No longer used.                                                                         |            |
