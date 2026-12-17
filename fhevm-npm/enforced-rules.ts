@@ -75,7 +75,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'version check': ['NR-36', 'NR-37'],
   'version apply': ['NR-36', 'NR-37'],
   'publish check': ['NR-38', 'NR-63'],
-  'publish rehearse': ['NR-63'],
+  'publish rehearse': ['NR-38', 'NR-63'],
   'test-consumer': ['NR-17', 'NR-56', 'NR-57', 'NR-59', 'NR-60'],
 };
 

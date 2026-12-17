@@ -135,8 +135,8 @@ function fileDeclarations(pkg: LoadedPackage): readonly DependencyDeclaration[] 
   return dependencyDeclarations(pkg.packageJson).filter((declaration) => declaration.spec.startsWith('file:'));
 }
 
-// The manifest package a `file:` spec points at, by resolved directory; undefined when it names none.
-function linkedPayload(
+/** The manifest package a `file:` spec points at, by resolved directory; undefined when it names none. */
+export function linkedPayload(
   pkg: LoadedPackage,
   declaration: DependencyDeclaration,
   packages: readonly LoadedPackage[],

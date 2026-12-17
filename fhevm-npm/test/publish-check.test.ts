@@ -34,6 +34,7 @@ const plugin = loadedPackage(
   {
     name: '@scope/plugin',
     version: '0.13.0',
+    dependencies: { '@scope/library': 'file:../../library/pkg' },
   },
 );
 const shipped = (spec: string, version = '0.13.0') => ({
@@ -90,7 +91,7 @@ test('statically: a surviving file: spec or a version off the central one is an 
   );
 });
 
-test('a dependency on another payload must carry exactly the range its central version renders to', () => {
+test('a file: link to another payload must carry exactly the range its central version renders to', () => {
   const central = {
     $schema: './fhevm-npm/schemas/versions.schema.json' as const,
     schemaVersion: 1 as const,
@@ -106,12 +107,47 @@ test('a dependency on another payload must carry exactly the range its central v
   for (const wrong of ['^0.13.0', '^0.13.4', '0.13.4', '~0.12.0', '~0.14.0', 'not-a-version']) {
     const violations = validateRenderedRanges(plugin, shipped(wrong), [library, plugin], central);
     assert.equal(violations.length, 1, wrong);
-    assert.equal(violations[0]?.rule, 'NR-63');
-    assert.match(violations[0]?.message ?? '', /its central version renders to "~0\.13\.4"/);
+    assert.deepEqual([violations[0]?.rule, violations[0]?.subRule], ['NR-38', 'VERSR-03.1']);
+    assert.match(violations[0]?.message ?? '', /resolves to \(\.\/library\/pkg\) renders to "~0\.13\.4"/);
   }
   // An external dependency is not ours to judge, and a name that is no payload is left alone.
   assert.deepEqual(validateRenderedRanges(plugin, shipped('~0.13.4'), [library, plugin], central), []);
   assert.deepEqual(validateRenderedRanges(plugin, shipped('^0.13.0'), [plugin], central), []);
+});
+
+test('VERSR-03.1: the range is that of the payload the file: link resolves to by folder, not by name', () => {
+  // Two installation roots, each with its own `@scope/library`, at two central versions. The plugin of the v13
+  // root links the v13 library by folder; a lookup by name finds the v14 member first.
+  const library = (generation: string) =>
+    loadedPackage(
+      `./library/${generation}/pkg`,
+      { kind: 'published', name: '@scope/library', member: true, distribution: NPM_DISTRIBUTION },
+      { name: '@scope/library', version: '0.0.0' },
+    );
+  const plugin = loadedPackage(
+    './plugin/v13/pkg',
+    { kind: 'published', name: '@scope/plugin', member: true, distribution: NPM_DISTRIBUTION },
+    { name: '@scope/plugin', version: '0.13.0', dependencies: { '@scope/library': 'file:../../../library/v13/pkg' } },
+  );
+  const packages = [library('v14'), library('v13'), plugin];
+  const central = {
+    $schema: './fhevm-npm/schemas/versions.schema.json' as const,
+    schemaVersion: 1 as const,
+    packages: { './library/v14/pkg': '0.14.2', './library/v13/pkg': '0.13.4', './plugin/v13/pkg': '0.13.0' },
+  };
+  const shipped = (spec: string) => ({ name: '@scope/plugin', dependencies: { '@scope/library': spec } }) as never;
+
+  assert.deepEqual(validateRenderedRanges(plugin, shipped('~0.13.4'), packages, central), []);
+  assert.deepEqual(
+    validateRenderedRanges(plugin, shipped('~0.14.2'), packages, central).map((v) => [v.rule, v.subRule, v.message]),
+    [
+      [
+        'NR-38',
+        'VERSR-03.1',
+        `tarball asks for '@scope/library' as "~0.14.2"; the payload its file: link resolves to (./library/v13/pkg) renders to "~0.13.4"`,
+      ],
+    ],
+  );
 });
 
 test('every entry point the shipped package.json declares is collected, from every field and nested condition', () => {

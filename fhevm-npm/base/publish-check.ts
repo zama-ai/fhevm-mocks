@@ -15,11 +15,17 @@ import { join } from 'node:path';
 import type { NpmManifest } from '../manifest.ts';
 import { packageJsonPath } from './checks/package-names.ts';
 import type { Violation } from './diagnostics.ts';
-import { type LoadedPackage, type PackageJson, dependencyDeclarations, loadPackages } from './npm.ts';
+import {
+  type DependencyDeclaration,
+  type LoadedPackage,
+  type PackageJson,
+  dependencyDeclarations,
+  loadPackages,
+} from './npm.ts';
 import { type AuditLevel, type AuditNpmRunner, type AuditResult, auditTarball } from './publish-audit.ts';
 import { tarballsOutDir } from './pack-tarball.ts';
 import { type RegistryFetch, npmjsPackageUrl, npmjsStatus } from './package-versions.ts';
-import { isNpmDistributedPayload, resolvePayload } from './publish-render.ts';
+import { isNpmDistributedPayload, linkedPayload, resolvePayload } from './publish-render.ts';
 import { dependencyRange, parseVersion, satisfiesDependencyRange } from './semver.ts';
 import { type VersionsFile, loadVersions } from './versions.ts';
 
@@ -177,9 +183,9 @@ export function validateTarballVersion(
 }
 
 /**
- * Every dependency on another payload carries exactly the range that payload's central version renders
- * to (rule NR-38). `publish pack` produces those ranges, so this re-derives them rather than trusting
- * the artifact: a hand-edited or stale range is what an independent gate exists to catch.
+ * Every dependency the source declares as a `file:` link to another payload carries exactly the range of the payload
+ * the link resolves to by folder (VERSR-03.1). `publish pack` produces those ranges, so this re-derives them rather
+ * than trusting the artifact: a hand-edited or stale range is what an independent gate exists to catch.
  */
 export function validateRenderedRanges(
   pkg: LoadedPackage,
@@ -190,25 +196,36 @@ export function validateRenderedRanges(
   return renderedDependencies(shipped, packages).flatMap((declaration) => {
     // A surviving `file:` spec is one defect, reported once, by validateNoFileSpecs.
     if (declaration.spec.startsWith('file:')) return [];
-    const expected = expectedRange(declaration.name, packages, versions);
-    if (expected === undefined || declaration.spec === expected) return [];
+    const target = linkTarget(pkg, declaration, packages);
+    const central = target === undefined ? undefined : versions.packages[target.key];
+    const parsed = central === undefined ? undefined : parseVersion(central);
+    if (target === undefined || parsed === undefined) return [];
+    const expected = dependencyRange(parsed);
+    if (declaration.spec === expected) return [];
     return [
-      violation(
-        pkg,
-        `tarball asks for '${declaration.name}' as "${declaration.spec}"; its central version renders to "${expected}"`,
-      ),
+      {
+        rule: 'NR-38',
+        subRule: 'VERSR-03.1',
+        packageKey: packageJsonPath(pkg.key),
+        message: `tarball asks for '${declaration.name}' as "${declaration.spec}"; the payload its file: link resolves to (${target.key}) renders to "${expected}"`,
+      },
     ];
   });
 }
 
-// The payload that publishes under this name, then the range its central version renders to. A name
-// shared by two generations (host-contracts-cleartext) resolves to whichever generation is the member.
-function expectedRange(name: string, packages: readonly LoadedPackage[], versions: VersionsFile): string | undefined {
-  const candidates = packages.filter((pkg) => isNpmDistributedPayload(pkg) && pkg.packageJson.name === name);
-  const target = candidates.find((pkg) => pkg.inventory.member) ?? candidates[0];
-  const central = target === undefined ? undefined : versions.packages[target.key];
-  const parsed = central === undefined ? undefined : parseVersion(central);
-  return parsed === undefined ? undefined : dependencyRange(parsed);
+// The payload the source package.json links this dependency to, by folder: two installation roots may hold
+// payloads of the same name, so the name alone does not tell which one. Undefined when the source has no such link.
+function linkTarget(
+  pkg: LoadedPackage,
+  declaration: DependencyDeclaration,
+  packages: readonly LoadedPackage[],
+): LoadedPackage | undefined {
+  const source = dependencyDeclarations(pkg.packageJson).find(
+    (candidate) => candidate.field === declaration.field && candidate.name === declaration.name,
+  );
+  if (source === undefined || !source.spec.startsWith('file:')) return undefined;
+  const target = linkedPayload(pkg, source, packages);
+  return target !== undefined && isNpmDistributedPayload(target) ? target : undefined;
 }
 
 /**
