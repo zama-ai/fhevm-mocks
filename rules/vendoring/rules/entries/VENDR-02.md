@@ -20,10 +20,12 @@ sources of the local copies. Decided offline.
 
 **VENDR-02.2** The folder digest of a pinned copy's `relPath` equals its recorded digest.
 
-Never edit a copy, or type a digest, by hand. To change a local copy: edit `source`, then `./fhevm-npm-cli sync
-vendored`. To move a pin: `bump vendored <key> --tag <tag>` or `--commit <sha>`, with the generation key if any. To move
-`deployed`: edit `deployed.commit`, then `bump vendored <key> --tag <current tag>`. After a `foundry.version` change:
-`sync vendored`, then the `bump vendored` its findings name.
+Never edit a copy, or type a digest, by hand. To change a local copy: change its VENDD-02 source file, the way that
+file's own `path-status` says, then run `./fhevm-npm-cli sync vendored`. To move a pin: `./fhevm-npm-cli bump vendored
+<prefix> --tag <tag>`, or `--commit <sha>`. `<prefix>` is the folder of the ND-02 live generation that holds the copy,
+else the entry's key; the command moves every pinned copy under it, so the copies of VENDR-01.5 move together. To move
+`deployed`: edit `deployed.commit`, then `bump vendored <prefix> --tag <its source.tag>`. After a `foundry.version`
+change: `sync vendored`, then the `bump vendored` its findings name.
 
 ## Check
 

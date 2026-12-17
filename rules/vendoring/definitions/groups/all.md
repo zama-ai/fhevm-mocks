@@ -8,21 +8,23 @@ This page holds the full text of every live definition of [README.md](../README.
 
 ## VENDD-01: Vendored copy `[STABLE]`
 
-> An element of a workspace manifest entry's `vendored`: files of the entry that copy a `source` it cannot import.
+> An element of `vendored` in a workspace manifest entry: a folder `relPath` of the entry holding copies of `source`, and the `reason` there is no dependency instead.
 
 #### Definition
 
 A vendored copy is an element of the `vendored` array of a TOPOD-03 workspace manifest entry: `relPath`, from the
-entry's key, is its destination folder; `source` is what it copies; `reason` says why the entry cannot import `source`.
-A string `source` makes it a VENDD-02 local copy, an object a VENDD-03 pinned copy; each defines its files and their
-expected content.
+entry's key, is its folder; `source` is what it copies; `reason` (`vendored[].reason`) says why the entry holds a copy
+instead of a dependency on `source`: no package ships `source`, the entry may not depend on the package that does
+(TOPOD-13), or `source` must be read at the copy's commit. A string `source` makes it a VENDD-02 local copy, an object
+a VENDD-03 pinned copy; each defines its files and their expected content.
 
-Its owner is the entry, or the entry's TOPOD-08 dev owner when the entry is a TOPOD-06 published package.
+Its copy owner is the entry, or the entry's TOPOD-08 dev owner when the entry is a TOPOD-06 published package.
 
 #### Test
 
-`./fhevm-npm-cli path-status <path>`, on a file of the copy or a pinned copy's folder, prints a `reason:` line naming
-the source, and `status: vendored` unless another status, such as `frozen`, wins.
+The path lies under `<key>/<relPath>` of an element of `npm-manifest.json#packages.<key>.vendored`; `list-vendored`
+(planned) lists them. Today `./fhevm-npm-cli path-status <path>` prints `status: vendored`, or `frozen` inside a
+previous generation.
 
 <a id="vendd-02"></a>
 
@@ -53,8 +55,9 @@ Aliases: pinned entry, pinned vendored copy.
 
 A pinned copy is a VENDD-01 vendored copy whose `source` names a `repository`, a folder `from` of it, and a pin
 `{ tag?, commit }`: the copy is taken at `commit`, which decides; `tag`, when present, is an upstream tag of
-`repository`. `deployed` and `deployedFromOlder` are outside the pin. `"ci": "digest-only"` marks a `repository` CI
-cannot read.
+`repository`. `deployed` and `deployedFromOlder` carry commits of their own: `bump vendored` does not move them
+(VENDR-02), and VENDR-01.5 does not compare them. `"ci": "digest-only"` marks a `repository` CI cannot read: CI checks
+the copy by its VENDD-04 recorded digest, and still reads a VENDD-05 deployed tree.
 
 Its files are the `.sol` files under `from` at `commit`, minus `exclude`, at the same paths under `relPath`. Each one's
 expected content is the VENDD-05 deployed tree's file when that tree holds one, else the `source` file at `commit`,
@@ -62,8 +65,8 @@ either one formatted by `forge fmt` at the TOPOD-03 workspace manifest's `foundr
 
 #### Test
 
-`./fhevm-npm-cli path-status <path>` prints `reason: <folder> is vendored from <repository> <tag> <from>`, the
-folder being `<key>` joined with `relPath`.
+`./fhevm-npm-cli path-status <path>` prints, on its `reason:` line, `<folder> is vendored from <repository> <tag>
+<from>`, the folder being `<key>` joined with `relPath`.
 
 <a id="vendd-04"></a>
 
@@ -103,5 +106,22 @@ folder when it holds one; any other file from the first folder of `folders` that
 
 #### Test
 
-`./fhevm-npm-cli list-vendored --pinned` (planned) prints the `deployed` and `deployedFromOlder` of each pinned
-copy that has them.
+The `vendored` element of the pinned copy has `deployed`; `./fhevm-npm-cli list-vendored --pinned` (planned) prints
+its `deployed` and `deployedFromOlder`.
+
+<a id="vendd-06"></a>
+
+## VENDD-06: Same GitHub repository `[STABLE]`
+
+> Two GitHub repository URLs name the same repository when they are equal without a trailing `/`, a trailing `.git`, and ASCII case.
+
+#### Definition
+
+Two `https://github.com/<owner>/<name>` URLs name the same GitHub repository when they are equal after each one loses
+a trailing `/`, then a trailing `.git`, with ASCII letters compared without case: GitHub reads `<owner>` and `<name>`
+without case.
+
+#### Test
+
+`https://github.com/Zama-ai/FHEVM.git/` and `https://github.com/zama-ai/fhevm` name the same GitHub repository;
+`https://github.com/zama-ai/fhevm-solidity` does not.

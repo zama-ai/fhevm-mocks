@@ -16,8 +16,8 @@ Parameters:
 
 #### Rule
 
-Terms: TOPOD-03 workspace manifest, ND-02 live generation, VENDD-01 vendored copy and its owner, VENDD-02 local copy,
-VENDD-03 pinned copy and its pin, VENDD-04 recorded digest.
+Terms: TOPOD-03 workspace manifest, ND-02 live generation, VENDD-01 vendored copy and its copy owner, VENDD-02 local
+copy, VENDD-03 pinned copy and its pin, VENDD-04 recorded digest, VENDD-06 same GitHub repository.
 
 Scope: every vendored copy, as `./fhevm-npm-cli list-vendored --root {param:root}` (planned) lists them, and the
 `package.json` of every entry.
@@ -25,29 +25,40 @@ Scope: every vendored copy, as `./fhevm-npm-cli list-vendored --root {param:root
 **VENDR-01.1** A local copy lists `files`; a pinned copy lists none of `files`, `renamed`, `rewrites`; only a pinned
 copy lists `deployed`, and `deployedFromOlder` needs `deployed`. Each `renamed` key and `rewrites` file is in `files`;
 `renamed` maps no key to itself and no two keys to one name; no rewrite's `to` contains its `from`; no file is in two
-`deployedFromOlder` elements. No destination file belongs to two copies of an entry: no two local copies list one file
-at one `relPath`, and no copy lies at or below a pinned copy's `relPath`.
+`deployedFromOlder` elements. No file under a copy's `relPath` belongs to two copies of an entry: no two local copies list
+one file at one `relPath`, and no copy lies at or below a pinned copy's `relPath`.
 
-**VENDR-01.2** All local copies share one `source`.
+**VENDR-01.2** All the local copies of the workspace share one `source`.
 
 **VENDR-01.3** A pinned copy records a digest.
 
 **VENDR-01.4** Only the workspace manifest declares a copy, except that the `fhevm.vendoredFrom` of an entry's
-`package.json` restates its pinned copy, at most one, as `repository`, `tag` when present, `commit`, `from`, and
+`package.json` must restate its pinned copy, at most one, as `repository`, `tag` when present, `commit`, `from`, and
 `relPath` without `./` as `to`. No pinned copy, no `vendoredFrom`.
 
-**VENDR-01.5** The pinned copies inside one live generation from one `repository`, compared without a trailing `/` or
-`.git`, share one `commit`, and one `tag` where both carry one.
+**VENDR-01.5** The pinned copies inside one live generation whose `repository` names the same GitHub repository share
+one `commit`, and one `tag` where both carry one.
 
-**VENDR-01.6** The owner of a vendored copy declares the script `check:vendored-origin`.
+**VENDR-01.6** The copy owner of a vendored copy declares the script `check:vendored-origin`.
+
+**VENDR-01.7** A vendored copy whose `vendored[].reason` no longer holds is deleted, and the entry depends on `source`
+instead.
 
 #### Check
 
 Script: `./fhevm-npm-cli check --rule VENDR-01 --root {param:root}`, run from the validator's repository.
-Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-01 holds. Exit 1: findings. Exit 2: not
-decided, as when the schema of npm-manifest.json cannot be applied. Level: the schema for .1's first sentence and .3, each block's `$comment` citing its sub-rule (the loader
-keeps `digest` optional so that `bump vendored` loads a new pin); CEL for the rest, where the loader's checks move when
-they next change.
+Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-01.1 to VENDR-01.6 hold. Exit 1:
+findings. Exit 2: not decided, as when the schema of npm-manifest.json cannot be applied. Level: the schema for .1's
+first sentence and .3, each block's `$comment` citing its sub-rule (the loader keeps `digest` optional so that `bump
+vendored` loads a new pin); CEL for .2 to .6, where the loader's checks move when they next change. No command decides
+.7.
+
+Agent:
+
+> For VENDR-01.7: for each element of `vendored` in `{param:root}/npm-manifest.json`, read its `reason` and check that
+> it still holds: no package ships `source`, the entry may not depend on the package that ships it (TOPOD-13), or
+> `source` must be read at the copy's commit. Report each copy whose reason no longer holds, with the dependency that
+> would replace it. Nothing found: "VENDR-01.7 holds".
 
 <a id="vendr-02"></a>
 
@@ -72,10 +83,12 @@ sources of the local copies. Decided offline.
 
 **VENDR-02.2** The folder digest of a pinned copy's `relPath` equals its recorded digest.
 
-Never edit a copy, or type a digest, by hand. To change a local copy: edit `source`, then `./fhevm-npm-cli sync
-vendored`. To move a pin: `bump vendored <key> --tag <tag>` or `--commit <sha>`, with the generation key if any. To move
-`deployed`: edit `deployed.commit`, then `bump vendored <key> --tag <current tag>`. After a `foundry.version` change:
-`sync vendored`, then the `bump vendored` its findings name.
+Never edit a copy, or type a digest, by hand. To change a local copy: change its VENDD-02 source file, the way that
+file's own `path-status` says, then run `./fhevm-npm-cli sync vendored`. To move a pin: `./fhevm-npm-cli bump vendored
+<prefix> --tag <tag>`, or `--commit <sha>`. `<prefix>` is the folder of the ND-02 live generation that holds the copy,
+else the entry's key; the command moves every pinned copy under it, so the copies of VENDR-01.5 move together. To move
+`deployed`: edit `deployed.commit`, then `bump vendored <prefix> --tag <its source.tag>`. After a `foundry.version`
+change: `sync vendored`, then the `bump vendored` its findings name.
 
 #### Check
 
@@ -98,7 +111,8 @@ Parameters:
 Terms: VENDD-03 pinned copy and its pin, VENDD-04 recorded and implied digest, VENDD-05 deployed tree.
 
 Scope: every pinned copy, as `./fhevm-npm-cli list-vendored --pinned --root {param:root}` (planned) lists them. Needs
-the upstream repositories and `forge` at `foundry.version`; without them, not decided.
+`source.repository` and `deployed.repository` of each pinned copy, and `forge` at `foundry.version`; without them, not
+decided.
 
 **VENDR-03.1** `from` at `commit` holds `.sol` files outside `exclude`, and each file of `exclude` is a `.sol` file
 there.

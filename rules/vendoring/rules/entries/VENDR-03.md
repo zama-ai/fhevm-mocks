@@ -12,7 +12,8 @@ params:
 Terms: VENDD-03 pinned copy and its pin, VENDD-04 recorded and implied digest, VENDD-05 deployed tree.
 
 Scope: every pinned copy, as `./fhevm-npm-cli list-vendored --pinned --root {param:root}` (planned) lists them. Needs
-the upstream repositories and `forge` at `foundry.version`; without them, not decided.
+`source.repository` and `deployed.repository` of each pinned copy, and `forge` at `foundry.version`; without them, not
+decided.
 
 **VENDR-03.1** `from` at `commit` holds `.sol` files outside `exclude`, and each file of `exclude` is a `.sol` file
 there.
