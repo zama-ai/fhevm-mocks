@@ -101,15 +101,13 @@ root; nothing when `<key>` is no member.
 
 ## TOPOD-06: Published package `[STABLE]`
 
-> A package that leaves the workspace, through npm, a mirror repository, or both.
+> A package of `kind: published`: it may leave the workspace; whether and where, DISTD-01.
 
 Aliases: published payload.
 
 #### Definition
 
-A published package is a package that leaves the workspace through the channels its `distribution` names: `npm`,
-`mirror`, or both. With no `distribution`, the channel is `npm`. TOPOD-07 defines the published packages that npm
-distributes.
+A published package is a package of `kind: published`: it may leave the workspace. Whether and where: DISTD-01.
 
 #### Test
 
@@ -117,30 +115,8 @@ distributes.
 
 #### Examples
 
-- ✅ `./hardhat/v2/fhevm-hardhat-template/pkg`: published, mirror-only. It never reaches npmjs.com.
-- ❌ `./hardhat/v3/fhevm-hardhat-template/pkg`: it sits in a `pkg/` folder, but stays in the workspace.
-
-<a id="topod-07"></a>
-
-## TOPOD-07: npm-distributed package `[STABLE]`
-
-> A published package that npm distributes: its `distribution` names `npm`, or is omitted.
-
-Aliases: npm-distributed payload.
-
-#### Definition
-
-An npm-distributed package is a TOPOD-06 published package whose `distribution` includes `npm`, or is omitted. A
-`mirror` block does not change it.
-
-#### Test
-
-`jq -r '.packages["<key>"] | select(.kind == "published") | (.distribution // ["npm"]) | index("npm") != null'
-npm-manifest.json` prints `true`.
-
-#### Examples
-
-- ❌ `./hardhat/v2/fhevm-hardhat-template/pkg`: its `distribution` is `["mirror"]`.
+- ✅ `./hardhat/v2/plugin/pkg`: `kind: published`, though this branch does not publish it to npmjs.com.
+- ❌ `./hardhat/v2/fhevm-hardhat-template/pkg`: it sits in a `pkg/` folder, but it is `internal-consumer`.
 
 <a id="topod-08"></a>
 

@@ -77,7 +77,7 @@ Issues: I-02, I-03, I-04, I-27.
 
 A published package is a package that leaves the workspace. `npm-manifest.json` gives it the kind `published`, and its `distribution` names the channels through which it leaves: `npm`, `mirror`, or both. A published package with no `distribution` goes to npm only.
 
-A published package does not always reach npmjs.com. A published package whose only channel is `mirror` is mirror-only: it reaches users through a public Git repository and never through npm. [ND-04](../entries/ND-04.md) defines the published packages that npm distributes.
+A published package does not always reach npmjs.com. A published package whose only channel is `mirror` is mirror-only: it reaches users through a public Git repository and never through npm. DISTD-04 defines the published packages that npm distributes.
 
 #### Examples
 
@@ -99,28 +99,3 @@ A published package does not always reach npmjs.com. A published package whose o
 #### What can change
 
 This definition follows the channels that the manifest schema allows in `distribution`. If the schema adds a channel, a published package can leave the workspace through it too.
-
-<a id="nd-04"></a>
-
-## ND-04: npm-distributed payload `[STABLE]`
-
-> A published package that npm distributes, because its `distribution` names `npm` or is omitted.
-
-Aliases: npm-distributed package.
-
-Issues: I-03, I-27.
-
-An npm-distributed payload is a [published package](../entries/ND-03.md) that reaches npmjs.com. Its `distribution` in `npm-manifest.json` includes `npm`, or is omitted, which means npm.
-
-Being npm-distributed depends only on `distribution`. A published package can also be kept in sync with a Git repository through the `mirror` field of the manifest, and still be npm-distributed.
-
-#### Examples
-
-- ✅ `hardhat/v2/plugin/pkg`, published as `@fhevm/hardhat-plugin`. Its entry has no `distribution`, so npm distributes it.
-- ✅ `foundry/forge-fhevm-std/pkg`, published as `@fhevm/forge`. Its entry has no `distribution`, so npm distributes it. It ships only Solidity sources, and is npm-distributed all the same.
-- ✅ `host-contracts-cleartext/<vN>/pkg`, published as `@fhevm/host-contracts-cleartext`. Its entry has a `mirror` and no `distribution`, so npm distributes it, and the mirror does not change that.
-- ❌ `hardhat/v2/fhevm-hardhat-template/pkg`. Its `distribution` is `["mirror"]`, so it is published but not npm-distributed.
-
-#### What can change
-
-This definition follows the `distribution` field of the manifest schema. If the schema changes how it names the npm channel, or the default when `distribution` is omitted, this definition changes with it.

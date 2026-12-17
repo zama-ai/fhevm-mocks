@@ -43,15 +43,15 @@ To read the full text of every live definition on one page, open [groups/all.md]
 
 ## Kinds
 
-| ID                                         | Name                        | Aliases                 | Short definition                                                                                                                           | Issues |
-| ------------------------------------------ | --------------------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| [TOPOD-06](entries/TOPOD-06.md) `[STABLE]` | Published package           | published payload       | A package that leaves the workspace, through npm, a mirror repository, or both.                                                            |        |
-| [TOPOD-07](entries/TOPOD-07.md) `[STABLE]` | npm-distributed package     | npm-distributed payload | A published package that npm distributes: its `distribution` names `npm`, or is omitted.                                                   |        |
-| [TOPOD-08](entries/TOPOD-08.md) `[STABLE]` | Dev package                 | dev owner               | A private development package that owns one published package and holds its scripts, configuration and tests.                              |        |
-| [TOPOD-09](entries/TOPOD-09.md) `[STABLE]` | Shared helper               |                         | A private development package whose code other packages of the workspace import, and that owns no published package.                       |        |
-| [TOPOD-10](entries/TOPOD-10.md) `[STABLE]` | Internal consumer           |                         | A private development package that owns no published package and that no package imports: an end-to-end suite, a template, or its tooling. |        |
-| [TOPOD-11](entries/TOPOD-11.md) `[STABLE]` | Standalone project          |                         | An entry of the workspace manifest that installs on its own, with its own lockfile, and is no installation root.                           |        |
-| [TOPOD-12](entries/TOPOD-12.md) `[STABLE]` | Non-package                 |                         | A `package.json` with no name, that sets metadata for its directory inside another package.                                                |        |
-| [TOPOD-13](entries/TOPOD-13.md) `[STABLE]` | Private development package |                         | A member of an installation root that never leaves the workspace: a dev package, a shared helper or an internal consumer.                  |        |
+| ID                                          | Name                        | Aliases           | Short definition                                                                                                                           | Issues |
+| ------------------------------------------- | --------------------------- | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
+| [TOPOD-06](entries/TOPOD-06.md) `[STABLE]`  | Published package           | published payload | A package of `kind: published`: it may leave the workspace; whether and where, DISTD-01.                                                   |        |
+| [TOPOD-07](entries/TOPOD-07.md) `[RETIRED]` | npm-distributed package     |                   | Replaced by DISTD-04.                                                                                                                      |        |
+| [TOPOD-08](entries/TOPOD-08.md) `[STABLE]`  | Dev package                 | dev owner         | A private development package that owns one published package and holds its scripts, configuration and tests.                              |        |
+| [TOPOD-09](entries/TOPOD-09.md) `[STABLE]`  | Shared helper               |                   | A private development package whose code other packages of the workspace import, and that owns no published package.                       |        |
+| [TOPOD-10](entries/TOPOD-10.md) `[STABLE]`  | Internal consumer           |                   | A private development package that owns no published package and that no package imports: an end-to-end suite, a template, or its tooling. |        |
+| [TOPOD-11](entries/TOPOD-11.md) `[STABLE]`  | Standalone project          |                   | An entry of the workspace manifest that installs on its own, with its own lockfile, and is no installation root.                           |        |
+| [TOPOD-12](entries/TOPOD-12.md) `[STABLE]`  | Non-package                 |                   | A `package.json` with no name, that sets metadata for its directory inside another package.                                                |        |
+| [TOPOD-13](entries/TOPOD-13.md) `[STABLE]`  | Private development package |                   | A member of an installation root that never leaves the workspace: a dev package, a shared helper or an internal consumer.                  |        |
 
 <!-- END GENERATED INDEX -->

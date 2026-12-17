@@ -187,8 +187,8 @@ Parameters:
 
 #### Rule
 
-Terms: TOPOD-03 workspace manifest, TOPOD-06 published package, TOPOD-08 dev package (dev owner), TOPOD-07
-npm-distributed payload.
+Terms: TOPOD-03 workspace manifest, TOPOD-06 published package, TOPOD-08 dev package (dev owner), DISTD-04
+npm-distributed package.
 
 Scope: the entries of the workspace manifest and the `package.json` of each, as
 `./fhevm-npm-cli list-packages --root {param:root}` lists the entries, each with its kind.
