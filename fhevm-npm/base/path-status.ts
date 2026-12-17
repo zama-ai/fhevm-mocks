@@ -211,16 +211,20 @@ function generatedReason(manifest: NpmManifest, key: string): string | undefined
   return `./${holding.path} is generated: edit its source, then run ${holding.by} (TOPOR-01.5)`;
 }
 
-/** The first of the first lines of a file that says not to edit it, trimmed; a `.template` file is a source. */
+/**
+ * The first of the first lines of a file that says not to edit it, trimmed, else its generated banner (TOPOR-01.5);
+ * a `.template` file is a source.
+ */
 function markerLine(files: PathStatusFiles, key: string): string | undefined {
   if (key.endsWith('.template')) return undefined;
   const head = files.head(key);
   if (head === undefined) return undefined;
-  return head
+  const marker = head
     .split('\n')
     .slice(0, MARKER_LINES)
     .find((line) => MARKER.test(line))
     ?.trim();
+  return marker ?? bannerLine(key, head);
 }
 
 function markerReason(files: PathStatusFiles, key: string): string | undefined {
