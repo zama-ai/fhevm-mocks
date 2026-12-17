@@ -180,14 +180,19 @@ const foundryPolicySchema = z
 
 const tarballsPolicySchema = z
   .object({
-    relPath: z.string().regex(PREFIXED_PATH, 'must be a safe sdk-relative path with a leading ./, such as ./tarballs'),
+    relPath: z
+      .string()
+      .regex(
+        PREFIXED_PATH,
+        'must be a safe path relative to the workspace root, with a leading ./, such as ./tarballs',
+      ),
   })
   .strict();
 
 /**
  * One multi-generation package family: which dev package is <vN>, the current generation every consumer
  * depends on, and which is <vN-1>, kept only so <vN>'s upgrade path from it can be built and tested.
- * Keyed by the family's directory below sdk/ (`host-contracts-cleartext`). Cross-entry rules — both
+ * Keyed by the family's directory below the workspace root (`host-contracts-cleartext`). Cross-entry rules — both
  * values exist, are `dev` packages, live under the family directory, and differ — are in the manifest
  * refinement, because they need `packages`.
  */
@@ -218,20 +223,23 @@ const generationOriginSchema = z
 
 const previousGenerationSchema = z
   .object({
-    path: z.string().regex(PACKAGE_KEY, 'must be a canonical sdk-relative package key'),
+    path: z.string().regex(PACKAGE_KEY, 'must be a canonical package key, relative to the workspace root'),
     origin: generationOriginSchema,
   })
   .strict();
 
 const generationPairSchema = z
   .object({
-    current: z.string().regex(PACKAGE_KEY, 'must be a canonical sdk-relative package key'),
+    current: z.string().regex(PACKAGE_KEY, 'must be a canonical package key, relative to the workspace root'),
     previous: previousGenerationSchema.optional(),
   })
   .strict();
 
 const generationsSchema = z
-  .record(z.string().regex(UNPREFIXED_PATH, 'a family is a safe directory path below sdk/'), generationPairSchema)
+  .record(
+    z.string().regex(UNPREFIXED_PATH, 'a family is a safe directory path below the workspace root'),
+    generationPairSchema,
+  )
   .refine((families) => Object.keys(families).length > 0, 'must name at least one package family');
 
 const packageJsonFieldNamesSchema = z
@@ -443,7 +451,10 @@ const packageEntrySchema = z
     browser: z.boolean(),
     name: z.string().min(1).optional(),
     member: z.boolean(),
-    memberOf: z.string().regex(PACKAGE_KEY, 'must be a canonical sdk-relative package key').optional(),
+    memberOf: z
+      .string()
+      .regex(PACKAGE_KEY, 'must be a canonical package key, relative to the workspace root')
+      .optional(),
     private: z.boolean().optional(),
     publishedRelPath: z.string().regex(PREFIXED_PATH, 'must be a safe path with a leading ./').optional(),
     dependencyGroup: z.string().regex(UNPREFIXED_PATH, 'must be a safe relative path').optional(),
@@ -456,8 +467,8 @@ const packageEntrySchema = z
   })
   .strict()
   .superRefine((entry, context) => {
-    // `member` means "member of SOME installation root"; `memberOf` names which (default: '.', the sdk
-    // root workspace). A cluster root (a non-'.' workspace-root entry) is itself never a member.
+    // `member` means "member of SOME installation root"; `memberOf` names which (default: '.', the
+    // workspace root). A cluster root (a non-'.' workspace-root entry) is itself never a member.
     if (entry.memberOf !== undefined && !entry.member) {
       issue(context, ['memberOf'], 'only a workspace member can declare which installation root it belongs to');
     }
@@ -558,7 +569,7 @@ const npmManifestSchema = z
     toolEnvVarNames: envVarNamesSchema.optional(),
     packageJson: packageJsonPolicySchema,
     packages: z.record(
-      z.string().regex(PACKAGE_KEY, 'must be a canonical sdk-relative package key'),
+      z.string().regex(PACKAGE_KEY, 'must be a canonical package key, relative to the workspace root'),
       packageEntrySchema,
     ),
   })

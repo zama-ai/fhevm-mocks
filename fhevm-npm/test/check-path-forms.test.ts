@@ -12,6 +12,7 @@ import {
   inspectPathForms,
   inspectPathFormsInWorkspace,
 } from '../base/checks/path-forms.ts';
+import { npmManifestIssues } from '../manifest.ts';
 
 const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
 const LOADER_SOURCE = readFileSync(join(SOURCE_WORKSPACE, PATH_FORMS_LOADER_FILE), 'utf8');
@@ -127,6 +128,56 @@ test('TOPOR-02.3: a loader that accepts every value is reported for each probe t
   assert.ok(
     lines(result).some((line) => /^TOPOR-02\.3 memberOf \[[a-z-]+\] \(prefixedRelativePath\): accepts '\.'/.test(line)),
   );
+});
+
+test('the loader names the workspace root in its form messages, never sdk/', () => {
+  const manifest = realManifest();
+  const family = Object.keys(manifest['generations'])[0] ?? '';
+  manifest['tarballs'].relPath = '../outside';
+  manifest['generations'][family].current = '../outside';
+  manifest['generations'][family].previous.path = '../outside';
+  manifest['generations']['../family'] = manifest['generations'][family];
+  manifest['packages']['./hardhat/v3/e2e'].memberOf = '../outside';
+  manifest['packages']['../outside'] = manifest['packages']['./common'];
+
+  const messages = npmManifestIssues(manifest).map((issue) => `${issue.path.join('.')}: ${issue.message}`);
+  for (const at of ['tarballs.relPath', `generations.${family}.current`, `generations.${family}.previous.path`]) {
+    assert.ok(
+      messages.some((line) => line.startsWith(`${at}: `) && line.includes('the workspace root')),
+      at,
+    );
+  }
+  assert.ok(
+    messages.some((line) =>
+      line.endsWith('.memberOf: must be a canonical package key, relative to the workspace root'),
+    ),
+  );
+  // zod reports a bad record key as "Invalid key in record"; the key's own message is read from the loader's source,
+  // as path-forms reads it (TOPOR-02.3).
+  const regexMessages = [...LOADER_SOURCE.matchAll(/\.regex\(\s*[A-Z_]+\s*,\s*'([^']+)'/g)].map((match) => match[1]);
+  assert.ok(regexMessages.includes('a family is a safe directory path below the workspace root'));
+  assert.deepEqual(
+    regexMessages.filter((message) => /sdk/.test(message ?? '')),
+    [],
+  );
+  assert.deepEqual(
+    messages.filter((line) => /sdk/.test(line)),
+    [],
+  );
+});
+
+test('TOPOR-02.3: a loader form message about the workspace root still marks a value its pattern accepts', () => {
+  const result = inspect({
+    parse: () => {
+      throw new Error(
+        '✖ must be a canonical package key, relative to the workspace root\n  → at packages["./hardhat/v3/e2e"].memberOf',
+      );
+    },
+  });
+
+  assert.deepEqual(lines(result), [
+    'TOPOR-02.3 packages["./hardhat/v3/e2e"].memberOf: the loader rejects \'./hardhat/v3\', which its pattern accepts ("must be a canonical package key, relative to the workspace root")',
+  ]);
 });
 
 test('TOPOR-02.5: a loader rejection that the schema does not make, and no rule owns, is reported', () => {
