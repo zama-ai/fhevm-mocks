@@ -2,6 +2,8 @@
 
 This folder holds the rule books and the definitions of the repository. Each book is a registry folder: a `README.md` index, one file per entry in `entries/`, and generated pages in `groups/`.
 
+In an entry, `{param:<name>}` stands for the parameter `<name>` that its `params` field declares, with its type and default: `{param:root}` is the workspace root, the folder a command takes as `--root`: `.` unless you give another.
+
 | Path                                                                   | What it is                                                                                                                   |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | [topology/](topology/README.md)                                        | Topology: how the workspace is cut into packages. Start here, then `reg <ID>` for `TOPOD-<NN>` and `TOPOR-<NN>`              |
