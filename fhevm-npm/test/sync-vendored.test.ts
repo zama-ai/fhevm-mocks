@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 
-import { syncPinnedVendored, unreadableTreeMessage, upstreamEntryDigest } from '../base/sync-vendored.ts';
+import { syncPinnedVendored, syncVendored, unreadableTreeMessage, upstreamEntryDigest } from '../base/sync-vendored.ts';
 import { vendoredDigest } from '../base/vendored-digest.ts';
 import { type Downloader, PinnedTreeDownloadError, pinnedTreeCacheRoot } from '../base/vendored-download.ts';
 import { parseTestNpmManifest } from './helpers.ts';
@@ -525,6 +525,84 @@ test('two sources in CI mode: a copy that differs from the deployed tree is rewr
     assert.deepEqual(result.written, ['./src/contracts/ACL.sol']);
     assert.deepEqual(result.violations, []);
     assert.equal(result.notes.length, 1);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// Local copies
+////////////////////////////////////////////////////////////////////////////////
+
+/**
+ * A workspace whose published package holds one local copy of `a.ts` per element of `sources`, each from that
+ * folder; a folder of `present` exists and holds `a.ts`.
+ */
+function localWorkspace(input: { readonly sources: readonly string[]; readonly present: readonly string[] }): {
+  readonly root: string;
+  readonly sync: () => ReturnType<typeof syncVendored>;
+} {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-vendored-local-'));
+  writeFileSync(join(root, 'package.json'), '{"name":"workspace","private":true}\n');
+  mkdirSync(join(root, 'gen', 'pkg'), { recursive: true });
+  writeFileSync(join(root, 'gen', 'package.json'), '{"name":"gen-dev","private":true}\n');
+  writeFileSync(join(root, 'gen', 'pkg', 'package.json'), '{"name":"gen"}\n');
+  for (const folder of input.present) {
+    mkdirSync(join(root, folder), { recursive: true });
+    writeFileSync(join(root, folder, 'a.ts'), 'export const a = 1;\n');
+  }
+  const vendored = input.sources.map((folder, index) => {
+    const relPath = `./copy${String(index)}`;
+    mkdirSync(join(root, 'gen', 'pkg', relPath), { recursive: true });
+    writeFileSync(join(root, 'gen', 'pkg', relPath, 'a.ts'), 'export const a = 1;\n');
+    return { relPath, files: ['a.ts'], source: `./${folder}`, reason: 'r' };
+  });
+
+  const manifest = parseTestNpmManifest({
+    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packages: {
+      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+      './gen': { kind: 'dev', name: 'gen-dev', private: true, member: true, publishedRelPath: './gen/pkg' },
+      './gen/pkg': {
+        kind: 'published',
+        name: 'gen',
+        member: false,
+        ...(vendored.length === 0 ? {} : { vendored }),
+      },
+    },
+  });
+
+  return { root, sync: () => syncVendored({ workspaceRoot: root, manifest, check: true }) };
+}
+
+test('local copies that disagree on their source are a finding, not an error (VENDR-01.2)', () => {
+  const { root, sync } = localWorkspace({ sources: ['lib/a', 'lib/b'], present: ['lib/a', 'lib/b'] });
+  try {
+    const result = sync();
+    assert.equal(result.violations.length, 1);
+    assert.match(result.violations[0]?.message ?? '', /disagree on their source: \.\/lib\/a, \.\/lib\/b/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a local source folder that does not exist is a finding, not an error (VENDR-02.1)', () => {
+  const { root, sync } = localWorkspace({ sources: ['lib/a'], present: [] });
+  try {
+    const result = sync();
+    assert.equal(result.violations.length, 1);
+    assert.match(result.violations[0]?.message ?? '', /vendored source '\.\/lib\/a' does not exist/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a manifest without a local copy has nothing to sync, and no error', () => {
+  const { root, sync } = localWorkspace({ sources: [], present: [] });
+  try {
+    const result = sync();
+    assert.deepEqual(result.violations, []);
+    assert.equal(result.inspected, 0);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

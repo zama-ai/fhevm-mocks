@@ -34,8 +34,9 @@ const destinationSchema = z
 const commonVendoredManifestSchema = z
   .object({
     _readme: z.array(z.string()).optional(),
-    source: z.string().min(1),
-    destinations: z.array(destinationSchema).min(1),
+    /** Every `source` of a local copy, without the leading './', sorted: one when they agree (VENDR-01.2). */
+    sources: z.array(z.string().min(1)),
+    destinations: z.array(destinationSchema),
   })
   .strict();
 const publishedVendoredFromSchema = z
@@ -482,16 +483,9 @@ export function localVendoredManifest(manifest: NpmManifest): CommonVendoredMani
     }
   }
 
-  if (sources.size > 1) {
-    throw new Error(
-      `npm-manifest.json local vendored entries disagree on their source: ${[...sources].sort().join(', ')}`,
-    );
-  }
-  const source = [...sources][0] ?? './common-vendored/src';
-
   return {
     // Stored with a leading './' in the manifest; the consumers resolve against the workspace root.
-    source: source.startsWith('./') ? source.slice(2) : source,
+    sources: [...sources].map((source) => (source.startsWith('./') ? source.slice(2) : source)).sort(),
     destinations: [...grouped.values()],
   };
 }

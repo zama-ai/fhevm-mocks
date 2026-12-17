@@ -94,24 +94,45 @@ export type PinnedEntrySources = {
 
 export function syncVendored(options: SyncVendoredOptions): SyncVendoredResult {
   const manifest = localVendoredManifest(options.manifest);
-  const sourceDirectory = join(options.workspaceRoot, manifest.source);
-  if (!existsSync(sourceDirectory)) {
-    throw new Error(`npm-manifest.json vendored source '${manifest.source}' does not exist`);
-  }
-
   const written: string[] = [];
   const violations: Violation[] = [];
+  const result = (inspected: number): SyncVendoredResult => ({
+    inspected,
+    destinations: manifest.destinations.flatMap((destination) => destination.to),
+    written,
+    notes: [],
+    violations,
+  });
+
+  // No local copy, nothing to sync. Copies that disagree on their source, or a source that is not there, leave
+  // nothing to compare against: one finding, and no file is read.
+  const [source, ...others] = manifest.sources;
+  if (source === undefined) return result(0);
+  if (others.length > 0) {
+    const listed = manifest.sources.map((each) => `./${each}`).join(', ');
+    violations.push({
+      rule: RULE,
+      packageKey: '.',
+      message: `local vendored copies disagree on their source: ${listed}`,
+    });
+    return result(0);
+  }
+  if (!existsSync(join(options.workspaceRoot, source))) {
+    violations.push({ rule: RULE, packageKey: '.', message: `vendored source './${source}' does not exist` });
+    return result(0);
+  }
+
   let inspected = 0;
 
   for (const destination of manifest.destinations) {
     for (const to of destination.to) {
       const startedAt = performance.now();
-      options.onProgress?.(`→ ${to} (${String(destination.files.length)} file(s), from ${manifest.source})`);
+      options.onProgress?.(`→ ${to} (${String(destination.files.length)} file(s), from ${source})`);
       for (const file of destination.files) {
         inspected += 1;
         const relativePath = `${to}/${file}`;
         const before = written.length;
-        const problem = syncOne(options, manifest.source, destination, to, file, written);
+        const problem = syncOne(options, source, destination, to, file, written);
         if (problem !== undefined) {
           violations.push({ rule: RULE, packageKey: to, message: `${relativePath}: ${problem}` });
           options.onProgress?.(`   ❌ ${relativePath}`);
@@ -128,13 +149,7 @@ export function syncVendored(options: SyncVendoredOptions): SyncVendoredResult {
     throw new Error('npm-manifest.json listed no local vendored files — the run would have passed vacuously');
   }
 
-  return {
-    inspected,
-    destinations: manifest.destinations.flatMap((destination) => destination.to),
-    written,
-    notes: [],
-    violations,
-  };
+  return result(inspected);
 }
 
 /** Syncs one file, returning the reason it could not be produced or left in sync, or undefined. */
