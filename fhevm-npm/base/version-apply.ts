@@ -9,7 +9,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, resolve } from 'node:path';
 
 import { type NpmManifest, isNpmPublished } from '../manifest.ts';
 import { type ConsumerLockPin, readConsumerLockPins } from './checks/consumer-lockfiles.ts';
@@ -22,6 +22,7 @@ import {
   type GeneratedVersion,
   type InstallationLock,
   centralPayloads,
+  previousGenerationFolders,
   inspectVersions,
   memberEntries,
   readGeneratedVersions,
@@ -96,12 +97,15 @@ export function centralDiffAgainstHead(
   versions: VersionsFile,
   allowDowngrade = false,
   git: GitRunner = runGit,
+  frozenVersions: ReadonlyMap<string, string | undefined> = new Map(),
 ): readonly CentralTransition[] {
   const head = headVersions(workspaceRoot, git);
   return Object.entries(versions.packages).flatMap(([key, to]) => {
     const from = head[key];
     if (from === to) return [];
-    if (from !== undefined && !allowDowngrade && !increases(from, to)) {
+    // A previous generation's value set back to its package.json version is a fix, never a downgrade (VERSR-02).
+    const backToFrozen = frozenVersions.has(key) && frozenVersions.get(key) === to;
+    if (from !== undefined && !allowDowngrade && !backToFrozen && !increases(from, to)) {
       throw new Error(
         `${VERSIONS_FILE}: ${key} goes from ${from} to ${to}; a central version only moves forward ` +
           '(pass --allow-downgrade if nothing was ever published under the old version)',
@@ -152,23 +156,21 @@ export function formatPlan(plan: ApplyPlan, packages: readonly LoadedPackage[]):
 }
 
 /**
- * VERSR-02: a package of a previous generation (`generations.<family>.previous.path`) is a frozen copy (R-04), so its
- * central version is not applied; it must equal its package.json version.
+ * VERSR-02: a package of a previous generation (`generations.<family>.previous.path`) is a frozen copy (R-04): its
+ * central version may only be set to its package.json version.
  */
 function refusePreviousGeneration(
-  manifest: NpmManifest,
-  packages: readonly LoadedPackage[],
+  previous: readonly string[],
+  frozenVersions: ReadonlyMap<string, string | undefined>,
   transitions: readonly CentralTransition[],
 ): void {
-  const previous = Object.values(manifest.generations ?? {}).flatMap(({ previous: folder }) =>
-    folder === undefined ? [] : [folder.path],
-  );
-  const refused = transitions.flatMap(({ key }) => {
+  const refused = transitions.flatMap(({ key, to }) => {
+    if (!frozenVersions.has(key)) return [];
+    const version = frozenVersions.get(key);
+    if (to === version) return [];
     const folder = previous.find((path) => isUnder(path, key));
-    if (folder === undefined) return [];
-    const version = packages.find((pkg) => pkg.key === key)?.packageJson.version;
     return [
-      `${key} is in ${folder}, a previous generation: set its ${VERSIONS_FILE} value to its package.json version, ${String(version)}`,
+      `${key} is in ${String(folder)}, a previous generation: set its ${VERSIONS_FILE} value to its package.json version, ${String(version)}`,
     ];
   });
   if (refused.length > 0) throw new Error(`version apply: ${refused.join('\n  ')}`);
@@ -217,21 +219,45 @@ export function planVersionApply(
     );
   }
   const packages = loadPackages(workspaceRoot, manifest);
+  const previous = previousGenerationFolders(manifest);
+  const frozenVersions = new Map(
+    packages
+      .filter((pkg) => previous.some((folder) => isUnder(folder, pkg.key)))
+      .map((pkg) => [pkg.key, pkg.packageJson.version] as const),
+  );
   const transitions =
-    state.kind === 'central-edit' ? centralDiffAgainstHead(workspaceRoot, versions, allowDowngrade, git) : [];
-  refusePreviousGeneration(manifest, packages, transitions);
+    state.kind === 'central-edit'
+      ? centralDiffAgainstHead(workspaceRoot, versions, allowDowngrade, git, frozenVersions)
+      : [];
+  refusePreviousGeneration(previous, frozenVersions, transitions);
   refuseBelowRelease(workspaceRoot, transitions, git);
   return {
     transitions,
-    writes: planDerivedWrites(
+    writes: outsideFolders(
       workspaceRoot,
-      packages,
-      versions,
-      readInstallationLocks(workspaceRoot, packages),
-      readGeneratedVersions(packages),
-      readConsumerLockPins(packages, versions),
+      previous,
+      planDerivedWrites(
+        workspaceRoot,
+        packages,
+        versions,
+        readInstallationLocks(workspaceRoot, packages),
+        readGeneratedVersions(packages),
+        readConsumerLockPins(packages, versions),
+      ),
     ),
   };
+}
+
+/** VERSR-02: a previous generation is a frozen copy (R-04): no write lands inside its folder. */
+function outsideFolders(
+  workspaceRoot: string,
+  folders: readonly string[],
+  writes: readonly DerivedWrite[],
+): readonly DerivedWrite[] {
+  return writes.filter((write) => {
+    const path = `./${relative(workspaceRoot, resolve(workspaceRoot, write.path))}`;
+    return !folders.some((folder) => isUnder(folder, path));
+  });
 }
 
 /** Registry guard: a changed npm-distributed version must not already be on npmjs.com. A registry failure refuses too. */

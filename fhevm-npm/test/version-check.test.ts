@@ -13,6 +13,7 @@ import {
   validateConsumerLockfileVersions,
   validateGeneratedVersions,
   validateLockfileMemberVersions,
+  previousGenerationFolders,
   validatePackageVersions,
 } from '../base/version-check.ts';
 import type { ConsumerLockPin } from '../base/checks/consumer-lockfiles.ts';
@@ -345,4 +346,21 @@ test('VERSR-02.3: in the real tree, the manifest declares the version file of th
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
+});
+
+test('VERSR-02.1: in a previous generation, the finding names the versions.json edit, not version apply (VERSI-08)', () => {
+  const workspace = join(import.meta.dirname, '..', '..');
+  const manifest = loadNpmManifest(join(workspace, 'npm-manifest.json'));
+  const frozen = loadedPackage(
+    './host-contracts-cleartext/v13/pkg',
+    { kind: 'published', name: '@scope/frozen', member: true },
+    { name: '@scope/frozen', version: '0.13.1' },
+  );
+  const central = versions({ './host-contracts-cleartext/v13/pkg': '0.13.2' });
+  const [violation] = validatePackageVersions([frozen], central, previousGenerationFolders(manifest));
+  assert.match(
+    violation?.message ?? '',
+    /a previous generation: set its versions\.json value to 0\.13\.1, its package\.json version/,
+  );
+  assert.doesNotMatch(violation?.message ?? '', /version apply/);
 });

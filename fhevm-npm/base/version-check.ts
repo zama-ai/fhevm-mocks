@@ -9,12 +9,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import type { NpmManifest } from '../manifest.ts';
+import { isUnder } from './bump-selector.ts';
 import { type ConsumerLockPin, readConsumerLockPins } from './checks/consumer-lockfiles.ts';
 import { lockfilePath, packageJsonPath } from './checks/package-names.ts';
 import type { Violation } from './diagnostics.ts';
 import { type LoadedPackage, loadPackages } from './npm.ts';
 import { installationRootOf } from './checks/workspaces.ts';
-import { type VersionsFile, loadVersions, validateVersionGraph } from './versions.ts';
+import { VERSIONS_FILE, type VersionsFile, loadVersions, validateVersionGraph } from './versions.ts';
 
 export type VersionInspection = {
   readonly checkedPackageKeys: readonly string[];
@@ -47,7 +48,7 @@ export function inspectVersions(workspaceRoot: string, manifest: NpmManifest): V
   const perPackage = packages.map((pkg) => ({
     key: pkg.key,
     violations: [
-      ...validatePackageVersions([pkg], versions),
+      ...validatePackageVersions([pkg], versions, previousGenerationFolders(manifest)),
       ...validateLockfileMemberVersions([pkg], versions, locks),
       ...validateGeneratedVersions([pkg], versions, generated),
       ...validateConsumerLockfileVersions([pkg], versions, consumerPins),
@@ -61,20 +62,35 @@ export function inspectVersions(workspaceRoot: string, manifest: NpmManifest): V
   };
 }
 
-/** Each payload's package.json carries exactly its central version. */
+/** The folders of the previous generations (`generations.<family>.previous.path`): frozen copies (R-04). */
+export function previousGenerationFolders(manifest: NpmManifest): readonly string[] {
+  return Object.values(manifest.generations ?? {}).flatMap(({ previous }) =>
+    previous === undefined ? [] : [previous.path],
+  );
+}
+
+/**
+ * Each payload's package.json carries exactly its central version. In a previous generation the package.json is the
+ * frozen side: the fix is the versions.json value, never `version apply`.
+ */
 export function validatePackageVersions(
   packages: readonly LoadedPackage[],
   versions: VersionsFile,
+  previousFolders: readonly string[] = [],
 ): readonly Violation[] {
   return centralPayloads(packages, versions).flatMap(({ pkg, central }) => {
     const derived = pkg.packageJson.version;
     if (derived === central) return [];
+    const frozen = previousFolders.some((folder) => isUnder(folder, pkg.key));
     return [
       {
         rule: 'NR-37',
         subRule: 'VERSR-02.1',
         packageKey: packageJsonPath(pkg.key),
-        message: `package.json has ${derived ?? 'no version'}; central version is ${central} — run \`version apply\``,
+        message: frozen
+          ? `package.json has ${derived ?? 'no version'}; central version is ${central}, in a previous generation: ` +
+            `set its ${VERSIONS_FILE} value to ${derived ?? 'its package.json version'}, its package.json version`
+          : `package.json has ${derived ?? 'no version'}; central version is ${central} — run \`version apply\``,
       },
     ];
   });

@@ -291,3 +291,31 @@ test('VERSR-04: version apply refuses a central version below a release, --allow
     rmSync(workspace, { recursive: true, force: true });
   }
 });
+
+test('VERSR-02: version apply never writes inside a previous generation, even on a clean tree (VERSI-08)', () => {
+  const workspace = committedVersioningTree();
+  try {
+    setCentral(workspace, './host-contracts-cleartext/v13/pkg', '0.13.2');
+    gitIn(workspace, 'commit', '--quiet', '-am', 'a differing value, committed');
+    const plan = planVersionApply(workspace, SOURCE_MANIFEST);
+    assert.deepEqual(
+      plan.writes.filter((write) => write.path.startsWith('host-contracts-cleartext/v13/')).map((write) => write.path),
+      [],
+    );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('VERSR-02: version apply accepts setting a previous generation back to its package.json version (VERSI-08)', () => {
+  const workspace = committedVersioningTree();
+  try {
+    setCentral(workspace, './host-contracts-cleartext/v13/pkg', '0.13.2');
+    gitIn(workspace, 'commit', '--quiet', '-am', 'a differing value, committed');
+    setCentral(workspace, './host-contracts-cleartext/v13/pkg', '0.13.1');
+    const plan = planVersionApply(workspace, SOURCE_MANIFEST);
+    assert.deepEqual(plan.transitions, [{ key: './host-contracts-cleartext/v13/pkg', from: '0.13.2', to: '0.13.1' }]);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
