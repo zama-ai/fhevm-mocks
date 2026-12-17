@@ -1,5 +1,6 @@
 import type { RegCommandInput } from './commands/reg.ts';
 import { Command, InvalidArgumentError, Option } from 'commander';
+import { MIRROR_STEPS, type MirrorOptions, type MirrorStep } from './base/mirror.ts';
 import { CONTAINED_KINDS, type ContainedKind } from './base/path-status.ts';
 import { resolve } from 'node:path';
 
@@ -73,6 +74,7 @@ export type CliOptions = {
     | 'check-distribution-npm-equals-git'
     | 'check-distribution-destination'
     | 'consumer-test'
+    | 'mirror'
     | 'publish-rehearse'
     | 'publish-order'
     | 'publish-pack'
@@ -157,6 +159,7 @@ export type CliOptions = {
       /** npm only: the tarball the release's build packed, used as its render (DISTD-06). */
       readonly render?: string;
     }
+  | ({ readonly command: 'mirror' } & MirrorRequest)
   | {
       readonly command: 'consumer-test';
       readonly key: string;
@@ -263,6 +266,15 @@ type RawTestConsumerOptions = {
 };
 
 /** What `<command> --rule-id <ID>` answers: whether the command enforces that rule. */
+/** `mirror <step> <key> (<tag> | --all)`: one step of the mirroring engine (MODEL 10). */
+export type MirrorRequest = {
+  readonly step: MirrorStep;
+  readonly key: string;
+  readonly tag?: string;
+  readonly all: boolean;
+  readonly options: MirrorOptions;
+};
+
 export type RuleIdAnswer = { readonly command: 'rule-id'; readonly enforced: boolean };
 
 /** Thrown from inside commander's option event, to stop parsing once `--rule-id` is answered. */
@@ -418,6 +430,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
         readonly render?: string;
       }
     | undefined;
+  let mirrorRequest: MirrorRequest | undefined;
   let consumerTestRequest:
     | {
         readonly key: string;
@@ -1256,6 +1269,55 @@ Why:
         consumerTestRequest = { key, ...options };
       },
     );
+  program
+    .command('mirror <step> <key> [tag]')
+    .description(
+      'The mirroring engine, one-way (MODEL 10): run one step for one release tag vX.Y.Z, or with --all for every ' +
+        "release of this branch's line from git.history.since (DISTD-08). Steps, in order: " +
+        MIRROR_STEPS.join(', ') +
+        '. Each step reads the destination first and skips what is done. verify rebuilds the local preview and the ' +
+        "release commit the destination's line holds, and compares. main moves the destination's main forward to its " +
+        'highest published release. Only publish creates a tag. Example: mirror verify ./foundry/forge-fhevm-std/pkg ' +
+        '--all --dry-run. Exit 0: done; 1: a step failed.',
+    )
+    .option(
+      '--all',
+      "every release of this branch's line from git.history.since (DISTD-08); stops at the first failure",
+      false,
+    )
+    .option('--dry-run', 'run every check, write nothing: print each write instead', false)
+    .option('--mirror <owner/name>', "the destination on GitHub (default: the entry's git.repository)")
+    .option('--remote <url>', 'a git URL instead of github.com/<mirror>, for tests')
+    .option('--source <remote>', 'the git remote of this repository for the preview and the source tag', 'origin')
+    .option('--branch <name>', 'the line branch (default release/X.Y.x)')
+    .option('--backfill', 'the consumer test of a release that predates its README markers', false)
+    .option('--merge-pr', 'push: merge the mirror PR with a merge commit pinned to the tested commit', false)
+    .action(
+      (
+        step: string,
+        key: string,
+        tag: string | undefined,
+        options: {
+          readonly all: boolean;
+          readonly dryRun: boolean;
+          readonly mirror?: string;
+          readonly remote?: string;
+          readonly source: string;
+          readonly branch?: string;
+          readonly backfill: boolean;
+          readonly mergePr: boolean;
+        },
+      ) => {
+        if (!(MIRROR_STEPS as readonly string[]).includes(step)) {
+          throw new Error(`mirror: unknown step '${step}'; use one of ${MIRROR_STEPS.join(', ')}`);
+        }
+        if ((tag === undefined) === !options.all) {
+          throw new Error('mirror: pass exactly one of a tag vX.Y.Z and --all');
+        }
+        const { all, ...rest } = options;
+        mirrorRequest = { step: step as MirrorStep, key, ...(tag === undefined ? {} : { tag }), all, options: rest };
+      },
+    );
   // The distribution group: where a payload goes (DISTD-01), and whether the manifest lets it go there.
   const distribution = program
     .command('distribution')
@@ -1432,6 +1494,7 @@ Why:
     npmEqualsGitRequest === undefined &&
     destinationRequest === undefined &&
     consumerTestRequest === undefined &&
+    mirrorRequest === undefined &&
     publishCheck === undefined &&
     publishRehearse === undefined &&
     !regenerateConsumerPackageLocks &&
@@ -1813,6 +1876,16 @@ Why:
     return {
       command: 'check-distribution-destination',
       ...destinationRequest,
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (mirrorRequest !== undefined) {
+    return {
+      command: 'mirror',
+      ...mirrorRequest,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,

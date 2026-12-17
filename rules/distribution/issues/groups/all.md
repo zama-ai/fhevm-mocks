@@ -6,21 +6,22 @@ This page holds the full text of every live issue of [README.md](../README.md), 
 
 <a id="disti-07"></a>
 
-## DISTI-07: The mirror is a shell script with no write guards `[TODO]`
+## DISTI-07: The mirror is still written by a shell script with no write guards `[TODO]`
 
-> no mirror command; forge-mirror.sh writes fhevm-forge and does not guard tags, main or npm order.
+> the mirror command guards tags, main and npm order, but forge-mirror.sh still writes fhevm-forge.
 
 #### Gap
 
-`forge-mirror.sh` and `forge-mirror-by-hand.sh` write one destination, with their arguments in the script, not in the
-manifest. No writer guards that a tag never moves, that `main` moves only forward, or that npm holds a release before
-the first write for it.
+`./fhevm-npm-cli mirror <step> <key> (<tag> | --all)` (`fhevm-npm/base/mirror.ts`) takes its arguments from the
+manifest, guards that a tag never moves, that `main` only moves forward, and that npm holds a release before the first
+write for it, and has the step that moves `main` forward. `mirror verify --dry-run` rebuilds every release of
+zama-ai/fhevm-forge so far, v0.13.0 to v0.14.2, byte for byte. But `forge-mirror.sh` and `forge-mirror-by-hand.sh`,
+which the workflows and the release run, still write the destination, without those guards.
 
 #### Fix
 
-Add `mirror <step> <key> <tag>`, ported from `forge-mirror.sh`, with its arguments from the manifest and the step that
-moves `main` forward. Its result equals the live fhevm-forge for every release so far (rebuild and compare,
-`--dry-run`). Then the two scripts become thin callers, then go.
+Make `forge-mirror.sh` and `forge-mirror-by-hand.sh` thin callers of `mirror`, then remove them; each step needs the
+owner's go before it writes to zama-ai/fhevm-forge.
 
 Affects DISTR-11.3, DISTR-11.4, DISTR-11.6.
 
