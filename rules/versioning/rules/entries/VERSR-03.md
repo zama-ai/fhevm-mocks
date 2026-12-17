@@ -11,8 +11,8 @@ params:
 
 Terms: VERSD-03 rendered range, DISTD-04 npm-distributed package.
 
-Scope: the npm-distributed packages with `npm.release: here`. Until that field lands, the packages whose column
-`distribution` includes `npm` in `./fhevm-npm-cli version list --root {param:root}`; then a filter (planned).
+Scope: the DISTD-04 npm-distributed packages that are npm-published: those `./fhevm-npm-cli version list --root
+{param:root}` prints with `npm` or `npm+…` in the column `distribution`, never `npm:none`.
 
 **VERSR-03.1** In the `package.json` that `publish render` makes for the payload, and in the tarball `publish pack`
 makes from it, each dependency that the source `package.json` declares as a `file:` link to another payload carries

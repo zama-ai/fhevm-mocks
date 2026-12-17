@@ -10,7 +10,7 @@ status=0
 source "$(dirname "$0")/lib.sh"
 
 list=$(packages_json)
-# The npm-released payloads: channel `npm`, not `npm:none`; before Distribution's field, every npm channel.
+# The npm-published payloads: channel `npm` (also in `npm+…`), never `npm:none`.
 scope=$(echo "$list" | jq -r '.[] | select(.channels | index("npm")) | .key')
 abs() { (cd "$1" 2>/dev/null && pwd -P); }
 

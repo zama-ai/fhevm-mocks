@@ -30,9 +30,9 @@ identifier, the prerelease included, and no build metadata.
 **VERSR-01.3** Its keys follow the order of the manifest's `packages`.
 
 **VERSR-01.4** The central version of a package inside the folder of a live generation starts with that generation's
-D-02 version followed by `.`; any other starts with the branch release line followed by `.`. A generation that will
-never be released, or an absent branch release line, gives nothing to check. Exempt: a package with no release whose
-central version is `0.0.0`.
+`X.Y`, as the D-02 table gives it, followed by `.`; any other starts with the branch release line followed by `.`. A
+generation that will never be released, or an absent branch release line, gives nothing to check. Exempt: a package with
+no release whose central version is `0.0.0`.
 
 To add a payload: add its key to `versions.json` at its manifest place, then run `./fhevm-npm-cli version apply`.
 
@@ -51,7 +51,7 @@ Agent:
 > Run `./fhevm-npm-cli version list --root {param:root}`. Report each `central` that does not match
 > `^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$`
 > (VERSR-01.1). For VERSR-01.4: in `{param:root}/npm-manifest.json#generations`, a folder `current` or `previous.path`
-> has the line of its D-02 version (`v<N>`: `0.<N>`), none if `NEVER_RELEASED_GENERATIONS`
+> has its `X.Y`, as the D-02 table gives it (`v<N>`: `0.<N>`), none if `NEVER_RELEASED_GENERATIONS`
 > (`fhevm-npm/base/generation-names.ts`) lists it. Report each key inside such a folder whose `central` does not start
 > with that line and `.`, and each other key, against the one current line if there is one. Skip a `0.0.0` key with no
 > release: no tag `vX.Y.Z` without `-` such that this command says `X.Y.Z`:
@@ -59,13 +59,15 @@ Agent:
 
 <a id="versr-02"></a>
 
-## VERSR-02 `[HOLD]`
+## VERSR-02 `[GAP]`
 
 > Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
+
+Issues: VERSI-05.
 
 #### Rule
 
@@ -80,13 +82,14 @@ them, and the places below.
 **VERSR-02.2** In the lockfile of each installation root, the entry whose lock key resolves to its folder has a
 `version`, equal to its central version.
 
-**VERSR-02.3** Each generated version file of the package that exists embeds its central version. A generated
-version file is a `generated` element of the package with a `versionPattern` (planned); group 1 of the pattern,
-matched on the file's text, is the version. An existing file the pattern does not match breaks VERSR-02.3.
+**VERSR-02.3** Each generated version file of the package that exists embeds its central version. A generated version
+file is a `generated` element of the package with a `versionPattern` (planned); until `versionPattern` lands, the
+generated version files are those `version check` reads (a list in code, VERSI-05); group 1 of the pattern, matched on
+the file's text, is the version. An existing file the pattern does not match breaks VERSR-02.3.
 
 **VERSR-02.4** In the lockfile of each isolated consumer (a standalone project that
-`./fhevm-npm-cli test-consumer --list` marks `lock: committed`), the pin of the package records its central version,
-present and equal; a link pin records it through the node it links to.
+`./fhevm-npm-cli test-consumer --list` marks `lock: committed`), the lockfile node `node_modules/<name>` has `version`
+equal to its central version; when that node is a link, the node its `resolved` path names has it.
 
 **VERSR-02.5** The two spots of `FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE` in
 `hardhat/v2/plugin/pkg/src/internal/constants.ts`, the `// <name>@X` comment and the `version` field, hold the central
@@ -107,8 +110,7 @@ Until it exists: `rules/versioning/checks/VERSR-02.sh {param:root}`, run from th
 
 Agent:
 
-> No command decides a lock entry with no `version` yet (VERSI-02). For each key of
-> `./fhevm-npm-cli version list --root {param:root}`, report each node of a `package-lock.json` (of an installation root, VERSR-02.2; of an isolated
+> For each key of `./fhevm-npm-cli version list --root {param:root}`, report each node of a `package-lock.json` (of an installation root, VERSR-02.2; of an isolated
 > consumer, VERSR-02.4) that resolves to the key's folder and has no `version`. Nothing found: "VERSR-02 holds".
 
 <a id="versr-03"></a>
@@ -125,8 +127,8 @@ Parameters:
 
 Terms: VERSD-03 rendered range, DISTD-04 npm-distributed package.
 
-Scope: the npm-distributed packages with `npm.release: here`. Until that field lands, the packages whose column
-`distribution` includes `npm` in `./fhevm-npm-cli version list --root {param:root}`; then a filter (planned).
+Scope: the DISTD-04 npm-distributed packages that are npm-published: those `./fhevm-npm-cli version list --root
+{param:root}` prints with `npm` or `npm+…` in the column `distribution`, never `npm:none`.
 
 **VERSR-03.1** In the `package.json` that `publish render` makes for the payload, and in the tarball `publish pack`
 makes from it, each dependency that the source `package.json` declares as a `file:` link to another payload carries

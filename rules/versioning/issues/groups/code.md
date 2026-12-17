@@ -4,4 +4,24 @@
 
 Each issue is a change to the code repository, and a new or tighter check fails first. This page holds the full text of the live issues of the group, from [README.md](../README.md).
 
-No live issue is in this group yet.
+<a id="versi-05"></a>
+
+## VERSI-05: The generated version files are listed in code `[TODO]`
+
+> The generated version files are a list in code, not `generated` elements with a `versionPattern`.
+
+#### Gap
+
+VERSR-02.3 defines a generated version file as a `generated` element of the package with a `versionPattern`, which no
+manifest entry has yet. `version check` and `version apply` read `GENERATED_VERSION_FILES`
+(`fhevm-npm/base/version-check.ts:118`) instead, today the one file `src/StdFhevmVersion.sol` of
+`./foundry/forge-fhevm-std/pkg`; a generated file outside that list is not checked.
+
+#### Fix
+
+A test with a `generated` element that has a `versionPattern` and is missing from the list fails first. Then the
+schema of `npm-manifest.json` takes `versionPattern` on a `generated` element, the manifest declares the version file of
+`./foundry/forge-fhevm-std/pkg` with it, and `version check` and `version apply` read the manifest instead of the
+list, which goes.
+
+Affects VERSR-02.3.

@@ -28,15 +28,16 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 4      | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 5      | [code.md](groups/code.md) |
 
 ## Code
 
-| ID                                          | Issue                                            | Short issue     | Old number |
-| ------------------------------------------- | ------------------------------------------------ | --------------- | ---------- |
-| [VERSI-01](entries/VERSI-01.md) `[RETIRED]` | A leading zero in a prerelease identifier passes | No longer used. |            |
-| [VERSI-02](entries/VERSI-02.md) `[RETIRED]` | A lockfile entry with no version is skipped      | No longer used. |            |
-| [VERSI-03](entries/VERSI-03.md) `[RETIRED]` | The expected range is found by name              | No longer used. |            |
-| [VERSI-04](entries/VERSI-04.md) `[RETIRED]` | No command decides VERSR-01.4                    | No longer used. |            |
+| ID                                          | Issue                                            | Short issue                                                                                       | Old number |
+| ------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------- | ---------- |
+| [VERSI-01](entries/VERSI-01.md) `[RETIRED]` | A leading zero in a prerelease identifier passes | No longer used.                                                                                   |            |
+| [VERSI-02](entries/VERSI-02.md) `[RETIRED]` | A lockfile entry with no version is skipped      | No longer used.                                                                                   |            |
+| [VERSI-03](entries/VERSI-03.md) `[RETIRED]` | The expected range is found by name              | No longer used.                                                                                   |            |
+| [VERSI-04](entries/VERSI-04.md) `[RETIRED]` | No command decides VERSR-01.4                    | No longer used.                                                                                   |            |
+| [VERSI-05](entries/VERSI-05.md) `[TODO]`    | The generated version files are listed in code   | The generated version files are a list in code, not `generated` elements with a `versionPattern`. |            |
 
 <!-- END GENERATED INDEX -->

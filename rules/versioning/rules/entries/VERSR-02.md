@@ -1,10 +1,12 @@
 ---
 id: VERSR-02
-tag: HOLD
+tag: GAP
 group: Versioning
 short: Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
+issues:
+  - VERSI-05
 ---
 
 ## Rule
@@ -20,13 +22,14 @@ them, and the places below.
 **VERSR-02.2** In the lockfile of each installation root, the entry whose lock key resolves to its folder has a
 `version`, equal to its central version.
 
-**VERSR-02.3** Each generated version file of the package that exists embeds its central version. A generated
-version file is a `generated` element of the package with a `versionPattern` (planned); group 1 of the pattern,
-matched on the file's text, is the version. An existing file the pattern does not match breaks VERSR-02.3.
+**VERSR-02.3** Each generated version file of the package that exists embeds its central version. A generated version
+file is a `generated` element of the package with a `versionPattern` (planned); until `versionPattern` lands, the
+generated version files are those `version check` reads (a list in code, VERSI-05); group 1 of the pattern, matched on
+the file's text, is the version. An existing file the pattern does not match breaks VERSR-02.3.
 
 **VERSR-02.4** In the lockfile of each isolated consumer (a standalone project that
-`./fhevm-npm-cli test-consumer --list` marks `lock: committed`), the pin of the package records its central version,
-present and equal; a link pin records it through the node it links to.
+`./fhevm-npm-cli test-consumer --list` marks `lock: committed`), the lockfile node `node_modules/<name>` has `version`
+equal to its central version; when that node is a link, the node its `resolved` path names has it.
 
 **VERSR-02.5** The two spots of `FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE` in
 `hardhat/v2/plugin/pkg/src/internal/constants.ts`, the `// <name>@X` comment and the `version` field, hold the central
@@ -47,6 +50,5 @@ Until it exists: `rules/versioning/checks/VERSR-02.sh {param:root}`, run from th
 
 Agent:
 
-> No command decides a lock entry with no `version` yet (VERSI-02). For each key of
-> `./fhevm-npm-cli version list --root {param:root}`, report each node of a `package-lock.json` (of an installation root, VERSR-02.2; of an isolated
+> For each key of `./fhevm-npm-cli version list --root {param:root}`, report each node of a `package-lock.json` (of an installation root, VERSR-02.2; of an isolated
 > consumer, VERSR-02.4) that resolves to the key's folder and has no `version`. Nothing found: "VERSR-02 holds".

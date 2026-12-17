@@ -27,27 +27,28 @@ copy (R-04), and their central versions follow the copy's `package.json`.
 
 ## VERSD-02: Derived version `[STABLE]`
 
-> A copy of a VERSD-01 central version in a file other than `versions.json`.
+> A value outside `versions.json` that must equal a VERSD-01 central version byte for byte: the places VERSR-02 lists.
 
 #### Definition
 
-A derived version is a copy of a VERSD-01 central version in a file other than `versions.json`.
+A derived version is a value in a file other than `versions.json` that must equal a VERSD-01 central version byte for
+byte: the places VERSR-02 lists. A VERSD-03 rendered range is not one.
 
 #### Test
 
-`./fhevm-npm-cli version list --places` (planned) prints each place of each package: file, field, value, writer, and
-the rule that owns it, or `none`.
+`./fhevm-npm-cli version check` reads each place VERSR-02 lists; `version list --places` (planned) prints them: file,
+field, value, writer, and the rule that owns it, or `none`.
 
 <a id="versd-03"></a>
 
 ## VERSD-03: Rendered range `[STABLE]`
 
-> For a payload at central version `V`: `~V`, or exactly `V` when `V` is a prerelease.
+> For a TOPOD-06 published package at central version `V`: `~V`, or exactly `V` when `V` is a prerelease.
 
 #### Definition
 
-The rendered range of a payload at VERSD-01 central version `V` is `~V`, or `V` exactly when `V` has a prerelease
-part. It is the range a rendered `package.json` gives a dependency on that payload.
+The rendered range of a TOPOD-06 published package at VERSD-01 central version `V` is `~V`, or `V` exactly when `V`
+has a prerelease part. It is the range a rendered `package.json` gives a dependency on that package.
 
 #### Test
 
@@ -58,33 +59,34 @@ part. It is the range a rendered `package.json` gives a dependency on that paylo
 
 ## VERSD-04: Release `[STABLE]`
 
-> A version `X.Y.Z` of a package such that the tag `vX.Y.Z` exists and the package's `package.json` says `X.Y.Z` at it.
+> A version `X.Y.Z`, no prerelease part, of a package: the tag `vX.Y.Z` of this repository exists and the package's `package.json` says `X.Y.Z` at it.
 
 #### Definition
 
 A release of a package with a VERSD-01 central version, one of a previous generation included, is a version `X.Y.Z`,
-with no prerelease part, such that the repository has a tag `vX.Y.Z` at which the package's `package.json` says
-`"version": "X.Y.Z"`. The path of that `package.json` is the package's key under the workspace root's prefix in the
-repository (`git rev-parse --show-prefix`). Its release commit is the commit of the tag.
+with no prerelease part, such that the TOPOD-02 repository has a tag `vX.Y.Z` (VERSR-04 says which ones it reads) at
+which the package's `package.json` says `"version": "X.Y.Z"`. The path of that `package.json` is the package's key under
+the workspace root's prefix in the repository (`git rev-parse --show-prefix`). Its release commit is the commit of the
+tag.
 
 A release is the tag, whatever its destinations received, and whether or not `HEAD` reaches it.
 
 #### Test
 
-`./fhevm-npm-cli version releases <key>` (planned) prints each release of the package: version, tag, release commit,
-and whether `HEAD` reaches it.
+For each tag `vX.Y.Z`, `git show vX.Y.Z:$(git rev-parse --show-prefix)<key without ./>/package.json` says
+`"version": "X.Y.Z"`.
 
 <a id="versd-05"></a>
 
 ## VERSD-05: Branch release line `[STABLE]`
 
-> The D-02 version `X.Y` of the current generation (`generations.<family>.current`); absent when there is none or it will never be released.
+> The `X.Y` of the current generation; absent without `generations`, with two lines, or for a generation in `NEVER_RELEASED_GENERATIONS`.
 
 #### Definition
 
-The branch release line is the D-02 version, `X.Y`, of the current generation: the ND-02 live generation that
-`generations.<family>.current` names in the TOPOD-03 workspace manifest. A folder `v<N>` gives `0.<N>`, a folder
-`v<M>.<N>` gives `<M>.<N>`.
+The branch release line is the `X.Y` of the current generation, as the D-02 table gives it: the ND-02 live generation
+that `generations.<family>.current` names in the TOPOD-03 workspace manifest. A folder `v<N>` gives `0.<N>`, a folder
+`v<M>.<N>` gives `<M>.<N>`. Its release branch is `release/X.Y.x` of the TOPOD-02 repository.
 
 It is absent when the manifest has no `generations`, when the current generations name two lines, or when the
 current generation will never be released (`NEVER_RELEASED_GENERATIONS`, `fhevm-npm/base/generation-names.ts`).
