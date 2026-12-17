@@ -187,3 +187,58 @@ test('a pinned copy without a digest is rejected by the schema (VENDR-01.3)', ()
     rmSync(workspace, { recursive: true, force: true });
   }
 });
+
+/** The first local and the first pinned copy of the real manifest, in a copy of the workspace. */
+function mutateCopies(
+  workspace: string,
+  change: (copies: { readonly local: Record<string, unknown>; readonly pinned: Record<string, unknown> }) => void,
+): void {
+  const path = join(workspace, 'npm-manifest.json');
+  const manifest = JSON.parse(readFileSync(path, 'utf8')) as {
+    packages: Record<string, { vendored?: Record<string, unknown>[] }>;
+  };
+  const copies = Object.values(manifest.packages).flatMap((entry) => entry.vendored ?? []);
+  const local = copies.find((copy) => typeof copy.source === 'string');
+  const pinned = copies.find((copy) => typeof copy.source === 'object');
+  assert.ok(local && pinned, 'the real manifest holds a local and a pinned copy');
+  change({ local, pinned });
+  writeFileSync(path, JSON.stringify(manifest));
+}
+
+for (const { name, change } of [
+  {
+    name: 'a pinned copy that lists files',
+    change: ({ pinned }: { readonly pinned: Record<string, unknown> }) => {
+      pinned.files = ['ZamaConfig.sol'];
+    },
+  },
+  {
+    name: 'a pinned copy that lists rewrites',
+    change: ({ pinned }: { readonly pinned: Record<string, unknown> }) => {
+      pinned.files = undefined;
+      pinned.rewrites = [{ file: 'ZamaConfig.sol', from: 'a', to: 'b' }];
+    },
+  },
+  {
+    name: 'a local copy without files',
+    change: ({ local }: { readonly local: Record<string, unknown> }) => {
+      delete local.files;
+      delete local.renamed;
+      delete local.rewrites;
+    },
+  },
+]) {
+  test(`the schema rejects ${name} (VENDR-01.1)`, () => {
+    const workspace = makeWorkspace();
+    try {
+      mutateCopies(workspace, change);
+      assert.ok(
+        report(workspace).violations.some(
+          (violation) => violation.packageKey === './npm-manifest.json' && violation.message.includes('/vendored/'),
+        ),
+      );
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  });
+}

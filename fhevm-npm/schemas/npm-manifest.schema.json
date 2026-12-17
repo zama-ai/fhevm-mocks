@@ -330,7 +330,7 @@
     },
     "vendoredElement": {
       "type": "object",
-      "description": "One directory of byte-for-byte copies: the whole directory when `files` is absent, otherwise only the files named.",
+      "description": "One directory of copies: the files `files` names for a local copy, the `.sol` files of `from` for a pinned copy.",
       "required": ["relPath", "source", "reason"],
       "additionalProperties": false,
       "properties": {
@@ -340,7 +340,7 @@
         },
         "files": {
           "type": "array",
-          "description": "Filenames inside `relPath` that are copies. Omit to mean the whole directory is vendored.",
+          "description": "Filenames inside `relPath` that are copies. Required on a local copy, absent on a pinned copy.",
           "$comment": "Naming files rather than the directory keeps a vendored copy and hand-written code side by side in one directory, which is how sdk/common-vendored/src lands in pkg/ts/types today.",
           "minItems": 1,
           "uniqueItems": true,
@@ -427,7 +427,7 @@
       },
       "allOf": [
         {
-          "$comment": "Only a pinned copy can take its content from a deployed tree.",
+          "$comment": "VENDR-01.1: a local copy lists `files`, and only a pinned copy can take its content from a deployed tree.",
           "if": {
             "properties": {
               "source": {
@@ -437,13 +437,14 @@
             "required": ["source"]
           },
           "then": {
+            "required": ["files"],
             "not": {
               "required": ["deployed"]
             }
           }
         },
         {
-          "$comment": "Only a local (in-repository) copy can be renamed.",
+          "$comment": "VENDR-01.1: a pinned copy lists none of `files`, `renamed`, `rewrites`; its files are those of `from`.",
           "if": {
             "properties": {
               "source": {
@@ -454,7 +455,17 @@
           },
           "then": {
             "not": {
-              "required": ["renamed"]
+              "anyOf": [
+                {
+                  "required": ["files"]
+                },
+                {
+                  "required": ["renamed"]
+                },
+                {
+                  "required": ["rewrites"]
+                }
+              ]
             }
           }
         }
