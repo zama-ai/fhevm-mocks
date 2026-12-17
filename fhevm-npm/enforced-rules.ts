@@ -57,7 +57,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check consumer-lockfiles': ['NR-66'],
   'check manifest-coverage': ['NR-70', 'NR-71', 'NR-72', 'NR-73'],
   'check json-schemas': ['NR-74', 'NR-87'],
-  'check cel': ['NR-01', 'NR-02', 'NR-03', 'NR-04', 'NR-05', 'NR-36', 'NR-40', 'NR-55', 'VENDR-01'],
+  'check cel': ['NR-01', 'NR-02', 'NR-03', 'NR-04', 'NR-05', 'NR-40', 'NR-55', 'VENDR-01', 'VERSR-01'],
   'check lint-policy': ['NR-89'],
   'check md-links': ['R-07'],
   // NR-53: README.md and LICENSE in `files`; `check package-json` checks the license and the LICENSE file.
@@ -82,10 +82,10 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'sync doc-versions': ['NR-103'],
   'sync error-pages': ['NR-107'],
   'bump vendored': ['NR-42a'],
-  'version check': ['NR-36', 'NR-37'],
-  'version apply': ['NR-36', 'NR-37'],
-  'publish check': ['NR-38', 'NR-63'],
-  'publish rehearse': ['NR-38', 'NR-63'],
+  'version check': ['VERSR-01', 'VERSR-02'],
+  'version apply': ['VERSR-01', 'VERSR-02', 'VERSR-04'],
+  'publish check': ['VERSR-03', 'NR-63'],
+  'publish rehearse': ['VERSR-03', 'NR-63'],
   'test-consumer': ['NR-17', 'NR-56', 'NR-57', 'NR-59', 'NR-60'],
 };
 
