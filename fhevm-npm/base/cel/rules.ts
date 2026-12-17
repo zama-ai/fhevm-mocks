@@ -66,22 +66,50 @@ function celFiles(workspaceRoot: string): readonly string[] {
     .sort();
 }
 
+/** A rule that could not be evaluated over the facts, with why: a fact it reads is absent, or the rule is broken. */
+export type CelUndecided = { readonly id: string; readonly reason: string };
+
 /**
- * The findings of every rule over `facts`: one per entry key a rule returns. A rule that cannot be evaluated, or that
- * returns anything but a list of strings, throws: the check is not decided (exit 2), never silently passed.
+ * Every rule over `facts`: the findings of the rules decided, one per entry key a rule returns, and the rules not
+ * decided. A rule that cannot be evaluated, or that returns anything but a list of entry keys, is not decided alone:
+ * the other rules still run (decision 48 of the Versioning book).
  */
-export function celFindings(rules: readonly CelRule[], facts: Facts): readonly Violation[] {
-  return rules.flatMap((rule) => {
-    const items = evaluate(rule, facts);
+export function celEvaluation(
+  rules: readonly CelRule[],
+  facts: Facts,
+): { readonly violations: readonly Violation[]; readonly undecided: readonly CelUndecided[] } {
+  const violations: Violation[] = [];
+  const undecided: CelUndecided[] = [];
+  for (const rule of rules) {
+    let items: readonly Finding[];
+    try {
+      items = evaluate(rule, facts);
+    } catch (error) {
+      undecided.push({ id: rule.id, reason: error instanceof Error ? error.message : String(error) });
+      continue;
+    }
     const tag: ViolationTag = (rule.tag ?? (/^NR-/.test(rule.id) ? rule.id : 'cel')) as ViolationTag;
     const subRule = SUB_RULE_ID.test(rule.id) ? (rule.id as SubRuleId) : undefined;
-    return items.map(({ key, detail }) => ({
-      rule: tag,
-      ...(subRule === undefined ? {} : { subRule }),
-      packageKey: key,
-      message: `${rule.id}: ${rule.message}${detail === undefined ? '' : ` (${detail})`}`,
-    }));
-  });
+    violations.push(
+      ...items.map(({ key, detail }) => ({
+        rule: tag,
+        ...(subRule === undefined ? {} : { subRule }),
+        packageKey: key,
+        message: `${rule.id}: ${rule.message}${detail === undefined ? '' : ` (${detail})`}`,
+      })),
+    );
+  }
+  return { violations, undecided };
+}
+
+/**
+ * The findings of every rule over `facts`. Once every rule ran, a rule not decided throws: the check is not decided
+ * (exit 2), never silently passed.
+ */
+export function celFindings(rules: readonly CelRule[], facts: Facts): readonly Violation[] {
+  const { violations, undecided } = celEvaluation(rules, facts);
+  if (undecided.length > 0) throw new Error(undecided.map((each) => each.reason).join('\n'));
+  return violations;
 }
 
 type Finding = { readonly key: string; readonly detail?: string };

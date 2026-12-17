@@ -1,0 +1,11 @@
+// VERSR-01.4: the central version of a package inside the folder of a live generation starts with that generation's
+// line and `.`; any other with the branch release line and `.`. A generation that will never be released, or no
+// branch release line, gives nothing to check. A central version 0.0.0 passes here; that it holds only before the
+// package's first release reads git, and is decided in TypeScript. With no central version the rule is not decided.
+self.packages.filter(k, self.packages[k].kind == 'published' && self.packages[k].central != '0.0.0'
+  && (has(self.packages[k].generationLine)
+    ? !self.packages[k].central.startsWith(self.packages[k].generationLine + '.')
+    : !has(self.packages[k].generation) && has(self.releaseLine)
+      && !self.packages[k].central.startsWith(self.releaseLine + '.')))
+  .map(k, [k, self.packages[k].central + ', not on '
+    + (has(self.packages[k].generationLine) ? self.packages[k].generationLine : self.releaseLine)])

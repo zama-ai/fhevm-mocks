@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { celFacts } from '../base/cel/facts.ts';
-import { CEL_RULES_FILE, type CelRule, celFindings, readCelRules } from '../base/cel/rules.ts';
+import { CEL_RULES_FILE, type CelRule, celEvaluation, celFindings, readCelRules } from '../base/cel/rules.ts';
+import { checkCel } from '../commands/check-cel.ts';
 import { type NpmManifest, loadNpmManifest } from '../manifest.ts';
 
 const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
@@ -694,6 +695,81 @@ test('with no versions.json the facts carry no central, and still load', () => {
       false,
     );
     assert.equal(facts.releaseLine, '0.14');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** The versioning facts of `facts`, for a mutant to change. */
+function versioning(facts: Facts): VersioningFacts {
+  return facts as unknown as VersioningFacts;
+}
+
+test('VERSR-01.4: a v<N> payload at 0.<N-1>.5, or another payload off the release line, is reported', () => {
+  const facts = factsOf(realManifest());
+  versioning(facts).packages['./host-contracts-cleartext/v14/pkg']!.central = '0.13.5';
+  versioning(facts).packages['./hardhat/v3/plugin/pkg']!.central = '0.15.0';
+
+  assert.deepEqual(findings(facts), {
+    'VERSR-01.4': ['./host-contracts-cleartext/v14/pkg', './hardhat/v3/plugin/pkg'],
+  });
+  assert.match(
+    messages(facts, 'VERSR-01.4')['./host-contracts-cleartext/v14/pkg'] ?? '',
+    / \(0\.13\.5, not on 0\.14\)$/,
+  );
+});
+
+test('VERSR-01.4: with no release line, a previous payload off its own line is reported, any other is not', () => {
+  const facts = factsOf(realManifest());
+  delete versioning(facts).releaseLine;
+  versioning(facts).releaseLineNote = 'no generations';
+  versioning(facts).packages['./host-contracts-cleartext/v13/pkg']!.central = '0.12.1';
+  versioning(facts).packages['./hardhat/v3/plugin/pkg']!.central = '0.15.0';
+
+  assert.deepEqual(findings(facts), { 'VERSR-01.4': ['./host-contracts-cleartext/v13/pkg'] });
+});
+
+test('VERSR-01.4: a central version 0.0.0 passes in CEL; its exemption before the first release is TypeScript', () => {
+  const facts = factsOf(realManifest());
+  versioning(facts).packages['./hardhat/v3/plugin/pkg']!.central = '0.0.0';
+
+  assert.deepEqual(findings(facts), {});
+});
+
+test('decision 48: with no central version, VERSR-01.4 alone is not decided; every other rule still runs', () => {
+  const facts = factsOf(realManifest());
+  for (const entry of Object.values(versioning(facts).packages)) delete entry.central;
+  facts.packages['./hardhat/v3/plugin/pkg']!.packageJson.name = facts.packages['./hardhat/v2/plugin/pkg']!.packageJson
+    .name as string;
+
+  const result = celEvaluation(RULES, facts);
+  assert.deepEqual(
+    result.undecided.map((each) => each.id),
+    ['VERSR-01.4'],
+  );
+  assert.match(result.undecided[0]?.reason ?? '', /^VERSR-01\.4: the CEL rule cannot be evaluated/);
+  assert.deepEqual(
+    result.violations.map((violation) => violation.packageKey),
+    ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg'],
+  );
+  // celFindings, for the callers that decide one rule, still throws: after every rule ran.
+  assert.throws(() => celFindings(RULES, facts), /^Error: VERSR-01\.4: the CEL rule cannot be evaluated/);
+});
+
+test('check cel prints its findings and the rules it cannot decide, then exits 2 through its error', () => {
+  const root = rulesWorkspace();
+  try {
+    const manifest = realManifest();
+    assert.throws(
+      () => checkCel({ workspaceRoot: root, manifest: manifest as NpmManifest }),
+      (error: Error) => {
+        assert.match(
+          error.message,
+          /^check cel: not decided: VERSR-01\.4 \(VERSR-01\.4: the CEL rule cannot be evaluated/m,
+        );
+        return true;
+      },
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

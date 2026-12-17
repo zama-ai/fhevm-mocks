@@ -121,6 +121,11 @@
     {
       "id": "DISTR-05.1",
       "message": "an npm-published package.json sets private"
+    },
+    {
+      "id": "VERSR-01.4",
+      "tag": "NR-36",
+      "message": "the central version is not on its generation's line, or on the branch release line"
     }
   ]
 }
