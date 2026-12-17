@@ -34,7 +34,8 @@ The data changes: read it from the CLI, never from memory.
 
 - `./fhevm-npm-cli list-vendored`: every copy, one line each, with its source, copy owner and writer. `--local` or
   `--pinned`: one kind only. `--pins`: per pinned copy, its generation, its pin, and whether the copy on disk has its
-  recorded digest.
+  recorded digest. `--reasons`: per copy, its entry and kind, the package that ships its `source` and its kind, and its
+  `vendored[].reason` (VENDR-01.7).
 - `./fhevm-npm-cli path-status <path>`: on a file of a copy, and on the folder of a pinned copy, `status: vendored`, or
   `status: frozen` in a previous generation, exit 1, and a `source:` line. The folder of a local copy is not the copy:
   it prints a `contains:` line and no `source:` line. On the source file of a local copy, one `copied to:` line per

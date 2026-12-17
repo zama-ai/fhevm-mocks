@@ -61,10 +61,8 @@ under the tag `vendored-sync`.
 
 Agent:
 
-> For VENDR-01.7: for each element of `vendored` in `{param:root}/npm-manifest.json`, read its `vendored[].reason` and
-> check that it still holds: no package ships `source`; the package that does is a TOPOD-13 private development package
-> and the entry a TOPOD-06 published package; or `source` must be read at the copy's commit. Report each copy whose
-> reason no longer holds, with the dependency that would replace it. Nothing found: "VENDR-01.7 holds".
+> For VENDR-01.7: run `./fhevm-npm-cli list-vendored --reasons --root {param:root}`. Report each copy whose reason no
+> longer holds, with the dependency that would replace it. Nothing found: "VENDR-01.7 holds".
 
 <a id="vendr-02"></a>
 
