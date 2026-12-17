@@ -39,5 +39,5 @@ Script: `./fhevm-npm-cli check --rule TOPOR-02 --root {param:root}`, run from th
 one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-02 holds. Exit 1: findings. Exit 2: not decided.
 
 Limits: it probes each path field on one entry of each kind that holds it, and a field the manifest holds no instance
-of is not decided. It finds TOPOR-02.5 and TOPOR-02.6 only where the manifest breaks them. A loader rejection that
+of is not decided. The `docs.products` fields count only once the schema defines `docs` (TOPOI-03). It finds TOPOR-02.5 and TOPOR-02.6 only where the manifest breaks them. A loader rejection that
 another rule owns is reported under that rule, not here.

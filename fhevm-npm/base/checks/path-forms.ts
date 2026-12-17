@@ -284,9 +284,17 @@ export function inspectPathForms(input: PathFormsInput): PathFormsResult {
   return {
     findings: context.findings,
     undecided: Object.keys(FIELD_FORM)
-      .filter((field) => !probed.has(field))
+      .filter((field) => !probed.has(field) && definedBySchema(field, input.schema))
       .map((field) => `${field}: not probed, the manifest has no instance of it`),
   };
+}
+
+/**
+ * Whether the schema defines a field, so that it must be probed. The docs fields come with PR #298 (TOPOI-03): until
+ * the schema defines `docs`, they are no field of the manifest, and their absence leaves TOPOR-02 decided.
+ */
+function definedBySchema(field: string, schema: unknown): boolean {
+  return !field.startsWith('docs.') || get(schema, ['properties', 'docs']) !== undefined;
 }
 
 /**
