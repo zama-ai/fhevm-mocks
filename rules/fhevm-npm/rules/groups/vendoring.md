@@ -175,17 +175,15 @@ Every manifest path resolves against the workspace root ([NR-73a](../entries/NR-
 
 <a id="nr-42c"></a>
 
-## NR-42c: One upstream commit per generation `[GAP]`
+## NR-42c: One upstream commit per generation `[HOLD]`
 
 > A generation pins ONE upstream commit, and every copy taken from upstream rides it.
 
 Old number: 5.1.3c.
 
-Check: missing.
+Check: script.
 
-Evidence:
-
-- Gap, no check: `fhevm-npm/base/checks/vendored.ts:368-405` checks each pinned entry alone; no check compares the tag and commit of a generation's entries. Only `fhevm-npm/base/bump-vendored.ts:8-10` keeps them together. Fix: add the comparison.
+Checked by: `./fhevm-npm-cli check cel`
 
 Issues: I-09, I-21, I-61.
 

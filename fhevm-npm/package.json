@@ -48,6 +48,7 @@
     "typecheck": "tsc --project ./tsconfig.json"
   },
   "dependencies": {
+    "@bufbuild/cel": "^0.6.2",
     "ajv": "^8.20.0",
     "commander": "^14.0.3",
     "prettier": "^3.9.10",

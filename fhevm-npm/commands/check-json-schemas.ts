@@ -15,6 +15,7 @@ const REQUIRED_JSON_FILES = [
   'fhevm-network-groups.config.json',
   'fhetest-deployments.json',
   'test-ports.config.json',
+  'fhevm-npm/cel/npm-manifest.rules.json',
 ] as const;
 
 type JsonObject = Readonly<Record<string, unknown>>;

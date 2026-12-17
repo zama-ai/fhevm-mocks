@@ -9,6 +9,7 @@ export type ViolationTag = RuleId | UnruledCheck;
 
 /** The checks that no rule covers. A check moves to a RuleId once a rule covers it. */
 export type UnruledCheck =
+  | 'cel'
   | 'commit-scope'
   | 'dependencies-order'
   | 'deployments'

@@ -23,6 +23,7 @@ export const commandNames = [
   'published-files',
   'foundry',
   'json-schemas',
+  'cel',
   'lint-policy',
   'tsconfig-paths',
   'tsc-mode',
@@ -584,6 +585,12 @@ Checked scripts:
     .description('Check that Forge is the only Solidity linter in use.')
     .action(() => {
       selected = 'lint-policy';
+    });
+  check
+    .command('cel')
+    .description('Evaluate the CEL rules of the workspace manifest: the rules its JSON Schema cannot express.')
+    .action(() => {
+      selected = 'cel';
     });
   check
     .command('json-schemas')

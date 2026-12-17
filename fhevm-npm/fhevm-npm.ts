@@ -6,6 +6,7 @@ import { type CommandName, type ParsedRun, parseCli } from './cli-options.ts';
 import { checkWithoutRule, missingRuleFiles } from './enforced-rules.ts';
 import { checkDependencies } from './commands/check-dependencies.ts';
 import { checkFoundry } from './commands/check-foundry.ts';
+import { checkCel } from './commands/check-cel.ts';
 import { checkJsonSchemas } from './commands/check-json-schemas.ts';
 import { checkLintPolicy } from './commands/check-lint-policy.ts';
 import { checkConsumerLockfiles } from './commands/check-consumer-lockfiles.ts';
@@ -87,6 +88,7 @@ const commands: Readonly<Record<CommandName, CheckCommand>> = {
   'consumer-lockfiles': checkConsumerLockfiles,
   foundry: checkFoundry,
   'json-schemas': checkJsonSchemas,
+  cel: checkCel,
   'lint-policy': checkLintPolicy,
   'manifest-coverage': checkManifestCoverage,
   'published-files': checkPublishedFiles,

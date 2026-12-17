@@ -1,0 +1,1 @@
+self.packages.filter(p, self.packages[p].kind == 'published' && size(self.packages[p].devOwners) != 1)

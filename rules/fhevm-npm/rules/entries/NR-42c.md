@@ -1,13 +1,12 @@
 ---
 id: NR-42c
-tag: GAP
+tag: HOLD
 group: Vendoring
 title: One upstream commit per generation
 short: A generation pins ONE upstream commit, and every copy taken from upstream rides it.
 old: 5.1.3c
-check: missing
-evidence:
-  - "Gap, no check: `fhevm-npm/base/checks/vendored.ts:368-405` checks each pinned entry alone; no check compares the tag and commit of a generation's entries. Only `fhevm-npm/base/bump-vendored.ts:8-10` keeps them together. Fix: add the comparison."
+check: script
+checked-by: './fhevm-npm-cli check cel'
 issues:
   - I-09
   - I-21
