@@ -1401,28 +1401,6 @@ Make the check fail on this case first, then fix it; re-tag NR-22 `[HOLD]`.
 
 Affects [NR-22](../../fhevm-npm/rules/entries/NR-22.md).
 
-<a id="i-85"></a>
-
-## I-85: The check of NR-27 `[TODO]`
-
-> The check of NR-27 lets a violation pass.
-
-Old number: T47.
-
-#### Gap
-
-**Audit 2026-11-18, [GAP], loose check.** the check SKIPS (exit 0, note printed) when the release branch does not resolve, and nothing checks that CI fetches it: change fetch-depth: 0 to 1 in .github/workflows/sdk-cleartext-tests.yml and an in-place edit to host-contracts-cleartext/v13 passes CI
-
-#### Where
-
-see `audit/audit-auditor-*.json` for NR-27
-
-#### Fix
-
-Make the check fail on this case first, then fix it; re-tag NR-27 `[HOLD]`.
-
-Affects [NR-27](../../fhevm-npm/rules/entries/NR-27.md).
-
 <a id="i-86"></a>
 
 ## I-86: The check of NR-28 `[TODO]`

@@ -14,17 +14,16 @@ fhevm-npm/base/checks/forge-fhevm-std-parity.ts:for (const line of lines(git(['d
 fhevm-npm/base/checks/forge-fhevm-std-parity.ts:function resolveRef(git: GitRunner, repoRoot: string, ref: string): string | undefined {
 fhevm-npm/base/checks/forge-fhevm-std-parity.ts:git(['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`], repoRoot);
 fhevm-npm/base/checks/forge-fhevm-std-parity.ts:repositoryRoot: repoRoot,
-fhevm-npm/base/checks/generation-parity.ts:const ref = resolveRef(git, repoRoot, branch);
+fhevm-npm/base/checks/generation-parity.ts:const branch = resolveBranch(git, repoRoot, origin.branch);
+fhevm-npm/base/checks/generation-parity.ts:const pathspec = repositoryPath({ repositoryRoot: repoRoot, path: resolve(workspaceRoot, key) });
 fhevm-npm/base/checks/generation-parity.ts:const repoRoot = git(['rev-parse', '--show-toplevel'], workspaceRoot).trim();
 fhevm-npm/base/checks/generation-parity.ts:const tracked = lines(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', pathspec], repoRoot));
-fhevm-npm/base/checks/generation-parity.ts:for (const line of lines(git(['diff', '--name-status', '--no-renames', ref, 'HEAD', '--', pathspec], repoRoot))) {
-fhevm-npm/base/checks/generation-parity.ts:function resolveRef(git: GitRunner, repoRoot: string, branch: string): string | undefined {
-fhevm-npm/base/checks/generation-parity.ts:git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], repoRoot);
-fhevm-npm/base/checks/generation-parity.ts:repositoryRoot: repoRoot,
-fhevm-npm/base/checks/mirror.ts:['-C', repositoryRoot, 'ls-files', '--cached', '--others', '--exclude-standard', '--', localPrefix],
-fhevm-npm/base/checks/mirror.ts:const repositoryRoot = gitRepositoryRoot(workspaceRoot);
-fhevm-npm/base/checks/mirror.ts:import { gitRepositoryRoot, repositoryPath } from '../repository.ts';
-fhevm-npm/base/checks/mirror.ts:repositoryRoot,
+fhevm-npm/base/checks/generation-parity.ts:function resolveBranch(git: GitRunner, repoRoot: string, branch: string): string | undefined {
+fhevm-npm/base/checks/generation-parity.ts:git(['diff', '--name-status', '--no-renames', commit, 'HEAD', '--', pathspec], repoRoot),
+fhevm-npm/base/checks/generation-parity.ts:if (!succeeds(git, ['cat-file', '-e', `${commit}^{commit}`], repoRoot)) {
+fhevm-npm/base/checks/generation-parity.ts:succeeds(git, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], repoRoot),
+fhevm-npm/base/checks/generation-parity.ts:tagged = git(['rev-parse', '--verify', '--quiet', `refs/tags/${tag}^{commit}`], repoRoot).trim();
+fhevm-npm/base/checks/generation-parity.ts:} else if (!succeeds(git, ['merge-base', '--is-ancestor', commit, branch], repoRoot)) {
 fhevm-npm/base/checks/repository-root-use.ts:/show-toplevel|show-prefix|gitRepositoryRoot|resolveRepoRoot|gitRepoRoot|\b(repositoryRoot|repoRoot)\b/;
 fhevm-npm/base/checks/repository-root-use.ts:const PATHSPEC = /'--', /;
 fhevm-npm/base/repository.ts:export function gitRepositoryRoot(path: string): string {

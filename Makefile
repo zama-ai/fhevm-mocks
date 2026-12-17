@@ -410,11 +410,6 @@ regenerate-package-lock: ## Everything 'distclean' removes PLUS the install lock
 # one, so this keeps working untouched across a redeploy and costs nothing when there is nothing to do.
 # `&&` rather than a second line: if the chain cannot be reached the gate FAILS, rather than quietly
 # running without a floor and blaming the tree for what the network did.
-#
-# NOT `FHEVM_PARITY_REF_V13`. While `release/0.13.x` does not yet carry the 0.13 forge work,
-# `check generation-parity` has nothing there to compare <vN-1> against and every target that runs the
-# pre-build checks needs a ref given to it. That is a fact about one unmerged branch, not about this
-# workspace, so it is exported by whoever needs it and never written down here.
 ci-local: ## `ci` with the fork fixture floor read off the chain, so the network suites run for real
 	@floor=$$($(DIR_FORGE_STD)/test/fheTest/fixture-floor.sh) && \
 	  echo "FHEVM_FORK_FIXTURE_FLOOR=$$floor  (0 means the fixture needs no floor)" && \
@@ -553,8 +548,8 @@ test-live: ## Run every live-chain test that spends no funds: pinned blocks and 
 #     ~4 minutes each of `forge script` recompiles, replaced by `test:upgrade:fast` (see that target);
 #   - `test-consumer-ci` — installs every registered consumer from scratch;
 #   - <vN-1>'s tests (`test-cleartext-v-prev`, ~15 min, ~12 of them its create2 e2es). <vN-1> cannot
-#     change on this branch — `generation-parity` in `check-pre` holds it to the release branch that
-#     owns it, whose own ci runs those tests. What <vN> needs from it is still exercised here: <vN-1> is
+#     change on this branch — `generation-parity` in `check-pre` holds it to its pin on the release
+#     branch that owns it, whose own ci runs those tests. What <vN> needs from it is still exercised here: <vN-1> is
 #     built, generated and checked, and <vN>'s `test:upgrade:fast` deploys and upgrades it. Lost: a
 #     SHARED change (common, common-vendored, fhevm-npm, root pins) that breaks only <vN-1>'s own tests
 #     — `ci` still runs them. So the lane runs `test-fast` minus that one target, spelled out below
@@ -822,10 +817,7 @@ check-npm-cli-pre-build: # Internal: run fhevm-npm checks that do not require ge
 	$(call run-fhevm-npm,check dependencies)
 	$(call run-fhevm-npm,check pinned-dependencies)
 	$(call run-fhevm-npm,check generations)
-	@# TEMPORARY: `check generation-parity` (NR-27) is off. v13 is done, and the fork suites of
-	@# host-contracts-cleartext/v13 now pin a block (ForkBlock.sol), which release/0.13.x does not
-	@# have. Restore this line when the next generation rotation makes v14 the previous generation.
-	@# The line to restore: run-fhevm-npm with `check generation-parity`.
+	$(call run-fhevm-npm,check generation-parity)
 	$(call run-fhevm-npm,check scripts)
 	$(call run-fhevm-npm,check tsc-mode)
 	$(call run-fhevm-npm,check test-ports)
@@ -902,7 +894,7 @@ check-post: check-npm-cli-post-build ## Checks that require a generated and buil
 lint-shared: lint-common lint-common-vendored
 
 # Only the current generation. The previous one is frozen (R-04, NR-27): `check generation-parity` holds it to its
-# release branch, so a lint finding there could not be fixed here, and the rules that change later, such as
+# pin, so a lint finding there could not be fixed here, and the rules that change later, such as
 # fhevm-devex/no-generation-number, would report text the frozen copy must keep. test-cleartext-v-prev still
 # compiles and tests it.
 lint-cleartext: lint-cleartext-v-cur

@@ -32,7 +32,7 @@ const NAME = '[A-Z][A-Z0-9_]*';
 /** A name that a declaration states: two words or more, so that a lone capital word is not taken for one. */
 const DECLARED_NAME = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+$/;
 
-/** The start of the names of a family of variables, as `FHEVM_PARITY_REF_`. */
+/** The start of the names of a family of variables, as `GIT_CONFIG_KEY_`. */
 const DECLARED_PREFIX = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_$/;
 
 /** The identifier of a constant that holds the name of a variable, as `REPORT_VARIABLE` or `REF_VAR`. */
