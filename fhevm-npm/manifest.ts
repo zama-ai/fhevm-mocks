@@ -323,13 +323,29 @@ const deployedFromOlderSchema = z
   })
   .strict();
 
-/** A file or a folder, relative to the entry, that a generator writes: edit its source, then rerun `by`. */
+/**
+ * A file or a folder, relative to the entry, that a generator writes: edit its source, then rerun `by`. With
+ * `versionPattern`, a generated version file (VERSR-02.3): group 1 of the pattern, matched on its text, is the version.
+ */
 const generatedElementSchema = z
   .object({
     relPath: z.string().regex(PREFIXED_PATH, 'must be a safe path with a leading ./'),
     by: z.string().min(1),
+    versionPattern: z.string().min(1).superRefine(versionPatternIssues).optional(),
   })
   .strict();
+
+/** A version pattern compiles, and has a group 1, the version. */
+function versionPatternIssues(pattern: string, context: z.RefinementCtx): void {
+  let groups: number;
+  try {
+    groups = (new RegExp(`${pattern}|`).exec('')?.length ?? 1) - 1;
+  } catch (error) {
+    context.addIssue({ code: 'custom', message: `is not a regular expression: ${errorMessage(error)}` });
+    return;
+  }
+  if (groups < 1) context.addIssue({ code: 'custom', message: 'must capture the version as group 1' });
+}
 
 const vendoredElementSchema = z
   .object({

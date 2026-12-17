@@ -844,7 +844,8 @@
         },
         {
           "relPath": "./src/StdFhevmVersion.sol",
-          "by": "cd foundry/forge-fhevm-std && npm run generate:version"
+          "by": "cd foundry/forge-fhevm-std && npm run generate:version",
+          "versionPattern": "string internal constant VERSION = \"([^\"]*)\";"
         },
         {
           "relPath": "./src/ICleartextErrors.sol",

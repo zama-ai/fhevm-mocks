@@ -162,6 +162,7 @@ const NOT_PATHS: ReadonlySet<string> = new Set([
   '#/$defs/pinnedSource/properties/commit',
   '#/$defs/pinnedSource/properties/digest',
   '#/$defs/generatedElement/properties/by',
+  '#/$defs/generatedElement/properties/versionPattern',
   '#/$defs/vendoredElement/properties/reason',
   '#/$defs/vendoredElement/properties/rewrites/items/properties/from',
   '#/$defs/vendoredElement/properties/rewrites/items/properties/to',

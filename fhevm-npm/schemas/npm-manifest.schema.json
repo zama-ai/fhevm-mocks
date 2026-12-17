@@ -379,6 +379,12 @@
           "type": "string",
           "description": "The command that writes it: edit its source, then run this command.",
           "minLength": 1
+        },
+        "versionPattern": {
+          "type": "string",
+          "description": "Makes the file a generated version file: group 1 of this regular expression, matched on the file's text, is the version it embeds.",
+          "$comment": "VERSR-02.3: the version equals the package's central version. The loader checks that the pattern compiles and has a group 1.",
+          "minLength": 1
         }
       }
     },

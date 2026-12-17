@@ -2,7 +2,7 @@
 // (versions.ts); only a valid graph is compared against the tree. Derived state is the payload's own
 // package.json version, in every installation root whose lockfile records the member, the `version`
 // npm wrote for it, the version each isolated consumer fixture's lockfile pins it at, and every committed
-// generated file that embeds it (GENERATED_VERSION_FILES).
+// generated file that embeds it (a `generated` element with a `versionPattern`).
 // Nothing here reads a version back into the authority.
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -115,15 +115,6 @@ export type GeneratedVersionFile = {
   readonly regenerate: string;
 };
 
-export const GENERATED_VERSION_FILES: readonly GeneratedVersionFile[] = [
-  {
-    packageKey: './foundry/forge-fhevm-std/pkg',
-    path: 'src/StdFhevmVersion.sol',
-    pattern: /string internal constant VERSION = "([^"]*)";/,
-    regenerate: '`npm run generate:version` in foundry/forge-fhevm-std',
-  },
-];
-
 /** What one generated file says. `version` is undefined when the file exists but the pattern finds nothing. */
 export type GeneratedVersion = {
   readonly file: GeneratedVersionFile;
@@ -153,13 +144,31 @@ export function validateGeneratedVersions(
   });
 }
 
+/** The generated version files of the loaded packages (VERSR-02.3): each `generated` element with a `versionPattern`. */
+export function generatedVersionFiles(packages: readonly LoadedPackage[]): readonly GeneratedVersionFile[] {
+  return packages.flatMap((pkg) =>
+    (pkg.inventory.generated ?? []).flatMap((element) =>
+      element.versionPattern === undefined
+        ? []
+        : [
+            {
+              packageKey: pkg.key,
+              path: element.relPath.slice('./'.length),
+              pattern: new RegExp(element.versionPattern),
+              regenerate: `\`${element.by}\``,
+            },
+          ],
+    ),
+  );
+}
+
 /**
  * Reads each generated file of a loaded payload. A missing file is skipped, not reported: `clean:generated`
  * deletes it and this check runs pre-build; a deleted tracked file already shows in `git status`.
  */
 export function readGeneratedVersions(
   packages: readonly LoadedPackage[],
-  files: readonly GeneratedVersionFile[] = GENERATED_VERSION_FILES,
+  files: readonly GeneratedVersionFile[] = generatedVersionFiles(packages),
 ): GeneratedVersion[] {
   return files.flatMap((file) => {
     const pkg = packages.find((candidate) => candidate.key === file.packageKey);

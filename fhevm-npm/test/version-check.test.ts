@@ -19,7 +19,7 @@ import type { ConsumerLockPin } from '../base/checks/consumer-lockfiles.ts';
 import type { VersionsFile } from '../base/versions.ts';
 import { packageDirectory } from '../base/paths.ts';
 import { loadNpmManifest } from '../manifest.ts';
-import { loadedPackage } from './helpers.ts';
+import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
 
 const versions = (packages: Record<string, string>): VersionsFile => ({
   $schema: './fhevm-npm/schemas/versions.schema.json',
@@ -241,6 +241,99 @@ test('VERSR-02.4: a link pin whose target records no version is reported, in the
     assert.match(
       messages[0] ?? '',
       /^records no version for 'node_modules\/@fhevm\/hardhat-plugin-v3 → \.\.\/\.\.\/pkg'/,
+    );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('VERSR-02.3: a generated element with a versionPattern is a generated version file, though the code list lacks it', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-version-pattern-'));
+  try {
+    const base = library('1.2.3');
+    const pkg = {
+      ...base,
+      directory: join(root, 'library', 'pkg'),
+      inventory: {
+        ...base.inventory,
+        generated: [
+          { relPath: './src/Other.sol', by: 'cd library && npm run generate:other' },
+          {
+            relPath: './src/Version.sol',
+            by: 'cd library && npm run generate:version',
+            versionPattern: 'VERSION = "([^"]*)";',
+          },
+        ],
+      },
+    };
+    mkdirSync(join(pkg.directory, 'src'), { recursive: true });
+    writeFileSync(join(pkg.directory, 'src', 'Version.sol'), 'string internal constant VERSION = "1.2.3-1";\n');
+
+    assert.deepEqual(readGeneratedVersions([pkg]), [
+      {
+        file: {
+          packageKey: './library/pkg',
+          path: 'src/Version.sol',
+          pattern: /VERSION = "([^"]*)";/,
+          regenerate: '`cd library && npm run generate:version`',
+        },
+        version: '1.2.3-1',
+      },
+    ]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('VERSR-02.3: a versionPattern must compile and capture the version as group 1', () => {
+  const manifest = (versionPattern: string) =>
+    parseTestNpmManifest({
+      tarballs: { relPath: './tarballs' },
+      packageJson: { published: { required: [], excluded: [] } },
+      packages: {
+        '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+        './library/pkg': {
+          kind: 'published',
+          name: '@scope/library',
+          member: false,
+          generated: [{ relPath: './src/Version.sol', by: 'npm run generate:version', versionPattern }],
+        },
+      },
+    });
+
+  assert.doesNotThrow(() => manifest('VERSION = "([^"]*)";'));
+  assert.throws(
+    () => manifest('VERSION = "[^"]*";'),
+    /must capture the version as group 1\n.*generated\[0\]\.versionPattern/,
+  );
+  assert.throws(
+    () => manifest('VERSION = "([^"]*";'),
+    /is not a regular expression: .*\n.*generated\[0\]\.versionPattern/,
+  );
+});
+
+test('VERSR-02.3: in the real tree, the manifest declares the version file of the forge library, and a stale one is reported', () => {
+  const workspace = copyRealVersionTree();
+  try {
+    const file = join(workspace, 'foundry', 'forge-fhevm-std', 'pkg', 'src', 'StdFhevmVersion.sol');
+    cpSync(join(SOURCE_WORKSPACE, 'foundry', 'forge-fhevm-std', 'pkg', 'src', 'StdFhevmVersion.sol'), file);
+    assert.deepEqual(inspectVersions(workspace, SOURCE_MANIFEST).violations, []);
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/VERSION = "[^"]*";/, 'VERSION = "0.0.1";'));
+
+    const central = JSON.parse(readFileSync(join(workspace, 'versions.json'), 'utf8')).packages[
+      './foundry/forge-fhevm-std/pkg'
+    ] as string;
+    assert.deepEqual(
+      inspectVersions(workspace, SOURCE_MANIFEST).violations.map((violation) => [
+        violation.packageKey,
+        violation.message,
+      ]),
+      [
+        [
+          './foundry/forge-fhevm-std/pkg/src/StdFhevmVersion.sol',
+          `embeds 0.0.1; central version is ${central} — run \`version apply\``,
+        ],
+      ],
     );
   } finally {
     rmSync(workspace, { recursive: true, force: true });
