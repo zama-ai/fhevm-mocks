@@ -3,6 +3,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 
 import type { NpmManifest, NpmManifestEntry } from '../../manifest.ts';
+import { bumpInstruction } from '../bump-selector.ts';
 import type { Violation, ViolationTag } from '../diagnostics.ts';
 import { vendoredDigest } from '../vendored-digest.ts';
 import { type LoadedPackage, loadPackages } from '../npm.ts';
@@ -200,7 +201,7 @@ export function validateVendoredPackages(
   if (selected.length === 0) {
     throw new Error(`Package '${selector}' does not declare vendored content in npm-manifest.json`);
   }
-  return selected.map((pkg) => validateLoadedPackage(workspaceRoot, pkg));
+  return selected.map((pkg) => validateLoadedPackage(workspaceRoot, manifest, pkg));
 }
 
 /** `validateVendoredPackages` for a selector that denotes exactly one package. */
@@ -220,7 +221,11 @@ export function validateVendoredPackage(
   return results[0]!;
 }
 
-function validateLoadedPackage(workspaceRoot: string, published: LoadedPackage): VendoredCheckResult {
+function validateLoadedPackage(
+  workspaceRoot: string,
+  manifest: NpmManifest,
+  published: LoadedPackage,
+): VendoredCheckResult {
   const entries = published.inventory.vendored ?? [];
 
   const startedAt = performance.now();
@@ -240,7 +245,7 @@ function validateLoadedPackage(workspaceRoot: string, published: LoadedPackage):
         spend,
       });
     } else {
-      validatePinnedEntry(published, entry as PinnedVendoredEntry, { successes, violations, spend });
+      validatePinnedEntry(manifest, published, entry as PinnedVendoredEntry, { successes, violations, spend });
     }
   }
 
@@ -334,7 +339,12 @@ function selectVendoredPackages(packages: readonly LoadedPackage[], selector: st
  * moves that verification to `sync vendored`, the one command that reaches the network, and leaves this
  * one able to run on a copied tree with no git and no upstream at all.
  */
-function validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntry, output: MutableOutput): void {
+function validatePinnedEntry(
+  manifest: NpmManifest,
+  published: LoadedPackage,
+  entry: PinnedVendoredEntry,
+  output: MutableOutput,
+): void {
   const destination = safeResolve(published.directory, entry.relPath, 'vendored destination');
   if (!isDirectory(destination)) {
     violation(output, published.key, `${entry.relPath}: vendored destination directory does not exist`, 'NR-42a');
@@ -354,7 +364,7 @@ function validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntr
       output,
       published.key,
       `${entry.relPath}: no digest recorded in npm-manifest.json, so the copies are unverified — ` +
-        `run 'fhevm-npm sync vendored --digest' and record the value it prints`,
+        bumpInstruction(manifest, published.key, entry.source.tag),
       'NR-42a',
     );
     return;

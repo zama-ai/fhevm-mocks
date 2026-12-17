@@ -156,7 +156,7 @@ const pinnedSourceSchema = z
     // rather than the schema refusing the file, which would make bootstrapping a pin impossible.
     digest: z
       .string()
-      .regex(/^sha256-[A-Za-z0-9+/]+={0,2}$/, 'must be a sha256- digest as `sync vendored` prints it')
+      .regex(/^sha256-[A-Za-z0-9+/]+={0,2}$/, 'must be a sha256- digest as `bump vendored` writes it')
       .optional(),
     // `sync vendored --ci` checks these copies against `digest` only, without downloading upstream: for a
     // repository CI cannot read. Locally, without `--ci`, they are still compared with upstream.

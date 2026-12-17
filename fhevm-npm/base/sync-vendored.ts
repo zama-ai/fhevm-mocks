@@ -25,6 +25,7 @@ import {
   pinnedVendoredTargets,
   sourceFileName,
 } from './checks/vendored.ts';
+import { bumpInstruction } from './bump-selector.ts';
 import type { Violation } from './diagnostics.ts';
 import { vendoredDigest } from './vendored-digest.ts';
 import {
@@ -274,14 +275,6 @@ function checkDigestOnlyInCi(
   return inspected;
 }
 
-/** Where a digest goes, in the shortest form that says exactly what to type and where. */
-export function digestInstruction(target: PinnedVendoredTarget, digest: string): string {
-  return (
-    `record it in npm-manifest.json, in the "source" of "${target.packageKey}" > vendored[${String(target.entryIndex)}]:\n` +
-    `      "digest": "${digest}"`
-  );
-}
-
 /**
  * The digest a pinned tree implies: downloaded, formatted the way the copies are stored, and hashed —
  * computed from upstream, not from the copies on disk, so it says what the manifest SHOULD record rather
@@ -505,8 +498,7 @@ function reportUpstreamDigest(
       : target.source.digest === undefined
         ? ''
         : ` (npm-manifest.json currently records ${target.source.digest})`;
-  console.log(`${target.packageKey} ${target.relPath} at ${target.source.tag}${state}`);
-  console.log(`      "digest": "${digest}"`);
+  console.log(`${target.packageKey} ${target.relPath} at ${target.source.tag}: ${digest}${state}`);
   return 1;
 }
 
@@ -527,7 +519,7 @@ function checkPinnedDigest(options: SyncPinnedOptions, target: PinnedVendoredTar
     violations.push({
       rule: 'NR-42a',
       packageKey: `./${targetLabel(target)}`,
-      message: `no digest recorded, so the copies are unverified — ${digestInstruction(target, actual)}`,
+      message: `no digest recorded, so the copies are unverified — ${bumpInstruction(options.manifest, target.packageKey, target.source.tag)}`,
     });
     return 1;
   }
@@ -658,8 +650,8 @@ export function unreadableTreeMessage(source: PinnedSource, error: unknown): str
 }
 
 /**
- * The digest of what was just written, and where to put it. Never written for you: npm-manifest.json is
- * hand-edited and reviewed, so a value that gates every build should arrive through a diff you read.
+ * The digest of what was just written, checked against the recorded one. Never written here: `bump vendored` is the
+ * one writer of a digest, from upstream, in one diff you read (NR-42a).
  */
 function reportDigest(options: SyncPinnedOptions, target: PinnedVendoredTarget, violations: Violation[]): void {
   const digest = vendoredDigest(target.directory);
@@ -672,7 +664,7 @@ function reportDigest(options: SyncPinnedOptions, target: PinnedVendoredTarget, 
     packageKey: `./${targetLabel(target)}`,
     message:
       `${target.relPath}: ${target.source.digest === undefined ? 'no digest recorded' : `recorded digest is ${target.source.digest}`}, ` +
-      `content is ${digest} — ${digestInstruction(target, digest)}`,
+      `content is ${digest} — ${bumpInstruction(options.manifest, target.packageKey, target.source.tag)}`,
   });
 }
 

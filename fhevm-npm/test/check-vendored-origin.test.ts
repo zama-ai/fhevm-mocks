@@ -282,6 +282,9 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
     // The dev entry records no digest yet, which is the violation that proves it was graded at all.
     assert.equal(results[0]!.violations.length, 1);
     assert.match(results[0]!.violations[0]!.message, /no digest recorded/);
+    // The digest is never typed by hand: the message names the one writer, not a value to paste (NR-42a).
+    assert.match(results[0]!.violations[0]!.message, /run 'fhevm-npm bump vendored \.\/library --tag v1\.2\.3'/);
+    assert.doesNotMatch(results[0]!.violations[0]!.message, /record the value/);
     assert.equal(results[0]!.violations[0]!.rule, 'NR-42a');
     assert.deepEqual(results[1]!.violations, []);
 

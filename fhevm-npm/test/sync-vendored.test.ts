@@ -54,11 +54,12 @@ function unreachable(calls: string[]): Downloader {
  * A workspace with one dev package pinning `./internal/zama-config`. The copy on disk is what the
  * recorded digest says, unless `edited` is set.
  */
-function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boolean }): {
+function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boolean; readonly unrecorded?: boolean }): {
   readonly root: string;
   readonly sync: (options: {
     readonly ci: boolean;
     readonly download: Downloader;
+    readonly check?: boolean;
   }) => ReturnType<typeof syncPinnedVendored>;
 } {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-vendored-'));
@@ -93,7 +94,7 @@ function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boole
               tag: 'v0.14.7',
               commit: source.commit,
               from: 'library-solidity/config',
-              digest,
+              ...(input.unrecorded === true ? {} : { digest }),
               ...(input.ci === undefined ? {} : { ci: input.ci }),
             },
             reason: 'r',
@@ -106,17 +107,34 @@ function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boole
 
   return {
     root,
-    sync: ({ ci, download }) =>
+    sync: ({ ci, download, check }) =>
       syncPinnedVendored({
         workspaceRoot: root,
         manifest,
-        check: false,
+        check: check ?? false,
         ci,
         download,
         cacheRoot: join(root, '.cache'),
       }),
   };
 }
+
+test('check mode, with no digest recorded: names the one writer, never the digest of the copies on disk (NR-42a)', () => {
+  const { root, sync } = workspace({ unrecorded: true });
+  try {
+    const onDisk = vendoredDigest(join(root, 'gen', 'internal', 'zama-config'));
+    const result = sync({ ci: false, check: true, download: unreachable([]) });
+
+    assert.equal(result.violations.length, 1);
+    const message = result.violations[0]?.message ?? '';
+    assert.match(message, /^no digest recorded/);
+    assert.match(message, /run 'fhevm-npm bump vendored \.\/gen --tag v0\.14\.7'/);
+    assert.ok(!message.includes(onDisk), message);
+    assert.doesNotMatch(message, /"digest":/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 test('in CI mode, a digest-only pin is not downloaded: its copies are checked against the recorded digest, and a note says so', () => {
   const { root, sync } = workspace({ ci: 'digest-only' });
@@ -314,12 +332,14 @@ const deployedFromOlder = [{ tag: 'v0.12.5', commit: OLDER_COMMIT, files: ['Inpu
 function twoSourcesWorkspace(
   copies: Readonly<Record<string, string>>,
   older: readonly Record<string, unknown>[] = deployedFromOlder,
+  recorded: string = expectedDigest(),
 ): {
   readonly root: string;
   readonly contracts: string;
   readonly sync: (options: {
     readonly ci: boolean;
     readonly download: Downloader;
+    readonly digest?: boolean;
   }) => ReturnType<typeof syncPinnedVendored>;
 } {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-two-sources-'));
@@ -346,7 +366,7 @@ function twoSourcesWorkspace(
         vendored: [
           {
             relPath: './src/contracts',
-            source: { ...upstreamSource, digest: expectedDigest() },
+            source: { ...upstreamSource, digest: recorded },
             deployed: deployedSource,
             ...(older.length === 0 ? {} : { deployedFromOlder: older }),
             reason: 'r',
@@ -359,12 +379,13 @@ function twoSourcesWorkspace(
   return {
     root,
     contracts,
-    sync: ({ ci, download }) =>
+    sync: ({ ci, download, digest }) =>
       syncPinnedVendored({
         workspaceRoot: root,
         manifest,
         check: false,
         ci,
+        ...(digest === true ? { digest } : {}),
         download,
         cacheRoot: join(root, '.cache'),
       }),
@@ -392,6 +413,40 @@ test('two sources: upstream decides the files, the deployed tree their content, 
     assert.equal(existsSync(join(contracts, 'bridge', 'Bridge.sol')), false);
     assert.equal(existsSync(join(contracts, 'Stale.sol')), false);
     assert.ok(result.written.includes('removed ./src/contracts/Stale.sol'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('two sources: a written copy whose digest differs from the recorded one names the one writer, not a value to paste (NR-42a)', () => {
+  const { root, sync } = twoSourcesWorkspace({}, deployedFromOlder, 'sha256-recorded');
+  try {
+    const result = sync({ ci: false, download: serving(ALL_TREES, []) });
+
+    assert.equal(result.violations.length, 1);
+    const message = result.violations[0]?.message ?? '';
+    assert.match(message, /recorded digest is sha256-recorded, content is sha256-/);
+    assert.match(message, /run 'fhevm-npm bump vendored \.\/gen --tag v0\.14\.7'/);
+    assert.doesNotMatch(message, /"digest":/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('--digest prints the upstream digest as information, never as a line to paste into npm-manifest.json (NR-42a)', (t) => {
+  const { root, sync } = twoSourcesWorkspace({}, deployedFromOlder, 'sha256-recorded');
+  try {
+    const log = t.mock.method(console, 'log', () => {});
+    sync({ ci: false, digest: true, download: serving(ALL_TREES, []) });
+
+    const printed = log.mock.calls.map((call) => String(call.arguments[0])).join('\n');
+    assert.match(
+      printed,
+      new RegExp(
+        `^\\./gen/pkg \\./src/contracts at v0\\.14\\.7: ${expectedDigest().replace(/[+/]/g, '\\$&')} \\(npm-manifest\\.json currently records sha256-recorded\\)$`,
+      ),
+    );
+    assert.doesNotMatch(printed, /"digest":/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

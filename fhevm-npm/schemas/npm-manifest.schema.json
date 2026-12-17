@@ -291,7 +291,7 @@
         },
         "digest": {
           "type": "string",
-          "description": "Content digest of the vendored copies, as `sync vendored` prints it. Lets a build verify the copies are untouched without git, a network call, or the upstream repository.",
+          "description": "Content digest of the vendored copies, as `bump vendored` writes it. Lets a build verify the copies are untouched without git, a network call, or the upstream repository.",
           "$comment": "Written by hand from the command's output, never by the tool: it is reviewed like a lockfile hash. Absent means the copies are unverified, which the checks report.",
           "pattern": "^sha256-[A-Za-z0-9+/]+={0,2}$"
         },

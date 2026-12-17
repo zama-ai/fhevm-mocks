@@ -1,6 +1,7 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 import type { NpmManifest, NpmManifestEntry } from '../manifest.ts';
+import { bumpSelector, devOwnerOf, isUnder } from './bump-selector.ts';
 import { bannerLine, coveringPath, generatedPaths, isLockfile, vendoredPaths } from './checks/generated.ts';
 
 /**
@@ -274,11 +275,6 @@ function keyOf(root: string, absolute: string): string | undefined {
   return `./${fromRoot.split(sep).join('/')}`;
 }
 
-/** True when `path` is `key` or lies below it; every path lies below `.`. */
-function isUnder(key: string, path: string): boolean {
-  return key === '.' || path === key || path.startsWith(`${key}/`);
-}
-
 function outsideManifestReason(input: PathStatusInput, absolute: string, path: string): string | undefined {
   const toolKey = keyOf(input.workspaceRoot, input.toolRoot);
   if (toolKey !== undefined && keyOf(input.toolRoot, absolute) !== undefined) {
@@ -301,12 +297,6 @@ function installIn(key: string, entry: NpmManifestEntry | undefined): string | u
   if (entry.kind === 'workspace-root' || entry.kind === 'standalone') return key;
   if (entry.member === true) return entry.memberOf ?? '.';
   return undefined;
-}
-
-function devOwnerOf(manifest: NpmManifest, publishedKey: string): string | undefined {
-  return Object.entries(manifest.packages).find(
-    ([, entry]) => entry.kind === 'dev' && entry.publishedRelPath === publishedKey,
-  )?.[0];
 }
 
 function frozenReasons(manifest: NpmManifest, path: string): readonly string[] {
@@ -335,18 +325,6 @@ function vendoredReasons(manifest: NpmManifest, files: PathStatusFiles, path: st
 function vendoredFile(element: VendoredElement, destination: string, path: string): string | undefined {
   if (element.files === undefined) return isUnder(destination, path) ? '' : undefined;
   return element.files.find((file) => path === `${destination}/${file}`);
-}
-
-/**
- * The package key that `bump vendored` takes to move the pin of `owner`: the generation that holds it, so its pins
- * move together (NR-42c); else the dev owner of a published entry, which covers its `pkg`; else the entry itself.
- */
-function bumpSelector(manifest: NpmManifest, owner: string): string {
-  const generation = Object.values(manifest.generations ?? {})
-    .flatMap(({ current, previous }) => [current, previous])
-    .find((key) => key !== undefined && isUnder(key, owner));
-  if (generation !== undefined) return generation;
-  return manifest.packages[owner]?.kind === 'published' ? (devOwnerOf(manifest, owner) ?? owner) : owner;
 }
 
 function vendoredReason(
