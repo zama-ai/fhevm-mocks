@@ -350,7 +350,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: DISTI-07.
+Issues: DISTI-07, DISTI-09.
 
 #### Rule
 

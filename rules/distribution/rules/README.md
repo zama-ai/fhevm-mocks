@@ -62,9 +62,9 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Git mirror
 
-| ID                                      | Short rule                                                                                                                                             | Old number | Issues   |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | -------- |
-| [DISTR-11](entries/DISTR-11.md) `[GAP]` | Git holds every release from `git.history.since` on its layout; a tag never moves, `main` only moves forward, and the mirror writes only its own refs. |            | DISTI-07 |
-| [DISTR-12](entries/DISTR-12.md) `[GAP]` | A two-way destination: push only in sync or ahead, the base invariant holds, an import refuses an owned value, and destination-only files stay theirs. |            | DISTI-08 |
+| ID                                      | Short rule                                                                                                                                             | Old number | Issues             |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------------------ |
+| [DISTR-11](entries/DISTR-11.md) `[GAP]` | Git holds every release from `git.history.since` on its layout; a tag never moves, `main` only moves forward, and the mirror writes only its own refs. |            | DISTI-07, DISTI-09 |
+| [DISTR-12](entries/DISTR-12.md) `[GAP]` | A two-way destination: push only in sync or ahead, the base invariant holds, an import refuses an owned value, and destination-only files stay theirs. |            | DISTI-08           |
 
 <!-- END GENERATED INDEX -->
