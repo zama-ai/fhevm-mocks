@@ -294,7 +294,7 @@ function generationDev(gen: string) {
 
 test('accepts a generations block naming V(N) and V(N-1) dev packages of one family', () => {
   const manifest = parseNpmManifest({
-    generations: { family: { current: './family/v13', previous: './family/v12' } },
+    generations: { family: { current: './family/v13', previous: { path: './family/v12', origin: null } } },
     packageJson: { published: { required: ['name'], excluded: ['private'] } },
     packages: {
       '.': generationRoot,
@@ -302,7 +302,26 @@ test('accepts a generations block naming V(N) and V(N-1) dev packages of one fam
       './family/v13': generationDev('v13'),
     },
   });
-  assert.deepEqual(manifest.generations, { family: { current: './family/v13', previous: './family/v12' } });
+  assert.deepEqual(manifest.generations, {
+    family: { current: './family/v13', previous: { path: './family/v12', origin: null } },
+  });
+
+  const origin = {
+    repository: 'https://github.com/zama-ai/fhevm-mocks',
+    branch: 'release/0.12.x',
+    pin: { commit: 'a'.repeat(40), tag: 'v0.12.3' },
+    differs: ['package.json', 'pkg/package.json'],
+  };
+  const pinned = parseNpmManifest({
+    generations: { family: { current: './family/v13', previous: { path: './family/v12', origin } } },
+    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packages: {
+      '.': generationRoot,
+      './family/v12': generationDev('v12'),
+      './family/v13': generationDev('v13'),
+    },
+  });
+  assert.deepEqual(pinned.generations?.family?.previous, { path: './family/v12', origin });
 
   const single = parseNpmManifest({
     generations: { family: { current: './family/v13' } },
@@ -329,8 +348,44 @@ test('rejects a generations block that does not name two distinct dev packages o
     [{ family: { current: './family/v14' } }, /not a manifest package/],
     [{ family: { current: './family/v13/pkg' } }, /not a dev package/],
     [{ family: { current: './elsewhere' } }, /does not live under \.\/family\//],
-    [{ family: { current: './family/v13', previous: './family/v13' } }, /must differ/],
-    [{ family: { current: './family/v13', previous: './family/v12', next: './family/v14' } }, /next/],
+    [{ family: { current: './family/v13', previous: { path: './family/v13', origin: null } } }, /must differ/],
+    [
+      { family: { current: './family/v13', previous: { path: './family/v12', origin: null }, next: './family/v14' } },
+      /next/,
+    ],
+  ];
+  for (const [generations, message] of cases) {
+    assert.throws(() => parseNpmManifest({ ...base, generations }), message);
+  }
+});
+
+test('rejects a previous generation that is not a path and an origin', () => {
+  const base = {
+    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packages: { '.': generationRoot, './family/v12': generationDev('v12'), './family/v13': generationDev('v13') },
+  };
+  const origin = {
+    repository: 'https://github.com/zama-ai/fhevm-mocks',
+    branch: 'release/0.12.x',
+    pin: { commit: 'a'.repeat(40) },
+    differs: ['package.json'],
+  };
+  const previous = (value: unknown) => ({ family: { current: './family/v13', previous: value } });
+  const cases: readonly [Record<string, unknown>, RegExp][] = [
+    [previous('./family/v12'), /previous/],
+    [previous({ path: './family/v12' }), /origin/],
+    [previous({ origin: null }), /path/],
+    [previous({ path: './family/v12', origin: null, extra: 1 }), /extra/],
+    [previous({ path: './family/v12', origin: { ...origin, repository: '' } }), /repository/],
+    [previous({ path: './family/v12', origin: { ...origin, branch: undefined } }), /branch/],
+    [previous({ path: './family/v12', origin: { ...origin, pin: { commit: 'abc' } } }), /commit/],
+    [previous({ path: './family/v12', origin: { ...origin, pin: { commit: 'A'.repeat(40) } } }), /commit/],
+    [previous({ path: './family/v12', origin: { ...origin, pin: { commit: 'a'.repeat(40), tag: '0.12.3' } } }), /tag/],
+    [previous({ path: './family/v12', origin: { ...origin, pin: { commit: 'a'.repeat(40), extra: 1 } } }), /extra/],
+    [previous({ path: './family/v12', origin: { ...origin, differs: undefined } }), /differs/],
+    [previous({ path: './family/v12', origin: { ...origin, differs: ['./package.json'] } }), /differs/],
+    [previous({ path: './family/v12', origin: { ...origin, differs: ['a', 'a'] } }), /differs/],
+    [previous({ path: './family/v12', origin: { ...origin, extra: 1 } }), /extra/],
   ];
   for (const [generations, message] of cases) {
     assert.throws(() => parseNpmManifest({ ...base, generations }), message);

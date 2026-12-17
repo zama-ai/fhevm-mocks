@@ -74,6 +74,57 @@ test('reports the JSON file and precise instance path for a schema violation', (
   }
 });
 
+function previousViolations(previous: unknown): readonly string[] {
+  const workspace = makeWorkspace();
+  try {
+    const path = join(workspace, 'npm-manifest.json');
+    const manifest = JSON.parse(readFileSync(path, 'utf8')) as {
+      generations: Record<string, { current: string; previous?: unknown }>;
+    };
+    const family = manifest.generations['host-contracts-cleartext'];
+    assert.ok(family !== undefined);
+    family.previous = previous;
+    writeFileSync(path, JSON.stringify(manifest));
+    return report(workspace)
+      .violations.filter((violation) => violation.packageKey === './npm-manifest.json')
+      .map((violation) => violation.message);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+}
+
+test('the schema takes a previous generation as a path and an origin', () => {
+  const path = './host-contracts-cleartext/v12';
+  const origin = {
+    repository: 'https://github.com/zama-ai/fhevm-mocks',
+    branch: 'release/0.12.x',
+    pin: { commit: 'a'.repeat(40), tag: 'v0.12.3' },
+    differs: ['package.json', 'pkg/package.json'],
+  };
+  assert.deepEqual(previousViolations({ path, origin: null }), []);
+  assert.deepEqual(previousViolations({ path, origin }), []);
+
+  const rejected: readonly unknown[] = [
+    path,
+    { path },
+    { origin: null },
+    { path, origin: null, extra: 1 },
+    { path, origin: { ...origin, repository: '' } },
+    { path, origin: { ...origin, branch: undefined } },
+    { path, origin: { ...origin, pin: { commit: 'abc' } } },
+    { path, origin: { ...origin, pin: { commit: 'A'.repeat(40) } } },
+    { path, origin: { ...origin, pin: { commit: 'a'.repeat(40), tag: '0.12.3' } } },
+    { path, origin: { ...origin, pin: { commit: 'a'.repeat(40), extra: 1 } } },
+    { path, origin: { ...origin, differs: undefined } },
+    { path, origin: { ...origin, differs: ['./package.json'] } },
+    { path, origin: { ...origin, differs: ['a', 'a'] } },
+    { path, origin: { ...origin, extra: 1 } },
+  ];
+  for (const previous of rejected) {
+    assert.notDeepEqual(previousViolations(previous), [], JSON.stringify(previous));
+  }
+});
+
 test('requires local schema references and rejects orphan schemas', () => {
   const workspace = makeWorkspace();
   try {

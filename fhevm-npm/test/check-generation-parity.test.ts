@@ -27,7 +27,9 @@ const dev = (gen: string) => ({
 });
 
 function manifest(
-  generations: Record<string, unknown> | null = { [FAMILY]: { current: CURRENT, previous: PREVIOUS } },
+  generations: Record<string, unknown> | null = {
+    [FAMILY]: { current: CURRENT, previous: { path: PREVIOUS, origin: null } },
+  },
 ) {
   return parseTestNpmManifest({
     ...(generations === null ? {} : { generations }),
@@ -187,7 +189,7 @@ test('a family with no previous generation has nothing older to hold still', () 
 
 test('a generation directory that names no version is a violation, not a silent skip', () => {
   const git = fakeGit({});
-  const generations = { [FAMILY]: { current: CURRENT, previous: `./${FAMILY}/legacy` } };
+  const generations = { [FAMILY]: { current: CURRENT, previous: { path: `./${FAMILY}/legacy`, origin: null } } };
   const [violation, ...rest] = inspectGenerationParity(WORKSPACE_ROOT, manifest(generations), git).violations;
 
   assert.deepEqual(rest, []);
@@ -284,7 +286,7 @@ test('an override that does not resolve FAILS, unlike a release branch that was 
 });
 
 test('an override also answers for a generation whose name derives no branch', () => {
-  const legacy = manifest({ [FAMILY]: { current: CURRENT, previous: `./${FAMILY}/legacy` } });
+  const legacy = manifest({ [FAMILY]: { current: CURRENT, previous: { path: `./${FAMILY}/legacy`, origin: null } } });
   const git = fakeGit({ refs: [TOPIC], diff: [] });
   const inspection = inspectGenerationParity(WORKSPACE_ROOT, legacy, git, { legacy: TOPIC });
 

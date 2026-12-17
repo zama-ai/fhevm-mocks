@@ -15,7 +15,7 @@ import { parseTestNpmManifest } from './helpers.ts';
 // A library with two generations, a plugin depending on the current one, and a tool kept but never released.
 const manifest = parseTestNpmManifest({
   tarballs: { relPath: './tarballs' },
-  generations: { library: { current: './library/v2', previous: './library/v1' } },
+  generations: { library: { current: './library/v2', previous: { path: './library/v1', origin: null } } },
   packageJson: { published: { required: [], excluded: [] } },
   packages: {
     '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },

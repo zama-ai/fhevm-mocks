@@ -51,7 +51,7 @@ export function releaseSet(
 ): ReleaseSet {
   const previous = new Map(
     Object.entries(manifest.generations ?? {}).flatMap(([family, pair]) => {
-      const payload = pair.previous === undefined ? undefined : manifest.packages[pair.previous]?.publishedRelPath;
+      const payload = pair.previous === undefined ? undefined : manifest.packages[pair.previous.path]?.publishedRelPath;
       return payload === undefined ? [] : [[payload, `previous generation of ${family}`] as const];
     }),
   );

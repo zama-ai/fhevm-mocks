@@ -22,7 +22,7 @@
   "generations": {
     "host-contracts-cleartext": {
       "current": "./host-contracts-cleartext/v13",
-      "previous": "./host-contracts-cleartext/v12"
+      "previous": { "path": "./host-contracts-cleartext/v12", "origin": null }
     }
   },
   "packageJson": {

@@ -102,8 +102,8 @@
               "description": "V(N): the dev package of the current generation, e.g. ./host-contracts-cleartext/v13."
             },
             "previous": {
-              "$ref": "#/$defs/packageKey",
-              "description": "V(N-1): the dev package of the previous generation, e.g. ./host-contracts-cleartext/v12. Omitted for a family with a single generation."
+              "$ref": "#/$defs/previousGeneration",
+              "description": "V(N-1): the dev package of the previous generation and where its folder is copied from. Omitted for a family with a single generation."
             }
           }
         }
@@ -217,6 +217,64 @@
       "uniqueItems": true,
       "items": {
         "$ref": "#/$defs/prefixedRelativePath"
+      }
+    },
+    "previousGeneration": {
+      "type": "object",
+      "description": "V(N-1) of a family: its dev package, and the origin of its folder.",
+      "required": ["path", "origin"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/packageKey",
+          "description": "The dev package of V(N-1), e.g. ./host-contracts-cleartext/v12."
+        },
+        "origin": {
+          "description": "Where the folder of path is copied from: null when no branch owns the generation, and nothing is compared.",
+          "oneOf": [
+            { "type": "null" },
+            {
+              "type": "object",
+              "required": ["repository", "branch", "pin", "differs"],
+              "additionalProperties": false,
+              "properties": {
+                "repository": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The repository that holds the release branch, e.g. https://github.com/zama-ai/fhevm-mocks."
+                },
+                "branch": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "The release branch that owns the generation, e.g. release/0.12.x. pin.commit is reachable from it."
+                },
+                "pin": {
+                  "type": "object",
+                  "required": ["commit"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "commit": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{40}$",
+                      "description": "The full 40-character commit SHA of branch that the folder is a copy of."
+                    },
+                    "tag": {
+                      "type": "string",
+                      "pattern": "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+                      "description": "Optional: the tag that names pin.commit, as vX.Y.Z."
+                    }
+                  }
+                },
+                "differs": {
+                  "type": "array",
+                  "description": "The files, relative to path, that may differ from the pin or exist only here.",
+                  "items": { "$ref": "#/$defs/unprefixedRelativePath" },
+                  "uniqueItems": true
+                }
+              }
+            }
+          ]
+        }
       }
     },
     "unprefixedRelativePath": {

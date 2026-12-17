@@ -409,8 +409,9 @@ specs.
 Some package families exist in several **generations** side by side: `host-contracts-cleartext/v12` and
 `host-contracts-cleartext/v13` are two dev packages whose payloads share one published name. Exactly two are live
 at any time. `npm-manifest.json#generations` names them per family: `current` is V(N), the generation every consumer
-depends on; `previous` is V(N-1), kept only so V(N)'s upgrade path from it can be built and tested. The developer
-sets up the generation directories and edits every pin; the validator only reads and reports.
+depends on; `previous.path` is V(N-1), kept only so V(N)'s upgrade path from it can be built and tested, and
+`previous.origin` says where its folder is copied from (`null` when no branch owns it, and nothing is compared). The
+developer sets up the generation directories and edits every pin; the validator only reads and reports.
 
 **3.4.1 A dependency on a generation family targets V(N); the only edge into V(N-1) is V(N)'s upgrade-test
 devDependency on the V(N-1) dev package.** Any package of the family (the dev package, its payload, its consumers)

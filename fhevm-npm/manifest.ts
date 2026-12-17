@@ -99,6 +99,40 @@ const tarballsPolicySchema = z
   .strict();
 
 /**
+ * Where V(N-1)'s folder is copied from: the repository, the release branch that owns the generation, the commit
+ * of that branch the folder is a copy of (with its tag, when one names it), and the files, relative to the
+ * folder, that may differ from that commit or exist only here. `null`: no branch owns the generation, and nothing
+ * is compared.
+ */
+const generationOriginSchema = z
+  .object({
+    repository: z.string().min(1),
+    branch: z.string().min(1),
+    pin: z
+      .object({
+        commit: z.string().regex(/^[0-9a-f]{40}$/, 'must be a full lowercase commit SHA'),
+        tag: z
+          .string()
+          .regex(/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/, 'must be a release tag vX.Y.Z')
+          .optional(),
+      })
+      .strict(),
+    differs: z
+      .array(z.string().regex(UNPREFIXED_PATH, 'must be a safe path relative to the previous generation'))
+      .superRefine(uniqueStrings),
+  })
+  .strict()
+  .nullable();
+
+/** V(N-1): its dev package (`path`) and where its folder is copied from (`origin`). Both are required. */
+const previousGenerationSchema = z
+  .object({
+    path: z.string().regex(PACKAGE_KEY, 'must be a canonical sdk-relative package key'),
+    origin: generationOriginSchema,
+  })
+  .strict();
+
+/**
  * One multi-generation package family: which dev package is V(N), the current generation every consumer
  * depends on, and which is V(N-1), kept only so V(N)'s upgrade path from it can be built and tested.
  * Keyed by the family's directory below sdk/ (`host-contracts-cleartext`). Cross-entry rules — both
@@ -108,7 +142,7 @@ const tarballsPolicySchema = z
 const generationPairSchema = z
   .object({
     current: z.string().regex(PACKAGE_KEY, 'must be a canonical sdk-relative package key'),
-    previous: z.string().regex(PACKAGE_KEY, 'must be a canonical sdk-relative package key').optional(),
+    previous: previousGenerationSchema.optional(),
   })
   .strict();
 
@@ -363,7 +397,7 @@ const npmManifestSchema = z
     for (const [family, pair] of Object.entries(manifest.generations ?? {})) {
       const roles: readonly (readonly ['current' | 'previous', string | undefined])[] = [
         ['current', pair.current],
-        ['previous', pair.previous],
+        ['previous', pair.previous?.path],
       ];
       for (const [role, key] of roles) {
         if (key === undefined) continue;
@@ -377,8 +411,12 @@ const npmManifestSchema = z
           issue(context, ['generations', family, role], `'${key}' does not live under ./${family}/`);
         }
       }
-      if (pair.previous !== undefined && pair.previous === pair.current) {
-        issue(context, ['generations', family, 'previous'], 'the previous generation must differ from the current one');
+      if (pair.previous !== undefined && pair.previous.path === pair.current) {
+        issue(
+          context,
+          ['generations', family, 'previous', 'path'],
+          'the previous generation must differ from the current one',
+        );
       }
     }
 
