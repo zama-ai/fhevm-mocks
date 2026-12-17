@@ -76,6 +76,13 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'VENDR-01': (input: RuleChecksInput) => decideVendoringDeclaration(input.workspaceRoot, input.manifest),
   'VENDR-02': (input: RuleChecksInput) => decided(vendoredOriginViolations(input.workspaceRoot, input.manifest)),
   'VENDR-03': (input: RuleChecksInput) => decideUpstream(input.workspaceRoot, input.manifest, input.upstream),
+  // Its CEL sub-rule VERSR-01.4 runs; the rest waits for phase 4, so the rule is never passed on .4 alone.
+  'VERSR-01': () => ({
+    violations: [],
+    undecided: [
+      'VERSR-01.1 to VERSR-01.3, and the 0.0.0 exemption of VERSR-01.4, are not checked here yet: run rules/versioning/checks/VERSR-01.sh',
+    ],
+  }),
 };
 
 /** The findings of checks that decide all of their part of the rule. */
