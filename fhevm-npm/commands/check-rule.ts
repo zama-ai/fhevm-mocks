@@ -6,7 +6,6 @@ import { celFacts } from '../base/cel/facts.ts';
 import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { validateWorkspaces } from '../base/checks/workspaces.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
-import { validatePackageNames } from '../base/checks/package-names.ts';
 import { validateOwnership } from '../base/checks/ownership.ts';
 import { validatePackageJson } from '../base/checks/package-json.ts';
 import { validateScripts } from '../base/checks/scripts.ts';
@@ -50,7 +49,6 @@ const RULE_ID = /^TOPOR-\d{2}$/;
 const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => readonly Violation[]>> = {
   'TOPOR-01': (input: RuleChecksInput) => inspectInventory(input.workspaceRoot, input.manifest).violations,
   'TOPOR-03': (input: RuleChecksInput) => validateWorkspaces(loadPackages(input.workspaceRoot, input.manifest)),
-  'TOPOR-04': (input: RuleChecksInput) => validatePackageNames(loadPackages(input.workspaceRoot, input.manifest)),
   'TOPOR-05': (input: RuleChecksInput) => {
     const packages = loadPackages(input.workspaceRoot, input.manifest);
 

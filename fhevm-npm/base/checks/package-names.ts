@@ -1,9 +1,5 @@
-import type { TopologySubRuleId, Violation, ViolationTag } from '../diagnostics.ts';
+import type { Violation, ViolationTag } from '../diagnostics.ts';
 import type { LoadedPackage } from '../npm.ts';
-import { subRuleField } from '../diagnostics.ts';
-
-const PRIVATE_PACKAGE_KINDS = new Set(['dev', 'shared-helper', 'internal-consumer']);
-const PRIVATE_PACKAGE_VERSION = '0.0.0';
 
 export function validatePackageNames(packages: readonly LoadedPackage[]): readonly Violation[] {
   const violations: Violation[] = [];
@@ -30,77 +26,35 @@ export function validatePackageNames(packages: readonly LoadedPackage[]): readon
       );
     }
 
-    if (PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind)) {
-      if (pkg.packageJson.private !== true) {
-        violations.push(
-          failure({
-            pkg,
-            message: 'private development packages must set private: true',
-            subRule: 'TOPOR-04.2',
-          }),
-        );
-      }
-      if (actualName === undefined || !actualName.endsWith('-dev')) {
-        violations.push(
-          failure({
-            pkg,
-            message: `private development package name ${quote(actualName)} must end in -dev`,
-            subRule: 'TOPOR-04.1',
-          }),
-        );
-      }
-      if (pkg.packageJson.version !== PRIVATE_PACKAGE_VERSION) {
-        violations.push(
-          failure({
-            pkg,
-            message: `private development package version ${quote(pkg.packageJson.version)} must be "${PRIVATE_PACKAGE_VERSION}"`,
-            rule: 'NR-01',
-            subRule: 'TOPOR-04.3',
-          }),
-        );
-      }
-    }
-
-    if (pkg.inventory.kind === 'published') {
-      if (pkg.packageJson.private === true) {
-        violations.push(
-          failure({
-            pkg,
-            message: 'a published package cannot set private: true',
-            rule: 'NR-09',
-          }),
-        );
-      }
-      if (actualName?.endsWith('-dev')) {
-        violations.push(
-          failure({
-            pkg,
-            message: `published package name "${actualName}" cannot end in -dev`,
-            subRule: 'TOPOR-04.4',
-          }),
-        );
-      }
+    // A published package.json that sets private: NR-09. The -dev suffix, private: true and version 0.0.0 of a
+    // private development package, and a published name without -dev, are TOPOR-04.1 to 04.4: CEL rules (`check cel`).
+    if (pkg.inventory.kind === 'published' && pkg.packageJson.private === true) {
+      violations.push(
+        failure({
+          pkg,
+          message: 'a published package cannot set private: true',
+          rule: 'NR-09',
+        }),
+      );
     }
   }
 
   return violations;
 }
 
-/** A finding on the package.json of one package; the rule is NR-40 unless named. */
+/** A finding on the package.json of one package. */
 type NameFailure = {
   readonly pkg: LoadedPackage;
   readonly message: string;
-  readonly rule?: ViolationTag | undefined;
-  readonly subRule?: TopologySubRuleId | undefined;
+  readonly rule: ViolationTag;
 };
 
 /**
  * The violation of one name finding, keyed by the package.json to fix.
  */
-function failure({ pkg, message, rule = 'NR-40', subRule }: NameFailure): Violation {
+function failure({ pkg, message, rule }: NameFailure): Violation {
   return {
     rule,
-    ...subRuleField(subRule),
     packageKey: packageJsonKey(pkg),
     message,
   };

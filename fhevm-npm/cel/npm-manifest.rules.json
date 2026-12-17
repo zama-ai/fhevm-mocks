@@ -26,6 +26,26 @@
       "message": "a member of . lives in the folder of another installation root"
     },
     {
+      "id": "TOPOR-04.1",
+      "tag": "NR-40",
+      "message": "the name of a private development package does not end in -dev"
+    },
+    {
+      "id": "TOPOR-04.2",
+      "tag": "NR-40",
+      "message": "a private development package does not set private: true"
+    },
+    {
+      "id": "TOPOR-04.3",
+      "tag": "NR-01",
+      "message": "the version of a private development package is not 0.0.0"
+    },
+    {
+      "id": "TOPOR-04.4",
+      "tag": "NR-40",
+      "message": "the name of a published package ends in -dev"
+    },
+    {
       "id": "TOPOR-05.2",
       "tag": "NR-55",
       "message": "its publishedRelPath is not the key of a published entry"

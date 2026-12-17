@@ -1,0 +1,4 @@
+self.packages.filter(k, self.packages[k].kind in ['dev', 'shared-helper', 'internal-consumer']
+  && !(has(self.packages[k].packageJson.version) && self.packages[k].packageJson.version == '0.0.0'))
+  .map(k, [k, has(self.packages[k].packageJson.version)
+    ? 'version ' + string(self.packages[k].packageJson.version) : 'no version'])

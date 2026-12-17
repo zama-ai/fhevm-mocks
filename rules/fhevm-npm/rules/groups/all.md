@@ -14,14 +14,14 @@ Old number: 1.2.1.
 
 Check: script.
 
-Checked by: `./fhevm-npm-cli check names`
+Checked by: `./fhevm-npm-cli check cel`
 
 Issues: I-03.
 
 This applies to manifest kinds
 `dev`, `shared-helper`, and `internal-consumer`. Nothing resolves these packages by a published release range — a
 workspace member links them by name — so any other number is a claim nobody verifies and everybody has to keep in
-step with a release that does not exist. `fhevm-npm check names` enforces this fixed version together with the private
+step with a release that does not exist. `fhevm-npm check cel` (TOPOR-04.3) enforces this fixed version together with the private
 development naming boundary.
 
 <a id="nr-02"></a>
@@ -1420,11 +1420,11 @@ Old number: 5.1.1.
 
 Check: script.
 
-Checked by: `./fhevm-npm-cli check names`
+Checked by: `./fhevm-npm-cli check cel`
 
 The field is what npm enforces;
 the suffix is what makes a leak visible at the import site, and machine-checkable without packing anything. Their
-fixed `"version": "0.0.0"` is specified by [NR-01](../entries/NR-01.md); `fhevm-npm check names` checks all three properties.
+fixed `"version": "0.0.0"` is specified by [NR-01](../entries/NR-01.md); `fhevm-npm check cel` checks all three properties (TOPOR-04.1 to 04.3).
 
 <a id="nr-41"></a>
 

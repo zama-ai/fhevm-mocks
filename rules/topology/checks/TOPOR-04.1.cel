@@ -1,0 +1,3 @@
+self.packages.filter(k, self.packages[k].kind in ['dev', 'shared-helper', 'internal-consumer']
+  && !(has(self.packages[k].packageJson.name) && self.packages[k].packageJson.name.endsWith('-dev')))
+  .map(k, [k, has(self.packages[k].packageJson.name) ? 'name ' + self.packages[k].packageJson.name : 'no name'])
