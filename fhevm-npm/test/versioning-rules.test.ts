@@ -13,6 +13,7 @@ import {
   renderedRangeFindings,
 } from '../base/checks/versioning-rules.ts';
 import { packageDirectory } from '../base/paths.ts';
+import { checkRule } from '../commands/check-rule.ts';
 import { HH_V2_CONSTANTS_FILE } from '../commands/sync-hh-v2-constants.ts';
 import { type NpmManifest, loadNpmManifest } from '../manifest.ts';
 import { loadedPackage, NPM_DISTRIBUTION } from './helpers.ts';
@@ -237,6 +238,34 @@ test('VERSR-04.1 and the 0.0.0 exemption of VERSR-01.4 read the releases reachab
           `'${TEMPLATE}' is 0.0.0, off the branch release line, after its release 0.1.0`,
         ],
       ],
+    );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('check --rule VERSR-01 prints the VERSR-01.2 line of a missing key, though VERSR-01.4 is not decided (VERSI-11)', async () => {
+  const workspace = copyVersioningTree();
+  try {
+    // check --rule reads the CEL rules from the workspace.
+    cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'cel'), join(workspace, 'fhevm-npm', 'cel'), { recursive: true });
+    cpSync(join(SOURCE_WORKSPACE, 'rules'), join(workspace, 'rules'), {
+      recursive: true,
+      filter: (path) => !/\/(entries|groups)(\/|$)/.test(path),
+    });
+    const file = join(workspace, 'versions.json');
+    const versions = JSON.parse(readFileSync(file, 'utf8')) as { packages: Record<string, string> };
+    delete versions.packages['./hardhat/v3/fhevm-hardhat-template/pkg'];
+    writeFileSync(file, `${JSON.stringify(versions, null, 2)}\n`);
+    const result = await checkRule({ workspaceRoot: workspace, ruleId: 'VERSR-01' });
+    assert.equal(result.exitCode, 1);
+    assert.ok(
+      result.findings.some((line) => line.startsWith('VERSR-01.2 ') && line.includes('fhevm-hardhat-template')),
+      result.findings.join('\n'),
+    );
+    assert.ok(
+      result.undecided.some((line) => line.includes('VERSR-01.4')),
+      result.undecided.join('\n'),
     );
   } finally {
     rmSync(workspace, { recursive: true, force: true });

@@ -175,8 +175,15 @@ export async function checkRule(input: CheckRuleInput): Promise<CheckRuleResult>
     }
   }
 
+  const where = issues.length === 0 ? '' : ' on the manifest as written, which the loader rejects';
+  // A CEL rule that is not decided leaves the TypeScript checks to run: their findings still count (VERSI-11).
+  let cel: readonly Violation[] = [];
   try {
-    const cel = celRules.length === 0 ? [] : celFindings(celRules, celFacts(input.workspaceRoot, manifest));
+    cel = celRules.length === 0 ? [] : celFindings(celRules, celFacts(input.workspaceRoot, manifest));
+  } catch (error) {
+    reasons.push(`the CEL rules of ${ruleId} could not run${where}: ${errorMessage(error)}`);
+  }
+  try {
     const decision = await checks({ workspaceRoot: input.workspaceRoot, manifest, upstream: input.upstream });
     reasons.push(...decision.undecided);
     const own = decision.violations.filter((violation) => violation.subRule?.startsWith(`${ruleId}.`) === true);
@@ -190,7 +197,6 @@ export async function checkRule(input: CheckRuleInput): Promise<CheckRuleResult>
       findings.push(`${id} ${violation.packageKey}: ${message}`);
     }
   } catch (error) {
-    const where = issues.length === 0 ? '' : ' on the manifest as written, which the loader rejects';
     reasons.push(`the checks of ${ruleId} could not run${where}: ${errorMessage(error)}`);
   }
 
