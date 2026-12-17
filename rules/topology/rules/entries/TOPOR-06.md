@@ -26,17 +26,15 @@ repository root. Its name contains `below the repository root`.
 **TOPOR-06.3** In the gate, `check manifest-coverage` runs before every check that loads the workspace manifest. Before
 it, the gate runs only `check fhetest-consistency`, which does not. Every line of the gate runs, and a failure stops it.
 
-To add a use of the repository root: make it git-only as TOPOR-06.1 says, then add its line, as the first command prints
-it, to `rules/topology/checks/TOPOR-06.reviewed.txt`.
+To add a use of the repository root: make it git-only as TOPOR-06.1 says, then add the line that the TOPOR-06.1 finding
+quotes, as `<file>:<line>`, to `rules/topology/checks/TOPOR-06.reviewed.txt`.
 
 ## Check
 
 Script: `./fhevm-npm-cli check --rule TOPOR-06 --root {param:root}`, run from the validator's repository. Each line is
 one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-06 holds. Exit 1: findings. Exit 2: not decided.
 
-Agent: until that command exists, run `rules/topology/checks/TOPOR-06.check.sh {param:root}`, which prints the same
-lines and exits the same way. Report each finding once, under its sub-rule ID.
-
-Limits: the TOPOR-06.1 check finds a repository root by the names that `TOPOR-06.check.sh` lists; a root passed to a
+Limits: the TOPOR-06.1 check finds a repository root by the names that
+`fhevm-npm/base/checks/repository-root-use.ts` lists; a root passed to a
 parameter of another name is reviewed at the line that passes it. TOPOR-06.2 reads the name of the test, not what it
 covers: review the test with it. TOPOR-06.3 sees the lines of the recipe that call `run-fhevm-npm`.

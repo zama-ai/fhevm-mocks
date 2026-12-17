@@ -25,6 +25,8 @@ fhevm-npm/base/checks/mirror.ts:['-C', repositoryRoot, 'ls-files', '--cached', '
 fhevm-npm/base/checks/mirror.ts:const repositoryRoot = gitRepositoryRoot(workspaceRoot);
 fhevm-npm/base/checks/mirror.ts:import { gitRepositoryRoot, repositoryPath } from '../repository.ts';
 fhevm-npm/base/checks/mirror.ts:repositoryRoot,
+fhevm-npm/base/checks/repository-root-use.ts:/show-toplevel|show-prefix|gitRepositoryRoot|resolveRepoRoot|gitRepoRoot|\b(repositoryRoot|repoRoot)\b/;
+fhevm-npm/base/checks/repository-root-use.ts:const PATHSPEC = /'--', /;
 fhevm-npm/base/repository.ts:export function gitRepositoryRoot(path: string): string {
 fhevm-npm/base/repository.ts:readonly repositoryRoot: string;
 fhevm-npm/base/repository.ts:return execFileSync('git', ['-C', path, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();

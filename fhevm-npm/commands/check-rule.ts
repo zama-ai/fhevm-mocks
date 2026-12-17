@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { celFacts } from '../base/cel/facts.ts';
 import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
+import { REVIEWED_FILE, validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
 import { isJsonObject } from '../base/json.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
 import { npmManifestIssues, parseNpmManifest } from '../manifest.ts';
@@ -42,12 +43,19 @@ const RULE_ID = /^TOPOR-\d{2}$/;
 /** The validators of each rule that the CLI checks. Each tags the violations it emits with their sub-rule. */
 const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => readonly Violation[]>> = {
   'TOPOR-01': (input: RuleChecksInput) => inspectInventory(input.workspaceRoot, input.manifest).violations,
+  'TOPOR-06': (input: RuleChecksInput) =>
+    validateRepositoryRootUse({
+      workspaceRoot: input.workspaceRoot,
+      reviewed: readFileSync(join(VALIDATOR_REPOSITORY, REVIEWED_FILE), 'utf8').split('\n').filter(Boolean),
+    }),
 };
+
+/** The repository of this validator, which holds the reviewed list of TOPOR-06.1, whatever the root it checks. */
+const VALIDATOR_REPOSITORY = join(import.meta.dirname, '..', '..');
 
 /** The rules that no CLI check covers yet, with the script that checks them meanwhile. */
 const RULES_NOT_IN_THE_CLI: Readonly<Record<string, string>> = {
   'TOPOR-02': 'node --experimental-strip-types --no-warnings rules/topology/checks/TOPOR-02.check.mjs <root> .',
-  'TOPOR-06': 'rules/topology/checks/TOPOR-06.check.sh <root>',
 };
 
 const PRIVATE_DEVELOPMENT_PRIVATE = /^(dev|shared-helper|internal-consumer) must set private: true$/;

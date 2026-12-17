@@ -24,6 +24,7 @@ export type UnruledCheck =
   | 'package-json'
   | 'package-name'
   | 'rehearse'
+  | 'repository-root'
   | 'safe-chain'
   | 'scripts-order'
   | 'update'
