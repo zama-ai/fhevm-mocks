@@ -1,1 +1,3 @@
 self.packages.filter(p, self.packages[p].kind == 'published' && size(self.packages[p].devOwners) != 1)
+  .map(p, [p, size(self.packages[p].devOwners) == 0 ? 'no dev owner'
+    : string(size(self.packages[p].devOwners)) + ' dev owners: ' + self.packages[p].devOwners.join(', ')])

@@ -1,3 +1,6 @@
 self.packages.filter(k, self.packages[k].kind == 'dev' && has(self.packages[k].publishedRelPath)
   && !(self.packages[k].publishedRelPath in self.packages
     && self.packages[self.packages[k].publishedRelPath].kind == 'published'))
+  .map(k, [k, self.packages[k].publishedRelPath + (self.packages[k].publishedRelPath in self.packages
+    ? ' has kind ' + self.packages[self.packages[k].publishedRelPath].kind
+    : ' is absent from the manifest')])

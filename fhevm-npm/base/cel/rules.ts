@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { type CelInput, isCelError, run } from '@bufbuild/cel';
+import { strings } from '@bufbuild/cel/ext';
 import type { TopologySubRuleId, Violation, ViolationTag } from '../diagnostics.ts';
 
 /** The index of the CEL rules, relative to the workspace root; `check json-schemas` validates it. */
@@ -9,7 +10,10 @@ export const CEL_RULES_FILE = join('fhevm-npm', 'cel', 'npm-manifest.rules.json'
 /** The rule books, relative to the workspace root: each rule's expression is `<book>/checks/<id>.cel`. */
 const RULE_BOOKS = 'rules';
 
-/** One rule: the entry keys `expr` returns break it, each a finding that says `message`. */
+/**
+ * One rule: the entries `expr` returns break it, each a finding that says `message`. An item is an entry key, or a
+ * `[key, detail]` pair whose detail the finding adds in brackets.
+ */
 export type CelRule = {
   readonly id: string;
   readonly message: string;
@@ -63,29 +67,35 @@ function celFiles(workspaceRoot: string): readonly string[] {
  */
 export function celFindings(rules: readonly CelRule[], facts: Facts): readonly Violation[] {
   return rules.flatMap((rule) => {
-    const keys = evaluate(rule, facts);
+    const items = evaluate(rule, facts);
     const tag: ViolationTag = /^NR-/.test(rule.id) ? (rule.id as ViolationTag) : 'cel';
     const subRule = /^TOPOR-/.test(rule.id) ? (rule.id as TopologySubRuleId) : undefined;
-    return keys.map((key) => ({
+    return items.map(({ key, detail }) => ({
       rule: tag,
       ...(subRule === undefined ? {} : { subRule }),
       packageKey: key,
-      message: `${rule.id}: ${rule.message}`,
+      message: `${rule.id}: ${rule.message}${detail === undefined ? '' : ` (${detail})`}`,
     }));
   });
 }
 
-function evaluate(rule: CelRule, facts: Facts): readonly string[] {
-  const result: unknown = run(rule.expr, { self: toCel(facts) });
+type Finding = { readonly key: string; readonly detail?: string };
+
+function evaluate(rule: CelRule, facts: Facts): readonly Finding[] {
+  const result: unknown = run(rule.expr, { self: toCel(facts) }, { funcs: strings });
   if (isCelError(result)) throw new Error(`${rule.id}: the CEL rule cannot be evaluated: ${result.message}`);
-  if (result === null || typeof result !== 'object' || !(Symbol.iterator in result)) {
+  if (typeof result === 'string' || result === null || typeof result !== 'object' || !(Symbol.iterator in result)) {
     throw new Error(`${rule.id}: the CEL rule returns ${String(result)}, not a list of entry keys`);
   }
-  const keys = [...(result as Iterable<unknown>)];
-  if (!keys.every((key) => typeof key === 'string')) {
+  return [...(result as Iterable<unknown>)].map((item) => {
+    if (typeof item === 'string') return { key: item };
+    const pair =
+      item !== null && typeof item === 'object' && Symbol.iterator in item ? [...(item as Iterable<unknown>)] : [];
+    if (pair.length === 2 && typeof pair[0] === 'string' && typeof pair[1] === 'string') {
+      return { key: pair[0], detail: pair[1] };
+    }
     throw new Error(`${rule.id}: the CEL rule returns a list that holds something other than entry keys`);
-  }
-  return keys as string[];
+  });
 }
 
 /** JSON as CEL's documented input: an object becomes a `Map`, the type CEL reads as a map. */

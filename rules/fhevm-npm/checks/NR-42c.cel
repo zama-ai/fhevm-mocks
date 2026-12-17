@@ -3,3 +3,4 @@ self.packages.filter(k, has(self.packages[k].generation) && self.packages[k].pin
     && self.packages[o].generation == self.packages[k].generation
     && self.packages[o].pins.exists(w, w.repository == v.repository
       && (w.tag != v.tag || w.commit != v.commit)))))
+  .map(k, [k, 'pins: ' + self.packages[k].pins.map(v, v.tag + ' ' + v.commit).join(', ')])

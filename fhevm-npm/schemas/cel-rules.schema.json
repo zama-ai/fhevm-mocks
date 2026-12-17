@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/zama-ai/fhevm/blob/main/sdk/fhevm-npm/schemas/cel-rules.schema.json",
   "title": "CEL rules",
-  "description": "The rules a JSON Schema cannot express, by ID and message. Each rule's CEL expression is the file `rules/<book>/checks/<id>.cel` of the book that holds the rule: it reads `self`, the facts document (npm-manifest.json, each entry with `packageJson`, `generation`, `pins` and `devOwners`), and returns the list of entry keys that break the rule. `fhevm-npm check cel` evaluates them.",
+  "description": "The rules a JSON Schema cannot express, by ID and message. Each rule's CEL expression is the file `rules/<book>/checks/<id>.cel` of the book that holds the rule: it reads `self`, the facts document (npm-manifest.json, each entry with `packageJson`, `generation`, `pins` and `devOwners`), and returns the entries that break the rule: each an entry key, or a `[key, detail]` pair whose detail the finding adds in brackets. `fhevm-npm check cel` evaluates them.",
   "type": "object",
   "required": ["$schema", "rules"],
   "additionalProperties": false,

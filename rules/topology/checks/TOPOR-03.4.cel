@@ -3,3 +3,4 @@ self.packages.filter(k, self.packages[k].kind == 'published' && self.packages[k]
   && self.packages.exists(o, o != k && self.packages[o].kind == 'published' && self.packages[o].member
     && has(self.packages[o].packageJson.name)
     && self.packages[o].packageJson.name == self.packages[k].packageJson.name))
+  .map(k, [k, 'name ' + self.packages[k].packageJson.name])
