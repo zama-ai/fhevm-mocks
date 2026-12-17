@@ -35,8 +35,8 @@ name: sdk-cleartext-publish-forge-soldeer
 #
 # Jobs, in order (resolve -> prepare -> publish -> verify -> consumer-test):
 #   resolve  no secret. Gate, the release commit and its version.
-#   prepare  no secret. pkg/ is what npm publishes, npm first, Soldeer state, build and check the zip, hand
-#            the files over.
+#   prepare  no secret. pkg/ is what npm publishes (check distribution npm-equals-git), npm first, Soldeer
+#            state, build and check the zip, hand the files over.
 #   token-check  pre-check only (check_only). The token reaches the job and soldeer.xyz accepts it; nothing
 #            pushed. Environment `soldeer-publish`, no checkout.
 #   publish  the job with the Soldeer token that pushes (environment `soldeer-publish`, release/* only). No
@@ -254,7 +254,7 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '>=22.23.4 <23'
-          package-manager-cache: 'false' # nothing is installed from npm here
+          package-manager-cache: 'false' # only fhevm-npm's lockfile, step 2
 
       # -----------------------------------------------------------------------
       # 1. The payload: pkg/ at the release commit
@@ -285,40 +285,32 @@ jobs:
           echo "sha256=${sha256}" >> "$GITHUB_OUTPUT"
 
       # -----------------------------------------------------------------------
-      # 2. The payload is what npm publishes
+      # 2. The payload is what npm publishes (DISTR-07)
       #    Soldeer gets pkg/ as is; npm gets what `fhevm-npm-cli publish pack`
-      #    makes of it: package.json rewritten as JSON.stringify(…, null, 2),
-      #    its `file:` dependencies turned into ranges, and only the files that
-      #    `files` keeps. The two are equal only if none of that changes
-      #    anything. Checked in every mode, so the release pre-check catches a
-      #    difference before npm publishes, instead of step 4 after it.
+      #    makes of it: package.json rendered (its `file:` dependencies turned
+      #    into ranges, written as JSON.stringify(…, null, 2)), and only the
+      #    files that `files` keeps. `check distribution npm-equals-git`
+      #    compares that tarball with pkg/ at the release commit, path by path
+      #    and byte by byte. Checked in every mode, so the release pre-check
+      #    catches a difference before npm publishes, instead of step 4 after
+      #    it. The CLI needs fhevm-npm's own dependencies, installed from its
+      #    lockfile behind safe-chain; this job holds no secret.
       # -----------------------------------------------------------------------
+      - name: Install safe-chain
+        shell: bash
+        run: |
+          # Same immutable release asset as sdk-cleartext-publish-package.yml.
+          curl -fsSL https://github.com/AikidoSec/safe-chain/releases/download/1.5.3/install-safe-chain.sh | sh -s -- --ci
+
+      - name: Install the CLI dependencies
+        run: npm --prefix fhevm-npm ci --no-audit --no-fund
+
       - name: Refuse a payload npm would publish differently
         run: |
           set -euo pipefail
-          out="${RUNNER_TEMP}/payload"
-          node -e '
-            const fs = require("fs");
-            const text = fs.readFileSync(process.argv[1], "utf8");
-            const json = JSON.parse(text);
-            const links = ["dependencies", "peerDependencies", "optionalDependencies", "devDependencies"]
-              .flatMap((field) => Object.entries(json[field] ?? {}).map(([name, spec]) => [field, name, spec]))
-              .filter(([, , spec]) => String(spec).startsWith("file:"));
-            if (links.length > 0) {
-              console.log(`::error::package.json has file: dependencies, which npm publishes rewritten: ${links.map((l) => l.join(" ")).join(", ")}`);
-              process.exit(1);
-            }
-            if (text !== `${JSON.stringify(json, null, 2)}\n`) {
-              console.log("::error::package.json is not in the format publish pack writes (JSON.stringify(…, null, 2) and a newline)");
-              process.exit(1);
-            }
-          ' "$out/package.json"
-          packed="$(cd "$out" && npm pack --dry-run --json --ignore-scripts | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8"))[0].files.map((f) => f.path).sort().join("\n")')"
-          tracked="$(cd "$out" && find . -type f | sed 's|^\./||' | sort)"
-          diff <(echo "$tracked") <(echo "$packed") \
-            || { echo "::error::npm pack keeps other files than ${PAYLOAD} holds (< only in pkg/, > only in npm)"; exit 1; }
-          echo "npm publishes ${PAYLOAD} as is: no file: dependency, package.json unchanged, every file kept"
-          echo "| npm would publish the payload as is | ✅ no \`file:\` dependency, package.json unchanged, every file kept |" >> "$GITHUB_STEP_SUMMARY"
+          ./fhevm-npm-cli check distribution npm-equals-git "${PAYLOAD}"
+          echo "npm publishes ${PAYLOAD} as is: the same files, with the same bytes"
+          echo "| npm would publish the payload as is (DISTR-07) | ✅ the same files, with the same bytes |" >> "$GITHUB_STEP_SUMMARY"
 
       # -----------------------------------------------------------------------
       # 3. npm first
