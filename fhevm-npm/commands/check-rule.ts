@@ -14,6 +14,7 @@ import {
   vendoredOriginViolations,
 } from '../base/checks/vendoring-rules.ts';
 import { isJsonObject } from '../base/json.ts';
+import { decideVersr01, decideVersr02, decideVersr03, decideVersr04 } from '../base/checks/versioning-rules.ts';
 import { regLookup } from '../base/reg.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
 import { npmManifestIssues, parseNpmManifest } from '../manifest.ts';
@@ -76,16 +77,13 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'VENDR-01': (input: RuleChecksInput) => decideVendoringDeclaration(input.workspaceRoot, input.manifest),
   'VENDR-02': (input: RuleChecksInput) => decided(vendoredOriginViolations(input.workspaceRoot, input.manifest)),
   'VENDR-03': (input: RuleChecksInput) => decideUpstream(input.workspaceRoot, input.manifest, input.upstream),
-  // Its CEL sub-rule VERSR-01.4 runs; the rest waits for phase 4, so the rule is never passed on .4 alone.
   // The schema's findings on its fields are the loader's rejections, routed by loaderIssueSubRule (A4); the loader and
   // the schema reject the same values (TOPOR-02.5).
   'DISTR-01': () => decided([]),
-  'VERSR-01': () => ({
-    violations: [],
-    undecided: [
-      'VERSR-01.1 to VERSR-01.3, and the 0.0.0 exemption of VERSR-01.4, are not checked here yet: run rules/versioning/checks/VERSR-01.sh',
-    ],
-  }),
+  'VERSR-01': (input: RuleChecksInput) => decideVersr01(input.workspaceRoot, input.manifest),
+  'VERSR-02': (input: RuleChecksInput) => decideVersr02(input.workspaceRoot, input.manifest),
+  'VERSR-03': (input: RuleChecksInput) => decideVersr03(input.workspaceRoot, input.manifest),
+  'VERSR-04': (input: RuleChecksInput) => decideVersr04(input.workspaceRoot, input.manifest),
 };
 
 /** The findings of checks that decide all of their part of the rule. */

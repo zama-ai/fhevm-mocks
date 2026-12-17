@@ -116,7 +116,7 @@ export type RequiredOptions = { readonly given: readonly string[]; readonly abse
  * The ID of a rule of rules/fhevm-npm/rules/, as `NR-01` or `NR-42a`, of rules/forge-fhevm-std/rules/, as
  * `FR-07`, of rules/global/rules/, as `R-07`, or of rules/distribution/rules/, as `DISTR-01`.
  */
-export type RuleId = `NR-${string}` | `FR-${string}` | `R-${string}` | `DISTR-${string}`;
+export type RuleId = `NR-${string}` | `FR-${string}` | `R-${string}` | `DISTR-${string}` | `VERSR-${string}`;
 
 /** Commands outside the `check` group that only read, and so are checks too. */
 const READ_ONLY_CHECKS = new Set(['version check', 'publish check']);

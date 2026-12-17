@@ -1203,13 +1203,9 @@ function addCelRule(input: { readonly workspace: string; readonly id: string; re
   writeFileSync(join(input.workspace, 'rules', 'fixture', 'checks', `${input.id}.cel`), `${input.expr}\n`);
 }
 
-test('VERSR-01: not decided until phase 4, never passed on its CEL sub-rule alone', () => {
-  const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'VERSR-01' });
-
-  assert.equal(result.exitCode, 2, describe(result));
-  assert.match(
-    result.undecided.join('\n'),
-    /VERSR-01\.1 to VERSR-01\.3, and the 0\.0\.0 exemption of VERSR-01\.4, are not checked here yet: run rules\/versioning\/checks\/VERSR-01\.sh/,
-    describe(result),
-  );
+test('VERSR-01 to VERSR-04: check --rule decides each on the real tree, and each holds', () => {
+  for (const ruleId of ['VERSR-01', 'VERSR-02', 'VERSR-03', 'VERSR-04']) {
+    const result = checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
+    assert.deepEqual(result, { findings: [], undecided: [], exitCode: 0 }, `${ruleId}: ${describe(result)}`);
+  }
 });

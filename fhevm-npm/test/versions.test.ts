@@ -53,6 +53,7 @@ test('coverage is checked both ways: a payload without an entry, an entry withou
   assert.deepEqual(missing, [
     {
       rule: 'NR-36',
+      subRule: 'VERSR-01.2',
       packageKey: `./${VERSIONS_FILE}`,
       message: `'./plugin/pkg' is a published payload with no entry here`,
     },
@@ -80,6 +81,7 @@ test('values must be canonical SemVer; the order must follow the manifest', () =
   assert.deepEqual(reordered, [
     {
       rule: 'NR-36',
+      subRule: 'VERSR-01.3',
       packageKey: `./${VERSIONS_FILE}`,
       message: 'entries must follow npm-manifest.json order: ./library/pkg, ./plugin/pkg',
     },

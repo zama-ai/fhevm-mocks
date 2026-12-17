@@ -61,7 +61,7 @@ export function validateVersionGraph(manifest: NpmManifest, versions: VersionsFi
 }
 
 function coverage(key: string, message: string): Violation {
-  return { rule: 'NR-36', packageKey: `./${VERSIONS_FILE}`, message: `'${key}' ${message}` };
+  return { rule: 'NR-36', subRule: 'VERSR-01.2', packageKey: `./${VERSIONS_FILE}`, message: `'${key}' ${message}` };
 }
 
 function canonical(key: string, value: string): readonly Violation[] {
@@ -69,6 +69,7 @@ function canonical(key: string, value: string): readonly Violation[] {
   return [
     {
       rule: 'NR-36',
+      subRule: 'VERSR-01.1',
       packageKey: `./${VERSIONS_FILE}`,
       message: `'${key}' is "${value}", not canonical SemVer (x.y.z or x.y.z-pre)`,
     },
@@ -83,6 +84,7 @@ function orderViolations(expected: readonly string[], actual: readonly string[])
   return [
     {
       rule: 'NR-36',
+      subRule: 'VERSR-01.3',
       packageKey: `./${VERSIONS_FILE}`,
       message: `entries must follow npm-manifest.json order: ${inManifestOrder.join(', ')}`,
     },

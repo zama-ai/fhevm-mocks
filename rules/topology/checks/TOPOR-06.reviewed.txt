@@ -26,6 +26,7 @@ fhevm-npm/base/checks/generation-parity.ts:tagged = git(['rev-parse', '--verify'
 fhevm-npm/base/checks/generation-parity.ts:} else if (!succeeds(git, ['merge-base', '--is-ancestor', commit, branch], repoRoot)) {
 fhevm-npm/base/checks/repository-root-use.ts:/show-toplevel|show-prefix|gitRepositoryRoot|resolveRepoRoot|gitRepoRoot|\b(repositoryRoot|repoRoot)\b/;
 fhevm-npm/base/checks/repository-root-use.ts:const PATHSPEC = /'--', /;
+fhevm-npm/base/releases.ts:const prefix = git(['rev-parse', '--show-prefix'], workspaceRoot).trim();
 fhevm-npm/base/repository.ts:export function gitRepositoryRoot(path: string): string {
 fhevm-npm/base/repository.ts:readonly repositoryRoot: string;
 fhevm-npm/base/repository.ts:return execFileSync('git', ['-C', path, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
