@@ -11,7 +11,7 @@
 import { execFileSync } from 'node:child_process';
 import { matchesGlob } from 'node:path';
 
-import type { NpmManifest } from '../../manifest.ts';
+import { type NpmManifest, isNpmPackage } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
 import { packageJsonPath } from './package-names.ts';
 import { type LoadedPackage, loadPackages } from '../npm.ts';
@@ -51,9 +51,9 @@ export function inspectPublishedFiles(
   };
 }
 
-/** A mirror-only payload's directory IS the mirror, so its unpublished files are the point, not a defect. */
+/** An npm package (DISTD-04): a Git-only entry's directory is its destination, so its unpublished files are the point. */
 function isNpmDistributedPayload(pkg: LoadedPackage): boolean {
-  return pkg.inventory.kind === 'published' && (pkg.inventory.distribution ?? ['npm']).includes('npm');
+  return pkg.inventory.kind === 'published' && isNpmPackage(pkg.inventory);
 }
 
 export function validatePublishedFiles(pkg: LoadedPackage, probes: PublishedFilesProbes): readonly Violation[] {

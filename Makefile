@@ -337,11 +337,10 @@ check-safechain: ## Check every lockfile against safe-chain's 48h minimum packag
 
 # Rehearse a release before anything is published: compile (as the release jobs do), then pack, `publish check`,
 # ask the registry and audit every payload the release publishes, with one line per payload at the end. The set is
-# every npm-distributed payload minus previous generations; hardhat/v2 is kept in the tree but no longer released, so
-# it is excluded here. A dependency on another payload of the set is satisfied by its fresh tarball, since none is on
-# npm yet.
-publish-rehearse: compile ## Compile, then pack, check and audit every payload a release publishes (hardhat/v2 excluded)
-	$(call run-fhevm-npm,publish rehearse --exclude ./hardhat/v2/plugin/pkg)
+# every payload whose distribution.npm.release is here, read from npm-manifest.json. A dependency on another payload of
+# the set is satisfied by its fresh tarball, since none is on npm yet.
+publish-rehearse: compile ## Compile, then pack, check and audit every payload a release publishes
+	$(call run-fhevm-npm,publish rehearse)
 
 # Deliberately NOT `git clean`: pattern-based deletion cannot distinguish a build output from a
 # developer's .vscode or .env, and gitignored files are invisible to the spotless guard — an editor
@@ -749,7 +748,7 @@ compile-hh-v3-template: compile-hh-v3-plugin ## Compile the Hardhat v3 template
 	@echo "==> compile $(DIR_HH_V3_TEMPLATE)"
 	$(call run-hh-v3,$(W_HH_V3_TEMPLATE),compile)
 
-compile-hh-v2-template: compile-hh-v2-plugin ## Compile the mirrored Hardhat v2 template
+compile-hh-v2-template: compile-hh-v2-plugin ## Compile the Hardhat v2 template
 	@echo "==> compile $(DIR_HH_V2_TEMPLATE)"
 	$(call run-hh-v2,$(W_HH_V2_TEMPLATE),compile)
 
@@ -763,7 +762,7 @@ compile-hh-v2-e2e: compile-hh-v2-plugin ## Compile the Hardhat v2 e2e suite
 # Check graph
 ########################################################################################################
 
-.PHONY: check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
+.PHONY: check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
 
 check-npm-cli: check-npm-cli-post-build # Internal: run every fhevm-npm check in lifecycle order
 
@@ -861,15 +860,6 @@ check-fhetest-fixtures: ## Check FHETestFixtures.sol against fhetest-deployments
 check-std-fhevm-chains: ## Check StdFhevmChains.sol, the chain tables of its reference page and the default groups of defaultFhevmGroup against fhevm-chains.config.json
 	cd $(DIR_FORGE_STD) && node internal/cli/generateStdFhevmChains.ts --check
 
-# Not wired into `check-pre` or `ci`: the mirror spec is not implemented yet. Running it today reports 7
-# violations, but they are the spec's gaps rather than real drift — it has not been taught about the
-# workspace adaptations (renamed eslint/prettier configs, dropped .vscode/). The target exists so the
-# work stays visible and addressable; swap the echo for the real check once the spec lands.
-check-mirror: ## Verify the hardhat template still mirrors upstream byte-for-byte (NOT YET IMPLEMENTED)
-	@echo "⚠️  Not Yet Implemented Warning: check-mirror is a placeholder."
-	@echo "⚠️  The mirror spec does not yet describe this workspace's adaptations, so the real check"
-	@echo "⚠️  ($(DIR_HH_V2_TEMPLATE) -> npm run check:mirror) still reports false violations."
-
 # The prerequisites are `compile`'s, deliberately: both checks below validate literal paths across every
 # package, and build output is among those paths — the templates' gitignored `types/`, and each plugin
 # payload's `_esm`/`_types`, which its own `exports` and `types` name. A prerequisite list narrower than
@@ -936,7 +926,7 @@ lint-forge-std: compile-forge-std ## Lint forge-fhevm-std: eslint + tsc over int
 lint-hh-v2-plugin: compile-cleartext-v-cur ## Lint the Hardhat v2 plugin (its types resolve through <vN>'s pkg)
 	$(call run-hh-v2,$(W_HH_V2_PLUGIN),lint)
 
-lint-hh-v2-template: compile-hh-v2-plugin ## Lint the mirrored Hardhat v2 template against the built plugin
+lint-hh-v2-template: compile-hh-v2-plugin ## Lint the Hardhat v2 template against the built plugin
 	$(call run-hh-v2,$(W_HH_V2_TEMPLATE),lint)
 
 lint-hh-v2-e2e: compile-hh-v2-plugin ## Lint Hardhat v2 e2e (self-provides typechain; needs the built plugin)

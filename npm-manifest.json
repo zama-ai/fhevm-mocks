@@ -72,6 +72,7 @@
   "envVarNames": [
     "<ALIAS>_RPC_URL",
     "ACL_CONTRACT_ADDRESS",
+    "ACL_OWNER_ADDRESS",
     "ALLOWED_REF",
     "ANVIL_PORT",
     "ANVIL_RPC_URL",
@@ -165,6 +166,7 @@
     "SEPOLIA_RPC_URL",
     "SKIP_FORK_TESTS",
     "TARBALL",
+    "UPGRADE_ADMIN_ADDRESS",
     "VERSION",
     "ZAMA_FHEVM_API_KEY"
   ],
@@ -177,9 +179,17 @@
     "FOUNDRY_OUT",
     "FOUNDRY_PROFILE",
     "FOUNDRY_REMAPPINGS",
+    "GH_TOKEN",
+    "GIT_AUTHOR_DATE",
+    "GIT_AUTHOR_EMAIL",
+    "GIT_AUTHOR_NAME",
+    "GIT_COMMITTER_DATE",
+    "GIT_COMMITTER_EMAIL",
+    "GIT_COMMITTER_NAME",
     "GIT_CONFIG_COUNT",
     "GIT_CONFIG_KEY_<N>",
     "GIT_CONFIG_VALUE_<N>",
+    "GIT_INDEX_FILE",
     "HARDHAT_DISABLE_TELEMETRY",
     "HARDHAT_NETWORK",
     "NODE_OPTIONS",
@@ -197,7 +207,7 @@
   "packageJson": {
     "published": {
       "required": ["name", "version", "description", "license", "repository"],
-      "excluded": ["private"]
+      "excluded": []
     },
     "dev": {
       "required": [],
@@ -394,9 +404,6 @@
         "cjs": ["./host-contracts-cleartext/v13/test-consumer/cjs"],
         "esm": ["./host-contracts-cleartext/v13/test-consumer/esm"]
       },
-      "mirror": {
-        "repository": "https://github.com/zama-ai/host-contracts-cleartext"
-      },
       "note": "Deliberately not a member: it shares its published name with v14/pkg, and listing both would make that name ambiguous.",
       "vendored": [
         {
@@ -549,8 +556,8 @@
         "cjs": ["./host-contracts-cleartext/v14/test-consumer/cjs"],
         "esm": ["./host-contracts-cleartext/v14/test-consumer/esm"]
       },
-      "mirror": {
-        "repository": "https://github.com/zama-ai/host-contracts-cleartext"
+      "distribution": {
+        "npm": { "release": "here", "since": "0.14.0" }
       },
       "note": "The only generation whose published package is a member, so the shared name resolves to exactly one directory.",
       "vendored": [
@@ -821,6 +828,16 @@
       "member": true,
       "dependencyGroup": "forge-fhevm-std",
       "consumerTests": { "esm": ["./foundry/forge-fhevm-std/test-consumer/esm"] },
+      "distribution": {
+        "npm": { "release": "here", "since": "0.13.0" },
+        "git": {
+          "repository": "https://github.com/zama-ai/fhevm-forge",
+          "content": { "kind": "tree" },
+          "history": { "layout": "lines", "since": "0.13.0" },
+          "sync": { "mode": "one-way" }
+        },
+        "soldeer": { "name": "@fhevm-forge", "since": "0.14.1" }
+      },
       "note": "Solidity-only payload: `exports` maps ./src/* and ./package.json and nothing else. Its consumer proves the installed package compiles by resolution: every shipped .sol resolves every import by package name.",
       "generated": [
         {
@@ -895,6 +912,9 @@
       "consumerTests": {
         "cjs": ["./hardhat/v2/fhevm-hardhat-template/pkg"]
       },
+      "distribution": {
+        "npm": { "release": "none" }
+      },
       "vendored": [
         {
           "relPath": "./src/internal/vendored",
@@ -912,7 +932,7 @@
       ]
     },
     "./hardhat/v2/fhevm-hardhat-template": {
-      "kind": "dev",
+      "kind": "internal-consumer",
       "type": "esm",
       "browser": false,
       "name": "@fhevm/hardhat-template-v2-dev",
@@ -920,22 +940,18 @@
       "member": true,
       "memberOf": "./hardhat/v2",
       "dependencyGroup": "hardhat/v2",
-      "note": "Dev owner for the workspace-native template. Its check:mirror script invokes the package-specific fhevm-npm comparison against the public repository.",
-      "publishedRelPath": "./hardhat/v2/fhevm-hardhat-template/pkg"
+      "note": "Private workspace tooling for the Hardhat v2 template project: its Prettier, ESLint and Forge scripts and configuration."
     },
     "./hardhat/v2/fhevm-hardhat-template/pkg": {
-      "kind": "published",
+      "kind": "internal-consumer",
       "type": "cjs",
       "browser": false,
-      "name": "fhevm-hardhat-template-v2",
+      "name": "fhevm-hardhat-template-v2-dev",
+      "private": true,
       "member": true,
       "memberOf": "./hardhat/v2",
       "dependencyGroup": "hardhat/v2",
-      "distribution": ["mirror"],
-      "mirror": {
-        "repository": "https://github.com/zama-ai/fhevm-hardhat-template"
-      },
-      "note": "The WORKSPACE-NATIVE template: an ordinary cluster member, free to differ from the public repository. check-mirror clones github.com/zama-ai/fhevm-hardhat-template and applies the package-specific package.json transformation implemented in fhevm-npm before comparing tracked files; the public lockfile and CI-only files are excluded. Consumer fidelity is proven independently by test-consumer."
+      "note": "The workspace-native Hardhat v2 template project: a consumer of the Hardhat 2 plugin, not distributed."
     },
     "./hardhat/v2/e2e": {
       "kind": "internal-consumer",
@@ -986,6 +1002,9 @@
       "consumerTests": {
         "esm": ["./hardhat/v3/plugin/test-consumer/esm", "./hardhat/v3/fhevm-hardhat-template/pkg"]
       },
+      "distribution": {
+        "npm": { "release": "here", "since": "0.13.0" }
+      },
       "note": "One published package per hardhat generation: the v2 payload stays @fhevm/hardhat-plugin, this one is @fhevm/hardhat-plugin-v3, versioned on the FHEVM protocol line it targets (0.13.x).",
       "vendored": [
         {
@@ -1004,7 +1023,7 @@
       ]
     },
     "./hardhat/v3/fhevm-hardhat-template": {
-      "kind": "internal-consumer",
+      "kind": "dev",
       "type": "esm",
       "browser": false,
       "name": "@fhevm/hardhat-template-v3-dev",
@@ -1012,18 +1031,27 @@
       "member": true,
       "memberOf": "./hardhat/v3",
       "dependencyGroup": "hardhat/v3",
-      "note": "Private workspace tooling for the Hardhat v3 template project. It is not published; mirror metadata will be added after the destination repository is decided."
+      "publishedRelPath": "./hardhat/v3/fhevm-hardhat-template/pkg",
+      "note": "Dev owner for the Hardhat v3 template: its Prettier, ESLint and Forge scripts and configuration. Never published."
     },
     "./hardhat/v3/fhevm-hardhat-template/pkg": {
-      "kind": "internal-consumer",
+      "kind": "published",
       "type": "esm",
       "browser": false,
-      "name": "fhevm-hardhat-template-v3-dev",
-      "private": true,
+      "name": "fhevm-hardhat-template",
       "member": true,
       "memberOf": "./hardhat/v3",
       "dependencyGroup": "hardhat/v3",
-      "note": "Private workspace-native Hardhat v3 template project. It is not published; mirror metadata will be added after the destination repository is decided."
+      "distribution": {
+        "git": {
+          "repository": "https://github.com/zama-ai/fhevm-hardhat-template",
+          "content": { "kind": "rendered" },
+          "history": { "layout": "main", "since": null },
+          "sync": { "mode": "two-way", "base": null, "baseSource": null },
+          "destinationOnly": [".github/**"]
+        }
+      },
+      "note": "The Hardhat v3 template, Git-only: mirrored to zama-ai/fhevm-hardhat-template, never published to npm."
     },
     "./hardhat/v3/e2e": {
       "kind": "internal-consumer",

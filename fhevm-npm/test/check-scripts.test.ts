@@ -13,7 +13,8 @@ import {
   validatePrettierConfigs,
   validateScripts,
 } from '../base/checks/scripts.ts';
-import { loadedPackage } from './helpers.ts';
+import type { Distribution } from '../manifest.ts';
+import { GIT_ONLY_DISTRIBUTION, loadedPackage, NPM_DISTRIBUTION } from './helpers.ts';
 
 test('a published package with no dev owner breaks the one-owner rule, not the vendored check names', () => {
   const published = publishedPackage({ vendored: [vendoredCapability()] });
@@ -42,17 +43,15 @@ test('accepts conventional scripts on each resolved test owner', () => {
     check: 'npm run check:publint && npm run check:vendored-origin',
     'test:consumer': 'node ./test-consumer.ts',
     'check:vendored-origin': 'node ./check-vendored-origin.ts',
-    'check:mirror': 'node ./check-mirror.ts',
   });
   const published = publishedPackage({
     vendored: [vendoredCapability()],
-    mirror: mirrorCapability(),
     consumerTests: { cjs: ['./library/test-consumer/cjs'] },
   });
   const standalone = loadedPackage(
     './standalone',
-    { kind: 'standalone', name: 'consumer', member: false, mirror: mirrorCapability() },
-    { name: 'consumer', scripts: { 'check:mirror': 'node ./check-mirror.ts' } },
+    { kind: 'standalone', name: 'consumer', member: false },
+    { name: 'consumer' },
   );
 
   assert.deepEqual(
@@ -77,7 +76,7 @@ test('reports missing scripts and unresolved owners', () => {
       kind: 'published',
       name: '@scope/orphan',
       member: false,
-      mirror: mirrorCapability(),
+      distribution: NPM_DISTRIBUTION,
       consumerTests: { cjs: ['./orphan/test-consumer/cjs'] },
     },
     { name: '@scope/orphan' },
@@ -115,7 +114,7 @@ test('reports missing scripts and unresolved owners', () => {
 // TOPOR-05.4, 05.6 and 05.7 (no scripts on an npm-distributed payload, pack:tarball of its owner, check:publint and
 // test:consumer only on dev) are CEL rules: test/check-cel.test.ts.
 
-test('preserves the upstream packaging, consumer, formatting and linting policy of a mirror-only payload', () => {
+test('holds a Git-only payload to the formatting policy: no Solidity in Prettier, Forge scripts on its owner', () => {
   const owner = devOwner({
     compile: 'tsc',
     clean: 'rm -rf ./dist *.tsbuildinfo',
@@ -128,7 +127,7 @@ test('preserves the upstream packaging, consumer, formatting and linting policy 
     check: 'npm run check:publint',
   });
   const published = publishedPackage(
-    { distribution: ['mirror'] },
+    { distribution: GIT_ONLY_DISTRIBUTION },
     {
       'prettier:check': 'prettier --check "contracts/**/*.sol"',
       'prettier:write': 'prettier --write "contracts/**/*.sol"',
@@ -137,7 +136,23 @@ test('preserves the upstream packaging, consumer, formatting and linting policy 
 
   assert.deepEqual(
     validateScripts([owner, published], (pkg) => pkg.key === published.key),
-    [],
+    [
+      {
+        rule: 'NR-44',
+        packageKey: './library/pkg/package.json',
+        message: "'prettier:check' must not target Solidity; use 'forge:fmt:check'",
+      },
+      {
+        rule: 'NR-44',
+        packageKey: './library/pkg/package.json',
+        message: "'prettier:write' must not target Solidity; use 'forge:fmt'",
+      },
+      ...['forge:fmt', 'forge:fmt:check', 'forge:lint'].map((script) => ({
+        rule: 'forge-scripts',
+        packageKey: './library/package.json',
+        message: `package must define a non-empty '${script}' script for package './library/pkg' containing Solidity`,
+      })),
+    ],
   );
 });
 
@@ -163,7 +178,7 @@ test('forbids lint and Prettier configs on a dev owner containing only package.j
   );
   const payload = loadedPackage(
     './mirror/pkg',
-    { kind: 'published', name: 'mirror', member: true, distribution: ['mirror'] },
+    { kind: 'published', name: 'mirror', member: true, distribution: GIT_ONLY_DISTRIBUTION },
     { name: 'mirror', type: 'commonjs' },
   );
 
@@ -261,7 +276,7 @@ test('accepts a manifest-selected consumer instead of a sibling fixture', () => 
       kind: 'published',
       name: 'template',
       member: true,
-      distribution: ['mirror'],
+      distribution: GIT_ONLY_DISTRIBUTION,
     },
     {
       name: 'template',
@@ -380,7 +395,7 @@ test('validates each format-specific consumer fixture', () => {
         rule: 'NR-54',
         packageKey: './library/test-consumer/cjs/package.json',
         message:
-          "consumer must be a non-member 'standalone' fixture, or a member 'internal-consumer' or mirror-only 'published' template; found kind 'standalone' with member=true",
+          "consumer must be a non-member 'standalone' fixture, or a member 'internal-consumer' or Git-only 'published' template; found kind 'standalone' with member=true",
       },
       {
         rule: 'NR-54',
@@ -736,7 +751,6 @@ test('requires every generator and deliverable check to be reachable from its ve
       scripts: {
         check: 'npm run check:sizes',
         'check:exports': 'node ./generate.ts --check',
-        'check:mirror': 'node ./check-mirror.ts',
         'check:sizes': 'node ./check-sizes.ts',
         'check:stray': 'node ./check-stray.ts',
         clean: 'rm -rf dist *.tsbuildinfo',
@@ -1113,7 +1127,7 @@ test('forbids portable package configs from importing workspace files', () => {
       scripts: { 'prettier:check': 'prettier --check .' },
     },
   );
-  const published = publishedPackage({ distribution: ['mirror'] });
+  const published = publishedPackage({ distribution: GIT_ONLY_DISTRIBUTION });
   const listFiles = (directory: string): readonly string[] => {
     if (directory === '/workspace/template/pkg') return ['prettier.config.js'];
     if (directory === '/workspace/library/pkg') return ['eslint.config.js'];
@@ -1418,8 +1432,7 @@ function devOwner(scripts: Readonly<Record<string, string>>) {
 function publishedPackage(
   capabilities: {
     readonly vendored?: ReturnType<typeof vendoredCapability>[];
-    readonly mirror?: ReturnType<typeof mirrorCapability>;
-    readonly distribution?: ('npm' | 'mirror')[];
+    readonly distribution?: Distribution;
     readonly consumerTests?: { readonly cjs?: string[]; readonly esm?: string[] };
   },
   scripts?: Readonly<Record<string, string>>,
@@ -1427,7 +1440,7 @@ function publishedPackage(
 ) {
   return loadedPackage(
     './library/pkg',
-    { kind: 'published', name: '@scope/library', member: true, ...capabilities },
+    { kind: 'published', name: '@scope/library', member: true, distribution: NPM_DISTRIBUTION, ...capabilities },
     { name: '@scope/library', version: '1.0.0', scripts, ...packageJson },
   );
 }
@@ -1450,10 +1463,6 @@ function consumerFixture(moduleKind: 'cjs' | 'esm', ownerKey = './library', payl
       devDependencies: { [payloadName]: 'file:../../pkg' },
     },
   );
-}
-
-function mirrorCapability() {
-  return { repository: 'https://github.com/example/project' } as const;
 }
 
 function vendoredCapability() {

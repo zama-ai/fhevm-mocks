@@ -1,7 +1,8 @@
 {
-  "name": "fhevm-hardhat-template-v2",
-  "version": "0.14.2",
+  "name": "fhevm-hardhat-template-v2-dev",
+  "version": "0.0.0",
   "description": "Hardhat v2 based template for developing FHEVM Solidity smart contracts",
+  "private": true,
   "license": "BSD-3-Clause-Clear",
   "type": "commonjs",
   "homepage": "https://github.com/zama-ai/fhevm-hardhat-template/README.md",
@@ -30,7 +31,7 @@
   "scripts": {
     "build:ts": "tsc --project tsconfig.json",
     "chain": "hardhat node --network hardhat --no-deploy",
-    "clean": "rimraf ./fhevmTemp ./artifacts ./cache ./coverage ./types ./coverage.json ./dist && npm run typechain",
+    "clean": "rimraf ./fhevmTemp ./artifacts ./cache ./coverage ./types ./coverage.json ./dist ./*.tsbuildinfo && npm run typechain",
     "compile": "cross-env TS_NODE_TRANSPILE_ONLY=true hardhat compile",
     "coverage": "cross-env SOLIDITY_COVERAGE=true hardhat coverage --solcoverjs ./.solcover.js --temp artifacts --testfiles \"test/**/*.ts\" && npm run typechain",
     "deploy:localhost": "hardhat deploy --network localhost",
@@ -38,8 +39,8 @@
     "lint": "npm run lint:ts && npm run prettier:check",
     "lint:ts": "eslint .",
     "postcompile": "npm run typechain",
-    "prettier:check": "prettier --check \"**/*.{js,json,md,sol,ts,yml}\"",
-    "prettier:write": "prettier --write \"**/*.{js,json,md,sol,ts,yml}\"",
+    "prettier:check": "prettier --check \"**/*.{js,json,md,ts,yml}\"",
+    "prettier:write": "prettier --write \"**/*.{js,json,md,ts,yml}\"",
     "test": "hardhat test",
     "test:sepolia": "hardhat test --network sepolia",
     "typechain": "cross-env TS_NODE_TRANSPILE_ONLY=true hardhat typechain",
@@ -50,7 +51,7 @@
     "encrypted-types": "^0.0.4"
   },
   "devDependencies": {
-    "@eslint/js": "^9.39.5",
+    "@eslint/js": "^10.0.1",
     "@fhevm/hardhat-plugin": "file:../../plugin/pkg",
     "@fhevm/sdk": "^0.14.9",
     "@nomicfoundation/hardhat-chai-matchers": "^2.1.2",
@@ -64,10 +65,9 @@
     "@types/node": "^22.20.5",
     "chai": "^4.5.0",
     "chai-as-promised": "^8.0.2",
-    "cross-env": "^7.0.3",
-    "eslint": "^9.39.5",
+    "cross-env": "^10.1.0",
+    "eslint": "^10.13.0",
     "eslint-config-prettier": "^10.1.8",
-    "ethers": "^6.17.0",
     "globals": "^17.13.0",
     "hardhat": "^2.29.1",
     "hardhat-deploy": "^0.11.45",
@@ -80,7 +80,7 @@
     "ts-generator": "^0.1.1",
     "ts-node": "^10.9.2",
     "typechain": "^8.3.2",
-    "typescript": "^5.9.3",
+    "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.0"
   },
   "overrides": {

@@ -79,49 +79,6 @@ export function validateGenerationDependencies(
 }
 
 /**
- * Rule NR-22, for a dependency that is not in any committed package.json: the spec a mirror patch
- * INJECTS into a rendered manifest. The patch's output is resolved as if it were declared by the
- * template package it targets, so a pin left on <vN-1> fails here rather than in the published mirror.
- */
-export function validateGenerationMirrorPatch(
-  manifest: NpmManifest,
-  packages: readonly LoadedPackage[],
-  templateKey: string,
-  injected: { readonly dependencies?: DependencyMap; readonly devDependencies?: DependencyMap },
-  patchLabel: string,
-): readonly Violation[] {
-  const template = packages.find((pkg) => pkg.key === templateKey);
-  if (template === undefined) {
-    return [
-      {
-        rule: 'NR-22',
-        packageKey: packageJsonPath(templateKey),
-        message: `${patchLabel} targets '${templateKey}', which is not a manifest package`,
-      },
-    ];
-  }
-  const declarations: DependencyDeclaration[] = [
-    ...Object.entries(injected.dependencies ?? {}).map(([name, spec]) => ({
-      field: 'dependencies' as const,
-      name,
-      spec,
-    })),
-    ...Object.entries(injected.devDependencies ?? {}).map(([name, spec]) => ({
-      field: 'devDependencies' as const,
-      name,
-      spec,
-    })),
-  ];
-  const violations: Violation[] = [];
-  for (const family of generationFamilies(manifest)) {
-    const familyPackages = packages.filter((pkg) => generationOf(family, pkg.key) !== undefined);
-    if (familyPackages.length === 0) continue;
-    validateSourceEdges(template, declarations, familyPackages, family, `${patchLabel}: `, violations);
-  }
-  return violations;
-}
-
-/**
  * Rule NR-23, both directions: every `sync-vendored` destination under a generation family's directory
  * sits in a live generation, and every live generation is among the directories that receive each face.
  *

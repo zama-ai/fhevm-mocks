@@ -14,7 +14,7 @@ import {
   validateWorkspaceMemberSpecs,
 } from '../base/checks/dependencies.ts';
 import { collectScriptPackageUses, commandInvokesBinary } from '../base/script-dependencies.ts';
-import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
+import { GIT_ONLY_DISTRIBUTION, loadedPackage, NPM_DISTRIBUTION, parseTestNpmManifest } from './helpers.ts';
 
 const root = loadedPackage(
   '.',
@@ -140,7 +140,7 @@ test('dependency sections must be alphabetically ordered', () => {
 test('rule NR-15 requires a file: link for a workspace member, and ignores external packages', () => {
   const target = loadedPackage(
     './library/pkg',
-    { kind: 'published', name: '@scope/library', member: true },
+    { kind: 'published', name: '@scope/library', member: true, distribution: NPM_DISTRIBUTION },
     { name: '@scope/library', version: '1.2.3' },
   );
   const consumer = (spec: string) =>
@@ -167,7 +167,7 @@ test('rule NR-15 requires a file: link for a workspace member, and ignores exter
 test('rule NR-15 accepts a file: link only when it resolves to the member of that name', () => {
   const target = loadedPackage(
     './plugin/pkg',
-    { kind: 'published', name: '@scope/plugin', member: true },
+    { kind: 'published', name: '@scope/plugin', member: true, distribution: NPM_DISTRIBUTION },
     { name: '@scope/plugin', version: '1.2.3' },
   );
   const consumer = loadedPackage(
@@ -176,8 +176,7 @@ test('rule NR-15 accepts a file: link only when it resolves to the member of tha
       kind: 'published',
       name: 'template',
       member: true,
-      distribution: ['mirror'],
-      mirror: { repository: 'https://example.com/template' },
+      distribution: GIT_ONLY_DISTRIBUTION,
     },
     {
       name: 'template',
@@ -198,12 +197,12 @@ test('rule NR-15 accepts a file: link only when it resolves to the member of tha
 test('rule NR-15 lets an npm-distributed package link only npm-published members', () => {
   const target = loadedPackage(
     './library/pkg',
-    { kind: 'published', name: '@scope/library', member: true },
+    { kind: 'published', name: '@scope/library', member: true, distribution: NPM_DISTRIBUTION },
     { name: '@scope/library', version: '1.2.3' },
   );
   const published = loadedPackage(
     './application/pkg',
-    { kind: 'published', name: '@scope/application', member: true, distribution: ['npm'] },
+    { kind: 'published', name: '@scope/application', member: true, distribution: NPM_DISTRIBUTION },
     {
       name: '@scope/application',
       version: '2.0.0',
@@ -222,7 +221,7 @@ test('rule NR-15 lets an npm-distributed package link only npm-published members
   );
   const crossSource = loadedPackage(
     './cluster/app/pkg',
-    { kind: 'published', name: '@scope/app', member: true, memberOf: './cluster', distribution: ['npm'] },
+    { kind: 'published', name: '@scope/app', member: true, memberOf: './cluster', distribution: NPM_DISTRIBUTION },
     { name: '@scope/app', version: '1.0.0', dependencies: { '@scope/library': 'file:../../../library/pkg' } },
   );
   assert.deepEqual(validateWorkspaceMemberSpecs([root, clusterRoot, target, crossSource]), []);
@@ -235,7 +234,7 @@ test('rule NR-15 lets an npm-distributed package link only npm-published members
   );
   const linksPrivate = loadedPackage(
     './cluster/app/pkg',
-    { kind: 'published', name: '@scope/app', member: true, memberOf: './cluster', distribution: ['npm'] },
+    { kind: 'published', name: '@scope/app', member: true, memberOf: './cluster', distribution: NPM_DISTRIBUTION },
     { name: '@scope/app', version: '1.0.0', dependencies: { '@scope/helper-dev': 'file:../../../helper' } },
   );
   const privateLink = validateWorkspaceMemberSpecs([root, clusterRoot, privateTarget, linksPrivate]);
@@ -243,15 +242,14 @@ test('rule NR-15 lets an npm-distributed package link only npm-published members
   assert.match(privateLink[0]?.message ?? '', /must not link private/);
 });
 
-test('rule NR-16 rejects tarball dependencies even in mirror-only consumers', () => {
+test('rule NR-16 rejects tarball dependencies even in Git-only consumers', () => {
   const consumer = loadedPackage(
     './template/pkg',
     {
       kind: 'published',
       name: 'template',
       member: true,
-      distribution: ['mirror'],
-      mirror: { repository: 'https://example.com/template' },
+      distribution: GIT_ONLY_DISTRIBUTION,
     },
     {
       name: 'template',
@@ -330,12 +328,12 @@ test('rule NR-31 matches private root specs including ranges and standalone cons
   );
   const published = loadedPackage(
     './published',
-    { kind: 'published', name: 'published', member: false },
+    { kind: 'published', name: 'published', member: false, distribution: NPM_DISTRIBUTION },
     { peerDependencies: { viem: '^2.55.19' } },
   );
   const mirror = loadedPackage(
     './mirror',
-    { kind: 'published', name: 'mirror', member: false, distribution: ['mirror'] },
+    { kind: 'published', name: 'mirror', member: false, distribution: GIT_ONLY_DISTRIBUTION },
     { devDependencies: { typescript: '^5.9.3' } },
   );
   assert.deepEqual(validatePrivateRootPins([rangedRoot, aligned, published, mirror], new Map()), []);
@@ -349,7 +347,7 @@ test("rule NR-35 requires published dependency range floors to equal the workspa
   );
   const valid = loadedPackage(
     './valid/pkg',
-    { kind: 'published', name: '@scope/valid', member: true },
+    { kind: 'published', name: '@scope/valid', member: true, distribution: NPM_DISTRIBUTION },
     {
       dependencies: { ethers: '~6.17.0', unrelated: '1.0.0' },
       peerDependencies: { viem: '^2.55.19' },
@@ -357,7 +355,7 @@ test("rule NR-35 requires published dependency range floors to equal the workspa
   );
   const invalid = loadedPackage(
     './invalid/pkg',
-    { kind: 'published', name: '@scope/invalid', member: true },
+    { kind: 'published', name: '@scope/invalid', member: true, distribution: NPM_DISTRIBUTION },
     {
       dependencies: { ethers: '>=6.17.0 <7' },
       peerDependencies: { viem: '^2.54.0' },
@@ -548,7 +546,7 @@ test('rule NR-18 requires every package a private package imports in its sources
   );
   const published = loadedPackage(
     './library/pkg',
-    { kind: 'published', name: '@scope/library', member: true },
+    { kind: 'published', name: '@scope/library', member: true, distribution: NPM_DISTRIBUTION },
     { name: '@scope/library' },
   );
 

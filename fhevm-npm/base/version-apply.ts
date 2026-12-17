@@ -11,10 +11,10 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-import type { NpmManifest } from '../manifest.ts';
+import { type NpmManifest, isNpmPublished } from '../manifest.ts';
 import { type ConsumerLockPin, readConsumerLockPins } from './checks/consumer-lockfiles.ts';
 import { type LoadedPackage, loadPackages } from './npm.ts';
-import { type RegistryFetch, distributionChannels, npmjsStatus } from './package-versions.ts';
+import { type RegistryFetch, npmjsStatus } from './package-versions.ts';
 import { compareVersions, parseVersion } from './semver.ts';
 import {
   type GeneratedVersion,
@@ -192,7 +192,7 @@ export async function guardNpmjs(
 ): Promise<void> {
   for (const transition of transitions) {
     const pkg = packages.find((candidate) => candidate.key === transition.key);
-    if (pkg === undefined || !distributionChannels(pkg.inventory).includes('npm')) continue;
+    if (pkg === undefined || !isNpmPublished(pkg.inventory)) continue;
     const name = pkg.packageJson.name ?? transition.key;
     const status = await npmjsStatus(name, transition.to, fetchRegistry);
     if (status.kind === 'published') throw new Error(`version apply: ${name}@${transition.to} is already on npmjs.com`);

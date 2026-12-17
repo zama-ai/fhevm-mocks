@@ -9,7 +9,7 @@ import {
   topologicalOrder,
 } from '../base/publish-render.ts';
 import type { VersionsFile } from '../base/versions.ts';
-import { loadedPackage } from './helpers.ts';
+import { GIT_ONLY_DISTRIBUTION, loadedPackage, NPM_DISTRIBUTION } from './helpers.ts';
 
 const versions = (packages: Record<string, string>): VersionsFile => ({
   $schema: './fhevm-npm/schemas/versions.schema.json',
@@ -18,10 +18,10 @@ const versions = (packages: Record<string, string>): VersionsFile => ({
 });
 
 // sdk root: a library (npm+mirror) and a private helper; a cluster root: a plugin linking the library
-// cross-root, an owner for it, and a mirror-only template linking the plugin.
+// cross-root, an owner for it, and a Git-only template linking the plugin.
 const library = loadedPackage(
   './library/pkg',
-  { kind: 'published', name: '@scope/library', member: true, mirror: { repository: 'https://x/library' } },
+  { kind: 'published', name: '@scope/library', member: true, distribution: NPM_DISTRIBUTION },
   { name: '@scope/library', version: '0.13.4', dependencies: { zod: '^4.0.0' } },
 );
 const helper = loadedPackage(
@@ -31,7 +31,7 @@ const helper = loadedPackage(
 );
 const plugin = loadedPackage(
   './cluster/plugin/pkg',
-  { kind: 'published', name: '@scope/plugin', member: true, memberOf: './cluster' },
+  { kind: 'published', name: '@scope/plugin', member: true, memberOf: './cluster', distribution: NPM_DISTRIBUTION },
   {
     name: '@scope/plugin',
     version: '0.13.0',
@@ -58,8 +58,7 @@ const template = loadedPackage(
     name: 'template',
     member: true,
     memberOf: './cluster',
-    distribution: ['mirror'],
-    mirror: { repository: 'https://x/t' },
+    distribution: GIT_ONLY_DISTRIBUTION,
   },
   { name: 'template', version: '0.4.2', devDependencies: { '@scope/plugin': 'file:../../plugin/pkg' } },
 );

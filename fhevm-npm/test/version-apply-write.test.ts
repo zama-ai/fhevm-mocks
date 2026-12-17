@@ -14,7 +14,7 @@ import {
   writeLockNodeVersion,
   writePackageVersion,
 } from '../base/version-apply.ts';
-import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
+import { GIT_ONLY_DISTRIBUTION, loadedPackage, NPM_DISTRIBUTION, parseTestNpmManifest } from './helpers.ts';
 
 const manifest = parseTestNpmManifest({
   packageJson: { published: { required: [], excluded: [] } },
@@ -212,7 +212,7 @@ test("writeLockNodeVersion edits one entry's version line in place and refuses a
 test('the npmjs guard refuses a target the registry already has, or a registry it cannot reach', async () => {
   const plugin = loadedPackage(
     './plugin/pkg',
-    { kind: 'published', name: '@scope/plugin', member: true },
+    { kind: 'published', name: '@scope/plugin', member: true, distribution: NPM_DISTRIBUTION },
     {
       name: '@scope/plugin',
       version: '0.13.0',
@@ -232,19 +232,26 @@ test('the npmjs guard refuses a target the registry already has, or a registry i
     guardNpmjs(transitions, [plugin], async () => ({ status: 503, json: async () => ({}) })),
     /cannot ask npmjs.com/,
   );
-  // A mirror-only payload is never asked about.
+  // Neither a Git-only payload nor an npm package not released here is asked about.
   const template = loadedPackage(
     './template/pkg',
     {
       kind: 'published',
       name: 'template',
       member: true,
-      distribution: ['mirror'],
-      mirror: { repository: 'https://x/y' },
+      distribution: GIT_ONLY_DISTRIBUTION,
     },
     { name: 'template', version: '0.4.2' },
   );
   await guardNpmjs([{ key: './template/pkg', from: '0.4.2', to: '0.4.3' }], [template], async () => {
+    throw new Error('must not be called');
+  });
+  const retired = loadedPackage(
+    './old/pkg',
+    { kind: 'published', name: '@scope/old', member: true, distribution: { npm: { release: 'none' } } },
+    { name: '@scope/old', version: '0.13.0' },
+  );
+  await guardNpmjs([{ key: './old/pkg', from: '0.13.0', to: '0.13.1' }], [retired], async () => {
     throw new Error('must not be called');
   });
 });

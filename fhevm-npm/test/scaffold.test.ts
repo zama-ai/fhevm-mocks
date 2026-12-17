@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { NPMJS_REGISTRY, resolveRegistry, resolveScaffoldPackage, scaffold } from '../base/scaffold.ts';
-import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
+import { GIT_ONLY_DISTRIBUTION, loadedPackage, NPM_DISTRIBUTION, parseTestNpmManifest } from './helpers.ts';
 
 function workspace() {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-scaffold-'));
@@ -38,10 +38,9 @@ function workspace() {
         kind: 'published',
         name: 'a-template',
         member: false,
-        distribution: ['mirror'],
-        mirror: { repository: 'https://github.com/zama-ai/a-template' },
+        distribution: GIT_ONLY_DISTRIBUTION,
       },
-      './plugin': { kind: 'published', name: '@fhevm/hardhat-plugin', member: false },
+      './plugin': { kind: 'published', name: '@fhevm/hardhat-plugin', member: false, distribution: NPM_DISTRIBUTION },
     },
   });
   writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'workspace', private: true }));
@@ -131,7 +130,7 @@ test('a dev owner selector resolves to the payload it publishes', () => {
         member: true,
         publishedRelPath: './owner/pkg',
       },
-      './owner/pkg': { kind: 'published', name: 'payload', member: true },
+      './owner/pkg': { kind: 'published', name: 'payload', member: true, distribution: NPM_DISTRIBUTION },
     },
   });
   const packages = [

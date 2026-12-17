@@ -50,7 +50,6 @@ export type CliOptions = {
     | 'check-deployments'
     | 'check-md-links'
     | 'check-safechain'
-    | 'check-mirror'
     | 'check-vendored-origin'
     | 'clean-forge-dependencies'
     | 'generate-chain-constants'
@@ -88,7 +87,6 @@ export type CliOptions = {
   readonly sortPackageJson: boolean;
 } & (
   | { readonly command: CommandName }
-  | { readonly command: 'check-mirror'; readonly packageSelector: string }
   | { readonly command: 'check-vendored-origin'; readonly packageSelector?: string }
   | { readonly command: 'generate-chain-constants'; readonly check: boolean }
   | { readonly command: 'generate-cleartext-config'; readonly check: boolean }
@@ -138,7 +136,6 @@ export type CliOptions = {
   | { readonly command: 'publish-order' }
   | {
       readonly command: 'publish-rehearse';
-      readonly excludes: readonly string[];
       readonly auditLevel: AuditLevel;
       readonly outDir?: string;
     }
@@ -339,7 +336,6 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let sortPackageJson = false;
   let vendoredPackageSelector: string | undefined;
   let checkAllVendored = false;
-  let mirrorPackageSelector: string | undefined;
   let forgeDependencyPackageSelector: string | undefined;
   let installAllForgeDependencies = false;
   let cleanForgeDependencies:
@@ -361,8 +357,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let publishOrderSelected = false;
   let publishRender: { readonly payload: string; readonly json: boolean } | undefined;
   let publishPack: { readonly payload: string; readonly outDir?: string } | undefined;
-  let publishRehearse:
-    { readonly excludes: readonly string[]; readonly auditLevel: AuditLevel; readonly outDir?: string } | undefined;
+  let publishRehearse: { readonly auditLevel: AuditLevel; readonly outDir?: string } | undefined;
   let publishCheck:
     | {
         readonly payload: string;
@@ -546,7 +541,6 @@ Checked scripts:
   fmt:check      Required wherever fmt is.
   check          Required on every dev owner of an npm-distributed package.
   check:vendored-origin Required when the package declares vendored content.
-  check:mirror   Optional until the mirror spec lands.
   test           Required in every consumer registered in npm-manifest.json#consumerTests.
 `,
     )
@@ -602,12 +596,6 @@ Checked scripts:
     .description('Check that a published package ships exactly the files it is meant to.')
     .action(() => {
       selected = 'published-files';
-    });
-  check
-    .command('mirror <package>')
-    .description("Compare one package's mirrored files against a fresh clone of the upstream repo.")
-    .action((packageSelector: string) => {
-      mirrorPackageSelector = packageSelector;
     });
   check
     .command('vendored-origin [package]')
@@ -1096,24 +1084,16 @@ Why:
   publish
     .command('rehearse')
     .description(
-      'Pack, check, ask the registry and audit every payload a release publishes, before any is on npm. The set: every npm-distributed payload minus previous generations and --exclude.',
-    )
-    .option(
-      '--exclude <payload>',
-      'leave a payload out of the release set (repeatable)',
-      (value: string, previous: readonly string[]) => [...previous, value],
-      [] as readonly string[],
+      'Pack, check, ask the registry and audit every payload a release publishes, before any is on npm. The set: every payload with distribution.npm.release here.',
     )
     .option('--audit-level <level>', `lowest severity that fails the audit: ${auditLevels.join(', ')}`, 'high')
     .option('-o, --out-dir <dir>', 'where the tarballs go; defaults to npm-manifest.json#tarballs.relPath')
-    .action(
-      (options: { readonly exclude: readonly string[]; readonly auditLevel: string; readonly outDir?: string }) => {
-        if (!isAuditLevel(options.auditLevel)) {
-          throw new Error(`--audit-level expects one of ${auditLevels.join(', ')}, got '${options.auditLevel}'`);
-        }
-        publishRehearse = { excludes: options.exclude, auditLevel: options.auditLevel, outDir: options.outDir };
-      },
-    );
+    .action((options: { readonly auditLevel: string; readonly outDir?: string }) => {
+      if (!isAuditLevel(options.auditLevel)) {
+        throw new Error(`--audit-level expects one of ${auditLevels.join(', ')}, got '${options.auditLevel}'`);
+      }
+      publishRehearse = { auditLevel: options.auditLevel, outDir: options.outDir };
+    });
   program
     .command('test-consumer [package]')
     .description('Install a test project that uses a package the way a real user would.')
@@ -1166,7 +1146,6 @@ Why:
   program.parse([...argv], { from: 'user' });
   if (
     selected === undefined &&
-    mirrorPackageSelector === undefined &&
     !checkAllVendored &&
     vendoredPackageSelector === undefined &&
     !installAllForgeDependencies &&
@@ -1431,16 +1410,6 @@ Why:
       sortPackageJson: false,
       packageSelector: regenerateConsumerPackageLockSelector,
       fresh: regenerateConsumerPackageLocksFresh,
-    };
-  }
-  if (mirrorPackageSelector !== undefined) {
-    return {
-      command: 'check-mirror',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      packageSelector: mirrorPackageSelector,
     };
   }
   if (checkAllVendored || vendoredPackageSelector !== undefined) {

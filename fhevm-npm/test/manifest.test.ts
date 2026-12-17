@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { ManifestValidationError, parseNpmManifest, registeredConsumerKeys, registeredConsumers } from '../manifest.ts';
+import { NPM_DISTRIBUTION } from './helpers.ts';
 
 test('parses the manifest-local package invariants', () => {
   const manifest = parseNpmManifest({
@@ -31,7 +32,7 @@ test('parses the manifest-local package invariants', () => {
           cjs: ['./consumer/cjs'],
           esm: ['./consumer/esm'],
         },
-        mirror: { repository: 'https://github.com/example/feature' },
+        distribution: NPM_DISTRIBUTION,
       },
       './consumer/cjs': {
         kind: 'standalone',
@@ -50,7 +51,7 @@ test('parses the manifest-local package invariants', () => {
     },
   });
 
-  assert.equal(manifest.packages['./feature/pkg']?.mirror?.repository, 'https://github.com/example/feature');
+  assert.deepEqual(manifest.packages['./feature/pkg']?.distribution, NPM_DISTRIBUTION);
   assert.deepEqual(manifest.packages['./feature/pkg']?.consumerTests, {
     cjs: ['./consumer/cjs'],
     esm: ['./consumer/esm'],

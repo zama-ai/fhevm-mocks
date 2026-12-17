@@ -98,9 +98,9 @@ jobs:
       - name: Build the release payloads
         run: make compile-cleartext-v-cur compile-hh-v3-plugin compile-forge-std
 
-      # Every npm-distributed payload minus the previous generation and Hardhat 2: the three steps below.
+      # Every payload with distribution.npm.release here in npm-manifest.json: the three steps below.
       - name: Rehearse the release
-        run: ./fhevm-npm-cli publish rehearse --exclude ./hardhat/v2/plugin/pkg
+        run: ./fhevm-npm-cli publish rehearse
 
   # Step 4's checks, before anything is published (see the header). No secret: the push job is skipped.
   soldeer-check:

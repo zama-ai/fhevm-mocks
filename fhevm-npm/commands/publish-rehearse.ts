@@ -4,7 +4,6 @@ import { formatRehearsal, rehearseRelease } from '../base/publish-rehearse.ts';
 import type { NpmManifest } from '../manifest.ts';
 
 export type PublishRehearseOptions = {
-  readonly excludes: readonly string[];
   readonly auditLevel: AuditLevel;
   readonly outDir?: string;
 };
@@ -16,7 +15,6 @@ export async function publishRehearse(
   options: PublishRehearseOptions,
 ): Promise<CommandReport> {
   const { set, payloads } = await rehearseRelease(workspaceRoot, manifest, {
-    excludes: options.excludes,
     auditLevel: options.auditLevel,
     outDir: options.outDir,
     // Nothing is published during a rehearsal, so a missing version will not appear by waiting: ask once.

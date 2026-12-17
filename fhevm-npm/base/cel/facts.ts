@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { NpmManifest } from '../../manifest.ts';
+import { type NpmManifest, isNpmPackage } from '../../manifest.ts';
 import { normalizeRepository } from '../bump-vendored.ts';
 import { isUnder } from '../bump-selector.ts';
 
@@ -12,6 +12,7 @@ const DERIVED_FIELDS = [
   'devOwners',
   'installationRoot',
   'workspacesEntry',
+  'npmDistributed',
 ] as const;
 
 /**
@@ -23,7 +24,7 @@ const DERIVED_FIELDS = [
  * - `installationRoot`, for a member inside the folder of its root only: the key of its installation root, `memberOf` or `.`;
  * - `workspacesEntry`, for the same members: its key as its root's `workspaces` writes it, relative to the root,
  *   without a leading `./` (member `./hardhat/v2/plugin/pkg` of root `./hardhat/v2` is `plugin/pkg`).
- * - `npmDistributed`, for a `published` entry only: whether npm is one of its channels (`distribution`, npm when absent).
+ * - `npmDistributed`, for a `published` entry only: whether its `distribution` has the key `npm` (DISTD-04).
  * Round-tripped through JSON, so no `undefined` reaches CEL.
  */
 export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly<Record<string, unknown>> {
@@ -63,7 +64,7 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
           pins,
           devOwners,
           ...membership(key, entry),
-          ...(entry.kind === 'published' ? { npmDistributed: (entry.distribution ?? ['npm']).includes('npm') } : {}),
+          ...(entry.kind === 'published' ? { npmDistributed: isNpmPackage(entry) } : {}),
         },
       ];
     }),

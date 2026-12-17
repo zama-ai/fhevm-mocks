@@ -22,17 +22,109 @@ export const packageKinds = [
 ] as const;
 
 /**
- * How a payload reaches the outside world. Orthogonal to `kind`, because the two do not correlate: a
- * payload can be published to npm, mirrored to a public repository, or both — `host-contracts-cleartext`
- * is npm-published and will also be mirrored, while `fhevm-hardhat-template` is only ever mirrored.
- *
- * Omitted means `["npm"]`, so every pre-existing entry keeps its meaning. The `pack:tarball` requirement
- * reads this now; the remaining rules that should key off it (own lockfile, sibling deps by plain version,
- * publint/consumer/build) still test `kind` and are deliberately unwired until each one's question is settled.
+ * Where a published payload goes (DISTR-01): an object keyed by destination, at most one of each. `npm` says whether
+ * this branch releases the payload to npmjs.com (`here`, from `since`) or not (`none`); `git` names a Git destination
+ * and how it is written; `soldeer` names the Soldeer package. A field that may be "not yet" is written as `null`, never
+ * left out (DISTR-01.6). The cross-field constraints are in the refinement.
  */
-export const distributionChannels = ['npm', 'mirror'] as const;
+const RELEASE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+const COMMIT_HASH = /^[0-9a-f]{40}$/;
+// A glob relative to a root, without `./`: segments of path and glob characters, none of them `.` or `..`.
+const RELATIVE_GLOB = /^(?!\.{1,2}(?:\/|$))[A-Za-z0-9._*?[\]{}!,-]+(?:\/(?!\.{1,2}(?:\/|$))[A-Za-z0-9._*?[\]{}!,-]+)*$/;
+const GITHUB_REPOSITORY = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
-const distributionSchema = z.array(z.enum(distributionChannels)).min(1).superRefine(uniqueStrings);
+const releaseVersionSchema = z.string().regex(RELEASE_VERSION, 'must be a release version X.Y.Z');
+
+const npmDestinationSchema = z
+  .object({
+    release: z.enum(['here', 'none']),
+    since: releaseVersionSchema.optional(),
+  })
+  .strict()
+  .superRefine((npm, context) => {
+    if (npm.release === 'here' && npm.since === undefined) issue(context, ['since'], 'release here requires since');
+    if (npm.release === 'none' && npm.since !== undefined) issue(context, ['since'], 'release none has no since');
+  });
+
+const gitDestinationSchema = z
+  .object({
+    repository: z.string().regex(GITHUB_REPOSITORY, 'must be https://github.com/<owner>/<repository>'),
+    content: z.object({ kind: z.enum(['tree', 'rendered']) }).strict(),
+    history: z.object({ layout: z.enum(['lines', 'main']), since: releaseVersionSchema.nullable() }).strict(),
+    sync: z
+      .object({
+        mode: z.enum(['one-way', 'two-way']),
+        base: z.string().regex(COMMIT_HASH, 'must be a full commit hash').nullable().optional(),
+        baseSource: z.string().regex(COMMIT_HASH, 'must be a full commit hash').nullable().optional(),
+      })
+      .strict(),
+    destinationOnly: z
+      .array(z.string().regex(RELATIVE_GLOB, 'must be a glob relative to the destination root, without ./'))
+      .superRefine(uniqueStrings)
+      .optional(),
+  })
+  .strict()
+  .superRefine((git, context) => {
+    const { mode, base, baseSource } = git.sync;
+    if (mode === 'two-way') {
+      if (git.history.layout !== 'main') issue(context, ['history', 'layout'], 'two-way requires layout main');
+      if (base === undefined) issue(context, ['sync', 'base'], 'two-way requires base');
+      if (baseSource === undefined) issue(context, ['sync', 'baseSource'], 'two-way requires baseSource');
+      if ((base === null) !== (baseSource === null)) {
+        issue(context, ['sync'], 'base and baseSource are both null or neither');
+      }
+      if (git.history.since !== null && base === null) {
+        issue(context, ['sync', 'base'], 'a two-way destination with a release has a base');
+      }
+    } else {
+      if (base !== undefined) issue(context, ['sync', 'base'], 'one-way has no base');
+      if (baseSource !== undefined) issue(context, ['sync', 'baseSource'], 'one-way has no baseSource');
+      if (git.destinationOnly !== undefined) {
+        issue(context, ['destinationOnly'], 'destination-only files appear with two-way only');
+      }
+    }
+  });
+
+const soldeerDestinationSchema = z
+  .object({
+    name: z.string().min(1),
+    since: releaseVersionSchema.nullable(),
+  })
+  .strict();
+
+const distributionSchema = z
+  .object({
+    npm: npmDestinationSchema.optional(),
+    git: gitDestinationSchema.optional(),
+    soldeer: soldeerDestinationSchema.optional(),
+  })
+  .strict()
+  .superRefine((distribution, context) => {
+    if (distribution.npm === undefined && distribution.git === undefined && distribution.soldeer === undefined) {
+      issue(context, [], 'must name at least one of npm, git, soldeer');
+    }
+    if (distribution.soldeer !== undefined && distribution.npm?.release !== 'here') {
+      issue(context, ['soldeer'], 'soldeer requires npm.release here');
+    }
+  });
+
+export type Distribution = z.infer<typeof distributionSchema>;
+
+/** DISTD-04: an entry whose `distribution` has the key `npm`, released here or not. */
+export function isNpmPackage(entry: { readonly distribution?: Distribution | undefined }): boolean {
+  return entry.distribution?.npm !== undefined;
+}
+
+/** DISTD-04, npm-published: this branch's release process publishes the entry to npmjs.com. */
+export function isNpmPublished(entry: { readonly distribution?: Distribution | undefined }): boolean {
+  return entry.distribution?.npm?.release === 'here';
+}
+
+/** DISTD-05: an entry with a `git` destination that is not npm-published. */
+export function isGitOnly(entry: { readonly distribution?: Distribution | undefined }): boolean {
+  return entry.distribution?.git !== undefined && !isNpmPublished(entry);
+}
+
 // The registry of consumer tests: per module format, the keys of the manifest packages that consume this
 // payload as that format. A format may register several suites, so the value is always an array.
 const consumerKeySchema = z.string().regex(PREFIXED_PATH, 'must be a safe path with a leading ./');
@@ -47,12 +139,6 @@ const consumerTestsSchema = z
   })
   .strict()
   .refine((value) => value.cjs !== undefined || value.esm !== undefined, 'must select at least one consumer');
-
-const mirrorSchema = z
-  .object({
-    repository: z.string().regex(HTTPS_URL, 'must be a canonical HTTPS repository URL'),
-  })
-  .strict();
 
 const inventorySchema = z
   .object({
@@ -117,7 +203,10 @@ const generationOriginSchema = z
     pin: z
       .object({
         commit: z.string().regex(/^[0-9a-f]{40}$/, 'must be a full lowercase commit SHA'),
-        tag: z.string().regex(/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/, 'must be a release tag vX.Y.Z').optional(),
+        tag: z
+          .string()
+          .regex(/^v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/, 'must be a release tag vX.Y.Z')
+          .optional(),
       })
       .strict(),
     differs: z
@@ -345,7 +434,6 @@ const packageEntrySchema = z
     dependencyExceptions: z.array(z.string().min(1)).min(1).superRefine(uniqueStrings).optional(),
     consumerTests: consumerTestsSchema.optional(),
     distribution: distributionSchema.optional(),
-    mirror: mirrorSchema.optional(),
     vendored: z.array(vendoredElementSchema).min(1).optional(),
     generated: z.array(generatedElementSchema).min(1).optional(),
     note: z.string().min(1).optional(),
@@ -380,7 +468,7 @@ const packageEntrySchema = z
       issue(context, ['consumerTests'], 'only a published package can select its consumer tests');
     }
 
-    if (entry.consumerTests !== undefined && entry.distribution?.includes('npm') === false) {
+    if (entry.consumerTests !== undefined && entry.distribution !== undefined && entry.distribution.npm === undefined) {
       issue(context, ['consumerTests'], 'consumer tests are registered only on npm-distributed packages');
     }
     if (entry.consumerTests?.cjs !== undefined && entry.type === 'esm') {
@@ -390,16 +478,8 @@ const packageEntrySchema = z
       issue(context, ['consumerTests', 'esm'], 'a CJS-only package does not require an ESM consumer');
     }
 
-    // `distribution` describes a payload, and the 'mirror' channel and the `mirror` block are two halves
-    // of one fact, so neither may appear without the other.
     if (entry.distribution !== undefined && entry.kind !== 'published') {
-      issue(context, ['distribution'], 'only a published payload has distribution channels');
-    }
-    if (entry.distribution?.includes('mirror') === true && entry.mirror === undefined) {
-      issue(context, ['mirror'], "the 'mirror' channel requires a mirror repository");
-    }
-    if (entry.mirror !== undefined && entry.distribution?.includes('mirror') === false) {
-      issue(context, ['distribution'], "a mirrored package must list the 'mirror' channel");
+      issue(context, ['distribution'], 'only a published payload has a distribution');
     }
 
     if (entry.kind === 'dev' || entry.kind === 'shared-helper' || entry.kind === 'internal-consumer') {
@@ -432,7 +512,6 @@ const packageEntrySchema = z
       forbid(entry.dependencyGroup, context, 'dependencyGroup', 'a non-package has no dependency group');
       forbid(entry.dependencyExceptions, context, 'dependencyExceptions', 'a non-package has no dependencies');
       forbid(entry.consumerTests, context, 'consumerTests', 'a non-package cannot select consumer tests');
-      forbid(entry.mirror, context, 'mirror', 'a non-package cannot be mirrored');
       forbid(entry.vendored, context, 'vendored', 'a non-package cannot own vendored content');
       forbid(entry.generated, context, 'generated', 'a non-package cannot own generated content: its package does');
     }
@@ -444,7 +523,6 @@ const packageEntrySchema = z
       forbid(entry.dependencyGroup, context, 'dependencyGroup', 'a workspace root has no dependency group');
       forbid(entry.dependencyExceptions, context, 'dependencyExceptions', 'a workspace root cannot carry exceptions');
       forbid(entry.consumerTests, context, 'consumerTests', 'a workspace root cannot select consumer tests');
-      forbid(entry.mirror, context, 'mirror', 'a workspace root cannot be mirrored');
       forbid(entry.vendored, context, 'vendored', 'a workspace root cannot own vendored content');
     }
   });

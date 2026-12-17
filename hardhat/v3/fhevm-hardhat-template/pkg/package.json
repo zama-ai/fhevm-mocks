@@ -1,5 +1,5 @@
 {
-  "name": "fhevm-hardhat-template-v3-dev",
+  "name": "fhevm-hardhat-template",
   "version": "0.0.0",
   "description": "Hardhat v3 based template for developing FHEVM Solidity smart contracts",
   "private": true,

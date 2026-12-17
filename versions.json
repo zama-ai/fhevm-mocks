@@ -6,7 +6,7 @@
     "./host-contracts-cleartext/v14/pkg": "0.14.2",
     "./foundry/forge-fhevm-std/pkg": "0.14.2",
     "./hardhat/v2/plugin/pkg": "0.14.2",
-    "./hardhat/v2/fhevm-hardhat-template/pkg": "0.14.2",
-    "./hardhat/v3/plugin/pkg": "0.14.2"
+    "./hardhat/v3/plugin/pkg": "0.14.2",
+    "./hardhat/v3/fhevm-hardhat-template/pkg": "0.0.0"
   }
 }

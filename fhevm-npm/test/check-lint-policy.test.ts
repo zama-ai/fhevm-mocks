@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { inspectLintPolicy } from '../base/checks/lint-policy.ts';
-import { parseTestNpmManifest } from './helpers.ts';
+import { GIT_ONLY_DISTRIBUTION, parseTestNpmManifest } from './helpers.ts';
 
-test('checks every banned lint surface while excluding mirror-only and vendored sources', () => {
+test('checks every banned lint surface, a Git-only payload included, while excluding vendored sources', () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-lint-policy-'));
   try {
     write(workspaceRoot, 'package.json', '{ "note": "solhint is forbidden" }\n');
@@ -60,8 +60,7 @@ test('checks every banned lint surface while excluding mirror-only and vendored 
           kind: 'published',
           name: 'mirror-project',
           member: true,
-          distribution: ['mirror'],
-          mirror: { repository: 'https://github.com/example/mirror' },
+          distribution: GIT_ONLY_DISTRIBUTION,
         },
       },
     });
@@ -75,8 +74,24 @@ test('checks every banned lint surface while excluding mirror-only and vendored 
           message: 'forbidden Solidity-linter configuration file exists',
         },
         {
+          packageKey: './mirror/.solhintignore',
+          message: 'forbidden Solidity-linter configuration file exists',
+        },
+        {
+          packageKey: './mirror/package.json',
+          message: "package.json contains the banned Solidity linter 'solhint' at line 1",
+        },
+        {
+          packageKey: './mirror/pkg/package.json',
+          message: "package.json contains the banned Solidity linter 'solhint' at line 1",
+        },
+        {
           packageKey: './package.json',
           message: "package.json contains the banned Solidity linter 'solhint' at line 1",
+        },
+        {
+          packageKey: './mirror/pkg/node_modules/.bin/solhint',
+          message: 'installed banned Solidity-linter binary is runnable',
         },
         {
           packageKey: './node_modules/.bin/solhint',

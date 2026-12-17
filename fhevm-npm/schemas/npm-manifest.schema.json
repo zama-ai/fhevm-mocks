@@ -3,7 +3,7 @@
   "$id": "https://github.com/zama-ai/fhevm/blob/main/sdk/fhevm-npm/schemas/npm-manifest.schema.json",
   "title": "fhevm sdk npm manifest",
   "description": "Inventory of every source package.json in the discovery universe that the Inventory group of rules/fhevm-npm/rules/ defines, plus repository-wide npm and toolchain policy.",
-  "$comment": "This schema enforces manifest-local shape and kind invariants. A TypeScript validator must enforce filesystem, package.json and cross-entry invariants: complete discovery, key/path containment, member/workspaces equality, package names and privacy, required published package.json fields, private version 0.0.0, exports, dependency rules, dev/published ownership cardinality, and the conventional check:publint, npm-distribution-conditional test:consumer, conditional test:vendored and conditional test:mirror scripts.",
+  "$comment": "This schema enforces manifest-local shape and kind invariants. A TypeScript validator must enforce filesystem, package.json and cross-entry invariants: complete discovery, key/path containment, member/workspaces equality, package names and privacy, required published package.json fields, private version 0.0.0, exports, dependency rules, dev/published ownership cardinality, and the conventional check:publint, npm-distribution-conditional test:consumer, conditional test:vendored scripts.",
   "type": "object",
   "required": ["packageJson", "packages"],
   "additionalProperties": false,
@@ -251,7 +251,9 @@
           "description": "Where the folder of path is copied from: null when no branch owns the generation, and nothing is compared.",
           "$comment": "DISTR-01.7: null, or an object that requires repository, branch, pin.commit and differs. NR-27 rules the copy.",
           "oneOf": [
-            { "type": "null" },
+            {
+              "type": "null"
+            },
             {
               "type": "object",
               "required": ["repository", "branch", "pin", "differs"],
@@ -310,19 +312,6 @@
       "type": "string",
       "description": "One filename, not a path; `.` and `..` are forbidden.",
       "pattern": "^(?!\\.{1,2}$)[A-Za-z0-9._-]+$"
-    },
-    "mirror": {
-      "type": "object",
-      "description": "An independent Git repository kept synchronized with this package entry. Mirroring is an optional capability, not a package kind.",
-      "required": ["repository"],
-      "additionalProperties": false,
-      "properties": {
-        "repository": {
-          "type": "string",
-          "description": "Canonical HTTPS URL of the independent repository.",
-          "pattern": "^https://[^\\s]+$"
-        }
-      }
     },
     "pinnedSource": {
       "type": "object",
@@ -427,7 +416,7 @@
         },
         "renamed": {
           "type": "object",
-          "description": "Destination filename → source filename, for a copy that changes name on arrival. Each key must be listed in `files`; a file not listed here keeps its name.",
+          "description": "Destination filename \u2192 source filename, for a copy that changes name on arrival. Each key must be listed in `files`; a file not listed here keeps its name.",
           "$comment": "Keyed by the destination so `files` keeps meaning \"what sits in relPath\". Exists for the per-generation cleartext-config face: common-vendored/src holds one complete `cleartext-config-<gen>.ts` per generation, and each generation's pkg/ts receives its own as the stable `cleartext-config.ts`, so the module a consumer imports never carries a generation in its name. Only a local copy can be renamed; a pinned tree is copied as a whole.",
           "minProperties": 1,
           "propertyNames": {
@@ -639,16 +628,7 @@
           }
         },
         "distribution": {
-          "type": "array",
-          "description": "Channels through which a published payload is distributed. Omitted means npm.",
-          "minItems": 1,
-          "uniqueItems": true,
-          "items": {
-            "enum": ["npm", "mirror"]
-          }
-        },
-        "mirror": {
-          "$ref": "#/$defs/mirror"
+          "$ref": "#/$defs/distribution"
         },
         "vendored": {
           "type": "array",
@@ -816,9 +796,6 @@
                   "required": ["dependencyExceptions"]
                 },
                 {
-                  "required": ["mirror"]
-                },
-                {
                   "required": ["vendored"]
                 },
                 {
@@ -879,9 +856,6 @@
                   "required": ["dependencyExceptions"]
                 },
                 {
-                  "required": ["mirror"]
-                },
-                {
                   "required": ["vendored"]
                 }
               ]
@@ -889,7 +863,7 @@
           }
         },
         {
-          "$comment": "Only a published payload has distribution channels.",
+          "$comment": "DISTR-01.1: only a published payload carries distribution.",
           "if": {
             "properties": {
               "kind": {
@@ -907,47 +881,14 @@
           }
         },
         {
-          "$comment": "Consumer tests are registered only on npm-distributed packages: an explicit distribution lists npm.",
+          "$comment": "DISTR-01.1, until c4 lands: consumer tests beside a distribution require npm.",
           "if": {
             "required": ["consumerTests", "distribution"]
           },
           "then": {
             "properties": {
               "distribution": {
-                "contains": {
-                  "const": "npm"
-                }
-              }
-            }
-          }
-        },
-        {
-          "$comment": "The 'mirror' channel and the mirror block are two halves of one fact: the channel needs the block.",
-          "if": {
-            "properties": {
-              "distribution": {
-                "contains": {
-                  "const": "mirror"
-                }
-              }
-            },
-            "required": ["distribution"]
-          },
-          "then": {
-            "required": ["mirror"]
-          }
-        },
-        {
-          "$comment": "The other half: a mirror block with an explicit distribution lists the 'mirror' channel.",
-          "if": {
-            "required": ["mirror", "distribution"]
-          },
-          "then": {
-            "properties": {
-              "distribution": {
-                "contains": {
-                  "const": "mirror"
-                }
+                "required": ["npm"]
               }
             }
           }
@@ -1074,6 +1015,307 @@
           }
         }
       }
+    },
+    "distribution": {
+      "type": "object",
+      "description": "Where a published payload goes, keyed by destination: npm, git, soldeer. A field that may be \"not yet\" is written as null, never left out.",
+      "$comment": "DISTR-01.1: at least one of npm, git, soldeer, and no other key; soldeer requires npm.release here.",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "npm": {
+          "$ref": "#/$defs/npmDestination"
+        },
+        "git": {
+          "$ref": "#/$defs/gitDestination"
+        },
+        "soldeer": {
+          "$ref": "#/$defs/soldeerDestination"
+        }
+      },
+      "if": {
+        "required": ["soldeer"]
+      },
+      "then": {
+        "required": ["npm"],
+        "properties": {
+          "npm": {
+            "properties": {
+              "release": {
+                "const": "here"
+              }
+            }
+          }
+        }
+      }
+    },
+    "npmDestination": {
+      "type": "object",
+      "description": "Whether this branch releases the payload to npmjs.com: here, from since; or none.",
+      "$comment": "DISTR-01.2: release here or none; since, X.Y.Z without a prerelease part, required with here and absent with none.",
+      "required": ["release"],
+      "additionalProperties": false,
+      "properties": {
+        "release": {
+          "enum": ["here", "none"]
+        },
+        "since": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+          "description": "The first release on npmjs.com, as X.Y.Z."
+        }
+      },
+      "if": {
+        "properties": {
+          "release": {
+            "const": "here"
+          }
+        }
+      },
+      "then": {
+        "required": ["since"]
+      },
+      "else": {
+        "not": {
+          "required": ["since"]
+        }
+      }
+    },
+    "gitDestination": {
+      "type": "object",
+      "description": "A Git destination: its repository, what it holds, how its history is laid out and how it is synchronized.",
+      "$comment": "DISTR-01.3: repository, content.kind, history.layout and sync.mode are required; two-way requires layout main.",
+      "required": ["repository", "content", "history", "sync"],
+      "additionalProperties": false,
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^https://github\\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+          "description": "The destination, as https://github.com/<owner>/<repository>.",
+          "$comment": "DISTR-01.3: github.com only."
+        },
+        "content": {
+          "type": "object",
+          "required": ["kind"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": ["tree", "rendered"],
+              "description": "tree: the files as they are; rendered: the files as a user receives them."
+            }
+          }
+        },
+        "history": {
+          "type": "object",
+          "required": ["layout", "since"],
+          "additionalProperties": false,
+          "properties": {
+            "layout": {
+              "enum": ["lines", "main"],
+              "description": "lines: a branch per release line; main: one branch."
+            },
+            "since": {
+              "description": "The first release mirrored, as X.Y.Z, or null for \"not yet\".",
+              "$comment": "DISTR-01.6: always written.",
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+                }
+              ]
+            }
+          }
+        },
+        "sync": {
+          "type": "object",
+          "required": ["mode"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "enum": ["one-way", "two-way"],
+              "description": "one-way: only the mirror writes; two-way: others commit too."
+            },
+            "base": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                }
+              ],
+              "description": "With two-way: the destination commit both sides last agreed on, or null before the first."
+            },
+            "baseSource": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{40}$"
+                }
+              ],
+              "description": "With two-way: the commit of this repository that produced base, or null with base."
+            }
+          }
+        },
+        "destinationOnly": {
+          "type": "array",
+          "description": "With two-way: globs, relative to the destination's root, of the files only the destination holds.",
+          "$comment": "DISTR-01.5: two-way only; each glob without ./.",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/relativeGlob"
+          }
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "DISTR-01.3: two-way requires layout main. DISTR-01.4: base and baseSource present with two-way, both null or neither.",
+          "if": {
+            "properties": {
+              "sync": {
+                "properties": {
+                  "mode": {
+                    "const": "two-way"
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "history": {
+                "properties": {
+                  "layout": {
+                    "const": "main"
+                  }
+                }
+              },
+              "sync": {
+                "required": ["base", "baseSource"],
+                "oneOf": [
+                  {
+                    "properties": {
+                      "base": {
+                        "type": "null"
+                      },
+                      "baseSource": {
+                        "type": "null"
+                      }
+                    }
+                  },
+                  {
+                    "properties": {
+                      "base": {
+                        "not": {
+                          "type": "null"
+                        }
+                      },
+                      "baseSource": {
+                        "not": {
+                          "type": "null"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "sync": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": ["base"]
+                    },
+                    {
+                      "required": ["baseSource"]
+                    }
+                  ]
+                }
+              }
+            },
+            "not": {
+              "required": ["destinationOnly"]
+            }
+          }
+        },
+        {
+          "$comment": "DISTR-01.4: with two-way and a release, base is not null.",
+          "if": {
+            "properties": {
+              "sync": {
+                "properties": {
+                  "mode": {
+                    "const": "two-way"
+                  }
+                }
+              },
+              "history": {
+                "properties": {
+                  "since": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "sync": {
+                "properties": {
+                  "base": {
+                    "not": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "soldeerDestination": {
+      "type": "object",
+      "description": "The Soldeer package.",
+      "$comment": "DISTR-01.6: name required; since always written, X.Y.Z or null.",
+      "required": ["name", "since"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The Soldeer package name, as @fhevm-forge."
+        },
+        "since": {
+          "description": "The first release on Soldeer, as X.Y.Z, or null for \"not yet\".",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string",
+              "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+            }
+          ]
+        }
+      }
+    },
+    "relativeGlob": {
+      "type": "string",
+      "description": "A glob relative to a root, without leading `./`; `.` and `..` are forbidden as segments.",
+      "pattern": "^(?!\\.{1,2}(?:/|$))[A-Za-z0-9._*?\\[\\]{}!,-]+(?:/(?!\\.{1,2}(?:/|$))[A-Za-z0-9._*?\\[\\]{}!,-]+)*$"
     }
   }
 }

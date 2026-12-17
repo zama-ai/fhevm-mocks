@@ -18,11 +18,11 @@ import {
   validateTarballEntryPoints,
   validateTarballVersion,
 } from '../base/publish-check.ts';
-import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
+import { loadedPackage, NPM_DISTRIBUTION, parseTestNpmManifest } from './helpers.ts';
 
 const library = loadedPackage(
   './library/pkg',
-  { kind: 'published', name: '@scope/library', member: true },
+  { kind: 'published', name: '@scope/library', member: true, distribution: NPM_DISTRIBUTION },
   {
     name: '@scope/library',
     version: '0.13.4',
@@ -30,7 +30,7 @@ const library = loadedPackage(
 );
 const plugin = loadedPackage(
   './plugin/pkg',
-  { kind: 'published', name: '@scope/plugin', member: true },
+  { kind: 'published', name: '@scope/plugin', member: true, distribution: NPM_DISTRIBUTION },
   {
     name: '@scope/plugin',
     version: '0.13.0',
@@ -66,7 +66,11 @@ test('npm names the tarball from the package name, scope marker dropped, and the
   assert.equal(tarballFilename(plugin, '0.13.1'), 'scope-plugin-0.13.1.tgz');
   assert.equal(
     tarballFilename(
-      loadedPackage('./t/pkg', { kind: 'published', name: 't', member: true }, { name: 'template', version: '1.0.0' }),
+      loadedPackage(
+        './t/pkg',
+        { kind: 'published', name: 't', member: true, distribution: NPM_DISTRIBUTION },
+        { name: 'template', version: '1.0.0' },
+      ),
       '1.0.0',
     ),
     'template-1.0.0.tgz',
@@ -249,8 +253,8 @@ test('end to end on a real tarball: the packed manifest is read with tar and jud
       packageJson: { published: { required: [], excluded: [] } },
       packages: {
         '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-        './library/pkg': { kind: 'published', name: '@scope/library', member: true },
-        './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true },
+        './library/pkg': { kind: 'published', name: '@scope/library', member: true, distribution: NPM_DISTRIBUTION },
+        './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true, distribution: NPM_DISTRIBUTION },
       },
     });
     // Build the tarball the way npm lays it out: a top-level `package/` directory.

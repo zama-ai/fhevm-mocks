@@ -176,7 +176,7 @@ function scriptsOf(facts: Facts, key: string): Record<string, unknown> {
   return packageJson.scripts as Record<string, unknown>;
 }
 
-const TEMPLATE_PAYLOAD = './hardhat/v2/fhevm-hardhat-template/pkg';
+const TEMPLATE_PAYLOAD = './hardhat/v3/fhevm-hardhat-template/pkg';
 
 test('TOPOR-05.1: a dev entry whose publishedRelPath is not its own key followed by /pkg is reported', () => {
   const facts = factsOf(realManifest());
@@ -189,7 +189,7 @@ test('TOPOR-05.1: a dev entry whose publishedRelPath is not its own key followed
   );
 });
 
-test('TOPOR-05.4: an npm-distributed payload with devDependencies or scripts is reported, a mirror-only one is not', () => {
+test('TOPOR-05.4: an npm-distributed payload with devDependencies or scripts is reported, a Git-only one is not', () => {
   const facts = factsOf(realManifest());
   facts.packages['./host-contracts-cleartext/v14/pkg']!.packageJson.devDependencies = {};
   scriptsOf(facts, './host-contracts-cleartext/v14/pkg')['build'] = 'tsc';
@@ -206,7 +206,7 @@ test('TOPOR-05.4: an npm-distributed payload with devDependencies or scripts is 
   assert.match(messages(facts, 'TOPOR-05.4')['./hardhat/v2/plugin/pkg'] ?? '', / \(scripts test\)$/);
 });
 
-test('TOPOR-05.5: a published package, mirror-only included, with a non-empty forge:fmt or forge:lint is reported', () => {
+test('TOPOR-05.5: a published package, Git-only included, with a non-empty forge:fmt or forge:lint is reported', () => {
   const facts = factsOf(realManifest());
   scriptsOf(facts, TEMPLATE_PAYLOAD)['forge:fmt'] = 'forge fmt';
   scriptsOf(facts, TEMPLATE_PAYLOAD)['forge:lint'] = '  ';
@@ -218,19 +218,20 @@ test('TOPOR-05.5: a published package, mirror-only included, with a non-empty fo
 test('TOPOR-05.6: the owner of an npm-distributed payload with a missing or wrong pack:tarball is reported', () => {
   const facts = factsOf(realManifest());
   scriptsOf(facts, './host-contracts-cleartext/v14')['pack:tarball'] = 'npm pack';
+  // The previous generation has no distribution, so it leaves the npm-package rules (K5): its owner needs none.
   scriptsOf(facts, './host-contracts-cleartext/v13')['pack:tarball'] =
     'node ../../fhevm-npm/fhevm-npm.ts publish pack ./host-contracts-cleartext/v14';
+  // An npm package not released here still packs (npm.release: none).
   delete scriptsOf(facts, './hardhat/v2/plugin')['pack:tarball'];
-  // The owner of a mirror-only payload needs none.
-  delete scriptsOf(facts, './hardhat/v2/fhevm-hardhat-template')['pack:tarball'];
+  // The owner of a Git-only payload needs none.
+  delete scriptsOf(facts, './hardhat/v3/fhevm-hardhat-template')['pack:tarball'];
 
   assert.deepEqual(findings(facts), {
-    'TOPOR-05.6': ['./host-contracts-cleartext/v13', './host-contracts-cleartext/v14', './hardhat/v2/plugin'],
+    'TOPOR-05.6': ['./host-contracts-cleartext/v14', './hardhat/v2/plugin'],
   });
   const lines = messages(facts, 'TOPOR-05.6');
   assert.match(lines['./hardhat/v2/plugin'] ?? '', / \(no pack:tarball\)$/);
   assert.match(lines['./host-contracts-cleartext/v14'] ?? '', / \(pack:tarball npm pack\)$/);
-  assert.match(lines['./host-contracts-cleartext/v13'] ?? '', /publish pack \.\/host-contracts-cleartext\/v14\)$/);
 });
 
 test('TOPOR-05.6: pack:tarball is publish pack with the key of its owner, through node or the launcher, and nothing else', () => {

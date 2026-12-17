@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { validatePackageNames } from '../base/checks/package-names.ts';
-import { loadedPackage } from './helpers.ts';
+import { GIT_ONLY_DISTRIBUTION, loadedPackage, NPM_DISTRIBUTION } from './helpers.ts';
 
 test('accepts the -dev convention and matching manifest names', () => {
   const violations = validatePackageNames([
@@ -33,16 +33,21 @@ test('reports a package.json name that differs from the manifest', () => {
   );
 });
 
-test('a published package that sets private breaks the published field policy', () => {
+test('an npm-published package that sets private breaks NR-09; a Git-only one may set it (DISTR-05)', () => {
   const violations = validatePackageNames([
     loadedPackage(
       './library/pkg',
-      { kind: 'published', name: '@scope/library', member: false },
+      { kind: 'published', name: '@scope/library', member: false, distribution: NPM_DISTRIBUTION },
       { name: '@scope/library', private: true },
+    ),
+    loadedPackage(
+      './template/pkg',
+      { kind: 'published', name: 'template', member: false, distribution: GIT_ONLY_DISTRIBUTION },
+      { name: 'template', private: true },
     ),
   ]);
   assert.deepEqual(
-    violations.map((violation) => [violation.rule, violation.message]),
-    [['NR-09', 'a published package cannot set private: true']],
+    violations.map((violation) => [violation.packageKey, violation.rule, violation.message]),
+    [['./library/pkg/package.json', 'NR-09', 'an npm-published package cannot set private: true']],
   );
 });

@@ -396,7 +396,8 @@ export function isShellScript(file: SourceFile): boolean {
  * A script reads a variable of its environment when it reads the variable with a default or a
  * requirement, as `${NAME:-value}` or `${NAME:?message}`, and no script of its folder assigns the
  * variable: the scripts of one folder source each other, so an assignment in one of them makes the
- * variable their own.
+ * variable their own. A script sets a variable that it exports, or that it assigns in the prefix of a
+ * command.
  */
 export function shellEnvVarUses(scripts: readonly SourceFile[]): readonly EnvVarUse[] {
   const assignedInFolder = new Map<string, Set<string>>();
@@ -421,8 +422,114 @@ export function shellEnvVarUses(scripts: readonly SourceFile[]): readonly EnvVar
       patterns: [{ kind: 'set', expression: new RegExp(`^\\s*export\\s+(${NAME})=`, 'gm') }],
     });
 
-    return [...reads.filter((use) => !assigned.has(use.name)), ...exports];
+    return [...reads.filter((use) => !assigned.has(use.name)), ...exports, ...prefixAssignments(file)];
   });
+}
+
+/**
+ * The variables of an assignment prefix, `NAME=value command`, set for the command alone. Assignments
+ * with no command after them (alone on their line, or before `;`, `&&` or `|`) are the script's own, and
+ * so are those before a builtin that starts nothing, such as `IFS= read`.
+ */
+function prefixAssignments(file: SourceFile): EnvVarUse[] {
+  const text = file.text.replace(/^\s*#.*$/gm, (comment) => ' '.repeat(comment.length));
+  const assignment = new RegExp(`(${NAME})=`, 'y');
+  const uses: EnvVarUse[] = [];
+
+  for (let lineStart = 0; lineStart < text.length; lineStart = endOrLength(text, text.indexOf('\n', lineStart), 1)) {
+    // A continued line is read with the line that it continues.
+    if (lineStart >= 2 && text[lineStart - 2] === '\\') continue;
+    const found: { readonly name: string; readonly offset: number }[] = [];
+    let position = afterSeparator(text, lineStart);
+
+    for (;;) {
+      assignment.lastIndex = position;
+      const match = assignment.exec(text);
+      if (match === null) break;
+      found.push({ name: match[1] ?? '', offset: position });
+      position = afterSeparator(text, endOfShellWord(text, assignment.lastIndex));
+    }
+
+    const command = text.slice(position, endOfShellWord(text, position));
+    if (found.length === 0 || command === '' || /^[;&|#)<>]/.test(command) || BUILTINS_STARTING_NOTHING.has(command))
+      continue;
+
+    for (const { name, offset } of found) uses.push(useAt({ file, name, kind: 'set', offset }));
+  }
+
+  return uses;
+}
+
+/** The builtins that a prefix assignment cannot reach past: the variable stays the shell's. */
+const BUILTINS_STARTING_NOTHING = new Set(['read', 'local', 'declare', 'typeset', 'readonly', 'export']);
+
+/** The position after spaces and line continuations, from `start`. */
+function afterSeparator(text: string, start: number): number {
+  let position = start;
+
+  for (;;) {
+    if (text[position] === ' ' || text[position] === '\t') position++;
+    else if (text[position] === '\\' && text[position + 1] === '\n') position += 2;
+    else return position;
+  }
+}
+
+/**
+ * The end of the shell word that starts at `start`: quotes, `$(...)`, `${...}` and `(...)` are read whole,
+ * with what they nest; the word ends at a space, a line end, or an operator.
+ */
+function endOfShellWord(text: string, start: number): number {
+  let position = start;
+
+  while (position < text.length) {
+    const character = text[position] ?? '';
+    if (/[\s;&|<>)]/.test(character) || (character === '\\' && text[position + 1] === '\n')) return position;
+    if (character === '\\') position += 2;
+    else if (character === "'") position = endOrLength(text, text.indexOf("'", position + 1), 1);
+    else if (character === '"') position = endOfDoubleQuoted(text, position + 1);
+    else if (character === '$' && (text[position + 1] === '(' || text[position + 1] === '{'))
+      position = endOfGroup(text, position + 1);
+    else if (character === '(') position = endOfGroup(text, position);
+    else position++;
+  }
+
+  return position;
+}
+
+/** The position after the closing quote of a double-quoted part that starts at `start`. */
+function endOfDoubleQuoted(text: string, start: number): number {
+  let position = start;
+
+  while (position < text.length) {
+    const character = text[position];
+    if (character === '"') return position + 1;
+    if (character === '\\') position += 2;
+    else if (character === '$' && (text[position + 1] === '(' || text[position + 1] === '{'))
+      position = endOfGroup(text, position + 1);
+    else position++;
+  }
+
+  return position;
+}
+
+/** The position after the bracket that closes the one at `start`, `(` or `{`, past the quotes inside. */
+function endOfGroup(text: string, start: number): number {
+  const open = text[start];
+  const close = open === '(' ? ')' : '}';
+  let depth = 0;
+  let position = start;
+
+  while (position < text.length) {
+    const character = text[position];
+    if (character === open) depth++;
+    else if (character === close && --depth === 0) return position + 1;
+    if (character === '\\') position += 2;
+    else if (character === "'" && open === '(') position = endOrLength(text, text.indexOf("'", position + 1), 1);
+    else if (character === '"') position = endOfDoubleQuoted(text, position + 1);
+    else position++;
+  }
+
+  return position;
 }
 
 /** The script with each line that is a comment emptied: a usage line such as `# NAME=value ./script.sh` assigns nothing. */

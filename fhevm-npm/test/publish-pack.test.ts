@@ -5,15 +5,15 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 import { type Packer, publishPack, stagePayload } from '../base/publish-pack.ts';
-import { parseTestNpmManifest } from './helpers.ts';
+import { NPM_DISTRIBUTION, parseTestNpmManifest } from './helpers.ts';
 
 const manifest = parseTestNpmManifest({
   tarballs: { relPath: './tarballs' },
   packageJson: { published: { required: [], excluded: [] } },
   packages: {
     '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-    './library/pkg': { kind: 'published', name: '@scope/library', member: true },
-    './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true },
+    './library/pkg': { kind: 'published', name: '@scope/library', member: true, distribution: NPM_DISTRIBUTION },
+    './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true, distribution: NPM_DISTRIBUTION },
   },
 });
 

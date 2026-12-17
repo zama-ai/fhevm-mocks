@@ -1,11 +1,12 @@
-// The version every distributed payload carries, with how it is distributed: to npm, to a mirror
-// repository, or both. Read off the manifest's `published` entries and their package.json files.
+// The version every distributed payload carries, with where it goes: its `distribution` destinations (DISTR-01).
+// Read off the manifest's `published` entries and their package.json files.
 
 import type { NpmManifestEntry } from '../manifest.ts';
 import type { LoadedPackage } from './npm.ts';
 import type { VersionsFile } from './versions.ts';
 
-type DistributionChannel = 'npm' | 'mirror';
+/** `npm`: npm-published (`release: here`); `npm:none`: an npm package this branch does not release (DISTD-04). */
+type DistributionChannel = 'npm' | 'npm:none' | 'git' | 'soldeer';
 
 export type PackageVersionEntry = {
   readonly key: string;
@@ -17,13 +18,18 @@ export type PackageVersionEntry = {
   readonly channels: readonly DistributionChannel[];
   /** The local payload's package.json `repository` URL, as written. */
   readonly repository?: string;
-  readonly mirrorRepository?: string;
+  /** The repository of its `git` destination. */
+  readonly gitRepository?: string;
 };
 
-// A payload with no `distribution` field is npm-published; a `mirror` block adds the mirror channel.
+/** The destinations `distribution` names, none when it is absent: no default is implied (DISTR-01). */
 export function distributionChannels(entry: NpmManifestEntry): readonly DistributionChannel[] {
-  if (entry.distribution !== undefined) return entry.distribution;
-  return entry.mirror === undefined ? ['npm'] : ['npm', 'mirror'];
+  const { npm, git, soldeer } = entry.distribution ?? {};
+  return [
+    ...(npm === undefined ? [] : [npm.release === 'here' ? ('npm' as const) : ('npm:none' as const)]),
+    ...(git === undefined ? [] : ['git' as const]),
+    ...(soldeer === undefined ? [] : ['soldeer' as const]),
+  ];
 }
 
 export function packageVersionEntries(packages: readonly LoadedPackage[]): readonly PackageVersionEntry[] {
@@ -31,7 +37,7 @@ export function packageVersionEntries(packages: readonly LoadedPackage[]): reado
     .flatMap((pkg): PackageVersionEntry[] => {
       const entry = pkg.inventory;
       if (entry.kind !== 'published') return [];
-      const mirrorRepository = entry.mirror?.repository;
+      const gitRepository = entry.distribution?.git?.repository;
       const repository = repositoryUrl(pkg.packageJson.repository);
       return [
         {
@@ -40,7 +46,7 @@ export function packageVersionEntries(packages: readonly LoadedPackage[]): reado
           name: pkg.packageJson.name ?? entry.name ?? pkg.key,
           version: pkg.packageJson.version ?? '(no version)',
           channels: distributionChannels(entry),
-          ...(mirrorRepository === undefined ? {} : { mirrorRepository }),
+          ...(gitRepository === undefined ? {} : { gitRepository }),
         },
       ];
     })
@@ -63,9 +69,9 @@ export function formatPackageVersions(entries: readonly PackageVersionEntry[]): 
     ...centralCell(entry, central),
     entry.version,
     entry.channels.join('+'),
-    entry.mirrorRepository ?? '',
+    entry.gitRepository ?? '',
   ]);
-  return formatTable(['package', 'name', ...centralHeader(central), 'version', 'distribution', 'mirror'], rows);
+  return formatTable(['package', 'name', ...centralHeader(central), 'version', 'distribution', 'git'], rows);
 }
 
 // The central column appears only when the caller loaded sdk/versions.json, so older callers keep their table.
@@ -186,7 +192,7 @@ export async function npmjsStatus(name: string, version: string, fetchRegistry: 
   }
 }
 
-/** Checks every npm-distributed entry against npmjs; mirror-only payloads are left as they are. */
+/** Checks every npm-published entry against npmjs; the others are left as they are. */
 export async function checkNpmjs(
   entries: readonly PackageVersionEntry[],
   fetchRegistry: RegistryFetch = (url) => fetch(url, { signal: AbortSignal.timeout(15_000) }),
@@ -233,7 +239,7 @@ export function formatCheckedPackageVersions(entries: readonly NpmjsCheckedEntry
       publication?.publishedAt?.slice(0, 10) ?? '',
       `${publication?.repository ?? ''}${entry.repositoryMismatch === true ? ' (!= local)' : ''}`,
       publication?.gitHead ?? '',
-      entry.mirrorRepository ?? '',
+      entry.gitRepository ?? '',
     ];
   });
   return formatTable(
@@ -247,7 +253,7 @@ export function formatCheckedPackageVersions(entries: readonly NpmjsCheckedEntry
       'published',
       'npmjs repository',
       'gitHead',
-      'mirror',
+      'git',
     ],
     rows,
   );

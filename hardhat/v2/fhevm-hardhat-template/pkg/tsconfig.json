@@ -7,15 +7,18 @@
     "esModuleInterop": true,
     "experimentalDecorators": true,
     "forceConsistentCasingInFileNames": true,
+    "ignoreDeprecations": "6.0",
     "lib": ["es2022"], // get error cause (ErrorOptions)
     "module": "commonjs",
     "moduleResolution": "node",
     "noImplicitAny": true,
     "removeComments": true,
     "resolveJsonModule": true,
+    "rootDir": ".",
     "sourceMap": true,
     "strict": true,
-    "target": "es2022" // get error cause (ErrorOptions)
+    "target": "es2022", // get error cause (ErrorOptions)
+    "types": ["node", "mocha", "chai"]
   },
   "exclude": ["node_modules"],
   "files": ["./hardhat.config.ts"],

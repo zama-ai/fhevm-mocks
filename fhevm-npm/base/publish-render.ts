@@ -6,10 +6,9 @@
 
 import { resolve } from 'node:path';
 
-import type { NpmManifest } from '../manifest.ts';
+import { type NpmManifest, isNpmPackage } from '../manifest.ts';
 import { npmPackedFiles } from './checks/published-files.ts';
 import { type DependencyDeclaration, type LoadedPackage, dependencyDeclarations, loadPackages } from './npm.ts';
-import { distributionChannels } from './package-versions.ts';
 import { dependencyRange, parseVersion } from './semver.ts';
 import { type VersionsFile, loadVersions } from './versions.ts';
 
@@ -26,8 +25,9 @@ export type RenderedPackageJson = {
   readonly replacements: readonly Replacement[];
 };
 
+/** An npm package (DISTD-04): `publish render`, `pack` and `check` accept it, released here or not. */
 export function isNpmDistributedPayload(pkg: LoadedPackage): boolean {
-  return pkg.inventory.kind === 'published' && distributionChannels(pkg.inventory).includes('npm');
+  return pkg.inventory.kind === 'published' && isNpmPackage(pkg.inventory);
 }
 
 /** Nodes are the npm-distributed payloads; an edge is a `file:` dependency that resolves to another payload. */
@@ -65,7 +65,7 @@ export function renderPackageJson(
   pkg: LoadedPackage,
   packages: readonly LoadedPackage[],
   versions: VersionsFile,
-  // `scaffold` renders a mirror-only payload, which is never published but still has to name its links
+  // `scaffold` renders a Git-only payload, which is never published but still has to name its links
   // by range for anyone installing it from a registry. Every publish path reaches this through
   // resolvePayload, which refuses a non-npm payload first, so the default keeps that guard where it is.
   { requireNpmDistribution = true }: { readonly requireNpmDistribution?: boolean } = {},

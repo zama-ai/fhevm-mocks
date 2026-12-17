@@ -195,7 +195,6 @@ test('a command outside the table enforces no rule', () => {
 });
 
 test('a content comparison does not claim the rule about check entry points', () => {
-  assert.equal(answer('check mirror', 'NR-42'), false);
   assert.equal(answer('check vendored-origin', 'NR-42'), false);
   assert.equal(answer('check vendored-origin', 'NR-42a'), true);
 });

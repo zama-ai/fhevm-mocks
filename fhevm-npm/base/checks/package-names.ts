@@ -1,3 +1,4 @@
+import { isNpmPublished } from '../../manifest.ts';
 import type { Violation, ViolationTag } from '../diagnostics.ts';
 import type { LoadedPackage } from '../npm.ts';
 
@@ -26,13 +27,14 @@ export function validatePackageNames(packages: readonly LoadedPackage[]): readon
       );
     }
 
-    // A published package.json that sets private: NR-09. The -dev suffix, private: true and version 0.0.0 of a
-    // private development package, and a published name without -dev, are TOPOR-04.1 to 04.4: CEL rules (`check cel`).
-    if (pkg.inventory.kind === 'published' && pkg.packageJson.private === true) {
+    // An npm-published package.json that sets private: NR-09, until DISTR-05 takes the clause. A Git-only entry
+    // may set it (DISTR-05). The -dev suffix, private: true and version 0.0.0 of a private development package, and
+    // a published name without -dev, are TOPOR-04.1 to 04.4: CEL rules (`check cel`).
+    if (pkg.inventory.kind === 'published' && isNpmPublished(pkg.inventory) && pkg.packageJson.private === true) {
       violations.push(
         failure({
           pkg,
-          message: 'a published package cannot set private: true',
+          message: 'an npm-published package cannot set private: true',
           rule: 'NR-09',
         }),
       );

@@ -7,12 +7,11 @@ import {
   validateGenerationCleartextConfig,
   validateGenerationDependencies,
   validateGenerationMemberFlags,
-  validateGenerationMirrorPatch,
   validateGenerationUpgradeSuite,
   validateGenerationVendoredDestinations,
 } from '../base/checks/generations.ts';
 import type { LoadedPackage } from '../base/npm.ts';
-import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
+import { GIT_ONLY_DISTRIBUTION, loadedPackage, parseTestNpmManifest } from './helpers.ts';
 
 const FAMILY = 'host-contracts-cleartext';
 const CURRENT = `./${FAMILY}/v13`;
@@ -444,44 +443,6 @@ test('a face named for a generation (by source name) lands in that generation al
 test('names the live generations by directory basename', () => {
   assert.deepEqual(liveGenerationNames({ family: FAMILY, current: CURRENT, previous: PREVIOUS }), ['v13', 'v12']);
   assert.deepEqual(liveGenerationNames({ family: FAMILY, current: CURRENT, previous: undefined }), ['v13']);
-});
-
-test('resolves what the mirror patch injects as an edge from the template package', () => {
-  const template = loadedPackage(
-    './hardhat/v2/fhevm-hardhat-template/pkg',
-    {
-      kind: 'published',
-      name: 'fhevm-hardhat-template-v2',
-      member: false,
-      distribution: ['mirror'],
-      mirror: { repository: 'https://github.com/example/template' },
-    },
-    { name: 'fhevm-hardhat-template-v2', version: '0.4.2' },
-  );
-  const packages = [
-    root,
-    devPackage('v12'),
-    payload('v12', '0.12.0', false),
-    devPackage('v13'),
-    payload('v13', '0.13.0', true),
-    template,
-  ];
-  const label = 'mirror patch';
-
-  const onCurrent = { devDependencies: { '@fhevm/host-contracts-cleartext': `file:../../../../${FAMILY}/v13/pkg` } };
-  assert.deepEqual(validateGenerationMirrorPatch(manifest(), packages, template.key, onCurrent, label), []);
-
-  const onPrevious = { devDependencies: { '@fhevm/host-contracts-cleartext': `file:../../../../${FAMILY}/v12/pkg` } };
-  const violations = validateGenerationMirrorPatch(manifest(), packages, template.key, onPrevious, label);
-  assert.equal(violations.length, 1);
-  assert.equal(violations[0]?.rule, 'NR-22');
-  assert.equal(violations[0]?.packageKey, `${template.key}/package.json`);
-  assert.match(violations[0]?.message ?? '', /^mirror patch: package '@fhevm\/host-contracts-cleartext'/);
-  assert.match(violations[0]?.message ?? '', /V\(N-1\)/);
-
-  const missing = validateGenerationMirrorPatch(manifest(), packages, './hardhat/v2/nowhere/pkg', onCurrent, label);
-  assert.equal(missing.length, 1);
-  assert.match(missing[0]?.message ?? '', /not a manifest package/);
 });
 
 test('requires cleartext-config.json#appliesTo.generations to be exactly the live generations', () => {

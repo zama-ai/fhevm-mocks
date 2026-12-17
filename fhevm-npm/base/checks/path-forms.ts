@@ -157,7 +157,6 @@ const NOT_PATHS: ReadonlySet<string> = new Set([
   '#/properties/envVarNames/items',
   '#/properties/toolEnvVarNames/items',
   '#/$defs/packageJsonFieldName',
-  '#/$defs/mirror/properties/repository',
   '#/$defs/pinnedSource/properties/repository',
   '#/$defs/pinnedSource/properties/tag',
   '#/$defs/pinnedSource/properties/commit',
@@ -179,6 +178,15 @@ const NOT_PATHS: ReadonlySet<string> = new Set([
   '#/$defs/previousGeneration/properties/origin/oneOf/1/properties/branch',
   '#/$defs/previousGeneration/properties/origin/oneOf/1/properties/pin/properties/commit',
   '#/$defs/previousGeneration/properties/origin/oneOf/1/properties/pin/properties/tag',
+  '#/$defs/npmDestination/properties/since',
+  '#/$defs/gitDestination/properties/repository',
+  '#/$defs/gitDestination/properties/history/properties/since/oneOf/1',
+  '#/$defs/gitDestination/properties/sync/properties/base/oneOf/1',
+  '#/$defs/gitDestination/properties/sync/properties/baseSource/oneOf/1',
+  '#/$defs/soldeerDestination/properties/name',
+  '#/$defs/soldeerDestination/properties/since/oneOf/1',
+  // The globs of git.destinationOnly are not path fields (DISTR-01).
+  '#/$defs/relativeGlob',
 ]);
 
 /** Keywords that define no field: an `if` only tests a value. */

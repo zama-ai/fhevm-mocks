@@ -9,6 +9,19 @@ import { parseNpmManifest } from '../manifest.ts';
 type TestManifestEntry = Omit<NpmManifestEntry, 'type' | 'browser'> &
   Partial<Pick<NpmManifestEntry, 'type' | 'browser'>>;
 
+/** A `distribution` that this branch releases to npm (DISTD-04, npm-published). */
+export const NPM_DISTRIBUTION = { npm: { release: 'here', since: '0.0.1' } } as const;
+
+/** A Git-only `distribution` (DISTD-05): a two-way destination with nothing released yet. */
+export const GIT_ONLY_DISTRIBUTION = {
+  git: {
+    repository: 'https://github.com/example/template',
+    content: { kind: 'rendered' },
+    history: { layout: 'main', since: null },
+    sync: { mode: 'two-way', base: null, baseSource: null },
+  },
+} as const;
+
 export function loadedPackage(key: string, inventory: TestManifestEntry, packageJson: PackageJson): LoadedPackage {
   const moduleKinds = consumerModuleKinds(packageJson);
   return {

@@ -2,9 +2,9 @@
 // each payload it publishes — pack, `publish check`, the registry phase and the audit — and report every payload
 // in one go.
 //
-// The release set is derived, not listed: every npm-distributed payload, in publish order, minus the previous
-// generation of each family (npm-manifest.json#generations; it was released with its own line) and minus each
-// `--exclude` (hardhat/v2 is kept in the tree but not released).
+// The release set is derived, not listed: every npm-published payload (`distribution.npm.release: here`, DISTD-04),
+// in publish order. An npm package this branch does not release (`release: none`) is reported as left out; the
+// previous generation of a family has no `distribution`, so it is not an npm package at all.
 //
 // What makes it a rehearsal rather than a loop over `publish check`: the release publishes the payloads one after
 // the other, so a payload's check runs once the payloads it depends on are on npm. Here they are not yet, so a
@@ -12,7 +12,7 @@
 // not asked about it, and the audit installs that tarball beside the audited one. Everything else is judged as
 // `publish check --check-npmjs --audit` judges it, peers excluded and guarded the same way.
 
-import type { NpmManifest } from '../manifest.ts';
+import { type NpmManifest, isNpmPublished } from '../manifest.ts';
 import type { Violation } from './diagnostics.ts';
 import { type LoadedPackage, type PackageJson, loadPackages } from './npm.ts';
 import { tarballsOutDir } from './pack-tarball.ts';
@@ -25,7 +25,7 @@ import {
   tarballPackageJson,
 } from './publish-check.ts';
 import { type Packer, publishPack } from './publish-pack.ts';
-import { payloadGraph, resolvePayload, topologicalOrder } from './publish-render.ts';
+import { payloadGraph, topologicalOrder } from './publish-render.ts';
 
 export type RehearsalStep = 'pack' | 'check' | 'registry' | 'audit';
 export type StepStatus = 'passed' | 'failed' | 'skipped';
@@ -43,30 +43,18 @@ export type ReleaseSet = {
   readonly dropped: readonly { readonly key: string; readonly reason: string }[];
 };
 
-/** Every npm-distributed payload in publish order, minus the previous generations and the `--exclude` selections. */
-export function releaseSet(
-  manifest: NpmManifest,
-  packages: readonly LoadedPackage[],
-  excludes: readonly string[],
-): ReleaseSet {
-  const previous = new Map(
-    Object.entries(manifest.generations ?? {}).flatMap(([family, pair]) => {
-      const payload = pair.previous === undefined ? undefined : manifest.packages[pair.previous.path]?.publishedRelPath;
-      return payload === undefined ? [] : [[payload, `previous generation of ${family}`] as const];
-    }),
-  );
-  const excluded = new Map(excludes.map((selector) => [resolvePayload(packages, selector).key, '--exclude'] as const));
+/** Every npm-published payload in publish order; each npm package not released here is reported as dropped. */
+export function releaseSet(manifest: NpmManifest, packages: readonly LoadedPackage[]): ReleaseSet {
   const dropped: { key: string; reason: string }[] = [];
   const keys = topologicalOrder(payloadGraph(packages)).filter((key) => {
-    const reason = excluded.get(key) ?? previous.get(key);
-    if (reason !== undefined) dropped.push({ key, reason });
-    return reason === undefined;
+    if (isNpmPublished(manifest.packages[key] ?? {})) return true;
+    dropped.push({ key, reason: 'npm.release: none' });
+    return false;
   });
   return { keys, dropped };
 }
 
 export type RehearseOptions = {
-  readonly excludes: readonly string[];
   readonly auditLevel: AuditLevel;
   readonly outDir?: string;
   readonly registry: RegistryOptions;
@@ -80,7 +68,7 @@ export async function rehearseRelease(
   options: RehearseOptions,
 ): Promise<{ readonly set: ReleaseSet; readonly payloads: readonly PayloadRehearsal[] }> {
   const packages = loadPackages(workspaceRoot, manifest);
-  const set = releaseSet(manifest, packages, options.excludes);
+  const set = releaseSet(manifest, packages);
   const outDir = tarballsOutDir(workspaceRoot, manifest, options.outDir);
 
   // Every tarball first: a payload's audit needs the tarballs of the set payloads it depends on.

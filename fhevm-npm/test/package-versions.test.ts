@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { formatPackageVersions, packageVersionEntries, withCentralVersions } from '../base/package-versions.ts';
-import { loadedPackage } from './helpers.ts';
+import { GIT_ONLY_DISTRIBUTION, loadedPackage, NPM_DISTRIBUTION } from './helpers.ts';
 
 const packages = [
   loadedPackage(
     './b/pkg',
-    { kind: 'published', name: '@fhevm/b', member: true },
+    { kind: 'published', name: '@fhevm/b', member: true, distribution: NPM_DISTRIBUTION },
     {
       name: '@fhevm/b',
       version: '1.2.3',
@@ -20,14 +20,26 @@ const packages = [
       kind: 'published',
       name: 'template',
       member: true,
-      distribution: ['mirror'],
-      mirror: { repository: 'https://github.com/zama-ai/template' },
+      distribution: GIT_ONLY_DISTRIBUTION,
     },
     { name: 'template', version: '0.0.0' },
   ),
   loadedPackage(
     './c/pkg',
-    { kind: 'published', name: '@fhevm/c', member: false, mirror: { repository: 'https://github.com/zama-ai/c' } },
+    {
+      kind: 'published',
+      name: '@fhevm/c',
+      member: false,
+      distribution: {
+        ...NPM_DISTRIBUTION,
+        git: {
+          repository: 'https://github.com/zama-ai/c',
+          content: { kind: 'tree' },
+          history: { layout: 'lines', since: '0.13.0' },
+          sync: { mode: 'one-way' },
+        },
+      },
+    },
     { name: '@fhevm/c', version: '0.13.0' },
   ),
   loadedPackage('./a', { kind: 'dev', name: '@fhevm/a-dev', private: true, member: true }, { name: '@fhevm/a-dev' }),
@@ -36,12 +48,29 @@ const packages = [
 test('only published payloads are listed, sorted by key, with their channels', () => {
   const entries = packageVersionEntries(packages);
   assert.deepEqual(
-    entries.map((e) => [e.key, e.name, e.version, e.channels.join('+'), e.mirrorRepository]),
+    entries.map((e) => [e.key, e.name, e.version, e.channels.join('+'), e.gitRepository]),
     [
-      ['./a/pkg', 'template', '0.0.0', 'mirror', 'https://github.com/zama-ai/template'],
+      ['./a/pkg', 'template', '0.0.0', 'git', 'https://github.com/example/template'],
       ['./b/pkg', '@fhevm/b', '1.2.3', 'npm', undefined],
-      // No `distribution` field but a mirror block: npm-published AND mirrored.
-      ['./c/pkg', '@fhevm/c', '0.13.0', 'npm+mirror', 'https://github.com/zama-ai/c'],
+      ['./c/pkg', '@fhevm/c', '0.13.0', 'npm+git', 'https://github.com/zama-ai/c'],
+    ],
+  );
+});
+
+test('the channels are the destinations distribution names: none without it, npm:none when not released here', () => {
+  const entries = packageVersionEntries([
+    loadedPackage('./copy/pkg', { kind: 'published', name: '@fhevm/copy', member: false }, { name: '@fhevm/copy' }),
+    loadedPackage(
+      './old/pkg',
+      { kind: 'published', name: '@fhevm/old', member: true, distribution: { npm: { release: 'none' } } },
+      { name: '@fhevm/old' },
+    ),
+  ]);
+  assert.deepEqual(
+    entries.map((e) => [e.key, e.channels]),
+    [
+      ['./copy/pkg', []],
+      ['./old/pkg', ['npm:none']],
     ],
   );
 });
@@ -49,7 +78,7 @@ test('only published payloads are listed, sorted by key, with their channels', (
 test('the table is aligned and carries a header', () => {
   const lines = formatPackageVersions(packageVersionEntries(packages)).split('\n');
   assert.equal(lines.length, 4);
-  assert.match(lines[0] ?? '', /^package\s+name\s+version\s+distribution\s+mirror$/);
+  assert.match(lines[0] ?? '', /^package\s+name\s+version\s+distribution\s+git$/);
   assert.match(lines[2] ?? '', /^\.\/b\/pkg\s+@fhevm\/b\s+1\.2\.3\s+npm$/);
 });
 
@@ -60,7 +89,7 @@ test('the central column appears beside the derived version once sdk/versions.js
     packages: { './b/pkg': '1.2.4' },
   });
   const lines = formatPackageVersions(entries).split('\n');
-  assert.match(lines[0] ?? '', /^package\s+name\s+central\s+version\s+distribution\s+mirror$/);
+  assert.match(lines[0] ?? '', /^package\s+name\s+central\s+version\s+distribution\s+git$/);
   // Central and derived disagree here; the list shows both and leaves the verdict to `version check`.
   assert.match(lines[2] ?? '', /^\.\/b\/pkg\s+@fhevm\/b\s+1\.2\.4\s+1\.2\.3\s+npm$/);
   // A payload the file does not list shows '-', never a guess.
@@ -100,7 +129,7 @@ test('--check-npmjs classifies each npm-distributed entry from the registry answ
   assert.deepEqual(
     checked.map((e) => [e.key, e.npmjs]),
     [
-      ['./a/pkg', undefined], // mirror-only: not asked
+      ['./a/pkg', undefined], // Git-only: not asked
       [
         './b/pkg',
         {
@@ -114,7 +143,7 @@ test('--check-npmjs classifies each npm-distributed entry from the registry answ
       ['./c/pkg', { kind: 'unpublished', latest: '0.12.0' }],
     ],
   );
-  // Scoped names are encoded for the registry path; mirror-only payloads never reach it.
+  // Scoped names are encoded for the registry path; Git-only payloads never reach it.
   assert.deepEqual(seen, ['https://registry.npmjs.org/%40fhevm%2Fb', 'https://registry.npmjs.org/%40fhevm%2Fc']);
 
   const unknown = await checkNpmjs([{ key: './x', name: 'nope', version: '1.0.0', channels: ['npm'] }], () =>
@@ -129,7 +158,7 @@ test('--check-npmjs classifies each npm-distributed entry from the registry answ
   const lines = formatCheckedPackageVersions(checked).split('\n');
   assert.match(
     lines[0] ?? '',
-    /^package\s+name\s+version\s+distribution\s+npmjs\s+published\s+npmjs repository\s+gitHead\s+mirror$/,
+    /^package\s+name\s+version\s+distribution\s+npmjs\s+published\s+npmjs repository\s+gitHead\s+git$/,
   );
   // Registry says zama-ai/b, the local payload says zama-ai/b-local: flagged.
   assert.match(lines[2] ?? '', /2026-01-31\s+https:\/\/github\.com\/zama-ai\/b \(!= local\)\s+abc123$/);

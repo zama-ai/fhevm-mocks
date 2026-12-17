@@ -9,13 +9,17 @@ import {
   validatePublishedFiles,
   validateRequiredPayloadFiles,
 } from '../base/checks/published-files.ts';
-import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
+import { GIT_ONLY_DISTRIBUTION, loadedPackage, NPM_DISTRIBUTION, parseTestNpmManifest } from './helpers.ts';
 
 const published = (files: unknown) =>
-  loadedPackage('./project/pkg', { kind: 'published', name: '@scope/project', member: true }, {
-    name: '@scope/project',
-    ...(files === undefined ? {} : { files }),
-  } as never);
+  loadedPackage(
+    './project/pkg',
+    { kind: 'published', name: '@scope/project', member: true, distribution: NPM_DISTRIBUTION },
+    {
+      name: '@scope/project',
+      ...(files === undefined ? {} : { files }),
+    } as never,
+  );
 
 const probes = (visible: readonly string[], packed: readonly string[]) => ({
   visibleFiles: () => visible,
@@ -121,7 +125,7 @@ test('rule NR-53 does not repeat NR-52 when "files" is absent altogether', () =>
   assert.deepEqual(validateRequiredPayloadFiles(pkg, probes(['package.json', 'LICENSE', 'README.md'], [])), []);
 });
 
-test('only npm-distributed payloads are inspected: a mirror-only payload is its own mirror', () => {
+test('only npm-distributed payloads are inspected: a Git-only payload is its own mirror', () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-published-files-'));
   try {
     write(workspaceRoot, 'package.json', '{ "name": "workspace", "private": true }\n');
@@ -131,13 +135,12 @@ test('only npm-distributed payloads are inspected: a mirror-only payload is its 
       packageJson: { published: { required: [], excluded: [] } },
       packages: {
         '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-        './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true },
+        './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true, distribution: NPM_DISTRIBUTION },
         './template/pkg': {
           kind: 'published',
           name: 'template',
           member: true,
-          distribution: ['mirror'],
-          mirror: { repository: 'https://github.com/scope/template' },
+          distribution: GIT_ONLY_DISTRIBUTION,
         },
       },
     });

@@ -67,9 +67,9 @@ node ./fhevm-npm.ts publish check ./hardhat/v3/plugin/pkg
 node ./fhevm-npm.ts publish check ./hardhat/v3/plugin/pkg --check-npmjs
 node ./fhevm-npm.ts publish check ./hardhat/v3/plugin/pkg --check-npmjs --audit
 node ./fhevm-npm.ts publish check ./hardhat/v3/plugin/pkg --audit --audit-level moderate
-node ./fhevm-npm.ts publish rehearse --exclude ./hardhat/v2/plugin/pkg
-node ./fhevm-npm.ts scaffold ./hardhat/v2/fhevm-hardhat-template --out ~/try-template
-node ./fhevm-npm.ts scaffold ./hardhat/v2/fhevm-hardhat-template --out ~/try-template --registry https://registry.npmjs.org
+node ./fhevm-npm.ts publish rehearse
+node ./fhevm-npm.ts scaffold ./hardhat/v3/fhevm-hardhat-template --out ~/try-template
+node ./fhevm-npm.ts scaffold ./hardhat/v3/fhevm-hardhat-template --out ~/try-template --registry https://registry.npmjs.org
 node ./fhevm-npm.ts test-consumer --list
 node ./fhevm-npm.ts test-consumer ./host-contracts-cleartext/v12
 node ./fhevm-npm.ts test-consumer ./host-contracts-cleartext/v12 --build-linked-dependencies --run
@@ -132,10 +132,10 @@ the exact tarball it uploads.
 
 `publish rehearse` runs what a release runs for each payload it publishes — `publish pack`, then `publish check
 --check-npmjs --audit` — before any of them is on npm, and prints one line per payload with the result of each step.
-The set is every npm-distributed payload in publish order, minus the previous generation of each family
-(`generations`) and minus each `--exclude`. Since nothing is published yet, a dependency on another payload of the set
-is satisfied by that payload's fresh tarball: the registry is not asked about it, and the audit installs it beside the
-audited tarball. `make publish-rehearse` compiles first and excludes hardhat/v2.
+The set is every payload whose `distribution.npm.release` is `here`, in publish order; an npm package with `release:
+none` is listed as not rehearsed. Since nothing is published yet, a dependency on another payload of the set is
+satisfied by that payload's fresh tarball: the registry is not asked about it, and the audit installs it beside the
+audited tarball. `make publish-rehearse` compiles first.
 
 Exit code `0` means the check passed, `1` means policy violations were found, and `2` means the CLI, manifest or
 workspace could not be loaded.

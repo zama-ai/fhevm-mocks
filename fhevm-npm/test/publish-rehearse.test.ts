@@ -10,9 +10,9 @@ import type { AuditNpmRunner } from '../base/publish-audit.ts';
 import { companionTarballs, formatRehearsal, rehearseRelease, releaseSet } from '../base/publish-rehearse.ts';
 import { loadPackages } from '../base/npm.ts';
 import { parseCliOptions } from '../cli-options.ts';
-import { parseTestNpmManifest } from './helpers.ts';
+import { NPM_DISTRIBUTION, parseTestNpmManifest } from './helpers.ts';
 
-// A library with two generations, a plugin depending on the current one, and a tool kept but never released.
+// A library with two generations, a plugin depending on the current one, and a tool kept but not released here.
 const manifest = parseTestNpmManifest({
   tarballs: { relPath: './tarballs' },
   generations: { library: { current: './library/v2', previous: { path: './library/v1', origin: null } } },
@@ -34,9 +34,14 @@ const manifest = parseTestNpmManifest({
       member: true,
       publishedRelPath: './library/v2/pkg',
     },
-    './library/v2/pkg': { kind: 'published', name: '@scope/library', member: true },
-    './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true },
-    './legacy/pkg': { kind: 'published', name: '@scope/legacy', member: true },
+    './library/v2/pkg': { kind: 'published', name: '@scope/library', member: true, distribution: NPM_DISTRIBUTION },
+    './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true, distribution: NPM_DISTRIBUTION },
+    './legacy/pkg': {
+      kind: 'published',
+      name: '@scope/legacy',
+      member: true,
+      distribution: { npm: { release: 'none' } },
+    },
   },
 });
 
@@ -96,16 +101,13 @@ const registry: RegistryOptions = {
   fetchRegistry: async () => ({ status: 404, json: async () => ({}) }),
 };
 
-test('the release set drops the previous generation and every --exclude, in publish order', () => {
+test('the release set is every npm-published payload, in publish order; release none is dropped', () => {
   const root = workspace();
   try {
-    const set = releaseSet(manifest, loadPackages(root, manifest), ['legacy/pkg']);
+    // The previous generation has no distribution: it is not an npm package, so it is not even dropped.
+    const set = releaseSet(manifest, loadPackages(root, manifest));
     assert.deepEqual(set.keys, ['./library/v2/pkg', './plugin/pkg']);
-    assert.deepEqual(set.dropped, [
-      { key: './legacy/pkg', reason: '--exclude' },
-      { key: './library/v1/pkg', reason: 'previous generation of library' },
-    ]);
-    assert.throws(() => releaseSet(manifest, loadPackages(root, manifest), ['nope/pkg']), /No npm-distributed payload/);
+    assert.deepEqual(set.dropped, [{ key: './legacy/pkg', reason: 'npm.release: none' }]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -124,7 +126,6 @@ test('a payload depending on an unpublished set payload is checked and audited w
       return { status: 0, stdout: JSON.stringify({ vulnerabilities: {} }), stderr: '' };
     };
     const { payloads } = await rehearseRelease(root, manifest, {
-      excludes: ['./legacy/pkg'],
       auditLevel: 'high',
       registry,
       pack: fakePack,
@@ -166,7 +167,6 @@ test('a failing step skips the ones after it, and every payload is still reporte
           : { status: 404, json: async () => ({}) },
     };
     const { payloads } = await rehearseRelease(root, manifest, {
-      excludes: ['./legacy/pkg'],
       auditLevel: 'high',
       registry: published,
       pack: fakePack,
@@ -206,20 +206,10 @@ test('companions are the set payloads a tarball reaches through its dependencies
   );
 });
 
-test("'publish rehearse' takes repeatable --exclude and an audit level", () => {
-  const options = parseCliOptions([
-    'publish',
-    'rehearse',
-    '--exclude',
-    './hardhat/v2/plugin/pkg',
-    '--exclude',
-    'legacy/pkg',
-  ]);
+test("'publish rehearse' takes an audit level, and no --exclude: the manifest decides the set", () => {
+  const options = parseCliOptions(['publish', 'rehearse']);
   if (options.command !== 'publish-rehearse') throw new Error('unreachable');
-  assert.deepEqual(options.excludes, ['./hardhat/v2/plugin/pkg', 'legacy/pkg']);
   assert.equal(options.auditLevel, 'high');
-  const bare = parseCliOptions(['publish', 'rehearse']);
-  if (bare.command !== 'publish-rehearse') throw new Error('unreachable');
-  assert.deepEqual(bare.excludes, []);
+  assert.equal('excludes' in options, false);
   assert.throws(() => parseCliOptions(['publish', 'rehearse', '--audit-level', 'x']), /--audit-level/);
 });

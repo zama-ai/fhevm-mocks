@@ -136,6 +136,28 @@ test('a shell script reads a variable that no script of its folder assigns, and 
   );
 });
 
+test('a shell script sets each variable of an assignment prefix for the command it starts', () => {
+  const uses = shellEnvVarUses([
+    {
+      path: 'scripts/a.sh',
+      text: [
+        '# usage: GAMMA_NOTE=1 ./a.sh',
+        'ALPHA_COUNT=2 \\',
+        '  ALPHA_KEY_0="a b" ALPHA_VALUE_0="" \\',
+        '    git "$@"',
+        '  BETA_MODE=x env -u TOKEN ./b.sh || fail',
+        'LOCAL_ONE=1',
+        'LOCAL_TWO="$(date)"; echo done',
+      ].join('\n'),
+    },
+  ]);
+
+  assert.deepEqual(
+    uses.map((use) => `${use.line} ${use.kind} ${use.name}`),
+    ['2 set ALPHA_COUNT', '3 set ALPHA_KEY_0', '3 set ALPHA_VALUE_0', '5 set BETA_MODE'],
+  );
+});
+
 test('a read of process.env by a computed name is found, unless a constant that names the variable gives it', () => {
   const text = 'const a = process.env[name];\nconst b = process.env[REPORT_VARIABLE];\n// process.env[inAComment]\n';
 

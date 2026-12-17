@@ -1,7 +1,7 @@
 import { builtinModules } from 'node:module';
 import { relative, resolve } from 'node:path';
 
-import type { NpmManifest } from '../../manifest.ts';
+import { type NpmManifest, isNpmPackage, isNpmPublished } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
 import { packageJsonPath } from './package-names.ts';
 import { collectPackageImports } from '../imports.ts';
@@ -260,8 +260,9 @@ function validateFileSpec(
     return;
   }
 
-  const targetIsPublishable = linkedTarget.inventory.kind === 'published' && isNpmDistributed(linkedTarget);
-  if (source.inventory.kind === 'published' && isNpmDistributed(source) && !targetIsPublishable) {
+  // The source is an npm package (DISTD-04); its target must resolve on npmjs.com, so it is npm-published.
+  const targetIsPublishable = linkedTarget.inventory.kind === 'published' && isNpmPublished(linkedTarget.inventory);
+  if (source.inventory.kind === 'published' && isNpmPackage(source.inventory) && !targetIsPublishable) {
     violations.push({
       rule: 'NR-15',
       packageKey: packageJsonPath(source.key),
@@ -270,10 +271,6 @@ function validateFileSpec(
         `a published tarball cannot resolve "${declaration.spec}"`,
     });
   }
-}
-
-function isNpmDistributed(pkg: LoadedPackage): boolean {
-  return (pkg.inventory.distribution ?? ['npm']).includes('npm');
 }
 
 export function validatePrivateRootPins(
@@ -291,7 +288,7 @@ export function validatePrivateRootPins(
   for (const pkg of packages) {
     const checksUsage = PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind);
     const privateStandalone = pkg.inventory.kind === 'standalone' && pkg.packageJson.private === true;
-    if ((!checksUsage && !privateStandalone) || pkg.inventory.distribution?.includes('mirror')) continue;
+    if (!checksUsage && !privateStandalone) continue;
     const imported = importsByPackage.get(pkg.key) ?? new Set<string>();
     const declared = declarationsByName(pkg.packageJson);
     const requiredField = requiredPrivateDependencyField(pkg.inventory.kind);

@@ -13,7 +13,6 @@ import { checkConsumerLockfiles } from './commands/check-consumer-lockfiles.ts';
 import { checkLockfiles } from './commands/check-lockfiles.ts';
 import { checkManifestCoverage } from './commands/check-manifest-coverage.ts';
 import { checkPublishedFiles } from './commands/check-published-files.ts';
-import { checkMirror } from './commands/check-mirror.ts';
 import { checkNames } from './commands/check-names.ts';
 import { checkPackageJsonPaths } from './commands/check-package-json-paths.ts';
 import { checkPackageJson } from './commands/check-package-json.ts';
@@ -317,7 +316,6 @@ async function run(options: ParsedRun): Promise<void> {
   }
   if (options.command === 'publish-rehearse') {
     const report = await publishRehearse(options.workspaceRoot, manifest, {
-      excludes: options.excludes,
       auditLevel: options.auditLevel,
       outDir: options.outDir,
     });
@@ -349,12 +347,6 @@ async function run(options: ParsedRun): Promise<void> {
   }
   if (options.command === 'version-list') {
     await versionList(options.workspaceRoot, manifest, { checkNpmjs: options.checkNpmjs, json: options.json });
-    return;
-  }
-  if (options.command === 'check-mirror') {
-    const report = checkMirror({ workspaceRoot: options.workspaceRoot, manifest }, options.packageSelector);
-    printReport(report, options.verbosity);
-    if (report.violations.length > 0) process.exitCode = 1;
     return;
   }
   if (options.command === 'check-vendored-origin') {

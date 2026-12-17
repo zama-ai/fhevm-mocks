@@ -15,13 +15,11 @@ export type LintPolicyInspection = {
 };
 
 export function inspectLintPolicy(workspaceRoot: string, manifest: NpmManifest): LintPolicyInspection {
-  const mirrorOnlyRoots = mirrorOnlyPackageRoots(workspaceRoot, manifest);
   const vendoredRoots = vendoredSourceRoots(workspaceRoot, manifest);
   const checkedPaths: string[] = [];
   const violations: Violation[] = [];
 
   walkDirectory(workspaceRoot, (path, entry) => {
-    if (isInsideAny(path, mirrorOnlyRoots)) return 'skip';
     if (entry.isDirectory()) {
       if (WORKSPACE_SCAN_EXCLUSIONS.has(entry.name)) return 'skip';
       if (isForbiddenConfigName(entry.name)) {
@@ -40,11 +38,11 @@ export function inspectLintPolicy(workspaceRoot: string, manifest: NpmManifest):
     return 'continue';
   });
 
-  inspectInstalledBinaries(workspaceRoot, mirrorOnlyRoots, checkedPaths, violations);
+  inspectInstalledBinaries(workspaceRoot, checkedPaths, violations);
 
-  for (const projectRoot of foundryProjectRoots(workspaceRoot, manifest, mirrorOnlyRoots)) {
+  for (const projectRoot of foundryProjectRoots(workspaceRoot, manifest)) {
     walkDirectory(projectRoot, (path, entry) => {
-      if (isInsideAny(path, mirrorOnlyRoots) || isInsideAny(path, vendoredRoots)) return 'skip';
+      if (isInsideAny(path, vendoredRoots)) return 'skip';
       if (entry.isDirectory()) return GENERATED_DIRECTORIES.has(entry.name) ? 'skip' : 'continue';
       if (!entry.name.endsWith('.sol')) return 'continue';
       checkedPaths.push(pathKey(workspaceRoot, path));
@@ -62,14 +60,8 @@ export function inspectLintPolicy(workspaceRoot: string, manifest: NpmManifest):
 // Strict on purpose: since the template went workspace-native (its render, not its workspace form,
 // carries solhint), NO workspace package declares the banned tool — an installed binary anywhere is
 // therefore always a violation.
-function inspectInstalledBinaries(
-  workspaceRoot: string,
-  mirrorOnlyRoots: readonly string[],
-  checkedPaths: string[],
-  violations: Violation[],
-): void {
+function inspectInstalledBinaries(workspaceRoot: string, checkedPaths: string[], violations: Violation[]): void {
   walkDirectory(workspaceRoot, (path, entry) => {
-    if (isInsideAny(path, mirrorOnlyRoots)) return 'skip';
     if (!entry.isDirectory()) return 'continue';
     if (entry.name === '.git' || entry.name === 'tarballs') return 'skip';
     if (entry.name !== 'node_modules') return 'continue';
@@ -91,21 +83,6 @@ function inspectTextForBannedTool(workspaceRoot: string, file: string, message: 
   }
 }
 
-function mirrorOnlyPackageRoots(workspaceRoot: string, manifest: NpmManifest): readonly string[] {
-  const ownersByPayload = new Map<string, string>();
-  for (const [key, entry] of Object.entries(manifest.packages)) {
-    if (entry.kind === 'dev' && entry.publishedRelPath !== undefined) ownersByPayload.set(entry.publishedRelPath, key);
-  }
-
-  return Object.entries(manifest.packages)
-    .filter(([, entry]) => {
-      const channels = entry.distribution ?? ['npm'];
-      return channels.includes('mirror') && !channels.includes('npm');
-    })
-    .map(([key]) => packageDirectory(workspaceRoot, ownersByPayload.get(key) ?? key))
-    .sort();
-}
-
 function vendoredSourceRoots(workspaceRoot: string, manifest: NpmManifest): readonly string[] {
   return Object.entries(manifest.packages).flatMap(([key, entry]) => {
     const directory = packageDirectory(workspaceRoot, key);
@@ -113,15 +90,11 @@ function vendoredSourceRoots(workspaceRoot: string, manifest: NpmManifest): read
   });
 }
 
-function foundryProjectRoots(
-  workspaceRoot: string,
-  manifest: NpmManifest,
-  mirrorOnlyRoots: readonly string[],
-): readonly string[] {
+function foundryProjectRoots(workspaceRoot: string, manifest: NpmManifest): readonly string[] {
   const roots = Object.entries(manifest.packages)
     .filter(([, entry]) => entry.kind === 'dev')
     .map(([key]) => packageDirectory(workspaceRoot, key))
-    .filter((directory) => !isInsideAny(directory, mirrorOnlyRoots) && existsSync(join(directory, 'foundry.toml')))
+    .filter((directory) => existsSync(join(directory, 'foundry.toml')))
     .sort((left, right) => left.length - right.length || left.localeCompare(right));
 
   return roots.filter((root, index) => !roots.slice(0, index).some((parent) => isInside(root, parent)));

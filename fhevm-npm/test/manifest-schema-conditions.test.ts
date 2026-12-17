@@ -125,31 +125,7 @@ const CASES: readonly Case[] = [
   {
     name: 'distribution on an entry that is not published',
     change: (manifest: Manifest) => {
-      (manifest.packages['./lib'] ?? {}).distribution = ['npm'];
-    },
-  },
-  {
-    name: 'consumerTests on a package that is not distributed on npm',
-    change: (manifest: Manifest) => {
-      published(manifest).distribution = ['mirror'];
-      published(manifest).mirror = {
-        repository: 'https://github.com/example/lib',
-      };
-    },
-  },
-  {
-    name: "the 'mirror' channel without a mirror block",
-    change: (manifest: Manifest) => {
-      published(manifest).distribution = ['npm', 'mirror'];
-    },
-  },
-  {
-    name: "a mirror block without the 'mirror' channel",
-    change: (manifest: Manifest) => {
-      published(manifest).distribution = ['npm'];
-      published(manifest).mirror = {
-        repository: 'https://github.com/example/lib',
-      };
+      (manifest.packages['./lib'] ?? {}).distribution = { npm: { release: 'here', since: '1.0.0' } };
     },
   },
   {
@@ -223,6 +199,169 @@ for (const { name, change } of CASES) {
     assert.equal(validate(manifest), false, 'the schema accepts it');
   });
 }
+
+// DISTR-01.1 to DISTR-01.6: `distribution` is an object keyed by destination, `npm`, `git` and `soldeer`.
+
+const HASH = '0123456789abcdef0123456789abcdef01234567';
+
+const NPM_HERE = { release: 'here', since: '0.13.0' };
+
+const GIT_ONE_WAY = {
+  repository: 'https://github.com/example/lib',
+  content: { kind: 'tree' },
+  history: { layout: 'lines', since: '0.13.0' },
+  sync: { mode: 'one-way' },
+};
+
+const GIT_TWO_WAY = {
+  repository: 'https://github.com/example/template',
+  content: { kind: 'rendered' },
+  history: { layout: 'main', since: null },
+  sync: { mode: 'two-way', base: null, baseSource: null },
+  destinationOnly: ['.github/**'],
+};
+
+/** The base manifest, with `distribution` set on the published payload, its consumer tests dropped unless `npm`. */
+function withDistribution(distribution: unknown): Manifest {
+  const manifest = base();
+  published(manifest).distribution = distribution;
+  if (typeof distribution === 'object' && distribution !== null && !('npm' in distribution)) {
+    delete published(manifest).consumerTests;
+  }
+  return manifest;
+}
+
+/** A full `distribution` (npm, a one-way git, soldeer) changed by `edit`. */
+function distributionWith(edit: (distribution: Record<string, Record<string, unknown>>) => void): unknown {
+  const distribution = structuredClone({
+    npm: NPM_HERE,
+    git: GIT_ONE_WAY,
+    soldeer: { name: '@lib', since: '0.14.1' },
+  }) as Record<string, Record<string, unknown>>;
+  edit(distribution);
+  return distribution;
+}
+
+/** A Git-only `distribution` with a two-way destination, changed by `edit`. */
+function twoWayWith(edit: (git: Record<string, unknown>) => void): unknown {
+  const git = structuredClone(GIT_TWO_WAY) as Record<string, unknown>;
+  edit(git);
+  return { git };
+}
+
+const sub = (record: Record<string, unknown>, key: string): Record<string, unknown> =>
+  record[key] as Record<string, unknown>;
+
+for (const [name, distribution] of [
+  ['npm, a one-way git and soldeer', distributionWith(() => {})],
+  ['npm alone', { npm: NPM_HERE }],
+  ['npm not released here', { npm: { release: 'none' } }],
+  ['a two-way git with nothing released yet', twoWayWith(() => {})],
+  [
+    'a two-way git with a release and a base',
+    twoWayWith((git) => {
+      sub(git, 'history').since = '0.14.0';
+      git.sync = { mode: 'two-way', base: HASH, baseSource: HASH };
+    }),
+  ],
+  ['a two-way git without destination-only files', twoWayWith((git) => delete git.destinationOnly)],
+  ['soldeer not published yet', distributionWith((d) => ((d.soldeer ?? {}).since = null))],
+] as const) {
+  test(`DISTR-01: the loader and the schema accept distribution with ${name}`, () => {
+    const manifest = withDistribution(distribution);
+    assert.doesNotThrow(() => parseNpmManifest(manifest));
+    assert.equal(validate(manifest), true, JSON.stringify(validate.errors));
+  });
+}
+
+test('DISTR-01: the loader gives the entry its distribution as written', () => {
+  const distribution = distributionWith(() => {});
+  const manifest = parseNpmManifest(withDistribution(distribution));
+  assert.deepEqual(manifest.packages['./lib/pkg']?.distribution, distribution);
+});
+
+for (const [name, distribution] of [
+  // DISTR-01.1
+  ['the older list form', ['npm']],
+  ['no destination', {}],
+  ['a destination of its own', distributionWith((d) => (d.mirror = { repository: 'https://github.com/example/lib' }))],
+  ['soldeer without npm', distributionWith((d) => delete d.npm)],
+  ['soldeer with npm not released here', distributionWith((d) => (d.npm = { release: 'none' }))],
+  // DISTR-01.2
+  ['npm without release', distributionWith((d) => delete (d.npm ?? {}).release)],
+  ['an npm release of its own', distributionWith((d) => ((d.npm ?? {}).release = 'later'))],
+  ['npm released here without since', distributionWith((d) => delete (d.npm ?? {}).since)],
+  ['npm not released here, with since', { npm: { release: 'none', since: '0.13.0' } }],
+  ['an npm since with a prerelease part', distributionWith((d) => ((d.npm ?? {}).since = '0.13.0-rc.1'))],
+  ['an npm since written with v', distributionWith((d) => ((d.npm ?? {}).since = 'v0.13.0'))],
+  ['an npm key of its own', distributionWith((d) => ((d.npm ?? {}).tag = 'latest'))],
+  // DISTR-01.3
+  ['git without repository', distributionWith((d) => delete (d.git ?? {}).repository)],
+  ['git without content', distributionWith((d) => delete (d.git ?? {}).content)],
+  ['git without history', distributionWith((d) => delete (d.git ?? {}).history)],
+  ['git without sync', distributionWith((d) => delete (d.git ?? {}).sync)],
+  ['a repository off github.com', distributionWith((d) => ((d.git ?? {}).repository = 'https://gitlab.com/a/b'))],
+  [
+    'a repository with a path below it',
+    distributionWith((d) => ((d.git ?? {}).repository = 'https://github.com/a/b/c')),
+  ],
+  ['a content kind of its own', distributionWith((d) => (sub(d.git ?? {}, 'content').kind = 'archive'))],
+  ['a history layout of its own', distributionWith((d) => (sub(d.git ?? {}, 'history').layout = 'trunk'))],
+  ['a sync mode of its own', distributionWith((d) => (sub(d.git ?? {}, 'sync').mode = 'both'))],
+  ['two-way on release lines', twoWayWith((git) => (sub(git, 'history').layout = 'lines'))],
+  ['a git key of its own', distributionWith((d) => ((d.git ?? {}).branch = 'main'))],
+  ['a content key of its own', distributionWith((d) => (sub(d.git ?? {}, 'content').filter = ['a']))],
+  ['a history key of its own', distributionWith((d) => (sub(d.git ?? {}, 'history').tag = 'v1'))],
+  // DISTR-01.4
+  ['two-way without base', twoWayWith((git) => delete sub(git, 'sync').base)],
+  ['two-way without baseSource', twoWayWith((git) => delete sub(git, 'sync').baseSource)],
+  ['one-way with a base', distributionWith((d) => (sub(d.git ?? {}, 'sync').base = HASH))],
+  ['one-way with a baseSource', distributionWith((d) => (sub(d.git ?? {}, 'sync').baseSource = HASH))],
+  [
+    'a base that is not a full commit hash',
+    twoWayWith((git) => (git.sync = { mode: 'two-way', base: 'abc', baseSource: 'abc' })),
+  ],
+  [
+    'a base without its baseSource',
+    twoWayWith((git) => (git.sync = { mode: 'two-way', base: HASH, baseSource: null })),
+  ],
+  [
+    'a baseSource without its base',
+    twoWayWith((git) => (git.sync = { mode: 'two-way', base: null, baseSource: HASH })),
+  ],
+  ['two-way with a release and no base', twoWayWith((git) => (sub(git, 'history').since = '0.14.0'))],
+  ['a sync key of its own', twoWayWith((git) => (sub(git, 'sync').branch = 'main'))],
+  // DISTR-01.5
+  ['destination-only files on a one-way destination', distributionWith((d) => ((d.git ?? {}).destinationOnly = ['a']))],
+  ['a destination-only glob written with ./', twoWayWith((git) => (git.destinationOnly = ['./.github/**']))],
+  // DISTR-01.6
+  ['soldeer without name', distributionWith((d) => delete (d.soldeer ?? {}).name)],
+  ['soldeer without since', distributionWith((d) => delete (d.soldeer ?? {}).since)],
+  ['a soldeer since with a prerelease part', distributionWith((d) => ((d.soldeer ?? {}).since = '0.14.1-rc.1'))],
+  ['a soldeer key of its own', distributionWith((d) => ((d.soldeer ?? {}).version = '0.14.1'))],
+  ['a history without since', distributionWith((d) => delete sub(d.git ?? {}, 'history').since)],
+  ['a history since that is not a version', distributionWith((d) => (sub(d.git ?? {}, 'history').since = 'latest'))],
+] as const) {
+  test(`DISTR-01: the loader and the schema both reject distribution with ${name}`, () => {
+    const manifest = withDistribution(distribution);
+    assert.throws(() => parseNpmManifest(manifest), ManifestValidationError, 'the loader accepts it');
+    assert.equal(validate(manifest), false, 'the schema accepts it');
+  });
+}
+
+test('DISTR-01.1: the loader and the schema both reject consumerTests beside a distribution without npm', () => {
+  const manifest = base();
+  published(manifest).distribution = { git: GIT_TWO_WAY };
+  assert.throws(() => parseNpmManifest(manifest), ManifestValidationError, 'the loader accepts it');
+  assert.equal(validate(manifest), false, 'the schema accepts it');
+});
+
+test('the loader and the schema both reject the older mirror block', () => {
+  const manifest = base();
+  published(manifest).mirror = { repository: 'https://github.com/example/lib' };
+  assert.throws(() => parseNpmManifest(manifest), ManifestValidationError, 'the loader accepts it');
+  assert.equal(validate(manifest), false, 'the schema accepts it');
+});
 
 // DISTR-01.7: `generations.<family>.previous` is `{ path, origin }`. `origin` is null, or says which repository,
 // branch and pinned commit the folder is a copy of, and which files may differ (DISTD-14).

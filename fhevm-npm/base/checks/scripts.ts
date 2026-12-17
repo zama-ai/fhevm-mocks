@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-import { type ConsumerModuleKind, registeredConsumerKeys } from '../../manifest.ts';
+import { type ConsumerModuleKind, isGitOnly, isNpmPackage, registeredConsumerKeys } from '../../manifest.ts';
 import type { Violation, ViolationTag } from '../diagnostics.ts';
 import { packageJsonPath } from './package-names.ts';
 import { forgeArtifactDirectories, memoizedForgeConfigReader } from '../forge-config.ts';
@@ -196,13 +196,12 @@ export function validateScripts(
       }
     }
 
-    // Every deliverable validation must be reachable from `check`. Exempt: check:mirror (clones
-    // upstream — a network dependency `check` must not acquire) and generator `--check` conveniences
+    // Every deliverable validation must be reachable from `check`. Exempt: generator `--check` conveniences
     // (subsumed by the regeneration gate).
     if (scripts.check !== undefined) {
       const reachable = reachableScriptNames(scripts, 'check');
       for (const [script, command] of Object.entries(scripts)) {
-        if (!script.startsWith('check:') || script === 'check:mirror') continue;
+        if (!script.startsWith('check:')) continue;
         if (/(^|\s)--check(\s|$)/.test(command)) continue;
         if (reachable.has(script)) continue;
         violations.push({
@@ -256,7 +255,6 @@ export function validateScripts(
   for (const pkg of packages.filter((candidate) =>
     ['dev', 'shared-helper', 'internal-consumer'].includes(candidate.inventory.kind),
   )) {
-    if (isMirrorOnlyOwner(pkg, packages)) continue;
     requireScript({
       owner: pkg,
       script: 'clean',
@@ -289,7 +287,6 @@ export function validateScripts(
   }
 
   for (const pkg of packages) {
-    if (isMirrorOnly(pkg)) continue;
     for (const script of ['prettier:check', 'prettier:write'] as const) {
       const command = pkg.packageJson.scripts?.[script];
       if (command === undefined || !prettierTargetsSolidity(command)) continue;
@@ -303,13 +300,7 @@ export function validateScripts(
 
   const ownsSolidity = hasSolidityFiles ?? ((pkg: LoadedPackage) => containsOwnedSolidityFiles(pkg, packages));
   for (const pkg of packages) {
-    if (
-      pkg.inventory.kind === 'workspace-root' ||
-      pkg.inventory.kind === 'non-package' ||
-      isMirrorOnly(pkg) ||
-      !ownsSolidity(pkg)
-    )
-      continue;
+    if (pkg.inventory.kind === 'workspace-root' || pkg.inventory.kind === 'non-package' || !ownsSolidity(pkg)) continue;
     let owner = pkg;
     if (pkg.inventory.kind === 'published') {
       const owners = ownersByPublishedKey.get(pkg.key) ?? [];
@@ -411,7 +402,7 @@ export function validateScripts(
  * itself are attributed to the consumer's key; a bad mapping is attributed to the payload.
  *
  * Shape: an isolated (non-member) consumer is a `standalone` fixture; a workspace-member consumer is an
- * `internal-consumer`, or a mirror-only `published` template that consumes the payload the way a user
+ * `internal-consumer`, or a Git-only `published` template (DISTD-05) that consumes the payload the way a user
  * project would. A consumer that is not itself a payload must be private so it can never be published.
  */
 function validateConsumer(
@@ -424,12 +415,12 @@ function validateConsumer(
   const { kind, member } = consumer.inventory;
   const isolatedFixture = !member && kind === 'standalone';
   const memberConsumer =
-    member && (kind === 'internal-consumer' || (kind === 'published' && !isNpmDistributed(consumer)));
+    member && (kind === 'internal-consumer' || (kind === 'published' && isGitOnly(consumer.inventory)));
   if (!isolatedFixture && !memberConsumer) {
     violations.push({
       rule: 'NR-54',
       packageKey: packageJsonPath(consumer.key),
-      message: `consumer must be a non-member 'standalone' fixture, or a member 'internal-consumer' or mirror-only 'published' template; found kind '${kind}' with member=${String(member)}`,
+      message: `consumer must be a non-member 'standalone' fixture, or a member 'internal-consumer' or Git-only 'published' template; found kind '${kind}' with member=${String(member)}`,
     });
   }
 
@@ -480,8 +471,9 @@ function validateConsumer(
   }
 }
 
+/** DISTD-04: the scope of NR-47 and NR-54. */
 function isNpmDistributed(pkg: LoadedPackage): boolean {
-  return (pkg.inventory.distribution ?? ['npm']).includes('npm');
+  return isNpmPackage(pkg.inventory);
 }
 
 function hasGenerateLeaf(pkg: LoadedPackage): boolean {
@@ -580,17 +572,6 @@ function escapeForRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function isMirrorOnly(pkg: LoadedPackage): boolean {
-  const distribution = pkg.inventory.distribution ?? ['npm'];
-  return distribution.length === 1 && distribution[0] === 'mirror';
-}
-
-function isMirrorOnlyOwner(pkg: LoadedPackage, packages: readonly LoadedPackage[]): boolean {
-  if (pkg.inventory.kind !== 'dev' || pkg.inventory.publishedRelPath === undefined) return false;
-  const payload = packages.find((candidate) => candidate.key === pkg.inventory.publishedRelPath);
-  return payload !== undefined && isMirrorOnly(payload);
-}
-
 function adjacentDevOwnerOf(
   pkg: LoadedPackage,
   packagesByKey: ReadonlyMap<string, LoadedPackage>,
@@ -670,7 +651,7 @@ export function validatePrettierConfigs(
       continue;
     }
 
-    if (!usesPrettier || pkg.inventory.kind === 'published' || isMirrorOnlyOwner(pkg, packages)) continue;
+    if (!usesPrettier || pkg.inventory.kind === 'published') continue;
 
     if (adjacentDevOwnerOf(pkg, packagesByKey) !== undefined) {
       const configFile = join(pkg.directory, 'prettier.config.js');
@@ -823,7 +804,6 @@ export function validateEslintConfigs(
 
     if (
       pkg.inventory.kind !== 'published' &&
-      !isMirrorOnlyOwner(pkg, packages) &&
       pkg.packageJson.scripts?.lint !== undefined &&
       !configFiles.includes('eslint.config.js')
     ) {

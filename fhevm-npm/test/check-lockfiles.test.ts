@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { validateLockfiles } from '../base/checks/lockfiles.ts';
-import { loadedPackage } from './helpers.ts';
+import { GIT_ONLY_DISTRIBUTION, loadedPackage } from './helpers.ts';
 
 test('accepts root and standalone lockfiles with no member lockfile', () => {
   const packages = fixtures();
@@ -43,7 +43,7 @@ test('a member consumer needs no own lockfile; an isolated consumer still does',
   );
   const memberConsumer = loadedPackage(
     './template/pkg',
-    { kind: 'published', name: 'template', member: true, distribution: ['mirror'] },
+    { kind: 'published', name: 'template', member: true, distribution: GIT_ONLY_DISTRIBUTION },
     { name: 'template', version: '1.0.0', type: 'commonjs' },
   );
   const rootLock = join(root.directory, 'package-lock.json');
