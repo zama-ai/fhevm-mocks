@@ -336,6 +336,7 @@ async function run(options: ParsedRun): Promise<void> {
     const inspection = await DESTINATION_CHECKS[options.destination](options.workspaceRoot, manifest, {
       ...(options.key === undefined ? {} : { keys: [options.key] }),
       ...(options.release === undefined ? {} : { release: options.release }),
+      ...(options.render === undefined ? {} : { render: options.render }),
     });
     printReport(
       {

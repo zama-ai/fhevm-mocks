@@ -470,3 +470,44 @@ test('DISTR-11: a mirror that cannot be fetched is not decided; the rendered tem
   });
   assert.match(template.undecided[0] ?? '', /rendered content kind has no render yet/);
 });
+
+// ---------------------------------------------------------------------------------------------------------------------
+// DISTR-09.2 with --render: the release workflow's comparison, after publish, with the tarball its build packed.
+// ---------------------------------------------------------------------------------------------------------------------
+
+function withRender<T>(files: Readonly<Record<string, string>>, use: (path: string) => Promise<T>): Promise<T> {
+  const directory = mkdtempSync(join(tmpdir(), 'fhevm-npm-render-test-'));
+  writeFileSync(join(directory, 'built.tgz'), tarball(files));
+  return use(join(directory, 'built.tgz')).finally(() => rmSync(directory, { recursive: true, force: true }));
+}
+
+const BUILT = { 'package.json': '{"version":"0.14.2"}\n', '_esm/index.js': 'export {};\n' };
+
+test('DISTR-09.2 --render: a version not tagged yet, whose npm tarball equals the build pack, holds', async () => {
+  const world = rightWorld();
+  (world.npm as Map<string, { files: Record<string, string> }>).set('0.14.2', { files: { ...BUILT } });
+  const result = await withRender(BUILT, (render) =>
+    inspectNpm(WORKSPACE_ROOT, MANIFEST, { ...OPTIONS(world), release: '0.14.2', render }),
+  );
+  assert.deepEqual(lines(result), []);
+  assert.deepEqual(result.undecided, []);
+  assert.deepEqual(result.checked, [`${FORGE}: npm ${NAME}@0.14.2 equals its render`]);
+});
+
+test('DISTR-09.2 --render: npm bytes other than the build pack are a finding; build output is decided now', async () => {
+  const world = rightWorld();
+  (world.npm as Map<string, { files: Record<string, string> }>).set('0.14.2', {
+    files: { ...BUILT, '_esm/index.js': 'export const x = 1;\n' },
+  });
+  const result = await withRender(BUILT, (render) =>
+    inspectNpm(WORKSPACE_ROOT, MANIFEST, { ...OPTIONS(world), release: '0.14.2', render }),
+  );
+  hits(result, 'DISTR-09.2', `npm ${NAME}@0.14.2: _esm/index.js differs from its render`);
+});
+
+test('DISTR-09.2 --render: a version off the line or below since is not decided', async () => {
+  const result = await withRender(BUILT, (render) =>
+    inspectNpm(WORKSPACE_ROOT, MANIFEST, { ...OPTIONS(rightWorld()), release: '0.13.9', render }),
+  );
+  assert.match(result.undecided[0] ?? '', /--render needs --release X\.Y\.Z on the line 0\.14/);
+});

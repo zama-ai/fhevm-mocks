@@ -154,6 +154,8 @@ export type CliOptions = {
       readonly destination: 'exists' | 'npm' | 'soldeer' | 'git';
       readonly key?: string;
       readonly release?: string;
+      /** npm only: the tarball the release's build packed, used as its render (DISTD-06). */
+      readonly render?: string;
     }
   | {
       readonly command: 'consumer-test';
@@ -409,7 +411,12 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let distributionGuardsSelected = false;
   let npmEqualsGitRequest: { readonly key?: string } | undefined;
   let destinationRequest:
-    | { readonly destination: 'exists' | 'npm' | 'soldeer' | 'git'; readonly key?: string; readonly release?: string }
+    | {
+        readonly destination: 'exists' | 'npm' | 'soldeer' | 'git';
+        readonly key?: string;
+        readonly release?: string;
+        readonly render?: string;
+      }
     | undefined;
   let consumerTestRequest:
     | {
@@ -621,16 +628,33 @@ Prerequisite:
       )
       .option('--all', 'every release of this branch line from since')
       .option('--release <X.Y.Z>', 'one release of this branch line from since')
-      .action((key: string | undefined, options: { readonly all?: boolean; readonly release?: string }) => {
-        if ((options.all === true) === (options.release !== undefined)) {
-          throw new Error(`check distribution ${destination}: pass exactly one of --all and --release X.Y.Z`);
-        }
-        destinationRequest = {
-          destination,
-          ...(key === undefined ? {} : { key }),
-          ...(options.release === undefined ? {} : { release: options.release }),
-        };
-      });
+      .option(
+        '--render <tarball>',
+        'npm only, with a key and --release: the tarball the release build packed, as its render; the version need ' +
+          'not be tagged yet (the release workflow, after publish)',
+      )
+      .action(
+        (
+          key: string | undefined,
+          options: { readonly all?: boolean; readonly release?: string; readonly render?: string },
+        ) => {
+          if ((options.all === true) === (options.release !== undefined)) {
+            throw new Error(`check distribution ${destination}: pass exactly one of --all and --release X.Y.Z`);
+          }
+          if (
+            options.render !== undefined &&
+            (destination !== 'npm' || key === undefined || options.release === undefined)
+          ) {
+            throw new Error('--render goes only with check distribution npm <key> --release X.Y.Z');
+          }
+          destinationRequest = {
+            destination,
+            ...(key === undefined ? {} : { key }),
+            ...(options.release === undefined ? {} : { release: options.release }),
+            ...(options.render === undefined ? {} : { render: resolve(options.render) }),
+          };
+        },
+      );
   }
   check
     .command('generation-parity')

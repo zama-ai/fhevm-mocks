@@ -67,6 +67,11 @@ export type DestinationOptions = {
   readonly keys?: readonly string[];
   /** One release `X.Y.Z` instead of every release from `since`. */
   readonly release?: string;
+  /**
+   * npm only, with one key and `release`: the tarball the release's build packed, taken as its render (DISTD-06), so
+   * that the release workflow decides DISTR-09.2 for a built payload. The version need not be tagged yet.
+   */
+  readonly render?: string;
   readonly readers?: DestinationReaders;
   readonly sources?: DestinationSources;
 };
@@ -163,6 +168,37 @@ function releasesFrom(
   return one;
 }
 
+/**
+ * With `--render`: the one version given, which must lie on this branch's line from `since`, tagged or not (the
+ * release workflow checks a version right after its publish, before its tag may exist).
+ */
+function versionFrom(
+  manifest: NpmManifest,
+  report: Report,
+  key: string,
+  since: string | null | undefined,
+  release: string | undefined,
+): readonly ReleaseRef[] | undefined {
+  const branch = releaseBranch(manifest);
+  const line = 'branch' in branch ? /^release\/(\d+\.\d+)\.x$/.exec(branch.branch)?.[1] : undefined;
+  const version = release === undefined ? undefined : parseVersion(release);
+  const floor = since === null || since === undefined ? undefined : parseVersion(since);
+  if (
+    release === undefined ||
+    version === undefined ||
+    version.prerelease.length > 0 ||
+    floor === undefined ||
+    compareVersions(version, floor) < 0 ||
+    `${String(version.major)}.${String(version.minor)}` !== line
+  ) {
+    report.undecided.push(
+      `${key}: --render needs --release X.Y.Z on the line ${line ?? '?'} from ${since ?? 'no since'}`,
+    );
+    return undefined;
+  }
+  return [{ version: release, tag: `v${release}` }];
+}
+
 /** Path by path, then byte by byte; `undecidable` paths on the copy only are not decided, not findings. */
 function compareCopy(
   report: Report,
@@ -256,12 +292,15 @@ export async function inspectNpm(
   const sources = options.sources ?? repositorySources(workspaceRoot);
   const npmPublished = (distribution: Distribution): boolean => distribution.npm?.release === 'here';
   for (const [key, distribution] of entriesWith(manifest, report, options.keys, npmPublished, 'npm-published')) {
-    const releases = releasesFrom(manifest, report, sources, key, distribution.npm?.since, options.release);
+    const releases =
+      options.render === undefined
+        ? releasesFrom(manifest, report, sources, key, distribution.npm?.since, options.release)
+        : versionFrom(manifest, report, key, distribution.npm?.since, options.release);
     if (releases === undefined || releases.length === 0) continue;
     let name: string;
     let versions: Awaited<ReturnType<DestinationReaders['npmVersions']>>;
     try {
-      name = sources.packageName(key, releases[0]?.tag);
+      name = sources.packageName(key, options.render === undefined ? releases[0]?.tag : undefined);
       versions = await readers.npmVersions(name);
     } catch (error) {
       report.undecided.push(`${key}: ${message(error)}`);
@@ -284,7 +323,10 @@ export async function inspectNpm(
           continue;
         }
         const copy = unpackTarball(bytes);
-        const render = sources.npmRender(key, release.tag, [...copy.keys()]);
+        const render =
+          options.render === undefined
+            ? sources.npmRender(key, release.tag, [...copy.keys()])
+            : { files: unpackTarball(readFileSync(options.render)), ignored: new Set<string>() };
         compareCopy(report, 'DISTR-09.2', key, `npm ${name}@${release.version}`, render.files, copy, render.ignored);
       } catch (error) {
         report.undecided.push(`${key}@${release.version}: ${message(error)}`);
