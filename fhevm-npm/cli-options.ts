@@ -1113,12 +1113,21 @@ Why:
     });
   version
     .command('apply')
-    .description('Update every package.json and lockfile to match versions.json.')
-    .option('--dry-run', 'print the central edit and the derived writes without changing any file', false)
+    .description(
+      'Set each derived version (VERSD-02) to its central version in versions.json, then the generated version ' +
+        'blocks of the doc pages; not the Hardhat 2 constants: run `sync hh-v2-constants` after it. Runs, --dry-run ' +
+        'included, only when the one change under the workspace root is an unstaged versions.json, or on a clean tree.',
+    )
+    .option(
+      '--dry-run',
+      'print the central edit and the derived writes, not the doc pages, without changing any file',
+      false,
+    )
     .option('--check-npmjs', 'refuse a changed npm-distributed version that registry.npmjs.org already has', false)
     .option(
       '--allow-downgrade',
-      'accept a central version that does not increase, for one that was never published; pair with --check-npmjs',
+      'accept a central version that does not increase against HEAD, for one that was never published; pair with ' +
+        '--check-npmjs. A central version below a release is refused all the same (VERSR-04)',
       false,
     )
     .action((options: { readonly dryRun: boolean; readonly checkNpmjs: boolean; readonly allowDowngrade: boolean }) => {

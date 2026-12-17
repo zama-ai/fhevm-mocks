@@ -341,3 +341,15 @@ test('VERSR-04: version apply refuses a committed central version below a releas
     rmSync(workspace, { recursive: true, force: true });
   }
 });
+
+test('version apply --help states its worktree condition (VERSI-10)', () => {
+  const help = execFileSync(
+    process.execPath,
+    ['--no-warnings', join(import.meta.dirname, '..', 'fhevm-npm.ts'), 'version', 'apply', '--help'],
+    { encoding: 'utf8' },
+  ).replace(/\s+/g, ' ');
+  assert.match(
+    help,
+    /Runs, --dry-run included, only when the one change under the workspace root is an unstaged versions\.json, or on a clean tree\./,
+  );
+});
