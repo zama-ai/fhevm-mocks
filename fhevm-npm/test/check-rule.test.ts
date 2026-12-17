@@ -1,12 +1,23 @@
 import type { CheckRuleResult } from '../commands/check-rule.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { checkRule } from '../commands/check-rule.ts';
 import { packageDirectory } from '../base/paths.ts';
+import { CEL_RULES_FILE, readCelRules } from '../base/cel/rules.ts';
 
 // `check --rule <ID>` on a copy of the real tree: the manifest and the package.json of each of its entries, in a
 // git repository of its own. Each test applies one mutant and expects the line of the sub-rule it breaks.
@@ -456,6 +467,31 @@ const MUTANTS: readonly Mutant[] = [
   },
 ];
 
+/** The sub-rules a CEL rule decides, with the line `check --rule` prints for the entry that breaks it. */
+const CEL_LINES: Readonly<Record<string, string>> = Object.fromEntries(
+  readCelRules(SOURCE_WORKSPACE).map((rule) => [rule.id, rule.message]),
+);
+
+for (const mutant of MUTANTS.filter((each) => CEL_LINES[each.subRule] !== undefined)) {
+  test(`${mutant.subRule}: check --rule ${mutant.ruleId} reports the CEL rule's finding for ${mutant.name}`, () => {
+    const copy = copyRealTree();
+    try {
+      mutant.apply(copy.workspace);
+
+      const result = checkRule({ workspaceRoot: copy.workspace, ruleId: mutant.ruleId });
+
+      assert.ok(
+        result.findings.some(
+          (line: string) => line.startsWith(`${mutant.subRule} `) && line.endsWith(`: ${CEL_LINES[mutant.subRule]}`),
+        ),
+        describe(result),
+      );
+    } finally {
+      copy.cleanup();
+    }
+  });
+}
+
 for (const mutant of MUTANTS) {
   test(`${mutant.subRule}: ${mutant.name} fails check --rule ${mutant.ruleId}`, () => {
     const copy = copyRealTree();
@@ -612,6 +648,17 @@ function copyRealTree(): RealTreeCopy {
       cpSync(join(packageDirectory(SOURCE_WORKSPACE, key), relPath), join(packageDirectory(workspace, key), relPath), {
         recursive: true,
       });
+    }
+  }
+
+  // check --rule runs the CEL rules of the rule too: their index and every rule book's .cel files.
+  cpSync(join(SOURCE_WORKSPACE, CEL_RULES_FILE), join(workspace, CEL_RULES_FILE));
+  for (const book of readdirSync(join(SOURCE_WORKSPACE, 'rules'))) {
+    const checks = join(SOURCE_WORKSPACE, 'rules', book, 'checks');
+    if (!existsSync(checks)) continue;
+    for (const file of readdirSync(checks).filter((name) => name.endsWith('.cel'))) {
+      mkdirSync(join(workspace, 'rules', book, 'checks'), { recursive: true });
+      cpSync(join(checks, file), join(workspace, 'rules', book, 'checks', file));
     }
   }
 
