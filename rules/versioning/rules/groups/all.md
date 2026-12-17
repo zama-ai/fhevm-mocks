@@ -6,15 +6,13 @@ This page holds the full text of every live rule of [README.md](../README.md), s
 
 <a id="versr-01"></a>
 
-## VERSR-01 `[GAP]`
+## VERSR-01 `[HOLD]`
 
 > `versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VERSI-04.
 
 #### Rule
 

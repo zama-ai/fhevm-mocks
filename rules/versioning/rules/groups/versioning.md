@@ -6,15 +6,13 @@ Read these rules before you change versions.json, a version a package carries, a
 
 <a id="versr-01"></a>
 
-## VERSR-01 `[GAP]`
+## VERSR-01 `[HOLD]`
 
 > `versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VERSI-04.
 
 #### Rule
 

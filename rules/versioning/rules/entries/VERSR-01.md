@@ -1,12 +1,10 @@
 ---
 id: VERSR-01
-tag: GAP
+tag: HOLD
 group: Versioning
 short: "`versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line."
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - VERSI-04
 ---
 
 ## Rule
