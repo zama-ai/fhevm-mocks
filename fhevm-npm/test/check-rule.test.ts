@@ -1251,3 +1251,18 @@ test('VERSR-01 to VERSR-04: check --rule decides each on the real tree, and each
     assert.deepEqual(result, { findings: [], undecided: [], exitCode: 0 }, `${ruleId}: ${describe(result)}`);
   }
 });
+
+test('a rule ID takes two or three digits and an optional letter: NR-110 and NR-113 are rule IDs', async () => {
+  for (const ruleId of ['NR-110', 'NR-113']) {
+    const result = await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
+    assert.ok(
+      result.undecided.every((reason) => !/is not the ID of a rule/.test(reason)),
+      `${ruleId}: ${describe(result)}`,
+    );
+  }
+  for (const ruleId of ['NR-4', 'NR-1100', 'NR-110A', 'TOPOR-05.1']) {
+    const result = await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
+    assert.deepEqual(result.undecided, [`'${ruleId}' is not the ID of a rule, such as TOPOR-05 or R-01`], ruleId);
+    assert.equal(result.exitCode, 2, ruleId);
+  }
+});
