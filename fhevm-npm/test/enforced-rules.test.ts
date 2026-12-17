@@ -30,7 +30,7 @@ const RULE_BOOKS = [
 const UNKNOWN_RULE = 'NR-00';
 const LAUNCHER = './fhevm-npm-cli ';
 /** A rule ID in quotes, of any book: NR-, FR- or R-, followed by any text, so that a malformed one is caught too. */
-const RULE_ID_IN_QUOTES = /['"`]((?:NR|FR|R)-[^'"`]*|VERSR-[0-9]+)['"`]/g;
+const RULE_ID_IN_QUOTES = /['"`]((?:NR|FR|R)-[^'"`]*|(?:VERSR|LOCKR)-[0-9]+)['"`]/g;
 
 /** Runs the CLI from an empty folder with an empty workspace root, so nothing it answers can come from files. */
 function runCli(args: readonly string[]): { readonly status: number | null; readonly output: string } {
@@ -232,7 +232,7 @@ test('every rule of the table is a live rule checked by a script', () => {
   const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
   for (const [command, ids] of Object.entries(ENFORCED_RULES)) {
     for (const id of ids) {
-      if (id.startsWith('DISTR-') || id.startsWith('VENDR-') || id.startsWith('VERSR-')) {
+      if (id.startsWith('DISTR-') || id.startsWith('VENDR-') || id.startsWith('VERSR-') || id.startsWith('LOCKR-')) {
         assertBookRuleNamesCommand(id, command);
         continue;
       }
@@ -290,7 +290,7 @@ test('every rule ID a violation reports is a live rule', () => {
     for (const match of text.matchAll(RULE_ID_IN_QUOTES)) {
       found += 1;
       const id = match[1] ?? '';
-      if (id.startsWith('VERSR-')) {
+      if (id.startsWith('VERSR-') || id.startsWith('LOCKR-')) {
         const file = fileURLToPath(new URL(`../../${ruleFile(id as RuleId)}`, import.meta.url));
         assert.ok(existsSync(file), `${source} reports ${id}, which has no file in the rule books`);
         assert.doesNotMatch(
@@ -336,6 +336,10 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/vendoring-rules.ts': [],
   // The same for the Versioning book: check --rule prints the VERSR sub-rule of each finding.
   'base/checks/versioning-rules.ts': [],
+  // The same for the Lockfiles book: check --rule prints the LOCKR sub-rule of each finding.
+  'base/checks/lockfiles-rules.ts': [],
+  'base/checks/makefile-installs.ts': ['check makefile-installs'],
+  'base/checks/safechain-exclusions.ts': ['check safechain-exclusions'],
   // `check --rule <ID>` prints the ID it was given: the rule is the argument, not a table entry.
   'commands/check-rule.ts': [],
   'commands/check-cleartext-config.ts': ['check cleartext-config'],
