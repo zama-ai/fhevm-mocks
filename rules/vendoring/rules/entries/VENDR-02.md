@@ -6,7 +6,6 @@ short: 'Each file of a local copy equals its expected content, and the folder di
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - VENDI-05
   - VENDI-06
   - VENDI-07
   - VENDI-08
