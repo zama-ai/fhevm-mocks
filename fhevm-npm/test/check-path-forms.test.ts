@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import {
+  PATH_FORMS_LOADER_FILE,
+  PATH_FORMS_SCHEMA_FILE,
+  type PathFormsInput,
+  type PathFormsResult,
+  inspectPathForms,
+  inspectPathFormsInWorkspace,
+} from '../base/checks/path-forms.ts';
+
+const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
+const LOADER_SOURCE = readFileSync(join(SOURCE_WORKSPACE, PATH_FORMS_LOADER_FILE), 'utf8');
+
+type JsonObject = Record<string, any>;
+
+/** The two fields that today's manifest holds no instance of: TOPOR-02 is not decided on it. */
+const UNPROBED = [
+  'docs.products keys: not probed, the manifest has no instance of it',
+  'docs.products.*.generator: not probed, the manifest has no instance of it',
+];
+
+function realManifest(): JsonObject {
+  return JSON.parse(readFileSync(join(SOURCE_WORKSPACE, 'npm-manifest.json'), 'utf8')) as JsonObject;
+}
+
+function realSchema(): JsonObject {
+  return JSON.parse(readFileSync(join(SOURCE_WORKSPACE, PATH_FORMS_SCHEMA_FILE), 'utf8')) as JsonObject;
+}
+
+function inspect(input: Partial<PathFormsInput>): PathFormsResult {
+  return inspectPathForms({
+    manifest: input.manifest ?? realManifest(),
+    schema: input.schema ?? realSchema(),
+    loaderSource: LOADER_SOURCE,
+    ...(input.parse === undefined ? {} : { parse: input.parse }),
+  });
+}
+
+/** The findings as `check --rule` prints them. */
+function lines(result: PathFormsResult): readonly string[] {
+  return result.findings.map((finding) => `${finding.id} ${finding.where}: ${finding.message}`);
+}
+
+test('TOPOR-02 holds on the real tree, but two fields have no instance to probe: not decided', () => {
+  assert.deepEqual(inspect({}), { findings: [], undecided: UNPROBED });
+});
+
+test('TOPOR-02.4: a manifest path value off its pattern is reported, with the pattern', () => {
+  const manifest = realManifest();
+  manifest['packages']['./hardhat/v3/e2e'].memberOf = './hardhat//v3';
+  manifest['packages']['./hardhat/v2/plugin'].publishedRelPath = './hardhat/v2/plugin/out';
+
+  assert.deepEqual(lines(inspect({ manifest })), [
+    `TOPOR-02.4 packages["./hardhat/v2/plugin"].publishedRelPath (prefixedRelativePath and /\\/pkg$/): './hardhat/v2/plugin/out'`,
+    `TOPOR-02.4 packages["./hardhat/v3/e2e"].memberOf (prefixedRelativePath): './hardhat//v3'`,
+  ]);
+});
+
+test('TOPOR-02.1: a manifest without $schema is reported', () => {
+  const manifest = realManifest();
+  delete manifest['$schema'];
+
+  assert.deepEqual(lines(inspect({ manifest })), ['TOPOR-02.1 $schema: missing']);
+});
+
+test('TOPOR-02.1: a schema that does not compile is reported, and the rest is not decided', () => {
+  const schema = realSchema();
+  schema['properties'].bogus = { type: 'strin' };
+  const result = inspect({ schema });
+
+  assert.equal(result.findings.length, 1);
+  assert.match(
+    lines(result)[0] ?? '',
+    /^TOPOR-02\.1 fhevm-npm\/schemas\/npm-manifest\.schema\.json: not a valid JSON Schema/,
+  );
+  assert.deepEqual(result.undecided, ['the schema does not compile, so TOPOR-02.2 to TOPOR-02.6 are not decided']);
+});
+
+test('TOPOR-02.2: a path field with a pattern of its own instead of a $ref is reported', () => {
+  const schema = realSchema();
+  schema['$defs'].package.properties.memberOf = { type: 'string', pattern: '^\\./' };
+
+  assert.ok(
+    lines(inspect({ schema })).includes(
+      "TOPOR-02.2 #/$defs/package/properties/memberOf: a string field with a pattern of its own, '^\\./'; give it a $ref to one of the four path $defs, or list it as not a path",
+    ),
+  );
+});
+
+test('TOPOR-02.2: the keys of a map with no $ref are reported', () => {
+  const schema = realSchema();
+  delete schema['properties'].packages.propertyNames;
+
+  assert.ok(
+    lines(inspect({ schema })).some((line) =>
+      line.startsWith('TOPOR-02.2 #/properties/packages (keys): keys with no $ref'),
+    ),
+  );
+});
+
+test('TOPOR-02.2: a schema whose path pattern is stricter than TOPOR-02 rejects probes the pattern accepts', () => {
+  const schema = realSchema();
+  schema['$defs'].packageKey = { type: 'string', pattern: '^\\.(?:/[a-z]+)*$' };
+
+  assert.ok(
+    lines(inspect({ schema })).some((line) =>
+      /^TOPOR-02\.2 packages keys \(packageKey\): rejects '\.\/a\.b\/c-d_e'/.test(line),
+    ),
+  );
+});
+
+test('TOPOR-02.3: a loader that accepts every value is reported for each probe the pattern rejects', () => {
+  const result = inspect({ parse: () => undefined });
+
+  assert.ok(
+    lines(result).some((line) => /^TOPOR-02\.3 memberOf \[[a-z-]+\] \(prefixedRelativePath\): accepts '\.'/.test(line)),
+  );
+});
+
+test('TOPOR-02.5: a loader rejection that the schema does not make, and no rule owns, is reported', () => {
+  const result = inspect({
+    parse: () => {
+      throw new Error('✖ an unexpected rule\n  → at tarballs.relPath');
+    },
+  });
+
+  assert.deepEqual(lines(result), [
+    'TOPOR-02.5 tarballs.relPath: the loader rejects what the schema accepts, fix the manifest and the schema ("an unexpected rule")',
+  ]);
+  assert.match(result.undecided[0] ?? '', /^the manifest does not load, so TOPOR-02\.2 and TOPOR-02\.3 are not probed/);
+});
+
+test('a loader rejection that another rule owns goes to that rule: a memberOf that names no key is TOPOR-01.4', () => {
+  const manifest = realManifest();
+  manifest['packages']['./hardhat/v3/e2e'].memberOf = './nowhere';
+
+  assert.deepEqual(
+    lines(inspect({ manifest })).map((line) => line.split(' ')[0]),
+    ['TOPOR-01.4'],
+  );
+});
+
+test('TOPOR-02.1: a manifest that is not a JSON object is reported, and the rest is not decided', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-path-forms-'));
+  try {
+    writeFileSync(join(workspace, 'npm-manifest.json'), '{nope');
+    const result = inspectPathFormsInWorkspace(workspace, SOURCE_WORKSPACE);
+
+    assert.match(lines(result)[0] ?? '', /^TOPOR-02\.1 npm-manifest\.json: not a JSON object/);
+    assert.deepEqual(result.undecided, [
+      'the manifest is not a JSON object, so TOPOR-02.2 to TOPOR-02.6 are not decided',
+    ]);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
