@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import type { NpmManifest } from '../../manifest.ts';
 import { sortPackageJsonFields } from '../../package-json-order.ts';
-import type { Violation } from '../diagnostics.ts';
+import { type Violation, subRuleField } from '../diagnostics.ts';
 import { consumerModuleKinds } from '../module-kind.ts';
 import { type LoadedPackage, dependencyDeclarations } from '../npm.ts';
 
@@ -23,6 +23,7 @@ export function validatePackageJson(
         rule: 'NR-11',
         packageKey: packageJsonKey,
         message: `top-level entries must follow package-json-order.ts; expected: ${expectedFields.join(', ')}`,
+        ...subRuleField('PKGFR-04.1'),
       });
     }
 
@@ -31,6 +32,7 @@ export function validatePackageJson(
         rule: 'package-json',
         packageKey: packageJsonKey,
         message: 'package.json must not contain a top-level "//" entry',
+        ...subRuleField('PKGFR-04.3'),
       });
     }
 
@@ -43,12 +45,15 @@ export function validatePackageJson(
           expectedConsumerType === undefined
             ? "package.json must define 'type' as 'module' or 'commonjs'"
             : `${expectedConsumerType.label} consumer package must define "type": "${expectedConsumerType.type}"`,
+        // A consumer's absent type prints the message of a wrong one (PKGFI-06), so it goes under PKGFR-02.2.
+        ...subRuleField(expectedConsumerType === undefined ? 'PKGFR-02.1' : 'PKGFR-02.2'),
       });
     } else if (expectedConsumerType !== undefined && pkg.packageJson.type !== expectedConsumerType.type) {
       violations.push({
         rule: 'NR-08',
         packageKey: packageJsonKey,
         message: `${expectedConsumerType.label} consumer package must define "type": "${expectedConsumerType.type}"`,
+        ...subRuleField('PKGFR-02.2'),
       });
     }
 
@@ -59,6 +64,7 @@ export function validatePackageJson(
         rule: 'NR-10',
         packageKey: packageJsonKey,
         message: `manifest type '${pkg.inventory.type}' does not match package.json entry points '${actualManifestType}'`,
+        ...subRuleField('PKGFR-02.3'),
       });
     }
 
@@ -93,6 +99,7 @@ export function validatePackageJson(
           rule: 'NR-09',
           packageKey: packageJsonKey,
           message: `kind '${pkg.inventory.kind}' must define '${field}' as required by npm-manifest.json#packageJson.${pkg.inventory.kind}.required`,
+          ...subRuleField('PKGFR-03.1'),
         });
       }
       for (const field of policy.excluded) {
@@ -101,6 +108,7 @@ export function validatePackageJson(
           rule: 'NR-09',
           packageKey: packageJsonKey,
           message: `kind '${pkg.inventory.kind}' must not contain '${field}' as excluded by npm-manifest.json#packageJson.${pkg.inventory.kind}.excluded`,
+          ...subRuleField('PKGFR-03.2'),
         });
       }
     }
@@ -112,6 +120,7 @@ export function validatePackageJson(
         rule: 'scripts-order',
         packageKey: packageJsonKey,
         message: "'scripts' entries must be alphabetically ordered",
+        ...subRuleField('PKGFR-04.2'),
       });
     }
 
@@ -141,6 +150,7 @@ function validateNodeTypesVersion(packageJsonKey: string, pkg: LoadedPackage): r
           engine === undefined
             ? 'declares \'@types/node\' but must also define \'engines.node\', for example "node": ">=22"'
             : `cannot determine the minimum Node major from 'engines.node' value "${engine}"`,
+        ...subRuleField('PKGFR-05.1'),
       },
     ];
   }
@@ -156,6 +166,7 @@ function validateNodeTypesVersion(packageJsonKey: string, pkg: LoadedPackage): r
         typesMajor === undefined
           ? `'@types/node' in '${declaration.field}' has unsupported version "${declaration.spec}"; its major must equal the 'engines.node' minimum major ${engineMajor}`
           : `'@types/node' in '${declaration.field}' has major ${typesMajor}, but 'engines.node' "${engine}" requires major ${engineMajor}`,
+      ...subRuleField('PKGFR-05.2'),
     });
   }
   return violations;

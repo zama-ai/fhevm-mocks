@@ -27,6 +27,13 @@ import {
   decideLockr04,
   decideLockr05,
 } from '../base/checks/lockfiles-rules.ts';
+import {
+  decidePkgfr01,
+  decidePkgfr02,
+  decidePkgfr03,
+  decidePkgfr04,
+  decidePkgfr05,
+} from '../base/checks/package-json-rules.ts';
 import { regLookup } from '../base/reg.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
 import { npmManifestIssues, parseNpmManifest } from '../manifest.ts';
@@ -114,6 +121,11 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'LOCKR-04': (input: RuleChecksInput) => decideLockr04(input.workspaceRoot, input.manifest),
   // LOCKR-05 reads the network, read-only: a malware list or a publish time it cannot read is not decided.
   'LOCKR-05': (input: RuleChecksInput) => decideLockr05(input.workspaceRoot),
+  'PKGFR-01': (input: RuleChecksInput) => decidePkgfr01(input.workspaceRoot, input.manifest),
+  'PKGFR-02': (input: RuleChecksInput) => decidePkgfr02(input.workspaceRoot, input.manifest),
+  'PKGFR-03': (input: RuleChecksInput) => decidePkgfr03(input.workspaceRoot, input.manifest),
+  'PKGFR-04': (input: RuleChecksInput) => decidePkgfr04(input.workspaceRoot, input.manifest),
+  'PKGFR-05': (input: RuleChecksInput) => decidePkgfr05(input.workspaceRoot, input.manifest),
 };
 
 /** The findings of checks that decide all of their part of the rule. */

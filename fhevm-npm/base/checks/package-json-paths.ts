@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
-import type { Violation } from '../diagnostics.ts';
+import { type Violation, subRuleField } from '../diagnostics.ts';
 import { packageJsonPath } from './package-names.ts';
 import type { LoadedPackage, PackageJson } from '../npm.ts';
 
@@ -12,15 +12,23 @@ type PathClaim = {
   readonly target: string;
 };
 
+/** A target that does not exist, with the folder of its package.json, read from there. */
+export type MissingTarget = {
+  readonly directory: string;
+  readonly target: string;
+  readonly violation: Violation;
+};
+
 export type PackageJsonPathInspection = {
   readonly checkedPackageKeys: readonly string[];
   readonly successfulClaims: readonly string[];
   readonly violations: readonly Violation[];
+  readonly missingTargets: readonly MissingTarget[];
 };
 
 export function inspectPackageJsonPaths(packages: readonly LoadedPackage[]): PackageJsonPathInspection {
   const successfulClaims: string[] = [];
-  const violations: Violation[] = [];
+  const missingTargets: MissingTarget[] = [];
 
   for (const pkg of packages) {
     for (const claim of collectPackageJsonPathClaims(pkg.packageJson)) {
@@ -28,10 +36,15 @@ export function inspectPackageJsonPaths(packages: readonly LoadedPackage[]): Pac
       if (missing === undefined) {
         successfulClaims.push(`${pkg.key} [${claim.field}] ${claim.target}`);
       } else {
-        violations.push({
-          rule: 'NR-07',
-          packageKey: packageJsonPath(pkg.key),
-          message: `'${claim.field}' target '${claim.target}' ${missing}`,
+        missingTargets.push({
+          directory: pkg.directory,
+          target: claim.target,
+          violation: {
+            rule: 'NR-07',
+            packageKey: packageJsonPath(pkg.key),
+            message: `'${claim.field}' target '${claim.target}' ${missing}`,
+            ...subRuleField(isWildcard(claim.target) ? 'PKGFR-01.2' : 'PKGFR-01.1'),
+          },
         });
       }
     }
@@ -40,7 +53,8 @@ export function inspectPackageJsonPaths(packages: readonly LoadedPackage[]): Pac
   return {
     checkedPackageKeys: packages.map((pkg) => pkg.key),
     successfulClaims,
-    violations,
+    violations: missingTargets.map((missing) => missing.violation),
+    missingTargets,
   };
 }
 
@@ -70,14 +84,26 @@ function collectTargetClaims(value: unknown, field: string, allowExternal: boole
   }
 }
 
-function missingTarget(packageDirectory: string, target: string): string | undefined {
+/** A target the check reads as a wildcard: `*`, and `?` too until PKGFI-03 makes it exact. */
+export function isWildcard(target: string): boolean {
+  return target.search(/[?*]/) !== -1;
+}
+
+/** The path a target needs: itself when exact, the folder before its first wildcard otherwise (PKGFR-01.2). */
+export function neededPath(target: string): string {
   const wildcard = target.search(/[?*]/);
-  if (wildcard === -1) {
+  if (wildcard === -1) return target;
+
+  const prefix = target.slice(0, wildcard);
+  return prefix.endsWith('/') ? prefix : dirname(prefix);
+}
+
+function missingTarget(packageDirectory: string, target: string): string | undefined {
+  if (!isWildcard(target)) {
     return existsSync(resolve(packageDirectory, target)) ? undefined : 'does not exist';
   }
 
-  const prefix = target.slice(0, wildcard);
-  const directory = prefix.endsWith('/') ? prefix : dirname(prefix);
+  const directory = neededPath(target);
   return existsSync(resolve(packageDirectory, directory))
     ? undefined
     : `has a missing wildcard directory '${directory}'`;
