@@ -23,3 +23,22 @@ Once PR #298 is merged, rebase on `release/0.14.x`, add a test for each field wi
 first, then resolve the field.
 
 Affects TOPOR-01.3.
+
+<a id="topoi-17"></a>
+
+## TOPOI-17: The package name match has no rule `[TODO]`
+
+> check names keeps NR-09 only to stay runnable; its package-name finding has no rule.
+
+#### Gap
+
+The `package-name` finding of `check names` (`fhevm-npm/base/checks/package-names.ts:19-27`: the `name` of a
+`package.json` equals the `name` of its manifest entry) has no rule in any book. The command keeps NR-09 in its list
+(`fhevm-npm/enforced-rules.ts:15`) only to stay runnable, since a command with no rule is refused.
+
+#### Fix
+
+Add a TOPOR-04 sub-rule for the name match, listed for `check names`. Then `check names` drops NR-09, and DISTR-05 owns
+the `private` clause alone.
+
+Affects TOPOR-04.
