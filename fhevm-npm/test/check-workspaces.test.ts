@@ -4,27 +4,8 @@ import test from 'node:test';
 import { validateWorkspaces } from '../base/checks/workspaces.ts';
 import { loadedPackage } from './helpers.ts';
 
-test('accepts the exact explicit workspace member set', () => {
-  const root = workspaceRoot(['dev', 'published']);
-  const packages = [root, devPackage(), publishedPackage('./published', '@scope/library', true)];
-  assert.deepEqual(validateWorkspaces(packages), []);
-});
-
-// A glob in workspaces is TOPOR-03.1, a CEL rule: test/check-cel.test.ts. check workspaces skips it.
-test('reports missing members and standalone members, and skips a glob', () => {
-  const root = workspaceRoot(['packages/*', 'standalone', 'published-a', 'published-b']);
-  const packages = [
-    root,
-    devPackage(),
-    loadedPackage('./standalone', { kind: 'standalone', name: 'consumer', member: false }, { name: 'consumer' }),
-    publishedPackage('./published-a', '@scope/library', true),
-    publishedPackage('./published-b', '@scope/library', true),
-  ];
-
-  const violations = validateWorkspaces(packages);
-  assert.equal(violations.filter((violation) => violation.rule === 'NR-02').length, 1);
-  assert.equal(violations.filter((violation) => violation.rule === 'NR-05').length, 1);
-});
+// check workspaces decides NR-32 only. The workspaces of each root against its members, TOPOR-03.1 to 03.5, are CEL
+// rules: test/check-cel.test.ts.
 
 function workspaceRoot(workspaces: readonly string[]) {
   return loadedPackage(
@@ -33,81 +14,6 @@ function workspaceRoot(workspaces: readonly string[]) {
     { name: 'workspace', private: true, workspaces: [...workspaces] },
   );
 }
-
-function devPackage() {
-  return loadedPackage(
-    './dev',
-    {
-      kind: 'dev',
-      name: '@scope/dev-owner-dev',
-      private: true,
-      member: true,
-      publishedRelPath: './published',
-    },
-    { name: '@scope/dev-owner-dev', private: true },
-  );
-}
-
-function publishedPackage(key: string, name: string, member: boolean) {
-  return loadedPackage(key, { kind: 'published', name, member }, { name, version: '1.0.0' });
-}
-
-test('validates each installation root independently', () => {
-  const clusterRoot = loadedPackage(
-    './hardhat/v2',
-    { kind: 'workspace-root', name: '@scope/hh-v2-cluster', private: true, member: false },
-    { name: '@scope/hh-v2-cluster', private: true, workspaces: ['plugin/pkg'] },
-  );
-  const packages = [
-    workspaceRoot(['dev', 'published']),
-    devPackage(),
-    publishedPackage('./published', '@scope/library', true),
-    clusterRoot,
-    loadedPackage(
-      './hardhat/v2/plugin/pkg',
-      { kind: 'published', name: '@scope/library', member: true, memberOf: './hardhat/v2' },
-      { name: '@scope/library', version: '2.0.0' },
-    ),
-  ];
-  // Each root's workspaces array is complete. The published name with a member in two roots is TOPOR-03.4, a CEL
-  // rule: test/check-cel.test.ts.
-  assert.deepEqual(validateWorkspaces(packages), []);
-});
-
-test("flags a cluster root's missing member, and a '.'-rooted member living inside a cluster", () => {
-  const clusterRoot = loadedPackage(
-    './hardhat/v2',
-    { kind: 'workspace-root', name: '@scope/hh-v2-cluster', private: true, member: false },
-    { name: '@scope/hh-v2-cluster', private: true, workspaces: [] },
-  );
-  const strayMember = loadedPackage(
-    './hardhat/v2/e2e',
-    { kind: 'internal-consumer', name: '@scope/e2e-dev', private: true, member: true },
-    { name: '@scope/e2e-dev', private: true },
-  );
-  const clusterMember = loadedPackage(
-    './hardhat/v2/plugin/pkg',
-    { kind: 'published', name: '@scope/plugin', member: true, memberOf: './hardhat/v2' },
-    { name: '@scope/plugin', version: '2.0.0' },
-  );
-
-  const violations = validateWorkspaces([
-    workspaceRoot(['dev', 'published', 'hardhat/v2/e2e']),
-    devPackage(),
-    publishedPackage('./published', '@scope/library', true),
-    clusterRoot,
-    strayMember,
-    clusterMember,
-  ]);
-  assert.ok(
-    violations.some((v) => v.rule === 'NR-02' && v.packageKey === './hardhat/v2/plugin/pkg/package.json'),
-    'the cluster member missing from the cluster workspaces array must be flagged',
-  );
-  assert.ok(
-    violations.some((v) => v.rule === 'member-of' && v.packageKey === './hardhat/v2/e2e/package.json'),
-    "a '.'-rooted member inside the cluster must be told to declare memberOf",
-  );
-});
 
 test('NR-32: one installation root holds one major of each dependency its private members declare', () => {
   const member = (key: string, group: string, hardhat: string) =>

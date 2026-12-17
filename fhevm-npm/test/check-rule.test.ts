@@ -42,6 +42,8 @@ type Mutant = {
   readonly name: string;
   readonly ruleId: string;
   readonly subRule: string;
+  /** True when the loader rejects the mutant: the finding is the loader's, not a CEL rule's. */
+  readonly loaderRejects?: boolean;
   readonly apply: (workspace: string) => void;
 };
 
@@ -231,6 +233,7 @@ const MUTANTS: readonly Mutant[] = [
     name: 'a standalone entry marked as a member, which the loader rejects',
     ruleId: 'TOPOR-03',
     subRule: 'TOPOR-03.3',
+    loaderRejects: true,
     apply: (workspace: string) =>
       editManifest({
         workspace,
@@ -296,6 +299,7 @@ const MUTANTS: readonly Mutant[] = [
     name: 'a member outside the folder of its root, which the loader rejects',
     ruleId: 'TOPOR-03',
     subRule: 'TOPOR-03.5',
+    loaderRejects: true,
     apply: (workspace: string) =>
       editManifest({
         workspace,
@@ -363,6 +367,7 @@ const MUTANTS: readonly Mutant[] = [
     name: 'a dev publishedRelPath that does not end in /pkg, which the loader rejects',
     ruleId: 'TOPOR-05',
     subRule: 'TOPOR-05.1',
+    loaderRejects: true,
     apply: (workspace: string) =>
       editManifest({
         workspace,
@@ -472,7 +477,7 @@ const CEL_LINES: Readonly<Record<string, string>> = Object.fromEntries(
   readCelRules(SOURCE_WORKSPACE).map((rule) => [rule.id, rule.message]),
 );
 
-for (const mutant of MUTANTS.filter((each) => CEL_LINES[each.subRule] !== undefined)) {
+for (const mutant of MUTANTS.filter((each) => CEL_LINES[each.subRule] !== undefined && each.loaderRejects !== true)) {
   test(`${mutant.subRule}: check --rule ${mutant.ruleId} reports the CEL rule's finding for ${mutant.name}`, () => {
     const copy = copyRealTree();
     try {

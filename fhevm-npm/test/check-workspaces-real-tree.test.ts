@@ -10,10 +10,9 @@ import { loadPackages } from '../base/npm.ts';
 import { packageDirectory } from '../base/paths.ts';
 import { loadNpmManifest } from '../manifest.ts';
 
-// TOPOR-03.5 on a copy of the real tree: the manifest and the package.json of each of its entries.
-// Each test applies one mutant to the copy and expects check workspaces, or the loader, to reject it. The packages
-// a mutant touches are picked by their role in the real manifest, so the tests follow the tree as it changes.
-// TOPOR-03.1 and 03.4 are CEL rules: test/check-cel.test.ts and the mutants of test/check-rule.test.ts.
+// The loader side of TOPOR-03.5 on a copy of the real tree: the manifest and the package.json of each of its entries.
+// The packages a mutant touches are picked by their role in the real manifest, so the tests follow the tree as it
+// changes. TOPOR-03.1 to 03.5 are CEL rules: test/check-cel.test.ts and the mutants of test/check-rule.test.ts.
 
 const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
 const SOURCE_MANIFEST = loadNpmManifest(join(SOURCE_WORKSPACE, 'npm-manifest.json'));
@@ -34,50 +33,6 @@ test('the copy of the real tree passes check workspaces before any mutant', () =
   const copy = copyRealTree();
   try {
     assert.deepEqual(checkWorkspaces(copy.workspace), []);
-  } finally {
-    copy.cleanup();
-  }
-});
-
-test('TOPOR-03.5: a member of the . root inside another installation root fails, in a copy of the real tree', () => {
-  const copy = copyRealTree();
-  const root = firstKey((entry: NpmManifest['packages'][string], key: string) => {
-    return entry.kind === 'workspace-root' && key !== '.';
-  });
-  const member = firstKey((entry: NpmManifest['packages'][string]) => {
-    return entry.member && entry.memberOf === root && entry.kind !== 'published';
-  });
-  const fromRoot = member.slice(root.length + 1);
-  try {
-    editJson({
-      file: join(copy.workspace, 'npm-manifest.json'),
-      edit: (manifest: JsonObject) => {
-        delete ((manifest['packages'] as JsonObject)[member] as JsonObject)['memberOf'];
-      },
-    });
-    editJson({
-      file: join(copy.workspace, 'package.json'),
-      edit: (packageJson: JsonObject) => {
-        packageJson['workspaces'] = [...(packageJson['workspaces'] as string[]), member.slice(2)];
-      },
-    });
-    editJson({
-      file: join(packageDirectory(copy.workspace, root), 'package.json'),
-      edit: (packageJson: JsonObject) => {
-        packageJson['workspaces'] = (packageJson['workspaces'] as string[]).filter(
-          (entry: string) => entry !== fromRoot,
-        );
-      },
-    });
-
-    assert.deepEqual(checkWorkspaces(copy.workspace), [
-      {
-        rule: 'member-of',
-        subRule: 'TOPOR-03.5',
-        packageKey: `${member}/package.json`,
-        message: `a member inside installation root '${root}' must declare memberOf: "${root}"`,
-      },
-    ]);
   } finally {
     copy.cleanup();
   }

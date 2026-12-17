@@ -63,6 +63,70 @@ test('TOPOR-03.1: a glob in the workspaces of a root, or of any other package, i
   assert.match(messages(facts, 'TOPOR-03.1')['./hardhat/v2/plugin'] ?? '', / \(\{a,b\}\)$/);
 });
 
+/** The `workspaces` array of the package.json of `key`, in `facts`, for a mutant to change. */
+function workspacesOf(facts: Facts, key: string): string[] {
+  return facts.packages[key]!.packageJson.workspaces as string[];
+}
+
+test('TOPOR-03.2: a member missing from the workspaces of its root is reported, in . and in a cluster', () => {
+  const facts = factsOf(realManifest());
+  facts.packages['.']!.packageJson.workspaces = workspacesOf(facts, '.').filter((entry) => entry !== 'common');
+  facts.packages['./hardhat/v3']!.packageJson.workspaces = workspacesOf(facts, './hardhat/v3').filter(
+    (entry) => entry !== 'e2e',
+  );
+
+  assert.deepEqual(findings(facts), { 'TOPOR-03.2': ['./common', './hardhat/v3/e2e'] });
+  assert.match(messages(facts, 'TOPOR-03.2')['./hardhat/v3/e2e'] ?? '', / \(missing from \.\/hardhat\/v3 as e2e\)$/);
+});
+
+test('TOPOR-03.2: a workspaces entry that names no member of its root is reported against the root', () => {
+  const facts = factsOf(realManifest());
+  workspacesOf(facts, '.').push('nowhere');
+  // A member of ./hardhat/v3 listed by . too: . has no such member.
+  workspacesOf(facts, '.').push('hardhat/v3/e2e');
+
+  assert.deepEqual(findings(facts), { 'TOPOR-03.2': ['.'] });
+  assert.match(
+    messages(facts, 'TOPOR-03.2')['.'] ?? '',
+    / \(nowhere, hardhat\/v3\/e2e: no member of \. has this path\)$/,
+  );
+});
+
+test('TOPOR-03.2: a member outside the folder of its root, which the loader rejects, gets no empty workspaces entry', () => {
+  const manifest = realManifest();
+  manifest.packages['./common']!.memberOf = './hardhat/v3';
+
+  // The loader reports the member (TOPOR-03.5); here only . still lists a path that is no member of it.
+  assert.deepEqual(findings(factsOf(manifest)), { 'TOPOR-03.2': ['.'] });
+});
+
+test('TOPOR-03.3: a standalone entry listed in the workspaces of a root is reported, never as TOPOR-03.2', () => {
+  const facts = factsOf(realManifest());
+  workspacesOf(facts, '.').push('host-contracts-cleartext/v14/test-consumer/esm');
+
+  assert.deepEqual(findings(facts), { 'TOPOR-03.3': ['./host-contracts-cleartext/v14/test-consumer/esm'] });
+  assert.match(
+    messages(facts, 'TOPOR-03.3')['./host-contracts-cleartext/v14/test-consumer/esm'] ?? '',
+    / \(listed in the workspaces of \.\)$/,
+  );
+});
+
+test('TOPOR-03.5: a member of . inside the folder of another installation root is reported', () => {
+  const manifest = realManifest();
+  delete manifest.packages['./hardhat/v3/e2e']!.memberOf;
+  const facts = factsOf(manifest);
+  workspacesOf(facts, '.').push('hardhat/v3/e2e');
+  facts.packages['./hardhat/v3']!.packageJson.workspaces = workspacesOf(facts, './hardhat/v3').filter(
+    (entry) => entry !== 'e2e',
+  );
+
+  assert.deepEqual(findings(facts), { 'TOPOR-03.5': ['./hardhat/v3/e2e'] });
+  assert.match(
+    messages(facts, 'TOPOR-03.5')['./hardhat/v3/e2e'] ?? '',
+    / \(inside installation root \.\/hardhat\/v3: declare memberOf: \.\/hardhat\/v3\)$/,
+  );
+});
+
 test('TOPOR-05.2: a dev entry whose publishedRelPath names no published entry is reported', () => {
   const manifest = realManifest();
   manifest.packages['./hardhat/v2/plugin']!.publishedRelPath = './hardhat/v2/nowhere/pkg';
@@ -81,7 +145,11 @@ test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
     publishedRelPath: './hardhat/v2/plugin/pkg',
   };
 
-  assert.deepEqual(findings(factsOf(manifest)), { 'TOPOR-05.3': ['./hardhat/v2/plugin/pkg'] });
+  // The new entry is a member its root does not list: TOPOR-03.2 reports it too.
+  assert.deepEqual(findings(factsOf(manifest)), {
+    'TOPOR-03.2': ['./hardhat/v2/second-owner'],
+    'TOPOR-05.3': ['./hardhat/v2/plugin/pkg'],
+  });
 });
 
 test('NR-42c: the pins of one live generation from one repository at two commits are both reported', () => {
@@ -166,6 +234,15 @@ test('the facts refuse a manifest entry that holds a field they derive', () => {
   (manifest.packages['./hardhat/v2/plugin'] as Record<string, unknown>).pins = [];
 
   assert.throws(() => factsOf(manifest), /^Error: \.\/hardhat\/v2\/plugin: the manifest entry holds 'pins'/);
+});
+
+test('a rule may open on several comment lines, which @bufbuild/cel alone fails to parse', () => {
+  const commented: CelRule = { id: 'NR-42c', message: 'm', expr: "// one\n  // two\n// three\n['./common']" };
+
+  assert.deepEqual(
+    celFindings([commented], factsOf(realManifest())).map((violation) => violation.packageKey),
+    ['./common'],
+  );
 });
 
 test('a rule that cannot be evaluated is not decided: it throws, never passes', () => {
