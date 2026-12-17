@@ -482,7 +482,7 @@ for (const mutant of MUTANTS.filter((each) => CEL_LINES[each.subRule] !== undefi
 
       assert.ok(
         result.findings.some(
-          (line: string) => line.startsWith(`${mutant.subRule} `) && line.endsWith(`: ${CEL_LINES[mutant.subRule]}`),
+          (line: string) => line.startsWith(`${mutant.subRule} `) && line.includes(`: ${CEL_LINES[mutant.subRule]}`),
         ),
         describe(result),
       );

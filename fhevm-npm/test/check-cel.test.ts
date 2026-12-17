@@ -104,6 +104,53 @@ test('NR-42c: two generations pinned at two tags are not compared with each othe
   assert.equal(findings(factsOf(manifest))['NR-42c'], undefined);
 });
 
+/** The message of each finding, by entry key, for the rules whose ID is `id`. */
+function messages(facts: Facts, id: string): Record<string, string> {
+  return Object.fromEntries(
+    celFindings(RULES, facts)
+      .filter((violation) => violation.message.startsWith(`${id}: `))
+      .map((violation) => [violation.packageKey, violation.message]),
+  );
+}
+
+test('each finding names what is wrong: the name, the target, the owners, the pins', () => {
+  const owners = realManifest();
+  owners.packages['./hardhat/v2/second-owner'] = {
+    ...owners.packages['./hardhat/v2/plugin']!,
+    publishedRelPath: './hardhat/v2/plugin/pkg',
+  };
+  assert.match(
+    messages(factsOf(owners), 'TOPOR-05.3')['./hardhat/v2/plugin/pkg'] ?? '',
+    / \(2 dev owners: \.\/hardhat\/v2\/plugin, \.\/hardhat\/v2\/second-owner\)$/,
+  );
+
+  const target = realManifest();
+  target.packages['./hardhat/v2/plugin']!.publishedRelPath = './hardhat/v2/nowhere/pkg';
+  assert.match(
+    messages(factsOf(target), 'TOPOR-05.2')['./hardhat/v2/plugin'] ?? '',
+    / \(\.\/hardhat\/v2\/nowhere\/pkg is absent from the manifest\)$/,
+  );
+  assert.match(messages(factsOf(target), 'TOPOR-05.3')['./hardhat/v2/plugin/pkg'] ?? '', / \(no dev owner\)$/);
+
+  const named = factsOf(realManifest());
+  const name = named.packages['./hardhat/v2/plugin/pkg']!.packageJson.name as string;
+  named.packages['./hardhat/v3/plugin/pkg']!.packageJson.name = name;
+  assert.match(messages(named, 'TOPOR-03.4')['./hardhat/v3/plugin/pkg'] ?? '', new RegExp(` \\(name ${name}\\)$`));
+
+  const pins = realManifest();
+  pinnedSource(pins, './host-contracts-cleartext/v14/pkg').commit = '0'.repeat(40);
+  assert.match(
+    messages(factsOf(pins), 'NR-42c')['./host-contracts-cleartext/v14/pkg'] ?? '',
+    / \(pins: v0\.14\.7 0{40}\)$/,
+  );
+});
+
+test('a list item that is neither an entry key nor a [key, detail] pair throws', () => {
+  const triple: CelRule = { id: 'NR-42c', message: 'm', expr: "[['a', 'b', 'c']]" };
+
+  assert.throws(() => celFindings([triple], factsOf(realManifest())), /holds something other than entry keys/);
+});
+
 test('the facts refuse a manifest entry that holds a field they derive', () => {
   const manifest = realManifest();
   (manifest.packages['./hardhat/v2/plugin'] as Record<string, unknown>).pins = [];
