@@ -54,7 +54,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: VERSI-08, VERSI-10.
+Issues: VERSI-10.
 
 #### Rule
 
@@ -85,8 +85,8 @@ version of the payload that the plugin's `file:` link resolves to.
 To change: edit `versions.json`, then run `./fhevm-npm-cli version apply`; never edit a derived version by hand.
 `version apply` does not write the VERSR-02.5 spots: then run `./fhevm-npm-cli sync hh-v2-constants`. When
 a generated file no longer matches its pattern, run the generator the finding names; when a consumer lock records no
-version, `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`. In a previous generation, set the
-package's `versions.json` value to its `package.json` version; `version apply` refuses to change it.
+version, `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`. In a previous generation, set the package's `versions.json` value to its `package.json` version: the one change
+`version apply` accepts there, and it never writes inside that folder.
 
 #### Check
 
