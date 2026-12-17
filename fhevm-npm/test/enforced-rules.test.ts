@@ -288,6 +288,8 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/consumer-lockfiles.ts': ['check consumer-lockfiles'],
   // TOPOR-02 names the owners of some loader rejections; check --rule TOPOR-02 prints its own lines only.
   'base/checks/path-forms.ts': [],
+  // The deciders of the Vendoring book route findings of older IDs to a sub-rule; check --rule prints the sub-rule.
+  'base/checks/vendoring-rules.ts': [],
   'commands/check-cleartext-config.ts': ['check cleartext-config'],
   'base/checks/fhetest-consistency.ts': ['check fhetest-consistency'],
   'base/checks/fhetest-deployments.ts': ['check fhetest-deployments'],

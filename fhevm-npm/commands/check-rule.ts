@@ -7,7 +7,11 @@ import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
 import { inspectPathFormsInWorkspace } from '../base/checks/path-forms.ts';
 import { REVIEWED_FILE, validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
-import { vendoredOriginViolations } from '../base/checks/vendoring-rules.ts';
+import {
+  type RuleDecision,
+  decideVendoringDeclaration,
+  vendoredOriginViolations,
+} from '../base/checks/vendoring-rules.ts';
 import { isJsonObject } from '../base/json.ts';
 import { regLookup } from '../base/reg.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
@@ -52,16 +56,27 @@ type RouteIssueInput = {
 /** A rule of any book, as TOPOR-05, NR-42c or R-01: its head ends in R, the letter of the rules kind. */
 const RULE_ID = /^[A-Z]*R-\d{2}[a-z]?$/;
 
-/** The validators of each rule that the CLI checks. Each tags the violations it emits with their sub-rule. */
-const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => readonly Violation[]>> = {
-  'TOPOR-01': (input: RuleChecksInput) => inspectInventory(input.workspaceRoot, input.manifest).violations,
+/**
+ * The validators of each rule that the CLI checks. Each tags the violations it emits with their sub-rule, and says
+ * why a part of the rule is not decided.
+ */
+const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecision>> = {
+  'TOPOR-01': (input: RuleChecksInput) => decided(inspectInventory(input.workspaceRoot, input.manifest).violations),
   'TOPOR-06': (input: RuleChecksInput) =>
-    validateRepositoryRootUse({
-      workspaceRoot: input.workspaceRoot,
-      reviewed: readFileSync(join(VALIDATOR_REPOSITORY, REVIEWED_FILE), 'utf8').split('\n').filter(Boolean),
-    }),
-  'VENDR-02': (input: RuleChecksInput) => vendoredOriginViolations(input.workspaceRoot, input.manifest),
+    decided(
+      validateRepositoryRootUse({
+        workspaceRoot: input.workspaceRoot,
+        reviewed: readFileSync(join(VALIDATOR_REPOSITORY, REVIEWED_FILE), 'utf8').split('\n').filter(Boolean),
+      }),
+    ),
+  'VENDR-01': (input: RuleChecksInput) => decideVendoringDeclaration(input.workspaceRoot, input.manifest),
+  'VENDR-02': (input: RuleChecksInput) => decided(vendoredOriginViolations(input.workspaceRoot, input.manifest)),
 };
+
+/** The findings of checks that decide all of their part of the rule. */
+function decided(violations: readonly Violation[]): RuleDecision {
+  return { violations, undecided: [] };
+}
 
 /** The repository of this validator, which holds the reviewed list of TOPOR-06.1, whatever the root it checks. */
 const VALIDATOR_REPOSITORY = join(import.meta.dirname, '..', '..');
@@ -76,6 +91,17 @@ const BOOKS: RuleBooks = {
 const ISSUES_FIELD = /^issues:\n((?: {2}- .+\n?)+)/m;
 
 const PRIVATE_DEVELOPMENT_PRIVATE = /^(dev|shared-helper|internal-consumer) must set private: true$/;
+
+/** The loader's rejections of a `vendored` element that break its declaration (VENDR-01.1), not a field's form. */
+const VENDORED_DECLARATION_ISSUES: readonly RegExp[] = [
+  /^only a pinned copy can take its content from a deployed tree$/,
+  /^deployedFromOlder needs deployed$/,
+  /^.+ is listed in two elements of deployedFromOlder$/,
+  /^only a local \(in-repository\) copy can be renamed$/,
+  /^must name a file listed in `files`$/,
+  /^renames a file to its own name$/,
+  /^two destination files name the same source file$/,
+];
 
 /**
  * Runs the checks of one rule and returns its findings, what stays undecided, and the exit code.
@@ -100,7 +126,7 @@ export function checkRule(input: CheckRuleInput): CheckRuleResult {
   } catch (error) {
     return undecided(`the CEL rules cannot be read, so ${ruleId} is not decided: ${errorMessage(error)}`);
   }
-  const checks = RULE_CHECKS[ruleId] ?? (celRules.length > 0 ? () => [] : undefined);
+  const checks = RULE_CHECKS[ruleId] ?? (celRules.length > 0 ? () => decided([]) : undefined);
   if (checks === undefined) return undecided(noCheckReason(ruleId, entry.text));
 
   let raw: unknown;
@@ -128,9 +154,9 @@ export function checkRule(input: CheckRuleInput): CheckRuleResult {
 
   try {
     const cel = celRules.length === 0 ? [] : celFindings(celRules, celFacts(input.workspaceRoot, manifest));
-    const own = checks({ workspaceRoot: input.workspaceRoot, manifest }).filter(
-      (violation) => violation.subRule?.startsWith(`${ruleId}.`) === true,
-    );
+    const decision = checks({ workspaceRoot: input.workspaceRoot, manifest });
+    reasons.push(...decision.undecided);
+    const own = decision.violations.filter((violation) => violation.subRule?.startsWith(`${ruleId}.`) === true);
     // The CEL rules are the rule's own: a rule named by its ID has no sub-rule, and its finding goes under the ID.
     for (const violation of [...own, ...cel]) {
       const id = violation.subRule ?? ruleId;
@@ -203,7 +229,7 @@ export function checkRuleCommand(input: CheckRuleInput): number {
 }
 
 /**
- * The topology sub-rule that owns a rejection of the loader, or undefined when none does (A4).
+ * The sub-rule, of Topology or Vendoring, that owns a rejection of the loader, or undefined when none does (A4).
  */
 export function loaderIssueSubRule(input: RouteIssueInput): SubRuleId | undefined {
   const { path, message } = input.issue;
@@ -212,6 +238,9 @@ export function loaderIssueSubRule(input: RouteIssueInput): SubRuleId | undefine
   if (path[0] !== 'packages' || path.length < 3) return undefined;
 
   const field = path[2];
+  if (field === 'vendored') {
+    return VENDORED_DECLARATION_ISSUES.some((pattern) => pattern.test(message)) ? 'VENDR-01.1' : undefined;
+  }
   if (field === 'member') return 'TOPOR-03.3';
   if (field === 'consumerTests' && message.endsWith('is not a manifest package')) return 'TOPOR-01.4';
   if (field === 'name' && message.endsWith('names must end in -dev')) return 'TOPOR-04.1';

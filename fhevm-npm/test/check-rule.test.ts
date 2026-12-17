@@ -558,6 +558,9 @@ function checkVendoring(ruleId: string, mutate: (workspace: string) => void = ()
   const copy = copyRealTree();
   try {
     copyVendoredCopies(copy.workspace);
+    cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'schemas'), join(copy.workspace, 'fhevm-npm', 'schemas'), {
+      recursive: true,
+    });
     mutate(copy.workspace);
     return checkRule({ workspaceRoot: copy.workspace, ruleId });
   } finally {
@@ -590,6 +593,144 @@ for (const [subRule, key, relPath] of [
     assert.equal(result.exitCode, 1, describe(result));
   });
 }
+
+const V14 = './host-contracts-cleartext/v14';
+const V14_PAYLOAD = './host-contracts-cleartext/v14/pkg';
+
+/** The `i`-th element of `vendored` of `key`, in a parsed manifest. */
+function vendoredElement(manifest: JsonObject, key: string, index: number): JsonObject {
+  return (manifestEntry({ manifest, key })['vendored'] as JsonObject[])[index] as JsonObject;
+}
+
+/** One mutant of a vendoring sub-rule: what it edits, in a copy of the real tree with its copies. */
+const VENDORING_MUTANTS: readonly {
+  readonly name: string;
+  readonly subRule: string;
+  readonly apply: (workspace: string) => void;
+}[] = [
+  {
+    name: 'a pinned copy that renames a file (the loader and the schema reject it)',
+    subRule: 'VENDR-01.1',
+    apply: (workspace) =>
+      editManifest({
+        workspace,
+        edit: (manifest) => {
+          vendoredElement(manifest, V14, 0)['renamed'] = { 'A.sol': 'B.sol' };
+        },
+      }),
+  },
+  {
+    name: 'a pinned copy that lists files (the schema rejects it)',
+    subRule: 'VENDR-01.1',
+    apply: (workspace) =>
+      editManifest({
+        workspace,
+        edit: (manifest) => {
+          vendoredElement(manifest, V14, 0)['files'] = ['ZamaConfig.sol'];
+        },
+      }),
+  },
+  {
+    name: 'a local copy that renames a file to its own name (the loader alone rejects it)',
+    subRule: 'VENDR-01.1',
+    apply: (workspace) =>
+      editManifest({
+        workspace,
+        edit: (manifest) => {
+          const element = vendoredElement(manifest, './hardhat/v3/plugin/pkg', 0);
+          const file = (element['files'] as string[])[0] as string;
+          element['renamed'] = { [file]: file };
+        },
+      }),
+  },
+  {
+    name: 'two local copies with two sources',
+    subRule: 'VENDR-01.2',
+    apply: (workspace) =>
+      editManifest({
+        workspace,
+        edit: (manifest) => {
+          vendoredElement(manifest, './hardhat/v3/plugin/pkg', 0)['source'] = './common-vendored/other';
+        },
+      }),
+  },
+  {
+    name: 'a pinned copy without a digest',
+    subRule: 'VENDR-01.3',
+    apply: (workspace) =>
+      editManifest({
+        workspace,
+        edit: (manifest) => {
+          delete (vendoredElement(manifest, V14, 0)['source'] as JsonObject)['digest'];
+        },
+      }),
+  },
+  {
+    name: 'a vendoredFrom whose tag is not the tag of its pin',
+    subRule: 'VENDR-01.4',
+    apply: (workspace) =>
+      editPackageJson({
+        workspace,
+        key: V14,
+        edit: (packageJson) => {
+          ((packageJson['fhevm'] as JsonObject)['vendoredFrom'] as JsonObject)['tag'] = 'v0.0.0';
+        },
+      }),
+  },
+  {
+    name: 'two pins of one generation from one repository at two commits',
+    subRule: 'VENDR-01.5',
+    apply: (workspace) =>
+      editManifest({
+        workspace,
+        edit: (manifest) => {
+          (vendoredElement(manifest, V14_PAYLOAD, 0)['source'] as JsonObject)['commit'] = 'f'.repeat(40);
+        },
+      }),
+  },
+  {
+    name: 'an owner of a copy without check:vendored-origin',
+    subRule: 'VENDR-01.6',
+    apply: (workspace) =>
+      editPackageJson({
+        workspace,
+        key: V14,
+        edit: (packageJson) => {
+          delete (packageJson['scripts'] as JsonObject)['check:vendored-origin'];
+        },
+      }),
+  },
+];
+
+test('VENDR-01 holds on a copy of the real tree with its vendored copies: exit 0 and no line', () => {
+  assert.deepEqual(checkVendoring('VENDR-01'), { findings: [], undecided: [], exitCode: 0 });
+});
+
+for (const mutant of VENDORING_MUTANTS) {
+  test(`${mutant.subRule}: ${mutant.name} fails check --rule VENDR-01`, () => {
+    const result = checkVendoring('VENDR-01', mutant.apply);
+
+    assert.ok(
+      result.findings.some((line: string) => line.startsWith(`${mutant.subRule} `)),
+      describe(result),
+    );
+    assert.ok(
+      result.findings.every((line: string) => line.startsWith('VENDR-01.')),
+      describe(result),
+    );
+    assert.equal(result.exitCode, 1, describe(result));
+  });
+}
+
+test('VENDR-01: without the schema of npm-manifest.json, .1 and .3 are not decided, never passed', () => {
+  const result = checkVendoring('VENDR-01', (workspace: string) =>
+    rmSync(join(workspace, 'fhevm-npm', 'schemas'), { recursive: true, force: true }),
+  );
+
+  assert.deepEqual(result.findings, [], describe(result));
+  assert.match(result.undecided.join('\n'), /the schema of npm-manifest\.json could not be applied/, describe(result));
+  assert.equal(result.exitCode, 2, describe(result));
+});
 
 test('A3: a rule is still decided when the manifest does not load', () => {
   const copy = copyRealTree();
