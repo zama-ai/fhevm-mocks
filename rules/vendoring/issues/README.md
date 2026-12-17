@@ -46,7 +46,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [VENDI-10](entries/VENDI-10.md) `[RETIRED]` | A read failure and a wrong manifest value look alike               | No longer used.                                                        |            |
 | [VENDI-11](entries/VENDI-11.md) `[TODO]`    | forge fmt at any version                                           | sync vendored and bump vendored format with whatever forge is on PATH. |            |
 | [VENDI-12](entries/VENDI-12.md) `[RETIRED]` | A repository the fetch cannot read                                 | No longer used.                                                        |            |
-| [VENDI-13](entries/VENDI-13.md) `[TODO]`    | The download cache is trusted on a file count                      | A cached upstream tree is reused when its number of files matches.     |            |
+| [VENDI-13](entries/VENDI-13.md) `[RETIRED]` | The download cache is trusted on a file count                      | No longer used.                                                        |            |
 | [VENDI-14](entries/VENDI-14.md) `[RETIRED]` | No check reads the tags of deployedFromOlder                       | No longer used.                                                        |            |
 
 <!-- END GENERATED INDEX -->

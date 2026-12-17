@@ -8,7 +8,6 @@ params:
 issues:
   - VENDI-09
   - VENDI-11
-  - VENDI-13
 ---
 
 ## Rule
