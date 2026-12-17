@@ -3,7 +3,7 @@ id: DISTD-03
 tag: RETIRED
 group: Declaration
 name: Release
-short: No longer used.
+short: Replaced by VERSD-04.
 ---
 
-> No longer used.
+> Replaced by VERSD-04.
