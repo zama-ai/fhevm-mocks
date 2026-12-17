@@ -21,22 +21,3 @@ Phase 4: a test with a `forge` of another version fails first; then `check --rul
 when `forge` is not at `foundry.version`. `sync vendored` and `bump vendored` keep their exit codes.
 
 Affects VENDR-03.2, VENDR-03.3.
-
-<a id="vendi-15"></a>
-
-## VENDI-15: A writing bump records an altered cache slot `[TODO]`
-
-> A writing bump vendored takes its digest and its copies from one cache slot, so an altered slot is recorded.
-
-#### Gap
-
-A writing `bump vendored` takes the new digest from the cache slot, then syncs the copies against that same digest
-(`base/bump-vendored.ts:97-171`). A slot altered after an earlier read, at the same commit or after a `--check` run, is
-recorded as the implied digest.
-
-#### Fix
-
-A test that alters a cached slot after an earlier read fails first; then a writing bump reads upstream fresh, or
-verifies the slot, before it records a digest.
-
-Affects VENDR-03.3.

@@ -102,7 +102,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: VENDI-11, VENDI-15.
+Issues: VENDI-11.
 
 #### Rule
 
