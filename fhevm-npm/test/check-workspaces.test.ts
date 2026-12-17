@@ -10,7 +10,7 @@ test('accepts the exact explicit workspace member set', () => {
   assert.deepEqual(validateWorkspaces(packages), []);
 });
 
-test('reports globs, missing members, standalone members, and duplicate published names', () => {
+test('reports globs, missing members and standalone members', () => {
   const root = workspaceRoot(['packages/*', 'standalone', 'published-a', 'published-b']);
   const packages = [
     root,
@@ -22,7 +22,6 @@ test('reports globs, missing members, standalone members, and duplicate publishe
 
   const violations = validateWorkspaces(packages);
   assert.equal(violations.filter((violation) => violation.rule === 'NR-02').length, 2);
-  assert.equal(violations.filter((violation) => violation.rule === 'NR-04').length, 2);
   assert.equal(violations.filter((violation) => violation.rule === 'NR-05').length, 1);
 });
 
@@ -52,7 +51,7 @@ function publishedPackage(key: string, name: string, member: boolean) {
   return loadedPackage(key, { kind: 'published', name, member }, { name, version: '1.0.0' });
 }
 
-test('validates each installation root independently, and published names across every root', () => {
+test('validates each installation root independently', () => {
   const clusterRoot = loadedPackage(
     './hardhat/v2',
     { kind: 'workspace-root', name: '@scope/hh-v2-cluster', private: true, member: false },
@@ -69,13 +68,9 @@ test('validates each installation root independently, and published names across
       { name: '@scope/library', version: '2.0.0' },
     ),
   ];
-  // Each root's workspaces array is complete, but one published name has a member in two roots (NR-04).
-  assert.deepEqual(
-    validateWorkspaces(packages)
-      .map((violation) => `${violation.rule} ${violation.packageKey}`)
-      .sort(),
-    ['NR-04 ./hardhat/v2/plugin/pkg/package.json', 'NR-04 ./published/package.json'],
-  );
+  // Each root's workspaces array is complete. The published name with a member in two roots is TOPOR-03.4, a CEL
+  // rule: test/check-cel.test.ts.
+  assert.deepEqual(validateWorkspaces(packages), []);
 });
 
 test("flags a cluster root's missing member, and a '.'-rooted member living inside a cluster", () => {

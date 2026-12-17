@@ -85,32 +85,6 @@ test('TOPOR-03.1: a glob in the workspaces of a package that is not a root fails
   }
 });
 
-test('TOPOR-03.4: two published members with one name fail, in a copy of the real tree', () => {
-  const copy = copyRealTree();
-  const published = Object.entries(SOURCE_MANIFEST.packages)
-    .filter(([, entry]: [string, NpmManifest['packages'][string]]) => entry.kind === 'published' && entry.member)
-    .map(([key]: [string, NpmManifest['packages'][string]]) => key);
-  assert.ok(published.length >= 2, 'the real tree has two published members');
-  const [first, second] = published as [string, string];
-  try {
-    const name = readJson(join(packageDirectory(copy.workspace, first), 'package.json'))['name'];
-    editJson({
-      file: join(packageDirectory(copy.workspace, second), 'package.json'),
-      edit: (packageJson: JsonObject) => {
-        packageJson['name'] = name;
-      },
-    });
-
-    const sharedName = checkWorkspaces(copy.workspace)
-      .filter((violation: Violation) => violation.rule === 'NR-04')
-      .map((violation: Violation) => violation.packageKey)
-      .sort();
-    assert.deepEqual(sharedName, [`${first}/package.json`, `${second}/package.json`].sort());
-  } finally {
-    copy.cleanup();
-  }
-});
-
 test('TOPOR-03.5: a member of the . root inside another installation root fails, in a copy of the real tree', () => {
   const copy = copyRealTree();
   const root = firstKey((entry: NpmManifest['packages'][string], key: string) => {

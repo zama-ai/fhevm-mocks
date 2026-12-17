@@ -10,45 +10,16 @@ test('accepts one dev owner with its published payload in pkg', () => {
   assert.deepEqual(validateOwnership([owner, published]), []);
 });
 
-test('reports invalid targets, missing owners, and multiple owners', () => {
+test('reports a dev owner whose payload is not at its own key followed by /pkg (TOPOR-05.1)', () => {
   const misplaced = devOwner('./misplaced', './somewhere/pkg');
-  const first = devOwner('./first', './shared/pkg');
-  const second = devOwner('./second', './shared/pkg');
-  const shared = publishedPackage('./shared/pkg');
-  const orphan = publishedPackage('./orphan/pkg');
 
-  const violations = validateOwnership([misplaced, first, second, shared, orphan]);
-  assert.equal(violations.filter((violation) => violation.rule === 'NR-03').length, 3);
-  assert.equal(violations.filter((violation) => violation.rule === 'NR-55').length, 3);
-  assert.ok(violations.some((violation) => violation.message.includes('2 dev owners')));
-  assert.ok(violations.some((violation) => violation.packageKey === './orphan/pkg/package.json'));
-});
-
-test('TOPOR-05.2: a publishedRelPath whose target is an entry of another kind fails', () => {
-  const owner = devOwner('./library', './library/pkg');
-  const target = loadedPackage(
-    './library/pkg',
-    {
-      kind: 'internal-consumer',
-      name: '@scope/library-pkg-dev',
-      private: true,
-      member: true,
-    },
-    {
-      name: '@scope/library-pkg-dev',
-      private: true,
-    },
+  assert.deepEqual(
+    validateOwnership([misplaced, publishedPackage('./somewhere/pkg')]).map((violation) => violation.subRule),
+    ['TOPOR-05.1'],
   );
-
-  assert.deepEqual(validateOwnership([owner, target]), [
-    {
-      rule: 'NR-55',
-      subRule: 'TOPOR-05.2',
-      packageKey: './library/package.json',
-      message: "'publishedRelPath' target './library/pkg' has kind 'internal-consumer', not 'published'",
-    },
-  ]);
 });
+
+// TOPOR-05.2 and TOPOR-05.3 are CEL rules: test/check-cel.test.ts and the check --rule mutants test them.
 
 function devOwner(key: string, publishedRelPath: string) {
   return loadedPackage(
