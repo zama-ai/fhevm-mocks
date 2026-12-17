@@ -118,4 +118,5 @@ that names its `commit`.
 Script: `./fhevm-npm-cli check --rule VENDR-03 --root {param:root}`, run from the validator's repository.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-03 holds. Exit 1: findings. Exit 2: not
 decided: an upstream or its tags cannot be read, or `forge` is not at `foundry.version`, which leaves .1 to .3 not
-decided and .4 decided. Level: TypeScript.
+decided and .4 decided. In CI, which cannot read the private upstream, it always exits 2: no CI job treats that exit 2
+as a failure. Level: TypeScript.
