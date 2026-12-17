@@ -16,7 +16,7 @@ export function validateWorkspaces(packages: readonly LoadedPackage[]): readonly
   const violations: Violation[] = [];
   for (const root of roots) validateOneRoot(root, packages, roots, violations);
 
-  return [...violations, ...workspaceGlobsOutsideRoots(packages), ...dependencyMajorsSharingARoot(packages)];
+  return [...violations, ...dependencyMajorsSharingARoot(packages)];
 }
 
 function validateOneRoot(
@@ -35,15 +35,8 @@ function validateOneRoot(
   const actualSet = new Set(actual);
 
   for (const entry of actual) {
-    if (GLOB_CHARACTER.test(entry)) {
-      violations.push({
-        rule: 'NR-02',
-        subRule: 'TOPOR-03.1',
-        packageKey: packageJsonPath(root.key),
-        message: `workspace entry '${entry}' must be an explicit relative path, not a glob`,
-      });
-      continue;
-    }
+    // A glob is TOPOR-03.1, a CEL rule (`check cel`): one problem, one finding, never a TOPOR-03.2 one too.
+    if (GLOB_CHARACTER.test(entry)) continue;
     if (expected.has(entry)) continue;
     const key = joinRoot(root.key, entry);
     const inventoried = packages.find((pkg) => pkg.key === key);
@@ -81,22 +74,6 @@ function validateOneRoot(
       });
     }
   }
-}
-
-/** NR-02 for packages that are not installation roots: a `workspaces` glob would make one, silently. */
-function workspaceGlobsOutsideRoots(packages: readonly LoadedPackage[]): readonly Violation[] {
-  return packages
-    .filter((pkg) => pkg.inventory.kind !== 'workspace-root')
-    .flatMap((pkg) =>
-      (pkg.packageJson.workspaces ?? [])
-        .filter((entry) => GLOB_CHARACTER.test(entry))
-        .map((entry) => ({
-          rule: 'NR-02',
-          subRule: 'TOPOR-03.1',
-          packageKey: packageJsonPath(pkg.key),
-          message: `workspace entry '${entry}' must be an explicit relative path, not a glob`,
-        })),
-    );
 }
 
 const PRIVATE_MEMBER_KINDS = new Set(['dev', 'shared-helper', 'internal-consumer']);

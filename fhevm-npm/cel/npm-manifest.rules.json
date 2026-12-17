@@ -2,6 +2,11 @@
   "$schema": "../schemas/cel-rules.schema.json",
   "rules": [
     {
+      "id": "TOPOR-03.1",
+      "tag": "NR-02",
+      "message": "a workspaces entry is a glob, not an explicit relative path"
+    },
+    {
       "id": "TOPOR-03.4",
       "tag": "NR-04",
       "message": "its published name has more than one workspace member, across every installation root"

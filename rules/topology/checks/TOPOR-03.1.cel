@@ -1,0 +1,3 @@
+self.packages.filter(k, has(self.packages[k].packageJson.workspaces)
+  && self.packages[k].packageJson.workspaces.exists(w, w.matches('[*?\\[\\]{}]')))
+  .map(k, [k, self.packages[k].packageJson.workspaces.filter(w, w.matches('[*?\\[\\]{}]')).join(', ')])
