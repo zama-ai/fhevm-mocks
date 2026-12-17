@@ -37,6 +37,8 @@ export const commandNames = [
   'forge-fhevm-std-parity',
   'extraneous',
   'installed-optionals',
+  'makefile-installs',
+  'safechain-exclusions',
   'forge-std-chains',
   'docs',
 ] as const;
@@ -59,6 +61,7 @@ export type CliOptions = {
     | 'generate-exports'
     | 'install-forge-dependencies'
     | 'list-forge-std-api'
+    | 'list-lockfiles'
     | 'list-packages'
     | 'list-vendored'
     | 'path-status'
@@ -111,6 +114,11 @@ export type CliOptions = {
       readonly force: boolean;
     }
   | { readonly command: 'list-forge-std-api' }
+  | {
+      readonly command: 'list-lockfiles';
+      /** A lockfile: list its LOCKD-03 downloaded nodes instead of the lockfiles. */
+      readonly downloaded?: string | undefined;
+    }
   | {
       readonly command: 'list-packages';
       readonly discovered: boolean;
@@ -411,6 +419,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
     { readonly packageSelector?: string; readonly dryRun: boolean; readonly force: boolean } | undefined;
   let listForgeStdApiSelected = false;
   let listPackagesSelected = false;
+  let listLockfilesSelected: { readonly downloaded?: string | undefined } | undefined;
   let listDiscoveredPackages = false;
   let listVendored:
     | { readonly pinned: boolean; readonly local: boolean; readonly pins: boolean; readonly reasons: boolean }
@@ -750,6 +759,20 @@ Checked scripts:
     .description('Check that each package-lock.json sits where it belongs, and nowhere else.')
     .action(() => {
       selected = 'lockfiles';
+    });
+  check
+    .command('makefile-installs')
+    .description(
+      'Check that each Makefile target that installs an installation root runs check installed-optionals after it.',
+    )
+    .action(() => {
+      selected = 'makefile-installs';
+    });
+  check
+    .command('safechain-exclusions')
+    .description("Check that the Makefile's safe-chain exemption list equals the value of every workflow that sets it.")
+    .action(() => {
+      selected = 'safechain-exclusions';
     });
   check
     .command('consumer-lockfiles')
@@ -1113,6 +1136,19 @@ Why:
     )
     .action(() => {
       listForgeStdApiSelected = true;
+    });
+  program
+    .command('list-lockfiles')
+    .description(
+      "List each committed package-lock.json, one line each: path, holder, the holder's kind (no entry when no " +
+        'manifest entry has that key), and consumer for a consumer lockfile.',
+    )
+    .option(
+      '--downloaded <lockfile>',
+      'list instead the downloaded nodes of this lockfile: node key, package@version, resolved',
+    )
+    .action((options: { readonly downloaded?: string }) => {
+      listLockfilesSelected = { downloaded: options.downloaded };
     });
   program
     .command('list-packages')
@@ -1534,6 +1570,7 @@ Why:
     cleanForgeDependencies === undefined &&
     !listForgeStdApiSelected &&
     !listPackagesSelected &&
+    listLockfilesSelected === undefined &&
     listVendored === undefined &&
     pathStatusPath === undefined &&
     regQuery === undefined &&
@@ -1872,6 +1909,16 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       ...listVendored,
+    };
+  }
+  if (listLockfilesSelected !== undefined) {
+    return {
+      command: 'list-lockfiles',
+      downloaded: listLockfilesSelected.downloaded,
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
     };
   }
   if (listPackagesSelected) {

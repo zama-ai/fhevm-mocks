@@ -51,6 +51,8 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check fhetest-consistency': ['NR-112'],
   'check host-contract-versions': ['NR-114'],
   'check safechain': ['NR-110'],
+  'check makefile-installs': ['LOCKR-04'],
+  'check safechain-exclusions': ['LOCKR-05'],
   'check docs': ['NR-99', 'NR-106', 'R-09'],
   // NR-91 for the generated copy: `--check` compares common-vendored/src/fhevm-chains.ts with the config.
   'generate chain-constants': ['NR-91'],
@@ -128,7 +130,13 @@ export type RequiredOptions = { readonly given: readonly string[]; readonly abse
  * rules/vendoring/rules/, as `VENDR-01`.
  */
 export type RuleId =
-  `NR-${string}` | `FR-${string}` | `R-${string}` | `DISTR-${string}` | `VERSR-${string}` | `VENDR-${string}`;
+  | `NR-${string}`
+  | `FR-${string}`
+  | `R-${string}`
+  | `DISTR-${string}`
+  | `VERSR-${string}`
+  | `VENDR-${string}`
+  | `LOCKR-${string}`;
 
 /** Commands outside the `check` group that only read, and so are checks too. */
 const READ_ONLY_CHECKS = new Set(['version check', 'publish check']);
@@ -161,6 +169,7 @@ export function ruleFile(id: RuleId): string {
   if (id.startsWith('DISTR-')) return `rules/distribution/rules/entries/${id}.md`;
   if (id.startsWith('VENDR-')) return `rules/vendoring/rules/entries/${id}.md`;
   if (id.startsWith('VERSR-')) return `rules/versioning/rules/entries/${id}.md`;
+  if (id.startsWith('LOCKR-')) return `rules/lockfiles/rules/entries/${id}.md`;
   if (id.startsWith('FR-')) return `rules/forge-fhevm-std/rules/entries/${id}.md`;
   return `rules/global/rules/entries/${id}.md`;
 }

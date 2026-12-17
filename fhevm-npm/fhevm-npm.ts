@@ -12,6 +12,8 @@ import { checkJsonSchemas } from './commands/check-json-schemas.ts';
 import { checkLintPolicy } from './commands/check-lint-policy.ts';
 import { checkConsumerLockfiles } from './commands/check-consumer-lockfiles.ts';
 import { checkLockfiles } from './commands/check-lockfiles.ts';
+import { checkMakefileInstalls } from './commands/check-makefile-installs.ts';
+import { checkSafechainExclusions } from './commands/check-safechain-exclusions.ts';
 import { checkManifestCoverage } from './commands/check-manifest-coverage.ts';
 import { checkPublishedFiles } from './commands/check-published-files.ts';
 import { checkNames } from './commands/check-names.ts';
@@ -50,6 +52,7 @@ import { generateExportsCommand } from './commands/generate-exports.ts';
 import { cleanForgeDependencies } from './commands/clean-forge-dependencies.ts';
 import { installForgeDependencies } from './commands/install-forge-dependencies.ts';
 import { listForgeStdApi } from './commands/list-forge-std-api.ts';
+import { listLockfiles } from './commands/list-lockfiles.ts';
 import { listPackages } from './commands/list-packages.ts';
 import { listVendoredCommand } from './commands/list-vendored.ts';
 import { pathStatusCommand } from './commands/path-status.ts';
@@ -110,6 +113,8 @@ const commands: Readonly<Record<CommandName, CheckCommand>> = {
   'forge-fhevm-std-parity': checkForgeFhevmStdParity,
   extraneous: checkExtraneous,
   'installed-optionals': checkInstalledOptionals,
+  'makefile-installs': checkMakefileInstalls,
+  'safechain-exclusions': checkSafechainExclusions,
   'forge-std-chains': checkForgeStdChains,
   docs: checkDocs,
 };
@@ -287,6 +292,14 @@ async function run(options: ParsedRun): Promise<void> {
       path: options.path,
       verbosity: options.verbosity,
       show: options.show,
+    });
+    return;
+  }
+  if (options.command === 'list-lockfiles') {
+    process.exitCode = listLockfiles({
+      workspaceRoot: options.workspaceRoot,
+      manifest,
+      downloaded: options.downloaded,
     });
     return;
   }

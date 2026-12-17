@@ -20,6 +20,13 @@ import {
 import { isJsonObject } from '../base/json.ts';
 import type { Packer } from '../base/publish-pack.ts';
 import { decideVersr01, decideVersr02, decideVersr03, decideVersr04 } from '../base/checks/versioning-rules.ts';
+import {
+  decideLockr01,
+  decideLockr02,
+  decideLockr03,
+  decideLockr04,
+  decideLockr05,
+} from '../base/checks/lockfiles-rules.ts';
 import { regLookup } from '../base/reg.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
 import { npmManifestIssues, parseNpmManifest } from '../manifest.ts';
@@ -101,6 +108,12 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'VERSR-03': (input: RuleChecksInput) =>
     decideVersr03(input.workspaceRoot, input.manifest, input.pack === undefined ? {} : { packer: input.pack }),
   'VERSR-04': (input: RuleChecksInput) => decideVersr04(input.workspaceRoot, input.manifest),
+  'LOCKR-01': (input: RuleChecksInput) => decideLockr01(input.workspaceRoot, input.manifest),
+  'LOCKR-02': (input: RuleChecksInput) => decideLockr02(input.workspaceRoot),
+  'LOCKR-03': (input: RuleChecksInput) => decideLockr03(input.workspaceRoot, input.manifest),
+  'LOCKR-04': (input: RuleChecksInput) => decideLockr04(input.workspaceRoot, input.manifest),
+  // LOCKR-05 reads the network, read-only: a malware list or a publish time it cannot read is not decided.
+  'LOCKR-05': (input: RuleChecksInput) => decideLockr05(input.workspaceRoot),
 };
 
 /** The findings of checks that decide all of their part of the rule. */
