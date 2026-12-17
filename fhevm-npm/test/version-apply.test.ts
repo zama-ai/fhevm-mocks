@@ -353,3 +353,17 @@ test('version apply --help states its worktree condition (VERSI-10)', () => {
     /Runs, --dry-run included, only when the one change under the workspace root is an unstaged versions\.json, or on a clean tree\./,
   );
 });
+
+test('VERSR-04: without the tags, version apply says it judged no central version against the releases (VERSI-12)', () => {
+  const workspace = committedVersioningTree();
+  try {
+    setCentral(workspace, './hardhat/v3/plugin/pkg', '0.14.3');
+    const plan = planVersionApply(workspace, SOURCE_MANIFEST);
+    assert.deepEqual(plan.notes, [
+      'the repository holds no v* tag, so no central version was judged against its releases (VERSR-04): run ' +
+        '`check --rule VERSR-04` where the tags are fetched',
+    ]);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});

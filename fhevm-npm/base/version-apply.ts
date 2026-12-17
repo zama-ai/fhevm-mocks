@@ -68,6 +68,8 @@ export type DerivedWrite = {
 export type ApplyPlan = {
   readonly transitions: readonly CentralTransition[];
   readonly writes: readonly DerivedWrite[];
+  /** What the plan could not judge, for stderr: no release check without the tags (VERSR-04). */
+  readonly notes?: readonly string[];
 };
 
 /** Clean, the central file alone unstaged, or dirty with the offending repo-relative paths. Scoped to the workspace. */
@@ -186,8 +188,14 @@ function refuseBelowRelease(
   versions: VersionsFile,
   frozenVersions: ReadonlyMap<string, string | undefined>,
   git: GitRunner,
-): void {
-  if (tagsNotFetched(workspaceRoot, git) !== undefined) return;
+): readonly string[] {
+  const reason = tagsNotFetched(workspaceRoot, git);
+  if (reason !== undefined) {
+    return [
+      `${reason}, so no central version was judged against its releases (VERSR-04): run ` +
+        '`check --rule VERSR-04` where the tags are fetched',
+    ];
+  }
   const judged = Object.entries(versions.packages).filter(([key]) => !frozenVersions.has(key));
   const refused = judged.flatMap(([key, to]) => {
     const parsed = parseVersion(to);
@@ -203,6 +211,7 @@ function refuseBelowRelease(
       : [`${key} at ${to} is below its release ${below.release}; --allow-downgrade does not lift this (VERSR-04)`];
   });
   if (refused.length > 0) throw new Error(`version apply: ${refused.join('\n  ')}`);
+  return [];
 }
 
 /** Classify, validate the graph, diff against HEAD, plan. Throws rather than planning on a dirty tree. */
@@ -237,9 +246,10 @@ export function planVersionApply(
       ? centralDiffAgainstHead(workspaceRoot, versions, allowDowngrade, git, frozenVersions)
       : [];
   refusePreviousGeneration(previous, frozenVersions, transitions);
-  refuseBelowRelease(workspaceRoot, versions, frozenVersions, git);
+  const notes = refuseBelowRelease(workspaceRoot, versions, frozenVersions, git);
   return {
     transitions,
+    notes,
     writes: outsideFolders(
       workspaceRoot,
       previous,

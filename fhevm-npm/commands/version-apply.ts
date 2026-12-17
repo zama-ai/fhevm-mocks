@@ -19,6 +19,7 @@ export async function versionApply(
   const plan = planVersionApply(workspaceRoot, manifest, options.allowDowngrade);
   const packages = loadPackages(workspaceRoot, manifest);
   console.log(formatPlan(plan, packages));
+  for (const note of plan.notes ?? []) console.error(`⚠️ ${note}`);
   if (options.checkNpmjs) await guardNpmjs(plan.transitions, packages, registryFetch);
   if (options.dryRun || plan.writes.length === 0) return;
   applyPlan(workspaceRoot, manifest, plan);
