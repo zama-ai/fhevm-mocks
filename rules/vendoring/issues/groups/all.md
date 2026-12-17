@@ -57,24 +57,6 @@ VENDR-01.4 reads the `package.json` of every entry.
 
 Affects VENDR-01.4.
 
-<a id="vendi-08"></a>
-
-## VENDI-08: A file that is not .sol in a pinned folder `[TODO]`
-
-> A writing sync cannot remove a stray file from a pinned folder, and asks to record its digest.
-
-#### Gap
-
-A file that is not `.sol` in the folder of a pinned copy changes its folder digest. A writing `sync vendored`
-leaves it there and asks for the digest to be recorded again, so the command VENDR-02 names cannot restore the copy.
-
-#### Fix
-
-A mutant copy with a stray file fails first; then the writing sync removes every file of the folder that is not one of
-the copy's files.
-
-Affects VENDR-02.2.
-
 <a id="vendi-09"></a>
 
 ## VENDI-09: sync vendored --ci skips and writes `[TODO]`
