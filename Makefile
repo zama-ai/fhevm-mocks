@@ -784,9 +784,11 @@ endef
 
 # Fails on a malformed entry, a reused ID, an unknown tag, or an index or group page that does not match
 # the entries; with RULES_BASE, also on an ID deleted or un-retired since that ref. It never reports a
-# rule's status: a GAP or VIOLATED rule passes.
-check-rules: ## Check every registry folder under rules/ (entries, IDs, tags, generated indexes)
+# rule's status: a GAP or VIOLATED rule passes. check-terms fails when two live definitions, in any book, share a
+# name or an alias: reg resolves IDs only, so such a term has no single meaning.
+check-rules: ## Check every registry folder under rules/ (entries, IDs, tags, generated indexes, shared terms)
 	$(call check-registries,--check $(if $(RULES_BASE),--base $(RULES_BASE)))
+	@node .claude/skills/reg/check-terms.mjs rules
 
 # Asks the check each checked-by names whether it enforces the rule: about two minutes for the npm
 # rules, so it is not part of check-pre. It RUNS whatever a checked-by names, without a shell but also

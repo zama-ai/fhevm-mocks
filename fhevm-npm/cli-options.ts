@@ -959,15 +959,15 @@ Why:
   program
     .command('path-status <path>')
     .description(
-      'Tell where a path sits: its package, kind, where to install it, its dev owner, whether npm publishes it ' +
-        '(sensitive), and whether you may edit it in place. Exit 0: editable or outside-manifest (no known reason ' +
-        'not to edit it, which proves nothing). Exit 1: ignored (git ignores it), frozen (a previous generation), ' +
+      'Tell where a path sits: its package, kind, where to install it, its dev owner, whether it may leave the ' +
+        'workspace (sensitive), and whether you may edit it in place. Exit 0: editable or outside-manifest (no ' +
+        'known reason not to edit it, which proves nothing). Exit 1: ignored (git ignores it), frozen (a previous generation), ' +
         'vendored (a copy that a command refreshes), generated (a declared generated path: rerun its command) or ' +
         'do-not-edit (a lockfile, or its first lines say so). Exit 2: outside the workspace root. For a folder, ' +
         'one contains line counts what lies below that is published or not editable; --show or -v lists them. ' +
         'install in: where to run npm install when it is not the workspace root (.), or none when nothing ' +
-        'installs the package on its own; sensitive: npm may publish the path. source: where a vendored path ' +
-        'takes its content from; copied to: each local copy of a source file, with the command to run after an edit.',
+        'installs the package on its own; sensitive: the path may leave the workspace. source: where a vendored ' +
+        'path takes its content from; copied to: each local copy of a source file, with the command to run after an edit.',
     )
     .option(
       '--show <kinds>',

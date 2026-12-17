@@ -49,7 +49,7 @@ The data changes: read it from the CLI, never from memory.
 
 - Run `path-status` before you edit a path. Exit 1: don't edit it, follow its `reason`. Exit 0 is no proof that an
   edit is safe.
-- A `sensitive` line: npm may publish the path. Put nothing private there.
+- A `sensitive` line: the path may leave the workspace. Put nothing private there.
 - Run `npm install` at the workspace root `.`, never in the package folder. When `path-status` prints `install in`,
   run it there instead; `install in: none`: nothing installs the package on its own. `make install` installs every
   root.

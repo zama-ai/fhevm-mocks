@@ -32,7 +32,7 @@ NR-48 says that "a payload with a public API declares `exports`", and that a con
 - **Answer A (recommended):** ND-03 does not mention `exports`, and NR-48 stays as it is.
 - **Answer B:** every published package declares `exports`. NR-48 and NR-54 change.
 
-Affects [ND-03](../../fhevm-npm/definitions/entries/ND-03.md), [NR-48](../../fhevm-npm/rules/entries/NR-48.md), [NR-54](../../fhevm-npm/rules/entries/NR-54.md).
+Affects [TOPOD-06](../../topology/definitions/entries/TOPOD-06.md), [NR-48](../../fhevm-npm/rules/entries/NR-48.md), [NR-54](../../fhevm-npm/rules/entries/NR-54.md).
 
 <a id="i-03"></a>
 
@@ -49,7 +49,7 @@ The kinds become npm definitions after ND-04: ND-05 "Dev package", ND-06 "Shared
 
 The example of "Standalone project" is no longer `hardhat/v2/fhevm-hardhat-template`, which is a dev package.
 
-Affects [ND-03](../../fhevm-npm/definitions/entries/ND-03.md), [ND-04](../../fhevm-npm/definitions/entries/ND-04.md), [NR-01](../../fhevm-npm/rules/entries/NR-01.md).
+Affects [TOPOD-06](../../topology/definitions/entries/TOPOD-06.md), [ND-04](../../fhevm-npm/definitions/entries/ND-04.md), [NR-01](../../fhevm-npm/rules/entries/NR-01.md).
 
 <a id="i-04"></a>
 
@@ -66,7 +66,7 @@ Rules already hold most requirements of the old definitions: NR-03, NR-05, NR-09
 - A non-package has no `name`, version, or scripts, and is never a workspace member.
 - A workspace root is private, never published, and never a member of anything.
 
-Affects [ND-03](../../fhevm-npm/definitions/entries/ND-03.md).
+Affects [TOPOD-06](../../topology/definitions/entries/TOPOD-06.md).
 
 <a id="i-05"></a>
 
@@ -327,7 +327,7 @@ Old number: Q7c.
 
 Review ND-01 "Generation family", ND-02 "Live generation", ND-03 "Published package", and ND-04 "npm-distributed payload". Then link the rules that use the terms, as NR-22 to NR-27, NR-36, NR-52, NR-53, NR-54, and NR-87 do.
 
-Affects [ND-01](../../fhevm-npm/definitions/entries/ND-01.md), [ND-02](../../fhevm-npm/definitions/entries/ND-02.md), [ND-03](../../fhevm-npm/definitions/entries/ND-03.md), [ND-04](../../fhevm-npm/definitions/entries/ND-04.md).
+Affects [ND-01](../../fhevm-npm/definitions/entries/ND-01.md), [ND-02](../../fhevm-npm/definitions/entries/ND-02.md), [TOPOD-06](../../topology/definitions/entries/TOPOD-06.md), [ND-04](../../fhevm-npm/definitions/entries/ND-04.md).
 
 <a id="i-28"></a>
 

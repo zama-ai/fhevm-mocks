@@ -21,11 +21,11 @@ Before you write a rule that depends on an `[EVOLVING]` definition, read the def
 
 To read the full text of every live definition on one page, open [groups/all.md](groups/all.md).
 
-| ID                                     | Name                    | Aliases           | Short definition                                                                                | Issues                 |
-| -------------------------------------- | ----------------------- | ----------------- | ----------------------------------------------------------------------------------------------- | ---------------------- |
-| [ND-01](entries/ND-01.md) `[EVOLVING]` | Generation family       |                   | A set of dev packages, one for each generation, whose payloads share one published name.        | I-27                   |
-| [ND-02](entries/ND-02.md) `[EVOLVING]` | Live generation         |                   | A generation of a family that `npm-manifest.json#generations` names as `current` or `previous`. | I-27                   |
-| [ND-03](entries/ND-03.md) `[STABLE]`   | Published package       | published payload | A package that leaves the workspace, through npm, a mirror repository, or both.                 | I-02, I-03, I-04, I-27 |
-| [ND-04](entries/ND-04.md) `[RETIRED]`  | npm-distributed payload |                   | Replaced by DISTD-04.                                                                           | I-03, I-27             |
+| ID                                     | Name                    | Aliases | Short definition                                                                                | Issues                 |
+| -------------------------------------- | ----------------------- | ------- | ----------------------------------------------------------------------------------------------- | ---------------------- |
+| [ND-01](entries/ND-01.md) `[EVOLVING]` | Generation family       |         | A set of dev packages, one for each generation, whose payloads share one published name.        | I-27                   |
+| [ND-02](entries/ND-02.md) `[EVOLVING]` | Live generation         |         | A generation of a family that `npm-manifest.json#generations` names as `current` or `previous`. | I-27                   |
+| [ND-03](entries/ND-03.md) `[RETIRED]`  | Published package       |         | Replaced by TOPOD-06.                                                                           | I-02, I-03, I-04, I-27 |
+| [ND-04](entries/ND-04.md) `[RETIRED]`  | npm-distributed payload |         | Replaced by DISTD-04.                                                                           | I-03, I-27             |
 
 <!-- END GENERATED INDEX -->
