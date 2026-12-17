@@ -10,7 +10,8 @@ test('accepts the exact explicit workspace member set', () => {
   assert.deepEqual(validateWorkspaces(packages), []);
 });
 
-test('reports globs, missing members and standalone members', () => {
+// A glob in workspaces is TOPOR-03.1, a CEL rule: test/check-cel.test.ts. check workspaces skips it.
+test('reports missing members and standalone members, and skips a glob', () => {
   const root = workspaceRoot(['packages/*', 'standalone', 'published-a', 'published-b']);
   const packages = [
     root,
@@ -21,7 +22,7 @@ test('reports globs, missing members and standalone members', () => {
   ];
 
   const violations = validateWorkspaces(packages);
-  assert.equal(violations.filter((violation) => violation.rule === 'NR-02').length, 2);
+  assert.equal(violations.filter((violation) => violation.rule === 'NR-02').length, 1);
   assert.equal(violations.filter((violation) => violation.rule === 'NR-05').length, 1);
 });
 
@@ -105,25 +106,6 @@ test("flags a cluster root's missing member, and a '.'-rooted member living insi
   assert.ok(
     violations.some((v) => v.rule === 'member-of' && v.packageKey === './hardhat/v2/e2e/package.json'),
     "a '.'-rooted member inside the cluster must be told to declare memberOf",
-  );
-});
-
-test('NR-02: a package that is not an installation root may not list a glob in workspaces either', () => {
-  const standalone = loadedPackage(
-    './consumer',
-    { kind: 'standalone', name: 'consumer', member: false },
-    { name: 'consumer', private: true, workspaces: ['*'] },
-  );
-  const violations = validateWorkspaces([
-    workspaceRoot(['dev', 'published']),
-    devPackage(),
-    publishedPackage('./published', '@scope/library', true),
-    standalone,
-  ]);
-
-  assert.deepEqual(
-    violations.map((violation) => `${violation.rule} ${violation.packageKey}`),
-    ['NR-02 ./consumer/package.json'],
   );
 });
 

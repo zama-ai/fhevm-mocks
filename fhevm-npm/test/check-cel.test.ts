@@ -53,6 +53,16 @@ test('TOPOR-03.4: two published members with one name are both reported', () => 
   assert.deepEqual(findings(facts), { 'TOPOR-03.4': ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg'] });
 });
 
+test('TOPOR-03.1: a glob in the workspaces of a root, or of any other package, is reported', () => {
+  const facts = factsOf(realManifest());
+  const root = facts.packages['.']!.packageJson;
+  root.workspaces = [...(root.workspaces as string[]), 'packages/*'];
+  facts.packages['./hardhat/v2/plugin']!.packageJson.workspaces = ['{a,b}', 'explicit/path'];
+
+  assert.deepEqual(findings(facts), { 'TOPOR-03.1': ['.', './hardhat/v2/plugin'] });
+  assert.match(messages(facts, 'TOPOR-03.1')['./hardhat/v2/plugin'] ?? '', / \(\{a,b\}\)$/);
+});
+
 test('TOPOR-05.2: a dev entry whose publishedRelPath names no published entry is reported', () => {
   const manifest = realManifest();
   manifest.packages['./hardhat/v2/plugin']!.publishedRelPath = './hardhat/v2/nowhere/pkg';

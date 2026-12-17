@@ -10,9 +10,10 @@ import { loadPackages } from '../base/npm.ts';
 import { packageDirectory } from '../base/paths.ts';
 import { loadNpmManifest } from '../manifest.ts';
 
-// TOPOR-03.1, 03.4 and 03.5 on a copy of the real tree: the manifest and the package.json of each of its entries.
+// TOPOR-03.5 on a copy of the real tree: the manifest and the package.json of each of its entries.
 // Each test applies one mutant to the copy and expects check workspaces, or the loader, to reject it. The packages
 // a mutant touches are picked by their role in the real manifest, so the tests follow the tree as it changes.
+// TOPOR-03.1 and 03.4 are CEL rules: test/check-cel.test.ts and the mutants of test/check-rule.test.ts.
 
 const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
 const SOURCE_MANIFEST = loadNpmManifest(join(SOURCE_WORKSPACE, 'npm-manifest.json'));
@@ -33,53 +34,6 @@ test('the copy of the real tree passes check workspaces before any mutant', () =
   const copy = copyRealTree();
   try {
     assert.deepEqual(checkWorkspaces(copy.workspace), []);
-  } finally {
-    copy.cleanup();
-  }
-});
-
-test('TOPOR-03.1: a glob in the workspaces of the . root fails, in a copy of the real tree', () => {
-  const copy = copyRealTree();
-  try {
-    editJson({
-      file: join(copy.workspace, 'package.json'),
-      edit: (packageJson: JsonObject) => {
-        packageJson['workspaces'] = [...(packageJson['workspaces'] as string[]), 'mutant/*'];
-      },
-    });
-
-    assert.ok(
-      checkWorkspaces(copy.workspace).some(
-        (violation: Violation) =>
-          violation.rule === 'NR-02' &&
-          violation.packageKey === './package.json' &&
-          violation.message.includes("'mutant/*' must be an explicit relative path, not a glob"),
-      ),
-    );
-  } finally {
-    copy.cleanup();
-  }
-});
-
-test('TOPOR-03.1: a glob in the workspaces of a package that is not a root fails, in a copy of the real tree', () => {
-  const copy = copyRealTree();
-  const key = firstKey((entry: NpmManifest['packages'][string]) => entry.kind !== 'workspace-root');
-  try {
-    editJson({
-      file: join(packageDirectory(copy.workspace, key), 'package.json'),
-      edit: (packageJson: JsonObject) => {
-        packageJson['workspaces'] = ['mutant/*'];
-      },
-    });
-
-    assert.deepEqual(checkWorkspaces(copy.workspace), [
-      {
-        rule: 'NR-02',
-        subRule: 'TOPOR-03.1',
-        packageKey: `${key}/package.json`,
-        message: "workspace entry 'mutant/*' must be an explicit relative path, not a glob",
-      },
-    ]);
   } finally {
     copy.cleanup();
   }
