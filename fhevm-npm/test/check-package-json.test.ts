@@ -30,6 +30,7 @@ test('rejects a top-level package.json comment entry', () => {
       rule: 'package-json',
       packageKey: './feature/package.json',
       message: 'package.json must not contain a top-level "//" entry',
+      subRule: 'PKGFR-04.3',
     },
   ]);
 });
@@ -57,6 +58,7 @@ test('requires top-level package.json entries to follow the standalone canonical
       rule: 'NR-11',
       packageKey: './unordered/package.json',
       message: 'top-level entries must follow package-json-order.ts; expected: name, private, type, dependencies',
+      subRule: 'PKGFR-04.1',
     },
   ]);
 });
@@ -85,6 +87,7 @@ test('requires scripts to be alphabetically ordered', () => {
       rule: 'scripts-order',
       packageKey: './unordered/package.json',
       message: "'scripts' entries must be alphabetically ordered",
+      subRule: 'PKGFR-04.2',
     },
   ]);
 });
@@ -181,16 +184,19 @@ test("requires an explicit package type and enforces each test-consumer director
       rule: 'NR-08',
       packageKey: './missing/package.json',
       message: "package.json must define 'type' as 'module' or 'commonjs'",
+      subRule: 'PKGFR-02.1',
     },
     {
       rule: 'NR-08',
       packageKey: './invalid/test-consumer/cjs/package.json',
       message: 'CJS consumer package must define "type": "commonjs"',
+      subRule: 'PKGFR-02.2',
     },
     {
       rule: 'NR-08',
       packageKey: './missing/test-consumer/esm/package.json',
       message: 'ESM consumer package must define "type": "module"',
+      subRule: 'PKGFR-02.2',
     },
   ]);
 });
@@ -222,12 +228,14 @@ test('requires configured metadata and forbids private on published packages', (
         packageKey: './library/pkg/package.json',
         message:
           "kind 'published' must define 'description' as required by npm-manifest.json#packageJson.published.required",
+        subRule: 'PKGFR-03.1',
       },
       {
         rule: 'NR-09',
         packageKey: './library/pkg/package.json',
         message:
           "kind 'published' must not contain 'private' as excluded by npm-manifest.json#packageJson.published.excluded",
+        subRule: 'PKGFR-03.2',
       },
     ],
   );
@@ -291,11 +299,13 @@ test("requires the '@types/node' major to match the minimum 'engines.node' major
       rule: 'NR-13',
       packageKey: './mismatched/package.json',
       message: "'@types/node' in 'devDependencies' has major 20, but 'engines.node' \">=22\" requires major 22",
+      subRule: 'PKGFR-05.2',
     },
     {
       rule: 'NR-13',
       packageKey: './missing-engine/package.json',
       message: `declares '@types/node' but must also define 'engines.node', for example "node": ">=22"`,
+      subRule: 'PKGFR-05.1',
     },
   ]);
 });
@@ -308,6 +318,7 @@ test("requires the manifest's cjs, esm or dual type to match package.json entry 
       rule: 'NR-10',
       packageKey: './library/package.json',
       message: "manifest type 'dual' does not match package.json entry points 'esm'",
+      subRule: 'PKGFR-02.3',
     },
   ]);
 });

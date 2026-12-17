@@ -36,16 +36,19 @@ test('checks exact and wildcard package.json entrypoint paths recursively', () =
         rule: 'NR-07',
         packageKey: './library/package.json',
         message: "'module' target './missing.mjs' does not exist",
+        subRule: 'PKGFR-01.1',
       },
       {
         rule: 'NR-07',
         packageKey: './library/package.json',
         message: `'exports["."]["types"]' target './missing.d.ts' does not exist`,
+        subRule: 'PKGFR-01.1',
       },
       {
         rule: 'NR-07',
         packageKey: './library/package.json',
         message: `'imports["#local"][0]' target './missing-local.js' does not exist`,
+        subRule: 'PKGFR-01.1',
       },
     ]);
     assert.deepEqual(inspection.successfulClaims, [
