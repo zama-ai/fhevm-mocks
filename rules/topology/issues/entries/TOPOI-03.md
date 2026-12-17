@@ -18,4 +18,4 @@ field, and these paths are not read at all.
 Once PR #298 is merged, rebase on `release/0.14.x`, add a test for each field with a path outside the root, failing
 first, then resolve the field.
 
-Affects TOPOR-01.3.
+Affects TOPOR-01.3, TOPOR-02.
