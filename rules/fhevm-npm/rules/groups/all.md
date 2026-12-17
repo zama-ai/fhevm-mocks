@@ -1268,7 +1268,7 @@ Evidence:
 
 - Gap, loose check: Set a mirror-only published payload's central and derived package version to 1.0.0-01. The version parser and JSON schema both accept the numeric prerelease identifier with a leading zero; isCanonicalVersion returned true in memory. Using a mirror-only payload avoids relying on npm pack's separate version validation, since published-files skips that payload. Fix: issue I-91.
 
-Issues: I-07, I-91.
+Issues: I-07.
 
 Exactly one entry per
 `kind: published` manifest package, keyed by its manifest key (names are not unique: two generations share
@@ -1301,7 +1301,7 @@ Evidence:
 
 - Gap, loose check: Delete the `version` field of the member's entry (for example `plugin/pkg` in hardhat/v3/package-lock.json): memberEntries() at version-check.ts:234 keeps only entries with `version !== undefined`, so the entry is skipped and `version check` passes; the `?? 'no version'` branch at :96 is unreachable. Low severity: npm writes the field itself. A missing root lockfile is also skipped (:207), but 6.1.1 reports that. Fix: issue I-92.
 
-Issues: I-01, I-07, I-92.
+Issues: I-01, I-07.
 
 A payload's `package.json` version; in every
 installation root whose lockfile records the member — its own root, and any root that links it cross-root — the
@@ -1341,7 +1341,7 @@ Evidence:
 
 - Gap, wrong check: Two installation roots contain same-named published payloads at 1.0.1 and 2.0.1. A plugin links the second directory and correctly renders ~2.0.1. validateRenderedRanges chooses the first same-named member and rejects it in favor of ~1.0.1. Reproduced; names are not globally unique. Fix: issue I-93.
 
-Issues: I-01, I-93, I-123.
+Issues: I-01, I-123.
 
 A generation is `major.minor` at every version, so a rendered range is a tilde on the target's central version. A
 payload built against contracts `<N>.4` renders `~<N>.4`: at least the version it was built and tested against, up to
@@ -2615,7 +2615,7 @@ Evidence:
 
 - Gap, wrong check: The same-named payloads in separate roots counterexample from NR-38 makes a correct ~2.0.1 tarball fail against the first member's ~1.0.1. Fix: issue I-112.
 
-Issues: I-48, I-112.
+Issues: I-48.
 
 `file:` links
 are right in the tree ([NR-15](../entries/NR-15.md)) and wrong on npmjs.com, which cannot resolve a path; `fhevm-npm publish pack` is the only

@@ -1004,72 +1004,6 @@ Make the check fail on this case first, then fix it; re-tag NR-35 `[HOLD]`.
 
 Affects [NR-35](../../fhevm-npm/rules/entries/NR-35.md).
 
-<a id="i-91"></a>
-
-## I-91: The check of NR-36 `[TODO]`
-
-> The check of NR-36 lets a violation pass.
-
-Old number: T53.
-
-#### Gap
-
-**Audit 2026-11-18, [GAP], loose check.** Set a mirror-only published payload's central and derived package version to 1.0.0-01. The version parser and JSON schema both accept the numeric prerelease identifier with a leading zero; isCanonicalVersion returned true in memory. Using a mirror-only payload avoids relying on npm pack's separate version validation, since published-files skips that payload.
-
-#### Where
-
-see `audit/audit-auditor-*.json` for NR-36
-
-#### Fix
-
-Make the check fail on this case first, then fix it; re-tag NR-36 `[HOLD]`.
-
-Affects [NR-36](../../fhevm-npm/rules/entries/NR-36.md).
-
-<a id="i-92"></a>
-
-## I-92: The check of NR-37 `[TODO]`
-
-> The check of NR-37 lets a violation pass.
-
-Old number: T54.
-
-#### Gap
-
-**Audit 2026-11-18, [GAP], loose check.** Delete the `version` field of the member's entry (for example `plugin/pkg` in hardhat/v3/package-lock.json): memberEntries() at version-check.ts:234 keeps only entries with `version !== undefined`, so the entry is skipped and `version check` passes; the `?? 'no version'` branch at :96 is unreachable. Low severity: npm writes the field itself. A missing root lockfile is also skipped (:207), but 6.1.1 reports that.
-
-#### Where
-
-see `audit/audit-auditor-*.json` for NR-37
-
-#### Fix
-
-Make the check fail on this case first, then fix it; re-tag NR-37 `[HOLD]`.
-
-Affects [NR-37](../../fhevm-npm/rules/entries/NR-37.md).
-
-<a id="i-93"></a>
-
-## I-93: The check of NR-38 `[TODO]`
-
-> The check of NR-38 judges a case wrongly.
-
-Old number: T55.
-
-#### Gap
-
-**Audit 2026-11-18, [GAP], wrong check.** Two installation roots contain same-named published payloads at 1.0.1 and 2.0.1. A plugin links the second directory and correctly renders ~2.0.1. validateRenderedRanges chooses the first same-named member and rejects it in favor of ~1.0.1. Reproduced; names are not globally unique.
-
-#### Where
-
-see `audit/audit-auditor-*.json` for NR-38
-
-#### Fix
-
-Make the check fail on this case first, then fix it; re-tag NR-38 `[HOLD]`.
-
-Affects [NR-38](../../fhevm-npm/rules/entries/NR-38.md).
-
 <a id="i-94"></a>
 
 ## I-94: The check of NR-39 `[TODO]`
@@ -1465,28 +1399,6 @@ see `audit/audit-auditor-*.json` for NR-61
 Make the check fail on this case first, then fix it; re-tag NR-61 `[HOLD]`.
 
 Affects [NR-61](../../fhevm-npm/rules/entries/NR-61.md).
-
-<a id="i-112"></a>
-
-## I-112: The check of NR-63 `[TODO]`
-
-> The check of NR-63 judges a case wrongly.
-
-Old number: T74.
-
-#### Gap
-
-**Audit 2026-11-18, [GAP], wrong check.** The same-named payloads in separate roots counterexample from NR-38 makes a correct ~2.0.1 tarball fail against the first member's ~1.0.1.
-
-#### Where
-
-see `audit/audit-auditor-*.json` for NR-63
-
-#### Fix
-
-Make the check fail on this case first, then fix it; re-tag NR-63 `[HOLD]`.
-
-Affects [NR-63](../../fhevm-npm/rules/entries/NR-63.md).
 
 <a id="i-113"></a>
 
