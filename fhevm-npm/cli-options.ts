@@ -1201,7 +1201,7 @@ Why:
     });
   version
     .command('check')
-    .description('Check that every package.json version matches versions.json.')
+    .description('Check VERSR-01.1 to .3 and VERSR-02.1 to .4: versions.json, and every derived version against it.')
     .action(() => {
       versionCheckSelected = true;
     });
