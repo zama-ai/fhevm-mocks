@@ -13,9 +13,9 @@ issues:
 
 Terms: VENDD-03 pinned copy and its pin, VENDD-04 recorded and implied digest, VENDD-05 deployed tree.
 
-Scope: every pinned copy, as `./fhevm-npm-cli list-vendored --pinned --root {param:root}` lists them. Needs
-`source.repository` and `deployed.repository` of each pinned copy, read with `gh` or from the download cache, and
-`forge` at `foundry.version`; without them, not decided.
+Scope: every pinned copy, as `./fhevm-npm-cli list-vendored --pinned --root {param:root}` lists them. Needs the upstream
+of each pinned copy (VENDD-03): its trees, read with `gh` or from the download cache, and its tags, read with `git
+ls-remote`; and `forge` at `foundry.version`. Without them, not decided.
 
 **VENDR-03.1** `source.from` at `source.commit` holds `.sol` files outside `source.exclude`, and each file of
 `source.exclude` is a `.sol` file there.
@@ -32,7 +32,7 @@ element's `commit`.
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule VENDR-03 --root {param:root}`, run from the validator's repository.
+Script: `./fhevm-npm-cli check --rule VENDR-03 --root {param:root}`.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-03 holds. Exit 1: findings. Exit 2: not
-decided: an upstream or its tags cannot be read, or `forge` is not at `foundry.version`, which leaves .1 to .3 not
-decided and .4 decided. No CI job runs it. Level: TypeScript.
+decided: an upstream or its tags cannot be read, or `forge` is not at `foundry.version`; that last case leaves .1 to .3
+not decided and .4 decided. No CI job runs it. Level: TypeScript.

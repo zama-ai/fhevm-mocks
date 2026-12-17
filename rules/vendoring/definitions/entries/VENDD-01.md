@@ -3,7 +3,7 @@ id: VENDD-01
 tag: STABLE
 group: Vendoring
 name: Vendored copy
-short: 'An element of `vendored` in a workspace manifest entry: a folder `relPath` of the entry holding copies of `source`, and the `reason` there is no dependency instead.'
+short: 'An element of `vendored` in a workspace manifest entry: a folder `relPath` of the entry holding copies of `source`, and the `vendored[].reason` there is no dependency instead.'
 ---
 
 ## Definition

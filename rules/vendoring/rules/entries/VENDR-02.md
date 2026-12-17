@@ -39,19 +39,19 @@ To undo an edit of a copy: `./fhevm-npm-cli sync vendored --local` for a local c
 for a pinned one, which reads upstream, needs `forge` at `foundry.version`, and moves neither the pin nor the digest;
 `make generate` runs it.
 
-To move a pin: `./fhevm-npm-cli bump vendored <package> --tag <tag>`, or `--commit <sha>`; with `--check` it writes
-nothing and prints what would move. `<package>` is the folder that the `writer` of `list-vendored --pinned` names: the
-folder of the ND-02 live generation that holds the copy, else its copy owner. The command moves the pinned copies
-under it from one repository, so the copies of VENDR-01.5 move together; add `--repository <url>` when they name more
-than one. On a copy with `deployed`, each deployed file that the new pin changes gets a VENDR-03.2 finding: list it in
-`deployedFromOlder` at the tag it was deployed from (VENDD-05), or move `deployed` too. To move `deployed`: edit
-`deployed.commit`, and `deployed.folders` and `deployedFromOlder` as VENDD-05 defines them, then `bump vendored
-<package> --tag <its source.tag>`, or `--commit <its source.commit>` when it has no tag. After a `foundry.version`
-change: `sync vendored`, then the `bump vendored` its findings name; on a frozen copy, at its own `source.tag`
-(VENDR-02.4), with each file it changes listed in `differs`.
+To move a pin: `./fhevm-npm-cli bump vendored <package> --tag <tag>`, or `--commit <sha>`, with `--check` first: it
+writes nothing and prints what would move. `<package>` is the folder that the `writer` of `list-vendored --pinned`
+names: the folder of the current generation that holds the copy (a previous one is frozen: VENDR-02.4), else its copy
+owner. The command moves the pinned copies under it from one repository, so the copies of VENDR-01.5 move together; add
+`--repository <url>` when they name more than one. On a copy with `deployed`, each deployed file that the new pin
+changes gets a VENDR-03.2 finding: list it in `deployedFromOlder` at the tag it was deployed from (VENDD-05), or move
+`deployed` too. To move `deployed`: edit `deployed.commit`, and `deployed.folders` and `deployedFromOlder` as VENDD-05
+defines them, then `bump vendored <package> --tag <its source.tag>`, or `--commit <its source.commit>` when it has no
+tag. After a `foundry.version` change: `sync vendored`, then the `bump vendored` its findings name; on a frozen copy, at
+its own `source.tag` (VENDR-02.4), with each file it changes listed in `differs`.
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule VENDR-02 --root {param:root}`, run from the validator's repository.
+Script: `./fhevm-npm-cli check --rule VENDR-02 --root {param:root}`.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-02.1 and VENDR-02.2 hold. Exit 1:
 findings. Exit 2: not decided. Level: TypeScript. No command decides .3 and .4 (VENDI-20).

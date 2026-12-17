@@ -23,7 +23,7 @@ move a pin, or delete a copy. Each ID below is one book item: `./fhevm-npm-cli r
   and one `source.tag` where both carry one. They move together. A copy outside a generation (`generation none` in
   `list-vendored --pins`) is not compared.
 - **A copy in a previous generation is frozen** (VENDR-02.4): its pin does not move on this branch.
-- **A copy whose reason no longer holds is deleted** (VENDR-01.7).
+- **A copy whose `vendored[].reason` no longer holds is deleted** (VENDR-01.7).
 - The rules: VENDR-01, the declaration; VENDR-02, the copies equal what they copy and are never edited by hand;
   VENDR-03, a pinned copy agrees with its upstream at its pin. NR-42a and NR-42d in rules/fhevm-npm state the same
   until they are retired; VENDR prevails.
@@ -51,21 +51,20 @@ The data changes: read it from the CLI, never from memory.
   `./fhevm-npm-cli sync vendored --local`, which writes every local copy. If a `copied to:` line of that file, or of
   the file generated from it, names a frozen copy, follow VENDR-02 first.
 - To undo an edit of a copy, to move a pin or `deployed`, or after a `foundry.version` change: follow VENDR-02, which
-  `reg VENDR-02 --section rule` prints. To move a pin, run the `writer` that `list-vendored --pinned` prints for the
-  copy, with `--check` first: it moves the pins of one repository under the folder it names.
-- After a pin move, read the diff and the checklist in the generation's `README.md`, commit, then run `make ci`, which
-  needs a clean tree: the copies changed, the code that wraps them did not.
-- To delete a copy (VENDR-01.7, no tested recipe yet: VENDI-17): remove its `vendored` element, and the `vendored` key
-  with the last one, and its files; depend on the package that ships `source` instead; remove `fhevm.vendoredFrom` for
-  a pinned copy (VENDR-01.4), and `check:vendored-origin` when the copy owner has no copy left (VENDR-01.6). To add a
-  copy: no tested recipe yet (VENDI-17).
+  `reg VENDR-02 --section rule` prints.
+- After a pin move, read the diff and `<generation folder>/README.md`, its checklist for a pin move, commit, then run
+  `make ci`, which needs a clean tree: the copies changed, the code that wraps them did not.
+- To add or delete a copy: no tested recipe yet (VENDI-17). To delete one (VENDR-01.7): remove its `vendored`
+  element, and the `vendored` key with the last one, and its files; depend on the package that ships `source` instead;
+  remove `fhevm.vendoredFrom` for a pinned copy (VENDR-01.4), and `check:vendored-origin` when the copy owner has no
+  copy left (VENDR-01.6).
 
 ## Verify
 
 - Run `./fhevm-npm-cli check --rule VENDR-<NN> --root .` for 01, 02 and 03. Exit 0: the rule holds, except the cases
   its open issues name. Exit 1: each line is a finding, under its sub-rule ID. Exit 2: not decided.
-- VENDR-03 reads each upstream tree with `gh`, or from the download cache of an earlier run, and each tag with
-  `git ls-remote`, and needs `forge` at `foundry.version`. Without them it exits 2.
+- VENDR-03 needs what its `Scope:` line names: the upstream of each pinned copy (VENDD-03), and `forge` at
+  `foundry.version`. Without them it exits 2.
 - `make check-vendored` runs `sync vendored --check`, `check vendored-origin`, and `check --rule` for VENDR-01 and
   VENDR-02; run VENDR-03 yourself. `make ci` does not run it. CI runs `sync vendored --ci` and `check vendored-origin`,
   never `check --rule`.

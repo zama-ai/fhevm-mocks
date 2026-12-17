@@ -8,7 +8,7 @@ This page holds the full text of every live definition of [README.md](../README.
 
 ## VENDD-01: Vendored copy `[STABLE]`
 
-> An element of `vendored` in a workspace manifest entry: a folder `relPath` of the entry holding copies of `source`, and the `reason` there is no dependency instead.
+> An element of `vendored` in a workspace manifest entry: a folder `relPath` of the entry holding copies of `source`, and the `vendored[].reason` there is no dependency instead.
 
 #### Definition
 
@@ -99,8 +99,7 @@ expected content.
 
 `./fhevm-npm-cli list-vendored --pins` says whether each pinned copy on disk has its recorded digest: `digest
 matches`, `differs` or `missing`. `./fhevm-npm-cli -vv sync vendored --check` prints the folder digest of each pinned
-copy on disk;
-`./fhevm-npm-cli sync vendored --digest` downloads each pinned tree and prints its implied digest.
+copy on disk; `./fhevm-npm-cli sync vendored --digest` downloads each pinned tree and prints its implied digest.
 
 <a id="vendd-05"></a>
 
