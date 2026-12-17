@@ -181,15 +181,13 @@ expression is `rules/distribution/checks/DISTR-05.1.cel`, listed in `fhevm-npm/c
 
 <a id="distr-06"></a>
 
-## DISTR-06 `[GAP]`
+## DISTR-06 `[HOLD]`
 
 > Every job that publishes to npmjs.com is preceded by the publish guard on the payload it publishes, in that job or in a job it needs.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DISTI-04.
 
 #### Rule
 
@@ -203,13 +201,13 @@ on the same payload expression as the job chain's `publish pack`; a non-zero exi
 
 **DISTR-06.2** The same guard refuses a run whose ref is not the VERSD-05 release branch; with no branch release line,
 it refuses every run.
-No workflow writes that branch as a literal, such as `ALLOWED_REF`.
+No workflow that holds such a job writes that branch as a literal, such as `ALLOWED_REF`; the guard computes it.
 
 To add a publish job: add the guard first.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-06 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-06 holds. Exit 1: findings. Exit 2: not decided. It runs `./fhevm-npm-cli check distribution guards --root
-{param:root}` (planned).
+Script: `./fhevm-npm-cli check --rule DISTR-06 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-06 holds. Exit 1: findings. Exit 2: not decided, as
+for a workflow its reader cannot read. `./fhevm-npm-cli check distribution guards --root {param:root}` prints the same
+findings, with each guarded job under `-v`.
