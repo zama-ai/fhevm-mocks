@@ -51,7 +51,7 @@ The data changes: read it from the CLI, never from memory.
   when to pass `--allow-downgrade`, which lifts only the second: VERSR-04. It does not judge VERSR-01.4: run
   `check --rule VERSR-01` after it.
 - After a version change, the old version can remain where it is written by hand: a Forge test, a package's
-  `README.md`, the changelogs. No command lists those places yet.
+  `README.md`, the changelogs. These are not derived versions: no check and no command sees them yet.
 - To add a published package: follow VERSR-01 for its version and the distribution book (`reg --list DIST`) for where
   it ships; `reg VERSR-01 --section rule` prints the steps.
 - In a previous generation, set the `versions.json` value to the `package.json` version: the one change `version apply`
@@ -70,5 +70,3 @@ The data changes: read it from the CLI, never from memory.
   (VERSR-02.5). `publish check <key>`, in the publish workflow after `publish pack <key>`, judges VERSR-03.1 on the
   tarball. VERSR-04 runs only by hand.
 - These rules do not check what npmjs.com holds: `version list --check-npmjs` asks it.
-- A version written by hand in a place VERSR-02 does not list, such as a package's `README.md`, is no derived version:
-  no versioning check sees it.

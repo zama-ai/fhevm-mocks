@@ -18,7 +18,7 @@ copies it.
 
 Except in the previous generation of a family (ND-02, `npm-manifest.json#generations.<family>.previous.path`): its
 packages are a frozen copy (R-04). Their central version is still the `versions.json` value, which must equal the
-copy's `package.json` version; on a mismatch the `versions.json` value changes, never the copy (VERSR-02).
+copy's `package.json` version (VERSR-02).
 
 #### Test
 

@@ -25,8 +25,7 @@ To fix a finding: raise the central version to at least that release in `version
 `./fhevm-npm-cli version apply`. With the release tags fetched, it refuses a central version that breaks VERSR-04.1,
 whatever `--allow-downgrade` says; without them it judges none, and says so. It also refuses a changed central version
 that does not increase against `HEAD:versions.json`; `--allow-downgrade` lifts that refusal, and only that one: pass it
-only for a version no destination received, with `--check-npmjs`, which refuses a central version npmjs.com already
-has. Both judge only the unstaged edit: never commit `versions.json` before `version apply`.
+only for a version no destination received, with `--check-npmjs`. Both judge only the unstaged edit: never commit `versions.json` before `version apply`.
 
 ## Check
 
