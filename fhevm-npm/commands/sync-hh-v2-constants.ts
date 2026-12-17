@@ -105,6 +105,18 @@ export function hhV2ConstantsEntries(workspaceRoot: string): readonly HhV2Consta
   ];
 }
 
+/** Pure: the version each of an entry's two spots records in constants.ts, undefined for a spot not found once. */
+export function hhV2RecordedVersions(
+  text: string,
+  entry: HhV2ConstantsEntry,
+): { readonly comment: string | undefined; readonly field: string | undefined } {
+  const only = (pattern: RegExp, group: number): string | undefined => {
+    const matches = [...text.matchAll(pattern)];
+    return matches.length === 1 ? matches[0]![group] : undefined;
+  };
+  return { comment: only(commentPattern(entry.packageName), 2), field: only(versionFieldPattern(entry.block), 2) };
+}
+
 /** Pure: constants.ts text in, the same text with every entry's two version spots set out. */
 export function renderHhV2Constants(text: string, entries: readonly HhV2ConstantsEntry[]): string {
   let output = text;

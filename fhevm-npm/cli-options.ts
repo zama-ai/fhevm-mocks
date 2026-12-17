@@ -66,6 +66,7 @@ export type CliOptions = {
     | 'version-apply'
     | 'version-check'
     | 'version-list'
+    | 'version-releases'
     | 'publish-check'
     | 'distribution-can-publish'
     | 'check-distribution-guards'
@@ -164,7 +165,13 @@ export type CliOptions = {
       readonly allowDowngrade: boolean;
     }
   | { readonly command: 'version-check' }
-  | { readonly command: 'version-list'; readonly checkNpmjs: boolean; readonly json: boolean }
+  | {
+      readonly command: 'version-list';
+      readonly checkNpmjs: boolean;
+      readonly json: boolean;
+      readonly places: boolean;
+    }
+  | { readonly command: 'version-releases'; readonly key: string; readonly json: boolean }
   | { readonly command: 'check-fhevm-chains-origin' }
   | { readonly command: 'check-fhetest-consistency' }
   | {
@@ -373,7 +380,8 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let scaffoldOptions:
     | { readonly selector: string; readonly out: string; readonly registry?: string; readonly force: boolean }
     | undefined;
-  let listVersions: { readonly checkNpmjs: boolean; readonly json: boolean } | undefined;
+  let listVersions: { readonly checkNpmjs: boolean; readonly json: boolean; readonly places: boolean } | undefined;
+  let versionReleases: { readonly key: string; readonly json: boolean } | undefined;
   let versionCheckSelected = false;
   let versionApply:
     { readonly dryRun: boolean; readonly checkNpmjs: boolean; readonly allowDowngrade: boolean } | undefined;
@@ -1058,8 +1066,26 @@ Why:
     .description('List every published package with its version and where it ships.')
     .option('--check-npmjs', 'ask registry.npmjs.org whether each npm-distributed version is published', false)
     .option('--json', 'print the entries as JSON instead of a table', false)
-    .action((options: { readonly checkNpmjs: boolean; readonly json: boolean }) => {
-      listVersions = { checkNpmjs: options.checkNpmjs, json: options.json };
+    .option(
+      '--places',
+      'list each derived place of each package instead (VERSD-02): file, field, value, writer, owning rule',
+      false,
+    )
+    .action((options: { readonly checkNpmjs: boolean; readonly json: boolean; readonly places: boolean }) => {
+      if (options.places && options.checkNpmjs) throw new Error('--places and --check-npmjs do not combine');
+      listVersions = { checkNpmjs: options.checkNpmjs, json: options.json, places: options.places };
+    });
+  version
+    .command('releases <key>')
+    .description(
+      'List the releases of a package (VERSD-04), lowest first: version, tag, release commit, and whether HEAD ' +
+        'reaches it. Exit 2 when the key has no central version, or the tags cannot be read (no git, a shallow ' +
+        'clone, no v* tag). Example: version ' +
+        'releases ./hardhat/v3/plugin/pkg',
+    )
+    .option('--json', 'print the releases as JSON instead of lines', false)
+    .action((key: string, options: { readonly json: boolean }) => {
+      versionReleases = { key, json: options.json };
     });
   version
     .command('check')
@@ -1246,6 +1272,7 @@ Why:
     checkRuleId === undefined &&
     scaffoldOptions === undefined &&
     listVersions === undefined &&
+    versionReleases === undefined &&
     !versionCheckSelected &&
     versionApply === undefined &&
     !publishOrderSelected &&
@@ -1686,6 +1713,18 @@ Why:
       command: 'version-list',
       checkNpmjs: listVersions.checkNpmjs,
       json: listVersions.json,
+      places: listVersions.places,
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (versionReleases !== undefined) {
+    return {
+      command: 'version-releases',
+      key: versionReleases.key,
+      json: versionReleases.json,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,

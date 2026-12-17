@@ -72,6 +72,7 @@ import { updateDependenciesCommand } from './commands/update-dependencies.ts';
 import { versionApply } from './commands/version-apply.ts';
 import { versionCheck } from './commands/version-check.ts';
 import { versionList } from './commands/version-list.ts';
+import { versionReleasesCommand } from './commands/version-releases.ts';
 import { inspectDistributionGuards } from './base/checks/distribution-guards.ts';
 import { canPublish } from './base/distribution-guard.ts';
 import { loadNpmManifest } from './manifest.ts';
@@ -388,7 +389,15 @@ async function run(options: ParsedRun): Promise<void> {
     return;
   }
   if (options.command === 'version-list') {
-    await versionList(options.workspaceRoot, manifest, { checkNpmjs: options.checkNpmjs, json: options.json });
+    await versionList(options.workspaceRoot, manifest, {
+      checkNpmjs: options.checkNpmjs,
+      json: options.json,
+      places: options.places,
+    });
+    return;
+  }
+  if (options.command === 'version-releases') {
+    process.exitCode = versionReleasesCommand(options.workspaceRoot, options.key, options.json);
     return;
   }
   if (options.command === 'check-vendored-origin') {

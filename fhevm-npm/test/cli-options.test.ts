@@ -31,6 +31,18 @@ test("'version list' is the first grouped command and keeps list-versions' flags
   const full = parseCliOptions(['version', 'list', '--check-npmjs', '--json']);
   if (full.command !== 'version-list') throw new Error('unreachable');
   assert.deepEqual([full.checkNpmjs, full.json], [true, true]);
+
+  const places = parseCliOptions(['version', 'list', '--places']);
+  if (places.command !== 'version-list') throw new Error('unreachable');
+  assert.equal(places.places, true);
+  assert.throws(() => parseCliOptions(['version', 'list', '--places', '--check-npmjs']), /do not combine/);
+});
+
+test('version releases takes a package key, and --json', () => {
+  const options = parseCliOptions(['version', 'releases', './hardhat/v3/plugin/pkg', '--json']);
+  assert.equal(options.command, 'version-releases');
+  if (options.command !== 'version-releases') throw new Error('unreachable');
+  assert.deepEqual([options.key, options.json], ['./hardhat/v3/plugin/pkg', true]);
 });
 
 test('consumer lock regeneration defaults to every fixture', () => {
