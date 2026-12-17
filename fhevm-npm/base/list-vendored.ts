@@ -15,6 +15,8 @@ export type ListVendoredOptions = {
   readonly local: boolean;
   /** One line per pinned copy with its generation, pin and digest state, in place of the copy lines. */
   readonly pins: boolean;
+  /** One line per copy with its entry, the package that ships its `source`, and its reason, in place of the copy lines. */
+  readonly reasons?: boolean;
 };
 
 type VendoredElement = NonNullable<NpmManifestEntry['vendored']>[number];
@@ -31,12 +33,15 @@ type Copy = {
  * files … (local); deployed …, deployedFromOlder … (pinned, when present); owner <copy owner>; writer <command>`.
  * With `pins`, one line per pinned copy instead: `<folder>: generation <folder> (current|previous), or none; pin <repository>@<tag>
  * <commit> (no `@<tag>` without a tag); digest matches|differs|missing`, the digest of the copy on disk against its recorded one.
+ * With `reasons`, one line per copy instead: `<folder>: entry <key> kind <kind>; shipped by <key> (<name>) kind <kind>, or
+ * none in npm-manifest.json; reason <vendored[].reason>`, the facts VENDR-01.7 weighs the reason against.
  */
 export function listVendored(options: ListVendoredOptions): readonly string[] {
   const copies = vendoredCopies(options.manifest).filter(({ element }) =>
     typeof element.source === 'string' ? !options.pinned && !options.pins : !options.local,
   );
   if (options.pins) return copies.map((copy) => pinLine(options, copy));
+  if (options.reasons === true) return copies.map((copy) => reasonLine(options.manifest, copy));
   return copies.map((copy) => copyLine(options.manifest, copy));
 }
 
@@ -92,6 +97,35 @@ function pinLine(options: ListVendoredOptions, { key, element, destination }: Co
     `pin ${pinText(source)}`,
     `digest ${digestState(resolve(options.workspaceRoot, destination), source.digest)}`,
   ].join('; ');
+}
+
+function reasonLine(manifest: NpmManifest, { key, element, destination }: Copy): string {
+  return [
+    `${destination}: entry ${key} kind ${manifest.packages[key]?.kind ?? 'none'}`,
+    `shipped by ${shipperText(manifest, element.source)}`,
+    `reason ${element.reason}`,
+  ].join('; ');
+}
+
+/**
+ * The manifest package that holds a local copy's `source` path, the deepest one, with its name and kind. A pinned
+ * copy's source is an upstream folder, which no manifest entry ships.
+ */
+function shipperText(manifest: NpmManifest, source: VendoredElement['source']): string {
+  const shipper: string | undefined =
+    typeof source === 'string'
+      ? Object.entries(manifest.packages)
+          .filter(
+            ([key, entry]) => entry.kind !== 'workspace-root' && entry.kind !== 'non-package' && isUnder(key, source),
+          )
+          .map(([key]) => key)
+          .sort((left, right) => right.length - left.length)[0]
+      : undefined;
+  if (shipper === undefined) return 'none in npm-manifest.json';
+
+  const entry: NpmManifestEntry | undefined = manifest.packages[shipper];
+  const name: string = entry?.name === undefined ? '' : ` (${entry.name})`;
+  return `${shipper}${name} kind ${entry?.kind ?? 'none'}`;
 }
 
 function pinText(source: PinnedSource): string {

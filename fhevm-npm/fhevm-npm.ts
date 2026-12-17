@@ -303,6 +303,7 @@ async function run(options: ParsedRun): Promise<void> {
       pinned: options.pinned,
       local: options.local,
       pins: options.pins,
+      reasons: options.reasons,
     });
     return;
   }

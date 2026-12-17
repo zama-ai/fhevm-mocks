@@ -120,6 +120,7 @@ export type CliOptions = {
       readonly pinned: boolean;
       readonly local: boolean;
       readonly pins: boolean;
+      readonly reasons: boolean;
     }
   | {
       readonly command: 'path-status';
@@ -409,7 +410,9 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let listForgeStdApiSelected = false;
   let listPackagesSelected = false;
   let listDiscoveredPackages = false;
-  let listVendored: { readonly pinned: boolean; readonly local: boolean; readonly pins: boolean } | undefined;
+  let listVendored:
+    | { readonly pinned: boolean; readonly local: boolean; readonly pins: boolean; readonly reasons: boolean }
+    | undefined;
   let pathStatusPath: string | undefined;
   let pathStatusShow: readonly ContainedKind[] | undefined;
   let regQuery: RegCommandInput | undefined;
@@ -1129,9 +1132,25 @@ Why:
         'digest (matches, differs or missing)',
       false,
     )
-    .action((options: { readonly pinned: boolean; readonly local: boolean; readonly pins: boolean }) => {
-      listVendored = { pinned: options.pinned, local: options.local, pins: options.pins };
-    });
+    .addOption(
+      new Option(
+        '--reasons',
+        'one line per copy instead: its entry and kind, the package of the manifest that ships its source and its ' +
+          'kind (none for a pinned copy), and its reason',
+      )
+        .default(false)
+        .conflicts(['pins']),
+    )
+    .action(
+      (options: {
+        readonly pinned: boolean;
+        readonly local: boolean;
+        readonly pins: boolean;
+        readonly reasons: boolean;
+      }) => {
+        listVendored = { pinned: options.pinned, local: options.local, pins: options.pins, reasons: options.reasons };
+      },
+    );
   program
     .command('path-status <path>')
     .description(
