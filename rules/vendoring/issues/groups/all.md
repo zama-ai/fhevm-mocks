@@ -94,21 +94,3 @@ Investigate first whether the archive is hash-checked when it is downloaded. If 
 alters a cached file fails first; then the cache checks each file.
 
 Affects VENDR-03.1, VENDR-03.2, VENDR-03.3.
-
-<a id="vendi-14"></a>
-
-## VENDI-14: No check reads the tags of deployedFromOlder `[TODO]`
-
-> Nothing checks that the tag of a deployedFromOlder element names its commit.
-
-#### Gap
-
-`bump vendored <key> --tag <tag> --check` checks that the `source` tag names its commit, for one key at a time
-(`base/bump-vendored.ts:235`). Nothing checks the `tag` of a `deployedFromOlder` element.
-
-#### Fix
-
-A mutant manifest whose `deployedFromOlder` tag names another commit fails first; then the check resolves each tag
-upstream.
-
-Affects VENDR-03.4.

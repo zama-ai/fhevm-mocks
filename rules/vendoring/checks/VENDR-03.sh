@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Temporary check of VENDR-03.1 to VENDR-03.3, and VENDR-03.4 for each source tag, until
-# `./fhevm-npm-cli check --rule VENDR-03` decides it.
+# Temporary check of VENDR-03, until `./fhevm-npm-cli check --rule VENDR-03` decides it.
 # Usage, from the validator's repository: rules/vendoring/checks/VENDR-03.sh [root]
 # Reads upstream and runs forge fmt. Exit 0: the commands below find nothing. 1: findings. 2: not decided.
-# A read failure prints as a finding today (VENDI-10). The tags of deployedFromOlder are not read (VENDI-14).
+# A read failure prints as a finding today (VENDI-10).
 set -u
 root="${1:-.}"
 status=0

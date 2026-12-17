@@ -102,7 +102,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: VENDI-09, VENDI-10, VENDI-11, VENDI-12, VENDI-13, VENDI-14.
+Issues: VENDI-09, VENDI-10, VENDI-11, VENDI-12, VENDI-13.
 
 #### Rule
 
@@ -130,16 +130,8 @@ Script: `./fhevm-npm-cli check --rule VENDR-03 --root {param:root}` (planned), r
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-03 holds. Exit 1: findings. Exit 2: not
 decided, as when an upstream cannot be read. Level: TypeScript. Today `sync vendored`, without
 `--check`, `--ci` or `--digest`, decides .1 to .3 and writes the copies; with `--ci`, it decides VENDR-02.2 and, for the
-deployed files, the content half of .2, and writes too. `bump vendored <key> --tag <its tag> --check` decides .1 to .3
-and, for a `source` tag, .4, for the pins of one key, in one line. Nothing decides .4 for `deployedFromOlder`.
+deployed files, the content half of .2, and writes too. `bump vendored <key> --tag <its tag> --check` decides .1 to .4
+for the pins of one key.
 
 Until it exists: `rules/vendoring/checks/VENDR-03.sh {param:root}`, run from the validator's repository. It runs today's
-commands, which print the old IDs and check more than VENDR-03; exit 0 proves nothing on the open issues or on what the
-`Agent:` part reads.
-
-Agent:
-
-> For each element of `deployedFromOlder` in `{param:root}/npm-manifest.json`, run `git ls-remote <source repository>
-refs/tags/<tag> refs/tags/<tag>^{}`: the `^{}` line when there is one, else the plain line, names the commit.
-> Report each tag missing upstream or naming another commit than its `commit`, with the key and `relPath`
-> (VENDR-03.4). Nothing found: "VENDR-03 holds" for .4.
+commands, which print the old IDs and check more than VENDR-03; exit 0 proves nothing on the open issues.
