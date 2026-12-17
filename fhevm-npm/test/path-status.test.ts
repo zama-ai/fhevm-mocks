@@ -160,6 +160,35 @@ test('a listed file of a local vendored copy names its source', () => {
   assert.match(result.reasons[0] ?? '', /sync vendored/);
 });
 
+test('a source file of a local copy names each copy that takes it, and the command to run after an edit', () => {
+  const found = result('/ws/shared/src/copied.ts');
+  assert.deepEqual(found.copiedTo, [
+    './fam/v2/pkg/ts/copied.ts: after an edit, run ./fhevm-npm-cli sync vendored (VENDR-02)',
+  ]);
+  assert.equal(found.source, undefined);
+});
+
+test('a file that no copy takes has no copied to line', () => {
+  assert.deepEqual(result('/ws/shared/src/other.ts').copiedTo, []);
+});
+
+test('a file of a local copy names its source file', () => {
+  const found = result('/ws/fam/v2/pkg/ts/copied.ts');
+  assert.equal(found.source, './shared/src/copied.ts');
+  assert.deepEqual(found.copiedTo, []);
+});
+
+test('a file under a pinned copy names its repository, tag, commit and upstream path', () => {
+  assert.equal(
+    result('/ws/fam/v2/pkg/src/contracts/sub/A.sol').source,
+    'https://github.com/example/upstream@v1.2.3 0123456789abcdef0123456789abcdef01234567 contracts/sub/A.sol',
+  );
+  assert.equal(
+    result('/ws/fam/v2/pkg/src/contracts').source,
+    'https://github.com/example/upstream@v1.2.3 0123456789abcdef0123456789abcdef01234567 contracts',
+  );
+});
+
 test('a file beside the listed files of a vendored copy is editable', () => {
   assert.equal(status('/ws/fam/v2/pkg/ts/other.ts').status, 'editable');
 });

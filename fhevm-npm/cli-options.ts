@@ -922,7 +922,8 @@ Why:
         'do-not-edit (a lockfile, or its first lines say so). Exit 2: outside the workspace root. For a folder, ' +
         'one contains line counts what lies below that is published or not editable; --show or -v lists them. ' +
         'install in: where to run npm install when it is not the workspace root (.), or none when nothing ' +
-        'installs the package on its own; sensitive: npm may publish the path.',
+        'installs the package on its own; sensitive: npm may publish the path. source: where a vendored path ' +
+        'takes its content from; copied to: each local copy of a source file, with the command to run after an edit.',
     )
     .option(
       '--show <kinds>',

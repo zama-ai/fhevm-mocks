@@ -53,6 +53,13 @@ export type PathStatus = {
   /** Why the path is not editable, each with the rule or the command that says so; most binding first. */
   readonly reasons: readonly string[];
   /**
+   * Where a vendored path takes its content from: the VENDD-02 source file of a local copy, or
+   * `<repository>@<tag> <commit> <path>` upstream for a VENDD-03 pinned copy.
+   */
+  readonly source?: string;
+  /** Each local copy of the path, when the path is the source file of one, with the command to run after an edit. */
+  readonly copiedTo: readonly string[];
+  /**
    * What a folder holds that is not editable: each frozen, vendored or generated path strictly below it with its
    * reason, and per folder the count of do-not-edit files that no such path holds.
    */
@@ -97,7 +104,7 @@ export function pathStatus(input: PathStatusInput): PathStatus {
   const outside = outsideManifestReason(input, absolute, path);
   if (outside !== undefined) {
     const status = ignored.length > 0 ? 'ignored' : doNotEdit.length > 0 ? 'do-not-edit' : 'outside-manifest';
-    return { path, exists, status, reasons: [...ignored, ...doNotEdit, outside], contains: [] };
+    return { path, exists, status, reasons: [...ignored, ...doNotEdit, outside], copiedTo: [], contains: [] };
   }
 
   const packageKey = holdingPackage(input.manifest, path);
@@ -134,6 +141,8 @@ export function pathStatus(input: PathStatusInput): PathStatus {
       ...(generated === undefined ? [] : [generated]),
       ...(generated === undefined && vendored.length === 0 ? doNotEdit : []),
     ],
+    source: vendoredSource(input.manifest, path),
+    copiedTo: copiesOf(input.manifest, path),
     contains: [
       ...publishedBelow(input.manifest, path),
       ...readOnlyBelow(input.manifest, input.files, path),
@@ -348,6 +357,41 @@ function vendoredReason(
     `${destination} is vendored from ${repository} ${tag} ${from}: move it with ` +
     `./fhevm-npm-cli bump vendored ${owner} --tag <tag>, never by hand (NR-42a)`
   );
+}
+
+/** Where the vendored path takes its content from; undefined when no copy holds it. */
+function vendoredSource(manifest: NpmManifest, path: string): string | undefined {
+  for (const [key, entry] of Object.entries(manifest.packages)) {
+    for (const element of entry.vendored ?? []) {
+      const destination = join(key, element.relPath);
+      const file = vendoredFile(element, destination, path);
+      if (file === undefined) continue;
+      if (typeof element.source === 'string') return `${element.source}/${element.renamed?.[file] ?? file}`;
+
+      const below = path === destination ? '' : path.slice(destination.length);
+      const { repository, tag, commit, from } = element.source;
+      return `${repository}@${tag} ${commit} ${from}${below}`;
+    }
+  }
+  return undefined;
+}
+
+/** Each file of a local copy whose source file is the path, with the command that refreshes it. */
+function copiesOf(manifest: NpmManifest, path: string): readonly string[] {
+  const copies: string[] = [];
+  for (const [key, entry] of Object.entries(manifest.packages)) {
+    for (const element of entry.vendored ?? []) {
+      const source = element.source;
+      if (typeof source !== 'string') continue;
+
+      const destination = join(key, element.relPath);
+      for (const file of element.files ?? []) {
+        if (`${source}/${element.renamed?.[file] ?? file}` !== path) continue;
+        copies.push(`${destination}/${file}: after an edit, run ./fhevm-npm-cli sync vendored (VENDR-02)`);
+      }
+    }
+  }
+  return copies;
 }
 
 /** Joins a package key and a `./` path relative to it into a key. */

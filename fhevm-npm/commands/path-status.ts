@@ -60,6 +60,8 @@ export function pathStatusCommand(input: PathStatusCommandInput): number {
     ['sensitive', result.sensitive],
     ['status', result.status],
     ...result.reasons.map((reason): [string, string] => ['reason', reason]),
+    ['source', result.source],
+    ...result.copiedTo.map((copy): [string, string] => ['copied to', copy]),
     ...contains.map((line): [string, string] => ['contains', line]),
   ];
   for (const [field, value] of lines) if (value !== undefined) console.log(`${field}: ${value}`);
