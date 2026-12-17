@@ -183,7 +183,8 @@ export function validateConsumerLockfileVersions(
   const centralByKey = new Map(centralPayloads(packages, versions).map(({ pkg, central }) => [pkg.key, central]));
   return pins.flatMap((pin) => {
     const central = centralByKey.get(pin.payload.key);
-    if (central === undefined || pin.version === central || (pin.link && pin.version === undefined)) return [];
+    // A link pin records the version through its target node (VERSR-02.4): a target without one is reported here.
+    if (central === undefined || pin.version === central) return [];
     return [
       {
         rule: 'NR-37',
@@ -222,15 +223,15 @@ export function centralPayloads(
 }
 
 /**
- * Lock entries are keyed by path relative to the root ('plugin/pkg', '../../host-contracts-cleartext/<vN>/pkg');
- * link entries under node_modules carry no version and are skipped by the version filter.
+ * Lock entries are keyed by path relative to the root ('plugin/pkg', '../../host-contracts-cleartext/<vN>/pkg').
+ * An entry with no version is kept: it breaks VERSR-02.2. Link entries live under node_modules, so they never
+ * resolve to a payload directory.
  */
 export function memberEntries(
   lock: InstallationLock,
   payloadDirectory: string,
 ): [string, { readonly version?: string }][] {
   return Object.entries(lock.entries).filter(
-    ([path, entry]) =>
-      path !== '' && entry.version !== undefined && resolve(lock.rootDirectory, path) === resolve(payloadDirectory),
+    ([path, entry]) => path !== '' && resolve(lock.rootDirectory, path) === resolve(payloadDirectory),
   );
 }

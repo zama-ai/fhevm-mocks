@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 import {
   type InstallationLock,
   type GeneratedVersionFile,
+  inspectVersions,
   readGeneratedVersions,
   readInstallationLocks,
   validateConsumerLockfileVersions,
@@ -16,6 +17,8 @@ import {
 } from '../base/version-check.ts';
 import type { ConsumerLockPin } from '../base/checks/consumer-lockfiles.ts';
 import type { VersionsFile } from '../base/versions.ts';
+import { packageDirectory } from '../base/paths.ts';
+import { loadNpmManifest } from '../manifest.ts';
 import { loadedPackage } from './helpers.ts';
 
 const versions = (packages: Record<string, string>): VersionsFile => ({
@@ -141,7 +144,7 @@ test('readGeneratedVersions reads each present file and skips missing files and 
   }
 });
 
-test('a consumer lockfile must pin each payload at the central version; a versionless link target is not graded', () => {
+test('a consumer lockfile must pin each payload at the central version, a link pin through its target (VERSR-02.4)', () => {
   const pin = (version: string | undefined, link = false): ConsumerLockPin => ({
     consumerKey: './library/test-consumer/esm',
     lockKey: './library/test-consumer/esm/package-lock.json',
@@ -156,7 +159,13 @@ test('a consumer lockfile must pin each payload at the central version; a versio
   const central = versions({ './library/pkg': '1.2.3' });
   const regenerate = 'run `test-consumer-regenerate-package-lock ./library/test-consumer/esm`';
   assert.deepEqual(validateConsumerLockfileVersions([library('1.2.3')], central, [pin('1.2.3')]), []);
-  assert.deepEqual(validateConsumerLockfileVersions([library('1.2.3')], central, [pin(undefined, true)]), []);
+  assert.deepEqual(validateConsumerLockfileVersions([library('1.2.3')], central, [pin(undefined, true)]), [
+    {
+      rule: 'NR-37',
+      packageKey: './library/test-consumer/esm/package-lock.json',
+      message: `records no version for 'node_modules/@scope/library'; central version is 1.2.3 — ${regenerate}`,
+    },
+  ]);
   assert.deepEqual(validateConsumerLockfileVersions([library('1.2.3')], central, [pin('1.2.3-1'), pin(undefined)]), [
     {
       rule: 'NR-37',
@@ -171,4 +180,69 @@ test('a consumer lockfile must pin each payload at the central version; a versio
   ]);
   // Attributed to its payload: validating another payload alone reports nothing for this pin.
   assert.deepEqual(validateConsumerLockfileVersions([plugin], central, [pin('1.2.3-1')]), []);
+});
+
+const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
+const SOURCE_MANIFEST = loadNpmManifest(join(SOURCE_WORKSPACE, 'npm-manifest.json'));
+
+/** versions.json, and the package.json and package-lock.json of every manifest entry, copied from the real tree. */
+function copyRealVersionTree(): string {
+  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-version-check-'));
+  cpSync(join(SOURCE_WORKSPACE, 'versions.json'), join(workspace, 'versions.json'));
+  for (const key of Object.keys(SOURCE_MANIFEST.packages)) {
+    for (const file of ['package.json', 'package-lock.json']) {
+      const source = join(packageDirectory(SOURCE_WORKSPACE, key), file);
+      if (!existsSync(source)) continue;
+      const target = join(packageDirectory(workspace, key), file);
+      mkdirSync(dirname(target), { recursive: true });
+      cpSync(source, target);
+    }
+  }
+  return workspace;
+}
+
+type Lock = { packages: Record<string, Record<string, unknown>> };
+const editLock = (file: string, edit: (lock: Lock) => void) => {
+  const lock = JSON.parse(readFileSync(file, 'utf8')) as Lock;
+  edit(lock);
+  writeFileSync(file, JSON.stringify(lock, null, 2));
+};
+
+test('VERSR-02.2: a lock entry of a payload folder with no version is reported, in the real tree', () => {
+  const workspace = copyRealVersionTree();
+  try {
+    assert.deepEqual(inspectVersions(workspace, SOURCE_MANIFEST).violations, []);
+    editLock(join(workspace, 'hardhat', 'v3', 'package-lock.json'), (lock) => {
+      delete lock.packages['plugin/pkg']?.['version'];
+    });
+    const central = (JSON.parse(readFileSync(join(workspace, 'versions.json'), 'utf8')) as VersionsFile).packages[
+      './hardhat/v3/plugin/pkg'
+    ];
+    assert.deepEqual(
+      inspectVersions(workspace, SOURCE_MANIFEST).violations.map((violation) => violation.message),
+      [`records no version for 'plugin/pkg'; central version is ${central} — run \`version apply\``],
+    );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('VERSR-02.4: a link pin whose target records no version is reported, in the real tree', () => {
+  const workspace = copyRealVersionTree();
+  try {
+    editLock(join(workspace, 'hardhat', 'v3', 'plugin', 'test-consumer', 'esm', 'package-lock.json'), (lock) => {
+      const node = 'node_modules/@fhevm/hardhat-plugin-v3';
+      const { version: _version, resolved: _resolved, ...target } = lock.packages[node] ?? {};
+      lock.packages[node] = { resolved: '../../pkg', link: true };
+      lock.packages['../../pkg'] = target;
+    });
+    const messages = inspectVersions(workspace, SOURCE_MANIFEST).violations.map((violation) => violation.message);
+    assert.equal(messages.length, 1);
+    assert.match(
+      messages[0] ?? '',
+      /^records no version for 'node_modules\/@fhevm\/hardhat-plugin-v3 → \.\.\/\.\.\/pkg'/,
+    );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
 });
