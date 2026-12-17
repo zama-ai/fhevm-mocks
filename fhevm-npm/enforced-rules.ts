@@ -75,6 +75,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check distribution npm': ['DISTR-09'],
   'check distribution soldeer': ['DISTR-10'],
   'check distribution git': ['DISTR-11'],
+  'check distribution git-sync': ['DISTR-12'],
   'sync vendored': ['NR-42a', 'NR-42d', 'VENDR-01'],
   'sync pinned': ['NR-21'],
   'sync hh-v2-constants': ['NR-88'], // hh-v2-constants

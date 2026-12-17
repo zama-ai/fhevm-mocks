@@ -8,6 +8,7 @@ import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { inspectDistributionGuards } from '../base/checks/distribution-guards.ts';
 import { inspectNpmEqualsGit } from '../base/checks/npm-equals-git.ts';
 import { inspectExists, inspectGit, inspectNpm, inspectSoldeer } from '../base/checks/destinations.ts';
+import { inspectGitSync } from '../base/two-way.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
 import { inspectPathFormsInWorkspace } from '../base/checks/path-forms.ts';
 import { REVIEWED_FILE, validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
@@ -90,6 +91,7 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'DISTR-09': (input: RuleChecksInput) => inspectNpm(input.workspaceRoot, input.manifest),
   'DISTR-10': (input: RuleChecksInput) => inspectSoldeer(input.workspaceRoot, input.manifest),
   'DISTR-11': (input: RuleChecksInput) => inspectGit(input.workspaceRoot, input.manifest),
+  'DISTR-12': (input: RuleChecksInput) => inspectGitSync(input.workspaceRoot, input.manifest),
   'VERSR-01': (input: RuleChecksInput) => decideVersr01(input.workspaceRoot, input.manifest),
   'VERSR-02': (input: RuleChecksInput) => decideVersr02(input.workspaceRoot, input.manifest),
   'VERSR-03': (input: RuleChecksInput) => decideVersr03(input.workspaceRoot, input.manifest),

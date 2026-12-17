@@ -75,6 +75,7 @@ import { versionList } from './commands/version-list.ts';
 import { versionReleasesCommand } from './commands/version-releases.ts';
 import { inspectDistributionGuards } from './base/checks/distribution-guards.ts';
 import { inspectNpmEqualsGit } from './base/checks/npm-equals-git.ts';
+import { importInto, inspectGitSync } from './base/two-way.ts';
 import { DESTINATION_CHECKS } from './base/checks/destinations.ts';
 import { consumerTest } from './base/consumer-test.ts';
 import { runMirror } from './base/mirror.ts';
@@ -378,6 +379,32 @@ async function run(options: ParsedRun): Promise<void> {
     });
     for (const line of result.lines) (result.exitCode === 0 ? console.log : console.error)(line);
     process.exitCode = result.exitCode;
+    return;
+  }
+  if (options.command === 'check-distribution-git-sync') {
+    const inspection = await inspectGitSync(options.workspaceRoot, manifest, {
+      ...(options.key === undefined ? {} : { keys: [options.key] }),
+    });
+    printReport(
+      {
+        command: 'check distribution git-sync',
+        checkedPackageKeys: inspection.checked,
+        checkedItemLabel: 'two-way destination(s), read over the network,',
+        verboseSuccesses: [
+          ...inspection.checked,
+          ...inspection.destinationOnlyFiles.map((line) => `destination-only: ${line}`),
+        ],
+        notes: [...inspection.notes, ...inspection.undecided.map((reason) => `not decided: ${reason}`)],
+        violations: inspection.violations,
+      },
+      options.verbosity,
+    );
+    if (inspection.violations.length > 0) process.exitCode = 1;
+    else if (inspection.undecided.length > 0) process.exitCode = 2;
+    return;
+  }
+  if (options.command === 'mirror-import') {
+    process.exitCode = await importInto(options.workspaceRoot, manifest, options.key, { dryRun: options.dryRun });
     return;
   }
   if (options.command === 'check-distribution-npm-equals-git') {

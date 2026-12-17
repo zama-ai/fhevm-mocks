@@ -73,6 +73,8 @@ export type CliOptions = {
     | 'check-distribution-guards'
     | 'check-distribution-npm-equals-git'
     | 'check-distribution-destination'
+    | 'check-distribution-git-sync'
+    | 'mirror-import'
     | 'consumer-test'
     | 'mirror'
     | 'publish-rehearse'
@@ -160,6 +162,8 @@ export type CliOptions = {
       readonly render?: string;
     }
   | ({ readonly command: 'mirror' } & MirrorRequest)
+  | { readonly command: 'check-distribution-git-sync'; readonly key?: string }
+  | { readonly command: 'mirror-import'; readonly key: string; readonly dryRun: boolean }
   | {
       readonly command: 'consumer-test';
       readonly key: string;
@@ -431,6 +435,8 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
       }
     | undefined;
   let mirrorRequest: MirrorRequest | undefined;
+  let gitSyncRequest: { readonly key?: string } | undefined;
+  let importRequest: { readonly key: string; readonly dryRun: boolean } | undefined;
   let consumerTestRequest:
     | {
         readonly key: string;
@@ -620,6 +626,19 @@ Prerequisite:
     )
     .action((key: string | undefined) => {
       destinationRequest = { destination: 'exists', ...(key === undefined ? {} : { key }) };
+    });
+  checkDistribution
+    .command('git-sync [key]')
+    .description(
+      'Read the two-way Git destination of each entry over the network, read-only and without credentials, print its ' +
+        'state (no base, rewritten, in sync, ahead, behind, diverged), and check the base invariant at ' +
+        'git.sync.baseSource, that the render of the import of theirs is theirs, and the destination-only files ' +
+        '(DISTR-12). An owned value theirs changed since base is reported. With no key, every two-way entry. Example: ' +
+        'check distribution git-sync ./hardhat/v3/fhevm-hardhat-template/pkg. Exit 0: holds; 1: findings; 2: not ' +
+        'decided (a destination that cannot be read).',
+    )
+    .action((key: string | undefined) => {
+      gitSyncRequest = key === undefined ? {} : { key };
     });
   const releasedDestinations = {
     npm: 'npmjs.com serves each release from npm.since, its tarball matches its integrity and holds the files of its render (DISTR-09)',
@@ -1278,7 +1297,10 @@ Why:
         '. Each step reads the destination first and skips what is done. verify rebuilds the local preview and the ' +
         "release commit the destination's line holds, and compares. main moves the destination's main forward to its " +
         'highest published release. Only publish creates a tag. Example: mirror verify ./foundry/forge-fhevm-std/pkg ' +
-        '--all --dry-run. Exit 0: done; 1: a step failed.',
+        '--all --dry-run. Exit 0: done; 1: a step failed. Two-way (DISTD-11): mirror import <key> [--dry-run] merges ' +
+        "the destination's main into the payload of this repository and records git.sync.base; it stops on a " +
+        'rewritten destination, on an owned value changed since base, and on a conflict, for a person. Exit 0: ' +
+        'imported or nothing to import; 1: stopped; 2: not decided.',
     )
     .option(
       '--all',
@@ -1308,8 +1330,14 @@ Why:
           readonly mergePr: boolean;
         },
       ) => {
+        if (step === 'import') {
+          // Two-way (DISTD-11): theirs into this repository; no tag, no write outside this repository.
+          if (tag !== undefined || options.all) throw new Error('mirror import takes a key only, no tag and no --all');
+          importRequest = { key, dryRun: options.dryRun };
+          return;
+        }
         if (!(MIRROR_STEPS as readonly string[]).includes(step)) {
-          throw new Error(`mirror: unknown step '${step}'; use one of ${MIRROR_STEPS.join(', ')}`);
+          throw new Error(`mirror: unknown step '${step}'; use one of ${MIRROR_STEPS.join(', ')}, import`);
         }
         if ((tag === undefined) === !options.all) {
           throw new Error('mirror: pass exactly one of a tag vX.Y.Z and --all');
@@ -1495,6 +1523,8 @@ Why:
     destinationRequest === undefined &&
     consumerTestRequest === undefined &&
     mirrorRequest === undefined &&
+    gitSyncRequest === undefined &&
+    importRequest === undefined &&
     publishCheck === undefined &&
     publishRehearse === undefined &&
     !regenerateConsumerPackageLocks &&
@@ -1876,6 +1906,26 @@ Why:
     return {
       command: 'check-distribution-destination',
       ...destinationRequest,
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (gitSyncRequest !== undefined) {
+    return {
+      command: 'check-distribution-git-sync',
+      ...gitSyncRequest,
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+    };
+  }
+  if (importRequest !== undefined) {
+    return {
+      command: 'mirror-import',
+      ...importRequest,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,
