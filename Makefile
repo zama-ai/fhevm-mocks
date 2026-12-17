@@ -1240,9 +1240,13 @@ check-vendored-origin: ## Does each local vendored folder match its declared ori
 # The full vendored audit, read-only: copies current (would the copier write anything?) AND
 # legitimate (does each vendored folder match its declared origin?). Green on both is the only state
 # meaning every copy is current and accounted for. The cheaper compare runs first, to fail fast.
-check-vendored: ## Audit vendored content: copies current AND matching their declared origins
+# Then the Vendoring rules that decide offline: VENDR-01 (the declaration) and VENDR-02 (the copies). VENDR-03 reads
+# upstream with gh and needs forge at foundry.version: run `./fhevm-npm-cli check --rule VENDR-03` yourself.
+check-vendored: ## Audit vendored content: copies current AND matching their declared origins, VENDR-01 and VENDR-02
 	$(call run-fhevm-npm,sync vendored --check)
 	$(call run-fhevm-npm,check vendored-origin)
+	$(call run-fhevm-npm,check --rule VENDR-01)
+	$(call run-fhevm-npm,check --rule VENDR-02)
 
 # Both need the network and an authenticated `gh` (the protocol registry is private), so neither is in
 # `check-pre` or `ci` — run them when touching chain addresses, or from a CI job that holds a token.
