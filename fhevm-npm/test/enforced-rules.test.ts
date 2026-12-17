@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { Command } from 'commander';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -199,10 +199,30 @@ test('a content comparison does not claim the rule about check entry points', ()
   assert.equal(answer('check vendored-origin', 'NR-42a'), true);
 });
 
+/**
+ * A rule of a book written with a `## Check` section (DISTR-) has no checked-by: its Check section names the
+ * command instead.
+ */
+function assertBookRuleNamesCommand(id: RuleId, command: string): void {
+  const file = fileURLToPath(new URL(`../../${ruleFile(id)}`, import.meta.url));
+  assert.ok(existsSync(file), `${command} lists ${id}, which has no file in the rule books`);
+  const text = readFileSync(file, 'utf8');
+  assert.doesNotMatch(text.split('\n---')[0] ?? '', /^tag: RETIRED$/m, `${command} lists ${id}, which is retired`);
+  const check = text.split(/^## Check$/m)[1] ?? '';
+  assert.ok(
+    check.includes(`./fhevm-npm-cli ${command}`),
+    `${command} lists ${id}, whose ## Check section does not name ./fhevm-npm-cli ${command}`,
+  );
+}
+
 test('every rule of the table is a live rule checked by a script', () => {
   const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
   for (const [command, ids] of Object.entries(ENFORCED_RULES)) {
     for (const id of ids) {
+      if (id.startsWith('DISTR-')) {
+        assertBookRuleNamesCommand(id, command);
+        continue;
+      }
       const entry = entries.get(id);
       assert.ok(entry, `${command} lists ${id}, which has no file in the rule books`);
       assert.notEqual(entry.tag, 'RETIRED', `${command} lists ${id}, which is retired`);
@@ -351,12 +371,14 @@ test('every rule ID a command prints is listed under that command', () => {
   assert.deepEqual(stale, [], 'PRINTED_BY lists files that report no rule ID; remove them');
 });
 
-test('a check that no rule names fails loudly, after printing what it found', () => {
-  // The workspace itself: generate exports --check passes on it, so only the missing rule can fail it.
+test('generate exports --check names DISTR-01, and passes on the workspace', () => {
+  // It was the last check that no rule named; checkWithoutRule's own test keeps the loud failure covered.
   const manifest = fileURLToPath(new URL('../../host-contracts-cleartext/v14/export.manifest.json', import.meta.url));
   const result = spawnSync(process.execPath, [CLI, 'generate', 'exports', manifest, '--check'], { encoding: 'utf8' });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /'generate exports --check' is a check, but no rule names it/);
+  assert.equal(result.status, 0, result.stderr);
+  assert.doesNotMatch(result.stderr, /no rule names it/);
+  assert.equal(answer('generate exports', 'DISTR-01', ['--check']), true);
+  assert.equal(answer('generate exports', 'DISTR-01'), false, 'a write is not a check');
 });
 
 test('a global rule can be enforced too: check md-links enforces R-07', () => {
@@ -369,7 +391,7 @@ test('a run is a check when it is under check, is version or publish check, or w
   assert.match(checkWithoutRule('check no-such-rule', false) ?? '', /'check no-such-rule' is a check/);
   assert.equal(checkWithoutRule('check safechain', false), undefined, 'check safechain has NR-110');
   assert.equal(checkWithoutRule('check lint-policy', false), undefined, 'check lint-policy has NR-89');
-  assert.match(checkWithoutRule('generate exports', true) ?? '', /'generate exports --check' is a check/);
+  assert.equal(checkWithoutRule('generate exports', true), undefined, 'generate exports --check has DISTR-01');
   assert.equal(checkWithoutRule('generate exports', false), undefined, 'a write is not a check');
   assert.equal(
     checkWithoutRule('generate chain-constants', true),
@@ -405,4 +427,5 @@ test('a rule id names its book: NR- the npm rules, FR- the forge-fhevm-std rules
   assert.equal(ruleFile('NR-94'), 'rules/fhevm-npm/rules/entries/NR-94.md');
   assert.equal(ruleFile('FR-44' as RuleId), 'rules/forge-fhevm-std/rules/entries/FR-44.md');
   assert.equal(ruleFile('R-01'), 'rules/global/rules/entries/R-01.md');
+  assert.equal(ruleFile('DISTR-01' as RuleId), 'rules/distribution/rules/entries/DISTR-01.md');
 });

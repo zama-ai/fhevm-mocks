@@ -77,6 +77,9 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'VENDR-02': (input: RuleChecksInput) => decided(vendoredOriginViolations(input.workspaceRoot, input.manifest)),
   'VENDR-03': (input: RuleChecksInput) => decideUpstream(input.workspaceRoot, input.manifest, input.upstream),
   // Its CEL sub-rule VERSR-01.4 runs; the rest waits for phase 4, so the rule is never passed on .4 alone.
+  // The schema's findings on its fields are the loader's rejections, routed by loaderIssueSubRule (A4); the loader and
+  // the schema reject the same values (TOPOR-02.5).
+  'DISTR-01': () => decided([]),
   'VERSR-01': () => ({
     violations: [],
     undecided: [
@@ -209,12 +212,14 @@ function noCheckReason(ruleId: string, entryText: string): string {
  * does not load: it needs neither the loader's routing nor CEL. Its lines owned by another rule are left out (A2).
  */
 function checkPathForms(workspaceRoot: string): CheckRuleResult {
+  distr01Messages = undefined;
   try {
     const result = inspectPathFormsInWorkspace(workspaceRoot, VALIDATOR_REPOSITORY);
     const findings = [
       ...new Set(
         result.findings
           .filter((finding) => finding.id.startsWith('TOPOR-02.'))
+          .filter((finding) => finding.id !== 'TOPOR-02.1' || !reportedUnderDistr01(workspaceRoot, finding))
           .map((finding) => `${finding.id} ${finding.where}: ${finding.message}`),
       ),
     ];
@@ -241,15 +246,21 @@ export function checkRuleCommand(input: CheckRuleInput): number {
 }
 
 /**
- * The sub-rule, of Topology or Vendoring, that owns a rejection of the loader, or undefined when none does (A4).
+ * The sub-rule, of Topology, Vendoring or Distribution, that owns a rejection of the loader, or undefined when none
+ * does (A4).
  */
 export function loaderIssueSubRule(input: RouteIssueInput): SubRuleId | undefined {
   const { path, message } = input.issue;
 
   if (path[0] === 'generations' && message.endsWith('is not a manifest package')) return 'TOPOR-01.4';
+  if (path[0] === 'generations') {
+    return path[2] === 'previous' && !NR_87_GENERATION_ISSUE.test(message) ? 'DISTR-01.7' : undefined;
+  }
   if (path[0] !== 'packages' || path.length < 3) return undefined;
 
   const field = path[2];
+  if (field === 'distribution') return distributionSubRule(path.slice(3), message);
+  if (field === 'consumerTests' && message === CONSUMER_TESTS_WITHOUT_NPM) return 'DISTR-01.1';
   if (field === 'vendored') {
     return VENDORED_DECLARATION_ISSUES.some((pattern) => pattern.test(message)) ? 'VENDR-01.1' : undefined;
   }
@@ -277,6 +288,63 @@ export function loaderIssueSubRule(input: RouteIssueInput): SubRuleId | undefine
 
   return undefined;
 }
+
+/** The loader's checks of a family that NR-87 owns, on `current` and `previous` alike. */
+const NR_87_GENERATION_ISSUE = /is not a dev package|does not live under|the previous generation must differ/;
+
+/** The loader's rejection of `consumerTests` on an entry that npm does not distribute (DISTR-01.1, c4). */
+const CONSUMER_TESTS_WITHOUT_NPM = 'consumer tests are registered only on npm-distributed packages';
+
+/**
+ * The sub-rule of DISTR-01 that owns a rejection of the loader at `distribution`, by its path below `distribution`.
+ */
+function distributionSubRule(path: readonly string[], message: string): SubRuleId {
+  const [destination, field, leaf] = path;
+  if (destination === undefined) return 'DISTR-01.1';
+  if (destination === 'npm') return 'DISTR-01.2';
+  if (destination === 'soldeer') return message === 'soldeer requires npm.release here' ? 'DISTR-01.1' : 'DISTR-01.6';
+  if (destination !== 'git' || field === undefined) return 'DISTR-01.3';
+  if (field === 'destinationOnly') return 'DISTR-01.5';
+  if (field === 'history' && leaf === 'since') return 'DISTR-01.6';
+  if (field === 'sync' && (leaf === 'base' || leaf === 'baseSource' || /\bbase/.test(message))) return 'DISTR-01.4';
+  return 'DISTR-01.3';
+}
+
+/** The loader's messages that DISTR-01 owns, for the manifest `checkPathForms` judges; read once per run. */
+let distr01Messages: ReadonlySet<string> | undefined;
+
+/**
+ * True for a schema finding that DISTR-01 reports, not TOPOR-02.1: at or below one of its fields, or on an entry the
+ * loader rejects for one of its sub-rules.
+ */
+function reportedUnderDistr01(
+  workspaceRoot: string,
+  finding: { readonly where: string; readonly message: string },
+): boolean {
+  if (DISTR_01_FIELD.test(finding.where)) return true;
+  distr01Messages ??= loaderMessagesOf(workspaceRoot, 'DISTR-01.');
+  return [...distr01Messages].some((message) => finding.message.includes(`(loader: "${message}")`));
+}
+
+/** The messages of the loader's rejections of the workspace manifest routed to a sub-rule with this prefix. */
+function loaderMessagesOf(workspaceRoot: string, prefix: string): ReadonlySet<string> {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(readFileSync(join(workspaceRoot, 'npm-manifest.json'), 'utf8')) as unknown;
+  } catch {
+    return new Set();
+  }
+  if (!isJsonObject(raw)) return new Set();
+  return new Set(
+    npmManifestIssues(raw)
+      .filter((issue) => loaderIssueSubRule({ issue, manifest: raw })?.startsWith(prefix) === true)
+      .map((issue) => issue.message),
+  );
+}
+
+/** A path at or below a field of DISTR-01: `distribution`, `consumerTests`, or a family's `previous`. */
+const DISTR_01_FIELD =
+  /^(?:packages\[[^\]]+\]\.(?:distribution|consumerTests)|generations(?:\.[\w$]+|\[[^\]]+\])\.previous)(?=[.[]|$)/;
 
 function undecided(reason: string): CheckRuleResult {
   return {

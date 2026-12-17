@@ -4,33 +4,6 @@
 
 This page holds the full text of every live issue of [README.md](../README.md), sorted by ID.
 
-<a id="disti-02"></a>
-
-## DISTI-02: distribution is an array, and the data has no destinations `[TODO]`
-
-> distribution is ["mirror"] on one entry; DISTR-01.1-01.6 need the object shape and every payload declared.
-
-#### Gap
-
-`distribution` is an array, and only `./hardhat/v2/fhevm-hardhat-template/pkg` carries it (`["mirror"]`). The schema
-and the loader have no object shape, so no check can decide DISTR-01.1 to DISTR-01.6. Seven places state a default for
-an entry without `distribution`, and they disagree.
-
-#### Fix
-
-One change, schema, loader and data together, since the strict loader rejects today's data:
-
-1. The schema: the object shape, with a `$comment` per sub-rule and a mutant per constraint failing first; the rule
-   that `consumerTests` requires `npm` (DISTR-01.1) last, after the previous generation's consumer tests are deleted.
-2. The loader in `fhevm-npm/manifest.ts`, and every reader of the array or of `inventory.mirror`, including
-   `check mirror` and `make check-mirror`; the hidden default goes wherever it is written.
-3. The data: a `distribution` on every payload. The Hardhat 3 template becomes `published`, with a `versions.json`
-   entry `0.0.0` and a `dev` owner; its `package.json` keeps `private: true`, its manifest entry drops `private`. The
-   Hardhat 2 template becomes `internal-consumer`, its tooling reworked so `check scripts` passes without the
-   mirror-only exemptions.
-
-Affects DISTR-01.1, DISTR-01.2, DISTR-01.3, DISTR-01.4, DISTR-01.5, DISTR-01.6.
-
 <a id="disti-04"></a>
 
 ## DISTI-04: No publish guard `[TODO]`
@@ -69,7 +42,7 @@ time only. No command decides DISTR-07.1 on the checked-out commit.
 #### Fix
 
 Add `check distribution npm-equals-git <key>`: `npm pack --dry-run` against the tracked files, path by path and byte by
-byte, shown failing first on a mutant. Then move the workflow's comparison onto it. Needs the data of DISTI-02.
+byte, shown failing first on a mutant. Then move the workflow's comparison onto it.
 
 Affects DISTR-07.1.
 
@@ -88,7 +61,7 @@ No command reads the destinations and compares them with the renders. `forge-mir
 
 Add `check distribution exists | npm | soldeer | git <key>`, with `--release X.Y.Z` or `--all`, exit 2 when it cannot
 decide; reuse the steps above. Run them in the release workflow and in `/check-before-publish`. QAR-10 and QAR-14 move
-onto them: a copy is checked against its source, never against another copy. Needs the data of DISTI-02.
+onto them: a copy is checked against its source, never against another copy.
 
 Affects DISTR-08.1, DISTR-08.2, DISTR-08.3, DISTR-09.1, DISTR-09.2, DISTR-10.1, DISTR-10.2, DISTR-10.3, DISTR-11.1,
 DISTR-11.2, DISTR-11.4, DISTR-11.5.

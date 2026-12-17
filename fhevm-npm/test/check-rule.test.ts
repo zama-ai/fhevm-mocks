@@ -118,7 +118,7 @@ test('the real tree as copied: the guards on the mutants hold', () => {
   );
 });
 
-for (const ruleId of ['TOPOR-01', 'TOPOR-03', 'TOPOR-04', 'TOPOR-05']) {
+for (const ruleId of ['TOPOR-01', 'TOPOR-03', 'TOPOR-04', 'TOPOR-05', 'DISTR-01']) {
   test(`${ruleId} holds on the copy of the real tree: exit 0 and no line`, () => {
     const copy = copyRealTree();
     try {
@@ -470,6 +470,125 @@ const MUTANTS: readonly Mutant[] = [
         },
       }),
   },
+  {
+    name: 'a distribution on an entry that is not published',
+    ruleId: 'DISTR-01',
+    subRule: 'DISTR-01.1',
+    loaderRejects: true,
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          manifestEntry({ manifest, key: SHARED_HELPER })['distribution'] = { npm: { release: 'none' } };
+        },
+      }),
+  },
+  {
+    name: 'consumer tests on an entry with no distribution',
+    ruleId: 'DISTR-01',
+    subRule: 'DISTR-01.1',
+    loaderRejects: true,
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          delete manifestEntry({ manifest, key: NPM_PAYLOAD })['distribution'];
+        },
+      }),
+  },
+  {
+    name: 'soldeer beside npm not released here',
+    ruleId: 'DISTR-01',
+    subRule: 'DISTR-01.1',
+    loaderRejects: true,
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          distributionOf({ manifest, key: OTHER_PAYLOAD })['npm'] = { release: 'none' };
+        },
+      }),
+  },
+  {
+    name: 'an npm since with a prerelease part',
+    ruleId: 'DISTR-01',
+    subRule: 'DISTR-01.2',
+    loaderRejects: true,
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          (distributionOf({ manifest, key: OTHER_PAYLOAD })['npm'] as JsonObject)['since'] = '0.13.0-rc.1';
+        },
+      }),
+  },
+  {
+    name: 'a git content kind of its own',
+    ruleId: 'DISTR-01',
+    subRule: 'DISTR-01.3',
+    loaderRejects: true,
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          ((distributionOf({ manifest, key: OTHER_PAYLOAD })['git'] as JsonObject)['content'] as JsonObject)['kind'] =
+            'archive';
+        },
+      }),
+  },
+  {
+    name: 'a base on a one-way destination',
+    ruleId: 'DISTR-01',
+    subRule: 'DISTR-01.4',
+    loaderRejects: true,
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          ((distributionOf({ manifest, key: OTHER_PAYLOAD })['git'] as JsonObject)['sync'] as JsonObject)['base'] =
+            '0123456789abcdef0123456789abcdef01234567';
+        },
+      }),
+  },
+  {
+    name: 'destination-only files on a one-way destination',
+    ruleId: 'DISTR-01',
+    subRule: 'DISTR-01.5',
+    loaderRejects: true,
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          (distributionOf({ manifest, key: OTHER_PAYLOAD })['git'] as JsonObject)['destinationOnly'] = ['.github/**'];
+        },
+      }),
+  },
+  {
+    name: 'soldeer without name',
+    ruleId: 'DISTR-01',
+    subRule: 'DISTR-01.6',
+    loaderRejects: true,
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          delete (distributionOf({ manifest, key: OTHER_PAYLOAD })['soldeer'] as JsonObject)['name'];
+        },
+      }),
+  },
+  {
+    name: 'a pin commit that is not 40 hex digits',
+    ruleId: 'DISTR-01',
+    subRule: 'DISTR-01.7',
+    loaderRejects: true,
+    apply: (workspace: string) =>
+      editManifest({
+        workspace,
+        edit: (manifest: JsonObject) => {
+          previousOrigin(manifest)['pin'] = { commit: 'd62b626' };
+        },
+      }),
+  },
 ];
 
 /** The sub-rules a CEL rule decides, with the line `check --rule` prints for the entry that breaks it. */
@@ -811,6 +930,37 @@ test('TOPOR-06: a root without the code of fhevm-npm is not decided, never passe
   }
 });
 
+test('DISTR-01: a schema finding on distribution, consumerTests or previous is not reported under TOPOR-02.1', () => {
+  const copy = copyRealTree();
+  try {
+    const schema = join('fhevm-npm', 'schemas', 'npm-manifest.schema.json');
+    mkdirSync(dirname(join(copy.workspace, schema)), { recursive: true });
+    cpSync(join(SOURCE_WORKSPACE, schema), join(copy.workspace, schema));
+    editManifest({
+      workspace: copy.workspace,
+      edit: (manifest: JsonObject) => {
+        (distributionOf({ manifest, key: OTHER_PAYLOAD })['npm'] as JsonObject)['since'] = '0.13.0-rc.1';
+        previousOrigin(manifest)['pin'] = { commit: 'd62b626' };
+        manifestEntry({ manifest, key: SHARED_HELPER })['distribution'] = { npm: { release: 'none' } };
+      },
+    });
+
+    const result = checkRule({ workspaceRoot: copy.workspace, ruleId: 'TOPOR-02' });
+
+    assert.deepEqual(
+      result.findings.filter((line: string) =>
+        /\.(distribution|consumerTests|previous)\b|only a published payload has a distribution/.test(line),
+      ),
+      [],
+      describe(result),
+    );
+    // TOPOR-02 ran: the lines are left out, not the check.
+    assert.ok(!result.undecided.some((reason: string) => reason.includes('could not run')), describe(result));
+  } finally {
+    copy.cleanup();
+  }
+});
+
 test('TOPOR-02: check --rule decides it on the real tree, and holds', () => {
   assert.deepEqual(checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'TOPOR-02' }), {
     findings: [],
@@ -970,6 +1120,16 @@ function describe(result: CheckRuleResult): string {
 
 function manifestEntry(input: ManifestEntryInput): JsonObject {
   return (input.manifest['packages'] as JsonObject)[input.key] as JsonObject;
+}
+
+function distributionOf(input: ManifestEntryInput): JsonObject {
+  return manifestEntry(input)['distribution'] as JsonObject;
+}
+
+/** The origin of the first family's previous generation. */
+function previousOrigin(manifest: JsonObject): JsonObject {
+  const family = Object.values(manifest['generations'] as JsonObject)[0] as JsonObject;
+  return (family['previous'] as JsonObject)['origin'] as JsonObject;
 }
 
 function consumerTests(input: ManifestEntryInput): JsonObject {

@@ -44,7 +44,7 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 | ID                                       | Short rule                                                                                                                                                      | Old number | Issues   |
 | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
-| [DISTR-01](entries/DISTR-01.md) `[GAP]`  | `distribution`, `consumerTests` and `previous` have the shape the schema states: which destinations, which fields each needs, and `null` written for "not yet". |            | DISTI-02 |
+| [DISTR-01](entries/DISTR-01.md) `[HOLD]` | `distribution`, `consumerTests` and `previous` have the shape the schema states: which destinations, which fields each needs, and `null` written for "not yet". |            |          |
 | [DISTR-02](entries/DISTR-02.md) `[HOLD]` | A copy of the previous generation is never distributed; every other published entry is.                                                                         |            |          |
 | [DISTR-03](entries/DISTR-03.md) `[HOLD]` | A render resolves outside fhevm-mocks: no `file:` link with `tree` or Soldeer; with `rendered`, each `file:` target is npm-published.                           |            |          |
 | [DISTR-04](entries/DISTR-04.md) `[HOLD]` | No two distribution entries name the same `git.repository`.                                                                                                     |            |          |

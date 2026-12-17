@@ -6,15 +6,13 @@ This page holds the full text of every live rule of [README.md](../README.md), s
 
 <a id="distr-01"></a>
 
-## DISTR-01 `[GAP]`
+## DISTR-01 `[HOLD]`
 
 > `distribution`, `consumerTests` and `previous` have the shape the schema states: which destinations, which fields each needs, and `null` written for "not yet".
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DISTI-02.
 
 #### Rule
 
@@ -56,9 +54,13 @@ To add a field: add it to the schema first, then to the loader (TOPOR-02.5).
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-01 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-01 holds. Exit 1: findings. Exit 2: not decided.
+Script: `./fhevm-npm-cli check --rule DISTR-01 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-01 holds. Exit 1: findings. Exit 2: not decided. Each
+finding is a rejection of the loader, which rejects what the schema rejects (TOPOR-02.5); `check --rule TOPOR-02`
+leaves these fields out of TOPOR-02.1.
+
+`./fhevm-npm-cli generate exports <export manifest> --check` refuses an export manifest without
+`outputs.testConsumers` when its payload is npm-published, since that payload's consumer tests are generated from it.
 
 <a id="distr-02"></a>
 

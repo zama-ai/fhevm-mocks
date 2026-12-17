@@ -14,6 +14,6 @@ time only. No command decides DISTR-07.1 on the checked-out commit.
 ## Fix
 
 Add `check distribution npm-equals-git <key>`: `npm pack --dry-run` against the tracked files, path by path and byte by
-byte, shown failing first on a mutant. Then move the workflow's comparison onto it. Needs the data of DISTI-02.
+byte, shown failing first on a mutant. Then move the workflow's comparison onto it.
 
 Affects DISTR-07.1.
