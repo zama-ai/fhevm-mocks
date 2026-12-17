@@ -130,15 +130,13 @@ Exit 2: not decided. Level: TypeScript.
 
 <a id="versr-04"></a>
 
-## VERSR-04 `[GAP]`
+## VERSR-04 `[HOLD]`
 
 > A central version is never below the highest release of its package on the same `X.Y` line that `HEAD` reaches; a previous generation aside.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VERSI-12.
 
 #### Rule
 

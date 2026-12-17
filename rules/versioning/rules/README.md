@@ -40,11 +40,11 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Versioning
 
-| ID                                       | Short rule                                                                                                                                                       | Old number | Issues   |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
-| [VERSR-01](entries/VERSR-01.md) `[HOLD]` | `versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line, else on the branch release line. |            |          |
-| [VERSR-02](entries/VERSR-02.md) `[HOLD]` | Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.          |            |          |
-| [VERSR-03](entries/VERSR-03.md) `[HOLD]` | In a rendered npm-distributed package, each `file:` link to another published package becomes the rendered range of the package the link resolves to by folder.  |            |          |
-| [VERSR-04](entries/VERSR-04.md) `[GAP]`  | A central version is never below the highest release of its package on the same `X.Y` line that `HEAD` reaches; a previous generation aside.                     |            | VERSI-12 |
+| ID                                       | Short rule                                                                                                                                                       | Old number | Issues |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ |
+| [VERSR-01](entries/VERSR-01.md) `[HOLD]` | `versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line, else on the branch release line. |            |        |
+| [VERSR-02](entries/VERSR-02.md) `[HOLD]` | Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.          |            |        |
+| [VERSR-03](entries/VERSR-03.md) `[HOLD]` | In a rendered npm-distributed package, each `file:` link to another published package becomes the rendered range of the package the link resolves to by folder.  |            |        |
+| [VERSR-04](entries/VERSR-04.md) `[HOLD]` | A central version is never below the highest release of its package on the same `X.Y` line that `HEAD` reaches; a previous generation aside.                     |            |        |
 
 <!-- END GENERATED INDEX -->

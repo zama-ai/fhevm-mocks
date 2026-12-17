@@ -32,19 +32,19 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 ## Code
 
-| ID                                          | Issue                                                                              | Short issue                                                                                         | Old number |
-| ------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ---------- |
-| [VERSI-01](entries/VERSI-01.md) `[RETIRED]` | A leading zero in a prerelease identifier passes                                   | No longer used.                                                                                     |            |
-| [VERSI-02](entries/VERSI-02.md) `[RETIRED]` | A lockfile entry with no version is skipped                                        | No longer used.                                                                                     |            |
-| [VERSI-03](entries/VERSI-03.md) `[RETIRED]` | The expected range is found by name                                                | No longer used.                                                                                     |            |
-| [VERSI-04](entries/VERSI-04.md) `[RETIRED]` | No command decides VERSR-01.4                                                      | No longer used.                                                                                     |            |
-| [VERSI-05](entries/VERSI-05.md) `[RETIRED]` | The generated version files are listed in code                                     | No longer used.                                                                                     |            |
-| [VERSI-06](entries/VERSI-06.md) `[RETIRED]` | version apply rewrites a previous generation's package                             | No longer used.                                                                                     |            |
-| [VERSI-07](entries/VERSI-07.md) `[RETIRED]` | version apply accepts a central version below a release                            | No longer used.                                                                                     |            |
-| [VERSI-08](entries/VERSI-08.md) `[RETIRED]` | version apply writes a previous generation's package.json                          | No longer used.                                                                                     |            |
-| [VERSI-09](entries/VERSI-09.md) `[RETIRED]` | version apply judges only the changed central versions against the releases        | No longer used.                                                                                     |            |
-| [VERSI-10](entries/VERSI-10.md) `[RETIRED]` | The worktree condition of version apply is said nowhere                            | No longer used.                                                                                     |            |
-| [VERSI-11](entries/VERSI-11.md) `[RETIRED]` | check --rule VERSR-01 hides a missing key behind an undecided CEL rule             | No longer used.                                                                                     |            |
-| [VERSI-12](entries/VERSI-12.md) `[TODO]`    | version apply drops the release guard without a word when the tags are not fetched | Without the tags, version apply judges no central version against the releases and does not say so. |            |
+| ID                                          | Issue                                                                              | Short issue     | Old number |
+| ------------------------------------------- | ---------------------------------------------------------------------------------- | --------------- | ---------- |
+| [VERSI-01](entries/VERSI-01.md) `[RETIRED]` | A leading zero in a prerelease identifier passes                                   | No longer used. |            |
+| [VERSI-02](entries/VERSI-02.md) `[RETIRED]` | A lockfile entry with no version is skipped                                        | No longer used. |            |
+| [VERSI-03](entries/VERSI-03.md) `[RETIRED]` | The expected range is found by name                                                | No longer used. |            |
+| [VERSI-04](entries/VERSI-04.md) `[RETIRED]` | No command decides VERSR-01.4                                                      | No longer used. |            |
+| [VERSI-05](entries/VERSI-05.md) `[RETIRED]` | The generated version files are listed in code                                     | No longer used. |            |
+| [VERSI-06](entries/VERSI-06.md) `[RETIRED]` | version apply rewrites a previous generation's package                             | No longer used. |            |
+| [VERSI-07](entries/VERSI-07.md) `[RETIRED]` | version apply accepts a central version below a release                            | No longer used. |            |
+| [VERSI-08](entries/VERSI-08.md) `[RETIRED]` | version apply writes a previous generation's package.json                          | No longer used. |            |
+| [VERSI-09](entries/VERSI-09.md) `[RETIRED]` | version apply judges only the changed central versions against the releases        | No longer used. |            |
+| [VERSI-10](entries/VERSI-10.md) `[RETIRED]` | The worktree condition of version apply is said nowhere                            | No longer used. |            |
+| [VERSI-11](entries/VERSI-11.md) `[RETIRED]` | check --rule VERSR-01 hides a missing key behind an undecided CEL rule             | No longer used. |            |
+| [VERSI-12](entries/VERSI-12.md) `[RETIRED]` | version apply drops the release guard without a word when the tags are not fetched | No longer used. |            |
 
 <!-- END GENERATED INDEX -->
