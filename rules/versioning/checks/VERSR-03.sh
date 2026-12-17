@@ -3,7 +3,7 @@
 # Usage, from the validator's repository: rules/versioning/checks/VERSR-03.sh [root]
 # Exit 0: nothing found. 1: findings. 2: not decided.
 # Judges the `publish render` output of each npm-released payload, resolving each `file:` link by folder. The tarball
-# half is `publish check <payload>`'s, in the publish job: it packs, and finds the range by name (VERSI-03).
+# half is `publish check <payload>`'s, in the publish job: it packs, and resolves each link by folder too.
 set -u
 root="${1:-.}"
 status=0

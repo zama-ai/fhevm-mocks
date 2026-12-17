@@ -115,15 +115,13 @@ Agent:
 
 <a id="versr-03"></a>
 
-## VERSR-03 `[GAP]`
+## VERSR-03 `[HOLD]`
 
 > In a rendered payload, each `file:` link to another payload becomes the rendered range of the payload the link resolves to by folder.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VERSI-03.
 
 #### Rule
 

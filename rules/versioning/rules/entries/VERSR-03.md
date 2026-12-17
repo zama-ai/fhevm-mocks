@@ -1,12 +1,10 @@
 ---
 id: VERSR-03
-tag: GAP
+tag: HOLD
 group: Versioning
 short: 'In a rendered payload, each `file:` link to another payload becomes the rendered range of the payload the link resolves to by folder.'
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - VERSI-03
 ---
 
 ## Rule

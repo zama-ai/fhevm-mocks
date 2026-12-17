@@ -45,7 +45,7 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
 | [VERSR-01](entries/VERSR-01.md) `[GAP]`  | `versions.json` gives each published package one canonical SemVer central version, in manifest order, on its generation's line.                         |            | VERSI-04 |
 | [VERSR-02](entries/VERSR-02.md) `[HOLD]` | Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version. |            |          |
-| [VERSR-03](entries/VERSR-03.md) `[GAP]`  | In a rendered payload, each `file:` link to another payload becomes the rendered range of the payload the link resolves to by folder.                   |            | VERSI-03 |
+| [VERSR-03](entries/VERSR-03.md) `[HOLD]` | In a rendered payload, each `file:` link to another payload becomes the rendered range of the payload the link resolves to by folder.                   |            |          |
 | [VERSR-04](entries/VERSR-04.md) `[HOLD]` | A central version is never below the highest release of its package on the same `X.Y` line.                                                             |            |          |
 
 <!-- END GENERATED INDEX -->
