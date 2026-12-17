@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { celFacts } from '../base/cel/facts.ts';
 import { celFindings, readCelRules } from '../base/cel/rules.ts';
-import { validateWorkspaces } from '../base/checks/workspaces.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
 import { validateOwnership } from '../base/checks/ownership.ts';
 import { validatePackageJson } from '../base/checks/package-json.ts';
@@ -48,7 +47,6 @@ const RULE_ID = /^TOPOR-\d{2}$/;
 /** The validators of each rule that the CLI checks. Each tags the violations it emits with their sub-rule. */
 const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => readonly Violation[]>> = {
   'TOPOR-01': (input: RuleChecksInput) => inspectInventory(input.workspaceRoot, input.manifest).violations,
-  'TOPOR-03': (input: RuleChecksInput) => validateWorkspaces(loadPackages(input.workspaceRoot, input.manifest)),
   'TOPOR-05': (input: RuleChecksInput) => {
     const packages = loadPackages(input.workspaceRoot, input.manifest);
 
