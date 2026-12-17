@@ -3,7 +3,6 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 
 import type { NpmManifest, NpmManifestEntry } from '../../manifest.ts';
-import { bumpInstruction } from '../bump-selector.ts';
 import type { Violation, ViolationTag } from '../diagnostics.ts';
 import { vendoredDigest } from '../vendored-digest.ts';
 import { type LoadedPackage, loadPackages } from '../npm.ts';
@@ -245,7 +244,7 @@ function validateLoadedPackage(
         spend,
       });
     } else {
-      validatePinnedEntry(manifest, published, entry as PinnedVendoredEntry, { successes, violations, spend });
+      validatePinnedEntry(published, entry as PinnedVendoredEntry, { successes, violations, spend });
     }
   }
 
@@ -339,12 +338,7 @@ function selectVendoredPackages(packages: readonly LoadedPackage[], selector: st
  * moves that verification to `sync vendored`, the one command that reaches the network, and leaves this
  * one able to run on a copied tree with no git and no upstream at all.
  */
-function validatePinnedEntry(
-  manifest: NpmManifest,
-  published: LoadedPackage,
-  entry: PinnedVendoredEntry,
-  output: MutableOutput,
-): void {
+function validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntry, output: MutableOutput): void {
   const destination = safeResolve(published.directory, entry.relPath, 'vendored destination');
   if (!isDirectory(destination)) {
     violation(output, published.key, `${entry.relPath}: vendored destination directory does not exist`, 'NR-42a');
@@ -359,16 +353,8 @@ function validatePinnedEntry(
     return;
   }
 
-  if (entry.source.digest === undefined) {
-    violation(
-      output,
-      published.key,
-      `${entry.relPath}: no digest recorded in npm-manifest.json, so the copies are unverified — ` +
-        bumpInstruction(manifest, published.key, entry.source.tag),
-      'NR-42a',
-    );
-    return;
-  }
+  // A missing digest is the schema's finding (VENDR-01.3, `check json-schemas`), not this command's.
+  if (entry.source.digest === undefined) return;
   if (entry.source.digest !== actual) {
     violation(
       output,

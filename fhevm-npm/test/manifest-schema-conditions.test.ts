@@ -35,6 +35,7 @@ const PINNED_COPY: Record<string, unknown> = {
     tag: 'v1.2.3',
     commit: '89abcdef0123456789abcdef0123456789abcdef',
     from: 'contracts',
+    digest: 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
   },
   reason: 'pinned',
 };

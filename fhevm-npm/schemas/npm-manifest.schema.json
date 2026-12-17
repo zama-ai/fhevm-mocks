@@ -264,7 +264,7 @@
       "title": "Pinned external source",
       "description": "A directory in another repository, frozen at one commit. Mirrors `fhevm.vendoredFrom` in the published package.json, so a gate can compare the two.",
       "$comment": "`to` from that field is deliberately not repeated here: the destination is the element's own `relPath`, and one fact recorded twice is one fact that can disagree with itself.",
-      "required": ["repository", "tag", "commit", "from"],
+      "required": ["repository", "tag", "commit", "from", "digest"],
       "additionalProperties": false,
       "properties": {
         "repository": {
@@ -292,7 +292,7 @@
         "digest": {
           "type": "string",
           "description": "Content digest of the vendored copies, as `bump vendored` writes it. Lets a build verify the copies are untouched without git, a network call, or the upstream repository.",
-          "$comment": "Written by hand from the command's output, never by the tool: it is reviewed like a lockfile hash. Absent means the copies are unverified, which the checks report.",
+          "$comment": "Required by VENDR-01.3, and written by `bump vendored`, never typed by hand (VENDR-02). The loader keeps it optional, so `bump vendored` can load a new pin before its copies exist.",
           "pattern": "^sha256-[A-Za-z0-9+/]+={0,2}$"
         },
         "ci": {

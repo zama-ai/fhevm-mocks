@@ -54,7 +54,7 @@ function unreachable(calls: string[]): Downloader {
  * A workspace with one dev package pinning `./internal/zama-config`. The copy on disk is what the
  * recorded digest says, unless `edited` is set.
  */
-function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boolean; readonly unrecorded?: boolean }): {
+function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boolean }): {
   readonly root: string;
   readonly sync: (options: {
     readonly ci: boolean;
@@ -94,7 +94,7 @@ function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boole
               tag: 'v0.14.7',
               commit: source.commit,
               from: 'library-solidity/config',
-              ...(input.unrecorded === true ? {} : { digest }),
+              digest,
               ...(input.ci === undefined ? {} : { ci: input.ci }),
             },
             reason: 'r',
@@ -118,23 +118,6 @@ function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boole
       }),
   };
 }
-
-test('check mode, with no digest recorded: names the one writer, never the digest of the copies on disk (NR-42a)', () => {
-  const { root, sync } = workspace({ unrecorded: true });
-  try {
-    const onDisk = vendoredDigest(join(root, 'gen', 'internal', 'zama-config'));
-    const result = sync({ ci: false, check: true, download: unreachable([]) });
-
-    assert.equal(result.violations.length, 1);
-    const message = result.violations[0]?.message ?? '';
-    assert.match(message, /^no digest recorded/);
-    assert.match(message, /run 'fhevm-npm bump vendored \.\/gen --tag v0\.14\.7'/);
-    assert.ok(!message.includes(onDisk), message);
-    assert.doesNotMatch(message, /"digest":/);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
 
 test('in CI mode, a digest-only pin is not downloaded: its copies are checked against the recorded digest, and a note says so', () => {
   const { root, sync } = workspace({ ci: 'digest-only' });

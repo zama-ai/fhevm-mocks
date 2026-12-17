@@ -515,14 +515,8 @@ function checkPinnedDigest(options: SyncPinnedOptions, target: PinnedVendoredTar
     return 0;
   }
 
-  if (target.source.digest === undefined) {
-    violations.push({
-      rule: 'NR-42a',
-      packageKey: `./${targetLabel(target)}`,
-      message: `no digest recorded, so the copies are unverified — ${bumpInstruction(options.manifest, target.packageKey, target.source.tag)}`,
-    });
-    return 1;
-  }
+  // A missing digest is the schema's finding (VENDR-01.3, `check json-schemas`), not this command's.
+  if (target.source.digest === undefined) return 0;
   if (target.source.digest !== actual) {
     violations.push({
       rule: 'NR-42a',
@@ -655,6 +649,8 @@ export function unreadableTreeMessage(source: PinnedSource, error: unknown): str
  */
 function reportDigest(options: SyncPinnedOptions, target: PinnedVendoredTarget, violations: Violation[]): void {
   const digest = vendoredDigest(target.directory);
+  // A missing digest is the schema's finding (VENDR-01.3, `check json-schemas`), not this command's.
+  if (target.source.digest === undefined) return;
   if (target.source.digest === digest) {
     options.onProgress?.(`   ✅ ${targetLabel(target)} ${digest}`);
     return;
@@ -663,7 +659,7 @@ function reportDigest(options: SyncPinnedOptions, target: PinnedVendoredTarget, 
     rule: 'NR-42a',
     packageKey: `./${targetLabel(target)}`,
     message:
-      `${target.relPath}: ${target.source.digest === undefined ? 'no digest recorded' : `recorded digest is ${target.source.digest}`}, ` +
+      `${target.relPath}: recorded digest is ${target.source.digest}, ` +
       `content is ${digest} — ${bumpInstruction(options.manifest, target.packageKey, target.source.tag)}`,
   });
 }

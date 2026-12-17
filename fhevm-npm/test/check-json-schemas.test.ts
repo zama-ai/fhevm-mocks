@@ -161,3 +161,29 @@ test('rejects a malformed schema document', () => {
     rmSync(workspace, { recursive: true, force: true });
   }
 });
+
+test('a pinned copy without a digest is rejected by the schema (VENDR-01.3)', () => {
+  const workspace = makeWorkspace();
+  try {
+    const path = join(workspace, 'npm-manifest.json');
+    const manifest = JSON.parse(readFileSync(path, 'utf8')) as {
+      packages: Record<string, { vendored?: { source: unknown }[] }>;
+    };
+    const pinned = Object.values(manifest.packages)
+      .flatMap((entry) => entry.vendored ?? [])
+      .find((copy) => typeof copy.source === 'object');
+    assert.ok(pinned, 'the real manifest holds a pinned copy');
+    delete (pinned.source as Record<string, unknown>).digest;
+    writeFileSync(path, JSON.stringify(manifest));
+
+    assert.ok(
+      report(workspace).violations.some(
+        (violation) =>
+          violation.packageKey === './npm-manifest.json' &&
+          violation.message.endsWith("missing required property 'digest'"),
+      ),
+    );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});

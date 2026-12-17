@@ -224,6 +224,7 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
       commit: '0123456789abcdef0123456789abcdef01234567',
       from: 'library-solidity/config',
     };
+    const recorded = { ...pinned, digest: 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' };
     writeFileSync(
       join(workspaceRoot, 'library', 'package.json'),
       JSON.stringify({
@@ -251,7 +252,7 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
           vendored: [
             {
               relPath: './internal/zama-config',
-              source: pinned,
+              source: recorded,
               reason: 'The check reads upstream config at the commit this generation pins; the copy never ships.',
             },
           ],
@@ -279,12 +280,9 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
       results.map((result) => result.packageKey),
       ['./library', './library/pkg'],
     );
-    // The dev entry records no digest yet, which is the violation that proves it was graded at all.
+    // The dev entry records a digest its copy does not have, which is the violation that proves it was graded.
     assert.equal(results[0]!.violations.length, 1);
-    assert.match(results[0]!.violations[0]!.message, /no digest recorded/);
-    // The digest is never typed by hand: the message names the one writer, not a value to paste (NR-42a).
-    assert.match(results[0]!.violations[0]!.message, /run 'fhevm-npm bump vendored \.\/library --tag v1\.2\.3'/);
-    assert.doesNotMatch(results[0]!.violations[0]!.message, /record the value/);
+    assert.match(results[0]!.violations[0]!.message, /but npm-manifest\.json records sha256-A+=/);
     assert.equal(results[0]!.violations[0]!.rule, 'NR-42a');
     assert.deepEqual(results[1]!.violations, []);
 
