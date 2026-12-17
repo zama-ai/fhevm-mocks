@@ -630,15 +630,15 @@ knows, vendored copies that only upstream can confirm. A release that skips them
 
 <a id="qar-10"></a>
 
-## QAR-10: Every channel carries the release, built from the same commit `[VIOLATED]`
+## QAR-10: Every channel carries the release, built from the same commit `[GAP]`
 
 > After every publish, each channel that users install from, as the package registry, the mirror repositories, and the Solidity package index, carries the new version, with the same files built from the same commit.
 
-Check: missing.
+Check: script.
 
 Evidence:
 
-- `foundry/forge-fhevm-std/docs/installation.md:115` says that `@fhevm/forge` is not on Soldeer, although the guide offers Soldeer as an install method. Fix: publish to Soldeer, or remove the method from the guide.
+- Gap, loose check: `./fhevm-npm-cli check distribution exists|npm|soldeer|git --all` (DISTR-08 to DISTR-11) checks each channel against its render, and `@fhevm/forge` 0.14.1 and 0.14.2 are on Soldeer as the guide says; but no check reads the guides for the channels they offer, and the mirror is checked after it is pushed, not before (DISTR-11, issue DISTI-07).
 
 Users install a package from the channel their tools use: npm, a git mirror for `forge install`, Soldeer. A channel
 that lags, or carries other files, gives its users another release than the one the others get.
@@ -646,19 +646,20 @@ that lags, or carries other files, gives its users another release than the one 
 #### What the rule asks
 
 - The channels of each package are declared, and every guide offers only those.
-- After the publish to the registry, each other channel receives the same version, with the same files: a mirror is
-  built from the published files, and checked against them before it is pushed.
+- After the publish to the registry, each other channel receives the same version, with the same files: each copy is
+  checked against its source, the render of the release commit (DISTD-06), never against another copy. The checks are
+  `./fhevm-npm-cli check distribution exists|npm|soldeer|git` (DISTR-08 to DISTR-11).
 - A channel that cannot carry the release yet is marked as such in every guide that names it.
 - The permanent steps of a channel, as a tag on a mirror, come last, after the checks of QAR-05.
 
 #### Do
 
-- **Do** check each channel against the registry: same version, same files.
+- **Do** check each channel against its render: same version, same files (DISTR-09 to DISTR-11).
 - **Do** keep the mirror steps resumable, so that a failed run continues where it stopped.
 
 #### Don't
 
-- **Don't** build a mirror from the git tree when the registry holds build output: the files differ.
+- **Don't** check a channel against another channel: two copies can agree and both be wrong.
 - **Don't** offer a channel in a guide before it carries the release.
 
 <a id="qar-11"></a>
@@ -830,8 +831,9 @@ Before the publish, on the release candidate (QAR-03), for each artefact of the 
 3. **Every file reviewed as public text.** Every shipped file, private folders included, follows the rules of public
    text: no citation of a rule (R-01), no internal name or deployment that the package keeps from users (FR-45), no
    command of the repository, no internal link, no draft or to-do note. The comments and the error messages count.
-4. **The same list everywhere.** The mirror and the Solidity package index ship the same files as the registry
-   (QAR-10).
+4. **The same list everywhere.** The registry, the mirror, and the Solidity package index each ship the files of their
+   render of the release commit, as `./fhevm-npm-cli check distribution npm|soldeer|git` decides (DISTR-09 to
+   DISTR-11, QAR-10).
 
 The result is recorded with the release: the list of shipped files of each artefact, and who reviewed them.
 

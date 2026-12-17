@@ -429,8 +429,9 @@ Before the publish, on the release candidate (QAR-03), for each artefact of the 
 3. **Every file reviewed as public text.** Every shipped file, private folders included, follows the rules of public
    text: no citation of a rule (R-01), no internal name or deployment that the package keeps from users (FR-45), no
    command of the repository, no internal link, no draft or to-do note. The comments and the error messages count.
-4. **The same list everywhere.** The mirror and the Solidity package index ship the same files as the registry
-   (QAR-10).
+4. **The same list everywhere.** The registry, the mirror, and the Solidity package index each ship the files of their
+   render of the release commit, as `./fhevm-npm-cli check distribution npm|soldeer|git` decides (DISTR-09 to
+   DISTR-11, QAR-10).
 
 The result is recorded with the release: the list of shipped files of each artefact, and who reviewed them.
 
