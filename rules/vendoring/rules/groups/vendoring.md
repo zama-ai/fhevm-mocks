@@ -14,6 +14,8 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
+Issues: VENDI-16, VENDI-17.
+
 #### Rule
 
 Terms: TOPOD-03 workspace manifest, ND-02 live generation, VENDD-01 vendored copy and its copy owner, VENDD-02 local

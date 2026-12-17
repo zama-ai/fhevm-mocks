@@ -28,26 +28,28 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 15     | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 17     | [code.md](groups/code.md) |
 
 ## Code
 
-| ID                                          | Issue                                                              | Short issue     | Old number |
-| ------------------------------------------- | ------------------------------------------------------------------ | --------------- | ---------- |
-| [VENDI-01](entries/VENDI-01.md) `[RETIRED]` | A rewrite on a file outside files                                  | No longer used. |            |
-| [VENDI-02](entries/VENDI-02.md) `[RETIRED]` | Two copies of an entry that share a file                           | No longer used. |            |
-| [VENDI-03](entries/VENDI-03.md) `[RETIRED]` | No schema requires a digest                                        | No longer used. |            |
-| [VENDI-04](entries/VENDI-04.md) `[RETIRED]` | A vendoredFrom on an entry without a pinned copy                   | No longer used. |            |
-| [VENDI-05](entries/VENDI-05.md) `[RETIRED]` | The local source is hard-coded, and a disagreement throws          | No longer used. |            |
-| [VENDI-06](entries/VENDI-06.md) `[RETIRED]` | An owner neither published nor dev throws                          | No longer used. |            |
-| [VENDI-07](entries/VENDI-07.md) `[RETIRED]` | The writers of VENDR-02 fail on a missing folder or a partial bump | No longer used. |            |
-| [VENDI-08](entries/VENDI-08.md) `[RETIRED]` | A file that is not .sol in a pinned folder                         | No longer used. |            |
-| [VENDI-09](entries/VENDI-09.md) `[RETIRED]` | sync vendored --ci skips and writes                                | No longer used. |            |
-| [VENDI-10](entries/VENDI-10.md) `[RETIRED]` | A read failure and a wrong manifest value look alike               | No longer used. |            |
-| [VENDI-11](entries/VENDI-11.md) `[RETIRED]` | forge fmt at any version                                           | No longer used. |            |
-| [VENDI-12](entries/VENDI-12.md) `[RETIRED]` | A repository the fetch cannot read                                 | No longer used. |            |
-| [VENDI-13](entries/VENDI-13.md) `[RETIRED]` | The download cache is trusted on a file count                      | No longer used. |            |
-| [VENDI-14](entries/VENDI-14.md) `[RETIRED]` | No check reads the tags of deployedFromOlder                       | No longer used. |            |
-| [VENDI-15](entries/VENDI-15.md) `[RETIRED]` | A writing bump records an altered cache slot                       | No longer used. |            |
+| ID                                          | Issue                                                              | Short issue                                                                                               | Old number |
+| ------------------------------------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- | ---------- |
+| [VENDI-01](entries/VENDI-01.md) `[RETIRED]` | A rewrite on a file outside files                                  | No longer used.                                                                                           |            |
+| [VENDI-02](entries/VENDI-02.md) `[RETIRED]` | Two copies of an entry that share a file                           | No longer used.                                                                                           |            |
+| [VENDI-03](entries/VENDI-03.md) `[RETIRED]` | No schema requires a digest                                        | No longer used.                                                                                           |            |
+| [VENDI-04](entries/VENDI-04.md) `[RETIRED]` | A vendoredFrom on an entry without a pinned copy                   | No longer used.                                                                                           |            |
+| [VENDI-05](entries/VENDI-05.md) `[RETIRED]` | The local source is hard-coded, and a disagreement throws          | No longer used.                                                                                           |            |
+| [VENDI-06](entries/VENDI-06.md) `[RETIRED]` | An owner neither published nor dev throws                          | No longer used.                                                                                           |            |
+| [VENDI-07](entries/VENDI-07.md) `[RETIRED]` | The writers of VENDR-02 fail on a missing folder or a partial bump | No longer used.                                                                                           |            |
+| [VENDI-08](entries/VENDI-08.md) `[RETIRED]` | A file that is not .sol in a pinned folder                         | No longer used.                                                                                           |            |
+| [VENDI-09](entries/VENDI-09.md) `[RETIRED]` | sync vendored --ci skips and writes                                | No longer used.                                                                                           |            |
+| [VENDI-10](entries/VENDI-10.md) `[RETIRED]` | A read failure and a wrong manifest value look alike               | No longer used.                                                                                           |            |
+| [VENDI-11](entries/VENDI-11.md) `[RETIRED]` | forge fmt at any version                                           | No longer used.                                                                                           |            |
+| [VENDI-12](entries/VENDI-12.md) `[RETIRED]` | A repository the fetch cannot read                                 | No longer used.                                                                                           |            |
+| [VENDI-13](entries/VENDI-13.md) `[RETIRED]` | The download cache is trusted on a file count                      | No longer used.                                                                                           |            |
+| [VENDI-14](entries/VENDI-14.md) `[RETIRED]` | No check reads the tags of deployedFromOlder                       | No longer used.                                                                                           |            |
+| [VENDI-15](entries/VENDI-15.md) `[RETIRED]` | A writing bump records an altered cache slot                       | No longer used.                                                                                           |            |
+| [VENDI-16](entries/VENDI-16.md) `[TODO]`    | A copy that no vendored element declares is invisible              | A file copied by hand into a package, with no `vendored` element, passes every vendoring check.           |            |
+| [VENDI-17](entries/VENDI-17.md) `[TODO]`    | No tested recipe adds a vendored copy                              | Nothing tests how a copy is added, and the loader and the schema disagree on a new pin's `source.digest`. |            |
 
 <!-- END GENERATED INDEX -->

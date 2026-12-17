@@ -4,4 +4,44 @@
 
 Each issue is a change to the code repository, and a new or tighter check fails first. This page holds the full text of the live issues of the group, from [README.md](../README.md).
 
-No live issue is in this group yet.
+<a id="vendi-16"></a>
+
+## VENDI-16: A copy that no vendored element declares is invisible `[TODO]`
+
+> A file copied by hand into a package, with no `vendored` element, passes every vendoring check.
+
+#### Gap
+
+Every vendoring check starts from the `vendored` elements of `npm-manifest.json`: `list-vendored`, `path-status`,
+`sync vendored`, `check vendored-origin` and `check --rule VENDR-01` to `VENDR-03` see only the copies declared there.
+A file copied by hand from a source of the workspace into another package is `editable` to `path-status`, drifts from
+its source unseen, and breaks VENDR-01.4 ("only the workspace manifest declares a copy") without a finding.
+
+#### Fix
+
+A test that copies a file of a local copy's source into another package, with no `vendored` element, fails first;
+then a check compares the files of the workspace with the files of the VENDD-02 local copies' source and reports a
+file with the same content outside a declared copy.
+
+Affects VENDR-01.4.
+
+<a id="vendi-17"></a>
+
+## VENDI-17: No tested recipe adds a vendored copy `[TODO]`
+
+> Nothing tests how a copy is added, and the loader and the schema disagree on a new pin's `source.digest`.
+
+#### Gap
+
+No test adds a copy from scratch. A new VENDD-03 pinned copy is declared without `source.digest`, which the loader
+accepts so that `bump vendored` can load it (`manifest.ts`, `pinnedSourceSchema`), and which the schema rejects
+(`pinnedSource.required`, VENDR-01.3). Between the declaration and the bump, `check json-schemas` fails. A new VENDD-02
+local copy needs `files`, the copy owner's `check:vendored-origin` script (VENDR-01.6) and `sync vendored --local`;
+nothing checks that order. `rules/vendoring/README.md` gives no recipe for either.
+
+#### Fix
+
+A test adds each kind of copy to a workspace, step by step, and runs `check --rule VENDR-01` and `VENDR-02` after
+each; it fails first where a step leaves the workspace broken. Then the recipe goes in the README, as tested.
+
+Affects VENDR-01.3, VENDR-01.6.
