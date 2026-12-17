@@ -51,7 +51,7 @@ The data changes: read it from the CLI, never from memory.
   is a finding, under its sub-rule ID. Exit 2: not decided.
 - VENDR-03 reads each upstream repository with `gh` and needs `forge` at `foundry.version`. Without them it exits 2,
   as it always does in CI.
-- No make target runs `check --rule`: run it yourself.
+- `make check-vendored` runs `check --rule` for VENDR-01 and VENDR-02; run VENDR-03 yourself.
 - No command decides VENDR-01.7: follow the Agent part of `reg VENDR-01 --section check`.
 - These checks see only the copies that `npm-manifest.json` declares. No vendoring check sees a file copied by hand
   with no `vendored` element.
