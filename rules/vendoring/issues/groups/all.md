@@ -45,3 +45,63 @@ A test adds each kind of copy to a workspace, step by step, and runs `check --ru
 each; it fails first where a step leaves the workspace broken. Then the recipe goes in the README, as tested.
 
 Affects VENDR-01.3, VENDR-01.6.
+
+<a id="vendi-18"></a>
+
+## VENDI-18: VENDR-02 holds on a pinned copy with no recorded digest `[TODO]`
+
+> `check --rule VENDR-02` exits 0 on a pinned copy without `source.digest`, though VENDR-02.2 is not decided there.
+
+#### Gap
+
+A pinned copy without `source.digest` breaks VENDR-01.3. VENDR-02.2 compares the folder digest with the recorded
+digest, so it cannot be decided on that copy. `check --rule VENDR-02` still exits 0: `sync vendored` and
+`check vendored-origin` return without a finding when the digest is missing (`base/sync-vendored.ts`,
+`base/checks/vendored.ts`, "A missing digest is the schema's finding").
+
+#### Fix
+
+A test on a pinned copy without `source.digest` fails first; then `check --rule VENDR-02` exits 2 and names the copy:
+VENDR-02.2 is not decided until VENDR-01.3 holds.
+
+Affects VENDR-02.2.
+
+<a id="vendi-19"></a>
+
+## VENDI-19: Copies of two entries can overlap unseen `[TODO]`
+
+> A file in a copy of one entry and a copy of another entry, or a copy under another entry's pinned copy, gets no finding.
+
+#### Gap
+
+VENDR-01.1 forbids two copies of one entry that share a file. Across entries, nothing compares them: a second local
+copy on a dev entry that writes a file a copy of its published package already writes, or a local copy under another
+entry's pinned `relPath`, passes `check --rule VENDR-01`; only VENDR-02 fails later, on the content.
+
+#### Fix
+
+A test with two entries whose copies share one file fails first; then VENDR-01.1 reads "of one entry or of two", and
+its check compares the files of every copy of the workspace.
+
+Affects VENDR-01.1.
+
+<a id="vendi-20"></a>
+
+## VENDI-20: The writers do not stop at a previous generation `[TODO]`
+
+> `bump vendored` moves a pin under a previous generation, and `path-status` marks no `copied to:` line that reaches one.
+
+#### Gap
+
+A copy inside a previous ND-02 live generation is frozen (R-04, NR-27). `list-vendored --pinned` prints
+`bump vendored <previous generation>` as its `writer`, and `bump vendored` moves it. The `path-status` `copied to:`
+lines of a source file name a copy in a previous generation like any other, with exit 0, and `sync vendored --local`
+rewrites it.
+
+#### Fix
+
+Tests fail first, then: `bump vendored` refuses a `<prefix>` at or under `generations.<family>.previous.path`;
+`list-vendored` prints no `writer` for such a copy; the `path-status` `copied to:` line of such a copy says it is
+frozen, and `path-status` exits 1 on that source file.
+
+Affects VENDR-02.

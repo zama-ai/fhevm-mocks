@@ -15,4 +15,5 @@ without case.
 ## Test
 
 `https://github.com/Zama-ai/FHEVM.git/` and `https://github.com/zama-ai/fhevm` name the same GitHub repository;
-`https://github.com/zama-ai/fhevm-solidity` does not.
+`https://github.com/zama-ai/fhevm-solidity` does not. `./fhevm-npm-cli check --rule VENDR-01` compares
+`source.repository` values this way (VENDR-01.5).

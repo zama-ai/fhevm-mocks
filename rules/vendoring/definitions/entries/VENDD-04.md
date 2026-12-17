@@ -5,7 +5,7 @@ group: Vendoring
 name: Folder digest
 aliases:
   - content digest
-short: The `sha256-` hash of every file of a folder, path and content; a pinned copy may record one, and implies one.
+short: The `sha256-` hash of every file of a folder, path and content; a pinned copy records one (VENDR-01.3) and implies one.
 ---
 
 ## Definition

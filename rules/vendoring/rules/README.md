@@ -12,10 +12,10 @@ must hold, and how they follow upstream. The terms are in [definitions/](../defi
 
 ## Rule tags until `make ci` runs these checks
 
-`./fhevm-npm-cli check --rule` does not decide these rules yet: the scripts in [checks/](../checks/) run by hand, from
-the validator's repository. That gap holds for every rule, so the rule tag leaves it out. A rule is `HOLD` when its
-script exits 0 on the repository and its `issues` field names no open issue. Otherwise the tags of
-`.claude/skills/reg-rules/TAGS.json` apply as written.
+`./fhevm-npm-cli check --rule <ID>` decides these rules; `make ci` does not run it yet (`make check-vendored` runs
+VENDR-01 and VENDR-02). That gap holds for every rule, so the rule tag leaves it out. A rule is `HOLD` when that
+command exits 0 on the repository and its `issues` field names no open issue.
+Otherwise the tags of `.claude/skills/reg-rules/TAGS.json` apply as written.
 
 <!-- BEGIN GENERATED INDEX. Edit the entry files, then run generate-index.mjs. -->
 
@@ -40,10 +40,10 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Vendoring
 
-| ID                                       | Short rule                                                                                                                                                                                                                   | Old number | Issues             |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------ |
-| [VENDR-01](entries/VENDR-01.md) `[HOLD]` | A vendored copy is declared once, on its entry, with its kind's fields; a pinned copy records a digest, is restated only in `vendoredFrom`, and shares its generation's pin.                                                 |            | VENDI-16, VENDI-17 |
-| [VENDR-02](entries/VENDR-02.md) `[HOLD]` | Each file of a local copy equals its expected content, and the folder digest of a pinned copy equals its recorded digest; a copy is never edited by hand.                                                                    |            |                    |
-| [VENDR-03](entries/VENDR-03.md) `[HOLD]` | A pinned copy agrees with upstream at its pin: `from` and `exclude` exist, each deployed file equals `source` at its commit or an older one, the recorded digest is the implied one, and each upstream tag names its commit. |            |                    |
+| ID                                       | Short rule                                                                                                                                                                                                                                 | Old number | Issues                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------------------------- |
+| [VENDR-01](entries/VENDR-01.md) `[GAP]`  | A vendored copy is declared once, on its entry, with its kind's fields; a pinned copy records a digest, is restated only in `vendoredFrom`, and shares its generation's pin.                                                               |            | VENDI-16, VENDI-17, VENDI-19 |
+| [VENDR-02](entries/VENDR-02.md) `[GAP]`  | Each file of a local copy equals its expected content, and the folder digest of a pinned copy equals its recorded digest; a copy is never edited by hand.                                                                                  |            | VENDI-18, VENDI-20           |
+| [VENDR-03](entries/VENDR-03.md) `[HOLD]` | A pinned copy agrees with upstream at its pin: `source.from` and `source.exclude` exist, each deployed file equals `source` at its commit or an older one, the recorded digest is the implied one, and each upstream tag names its commit. |            |                              |
 
 <!-- END GENERATED INDEX -->

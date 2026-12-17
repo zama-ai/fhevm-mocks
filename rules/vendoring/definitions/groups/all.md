@@ -14,17 +14,18 @@ This page holds the full text of every live definition of [README.md](../README.
 
 A vendored copy is an element of the `vendored` array of a TOPOD-03 workspace manifest entry: `relPath`, from the
 entry's key, is its folder; `source` is what it copies; `reason` (`vendored[].reason`) says why the entry holds a copy
-instead of a dependency on `source`: no package ships `source`, the entry may not depend on the package that does
-(TOPOD-13), or `source` must be read at the copy's commit. A string `source` makes it a VENDD-02 local copy, an object
+instead of a dependency on `source`: no package ships `source`; the package that does is a TOPOD-13 private
+development package and the entry a TOPOD-06 published package, whose consumers npm could not install it for; or
+`source` must be read at the copy's commit. A string `source` makes it a VENDD-02 local copy, an object
 a VENDD-03 pinned copy; each defines its files and their expected content.
 
 Its copy owner is the entry, or the entry's TOPOD-08 dev owner when the entry is a TOPOD-06 published package.
 
 #### Test
 
-The path lies under `<key>/<relPath>` of an element of `npm-manifest.json#packages.<key>.vendored`:
-`./fhevm-npm-cli list-vendored` prints one line per copy, starting with that folder. `./fhevm-npm-cli path-status
-<path>` prints `status: vendored`, or `frozen` inside a previous generation.
+The path is a file that a local copy lists (VENDD-02), or lies at or under the `relPath` of a pinned copy (VENDD-03):
+`./fhevm-npm-cli list-vendored` prints one line per copy, starting with its folder, and `./fhevm-npm-cli path-status
+<path>` prints a `source:` line for the path.
 
 <a id="vendd-02"></a>
 
@@ -37,7 +38,7 @@ The path lies under `<key>/<relPath>` of an element of `npm-manifest.json#packag
 A local copy is a VENDD-01 vendored copy whose `source` is a string: a folder of the workspace, `./<path>` from the
 TOPOD-01 workspace root. Its files are those of `files`, in `relPath`. Each one's expected content is the `source`
 file that `renamed` maps it to, else the one of the same name, after each `rewrites` element on that file, in order,
-replaces every `from` with `to`.
+replaces every `from` with `to`. Other files may sit in `relPath`: they are not part of the copy.
 
 #### Test
 
@@ -51,31 +52,33 @@ name the copy.
 
 > A vendored copy of the `.sol` files of a repository folder at a pin: a `commit` and an optional upstream `tag`.
 
-Aliases: pinned entry, pinned vendored copy.
+Aliases: pinned vendored copy.
 
 #### Definition
 
 A pinned copy is a VENDD-01 vendored copy whose `source` names a `repository`, a folder `from` of it, and a pin
 `{ tag?, commit }`: the copy is taken at `commit`, which decides; `tag`, when present, is an upstream tag of
 `repository`. `deployed` and `deployedFromOlder` carry commits of their own: `bump vendored` does not move them
-(VENDR-02), and VENDR-01.5 does not compare them. `"ci": "digest-only"` marks a `repository` CI cannot read: CI checks
+(VENDR-02), and VENDR-01.5 does not compare them. `source.ci: "digest-only"` marks a `source.repository` CI cannot read: CI checks
 the copy by its VENDD-04 recorded digest, and still reads a VENDD-05 deployed tree.
 
-Its files are the `.sol` files under `from` at `commit`, minus `exclude`, at the same paths under `relPath`. Each one's
-expected content is the VENDD-05 deployed tree's file when that tree holds one, else the `source` file at `commit`,
+Its files are the `.sol` files under `source.from` at `source.commit`, minus `source.exclude`, at the same paths
+under `relPath`, which holds no other file: any other file changes its VENDD-04 folder digest. Each one's
+expected content is the VENDD-05 deployed tree's file when that tree holds one, else the `source` file at `source.commit`,
 either one formatted by `forge fmt` at the TOPOD-03 workspace manifest's `foundry.version`.
 
 #### Test
 
 `./fhevm-npm-cli list-vendored --pinned` prints the copy, `pinned`, with its pin. The `path-status` `source:` line
 of a path of the copy is `<repository>@<tag> <commit> <from>`, or `<repository> <commit> <from>` when there is no
-`tag`, followed by the path below `relPath`.
+`tag`, followed by the path below `relPath`: it names `source` at its pin, also for a file that the VENDD-05
+deployed tree gives.
 
 <a id="vendd-04"></a>
 
 ## VENDD-04: Folder digest `[STABLE]`
 
-> The `sha256-` hash of every file of a folder, path and content; a pinned copy may record one, and implies one.
+> The `sha256-` hash of every file of a folder, path and content; a pinned copy records one (VENDR-01.3) and implies one.
 
 Aliases: content digest.
 
@@ -106,13 +109,14 @@ copy on disk;
 The deployed tree of a VENDD-03 pinned copy that carries `deployed` is the `.sol` files under
 `<folder>/contracts/` of each folder of `deployed.folders`, in `deployed.from` of `deployed.repository` at
 `deployed.commit`, each at its path below `contracts/`. A file named `<folder>.sol`, at any depth, comes from that
-folder when it holds one; any other file from the first folder of `folders` that holds it. `deployed.tag` is a label.
-`deployedFromOlder` lists the deployed files whose `source` text is at an older `commit`; nothing is copied from it.
+folder when it holds one; any other file from the first folder of `folders` that holds it, so `folders` lists the most recently upgraded
+contracts first. `deployed.tag` is a label.
+`deployedFromOlder` lists the deployed files whose `source` text is at an older commit of `source.repository`; nothing is copied from it.
 
 #### Test
 
 The `vendored` element of the pinned copy has `deployed`; `./fhevm-npm-cli list-vendored --pinned` prints its
-`deployed` and `deployedFromOlder`.
+`deployed` and `deployedFromOlder`; `./fhevm-npm-cli check --rule VENDR-03` reads the tree (VENDR-03.2).
 
 <a id="vendd-06"></a>
 
@@ -129,4 +133,5 @@ without case.
 #### Test
 
 `https://github.com/Zama-ai/FHEVM.git/` and `https://github.com/zama-ai/fhevm` name the same GitHub repository;
-`https://github.com/zama-ai/fhevm-solidity` does not.
+`https://github.com/zama-ai/fhevm-solidity` does not. `./fhevm-npm-cli check --rule VENDR-01` compares
+`source.repository` values this way (VENDR-01.5).
