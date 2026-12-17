@@ -186,7 +186,7 @@ export function vendoredPackageKeys(workspaceRoot: string, manifest: NpmManifest
 }
 
 /**
- * Every package a selector denotes, each validated on its own. A published key or name is itself; a dev
+ * Every package a selector denotes, each validated on its own. A key or name of any other kind is itself; a dev
  * key is its published payload, PLUS the dev package itself when it declares vendored content of its own
  * — a dev owner can pin a tree that must never ship (a generation's `internal/zama-config`), and
  * `npm run check:vendored-origin` in that package has to grade both.
@@ -321,10 +321,8 @@ function selectVendoredPackages(packages: readonly LoadedPackage[], selector: st
     throw new Error(`No published package or dev owner matches '${selector}'`);
   }
 
-  if (candidate.inventory.kind === 'published') return [candidate];
-  if (candidate.inventory.kind !== 'dev') {
-    throw new Error(`No published package or dev owner matches '${selector}'`);
-  }
+  // A dev entry stands for its payload too; any other entry owns its own copies (VENDD-01).
+  if (candidate.inventory.kind !== 'dev') return [candidate].filter((pkg) => (pkg.inventory.vendored ?? []).length > 0);
   const payload = packages.find((pkg) => pkg.key === candidate.inventory.publishedRelPath);
   return [candidate, payload].filter(
     (pkg): pkg is LoadedPackage => pkg !== undefined && (pkg.inventory.vendored ?? []).length > 0,

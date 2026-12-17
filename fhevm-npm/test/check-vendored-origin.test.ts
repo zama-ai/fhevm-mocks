@@ -293,3 +293,45 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
 });
+
+test('an entry that is neither published nor dev owns its copies, and is graded (VENDD-01)', () => {
+  const workspaceRoot = mkdtempSync(join(process.cwd(), '.tmp-check-vendored-origin-helper-'));
+  try {
+    const sourceDirectory = join(workspaceRoot, 'common-vendored', 'src');
+    const destination = join(workspaceRoot, 'helper', 'vendored');
+    mkdirSync(sourceDirectory, { recursive: true });
+    mkdirSync(destination, { recursive: true });
+    writeFileSync(join(workspaceRoot, 'helper', 'package.json'), '{"name":"helper","private":true}\n');
+    writeFileSync(join(sourceDirectory, 'adapter.ts'), 'export const value = 1;\n');
+    writeFileSync(join(destination, 'adapter.ts'), 'export const value = 2;\n');
+
+    const manifest = {
+      packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+      packages: {
+        './helper': {
+          kind: 'shared-helper',
+          type: 'esm',
+          browser: false,
+          name: 'helper',
+          private: true,
+          member: true,
+          vendored: [
+            {
+              relPath: './vendored',
+              files: ['adapter.ts'],
+              source: './common-vendored/src',
+              reason: 'The helper cannot import the source package.',
+            },
+          ],
+        },
+      },
+    } satisfies NpmManifest;
+
+    const result = validateVendoredPackage(workspaceRoot, manifest, './helper');
+    assert.equal(result.packageKey, './helper');
+    assert.equal(result.violations.length, 1);
+    assert.match(result.violations[0]!.message, /differs from \.\/common-vendored\/src\/adapter\.ts/);
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+});
