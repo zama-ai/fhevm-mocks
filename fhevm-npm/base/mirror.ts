@@ -857,22 +857,55 @@ class MirrorRun {
       this.checked(`main = ${this.mirrorMain} holds the highest release ${this.mirrorHighestTag}: nothing to do`);
       return;
     }
+    const highest = this.mirrorHighestTag;
     this.fetchCommit(this.url, 'refs/heads/main', this.mirrorMain);
-    this.fetchCommit(this.url, `refs/tags/${this.mirrorHighestTag}`, this.tagObject(this.mirrorHighestTag));
+    this.fetchCommit(this.url, `refs/tags/${highest}`, this.tagObject(highest));
+    // The target is the release, on its line, before main points at it.
+    const releaseTree = this.git(['rev-parse', '-q', '--verify', `refs/tags/${highest}:${this.path}`], { ok: true });
+    if (releaseTree === undefined)
+      throw new MirrorFailure(`no tag ${highest} here (git fetch --tags): main is not moved`);
+    if (this.treeOf(target) !== releaseTree) {
+      throw new MirrorFailure(
+        `the mirror's tag ${highest} (${target}) does not hold exactly ${this.path} of ${highest}: main is not moved`,
+      );
+    }
+    const highestMatch = RELEASE_TAG.exec(highest);
+    const highestLine = `refs/heads/release/${highestMatch?.[1] ?? '?'}.${highestMatch?.[2] ?? '?'}.x`;
+    const lineTip = this.mirrorRefs.get(highestLine) ?? '';
+    if (lineTip === '')
+      throw new MirrorFailure(`the mirror has no ${highestLine.slice('refs/heads/'.length)}: main is not moved`);
+    this.fetchCommit(this.url, highestLine, lineTip);
+    if (this.git(['merge-base', '--is-ancestor', target, lineTip], { ok: true }) === undefined) {
+      throw new MirrorFailure(`the mirror's tag ${highest} (${target}) is not on its line: main is not moved`);
+    }
+    // Forward only (DISTR-11.4): a fast-forward; or a forced update, with a lease, from the empty first commit or
+    // from an older release, onto the first release of a new line, which has no parent.
     const forward = this.git(['merge-base', '--is-ancestor', this.mirrorMain, target], { ok: true }) !== undefined;
     const emptyStart =
       this.parentsOf(this.mirrorMain).length === 0 &&
       this.treeOf(this.mirrorMain) === this.git(['hash-object', '-t', 'tree', '/dev/null']);
-    if (!forward && !emptyStart) {
+    const onRelease = [...this.mirrorRefs.keys()].some(
+      (ref) => /^refs\/tags\/v\d+\.\d+\.\d+$/.test(ref) && refTarget(this.mirrorRefs, ref) === this.mirrorMain,
+    );
+    if (!forward && !emptyStart && !onRelease) {
       throw new MirrorFailure(
-        `main (${this.mirrorMain}) is not behind ${this.mirrorHighestTag} (${target}): main only moves forward; look at it`,
+        `main (${this.mirrorMain}) is neither behind ${highest} (${target}), nor the empty first commit, nor a ` +
+          'release: main only moves forward; look at it',
       );
     }
-    this.would(`move main from ${this.mirrorMain} to ${this.mirrorHighestTag} (${target})`, () =>
-      this.mirrorGit(
-        ['push', '-q', `--force-with-lease=refs/heads/main:${this.mirrorMain}`, this.url, `${target}:refs/heads/main`],
-        'cannot push main',
-      ),
+    this.would(
+      `${forward ? 'fast-forward' : 'force, with a lease,'} main from ${this.mirrorMain} to ${highest} (${target})`,
+      () =>
+        this.mirrorGit(
+          [
+            'push',
+            '-q',
+            `--force-with-lease=refs/heads/main:${this.mirrorMain}`,
+            this.url,
+            `${target}:refs/heads/main`,
+          ],
+          'cannot push main',
+        ),
     );
     if (!this.options.dryRun) this.requireMirrorBranchAt('main', target);
   }
@@ -1185,7 +1218,11 @@ class MirrorRun {
     const mainTarget =
       this.mirrorHighestTag === '' ? '' : refTarget(this.mirrorRefs, `refs/tags/${this.mirrorHighestTag}`);
     const mainHolds =
-      mainTarget !== '' && mainTarget === this.mirrorMain ? ` (the highest release ${this.mirrorHighestTag})` : '';
+      mainTarget === ''
+        ? ''
+        : mainTarget === this.mirrorMain
+          ? ` (the highest release ${this.mirrorHighestTag})`
+          : ` (behind the highest release ${this.mirrorHighestTag}: run 'main ${this.tag}')`;
     this.io.print(`  mirror main:    ${this.mirrorMain || 'none'}${mainHolds}`);
     const line =
       this.mirrorTip === ''
@@ -1207,7 +1244,8 @@ class MirrorRun {
     if (localPreview !== '') next = 'push';
     if (commit !== '') next = 'draft-release';
     if (release?.draft === true) next = 'publish';
-    if (this.mirrorTag !== '') next = mainTarget !== '' && mainTarget !== this.mirrorMain ? 'main' : 'final-check';
+    // After publish, final-check; main, when behind, is said on its own line above, so the order of the steps holds.
+    if (this.mirrorTag !== '') next = 'final-check';
     this.next(`'${next} ${this.tag}'`);
   }
 

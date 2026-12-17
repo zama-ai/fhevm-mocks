@@ -432,3 +432,59 @@ withWorld(
   ['0.14.0'],
   manifestOf('rendered'),
 );
+
+/** Two lines on the mirror, by hand: release/0.13.x holds v0.13.0, release/0.14.x v0.14.0, both tagged; main on v0.13.0. */
+function twoLines(world: World): { readonly old: string; readonly next: string } {
+  const old = buildLike(world, 'v0.13.0', '');
+  const next = buildLike(world, 'v0.14.0', '');
+  git(world.source, [
+    'push',
+    '-q',
+    world.mirror,
+    `${old}:refs/heads/release/0.13.x`,
+    `${next}:refs/heads/release/0.14.x`,
+    `${old}:refs/heads/main`,
+    `${old}:refs/tags/v0.13.0`,
+    `${next}:refs/tags/v0.14.0`,
+  ]);
+  return { old, next };
+}
+
+withWorld(
+  'main moves, by a forced update with a lease, from an older release onto the first release of a new line',
+  async (world) => {
+    const { next } = twoLines(world);
+    assert.equal(await step(world, 'main', 'v0.14.0'), 0, world.printed.join('\n'));
+    assert.equal(git(world.mirror, ['rev-parse', 'refs/heads/main']), next);
+    assert.ok(world.printed.some((line) => line.startsWith('force, with a lease, main from')));
+  },
+  ['0.13.0', '0.14.0'],
+  manifestOf('tree', '0.13.0'),
+);
+
+withWorld(
+  'main does not move to a tag that does not hold its release, or that is not on its line',
+  async (world) => {
+    const { old } = twoLines(world);
+    // The mirror's v0.14.0 tag, and its line, on a commit that holds v0.13.0's files.
+    const wrong = git(world.source, ['commit-tree', git(world.source, ['rev-parse', 'v0.13.0:pkg']), '-m', 'wrong']);
+    const line = git(world.mirror, ['rev-parse', 'refs/heads/release/0.14.x']);
+    git(world.source, [
+      'push',
+      '-q',
+      '--force',
+      world.mirror,
+      `${wrong}:refs/tags/v0.14.0`,
+      `${wrong}:refs/heads/release/0.14.x`,
+    ]);
+    assert.equal(await step(world, 'main', 'v0.14.0'), 1);
+    git(world.source, ['push', '-q', '--force', world.mirror, `${line}:refs/heads/release/0.14.x`]);
+    // The right files, but off the line.
+    const offLine = buildLike(world, 'v0.14.0', old);
+    git(world.source, ['push', '-q', '--force', world.mirror, `${offLine}:refs/tags/v0.14.0`]);
+    assert.equal(await step(world, 'main', 'v0.14.0'), 1);
+    assert.equal(git(world.mirror, ['rev-parse', 'refs/heads/main']), old);
+  },
+  ['0.13.0', '0.14.0'],
+  manifestOf('tree', '0.13.0'),
+);
