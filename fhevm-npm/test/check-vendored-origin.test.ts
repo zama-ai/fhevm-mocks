@@ -335,3 +335,101 @@ test('an entry that is neither published nor dev owns its copies, and is graded 
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
 });
+
+test('each finding of check vendored-origin carries the sub-rule it breaks (VENDR-01, VENDR-02)', () => {
+  const workspaceRoot = mkdtempSync(join(process.cwd(), '.tmp-check-vendored-origin-subrules-'));
+  try {
+    const source = join(workspaceRoot, 'common-vendored', 'src');
+    mkdirSync(source, { recursive: true });
+    writeFileSync(join(source, 'a.ts'), 'export const a = 1;\n');
+    writeFileSync(join(source, 'b.ts'), 'export const b = 1;\n');
+    const copy = (relPath: string, files: Record<string, string>): void => {
+      mkdirSync(join(workspaceRoot, 'lib', relPath), { recursive: true });
+      for (const [file, content] of Object.entries(files))
+        writeFileSync(join(workspaceRoot, 'lib', relPath, file), content);
+    };
+    copy('drift', { 'a.ts': 'drift\n' });
+    copy('missing', {});
+    copy('notFound', { 'a.ts': 'export const a = 1;\n' });
+    copy('leftBehind', { 'b.ts': 'export const bb = 1;\n' });
+    copy('pinned', { 'X.sol': 'contract X {}\n' });
+    writeFileSync(join(workspaceRoot, 'lib', 'package.json'), '{"name":"lib"}\n');
+
+    const local = (relPath: string, extra: Record<string, unknown> = {}) => ({
+      relPath: `./${relPath}`,
+      source: './common-vendored/src',
+      files: ['a.ts'],
+      reason: 'r',
+      ...extra,
+    });
+    const manifest = {
+      packageJson: { published: { required: ['name'], excluded: ['private'] } },
+      packages: {
+        './lib': {
+          kind: 'shared-helper',
+          type: 'esm',
+          browser: false,
+          name: 'lib',
+          member: true,
+          vendored: [
+            local('drift'),
+            local('missing'),
+            local('notFound', { rewrites: [{ file: 'a.ts', from: 'absent', to: 'x' }] }),
+            local('leftBehind', { files: ['b.ts'], rewrites: [{ file: 'b.ts', from: 'b', to: 'bb' }] }),
+            local('noFiles', { files: undefined }),
+            local('noSource', { source: './nowhere' }),
+            {
+              relPath: './pinned',
+              source: {
+                repository: 'https://github.com/example/repository',
+                tag: 'v1',
+                commit: '0123456789abcdef0123456789abcdef01234567',
+                from: 'contracts',
+                digest: 'sha256-recorded',
+              },
+              reason: 'r',
+            },
+            {
+              relPath: './gone',
+              source: {
+                repository: 'https://github.com/example/repository',
+                tag: 'v1',
+                commit: '0123456789abcdef0123456789abcdef01234567',
+                from: 'contracts',
+                digest: 'sha256-recorded',
+              },
+              reason: 'r',
+            },
+          ],
+        },
+      },
+    } as unknown as NpmManifest;
+
+    const found = validateVendoredPackage(workspaceRoot, manifest, './lib').violations.map(
+      (violation) => `${violation.subRule ?? 'none'} ${violation.message}`,
+    );
+    const expected: Record<string, string> = {
+      'drift/': 'VENDR-02.1',
+      'missing/': 'VENDR-02.1',
+      'notFound/': 'VENDR-02.1',
+      'leftBehind/': 'VENDR-01.1',
+      './noFiles': 'VENDR-01.1',
+      './noSource': 'VENDR-02.1',
+      './pinned': 'VENDR-02.2',
+      './gone': 'VENDR-02.2',
+      vendoredFrom: 'VENDR-01.4',
+    };
+    for (const [marker, subRule] of Object.entries(expected)) {
+      assert.ok(
+        found.some((line) => line.includes(marker) && line.startsWith(`${subRule} `)),
+        `${marker} under ${subRule}: ${JSON.stringify(found, undefined, 2)}`,
+      );
+    }
+    assert.ok(
+      found.every((line) => !line.startsWith('none ')),
+      JSON.stringify(found, undefined, 2),
+    );
+  } finally {
+    rmSync(workspaceRoot, { recursive: true, force: true });
+  }
+});

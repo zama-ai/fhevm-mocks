@@ -3,7 +3,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 
 import type { NpmManifest, NpmManifestEntry } from '../../manifest.ts';
-import type { Violation, ViolationTag } from '../diagnostics.ts';
+import { type SubRuleId, type Violation, type ViolationTag, subRuleField } from '../diagnostics.ts';
 import { vendoredDigest } from '../vendored-digest.ts';
 import { type LoadedPackage, loadPackages } from '../npm.ts';
 
@@ -234,7 +234,7 @@ function validateLoadedPackage(
   const spend = emptySpend();
 
   for (const message of validateVendoredMetadata(published.packageJson, entries)) {
-    violation({ successes, violations, spend }, published.key, message);
+    violation({ successes, violations, spend }, published.key, message, 'VENDR-01.4');
   }
 
   for (const entry of entries) {
@@ -340,7 +340,13 @@ function selectVendoredPackages(packages: readonly LoadedPackage[], selector: st
 function validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntry, output: MutableOutput): void {
   const destination = safeResolve(published.directory, entry.relPath, 'vendored destination');
   if (!isDirectory(destination)) {
-    violation(output, published.key, `${entry.relPath}: vendored destination directory does not exist`, 'NR-42a');
+    violation(
+      output,
+      published.key,
+      `${entry.relPath}: vendored destination directory does not exist`,
+      'VENDR-02.2',
+      'NR-42a',
+    );
     return;
   }
 
@@ -348,7 +354,7 @@ function validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntr
   try {
     actual = vendoredDigest(destination);
   } catch (error) {
-    violation(output, published.key, `${entry.relPath}: ${errorMessage(error)}`, 'NR-42a');
+    violation(output, published.key, `${entry.relPath}: ${errorMessage(error)}`, 'VENDR-02.2', 'NR-42a');
     return;
   }
 
@@ -360,6 +366,7 @@ function validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntr
       published.key,
       `${entry.relPath}: content is ${actual}, but npm-manifest.json records ${entry.source.digest}. ` +
         `The copies were edited, or the pin moved — run 'fhevm-npm sync vendored' to rewrite them from ${entry.source.tag}.`,
+      'VENDR-02.2',
       'NR-42a',
     );
     return;
@@ -387,13 +394,13 @@ function validateLocalEntry(
   const sourceDirectory = safeResolve(workspaceRoot, entry.source, 'vendored source');
 
   if (!existsSync(sourceDirectory)) {
-    violation(output, published.key, `${entry.relPath}: source '${entry.source}' does not exist`);
+    violation(output, published.key, `${entry.relPath}: source '${entry.source}' does not exist`, 'VENDR-02.1');
     return;
   }
 
   const files = [...(entry.files ?? [])].sort();
   if (files.length === 0) {
-    violation(output, published.key, `${entry.relPath}: names no files to compare`);
+    violation(output, published.key, `${entry.relPath}: names no files to compare`, 'VENDR-01.1');
     return;
   }
 
@@ -419,17 +426,30 @@ function compareLocalFile(
   const sourceFile = safeResolve(sourceDirectory, sourceFileName(mapping, file), 'common-vendored file');
   const destinationFile = safeResolve(destination, file, 'vendored destination file');
   if (!existsSync(sourceFile)) {
-    violation(output, published.key, `${workspacePath(workspaceRoot, destinationFile)}: source file is missing`);
+    violation(
+      output,
+      published.key,
+      `${workspacePath(workspaceRoot, destinationFile)}: source file is missing`,
+      'VENDR-02.1',
+    );
     return;
   }
   if (!existsSync(destinationFile)) {
-    violation(output, published.key, `${workspacePath(workspaceRoot, destinationFile)}: vendored file is missing`);
+    violation(
+      output,
+      published.key,
+      `${workspacePath(workspaceRoot, destinationFile)}: vendored file is missing`,
+      'VENDR-02.1',
+    );
     return;
   }
 
   const expectation = expectedVendoredContent(readFileSync(sourceFile, 'utf8'), mapping, file);
   if (expectation.error !== undefined) {
-    violation(output, published.key, `${workspacePath(workspaceRoot, destinationFile)}: ${expectation.error}`);
+    // A rewrite whose `to` brings its `from` back breaks the declaration (VENDR-01.1); one whose `from` is absent,
+    // the copy (VENDR-02.1).
+    const subRule = expectation.error.startsWith('rewrite left') ? 'VENDR-01.1' : 'VENDR-02.1';
+    violation(output, published.key, `${workspacePath(workspaceRoot, destinationFile)}: ${expectation.error}`, subRule);
     return;
   }
   const expected = expectation.content;
@@ -439,6 +459,7 @@ function compareLocalFile(
       output,
       published.key,
       `${workspacePath(workspaceRoot, destinationFile)}: differs from ${workspacePath(workspaceRoot, sourceFile)}`,
+      'VENDR-02.1',
     );
   }
 }
@@ -523,13 +544,15 @@ function isDirectory(directory: string): boolean {
 
 type MutableOutput = { readonly successes: string[]; readonly violations: Violation[]; readonly spend: SpendTotals };
 
+/** One finding, under the sub-rule it breaks, which `check --rule` reports it under. */
 function violation(
   output: MutableOutput,
   packageKey: string,
   message: string,
+  subRule: SubRuleId,
   rule: ViolationTag = 'vendored-origin',
 ): void {
-  output.violations.push({ rule, packageKey, message });
+  output.violations.push({ rule, ...subRuleField(subRule), packageKey, message });
 }
 
 function errorMessage(error: unknown): string {
