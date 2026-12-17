@@ -46,15 +46,13 @@ TypeScript (git) for its `0.0.0` exemption.
 
 <a id="versr-02"></a>
 
-## VERSR-02 `[GAP]`
+## VERSR-02 `[HOLD]`
 
 > Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VERSI-06.
 
 #### Rule
 
@@ -85,7 +83,7 @@ version of the payload that the plugin's `file:` link resolves to.
 To change: edit `versions.json`, then run `./fhevm-npm-cli version apply`; never edit a derived version by hand. When
 a generated file no longer matches its pattern, run the generator the finding names; when a consumer lock records no
 version, `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`. In a previous generation, set the
-package's `versions.json` value to its `package.json` version; `version apply` refuses to change it (planned, VERSI-06).
+package's `versions.json` value to its `package.json` version; `version apply` refuses to change it.
 
 #### Check
 
@@ -124,15 +122,13 @@ Exit 2: not decided. Level: TypeScript.
 
 <a id="versr-04"></a>
 
-## VERSR-04 `[GAP]`
+## VERSR-04 `[HOLD]`
 
 > A central version is never below the highest release of its package on the same `X.Y` line.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VERSI-07.
 
 #### Rule
 
@@ -146,7 +142,7 @@ tag `HEAD` reaches.
 version's, in SemVer precedence. Equal is allowed.
 
 To fix a finding: raise the central version to at least that release in `versions.json`, then run
-`./fhevm-npm-cli version apply`. It refuses to apply a central version below a release (planned, VERSI-07); `--allow-downgrade`
+`./fhevm-npm-cli version apply`. With the release tags fetched, it refuses to apply a central version below a release; `--allow-downgrade`
 does not lift that refusal.
 
 #### Check
