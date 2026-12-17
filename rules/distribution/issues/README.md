@@ -41,7 +41,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [DISTI-05](entries/DISTI-05.md) `[RETIRED]` | npm and the Git copy compared only in the Soldeer workflow        | No longer used.                                                                                                   |            |
 | [DISTI-06](entries/DISTI-06.md) `[RETIRED]` | No network check of the destinations                              | No longer used.                                                                                                   |            |
 | [DISTI-07](entries/DISTI-07.md) `[TODO]`    | No write has run through the mirror engine yet                    | forge-mirror.sh and forge-mirror-by-hand.sh call the mirror command, but no release has been mirrored through it. |            |
-| [DISTI-08](entries/DISTI-08.md) `[TODO]`    | No two-way sync                                                   | no rendered Git render, no check distribution git-sync, no import.                                                |            |
+| [DISTI-08](entries/DISTI-08.md) `[TODO]`    | No two-way push                                                   | no push of a two-way destination through mirror-<tag> and a pull request; no import has run here.                 |            |
 | [DISTI-09](entries/DISTI-09.md) `[RETIRED]` | final-check fails on the releases before the forge install marker | No longer used.                                                                                                   |            |
 
 <!-- END GENERATED INDEX -->

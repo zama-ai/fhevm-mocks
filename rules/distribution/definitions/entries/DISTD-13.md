@@ -13,4 +13,4 @@ relative to the destination's root. It is not a DISTD-07 compared file.
 
 ## Test
 
-`./fhevm-npm-cli check distribution git-sync <key> -v` lists them (planned).
+`./fhevm-npm-cli check distribution git-sync <key> -v` lists them.

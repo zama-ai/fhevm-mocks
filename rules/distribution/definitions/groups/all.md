@@ -209,7 +209,7 @@ ahead (ours changed), behind (theirs changed), diverged (both changed).
 
 #### Test
 
-`./fhevm-npm-cli check distribution git-sync <key>` prints the state (planned).
+`./fhevm-npm-cli check distribution git-sync <key>` prints the state.
 
 <a id="distd-11"></a>
 
@@ -226,7 +226,7 @@ DISTR-12.
 
 #### Test
 
-`./fhevm-npm-cli mirror import <key> --dry-run` prints what it would write (planned).
+`./fhevm-npm-cli mirror import <key> --dry-run` prints what it would write.
 
 <a id="distd-12"></a>
 
@@ -245,7 +245,7 @@ An owned value is a value in a file of a `two-way` DISTD-10 destination that thi
 
 #### Test
 
-`./fhevm-npm-cli check distribution git-sync <key>` names each owned value changed in theirs since base (planned).
+`./fhevm-npm-cli check distribution git-sync <key>` names each owned value changed in theirs since base.
 
 <a id="distd-13"></a>
 
@@ -260,7 +260,7 @@ relative to the destination's root. It is not a DISTD-07 compared file.
 
 #### Test
 
-`./fhevm-npm-cli check distribution git-sync <key> -v` lists them (planned).
+`./fhevm-npm-cli check distribution git-sync <key> -v` lists them.
 
 <a id="distd-14"></a>
 

@@ -17,4 +17,4 @@ An owned value is a value in a file of a `two-way` DISTD-10 destination that thi
 
 ## Test
 
-`./fhevm-npm-cli check distribution git-sync <key>` names each owned value changed in theirs since base (planned).
+`./fhevm-npm-cli check distribution git-sync <key>` names each owned value changed in theirs since base.

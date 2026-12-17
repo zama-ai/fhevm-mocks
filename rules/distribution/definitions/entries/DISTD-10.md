@@ -23,4 +23,4 @@ ahead (ours changed), behind (theirs changed), diverged (both changed).
 
 ## Test
 
-`./fhevm-npm-cli check distribution git-sync <key>` prints the state (planned).
+`./fhevm-npm-cli check distribution git-sync <key>` prints the state.

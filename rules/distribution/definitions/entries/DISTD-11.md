@@ -15,4 +15,4 @@ DISTR-12.
 
 ## Test
 
-`./fhevm-npm-cli mirror import <key> --dry-run` prints what it would write (planned).
+`./fhevm-npm-cli mirror import <key> --dry-run` prints what it would write.
