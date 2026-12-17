@@ -2,9 +2,11 @@
 id: VENDR-03
 tag: HOLD
 group: Vendoring
-short: 'A pinned copy agrees with upstream at its pin: `source.from` and `source.exclude` exist, each deployed file equals `source` at its commit or an older one, the recorded digest is the implied one, and each upstream tag names its commit.'
+short: 'A pinned copy agrees with its upstream at its pin: `source.from` and `source.exclude` exist, each deployed file equals `source` at its commit or an older one, the recorded digest is the implied one, and `source.tag` and each `deployedFromOlder[].tag` name their commit.'
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
+issues:
+  - VENDI-18
 ---
 
 ## Rule
@@ -12,8 +14,8 @@ params:
 Terms: VENDD-03 pinned copy and its pin, VENDD-04 recorded and implied digest, VENDD-05 deployed tree.
 
 Scope: every pinned copy, as `./fhevm-npm-cli list-vendored --pinned --root {param:root}` lists them. Needs
-`source.repository` and `deployed.repository` of each pinned copy, and `forge` at `foundry.version`; without them, not
-decided.
+`source.repository` and `deployed.repository` of each pinned copy, read with `gh` or from the download cache, and
+`forge` at `foundry.version`; without them, not decided.
 
 **VENDR-03.1** `source.from` at `source.commit` holds `.sol` files outside `source.exclude`, and each file of
 `source.exclude` is a `.sol` file there.

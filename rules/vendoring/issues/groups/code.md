@@ -27,9 +27,9 @@ Affects VENDR-01.4.
 
 <a id="vendi-17"></a>
 
-## VENDI-17: No tested recipe adds a vendored copy `[TODO]`
+## VENDI-17: No tested recipe adds or deletes a vendored copy `[TODO]`
 
-> Nothing tests how a copy is added, and the loader and the schema disagree on a new pin's `source.digest`.
+> Nothing tests how a copy is added or deleted, and the loader and the schema disagree on a new pin's `source.digest`.
 
 #### Gap
 
@@ -37,34 +37,36 @@ No test adds a copy from scratch. A new VENDD-03 pinned copy is declared without
 accepts so that `bump vendored` can load it (`manifest.ts`, `pinnedSourceSchema`), and which the schema rejects
 (`pinnedSource.required`, VENDR-01.3). Between the declaration and the bump, `check json-schemas` fails. A new VENDD-02
 local copy needs `files`, the copy owner's `check:vendored-origin` script (VENDR-01.6) and `sync vendored --local`;
-nothing checks that order. `rules/vendoring/README.md` gives no recipe for either.
+nothing checks that order. Deleting the last copy of an entry must also drop the `vendored` key (the schema's
+`minItems: 1`) and, for its copy owner, `check:vendored-origin` (VENDR-01.6); no test deletes a copy either.
 
 #### Fix
 
-A test adds each kind of copy to a workspace, step by step, and runs `check --rule VENDR-01` and `VENDR-02` after
+A test adds, then deletes, each kind of copy to a workspace, step by step, and runs `check --rule VENDR-01` and `VENDR-02` after
 each; it fails first where a step leaves the workspace broken. Then the recipe goes in the README, as tested.
 
 Affects VENDR-01.3, VENDR-01.6.
 
 <a id="vendi-18"></a>
 
-## VENDI-18: VENDR-02 holds on a pinned copy with no recorded digest `[TODO]`
+## VENDI-18: VENDR-02 and VENDR-03 hold on a pinned copy with no recorded digest `[TODO]`
 
-> `check --rule VENDR-02` exits 0 on a pinned copy without `source.digest`, though VENDR-02.2 is not decided there.
+> `check --rule VENDR-02` and `VENDR-03` exit 0 on a pinned copy without `source.digest`, though VENDR-02.2 and VENDR-03.3 are not decided there.
 
 #### Gap
 
-A pinned copy without `source.digest` breaks VENDR-01.3. VENDR-02.2 compares the folder digest with the recorded
-digest, so it cannot be decided on that copy. `check --rule VENDR-02` still exits 0: `sync vendored` and
+A pinned copy without `source.digest` breaks VENDR-01.3. VENDR-02.2 and VENDR-03.3 compare a digest with the
+recorded digest, so neither can be decided on that copy. `check --rule VENDR-02` still exits 0: `sync vendored` and
 `check vendored-origin` return without a finding when the digest is missing (`base/sync-vendored.ts`,
-`base/checks/vendored.ts`, "A missing digest is the schema's finding").
+`base/checks/vendored.ts`, "A missing digest is the schema's finding"); `check --rule VENDR-03` too
+(`base/bump-vendored.ts`, `contentDecision`).
 
 #### Fix
 
-A test on a pinned copy without `source.digest` fails first; then `check --rule VENDR-02` exits 2 and names the copy:
-VENDR-02.2 is not decided until VENDR-01.3 holds.
+A test on a pinned copy without `source.digest` fails first; then `check --rule VENDR-02` and `VENDR-03` exit 2 and name the
+copy: VENDR-02.2 and VENDR-03.3 are not decided until VENDR-01.3 holds.
 
-Affects VENDR-02.2.
+Affects VENDR-02.2, VENDR-03.3.
 
 <a id="vendi-19"></a>
 
@@ -96,12 +98,58 @@ Affects VENDR-01.1.
 A copy inside a previous ND-02 live generation is frozen (R-04, NR-27). `list-vendored --pinned` prints
 `bump vendored <previous generation>` as its `writer`, and `bump vendored` moves it. The `path-status` `copied to:`
 lines of a source file name a copy in a previous generation like any other, with exit 0, and `sync vendored --local`
-rewrites it.
+rewrites it. A frozen copy is also reached through a generated source: `path-status cleartext-config.json` prints
+no `copied to:` line, yet `make generate` turns it into `common-vendored/src/cleartext-config-v13.ts`, which a frozen
+copy takes. The `bump-vendored` example in the `Makefile` names `<vN-1>`, and the second `reason:` line of
+`path-status` on a frozen pinned copy names `bump vendored <previous generation>`. No `check --rule VENDR-0N` sees a
+write to a frozen copy; `check generation-parity` sees it once committed.
 
 #### Fix
 
 Tests fail first, then: `bump vendored` refuses a `<prefix>` at or under `generations.<family>.previous.path`;
 `list-vendored` prints no `writer` for such a copy; the `path-status` `copied to:` line of such a copy says it is
-frozen, and `path-status` exits 1 on that source file.
+frozen, and `path-status` exits 1 on that source file and on the file it is generated from; `path-status` prints no
+`bump vendored` line on a frozen copy; the `Makefile` example names `<vN>`.
+
+Affects VENDR-02.4.
+
+<a id="vendi-21"></a>
+
+## VENDI-21: bump vendored compares repositories with case `[TODO]`
+
+> `bump vendored` takes two pins whose repositories differ only in ASCII case for two repositories, against VENDD-06.
+
+#### Gap
+
+VENDD-06 compares GitHub repositories without ASCII case, and VENDR-01.5's CEL check does (`lowerAscii()`).
+`normalizeRepository` in `base/bump-vendored.ts` strips a trailing `/` and `.git` and keeps the case, so `bump
+vendored` and `--repository` count `Zama-ai/fhevm` and `zama-ai/fhevm` as two repositories: the bump asks for
+`--repository`, moves one, and VENDR-01.5 then fails. VENDR-03.4 reads the tags of one repository twice. Today's data
+is all lower case.
+
+#### Fix
+
+A test with two pins that differ only in case fails first; then `normalizeRepository` folds ASCII case.
 
 Affects VENDR-02.
+
+<a id="vendi-22"></a>
+
+## VENDI-22: No command says which files a deployed tree gives `[TODO]`
+
+> `path-status` names `source` for every file of a pinned copy, also for a file whose content comes from its deployed tree.
+
+#### Gap
+
+The expected content of a file of a VENDD-03 pinned copy comes from its VENDD-05 deployed tree when that tree holds
+the file, at the `commit` of a `deployedFromOlder` element when one lists it. `path-status` prints the `source:` line
+of `source` at its pin for every file: on `host-contracts-cleartext/v14/pkg/src/contracts/InputVerifier.sol` it names
+fhevm at v0.14.7, while the file holds the deployed text, equal to `source` at v0.12.5. A reader who compares the copy
+with that line finds a difference and takes it for an edit.
+
+#### Fix
+
+A test on such a file fails first; then `path-status` prints a `deployed:` line, `<deployed.repository>
+<deployed.commit> <folder>/contracts/<path>`, with the `deployedFromOlder` tag when one lists the file.
+
+Affects VENDD-05.

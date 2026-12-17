@@ -19,13 +19,16 @@ development package and the entry a TOPOD-06 published package, whose consumers 
 `source` must be read at the copy's commit. A string `source` makes it a VENDD-02 local copy, an object
 a VENDD-03 pinned copy; each defines its files and their expected content.
 
-Its copy owner is the entry, or the entry's TOPOD-08 dev owner when the entry is a TOPOD-06 published package.
+Its copy owner is the entry, or the entry's TOPOD-08 dev owner when the entry is a TOPOD-06 published package. Its
+writer is the command that `./fhevm-npm-cli list-vendored` prints after `writer`: `sync vendored --local` for a local
+copy; `bump vendored <package>` for a pinned copy, the one command that moves its pin and its VENDD-04 recorded digest.
+`sync vendored` rewrites the files of a pinned copy at its pin; it is not its writer.
 
 #### Test
 
-The path is a file that a local copy lists (VENDD-02), or lies at or under the `relPath` of a pinned copy (VENDD-03):
-`./fhevm-npm-cli list-vendored` prints one line per copy, starting with its folder, and `./fhevm-npm-cli path-status
-<path>` prints a `source:` line for the path.
+`./fhevm-npm-cli list-vendored` prints one line per element of `vendored` in a `packages` entry of
+`npm-manifest.json`, starting with `<key>/<relPath>`. Whether a path belongs to a copy is the Test of VENDD-02 and
+VENDD-03.
 
 <a id="vendd-02"></a>
 
@@ -36,7 +39,7 @@ The path is a file that a local copy lists (VENDD-02), or lies at or under the `
 #### Definition
 
 A local copy is a VENDD-01 vendored copy whose `source` is a string: a folder of the workspace, `./<path>` from the
-TOPOD-01 workspace root. Its files are those of `files`, in `relPath`. Each one's expected content is the `source`
+TOPOD-01 workspace root. Its files are the file names that `files` lists, directly in `relPath`. Each one's expected content is the `source`
 file that `renamed` maps it to, else the one of the same name, after each `rewrites` element on that file, in order,
 replaces every `from` with `to`. Other files may sit in `relPath`: they are not part of the copy.
 
@@ -56,23 +59,24 @@ Aliases: pinned vendored copy.
 
 #### Definition
 
-A pinned copy is a VENDD-01 vendored copy whose `source` names a `repository`, a folder `from` of it, and a pin
-`{ tag?, commit }`: the copy is taken at `commit`, which decides; `tag`, when present, is an upstream tag of
-`repository`. `deployed` and `deployedFromOlder` carry commits of their own: `bump vendored` does not move them
-(VENDR-02), and VENDR-01.5 does not compare them. `source.ci: "digest-only"` marks a `source.repository` CI cannot read: CI checks
-the copy by its VENDD-04 recorded digest, and still reads a VENDD-05 deployed tree.
+A pinned copy is a VENDD-01 vendored copy whose `source` names a `repository` on github.com (VENDD-06), a folder
+`from` of it, written without `./`, and a pin `{ tag?, commit }`: the copy is taken at `commit`, which decides; `tag`,
+when present, is a tag of `repository`. Its upstream is `source.repository`, and `deployed.repository` when it has a
+VENDD-05 deployed tree. `deployed` and `deployedFromOlder` carry commits of their own: `bump vendored` does not move
+them (VENDR-02), and VENDR-01.5 does not compare them. `source.ci: "digest-only"` marks a `source.repository` CI cannot
+read: CI checks the copy by its VENDD-04 recorded digest, and still reads a VENDD-05 deployed tree.
 
-Its files are the `.sol` files under `source.from` at `source.commit`, minus `source.exclude`, at the same paths
-under `relPath`, which holds no other file: any other file changes its VENDD-04 folder digest. Each one's
-expected content is the VENDD-05 deployed tree's file when that tree holds one, else the `source` file at `source.commit`,
-either one formatted by `forge fmt` at the TOPOD-03 workspace manifest's `foundry.version`.
+Its files are the `.sol` files under `source.from` at `source.commit`, minus `source.exclude`, at the same paths under
+`relPath`, which holds no other file: any other file changes its VENDD-04 folder digest. Each one's expected content is
+the VENDD-05 deployed tree's file when that tree holds one, else the `source` file at `source.commit`, either one
+formatted by `forge fmt` at the TOPOD-03 workspace manifest's `foundry.version`.
 
 #### Test
 
-`./fhevm-npm-cli list-vendored --pinned` prints the copy, `pinned`, with its pin. The `path-status` `source:` line
-of a path of the copy is `<repository>@<tag> <commit> <from>`, or `<repository> <commit> <from>` when there is no
-`tag`, followed by the path below `relPath`: it names `source` at its pin, also for a file that the VENDD-05
-deployed tree gives.
+`./fhevm-npm-cli list-vendored --pinned` prints the copy, `pinned`, with its pin. The `path-status` `source:` line of a
+path of the copy is `<repository>@<tag> <commit> <from>`, or `<repository> <commit> <from>` when there is no `tag`,
+followed by the path below `relPath`. It names where the file sits in `source`, not what a file that the VENDD-05
+deployed tree gives holds; no command prints that yet (VENDI-22).
 
 <a id="vendd-04"></a>
 
@@ -111,12 +115,12 @@ The deployed tree of a VENDD-03 pinned copy that carries `deployed` is the `.sol
 `deployed.commit`, each at its path below `contracts/`. A file named `<folder>.sol`, at any depth, comes from that
 folder when it holds one; any other file from the first folder of `folders` that holds it, so `folders` lists the most recently upgraded
 contracts first. `deployed.tag` is a label.
-`deployedFromOlder` lists the deployed files whose `source` text is at an older commit of `source.repository`; nothing is copied from it.
+`deployedFromOlder` lists the deployed files, relative to `source.from`, whose `source` text is at an older commit of `source.repository`; nothing is copied from it.
 
 #### Test
 
 The `vendored` element of the pinned copy has `deployed`; `./fhevm-npm-cli list-vendored --pinned` prints its
-`deployed` and `deployedFromOlder`; `./fhevm-npm-cli check --rule VENDR-03` reads the tree (VENDR-03.2).
+`deployed` and `deployedFromOlder`; `./fhevm-npm-cli check --rule VENDR-03` reads the tree (VENDR-03.2). No command prints which files it gives (VENDI-22).
 
 <a id="vendd-06"></a>
 

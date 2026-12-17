@@ -15,10 +15,13 @@ development package and the entry a TOPOD-06 published package, whose consumers 
 `source` must be read at the copy's commit. A string `source` makes it a VENDD-02 local copy, an object
 a VENDD-03 pinned copy; each defines its files and their expected content.
 
-Its copy owner is the entry, or the entry's TOPOD-08 dev owner when the entry is a TOPOD-06 published package.
+Its copy owner is the entry, or the entry's TOPOD-08 dev owner when the entry is a TOPOD-06 published package. Its
+writer is the command that `./fhevm-npm-cli list-vendored` prints after `writer`: `sync vendored --local` for a local
+copy; `bump vendored <package>` for a pinned copy, the one command that moves its pin and its VENDD-04 recorded digest.
+`sync vendored` rewrites the files of a pinned copy at its pin; it is not its writer.
 
 ## Test
 
-The path is a file that a local copy lists (VENDD-02), or lies at or under the `relPath` of a pinned copy (VENDD-03):
-`./fhevm-npm-cli list-vendored` prints one line per copy, starting with its folder, and `./fhevm-npm-cli path-status
-<path>` prints a `source:` line for the path.
+`./fhevm-npm-cli list-vendored` prints one line per element of `vendored` in a `packages` entry of
+`npm-manifest.json`, starting with `<key>/<relPath>`. Whether a path belongs to a copy is the Test of VENDD-02 and
+VENDD-03.
