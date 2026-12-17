@@ -386,10 +386,21 @@ function inspectMirror(edit?: MirrorEdit, world: World = rightWorld()): Promise<
 }
 
 test('DISTR-11 holds on a mirror with each release tagged on its line, main at the highest, only mirror commits', async () => {
-  const result = await inspectMirror();
+  let commits: Readonly<Record<string, string>> = {};
+  const result = await inspectMirror((_git, c) => {
+    commits = c;
+  });
   assert.deepEqual(lines(result), []);
   assert.deepEqual(result.undecided, []);
-  assert.deepEqual(result.checked, [`${FORGE}: ${REPOSITORY} holds 2 release(s) on its layout, only mirror commits`]);
+  // DISTD-16: -v marks each commit on an owned ref.
+  assert.deepEqual(
+    [...result.checked].sort(),
+    [
+      `${FORGE}: ${REPOSITORY} holds 2 release(s) on its layout, only mirror commits`,
+      `${FORGE}: ${commits['m0'] ?? ''} mirror commit of v0.14.0`,
+      `${FORGE}: ${commits['m1'] ?? ''} mirror commit of v0.14.1`,
+    ].sort(),
+  );
 });
 
 test('DISTR-11.1: a missing tag, a prerelease tag: each a finding', async () => {
@@ -428,7 +439,7 @@ test('DISTR-11.5: a foreign commit on an owned ref, a release written twice: eac
       git('update-ref', 'refs/heads/release/0.14.x', foreign);
     }),
     'DISTR-11.5',
-    '("a hand edit") on an owned ref is neither a mirror commit nor a merge of mirror-<tag>',
+    '("a hand edit") on an owned ref is not mirror: neither a mirror commit nor a merge of mirror-<tag>',
   );
   hits(
     await inspectMirror((git, c) => {
@@ -457,6 +468,10 @@ test('DISTR-11.5: the merge commit of a mirror-<tag> pull request is a mirror wr
     git('tag', '-f', 'v0.14.1', merge);
   });
   assert.deepEqual(lines(result), []);
+  assert.ok(
+    result.checked.some((line) => /^\S+: [0-9a-f]{40} not mirror: the merge of mirror-<tag>$/.test(line)),
+    result.checked.join('\n'),
+  );
 });
 
 test('DISTR-11.6: a release the mirror holds and npm does not is a finding', async () => {

@@ -20,6 +20,8 @@ const WORKSPACE_ROOT = join(import.meta.dirname, '..', '..');
 const MANIFEST = loadNpmManifest(join(WORKSPACE_ROOT, 'npm-manifest.json'));
 const PACKAGE = 'sdk-cleartext-publish-package.yml';
 const GUARD_RUN = './fhevm-npm-cli distribution can-publish "${PAYLOAD}" --to npm --ref "${REF}"';
+const SOLDEER = 'sdk-cleartext-publish-forge-soldeer.yml';
+const SOLDEER_GUARD_RUN = './fhevm-npm-cli distribution can-publish "./${PAYLOAD}" --to soldeer --ref "${REF}"';
 
 /** Judges a copy of the real workflows, `edit` applied to the text of each file it names. */
 function inspectCopy(edits: Readonly<Record<string, (text: string) => string>> = {}): GuardsInspection {
@@ -51,14 +53,94 @@ function replaceOnce(text: string, from: string, to: string): string {
   return text.replace(from, to);
 }
 
-test('DISTR-06 holds on the real workflows: the one job that writes to npmjs.com is guarded', () => {
+test('DISTR-06 holds on the real workflows: the job that writes to npmjs.com and the one that pushes to Soldeer are guarded', () => {
   const result = inspectCopy();
   assert.deepEqual(lines(result), []);
   assert.deepEqual(result.undecided, []);
   assert.deepEqual(result.guarded, [
+    `${WORKFLOWS_DIR}/${SOLDEER}: job publish pushes to soldeer.xyz (step "Push to Soldeer"), guarded by "Refuse a payload the manifest does not publish to Soldeer"`,
     `${WORKFLOWS_DIR}/${PACKAGE}: job publish writes to npmjs.com (step "Publish to npm"), guarded by "Refuse a payload the manifest does not publish to npm"`,
   ]);
 });
+
+test('DISTR-06.1: the Soldeer workflow of 2c0fc919, with no guard, is a finding; the guard refuses a payload Soldeer does not get', () => {
+  const before = execFileSync('git', ['show', `2c0fc919:${WORKFLOWS_DIR}/${SOLDEER}`], {
+    cwd: WORKSPACE_ROOT,
+    encoding: 'utf8',
+  });
+  assert.deepEqual(lines(inspectCopy({ [SOLDEER]: () => before })), [
+    `${WORKFLOWS_DIR}/${SOLDEER}: DISTR-06.1: job publish pushes to soldeer.xyz (step "Push to Soldeer") with no distribution can-publish --to soldeer before it, in that job or a job it needs`,
+  ]);
+  assert.deepEqual(canPublish({ manifest: MANIFEST, key: './hardhat/v3/fhevm-hardhat-template/pkg', to: 'soldeer' }), [
+    './hardhat/v3/fhevm-hardhat-template/pkg has no soldeer destination: its distribution does not name soldeer (DISTD-01)',
+  ]);
+});
+
+test('DISTR-06: a forge soldeer push --dry-run is not a write', () => {
+  const workflow = [
+    'name: rehearse',
+    'on: workflow_dispatch',
+    'jobs:',
+    '  zip:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: Build the zip',
+    '        run: forge soldeer push "${NAME}~${VERSION}" ./pkg --dry-run --skip-warnings',
+    '',
+  ].join('\n');
+  assert.deepEqual(lines(inspectCopy({ 'rehearse.yml': () => workflow })), []);
+  const real = workflow.replace(' --dry-run', '');
+  assert.deepEqual(lines(inspectCopy({ 'rehearse.yml': () => real })), [
+    `${WORKFLOWS_DIR}/rehearse.yml: DISTR-06.1: job zip pushes to soldeer.xyz (step "Build the zip") with no distribution can-publish --to soldeer before it, in that job or a job it needs`,
+  ]);
+});
+
+const SOLDEER_MUTANTS: readonly {
+  readonly name: string;
+  readonly subRule: string;
+  readonly fragment: string;
+  readonly edit: (text: string) => string;
+}[] = [
+  {
+    name: 'a guard on npm before the Soldeer push',
+    subRule: 'DISTR-06.1',
+    fragment: 'with no distribution can-publish --to soldeer before it',
+    edit: (text) => replaceOnce(text, SOLDEER_GUARD_RUN, SOLDEER_GUARD_RUN.replace('--to soldeer', '--to npm')),
+  },
+  {
+    name: 'a Soldeer guard without --ref',
+    subRule: 'DISTR-06.2',
+    fragment: 'has no --ref',
+    edit: (text) => replaceOnce(text, SOLDEER_GUARD_RUN, SOLDEER_GUARD_RUN.replace(' --ref "${REF}"', '')),
+  },
+  {
+    name: 'a Soldeer guard job that reads a secret',
+    subRule: 'DISTR-06.1',
+    fragment: 'runs in job guard, which holds a credential (reads secrets.)',
+    edit: (text) =>
+      replaceOnce(
+        text,
+        `          REF: \${{ github.ref }}\n        run: ${SOLDEER_GUARD_RUN}`,
+        `          REF: \${{ github.ref }}\n          TOKEN: \${{ secrets.SOLDEER_TOKEN }}\n        run: ${SOLDEER_GUARD_RUN}`,
+      ),
+  },
+  {
+    name: 'a Soldeer guard whose failure does not stop the job',
+    subRule: 'DISTR-06.1',
+    fragment: 'does not stop the job',
+    edit: (text) => replaceOnce(text, SOLDEER_GUARD_RUN, `${SOLDEER_GUARD_RUN} || true`),
+  },
+];
+
+for (const mutant of SOLDEER_MUTANTS) {
+  test(`${mutant.subRule}: ${mutant.name} is a finding`, () => {
+    const result = inspectCopy({ [SOLDEER]: mutant.edit });
+    assert.ok(
+      lines(result).some((line) => line.includes(`: ${mutant.subRule}: `) && line.includes(mutant.fragment)),
+      JSON.stringify(result, undefined, 2),
+    );
+  });
+}
 
 test('the Hardhat 2 plugin workflow, restored, publishes through the guarded workflow, whose guard refuses it', () => {
   const restored = execFileSync(
