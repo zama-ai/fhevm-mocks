@@ -276,7 +276,7 @@ Never delete an entry file. Retire the entry instead. A retired entry stays reti
 2. Set `tag: RETIRED`.
 3. If the kind has term fields, and another entry replaces the retired one, move the values of the term lists to the term lists of that entry, as the skill of the kind describes.
 4. Empty every term list of the retired entry, as in `[]`. Its title stays, so that the index still names it. Its other fields stay as they were. A retired entry needs no field that a `requiredWhen` would ask for, and `--verify-commands` skips it.
-5. Set the summary field, the one that `KIND.json` marks `"summary": true`, to `Merged into <ID>.` or `No longer used.`, with the real ID in place of `<ID>`.
+5. Set the summary field, the one that `KIND.json` marks `"summary": true`, to `Merged into <ID>.`, `Replaced by <ID>.` or `No longer used.`, with the real ID in place of `<ID>`. The ID may name an entry of another book; an ID of the same book must name a live entry.
 6. Delete the text. In its place, write the same sentence as a quote, such as `> Merged into AD-01.` A title can stay. Nothing else can.
 7. Run the script, then search the repository for the retired ID and the values you noted. Give the rule tag `[STALE]` to each rule that cites them, as in "Change an entry".
 

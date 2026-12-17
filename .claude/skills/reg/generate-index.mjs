@@ -329,7 +329,7 @@ function loadKind(indexFile) {
 
   ID_PATTERN = new RegExp(`^([A-Z]*)${LETTER}-(\\d{2,})${suffix}$`);
   RETIRED_SUMMARY = new RegExp(
-    `^(?:Merged into (${idInText})\\.|No longer used\\.)$`,
+    `^(?:(Merged into|Replaced by) (${idInText})\\.|No longer used\\.)$`,
   );
   // A tag written in brackets, as the index shows it, from TAGS.json.
   TAG_IN_TEXT = new RegExp(`\\[(?:${Object.keys(TAGS).join("|")})\\]`);
@@ -1879,12 +1879,12 @@ function checkRetired(list) {
 
     if (match === null) {
       errors.push(
-        `${entry.path}: the "${SUMMARY.key}" of a retired ${NOUN} must be "Merged into <ID>." or "No longer used."`,
+        `${entry.path}: the "${SUMMARY.key}" of a retired ${NOUN} must be "Merged into <ID>.", "Replaced by <ID>." or "No longer used."`,
       );
       continue;
     }
 
-    checkReplacement(entry, match[1], byId);
+    checkReplacement(entry, match[1], match[2], byId);
 
     const lines = entry.body.split("\n").filter((line) => line.trim() !== "");
     const titles = lines.filter((line) => /^#{1,6} /.test(line));
@@ -1902,21 +1902,24 @@ function checkRetired(list) {
  * Checks the entry that a retired entry merges into. An entry of another
  * registry cannot be checked here, so the skill lists it as a check by hand.
  */
-function checkReplacement(entry, targetId, byId) {
+function checkReplacement(entry, form, targetId, byId) {
   if (targetId === undefined) return;
+
+  // "Merged into" and "Replaced by" take the same checks; each message keeps the form the entry wrote.
+  const verb = form.toLowerCase();
 
   const target = byId.get(targetId);
   const sameFolder = ID_PATTERN.exec(targetId)?.[1] === PREFIX;
 
   if (targetId === entry.id) {
-    errors.push(`${entry.path}: a ${NOUN} cannot be merged into itself`);
+    errors.push(`${entry.path}: a ${NOUN} cannot be ${verb} itself`);
   } else if (sameFolder && target === undefined) {
     errors.push(
-      `${entry.path}: it is merged into ${targetId}, which does not exist`,
+      `${entry.path}: it is ${verb} ${targetId}, which does not exist`,
     );
   } else if (target?.tag === RETIRED) {
     errors.push(
-      `${entry.path}: it is merged into ${targetId}, which is retired too. Merge it into a live ${NOUN}`,
+      `${entry.path}: it is ${verb} ${targetId}, which is retired too. Point it at a live ${NOUN}`,
     );
   }
 }
