@@ -38,24 +38,11 @@ To add a payload: add its key to `versions.json` at its manifest place, then run
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-01 --root {param:root}` (planned), run from the validator's repository.
-Each line is one finding, under the sub-rule ID it starts with; a note line says when VERSR-01.4 has nothing to check.
-Exit 0: VERSR-01 holds. Exit 1: findings, schema pattern errors under VERSR-01.1. Exit 2: not decided: no readable
-`versions.json`, or a package at `0.0.0` and the tags not fetched (a shallow clone, or no `v*` tag). Level: the schema
-for .1; TypeScript for .2 and .3; CEL for .4.
-
-Until it exists: `rules/versioning/checks/VERSR-01.sh {param:root}`, run from the validator's repository. It runs `version check`, which decides VERSR-01.1 to .3 under the old ID NR-36 and checks VERSR-02 too, then decides VERSR-01.4 itself.
-
-Agent:
-
-> Run `./fhevm-npm-cli version list --root {param:root}`. Report each `central` that does not match
-> `^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$`
-> (VERSR-01.1). For VERSR-01.4: in `{param:root}/npm-manifest.json#generations`, a folder `current` or `previous.path`
-> has its `X.Y`, as the D-02 table gives it (`v<N>`: `0.<N>`), none if `NEVER_RELEASED_GENERATIONS`
-> (`fhevm-npm/base/generation-names.ts`) lists it. Report each key inside such a folder whose `central` does not start
-> with that line and `.`, and each other key, against the one current line if there is one. Skip a `0.0.0` key with no
-> release: no tag `vX.Y.Z` without `-` such that this command says `X.Y.Z`:
-> `git show vX.Y.Z:$(git rev-parse --show-prefix)<key without ./>/package.json`. Nothing found: "VERSR-01 holds".
+Script: `./fhevm-npm-cli check --rule VERSR-01 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: VERSR-01 holds. Exit 1: findings, schema pattern errors under
+VERSR-01.1. Exit 2: not decided: no readable `versions.json`, or a package at `0.0.0` off its line and the tags not
+fetched (a shallow clone, or no `v*` tag). Level: the schema for .1; TypeScript for .2 and .3; CEL for .4, and
+TypeScript (git) for its `0.0.0` exemption.
 
 <a id="versr-02"></a>
 
@@ -100,16 +87,10 @@ package's `versions.json` value to its `package.json` version; `version apply` r
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-02 --root {param:root}` (planned), run from the validator's repository.
-Each line is one finding, under the sub-rule ID it starts with. Exit 0: VERSR-02 holds. Exit 1: findings. Exit 2: not
-decided. Level: TypeScript (lockfiles and file text); the schema for the form of `versionPattern`.
-
-Until it exists: `rules/versioning/checks/VERSR-02.sh {param:root}`, run from the validator's repository. It runs `version check`, `check consumer-lockfiles` and `sync hh-v2-constants --check`, which print the old IDs NR-37, NR-66 and NR-88 and check more than VERSR-02.
-
-Agent:
-
-> For each key of `./fhevm-npm-cli version list --root {param:root}`, report each node of a `package-lock.json` (of an installation root, VERSR-02.2; of an isolated
-> consumer, VERSR-02.4) that resolves to the key's folder and has no `version`. Nothing found: "VERSR-02 holds".
+Script: `./fhevm-npm-cli check --rule VERSR-02 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: VERSR-02 holds. Exit 1: findings. Exit 2: not decided, also
+while `versions.json` breaks VERSR-01. Level: TypeScript (lockfiles and file text); the schema for the form of
+`versionPattern`.
 
 <a id="versr-03"></a>
 
@@ -134,19 +115,10 @@ to another payload carries the rendered range of the payload the link resolves t
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}` (planned), run from the validator's repository,
-judges the `publish render` output. `./fhevm-npm-cli publish check <payload>` judges the packed tarball, its range
-findings under VERSR-03.1. Each line is one finding, under the sub-rule ID it starts with. Exit 0: VERSR-03 holds.
-Exit 1: findings. Exit 2: not decided. Level: TypeScript.
-
-Until it exists: `rules/versioning/checks/VERSR-03.sh {param:root}`, run from the validator's repository. It judges the `publish render` output of each npm-released payload, each link resolved by folder; the tarball is `publish check`'s, in the publish job.
-
-Agent:
-
-> For each key in scope, run `./fhevm-npm-cli publish render <key> --root {param:root}`. For each `-` line with a
-> `file:` path, resolve the path from the key's folder; the `+` line under it must be the rendered range of the
-> `central` that `./fhevm-npm-cli version list --root {param:root}` gives that folder. Report each other `+` value with
-> the key, the dependency and both values. Nothing found: "VERSR-03 holds".
+Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}`, run from the validator's repository, judges the
+DISTD-06 npm render. `./fhevm-npm-cli publish check <payload>` judges the packed tarball, its range findings under
+VERSR-03.1. Each line is one finding, under the sub-rule ID it starts with. Exit 0: VERSR-03 holds. Exit 1: findings.
+Exit 2: not decided. Level: TypeScript.
 
 <a id="versr-04"></a>
 
@@ -175,18 +147,6 @@ does not lift that refusal.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-04 --root {param:root}` (planned), run where the tags are fetched. Each
-line is one finding, under the sub-rule ID it starts with. Exit 0: VERSR-04 holds, said per package with no release
-on its line. Exit 1: findings. Exit 2: not decided, when the clone is shallow or holds no `v*` tag. Level: TypeScript
-(git).
-
-Until it exists: `rules/versioning/checks/VERSR-04.sh {param:root}`, run from the validator's repository. It decides VERSR-04.1 from the tags reachable from `HEAD`.
-
-Agent:
-
-> In `{param:root}`: if `git rev-parse --is-shallow-repository` prints `true` or `git tag -l 'v*'` prints nothing,
-> report "VERSR-04 not decided" and stop. For each key `./fhevm-npm-cli version list --root {param:root}` prints
-> outside a `previous.path` folder, with `central` `X.Y.…`: for each tag of `git tag --merged HEAD -l 'vX.Y.*'` with
-> no `-`, read the `version` of `git show <tag>:$(git rev-parse --show-prefix)<key without ./>/package.json`; the tag
-> is a release when it equals the tag without `v`. Report the key when its `central` is below the highest release,
-> a prerelease counting below its own release (`X.Y.Z-0` < `X.Y.Z`), with both. Nothing found: "VERSR-04 holds".
+Script: `./fhevm-npm-cli check --rule VERSR-04 --root {param:root}`, run where the tags are fetched. Each line is one
+finding, under the sub-rule ID it starts with. Exit 0: VERSR-04 holds. Exit 1: findings. Exit 2: not decided, when the
+clone is shallow or holds no `v*` tag. Level: TypeScript (git).

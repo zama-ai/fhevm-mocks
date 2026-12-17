@@ -31,21 +31,8 @@ To add a payload: add its key to `versions.json` at its manifest place, then run
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-01 --root {param:root}` (planned), run from the validator's repository.
-Each line is one finding, under the sub-rule ID it starts with; a note line says when VERSR-01.4 has nothing to check.
-Exit 0: VERSR-01 holds. Exit 1: findings, schema pattern errors under VERSR-01.1. Exit 2: not decided: no readable
-`versions.json`, or a package at `0.0.0` and the tags not fetched (a shallow clone, or no `v*` tag). Level: the schema
-for .1; TypeScript for .2 and .3; CEL for .4.
-
-Until it exists: `rules/versioning/checks/VERSR-01.sh {param:root}`, run from the validator's repository. It runs `version check`, which decides VERSR-01.1 to .3 under the old ID NR-36 and checks VERSR-02 too, then decides VERSR-01.4 itself.
-
-Agent:
-
-> Run `./fhevm-npm-cli version list --root {param:root}`. Report each `central` that does not match
-> `^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9]*[A-Za-z-][0-9A-Za-z-]*))*)?$`
-> (VERSR-01.1). For VERSR-01.4: in `{param:root}/npm-manifest.json#generations`, a folder `current` or `previous.path`
-> has its `X.Y`, as the D-02 table gives it (`v<N>`: `0.<N>`), none if `NEVER_RELEASED_GENERATIONS`
-> (`fhevm-npm/base/generation-names.ts`) lists it. Report each key inside such a folder whose `central` does not start
-> with that line and `.`, and each other key, against the one current line if there is one. Skip a `0.0.0` key with no
-> release: no tag `vX.Y.Z` without `-` such that this command says `X.Y.Z`:
-> `git show vX.Y.Z:$(git rev-parse --show-prefix)<key without ./>/package.json`. Nothing found: "VERSR-01 holds".
+Script: `./fhevm-npm-cli check --rule VERSR-01 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: VERSR-01 holds. Exit 1: findings, schema pattern errors under
+VERSR-01.1. Exit 2: not decided: no readable `versions.json`, or a package at `0.0.0` off its line and the tags not
+fetched (a shallow clone, or no `v*` tag). Level: the schema for .1; TypeScript for .2 and .3; CEL for .4, and
+TypeScript (git) for its `0.0.0` exemption.

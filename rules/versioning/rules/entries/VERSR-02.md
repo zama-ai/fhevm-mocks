@@ -40,13 +40,7 @@ package's `versions.json` value to its `package.json` version; `version apply` r
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-02 --root {param:root}` (planned), run from the validator's repository.
-Each line is one finding, under the sub-rule ID it starts with. Exit 0: VERSR-02 holds. Exit 1: findings. Exit 2: not
-decided. Level: TypeScript (lockfiles and file text); the schema for the form of `versionPattern`.
-
-Until it exists: `rules/versioning/checks/VERSR-02.sh {param:root}`, run from the validator's repository. It runs `version check`, `check consumer-lockfiles` and `sync hh-v2-constants --check`, which print the old IDs NR-37, NR-66 and NR-88 and check more than VERSR-02.
-
-Agent:
-
-> For each key of `./fhevm-npm-cli version list --root {param:root}`, report each node of a `package-lock.json` (of an installation root, VERSR-02.2; of an isolated
-> consumer, VERSR-02.4) that resolves to the key's folder and has no `version`. Nothing found: "VERSR-02 holds".
+Script: `./fhevm-npm-cli check --rule VERSR-02 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: VERSR-02 holds. Exit 1: findings. Exit 2: not decided, also
+while `versions.json` breaks VERSR-01. Level: TypeScript (lockfiles and file text); the schema for the form of
+`versionPattern`.
