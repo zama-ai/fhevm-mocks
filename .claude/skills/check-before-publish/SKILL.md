@@ -1,6 +1,6 @@
 ---
 name: check-before-publish
-description: Run the network checks that `make ci` leaves out, before a publish or a release - chain addresses in sync with zama-ai/protocol-registry-internal, every live host contract at the version of its vendored source, the fhetest deployment blocks proven on chain, @fhevm/sdk, @fhevm/solidity (npmjs) and @fhevm-solidity (Soldeer) published at their minimum version, the READMEs and CHANGELOGs up to date, the address table of DebugZamaConfig.sol in sync with upstream ZamaConfig.sol and the registry, and the live chain tests at the latest block (sdk-cleartext-tests-latest-nightly.yml) green on the commit. Reports, never fixes; starts the workflow only after asking. Use when the user is about to publish or release a package, or types /check-before-publish.
+description: Run the network checks that `make ci` leaves out, before a publish or a release - chain addresses in sync with zama-ai/protocol-registry-internal, every live host contract at the version of its vendored source, the fhetest deployment blocks proven on chain, @fhevm/sdk, @fhevm/solidity (npmjs) and @fhevm-solidity (Soldeer) published at their minimum version, the READMEs and CHANGELOGs up to date, the address table of DebugZamaConfig.sol in sync with upstream ZamaConfig.sol and the registry, the live chain tests at the latest block (sdk-cleartext-tests-latest-nightly.yml) green on the commit, and every destination (npm, Soldeer, the Git mirror) holding every earlier release equal to its render. Reports, never fixes; starts the workflow only after asking. Use when the user is about to publish or release a package, or types /check-before-publish.
 ---
 
 # Check before publish
@@ -65,6 +65,18 @@ Run each one, even when an earlier one fails, and keep its full output:
    (`test-engine run --latest --no-wallet --strict`), with the QuickNode RPCs of the repository secrets. See
    [Check 7](#check-7-the-live-chains-at-the-latest-block). It takes up to 90 minutes: start it first, run the other
    checks while it runs, and report it last.
+8. The destinations hold every earlier release (DISTR-08 to DISTR-11), read-only and without credentials:
+
+   ```sh
+   ./fhevm-npm-cli check distribution exists -v
+   ./fhevm-npm-cli check distribution npm --all -v
+   ./fhevm-npm-cli check distribution soldeer --all -v
+   ./fhevm-npm-cli check distribution git --all -v
+   ```
+
+   Each passes on exit 0 and fails on exit 1, with each finding under its sub-rule. Exit 2 is not checked, not a
+   pass: name its `not decided` lines. An earlier release of a payload with a build is always exit 2 for
+   `npm --all`: only its own release run decided it (DISTR-09.2).
 
 `--chain <key>` narrows checks 2 and 3 to one host (`bsc_testnet`) or one `group.host` (`testnet.bsc_testnet`):
 use it only to look again at a failure, never in place of the full run.
@@ -141,7 +153,7 @@ check 5.
 ## Report
 
 Give a table: check, rule, pass or fail, and for each failure the lines of output that say what differs, or for
-check 5 the proof of each finding. Then say plainly whether the publish can go ahead: only when all seven pass.
+check 5 the proof of each finding. Then say plainly whether the publish can go ahead: only when all eight pass, check 8's exit 2 named.
 
 ## When a check fails
 
@@ -159,6 +171,8 @@ Change nothing. Report the failure and the command that would fix it, and ask th
   which version.
 - check 6: the copy follows upstream, never the reverse. Propose the edit of `DebugZamaConfig.sol` from upstream and
   from the registry; when upstream and the registry disagree, the user decides.
+- check 8: a destination lacks a release, or holds other bytes than its render. Name the release and the
+  destination; the user decides. Never publish, push or tag to fix it.
 - check 7: a chain moved past what the code knows, or a test is wrong. Give the failing tests and their output; the
   user decides. Never re-run a failed run to get a pass.
 - check 5: list the findings and propose the text of each fix. Edit a README or a CHANGELOG only when the user

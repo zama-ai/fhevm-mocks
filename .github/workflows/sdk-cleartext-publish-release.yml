@@ -9,7 +9,8 @@ name: sdk-cleartext-publish-release
 # sdk-cleartext-publish-forge-soldeer.yml, also run by hand with a tag. A failed step stops the ones after it.
 #
 # All or nothing: before step 1, the `rehearse` job packs and checks all three payloads together, with
-# `publish rehearse` (the registry phase and the audit included), and the `soldeer-check` job runs step 4's
+# `publish rehearse` (the registry phase and the audit included), checks that the destinations hold every earlier
+# release (`check distribution exists|npm|soldeer|git`), and the `soldeer-check` job runs step 4's
 # checks with nothing pushed (the Soldeer project exists, the version is not there with other files, pkg/ is
 # what npm will publish, the zip holds exactly pkg/, the Soldeer token reaches the called workflow and
 # soldeer.xyz accepts it). A payload a later step would refuse therefore stops the
@@ -101,6 +102,29 @@ jobs:
       # Every payload with distribution.npm.release here in npm-manifest.json: the three steps below.
       - name: Rehearse the release
         run: ./fhevm-npm-cli publish rehearse
+
+      # The destinations that already hold earlier releases (MODEL 9.4): each exists, npm, Soldeer and the Git mirror
+      # each hold every earlier release of this line equal to its render, read-only and without credentials. A finding
+      # (exit 1) stops the release; not decided (exit 2: an unreachable destination, an earlier release of a payload
+      # with a build, which only its own release run decided) is a warning.
+      - name: Check the destinations of earlier releases (DISTR-08 to DISTR-11)
+        run: |
+          set -uo pipefail
+          status=0
+          for args in 'exists' 'npm --all' 'soldeer --all' 'git --all'; do
+            echo "::group::check distribution ${args}"
+            # shellcheck disable=SC2086 # the words of args are separate arguments
+            ./fhevm-npm-cli check distribution ${args} -v
+            code=$?
+            echo "::endgroup::"
+            if [[ "$code" -eq 1 ]]; then
+              echo "::error::check distribution ${args}: findings (above)"
+              status=1
+            elif [[ "$code" -ne 0 ]]; then
+              echo "::warning::check distribution ${args}: not decided (exit ${code}, above)"
+            fi
+          done
+          exit "$status"
 
   # Step 4's checks, before anything is published (see the header). No secret: the push job is skipped.
   soldeer-check:
