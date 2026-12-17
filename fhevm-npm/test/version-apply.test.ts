@@ -319,3 +319,25 @@ test('VERSR-02: version apply accepts setting a previous generation back to its 
     rmSync(workspace, { recursive: true, force: true });
   }
 });
+
+test('VERSR-04: version apply refuses a committed central version below a release too (VERSI-09)', () => {
+  const workspace = committedVersioningTree();
+  try {
+    const plugin = './hardhat/v3/plugin/pkg';
+    const pluginJson = join(workspace, 'hardhat', 'v3', 'plugin', 'pkg', 'package.json');
+    const pkg = JSON.parse(readFileSync(pluginJson, 'utf8')) as Record<string, unknown>;
+    writeFileSync(pluginJson, `${JSON.stringify({ ...pkg, version: '0.14.3' }, null, 2)}\n`);
+    setCentral(workspace, plugin, '0.14.3');
+    gitIn(workspace, 'commit', '--quiet', '-am', 'release');
+    gitIn(workspace, 'tag', 'v0.14.3');
+
+    setCentral(workspace, plugin, '0.14.2');
+    gitIn(workspace, 'commit', '--quiet', '-am', 'a value below the release, committed');
+    assert.throws(
+      () => planVersionApply(workspace, SOURCE_MANIFEST),
+      /\.\/hardhat\/v3\/plugin\/pkg at 0\.14\.2 is below its release 0\.14\.3/,
+    );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});

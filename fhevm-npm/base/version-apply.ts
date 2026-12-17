@@ -178,11 +178,18 @@ function refusePreviousGeneration(
 
 /**
  * VERSR-04: no central version below the highest release on its line that HEAD reaches, whatever --allow-downgrade
- * says. Without the release tags, the comparison with HEAD stands alone.
+ * says: every central version outside a previous generation, changed or committed. Without the release tags, the
+ * comparison with HEAD stands alone.
  */
-function refuseBelowRelease(workspaceRoot: string, transitions: readonly CentralTransition[], git: GitRunner): void {
-  if (transitions.length === 0 || tagsNotFetched(workspaceRoot, git) !== undefined) return;
-  const refused = transitions.flatMap(({ key, to }) => {
+function refuseBelowRelease(
+  workspaceRoot: string,
+  versions: VersionsFile,
+  frozenVersions: ReadonlyMap<string, string | undefined>,
+  git: GitRunner,
+): void {
+  if (tagsNotFetched(workspaceRoot, git) !== undefined) return;
+  const judged = Object.entries(versions.packages).filter(([key]) => !frozenVersions.has(key));
+  const refused = judged.flatMap(([key, to]) => {
     const parsed = parseVersion(to);
     if (parsed === undefined) return [];
     const line = `${String(parsed.major)}.${String(parsed.minor)}`;
@@ -230,7 +237,7 @@ export function planVersionApply(
       ? centralDiffAgainstHead(workspaceRoot, versions, allowDowngrade, git, frozenVersions)
       : [];
   refusePreviousGeneration(previous, frozenVersions, transitions);
-  refuseBelowRelease(workspaceRoot, transitions, git);
+  refuseBelowRelease(workspaceRoot, versions, frozenVersions, git);
   return {
     transitions,
     writes: outsideFolders(
