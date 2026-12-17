@@ -350,7 +350,7 @@ Evidence:
 
 - `gh release view v0.14.0` shows `targetCommitish: release/0.14.x`, a branch name: the tag went on whatever the tip was when the release was created. Fix: create the next release with the commit of the provenance as its target.
 
-A user installs a mirror or a source by its tag, and tools pick the latest release by its tag. A tag is permanent in
+A user installs a Git destination or a source by its tag, and tools pick the latest release by its tag. A tag is permanent in
 the repositories of the organisation: once pushed, it can be neither moved nor deleted. A tag on the wrong commit, or
 under the wrong name, stays wrong for good, so it is checked before it is created and again after.
 
@@ -374,8 +374,9 @@ After the tag is created:
 - **The GitHub release.** It exists, its name is the tag, its notes are the approved notes (QAR-04a), and its flags
   match the version: a pre-release is marked as one; a final release is marked as the latest only when its version is
   the highest of every line, so that a patch of an older line never takes the place of the newest line.
-- **The mirror.** The tag of the same name on each mirror points to the mirror commit that holds the published files
-  (QAR-10).
+- **Each Git destination.** The tag of the same name on each `git` destination is on the commit the
+  [DISTD-09](../../../distribution/definitions/entries/DISTD-09.md) layout names: the mirror commit, or the merge commit of its pull request
+  ([DISTR-11.2](../../../distribution/rules/entries/DISTR-11.md), QAR-10).
 
 #### Do
 
@@ -395,7 +396,7 @@ After the tag is created:
 
 ## QAR-05b: A stray tag is detected the day it appears `[VIOLATED]`
 
-> An automated check lists the tags of the repository and of each mirror, and fails on any tag that is not a release of the expected form, on a release branch, with the version it names, unless the tag is on the list of known exceptions.
+> An automated check lists the tags of the repository and of each Git destination, and fails on any tag that is not a release of the expected form, on a release branch, with the version it names, unless the tag is on the list of known exceptions.
 
 Check: missing.
 
@@ -411,7 +412,9 @@ QAR-05a checks the one tag of a release. This rule watches every tag, all the ti
 
 #### What the rule asks
 
-- **A check.** A script of the repository lists the remote tags of `zama-ai/fhevm-mocks` and of each mirror repository.
+- **A check.** A script of the repository lists the remote tags of `zama-ai/fhevm-mocks` and of each `git`
+  destination. On a destination, its tags are judged as [DISTR-11.1](../../../distribution/rules/entries/DISTR-11.md) says: a prerelease tag is a finding,
+  and a tag that is not a release from `git.history.since` is not the mirror's.
 - **What a valid tag is.** Its name is `vX.Y.Z` or `vX.Y.Z-N`. It points to a commit on a release branch of its line.
   At that commit, the version of the release set is the version in the name. A final release tag has a GitHub release
   of the same name.

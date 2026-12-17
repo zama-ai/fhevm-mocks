@@ -54,7 +54,7 @@ Evidence:
 
 - `gh release view v0.14.0` shows `targetCommitish: release/0.14.x`, a branch name: the tag went on whatever the tip was when the release was created. Fix: create the next release with the commit of the provenance as its target.
 
-A user installs a mirror or a source by its tag, and tools pick the latest release by its tag. A tag is permanent in
+A user installs a Git destination or a source by its tag, and tools pick the latest release by its tag. A tag is permanent in
 the repositories of the organisation: once pushed, it can be neither moved nor deleted. A tag on the wrong commit, or
 under the wrong name, stays wrong for good, so it is checked before it is created and again after.
 
@@ -78,8 +78,9 @@ After the tag is created:
 - **The GitHub release.** It exists, its name is the tag, its notes are the approved notes (QAR-04a), and its flags
   match the version: a pre-release is marked as one; a final release is marked as the latest only when its version is
   the highest of every line, so that a patch of an older line never takes the place of the newest line.
-- **The mirror.** The tag of the same name on each mirror points to the mirror commit that holds the published files
-  (QAR-10).
+- **Each Git destination.** The tag of the same name on each `git` destination is on the commit the
+  [DISTD-09](../../../distribution/definitions/entries/DISTD-09.md) layout names: the mirror commit, or the merge commit of its pull request
+  ([DISTR-11.2](../../../distribution/rules/entries/DISTR-11.md), QAR-10).
 
 #### Do
 

@@ -106,7 +106,7 @@ approved draft, and the links in them are opened.
 
 ## QAR-05b: A stray tag is detected the day it appears `[VIOLATED]`
 
-> An automated check lists the tags of the repository and of each mirror, and fails on any tag that is not a release of the expected form, on a release branch, with the version it names, unless the tag is on the list of known exceptions.
+> An automated check lists the tags of the repository and of each Git destination, and fails on any tag that is not a release of the expected form, on a release branch, with the version it names, unless the tag is on the list of known exceptions.
 
 Check: missing.
 
@@ -122,7 +122,9 @@ QAR-05a checks the one tag of a release. This rule watches every tag, all the ti
 
 #### What the rule asks
 
-- **A check.** A script of the repository lists the remote tags of `zama-ai/fhevm-mocks` and of each mirror repository.
+- **A check.** A script of the repository lists the remote tags of `zama-ai/fhevm-mocks` and of each `git`
+  destination. On a destination, its tags are judged as [DISTR-11.1](../../../distribution/rules/entries/DISTR-11.md) says: a prerelease tag is a finding,
+  and a tag that is not a release from `git.history.since` is not the mirror's.
 - **What a valid tag is.** Its name is `vX.Y.Z` or `vX.Y.Z-N`. It points to a commit on a release branch of its line.
   At that commit, the version of the release set is the version in the name. A final release tag has a GitHub release
   of the same name.
