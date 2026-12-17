@@ -46,15 +46,13 @@ TypeScript (git) for its `0.0.0` exemption.
 
 <a id="versr-02"></a>
 
-## VERSR-02 `[GAP]`
+## VERSR-02 `[HOLD]`
 
 > Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VERSI-10.
 
 #### Rule
 
@@ -82,7 +80,8 @@ equal to its central version; when that node is a link, the node its `resolved` 
 `hardhat/v2/plugin/pkg/src/internal/constants.ts`, the `// <name>@X` comment and the `version` field, hold the central
 version of the payload that the plugin's `file:` link resolves to.
 
-To change: edit `versions.json`, then run `./fhevm-npm-cli version apply`; never edit a derived version by hand.
+To change: edit `versions.json`, then run `./fhevm-npm-cli version apply`, on a clean tree or with that one unstaged
+edit (its `--help`); never edit a derived version by hand.
 `version apply` does not write the VERSR-02.5 spots: then run `./fhevm-npm-cli sync hh-v2-constants`. When
 a generated file no longer matches its pattern, run the generator the finding names; when a consumer lock records no
 version, `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`. In a previous generation, set the package's `versions.json` value to its `package.json` version: the one change
