@@ -63,10 +63,10 @@ The data changes: read it from the CLI, never from memory.
 - Run `./fhevm-npm-cli check --rule VERSR-<NN> --root .` for 01, 02, 03 and 04. Exit 0: the rule holds. Exit 1: each
   line is a finding, under its sub-rule ID; a part can still be not decided (stderr): run it again after the fix. Exit
   2: not decided.
-- VERSR-04, and VERSR-01 for a package at `0.0.0`, read the tags: run `git fetch --tags` first, as a tag missing from
-  the clone is not seen. Without git, in a shallow clone or without `v*` tags they exit 2.
+- VERSR-04, and VERSR-01 for a package at `0.0.0`, read the tags: without git, in a shallow clone or without `v*`
+  tags they exit 2, VERSR-04 naming the command that fetches them.
 - No make target and no CI job runs `check --rule VERSR-<NN>`. `make check-pre` runs `version check` (VERSR-01.1 to .3,
   VERSR-02.1 to .4), `check cel` (VERSR-01.4, where `0.0.0` always passes) and `sync hh-v2-constants --check`
-  (VERSR-02.5). `publish check <key>`, in the publish workflow after `publish pack <key>`, judges VERSR-03.1 on the
-  tarball. VERSR-04 runs only by hand.
+  (VERSR-02.5). `check --rule VERSR-03 --pack` judges VERSR-03.1 on the tarballs, and
+  `publish check` does in the publish workflow. VERSR-04 runs only by hand.
 - These rules do not check what npmjs.com holds: `version list --check-npmjs` asks it.

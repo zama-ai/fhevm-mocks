@@ -23,10 +23,10 @@ of a Git `rendered` render (DISTD-06), which no check judges yet.
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}` proves that the rendered `package.json` follows
-VERSD-03, with no pack: it derives the range with the renderer's own formula, so its exit 0 says nothing of a tarball.
-After `./fhevm-npm-cli publish pack <key>`, `./fhevm-npm-cli publish check <key>` judges the DISTD-06 npm render, its
-range findings under VERSR-03.1; without the tarball it exits 2. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: VERSR-03 holds. Exit 1: findings. Exit 2: not decided. Level: TypeScript.
+Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}` judges the rendered `package.json` of each package
+in scope, with no pack. With `--pack`, it packs each one into a temp folder and judges the `package.json` of its
+tarball, the DISTD-06 npm render, with no registry access. Each line is one finding, under the sub-rule ID it starts
+with. Exit 0: VERSR-03 holds. Exit 1: findings. Exit 2: not decided. Level: TypeScript.
 
-Among its own findings, `./fhevm-npm-cli publish rehearse` prints those of `publish check`.
+Among their own findings, `./fhevm-npm-cli publish check` and `./fhevm-npm-cli publish rehearse` print those of the
+tarball they judge.

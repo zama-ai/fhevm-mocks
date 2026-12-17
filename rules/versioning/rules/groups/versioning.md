@@ -137,13 +137,13 @@ of a Git `rendered` render (DISTD-06), which no check judges yet.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}` proves that the rendered `package.json` follows
-VERSD-03, with no pack: it derives the range with the renderer's own formula, so its exit 0 says nothing of a tarball.
-After `./fhevm-npm-cli publish pack <key>`, `./fhevm-npm-cli publish check <key>` judges the DISTD-06 npm render, its
-range findings under VERSR-03.1; without the tarball it exits 2. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: VERSR-03 holds. Exit 1: findings. Exit 2: not decided. Level: TypeScript.
+Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}` judges the rendered `package.json` of each package
+in scope, with no pack. With `--pack`, it packs each one into a temp folder and judges the `package.json` of its
+tarball, the DISTD-06 npm render, with no registry access. Each line is one finding, under the sub-rule ID it starts
+with. Exit 0: VERSR-03 holds. Exit 1: findings. Exit 2: not decided. Level: TypeScript.
 
-Among its own findings, `./fhevm-npm-cli publish rehearse` prints those of `publish check`.
+Among their own findings, `./fhevm-npm-cli publish check` and `./fhevm-npm-cli publish rehearse` print those of the
+tarball they judge.
 
 <a id="versr-04"></a>
 
@@ -173,13 +173,14 @@ To fix a finding: raise the central version to at least that release in `version
 `./fhevm-npm-cli version apply`. With the release tags fetched, it refuses a central version that breaks VERSR-04.1,
 whatever `--allow-downgrade` says; without them it judges none, and says so. It also refuses a changed central version
 that does not increase against `HEAD:versions.json`; `--allow-downgrade` lifts that refusal, and only that one: pass it
-only for a version no destination received, with `--check-npmjs`. Both judge only the unstaged edit: never commit `versions.json` before `version apply`.
+only for a version no destination received, with `--check-npmjs`. Both judge only the unstaged edit: never commit
+`versions.json` before `version apply`.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-04 --root {param:root}`, run where the tags are fetched (`git fetch --tags`
-first: a tag missing from the clone is not seen). Each line is one finding, under the sub-rule ID it starts with. Exit
-0: VERSR-04 holds. Exit 1: findings. Exit 2: not decided, without git, or when the clone is shallow or holds no `v*`
-tag. A central version that breaks VERSR-01.1 is not judged: run `check --rule VERSR-01` first. Level: TypeScript (git).
+Script: `./fhevm-npm-cli check --rule VERSR-04 --root {param:root}`. Each line is one finding, under the sub-rule ID it
+starts with. Exit 0: VERSR-04 holds. Exit 1: findings. Exit 2: not decided, without git, or when the clone is shallow
+or holds no `v*` tag; the line names the command that fetches the tags. A central version that breaks VERSR-01.1 is not
+judged: run `check --rule VERSR-01` first. Level: TypeScript (git).
 
 `./fhevm-npm-cli version apply` refuses a central version that breaks VERSR-04.1 (To fix).
