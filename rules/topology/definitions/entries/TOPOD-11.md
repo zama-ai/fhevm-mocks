@@ -3,7 +3,7 @@ id: TOPOD-11
 tag: STABLE
 group: Kinds
 name: Standalone project
-short: 'An entry of the workspace manifest that installs on its own, with its own lockfile, and is no installation root.'
+short: An entry of the workspace manifest that installs on its own, with its own lockfile, and is no installation root.
 ---
 
 ## Definition

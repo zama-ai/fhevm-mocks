@@ -3,8 +3,9 @@ id: TOPOD-06
 tag: STABLE
 group: Kinds
 name: Published package
-aliases: [published payload]
-short: 'A package that leaves the workspace, through npm, a mirror repository, or both.'
+aliases:
+  - published payload
+short: A package that leaves the workspace, through npm, a mirror repository, or both.
 ---
 
 ## Definition

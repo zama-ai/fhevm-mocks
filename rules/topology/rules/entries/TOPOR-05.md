@@ -2,7 +2,7 @@
 id: TOPOR-05
 tag: HOLD
 group: Packages
-short: 'Each `published` package has one `dev` owner at `<owner key>/pkg`; the payload carries no development scripts or dependencies, and the owner packs it.'
+short: Each `published` package has one `dev` owner at `<owner key>/pkg`; the payload carries no development scripts or dependencies, and the owner packs it.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 ---

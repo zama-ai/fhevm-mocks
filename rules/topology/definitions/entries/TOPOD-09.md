@@ -3,7 +3,7 @@ id: TOPOD-09
 tag: STABLE
 group: Kinds
 name: Shared helper
-short: 'A private development package whose code other packages of the workspace import, and that owns no published package.'
+short: A private development package whose code other packages of the workspace import, and that owns no published package.
 ---
 
 ## Definition

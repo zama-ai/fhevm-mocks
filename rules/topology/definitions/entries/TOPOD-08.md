@@ -3,8 +3,9 @@ id: TOPOD-08
 tag: STABLE
 group: Kinds
 name: Dev package
-aliases: [dev owner]
-short: 'A private development package that owns one published package and holds its scripts, configuration and tests.'
+aliases:
+  - dev owner
+short: A private development package that owns one published package and holds its scripts, configuration and tests.
 ---
 
 ## Definition

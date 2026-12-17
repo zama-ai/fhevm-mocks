@@ -3,7 +3,7 @@ id: TOPOD-02
 tag: STABLE
 group: Workspace
 name: Repository root
-short: 'The top folder of the git repository that holds the workspace root.'
+short: The top folder of the git repository that holds the workspace root.
 ---
 
 ## Definition

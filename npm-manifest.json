@@ -231,7 +231,15 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
+          "relPath": "./rules/topology/definitions/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
           "relPath": "./rules/topology/issues/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/topology/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {

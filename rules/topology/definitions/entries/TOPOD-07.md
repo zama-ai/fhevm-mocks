@@ -3,7 +3,8 @@ id: TOPOD-07
 tag: STABLE
 group: Kinds
 name: npm-distributed package
-aliases: [npm-distributed payload]
+aliases:
+  - npm-distributed payload
 short: 'A published package that npm distributes: its `distribution` names `npm`, or is omitted.'
 ---
 

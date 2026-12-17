@@ -3,7 +3,7 @@ id: TOPOD-12
 tag: STABLE
 group: Kinds
 name: Non-package
-short: 'A `package.json` with no name, that sets metadata for its directory inside another package.'
+short: A `package.json` with no name, that sets metadata for its directory inside another package.
 ---
 
 ## Definition

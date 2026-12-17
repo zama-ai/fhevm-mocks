@@ -2,7 +2,7 @@
 id: TOPOR-06
 tag: HOLD
 group: Validators
-short: 'The checks resolve every workspace path from the workspace root, a test runs them below the repository root, and the gate runs `check manifest-coverage` before any check that loads the workspace manifest.'
+short: The checks resolve every workspace path from the workspace root, a test runs them below the repository root, and the gate runs `check manifest-coverage` before any check that loads the workspace manifest.
 params:
   - 'root (dir, default .): The repository of the validator: the directory that holds fhevm-npm/ and the Makefile.'
 ---
