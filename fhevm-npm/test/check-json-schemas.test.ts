@@ -31,6 +31,7 @@ function makeWorkspace(): string {
   cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'schemas'), join(workspace, 'fhevm-npm', 'schemas'), {
     recursive: true,
   });
+  cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'cel'), join(workspace, 'fhevm-npm', 'cel'), { recursive: true });
   for (const file of EXPORT_MANIFESTS) {
     mkdirSync(dirname(join(workspace, file)), { recursive: true });
     cpSync(join(SOURCE_WORKSPACE, file), join(workspace, file));
@@ -42,12 +43,28 @@ function report(workspaceRoot: string) {
   return checkJsonSchemas({ workspaceRoot, manifest: MANIFEST });
 }
 
+test('a CEL rule with a field its schema does not know is reported', () => {
+  const workspace = makeWorkspace();
+  try {
+    const file = join(workspace, 'fhevm-npm', 'cel', 'npm-manifest.rules.json');
+    const rules = JSON.parse(readFileSync(file, 'utf8')) as { rules: Record<string, unknown>[] };
+    rules.rules[0]!.severity = 'high';
+    writeFileSync(file, JSON.stringify(rules));
+
+    const result = report(workspace);
+    assert.equal(result.violations.length, 1);
+    assert.equal(result.violations[0]?.packageKey, './fhevm-npm/cel/npm-manifest.rules.json');
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
 test('validates every real central schema and JSON configuration file', () => {
   const workspace = makeWorkspace();
   try {
     const result = report(workspace);
     assert.deepEqual(result.violations, []);
-    assert.equal(result.checkedPackageKeys.length, 17);
+    assert.equal(result.checkedPackageKeys.length, 19);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }

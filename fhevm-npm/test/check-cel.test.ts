@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+
+import { celFacts } from '../base/cel/facts.ts';
+import { CEL_RULES_FILE, type CelRule, celFindings, readCelRules } from '../base/cel/rules.ts';
+import { type NpmManifest, loadNpmManifest } from '../manifest.ts';
+
+const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
+const RULES = readCelRules(SOURCE_WORKSPACE);
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] extends object ? Mutable<T[K]> : T[K] };
+type Manifest = Mutable<NpmManifest>;
+type Facts = { packages: Record<string, { packageJson: Record<string, unknown> }> };
+
+/** A fresh deep copy of the real manifest, for one mutant. */
+function realManifest(): Manifest {
+  return structuredClone(loadNpmManifest(join(SOURCE_WORKSPACE, 'npm-manifest.json'))) as Manifest;
+}
+
+/** The facts of `manifest`, as `check cel` builds them, copied so a mutant may change a package.json. */
+function factsOf(manifest: Manifest): Facts {
+  return structuredClone(celFacts(SOURCE_WORKSPACE, manifest as NpmManifest)) as unknown as Facts;
+}
+
+/** The entry keys each rule reports, by rule ID. */
+function findings(facts: Facts): Record<string, string[]> {
+  const byRule: Record<string, string[]> = {};
+  for (const violation of celFindings(RULES, facts)) {
+    const id = violation.message.slice(0, violation.message.indexOf(':'));
+    (byRule[id] ??= []).push(violation.packageKey);
+  }
+  return byRule;
+}
+
+function pinnedSource(manifest: Manifest, key: string): Record<string, unknown> {
+  const element = (manifest.packages[key]?.vendored ?? []).find((each) => typeof each.source === 'object');
+  assert.ok(element !== undefined, `${key} holds no pinned copy`);
+  return element.source as unknown as Record<string, unknown>;
+}
+
+test('every CEL rule holds on the real workspace', () => {
+  assert.deepEqual(findings(factsOf(realManifest())), {});
+});
+
+test('TOPOR-03.4: two published members with one name are both reported', () => {
+  const facts = factsOf(realManifest());
+  facts.packages['./hardhat/v3/plugin/pkg']!.packageJson.name = facts.packages['./hardhat/v2/plugin/pkg']!.packageJson
+    .name as string;
+
+  assert.deepEqual(findings(facts), { 'TOPOR-03.4': ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg'] });
+});
+
+test('TOPOR-05.2: a dev entry whose publishedRelPath names no published entry is reported', () => {
+  const manifest = realManifest();
+  manifest.packages['./hardhat/v2/plugin']!.publishedRelPath = './hardhat/v2/nowhere/pkg';
+
+  // The payload it no longer names has no dev owner left: TOPOR-05.3 reports it too.
+  assert.deepEqual(findings(factsOf(manifest)), {
+    'TOPOR-05.2': ['./hardhat/v2/plugin'],
+    'TOPOR-05.3': ['./hardhat/v2/plugin/pkg'],
+  });
+});
+
+test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
+  const manifest = realManifest();
+  manifest.packages['./hardhat/v2/second-owner'] = {
+    ...manifest.packages['./hardhat/v2/plugin']!,
+    publishedRelPath: './hardhat/v2/plugin/pkg',
+  };
+
+  assert.deepEqual(findings(factsOf(manifest)), { 'TOPOR-05.3': ['./hardhat/v2/plugin/pkg'] });
+});
+
+test('NR-42c: the pins of one live generation from one repository at two commits are both reported', () => {
+  const manifest = realManifest();
+  pinnedSource(manifest, './host-contracts-cleartext/v14/pkg').commit = '0'.repeat(40);
+
+  assert.deepEqual(findings(factsOf(manifest)), {
+    'NR-42c': ['./host-contracts-cleartext/v14', './host-contracts-cleartext/v14/pkg'],
+  });
+});
+
+test('NR-42c: one repository spelled with .git or a trailing slash is still one repository', () => {
+  const manifest = realManifest();
+  const source = pinnedSource(manifest, './host-contracts-cleartext/v14/pkg');
+  source.repository = `${String(source.repository)}.git/`;
+  source.commit = '0'.repeat(40);
+
+  assert.deepEqual(findings(factsOf(manifest)), {
+    'NR-42c': ['./host-contracts-cleartext/v14', './host-contracts-cleartext/v14/pkg'],
+  });
+});
+
+test('NR-42c: two generations pinned at two tags are not compared with each other', () => {
+  const manifest = realManifest();
+
+  assert.notEqual(
+    pinnedSource(manifest, './host-contracts-cleartext/v13').tag,
+    pinnedSource(manifest, './host-contracts-cleartext/v14').tag,
+  );
+  assert.equal(findings(factsOf(manifest))['NR-42c'], undefined);
+});
+
+test('the facts refuse a manifest entry that holds a field they derive', () => {
+  const manifest = realManifest();
+  (manifest.packages['./hardhat/v2/plugin'] as Record<string, unknown>).pins = [];
+
+  assert.throws(() => factsOf(manifest), /^Error: \.\/hardhat\/v2\/plugin: the manifest entry holds 'pins'/);
+});
+
+test('a rule that cannot be evaluated is not decided: it throws, never passes', () => {
+  const broken: CelRule = { id: 'NR-42c', message: 'm', expr: "self.packages['./nowhere'].kind" };
+
+  assert.throws(
+    () => celFindings([broken], factsOf(realManifest())),
+    /^Error: NR-42c: the CEL rule cannot be evaluated/,
+  );
+});
+
+test('a rule that returns something other than a list of entry keys throws', () => {
+  const notAList: CelRule = { id: 'NR-42c', message: 'm', expr: 'true' };
+  const notKeys: CelRule = { id: 'NR-42c', message: 'm', expr: '[1, 2]' };
+
+  assert.throws(() => celFindings([notAList], factsOf(realManifest())), /returns true, not a list of entry keys/);
+  assert.throws(() => celFindings([notKeys], factsOf(realManifest())), /holds something other than entry keys/);
+});
+
+/** A workspace with the real rule index and the real rule books' checks folders. */
+function rulesWorkspace(): string {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-cel-'));
+  cpSync(join(SOURCE_WORKSPACE, CEL_RULES_FILE), join(root, CEL_RULES_FILE));
+  cpSync(join(SOURCE_WORKSPACE, 'rules', 'topology', 'checks'), join(root, 'rules', 'topology', 'checks'), {
+    recursive: true,
+  });
+  cpSync(join(SOURCE_WORKSPACE, 'rules', 'fhevm-npm', 'checks'), join(root, 'rules', 'fhevm-npm', 'checks'), {
+    recursive: true,
+  });
+  return root;
+}
+
+test('a .cel file that no rule of the index names throws, so it never silently stops running', () => {
+  const root = rulesWorkspace();
+  try {
+    assert.equal(readCelRules(root).length, RULES.length);
+    writeFileSync(join(root, 'rules', 'topology', 'checks', 'TOPOR-09.1.cel'), '[]\n');
+
+    assert.throws(() => readCelRules(root), /names rules\/topology\/checks\/TOPOR-09\.1\.cel/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a rule whose .cel file is missing, or found in two books, throws', () => {
+  const root = rulesWorkspace();
+  try {
+    cpSync(
+      join(root, 'rules', 'fhevm-npm', 'checks', 'NR-42c.cel'),
+      join(root, 'rules', 'topology', 'checks', 'NR-42c.cel'),
+    );
+    assert.throws(() => readCelRules(root), /NR-42c: needs exactly one .*, found 2/);
+
+    rmSync(join(root, 'rules', 'topology', 'checks', 'NR-42c.cel'));
+    rmSync(join(root, 'rules', 'fhevm-npm', 'checks', 'NR-42c.cel'));
+    assert.throws(() => readCelRules(root), /NR-42c: needs exactly one .*, found 0/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
