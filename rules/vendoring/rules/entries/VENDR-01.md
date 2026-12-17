@@ -8,7 +8,6 @@ params:
 issues:
   - VENDI-01
   - VENDI-02
-  - VENDI-03
   - VENDI-04
   - VENDI-05
 ---
