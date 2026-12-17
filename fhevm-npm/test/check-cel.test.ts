@@ -626,3 +626,75 @@ test('DISTR-05.1: an npm-published package.json that sets private is reported, n
   assert.deepEqual(findings(facts), { 'DISTR-05.1': ['./host-contracts-cleartext/v14/pkg'] });
   assert.match(messages(facts, 'DISTR-05.1')['./host-contracts-cleartext/v14/pkg'] ?? '', / \(private false\)$/);
 });
+
+type VersioningFacts = {
+  releaseLine?: string;
+  releaseLineNote?: string;
+  packages: Record<string, { central?: string; generationLine?: string }>;
+};
+
+test('the versioning facts: central on each published entry, generationLine, and the one releaseLine', () => {
+  const facts = celFacts(SOURCE_WORKSPACE, realManifest() as NpmManifest) as unknown as VersioningFacts;
+
+  assert.equal(facts.packages['./hardhat/v3/plugin/pkg']?.central, '0.14.2');
+  assert.equal(facts.packages['./host-contracts-cleartext/v13/pkg']?.central, '0.13.1');
+  assert.equal('central' in (facts.packages['.'] ?? {}), false);
+  assert.equal(facts.packages['./host-contracts-cleartext/v14/pkg']?.generationLine, '0.14');
+  assert.equal(facts.packages['./host-contracts-cleartext/v13/pkg']?.generationLine, '0.13');
+  assert.equal('generationLine' in (facts.packages['./hardhat/v3/plugin/pkg'] ?? {}), false);
+  assert.equal(facts.releaseLine, '0.14');
+  assert.equal(facts.releaseLineNote, undefined);
+});
+
+test('releaseLine is absent, with a note, for no generations, a never-released current one, or two lines', () => {
+  const noteOf = (manifest: Manifest) => {
+    const facts = celFacts(SOURCE_WORKSPACE, manifest as NpmManifest) as unknown as VersioningFacts;
+    assert.equal(facts.releaseLine, undefined);
+    return facts.releaseLineNote;
+  };
+
+  const none = realManifest();
+  delete (none as { generations?: unknown }).generations;
+  assert.equal(noteOf(none), 'no generations');
+
+  const zombie = realManifest();
+  zombie.generations!['host-contracts-cleartext']!.current = './host-contracts-cleartext/v15';
+  assert.equal(noteOf(zombie), 'every current generation will never be released');
+
+  const two = realManifest();
+  (two.generations as Record<string, unknown>)['other'] = { current: './host-contracts-cleartext/v13' };
+  assert.equal(noteOf(two), 'the current generations name more than one line: 0.13, 0.14');
+});
+
+test('a never-released generation has no generationLine; a manifest field named like a top-level fact throws', () => {
+  // A previous generation in a v15 folder, which will never be released: its entry is in it, with no line.
+  const zombie = realManifest();
+  zombie.packages['./host-contracts-cleartext/v15/pkg'] = structuredClone(
+    zombie.packages['./host-contracts-cleartext/v13/pkg']!,
+  );
+  zombie.generations!['host-contracts-cleartext']!.previous!.path = './host-contracts-cleartext/v15';
+  const facts = celFacts(SOURCE_WORKSPACE, zombie as NpmManifest) as unknown as VersioningFacts;
+  assert.equal('generationLine' in (facts.packages['./host-contracts-cleartext/v15/pkg'] ?? {}), false);
+  assert.equal(facts.packages['./host-contracts-cleartext/v14/pkg']?.generationLine, '0.14');
+
+  const clash = realManifest() as Manifest & { releaseLine?: string };
+  clash.releaseLine = '9.9';
+  assert.throws(
+    () => celFacts(SOURCE_WORKSPACE, clash as NpmManifest),
+    /holds 'releaseLine', a field the CEL facts derive/,
+  );
+});
+
+test('with no versions.json the facts carry no central, and still load', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-no-versions-'));
+  try {
+    const facts = celFacts(root, realManifest() as NpmManifest) as unknown as VersioningFacts;
+    assert.equal(
+      Object.values(facts.packages).some((entry) => 'central' in entry),
+      false,
+    );
+    assert.equal(facts.releaseLine, '0.14');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -3,6 +3,8 @@ import { join, posix } from 'node:path';
 import { type NpmManifest, isNpmPackage } from '../../manifest.ts';
 import { normalizeRepository } from '../bump-vendored.ts';
 import { isUnder } from '../bump-selector.ts';
+import { NEVER_RELEASED_GENERATIONS, parseGenerationName } from '../generation-names.ts';
+import { loadVersions } from '../versions.ts';
 
 /** The fields the facts add to each entry. A manifest entry that holds one throws, so none is silently shadowed. */
 const DERIVED_FIELDS = [
@@ -14,7 +16,12 @@ const DERIVED_FIELDS = [
   'workspacesEntry',
   'npmDistributed',
   'fileLinks',
+  'central',
+  'generationLine',
 ] as const;
+
+/** The top-level fields the facts add to the document; a manifest that holds one throws, as for `DERIVED_FIELDS`. */
+const DERIVED_TOP_LEVEL_FIELDS = ['releaseLine', 'releaseLineNote'] as const;
 
 /**
  * The document CEL rules read as `self`: the workspace manifest, each entry with
@@ -29,9 +36,20 @@ const DERIVED_FIELDS = [
  * - `fileLinks`: each `file:` link of its package.json, in `dependencies`, `devDependencies`, `peerDependencies`,
  *   `optionalDependencies` or `overrides` (at any depth), as `field`, `name`, `spec`, and `target`: the manifest key
  *   the link resolves to, absent when no entry has that key (DISTR-03.3).
+ * - `central`, for a `published` entry only: its value in `versions.json` (VERSD-01), absent when the file or the key
+ *   is missing or the file cannot be read, so that a rule reading it is not decided.
+ * - `generationLine`, for an entry with `generation`: that generation's line, `major.minor` of its folder name, absent
+ *   for a generation that will never be released.
+ * At the top level:
+ * - `releaseLine`: the line of the current generations when they all name one, never-released ones left out (VERSD-05);
+ * - `releaseLineNote`, when `releaseLine` is absent: why.
  * Round-tripped through JSON, so no `undefined` reaches CEL.
  */
 export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly<Record<string, unknown>> {
+  for (const field of DERIVED_TOP_LEVEL_FIELDS) {
+    if (field in manifest) throw new Error(`the manifest holds '${field}', a field the CEL facts derive`);
+  }
+  const central = centralVersions(workspaceRoot);
   const generationKeys = Object.values(manifest.generations ?? {})
     .flatMap(({ current, previous }) => [current, previous?.path])
     .filter((key): key is string => key !== undefined);
@@ -71,11 +89,49 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
           ...membership(key, entry),
           ...(entry.kind === 'published' ? { npmDistributed: isNpmPackage(entry) } : {}),
           fileLinks: fileLinks(key, packageJson, manifest),
+          ...(entry.kind === 'published' && central?.[key] !== undefined ? { central: central[key] } : {}),
+          ...lineOf(generation),
         },
       ];
     }),
   );
-  return JSON.parse(JSON.stringify({ ...manifest, packages })) as Readonly<Record<string, unknown>>;
+  return JSON.parse(JSON.stringify({ ...manifest, ...releaseLine(manifest), packages })) as Readonly<
+    Record<string, unknown>
+  >;
+}
+
+/** The central versions by key; undefined when `versions.json` is missing or cannot be read. */
+function centralVersions(workspaceRoot: string): Readonly<Record<string, string>> | undefined {
+  try {
+    return loadVersions(workspaceRoot).packages;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The line of a generation folder, `major.minor`; undefined for a never-released generation or a foreign name. */
+function generationLine(generationKey: string): string | undefined {
+  const version = parseGenerationName(posix.basename(generationKey));
+  if (version === undefined) return undefined;
+  const line = `${String(version.major)}.${String(version.minor)}`;
+  return NEVER_RELEASED_GENERATIONS.includes(line) ? undefined : line;
+}
+
+function lineOf(generation: string | undefined): { readonly generationLine?: string } {
+  const line = generation === undefined ? undefined : generationLine(generation);
+  return line === undefined ? {} : { generationLine: line };
+}
+
+/** The branch release line (VERSD-05), or the reason there is none. */
+function releaseLine(manifest: NpmManifest): { readonly releaseLine: string } | { readonly releaseLineNote: string } {
+  const currents = Object.values(manifest.generations ?? {}).map(({ current }) => current);
+  if (currents.length === 0) return { releaseLineNote: 'no generations' };
+  const lines = [...new Set(currents.map(generationLine).filter((line): line is string => line !== undefined))].sort();
+  if (lines.length === 0) return { releaseLineNote: 'every current generation will never be released' };
+  if (lines.length > 1) {
+    return { releaseLineNote: `the current generations name more than one line: ${lines.join(', ')}` };
+  }
+  return { releaseLine: lines[0]! };
 }
 
 /** The installation root of a member, and its key as that root's `workspaces` writes it; nothing for a non-member. */
