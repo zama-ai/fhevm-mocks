@@ -58,8 +58,9 @@ The data changes: read it from the CLI, never from memory.
 
 ## Verify
 
-- After a topology change, run `./fhevm-npm-cli check --rule TOPOR-<NN> --root .` for 01, 03, 04 and 05. Exit 0: the
-  rule holds. Exit 1: each line is a finding.
+- After a topology change, run `./fhevm-npm-cli check --rule TOPOR-<NN> --root .` for each rule, 01 to 06. Exit 0:
+  no finding as the check reads the rule; the rule's `## Check` names what that leaves undecided. Exit 1: each line
+  is a finding. Exit 2: not decided.
 - No make target runs `check --rule`: run it yourself.
 - These checks don't cover dependencies or moves. A move, a rename or a dependency change can pass every check and
   still be incomplete.

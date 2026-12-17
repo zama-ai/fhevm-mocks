@@ -14,10 +14,10 @@ which. The terms are in [definitions/](../definitions/README.md), `TOPOD-<NN>`.
 
 ## Rule tags until `make ci` runs these checks
 
-No make target runs the checks of this book yet: `./fhevm-npm-cli check --rule` does not exist, and the scripts in
-[checks/](../checks/) run by hand. That gap holds for every rule, so the rule tag leaves it out. A rule is `HOLD` when
-the script named in its `## Check` exits 0 on the repository and its `issues` field names no open issue. Otherwise the
-tags of `.claude/skills/reg-rules/TAGS.json` apply as written.
+`./fhevm-npm-cli check --rule <ID>` runs the check of each rule, but no make target runs it yet. That gap holds for
+every rule, so the rule tag leaves it out. A rule is `HOLD` when the command named in its `## Check` exits 0 on the
+repository and its `issues` field names no open issue. Otherwise the tags of `.claude/skills/reg-rules/TAGS.json`
+apply as written.
 
 <!-- BEGIN GENERATED INDEX. Edit the entry files, then run generate-index.mjs. -->
 
