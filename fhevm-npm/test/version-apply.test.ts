@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -11,10 +11,13 @@ import {
   classifyWorktree,
   formatPlan,
   planDerivedWrites,
+  planVersionApply,
 } from '../base/version-apply.ts';
 import type { ConsumerLockPin } from '../base/checks/consumer-lockfiles.ts';
 import type { GeneratedVersionFile, InstallationLock } from '../base/version-check.ts';
 import type { VersionsFile } from '../base/versions.ts';
+import { HH_V2_CONSTANTS_FILE } from '../commands/sync-hh-v2-constants.ts';
+import { loadNpmManifest } from '../manifest.ts';
 import { loadedPackage } from './helpers.ts';
 
 const versions = (packages: Record<string, string>): VersionsFile => ({
@@ -219,4 +222,72 @@ test('the plan edits stale consumer lockfile pins in place, once per versioned n
 test('an injected git runner is honored, so the classifier is testable without a repository', () => {
   const git: GitRunner = (args) => (args[0] === 'rev-parse' ? 'sdk/\n' : ' M sdk/versions.json\n');
   assert.deepEqual(classifyWorktree('/anywhere', git), { kind: 'central-edit' });
+});
+
+const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
+const SOURCE_MANIFEST = loadNpmManifest(join(SOURCE_WORKSPACE, 'npm-manifest.json'));
+
+/** A git repository holding what version apply reads, copied from the real tree and committed: a clean worktree. */
+function committedVersioningTree(): string {
+  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-version-apply-'));
+  const copy = (relPath: string) => {
+    const source = join(SOURCE_WORKSPACE, relPath);
+    if (!existsSync(source)) return;
+    mkdirSync(dirname(join(workspace, relPath)), { recursive: true });
+    cpSync(source, join(workspace, relPath), { recursive: true });
+  };
+  for (const file of ['npm-manifest.json', 'versions.json', HH_V2_CONSTANTS_FILE]) copy(file);
+  for (const [key, entry] of Object.entries(SOURCE_MANIFEST.packages)) {
+    const folder = key === '.' ? '' : key.slice(2);
+    for (const file of ['package.json', 'package-lock.json']) copy(join(folder, file));
+    for (const element of entry.generated ?? []) copy(join(folder, element.relPath.slice(2)));
+  }
+  gitIn(workspace, 'init', '--quiet');
+  gitIn(workspace, 'add', '-A');
+  gitIn(workspace, 'commit', '--quiet', '-m', 'base');
+  return workspace;
+}
+
+const gitIn = (workspace: string, ...args: string[]) =>
+  execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: workspace, encoding: 'utf8' });
+
+function setCentral(workspace: string, key: string, version: string): void {
+  const file = join(workspace, 'versions.json');
+  const value = JSON.parse(readFileSync(file, 'utf8')) as { packages: Record<string, string> };
+  value.packages[key] = version;
+  writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
+}
+
+test('VERSR-02: version apply refuses to change a package of a previous generation (VERSI-06)', () => {
+  const workspace = committedVersioningTree();
+  try {
+    setCentral(workspace, './host-contracts-cleartext/v13/pkg', '0.13.2');
+    assert.throws(
+      () => planVersionApply(workspace, SOURCE_MANIFEST),
+      /\.\/host-contracts-cleartext\/v13\/pkg is in \.\/host-contracts-cleartext\/v13, a previous generation: set its versions\.json value to its package\.json version, 0\.13\.1/,
+    );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('VERSR-04: version apply refuses a central version below a release, --allow-downgrade or not (VERSI-07)', () => {
+  const workspace = committedVersioningTree();
+  try {
+    const plugin = './hardhat/v3/plugin/pkg';
+    const pluginJson = join(workspace, 'hardhat', 'v3', 'plugin', 'pkg', 'package.json');
+    const pkg = JSON.parse(readFileSync(pluginJson, 'utf8')) as Record<string, unknown>;
+    writeFileSync(pluginJson, `${JSON.stringify({ ...pkg, version: '0.14.3' }, null, 2)}\n`);
+    setCentral(workspace, plugin, '0.14.3');
+    gitIn(workspace, 'commit', '--quiet', '-am', 'release');
+    gitIn(workspace, 'tag', 'v0.14.3');
+
+    setCentral(workspace, plugin, '0.14.2');
+    assert.throws(
+      () => planVersionApply(workspace, SOURCE_MANIFEST, true),
+      /\.\/hardhat\/v3\/plugin\/pkg at 0\.14\.2 is below its release 0\.14\.3; --allow-downgrade does not lift this \(VERSR-04\)/,
+    );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
 });

@@ -13,8 +13,10 @@ import { join, relative } from 'node:path';
 
 import { type NpmManifest, isNpmPublished } from '../manifest.ts';
 import { type ConsumerLockPin, readConsumerLockPins } from './checks/consumer-lockfiles.ts';
+import { isUnder } from './bump-selector.ts';
 import { type LoadedPackage, loadPackages } from './npm.ts';
 import { type RegistryFetch, npmjsStatus } from './package-versions.ts';
+import { releasesOf, tagsNotFetched } from './releases.ts';
 import { compareVersions, parseVersion } from './semver.ts';
 import {
   type GeneratedVersion,
@@ -149,6 +151,51 @@ export function formatPlan(plan: ApplyPlan, packages: readonly LoadedPackage[]):
   ].join('\n');
 }
 
+/**
+ * VERSR-02: a package of a previous generation (`generations.<family>.previous.path`) is a frozen copy (R-04), so its
+ * central version is not applied; it must equal its package.json version.
+ */
+function refusePreviousGeneration(
+  manifest: NpmManifest,
+  packages: readonly LoadedPackage[],
+  transitions: readonly CentralTransition[],
+): void {
+  const previous = Object.values(manifest.generations ?? {}).flatMap(({ previous: folder }) =>
+    folder === undefined ? [] : [folder.path],
+  );
+  const refused = transitions.flatMap(({ key }) => {
+    const folder = previous.find((path) => isUnder(path, key));
+    if (folder === undefined) return [];
+    const version = packages.find((pkg) => pkg.key === key)?.packageJson.version;
+    return [
+      `${key} is in ${folder}, a previous generation: set its ${VERSIONS_FILE} value to its package.json version, ${String(version)}`,
+    ];
+  });
+  if (refused.length > 0) throw new Error(`version apply: ${refused.join('\n  ')}`);
+}
+
+/**
+ * VERSR-04: no central version below the highest release on its line that HEAD reaches, whatever --allow-downgrade
+ * says. Without the release tags, the comparison with HEAD stands alone.
+ */
+function refuseBelowRelease(workspaceRoot: string, transitions: readonly CentralTransition[], git: GitRunner): void {
+  if (transitions.length === 0 || tagsNotFetched(workspaceRoot, git) !== undefined) return;
+  const refused = transitions.flatMap(({ key, to }) => {
+    const parsed = parseVersion(to);
+    if (parsed === undefined) return [];
+    const line = `${String(parsed.major)}.${String(parsed.minor)}`;
+    const below = releasesOf(workspaceRoot, key, { reachable: true, line, git })
+      .map((release) => ({ release, parsed: parseVersion(release)! }))
+      .filter((release) => compareVersions(parsed, release.parsed) < 0)
+      .sort((left, right) => compareVersions(left.parsed, right.parsed))
+      .at(-1);
+    return below === undefined
+      ? []
+      : [`${key} at ${to} is below its release ${below.release}; --allow-downgrade does not lift this (VERSR-04)`];
+  });
+  if (refused.length > 0) throw new Error(`version apply: ${refused.join('\n  ')}`);
+}
+
 /** Classify, validate the graph, diff against HEAD, plan. Throws rather than planning on a dirty tree. */
 export function planVersionApply(
   workspaceRoot: string,
@@ -170,9 +217,12 @@ export function planVersionApply(
     );
   }
   const packages = loadPackages(workspaceRoot, manifest);
+  const transitions =
+    state.kind === 'central-edit' ? centralDiffAgainstHead(workspaceRoot, versions, allowDowngrade, git) : [];
+  refusePreviousGeneration(manifest, packages, transitions);
+  refuseBelowRelease(workspaceRoot, transitions, git);
   return {
-    transitions:
-      state.kind === 'central-edit' ? centralDiffAgainstHead(workspaceRoot, versions, allowDowngrade, git) : [],
+    transitions,
     writes: planDerivedWrites(
       workspaceRoot,
       packages,
