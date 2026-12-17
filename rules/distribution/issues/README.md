@@ -32,15 +32,15 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 ## Code
 
-| ID                                          | Issue                                                      | Short issue                                                                                                      | Old number |
-| ------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------- |
-| [DISTI-01](entries/DISTI-01.md) `[RETIRED]` | previous is a path, not an object                          | No longer used.                                                                                                  |            |
-| [DISTI-02](entries/DISTI-02.md) `[RETIRED]` | distribution is an array, and the data has no destinations | No longer used.                                                                                                  |            |
-| [DISTI-03](entries/DISTI-03.md) `[RETIRED]` | No CEL expression for the manifest constraints             | No longer used.                                                                                                  |            |
-| [DISTI-04](entries/DISTI-04.md) `[RETIRED]` | No publish guard                                           | No longer used.                                                                                                  |            |
-| [DISTI-05](entries/DISTI-05.md) `[RETIRED]` | npm and the Git copy compared only in the Soldeer workflow | No longer used.                                                                                                  |            |
-| [DISTI-06](entries/DISTI-06.md) `[TODO]`    | No network check of the destinations                       | no check distribution exists \| npm \| soldeer \| git; parts live in forge-mirror.sh and the Soldeer verify job. |            |
-| [DISTI-07](entries/DISTI-07.md) `[TODO]`    | The mirror is a shell script with no write guards          | no mirror command; forge-mirror.sh writes fhevm-forge and does not guard tags, main or npm order.                |            |
-| [DISTI-08](entries/DISTI-08.md) `[TODO]`    | No two-way sync                                            | no rendered Git render, no check distribution git-sync, no import.                                               |            |
+| ID                                          | Issue                                                      | Short issue                                                                                       | Old number |
+| ------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ---------- |
+| [DISTI-01](entries/DISTI-01.md) `[RETIRED]` | previous is a path, not an object                          | No longer used.                                                                                   |            |
+| [DISTI-02](entries/DISTI-02.md) `[RETIRED]` | distribution is an array, and the data has no destinations | No longer used.                                                                                   |            |
+| [DISTI-03](entries/DISTI-03.md) `[RETIRED]` | No CEL expression for the manifest constraints             | No longer used.                                                                                   |            |
+| [DISTI-04](entries/DISTI-04.md) `[RETIRED]` | No publish guard                                           | No longer used.                                                                                   |            |
+| [DISTI-05](entries/DISTI-05.md) `[RETIRED]` | npm and the Git copy compared only in the Soldeer workflow | No longer used.                                                                                   |            |
+| [DISTI-06](entries/DISTI-06.md) `[RETIRED]` | No network check of the destinations                       | No longer used.                                                                                   |            |
+| [DISTI-07](entries/DISTI-07.md) `[TODO]`    | The mirror is a shell script with no write guards          | no mirror command; forge-mirror.sh writes fhevm-forge and does not guard tags, main or npm order. |            |
+| [DISTI-08](entries/DISTI-08.md) `[TODO]`    | No two-way sync                                            | no rendered Git render, no check distribution git-sync, no import.                                |            |
 
 <!-- END GENERATED INDEX -->

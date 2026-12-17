@@ -34,7 +34,7 @@ on:
 # No permissions at the workflow level — each job declares only what it needs.
 permissions: {}
 
-# Three jobs, so that no third-party code ever runs next to a credential:
+# Four jobs, so that no third-party code ever runs next to a credential:
 #   guard    refuses a branch that is not a release line, picks the payload, version and npm tag, installs
 #            fhevm-npm's own dependencies only, and runs the publish guard (DISTD-15). No secret, no id-token.
 #   build    needs guard. It installs dependencies (whose install scripts run), builds, packs and checks the tarball.
@@ -42,6 +42,7 @@ permissions: {}
 #            cannot request an OIDC token to sign arbitrary files as this workflow.
 #   publish  holds the npm token and id-token, but never checks out the repository or installs a
 #            dependency: it downloads the checked tarball, verifies its digest, and publishes it.
+#   verify   after publish, no secret, no id-token: npm's copy equals the tarball build packed (DISTR-09).
 # What this cannot prevent: a compromised build producing a malicious tarball. The split protects the
 # credentials, not the build output.
 
@@ -502,3 +503,57 @@ jobs:
           done
           echo "::error::${name}@${VERSION} still not served by npmjs.com after $((attempts * delay / 60)) minutes"
           exit 1
+
+  # -------------------------------------------------------------------------
+  # V. What npm serves is what build packed (DISTR-09.2, DISTR-09.3)
+  #    After publish, a job with no secret and no id-token reads npm's copy
+  #    and compares it, path by path and byte by byte, with the tarball the
+  #    build job packed: for a payload with a build, the render of DISTD-06.
+  #    It detects a bad copy; the sha256 pin before publish (P2) is what
+  #    prevents one. Skipped on a dry run: nothing was published.
+  # -------------------------------------------------------------------------
+  verify:
+    name: sdk-publish-payload/verify
+    needs: [guard, build, publish]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: 'read' # Required to checkout repository code
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '>=22.23.4 <23'
+
+      - name: Download the tarball
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: ${{ runner.temp }}/tarball
+
+      - name: Verify the tarball digest
+        env:
+          TARBALL: ${{ runner.temp }}/tarball/${{ needs.build.outputs.tarball }}
+          EXPECTED: ${{ needs.build.outputs.sha256 }}
+        run: echo "${EXPECTED}  ${TARBALL}" | sha256sum --check -
+
+      - name: Install safe-chain
+        shell: bash
+        run: |
+          # Same immutable release asset as the guard and build jobs.
+          curl -fsSL https://github.com/AikidoSec/safe-chain/releases/download/1.5.3/install-safe-chain.sh | sh -s -- --ci
+
+      - name: Install the CLI dependencies
+        run: npm --prefix fhevm-npm ci --no-audit --no-fund
+
+      - name: Compare npm's copy with the packed tarball
+        env:
+          PAYLOAD: ${{ needs.guard.outputs.payload }}
+          VERSION: ${{ needs.guard.outputs.version }}
+          TARBALL: ${{ runner.temp }}/tarball/${{ needs.build.outputs.tarball }}
+        run: ./fhevm-npm-cli check distribution npm "${PAYLOAD}" --release "${VERSION}" --render "${TARBALL}"

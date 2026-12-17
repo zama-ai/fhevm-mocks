@@ -16,6 +16,6 @@ the first write for it.
 
 Add `mirror <step> <key> <tag>`, ported from `forge-mirror.sh`, with its arguments from the manifest and the step that
 moves `main` forward. Its result equals the live fhevm-forge for every release so far (rebuild and compare,
-`--dry-run`). Then the two scripts become thin callers, then go. Needs DISTI-06.
+`--dry-run`). Then the two scripts become thin callers, then go.
 
 Affects DISTR-11.3, DISTR-11.4, DISTR-11.6.

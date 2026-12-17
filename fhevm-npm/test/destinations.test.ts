@@ -186,7 +186,12 @@ function hits(result: DestinationInspection, subRule: string, fragment: string):
   );
 }
 
-const OPTIONS = (world: World) => ({ keys: [FORGE], readers: readersOf(world), sources: sourcesOf(world) });
+const OPTIONS = (world: World) => ({
+  keys: [FORGE],
+  readers: readersOf(world),
+  sources: sourcesOf(world),
+  workflows: false,
+});
 
 // ---------------------------------------------------------------------------------------------------------------------
 // DISTR-08

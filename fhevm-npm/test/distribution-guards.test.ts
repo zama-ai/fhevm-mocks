@@ -4,7 +4,12 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { type GuardsInspection, WORKFLOWS_DIR, inspectDistributionGuards } from '../base/checks/distribution-guards.ts';
+import {
+  type GuardsInspection,
+  WORKFLOWS_DIR,
+  inspectDistributionGuards,
+  inspectPublishVerification,
+} from '../base/checks/distribution-guards.ts';
 import { canPublish } from '../base/distribution-guard.ts';
 import { loadNpmManifest } from '../manifest.ts';
 
@@ -187,4 +192,57 @@ test('DISTR-06.1: a new workflow that runs npm publish with no guard is a findin
 test('a workflow the reader cannot read leaves DISTR-06 not decided, never passed', () => {
   const result = inspectCopy({ 'anchors.yml': () => 'jobs:\n  a: &anchor\n    runs-on: x\n' });
   assert.match(result.undecided[0] ?? '', /anchors\.yml cannot be read/);
+});
+
+// DISTR-09.3: every job that writes to npmjs.com is needed by a job with no credential that compares npm's copy with
+// the tarball its build packed.
+
+function verificationOfCopy(edits: Readonly<Record<string, (text: string) => string>> = {}): readonly string[] {
+  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-verify-'));
+  try {
+    cpSync(join(WORKSPACE_ROOT, WORKFLOWS_DIR), join(workspace, WORKFLOWS_DIR), { recursive: true });
+    for (const [file, edit] of Object.entries(edits)) {
+      const path = join(workspace, WORKFLOWS_DIR, file);
+      writeFileSync(path, edit(readFileSync(path, 'utf8')));
+    }
+    return inspectPublishVerification(workspace).violations.map((violation) => violation.message);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+}
+
+const VERIFY_RUN = './fhevm-npm-cli check distribution npm "${PAYLOAD}" --release "${VERSION}" --render "${TARBALL}"';
+
+test('DISTR-09.3 holds on the real workflows: the publish job is verified by the verify job', () => {
+  assert.deepEqual(verificationOfCopy(), []);
+});
+
+test('DISTR-09.3: the layout of 9158936b, with no verify job, is a finding', () => {
+  const before = execFileSync('git', ['show', `9158936b:${WORKFLOWS_DIR}/${PACKAGE}`], {
+    cwd: WORKSPACE_ROOT,
+    encoding: 'utf8',
+  });
+  assert.deepEqual(verificationOfCopy({ [PACKAGE]: () => before }), [
+    'DISTR-09.3: job publish writes to npmjs.com (step "Publish to npm"), and no job that needs it runs check distribution npm --release --render on what it published',
+  ]);
+});
+
+test('DISTR-09.3: a verify job that holds a credential, or checks another payload, is a finding', () => {
+  const credential = verificationOfCopy({
+    [PACKAGE]: (text) =>
+      replaceOnce(
+        text,
+        '          TARBALL: ${{ runner.temp }}/tarball/${{ needs.build.outputs.tarball }}\n        run: ./fhevm-npm-cli check distribution npm',
+        '          TARBALL: ${{ runner.temp }}/tarball/${{ needs.build.outputs.tarball }}\n          TOKEN: ${{ secrets.NPM_TOKEN }}\n        run: ./fhevm-npm-cli check distribution npm',
+      ),
+  });
+  assert.match(
+    credential[0] ?? '',
+    /DISTR-09\.3: .*its verification \(job verify\) holds a credential \(reads secrets\.\)/,
+  );
+  const other = verificationOfCopy({
+    [PACKAGE]: (text) =>
+      replaceOnce(text, VERIFY_RUN, VERIFY_RUN.replace('"${PAYLOAD}"', './foundry/forge-fhevm-std/pkg')),
+  });
+  assert.match(other[0] ?? '', /DISTR-09\.3: .*checks another payload than publish pack/);
 });

@@ -53,18 +53,18 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Destinations
 
-| ID                                       | Short rule                                                                                                                 | Old number | Issues   |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
-| [DISTR-07](entries/DISTR-07.md) `[HOLD]` | An npm-published entry with a `tree` Git copy or a Soldeer copy puts the same files, with the same bytes, on npm as there. |            |          |
-| [DISTR-08](entries/DISTR-08.md) `[GAP]`  | Every destination a distribution entry declares exists as soon as it is declared.                                          |            | DISTI-06 |
-| [DISTR-09](entries/DISTR-09.md) `[GAP]`  | npm holds every release from `npm.since`, each equal to its render.                                                        |            | DISTI-06 |
-| [DISTR-10](entries/DISTR-10.md) `[GAP]`  | Soldeer holds every release from `soldeer.since`, each equal to its render, and npm holds each of them.                    |            | DISTI-06 |
+| ID                                       | Short rule                                                                                                                 | Old number | Issues |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ |
+| [DISTR-07](entries/DISTR-07.md) `[HOLD]` | An npm-published entry with a `tree` Git copy or a Soldeer copy puts the same files, with the same bytes, on npm as there. |            |        |
+| [DISTR-08](entries/DISTR-08.md) `[HOLD]` | Every destination a distribution entry declares exists as soon as it is declared.                                          |            |        |
+| [DISTR-09](entries/DISTR-09.md) `[HOLD]` | npm holds every release from `npm.since`, each equal to its render.                                                        |            |        |
+| [DISTR-10](entries/DISTR-10.md) `[HOLD]` | Soldeer holds every release from `soldeer.since`, each equal to its render, and npm holds each of them.                    |            |        |
 
 ## Git mirror
 
-| ID                                      | Short rule                                                                                                                                             | Old number | Issues             |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------------------ |
-| [DISTR-11](entries/DISTR-11.md) `[GAP]` | Git holds every release from `git.history.since` on its layout; a tag never moves, `main` only moves forward, and the mirror writes only its own refs. |            | DISTI-06, DISTI-07 |
-| [DISTR-12](entries/DISTR-12.md) `[GAP]` | A two-way destination: push only in sync or ahead, the base invariant holds, an import refuses an owned value, and destination-only files stay theirs. |            | DISTI-08           |
+| ID                                      | Short rule                                                                                                                                             | Old number | Issues   |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | -------- |
+| [DISTR-11](entries/DISTR-11.md) `[GAP]` | Git holds every release from `git.history.since` on its layout; a tag never moves, `main` only moves forward, and the mirror writes only its own refs. |            | DISTI-07 |
+| [DISTR-12](entries/DISTR-12.md) `[GAP]` | A two-way destination: push only in sync or ahead, the base invariant holds, an import refuses an owned value, and destination-only files stay theirs. |            | DISTI-08 |
 
 <!-- END GENERATED INDEX -->

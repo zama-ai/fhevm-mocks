@@ -274,3 +274,71 @@ export function inspectDistributionGuards(workspaceRoot: string, manifest: NpmMa
   }
   return { violations, undecided, guarded };
 }
+
+/** The release workflow's verification on npm: `check distribution npm <payload> --release … --render …`. */
+function verifiesOnNpm(step: Step): boolean {
+  return (
+    /\bcheck\s+distribution\s+npm\b/.test(step.run) &&
+    /--release(?:\s+|=)\S/.test(step.run) &&
+    /--render(?:\s+|=)\S/.test(step.run)
+  );
+}
+
+/**
+ * DISTR-09.3: every job of `.github/workflows/` that writes to npmjs.com is needed by a job with no credential that
+ * runs `check distribution npm <payload> --release <version> --render <tarball>` on the payload its chain packs.
+ */
+export function inspectPublishVerification(workspaceRoot: string): {
+  readonly violations: readonly Violation[];
+  readonly undecided: readonly string[];
+} {
+  const directory = join(workspaceRoot, WORKFLOWS_DIR);
+  const violations: Violation[] = [];
+  const undecided: string[] = [];
+  if (!existsSync(directory)) return { violations, undecided: [`${WORKFLOWS_DIR} does not exist`] };
+  const add = (file: string, message: string): void => {
+    violations.push({ rule: 'DISTR-09', subRule: 'DISTR-09.3', packageKey: file, message: `DISTR-09.3: ${message}` });
+  };
+  for (const name of readdirSync(directory)
+    .filter((file) => /\.ya?ml$/.test(file))
+    .sort()) {
+    const file = `${WORKFLOWS_DIR}/${name}`;
+    let jobs: ReadonlyMap<string, Job>;
+    try {
+      jobs = readJobs(parseWorkflowYaml(readFileSync(join(directory, name), 'utf8')));
+    } catch (error) {
+      undecided.push(`${file} cannot be read: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+    for (const job of jobs.values()) {
+      const write = job.steps.find(publishes);
+      if (write === undefined) continue;
+      const where = `job ${job.name} writes to npmjs.com (step "${write.name}")`;
+      const pack = [...chain(job, jobs).flatMap((needed) => needed.steps), ...job.steps].find(packs);
+      const packed = pack === undefined ? undefined : payloadExpression(pack, /publish\s+pack/, jobs);
+      const verifiers = [...jobs.values()].filter(
+        (other) => other !== job && chain(other, jobs).includes(job) && other.steps.some(verifiesOnNpm),
+      );
+      if (verifiers.length === 0) {
+        add(
+          file,
+          `${where}, and no job that needs it runs check distribution npm --release --render on what it published`,
+        );
+        continue;
+      }
+      const sound = verifiers.filter((verifier) => {
+        const step = verifier.steps.find(verifiesOnNpm);
+        const checked = step === undefined ? undefined : payloadExpression(step, /check\s+distribution\s+npm/, jobs);
+        return verifier.credentials.length === 0 && (packed === undefined || checked === packed);
+      });
+      if (sound.length === 0) {
+        const verifier = verifiers[0];
+        add(
+          file,
+          `${where}; its verification (job ${verifier?.name ?? '?'}) holds a credential (${verifier?.credentials.join(', ') || 'none'}) or checks another payload than publish pack (${packed ?? '?'})`,
+        );
+      }
+    }
+  }
+  return { violations, undecided };
+}

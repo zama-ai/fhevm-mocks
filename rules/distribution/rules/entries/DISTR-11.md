@@ -6,7 +6,6 @@ short: Git holds every release from `git.history.since` on its layout; a tag nev
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - DISTI-06
   - DISTI-07
 ---
 
@@ -39,12 +38,9 @@ commit of `main` when the mirror created it.
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-11 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-11 holds. Exit 1: findings. Exit 2: not decided. It runs `./fhevm-npm-cli check distribution git <key> --all`
-(planned), or `--release X.Y.Z`. A ref not fetched exits 2. DISTR-11.3 and the order of 11.4 and 11.6 are guarded by the
-mirror at each write; the check decides the rest.
-
-Until then: `rules/distribution/checks/DISTR-11.sh`, run from the validator's repository. It runs
-`forge-mirror.sh final-check` for `./foundry/forge-fhevm-std/pkg` only, once per release tag, and decides parts of DISTR-11.1, DISTR-11.2
-and DISTR-11.6; a read failure counts as a finding. Exit 0 proves nothing on the rest or the open issues.
+Script: `./fhevm-npm-cli check --rule DISTR-11 --root {param:root}`, run from the validator's repository; it decides
+DISTR-11.1, DISTR-11.2, DISTR-11.4 after the fact, DISTR-11.5 with `one-way`, and DISTR-11.6 as presence. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: those parts hold. Exit 1: findings. Exit 2: not decided, as
+for a destination that cannot be fetched or the `rendered` content kind. `./fhevm-npm-cli check distribution git [key]
+(--all | --release X.Y.Z) --root {param:root}` prints the same findings. DISTR-11.3 and the order of 11.4 and 11.6 are
+guarded by the mirror at each write (DISTI-07).

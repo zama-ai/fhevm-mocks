@@ -20,6 +20,7 @@ import {
   unpackZip,
 } from '../destinations.ts';
 import { releaseBranch } from '../distribution-guard.ts';
+import { inspectPublishVerification } from './distribution-guards.ts';
 import { releaseRecords, runGit } from '../releases.ts';
 import { type ParsedVersion, compareVersions, parseVersion } from '../semver.ts';
 
@@ -72,6 +73,8 @@ export type DestinationOptions = {
    * that the release workflow decides DISTR-09.2 for a built payload. The version need not be tagged yet.
    */
   readonly render?: string;
+  /** npm only: also judge DISTR-09.3 on the workflows (default true); the offline tests of the network part skip it. */
+  readonly workflows?: boolean;
   readonly readers?: DestinationReaders;
   readonly sources?: DestinationSources;
 };
@@ -290,6 +293,11 @@ export async function inspectNpm(
   const report = new Report();
   const readers = options.readers ?? NETWORK_READERS;
   const sources = options.sources ?? repositorySources(workspaceRoot);
+  if (options.workflows !== false) {
+    const verification = inspectPublishVerification(workspaceRoot);
+    report.violations.push(...verification.violations);
+    report.undecided.push(...verification.undecided);
+  }
   const npmPublished = (distribution: Distribution): boolean => distribution.npm?.release === 'here';
   for (const [key, distribution] of entriesWith(manifest, report, options.keys, npmPublished, 'npm-published')) {
     const releases =

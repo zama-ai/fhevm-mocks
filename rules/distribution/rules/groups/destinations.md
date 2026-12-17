@@ -32,15 +32,13 @@ same findings, for one entry or for every entry in scope.
 
 <a id="distr-08"></a>
 
-## DISTR-08 `[GAP]`
+## DISTR-08 `[HOLD]`
 
 > Every destination a distribution entry declares exists as soon as it is declared.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DISTI-06.
 
 #### Rule
 
@@ -58,22 +56,20 @@ placeholder included.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-08 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-08 holds. Exit 1: findings. Exit 2: not decided. It runs `./fhevm-npm-cli check distribution exists <key>`
-(planned) per entry. An unreachable destination exits 2, never 0.
+Script: `./fhevm-npm-cli check --rule DISTR-08 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-08 holds. Exit 1: findings. Exit 2: not decided, as
+for an unreachable destination, never 0. `./fhevm-npm-cli check distribution exists [key] --root {param:root}` prints
+the same findings, for one entry or for every entry.
 
 <a id="distr-09"></a>
 
-## DISTR-09 `[GAP]`
+## DISTR-09 `[HOLD]`
 
 > npm holds every release from `npm.since`, each equal to its render.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DISTI-06.
 
 #### Rule
 
@@ -85,32 +81,33 @@ TypeScript, network.
 **DISTR-09.1** npmjs.com serves `name@X.Y.Z` for each release `X.Y.Z` from `npm.since`.
 
 **DISTR-09.2** Each served tarball matches its recorded integrity, and holds the files of the release's `npm` render,
-with the same bytes.
+with the same bytes. For a payload with a build, the render exists where the build ran: the release workflow decides
+DISTR-09.2 for the release it publishes, against the tarball its build packed; for an earlier release of such a payload,
+DISTR-09.2 is not decided.
+
+**DISTR-09.3** Every job of `{param:root}/.github/workflows/` that writes to npmjs.com is needed by a job with no
+credential that runs `check distribution npm <payload> --release <version> --render <tarball>` on the payload its job
+chain packs.
 
 Not DISTR-09: which entries `publish rehearse` releases, NR-63.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-09 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-09 holds. Exit 1: findings. Exit 2: not decided. It runs `./fhevm-npm-cli check distribution npm <key> --all`
-(planned), or `--release X.Y.Z` for one release. An unreachable registry exits 2.
-
-Until then: `rules/distribution/checks/DISTR-09.sh`, run from the validator's repository. It runs `forge-mirror.sh npm`
-for `./foundry/forge-fhevm-std/pkg` only, once per release tag; a read failure counts as a finding. Exit 0 proves
-nothing on the other entries or the open issues.
+Script: `./fhevm-npm-cli check --rule DISTR-09 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-09 holds. Exit 1: findings. Exit 2: not decided, as
+for an unreachable registry or an earlier release of a payload with a build. `./fhevm-npm-cli check distribution npm
+[key] (--all | --release X.Y.Z) --root {param:root}` prints the same findings; with `<key> --release X.Y.Z --render
+<tarball>`, the release workflow's comparison after publish.
 
 <a id="distr-10"></a>
 
-## DISTR-10 `[GAP]`
+## DISTR-10 `[HOLD]`
 
 > Soldeer holds every release from `soldeer.since`, each equal to its render, and npm holds each of them.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DISTI-06.
 
 #### Rule
 
@@ -129,7 +126,7 @@ once npm holds it; a check after the fact sees presence, not order.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-10 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-10 holds. Exit 1: findings. Exit 2: not decided. It runs `./fhevm-npm-cli check distribution soldeer <key> --all`
-(planned), or `--release X.Y.Z`. An unreachable registry exits 2.
+Script: `./fhevm-npm-cli check --rule DISTR-10 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-10 holds. Exit 1: findings. Exit 2: not decided, as
+for an unreachable registry. `./fhevm-npm-cli check distribution soldeer [key] (--all | --release X.Y.Z) --root
+{param:root}` prints the same findings.

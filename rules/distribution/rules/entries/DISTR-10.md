@@ -1,12 +1,10 @@
 ---
 id: DISTR-10
-tag: GAP
+tag: HOLD
 group: Destinations
 short: Soldeer holds every release from `soldeer.since`, each equal to its render, and npm holds each of them.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - DISTI-06
 ---
 
 ## Rule
@@ -26,7 +24,7 @@ once npm holds it; a check after the fact sees presence, not order.
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-10 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-10 holds. Exit 1: findings. Exit 2: not decided. It runs `./fhevm-npm-cli check distribution soldeer <key> --all`
-(planned), or `--release X.Y.Z`. An unreachable registry exits 2.
+Script: `./fhevm-npm-cli check --rule DISTR-10 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-10 holds. Exit 1: findings. Exit 2: not decided, as
+for an unreachable registry. `./fhevm-npm-cli check distribution soldeer [key] (--all | --release X.Y.Z) --root
+{param:root}` prints the same findings.
