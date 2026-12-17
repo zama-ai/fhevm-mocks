@@ -19,7 +19,7 @@ Parameters:
 Terms: TOPOD-03 workspace manifest, ND-02 live generation, VENDD-01 vendored copy and its copy owner, VENDD-02 local
 copy, VENDD-03 pinned copy and its pin, VENDD-04 recorded digest, VENDD-06 same GitHub repository.
 
-Scope: every vendored copy, as `./fhevm-npm-cli list-vendored --root {param:root}` (planned) lists them, and the
+Scope: every vendored copy, as `./fhevm-npm-cli list-vendored --root {param:root}` lists them, and the
 `package.json` of every entry.
 
 **VENDR-01.1** A local copy lists `files`; a pinned copy lists none of `files`, `renamed`, `rewrites`; only a pinned
@@ -75,7 +75,7 @@ Parameters:
 Terms: VENDD-01 vendored copy, VENDD-02 local copy and its expected content, VENDD-03 pinned copy, VENDD-04 folder
 digest, recorded digest.
 
-Scope: every vendored copy, as `./fhevm-npm-cli list-vendored --root {param:root}` (planned) lists them, and the
+Scope: every vendored copy, as `./fhevm-npm-cli list-vendored --root {param:root}` lists them, and the
 sources of the local copies. Decided offline.
 
 **VENDR-02.1** The source file of each file of a local copy exists, and the file equals its expected content; the
@@ -84,7 +84,7 @@ sources of the local copies. Decided offline.
 **VENDR-02.2** The folder digest of a pinned copy's `relPath` equals its recorded digest.
 
 Never edit a copy, or type a digest, by hand. To change a local copy: change its VENDD-02 source file, the way that
-file's own `path-status` says, then run `./fhevm-npm-cli sync vendored`. To move a pin: `./fhevm-npm-cli bump vendored
+file's own `path-status` says, then run `./fhevm-npm-cli sync vendored --local`. To move a pin: `./fhevm-npm-cli bump vendored
 <prefix> --tag <tag>`, or `--commit <sha>`. `<prefix>` is the folder of the ND-02 live generation that holds the copy,
 else the entry's key; the command moves every pinned copy under it, so the copies of VENDR-01.5 move together. To move
 `deployed`: edit `deployed.commit`, then `bump vendored <prefix> --tag <its source.tag>`. After a `foundry.version`
@@ -110,7 +110,7 @@ Parameters:
 
 Terms: VENDD-03 pinned copy and its pin, VENDD-04 recorded and implied digest, VENDD-05 deployed tree.
 
-Scope: every pinned copy, as `./fhevm-npm-cli list-vendored --pinned --root {param:root}` (planned) lists them. Needs
+Scope: every pinned copy, as `./fhevm-npm-cli list-vendored --pinned --root {param:root}` lists them. Needs
 `source.repository` and `deployed.repository` of each pinned copy, and `forge` at `foundry.version`; without them, not
 decided.
 

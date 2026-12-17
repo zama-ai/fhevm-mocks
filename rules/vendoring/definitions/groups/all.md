@@ -22,9 +22,9 @@ Its copy owner is the entry, or the entry's TOPOD-08 dev owner when the entry is
 
 #### Test
 
-The path lies under `<key>/<relPath>` of an element of `npm-manifest.json#packages.<key>.vendored`; `list-vendored`
-(planned) lists them. Today `./fhevm-npm-cli path-status <path>` prints `status: vendored`, or `frozen` inside a
-previous generation.
+The path lies under `<key>/<relPath>` of an element of `npm-manifest.json#packages.<key>.vendored`:
+`./fhevm-npm-cli list-vendored` prints one line per copy, starting with that folder. `./fhevm-npm-cli path-status
+<path>` prints `status: vendored`, or `frozen` inside a previous generation.
 
 <a id="vendd-02"></a>
 
@@ -41,7 +41,9 @@ replaces every `from` with `to`.
 
 #### Test
 
-`./fhevm-npm-cli path-status <file>` prints `reason: <file> is a copy of <source>/<name>`.
+`./fhevm-npm-cli list-vendored --local` prints the copy, `local`, with its `source` and `files`. The `path-status`
+`source:` line of a file of the copy is its source file, and the `path-status` `copied to:` lines of that source file
+name the copy.
 
 <a id="vendd-03"></a>
 
@@ -65,8 +67,8 @@ either one formatted by `forge fmt` at the TOPOD-03 workspace manifest's `foundr
 
 #### Test
 
-`./fhevm-npm-cli path-status <path>` prints, on its `reason:` line, `<folder> is vendored from <repository> <tag>
-<from>`, the folder being `<key>` joined with `relPath`.
+`./fhevm-npm-cli list-vendored --pinned` prints the copy, `pinned`, with its pin. The `path-status` `source:` line
+of a path of the copy is `<repository>@<tag> <commit> <from>`, followed by the path below `relPath`.
 
 <a id="vendd-04"></a>
 
@@ -87,7 +89,9 @@ expected content.
 
 #### Test
 
-`./fhevm-npm-cli -vv sync vendored --check` prints the folder digest of each pinned copy on disk;
+`./fhevm-npm-cli list-vendored --pins` says whether each pinned copy on disk has its recorded digest: `digest
+matches`, `differs` or `missing`. `./fhevm-npm-cli -vv sync vendored --check` prints the folder digest of each pinned
+copy on disk;
 `./fhevm-npm-cli sync vendored --digest` downloads each pinned tree and prints its implied digest.
 
 <a id="vendd-05"></a>
@@ -106,8 +110,8 @@ folder when it holds one; any other file from the first folder of `folders` that
 
 #### Test
 
-The `vendored` element of the pinned copy has `deployed`; `./fhevm-npm-cli list-vendored --pinned` (planned) prints
-its `deployed` and `deployedFromOlder`.
+The `vendored` element of the pinned copy has `deployed`; `./fhevm-npm-cli list-vendored --pinned` prints its
+`deployed` and `deployedFromOlder`.
 
 <a id="vendd-06"></a>
 

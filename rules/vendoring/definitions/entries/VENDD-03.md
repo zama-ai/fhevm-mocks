@@ -23,5 +23,5 @@ either one formatted by `forge fmt` at the TOPOD-03 workspace manifest's `foundr
 
 ## Test
 
-`./fhevm-npm-cli path-status <path>` prints, on its `reason:` line, `<folder> is vendored from <repository> <tag>
-<from>`, the folder being `<key>` joined with `relPath`.
+`./fhevm-npm-cli list-vendored --pinned` prints the copy, `pinned`, with its pin. The `path-status` `source:` line
+of a path of the copy is `<repository>@<tag> <commit> <from>`, followed by the path below `relPath`.

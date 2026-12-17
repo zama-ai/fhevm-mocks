@@ -16,5 +16,5 @@ folder when it holds one; any other file from the first folder of `folders` that
 
 ## Test
 
-The `vendored` element of the pinned copy has `deployed`; `./fhevm-npm-cli list-vendored --pinned` (planned) prints
-its `deployed` and `deployedFromOlder`.
+The `vendored` element of the pinned copy has `deployed`; `./fhevm-npm-cli list-vendored --pinned` prints its
+`deployed` and `deployedFromOlder`.

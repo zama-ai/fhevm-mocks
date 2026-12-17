@@ -15,4 +15,6 @@ replaces every `from` with `to`.
 
 ## Test
 
-`./fhevm-npm-cli path-status <file>` prints `reason: <file> is a copy of <source>/<name>`.
+`./fhevm-npm-cli list-vendored --local` prints the copy, `local`, with its `source` and `files`. The `path-status`
+`source:` line of a file of the copy is its source file, and the `path-status` `copied to:` lines of that source file
+name the copy.

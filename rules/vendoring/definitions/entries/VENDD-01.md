@@ -18,6 +18,6 @@ Its copy owner is the entry, or the entry's TOPOD-08 dev owner when the entry is
 
 ## Test
 
-The path lies under `<key>/<relPath>` of an element of `npm-manifest.json#packages.<key>.vendored`; `list-vendored`
-(planned) lists them. Today `./fhevm-npm-cli path-status <path>` prints `status: vendored`, or `frozen` inside a
-previous generation.
+The path lies under `<key>/<relPath>` of an element of `npm-manifest.json#packages.<key>.vendored`:
+`./fhevm-npm-cli list-vendored` prints one line per copy, starting with that folder. `./fhevm-npm-cli path-status
+<path>` prints `status: vendored`, or `frozen` inside a previous generation.

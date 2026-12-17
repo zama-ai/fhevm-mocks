@@ -19,5 +19,7 @@ expected content.
 
 ## Test
 
-`./fhevm-npm-cli -vv sync vendored --check` prints the folder digest of each pinned copy on disk;
+`./fhevm-npm-cli list-vendored --pins` says whether each pinned copy on disk has its recorded digest: `digest
+matches`, `differs` or `missing`. `./fhevm-npm-cli -vv sync vendored --check` prints the folder digest of each pinned
+copy on disk;
 `./fhevm-npm-cli sync vendored --digest` downloads each pinned tree and prints its implied digest.
