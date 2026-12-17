@@ -2,7 +2,7 @@
 id: VERSR-03
 tag: HOLD
 group: Versioning
-short: 'In a rendered npm-distributed package, each `file:` link to another published package becomes the rendered range of the package the link resolves to by folder.'
+short: 'In the rendered `package.json` of a package npm publishes, each `file:` link to another published package becomes the VERSD-03 rendered range of the package it resolves to by folder.'
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 ---
@@ -23,6 +23,8 @@ of a Git `rendered` render (DISTD-06), which no check judges yet.
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}` judges the rendered `package.json`, with no pack.
-`./fhevm-npm-cli publish check <payload>` judges the DISTD-06 npm render, its range findings under VERSR-03.1. Each line is one finding, under the sub-rule ID it starts with. Exit 0: VERSR-03 holds. Exit 1: findings.
-Exit 2: not decided. Level: TypeScript.
+Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}` proves that the rendered `package.json` follows
+VERSD-03, with no pack: it derives the range with the renderer's own formula, so its exit 0 says nothing of a tarball.
+After `./fhevm-npm-cli publish pack <key>`, `./fhevm-npm-cli publish check <key>` judges the DISTD-06 npm render, its
+range findings under VERSR-03.1; without the tarball it exits 2. Each line is one finding, under the sub-rule ID it
+starts with. Exit 0: VERSR-03 holds. Exit 1: findings. Exit 2: not decided. Level: TypeScript.

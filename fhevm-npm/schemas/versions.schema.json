@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/zama-ai/fhevm/blob/main/sdk/fhevm-npm/schemas/versions.schema.json",
   "title": "fhevm published package versions",
-  "description": "The single authority for the version of every published payload, keyed by its npm-manifest.json package key. package.json versions are derived from this file by `fhevm-npm version apply`, never edited by hand.",
+  "description": "The central versions (VERSD-01), keyed by manifest package key; each derived version (VERSD-02) is written from it by `fhevm-npm version apply`, a previous generation aside (VERSD-01).",
   "$comment": "VERSD-01. This schema states VERSR-01.1; VERSR-01.2 to VERSR-01.4 hold beyond it (check --rule VERSR-01).",
   "type": "object",
   "required": ["$schema", "schemaVersion", "packages"],

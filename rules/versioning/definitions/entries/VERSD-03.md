@@ -9,7 +9,7 @@ short: 'For a TOPOD-06 published package at central version `V`: `~V`, or exactl
 ## Definition
 
 The rendered range of a TOPOD-06 published package at VERSD-01 central version `V` is `~V`, or `V` exactly when `V`
-has a prerelease part. It is the range a rendered `package.json` gives a dependency on that package.
+has a prerelease part. It is the range a DISTD-06 rendered `package.json` gives a dependency on that package.
 
 ## Test
 
