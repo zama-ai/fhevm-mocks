@@ -216,8 +216,8 @@ export function validateScripts(
     }
 
     // `build` is the optional everyday sweep, and its meaning is fixed: formatting gate, lint, then
-    // compile, in lifecycle order. Only in-contract source-owning kinds — a mirror payload's `build`
-    // is upstream's business, and the workspace root delegates to make.
+    // compile, in lifecycle order. Only in-contract source-owning kinds: a published payload carries
+    // no scripts of its own (NR-03), and the workspace root delegates to make.
     if (['dev', 'shared-helper', 'internal-consumer'].includes(pkg.inventory.kind) && scripts.build !== undefined) {
       const reachable = reachableScriptNames(scripts, 'build');
       for (const member of ['fmt:check', 'lint', 'compile'] as const) {
@@ -248,7 +248,7 @@ export function validateScripts(
   }
 
   // Every source-owning private package must be able to delete its own build output. Published payloads
-  // carry no scripts at all (NR-03) and a mirror's scripts are upstream's, so both are out of scope.
+  // carry no scripts at all (NR-03), so they are out of scope.
   //
   // The content requirements are DERIVED from what the package actually does, never listed: a package
   // that runs tsc leaves a `*.tsbuildinfo` that makes the next typecheck resume from stale state, and a
@@ -310,9 +310,8 @@ export function validateScripts(
       if (owners.length !== 1 || owners[0] === undefined) continue;
       owner = owners[0];
     } else {
-      // A workspace-native template can exist before its distribution channel and mirror destination
-      // are known. Its adjacent -dev package still owns repository tooling, exactly like a published
-      // payload's dev owner; do not force Forge scripts into the template users will eventually receive.
+      // A workspace-native template's adjacent -dev package owns repository tooling, exactly like a
+      // published payload's dev owner; do not force Forge scripts into the template users receive.
       owner = adjacentDevOwnerOf(pkg, packagesByKey) ?? pkg;
     }
     requireScript({
@@ -365,8 +364,6 @@ export function validateScripts(
   }
 
   for (const pkg of packages) {
-    // 'test:mirror' is deliberately NOT required: the mirror spec is unimplemented and the real check
-    // reports false violations, so demanding an unpassable script would be enforcement theater.
     const capabilityScripts: Array<readonly [boolean, string]> = [
       [pkg.inventory.vendored !== undefined, 'check:vendored-origin'],
     ];

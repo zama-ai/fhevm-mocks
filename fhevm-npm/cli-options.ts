@@ -711,9 +711,9 @@ Checked scripts:
   compile        Required on every dev owner of a published package.
   build          Optional everyday sweep; when present it must reach fmt:check, lint and compile.
   clean          Required on every dev owner of a published package.
-  forge:fmt      Required on every package owning Solidity except mirror-only payloads; published payloads use their dev owner.
-  forge:fmt:check Required on every package owning Solidity except mirror-only payloads; published payloads use their dev owner.
-  forge:lint     Required on every package owning Solidity except mirror-only payloads; published payloads use their dev owner.
+  forge:fmt      Required on every package owning Solidity; published payloads use their dev owner.
+  forge:fmt:check Required on every package owning Solidity; published payloads use their dev owner.
+  forge:lint     Required on every package owning Solidity; published payloads use their dev owner.
   lint           Required on every dev package, shared helper and internal consumer.
   pack:tarball   Required on every dev owner of an npm-distributed package.
   eslint.config.js The only package-level ESLint config filename; required beside every non-published package that owns a lint script.
@@ -723,7 +723,7 @@ Checked scripts:
                      Required at the workspace root too, beside the base it re-exports (NR-45's sole exception:
                      Prettier does not discover 'prettier.base.mjs', so sdk-level files need it).
   check:publint  Required on every dev owner of an npm-distributed package.
-  test:consumer  Required on every dev owner of an npm-distributed package; mirror-only consumer projects are exempt.
+  test:consumer  Required on every dev owner of an npm-distributed package.
   fmt            Required on every dev package, shared helper and internal consumer.
   fmt:check      Required wherever fmt is.
   check          Required on every dev owner of an npm-distributed package.

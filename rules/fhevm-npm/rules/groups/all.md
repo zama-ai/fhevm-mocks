@@ -84,7 +84,7 @@ Issues: I-71.
 
 The dev-owner root is private and holds scripts, config
 and tests; `pkg/` holds only what ships. Packing the dev-owner root publishes the development package by mistake.
-In particular, a `published` package never declares `forge:fmt` or `forge:lint`, including when it is mirror-only:
+In particular, a `published` package never declares `forge:fmt` or `forge:lint`, including when it is Git-only:
 the Forge scripts and `foundry.toml` belong to the corresponding `dev` owner.
 
 ```jsonc
@@ -568,7 +568,7 @@ Checked by: `./fhevm-npm-cli check dependencies`
 
 Evidence:
 
-- Gap, loose check: The check compares the declared name only. In hardhat/v2/fhevm-hardhat-template/pkg/package.json add "sh": "npm:solhint@^5.0.0": the name 'sh' is not forbidden, and `check lint-policy` skips mirror-only trees (lint-policy.ts:24, :94-107). For any forbidden name other than solhint the alias passes in every package, because the lint-policy scan hard-codes 'solhint' (lint-policy.ts:8). Fix: issue I-82.
+- Gap, loose check: The check compares the declared name only: an alias such as "sh": "npm:<forbidden name>@1.0.0" passes, since the name 'sh' is not forbidden. `check lint-policy` catches the alias of solhint alone, because its scan hard-codes 'solhint' (lint-policy.ts:8); for any other forbidden name the alias passes in every package. Fix: issue I-82.
 
 Issues: I-82.
 
@@ -697,9 +697,7 @@ which generation is meant. A generation may always depend on itself. The one cro
 three axes: the source is the `<vN>` dev package itself (not its payload, not a consumer below it), the target is the
 `<vN-1>` **dev** package (not its payload), and the field is `devDependencies` (`<vN-1>` exists only to be tested
 against, so nothing may put it on a shipping path). Every other edge into the family — a consumer on `<vN-1>`, anyone
-on a generation that is neither — fails. The rule also covers a dependency no committed `package.json` declares: the
-spec the Hardhat template mirror patch injects into the rendered template is resolved as if the template package had
-declared it.
+on a generation that is neither — fails.
 
 ```jsonc
 // ✅ In hardhat/v3/plugin/pkg: the current generation's payload.
@@ -1553,7 +1551,7 @@ delete list lives beside the generators — the only place it stands a chance of
 
 <a id="nr-43c"></a>
 
-## NR-43c: A package can delete its build output `[GAP]`
+## NR-43c: A package can delete its build output `[HOLD]`
 
 > A private source-owning package can delete its own build output.
 
@@ -1563,14 +1561,10 @@ Check: script.
 
 Checked by: `./fhevm-npm-cli check scripts`
 
-Evidence:
-
-- Gap, wrong check: Compliant change that fails: remove `clean` from hardhat/v2/fhevm-hardhat-template/package.json, the dev owner of a mirror-only payload. The rule exempts it; scripts.ts:56 reports `package must define a non-empty 'clean' script` under the label package-scripts. Fix: issue I-98.
-
-Issues: I-21, I-43, I-98.
+Issues: I-21.
 
 Every `dev`, `shared-helper` and
-`internal-consumer` package that is not a mirror owner defines a non-empty `clean`. Its content requirements are
+`internal-consumer` package defines a non-empty `clean`. Its content requirements are
 derived from what the package actually does, never listed centrally:
 
 - a package whose scripts invoke `tsc` must delete `*.tsbuildinfo`, because a surviving build-info file lets the
@@ -1613,13 +1607,7 @@ Evidence:
 Issues: I-42, I-99.
 
 `forge fmt` is the sole Solidity formatter, so
-`prettier:check` and `prettier:write` must exclude `.sol`. A mirror-only payload keeps its upstream Prettier setup
-instead, the Solidity Prettier plugin and `.sol` in its Prettier scripts included, and does not require `forge:fmt`,
-`forge:fmt:check` or `forge:lint` on its dev owner. The rendered mirror keeps Solhint on purpose: the mirror patch
-does not remove it, so the published template keeps the Solhint upstream declares. The workspace form does not carry
-it. In the workspace, [NR-20](../entries/NR-20.md) forbids the package unless the payload's manifest entry lists it in
-`dependencyExceptions`, and no entry does; the banned-linter scan of `fhevm-npm check lint-policy` skips mirror-only
-trees, so a Solhint configuration or directive there is not reported.
+`prettier:check` and `prettier:write` must exclude `.sol`.
 
 ```jsonc
 // ✅ Solidity is intentionally absent.
@@ -1649,9 +1637,8 @@ Issues: I-01, I-100.
 
 It contains `prettier.config.js` re-exporting the workspace root's `prettier.base.mjs` by relative
 path; the only accepted config filenames are those two. A dev owner containing only `package.json` and `pkg/` has no
-local source to format, so any local Prettier config is forbidden. An installation root carries neither. Two packages
-are spared the re-export. A mirror-only payload's dev owner need not carry it. A package at `<owner>/pkg` whose parent
-`<owner>` is an inventoried package whose name ends in `-dev`, such as a workspace-native template, contains its own
+local source to format, so any local Prettier config is forbidden. An installation root carries neither. One package
+is spared the re-export: a package at `<owner>/pkg` whose parent `<owner>` is an inventoried package whose name ends in `-dev`, such as a workspace-native template, contains its own
 `prettier.config.js` instead: users receive that template on its own, so `fhevm-npm check scripts` fails
 a Prettier or ESLint config in it that imports, by a literal specifier, a workspace-only package or a relative or
 absolute path that resolves lexically outside it. The check is static: it does not see a computed import or a URI
@@ -1748,13 +1735,13 @@ Issues: I-101.
 
 `check:publint` runs `publint --strict` against `pkg/`, and `attw --pack` against it too when
 the payload ships type declarations; a Solidity-only payload ships none and runs `publint` alone. Every `check:*` leaf
-must be reachable from `check`, except `check:mirror` (network-bound) and generator `--check` conveniences.
+must be reachable from `check`, except generator `--check` conveniences.
 
 `attw --pack` resolves the packed types under node10, node16-cjs, node16-esm and bundler, and by default fails on a
 problem in any of them. Under `--profile esm-only`, which an ESM-only payload passes, problems specific to node10 and
 node16-cjs do not fail the gate; problems in node16-esm and bundler, and problems not tied to a resolution mode, still
 can. Packing stays verified with no `.tgz`. The manifest gate follows `publishedRelPath` and requires these scripts, by
-name, on the owning dev package; mirror-only payloads are exempt.
+name, on the owning dev package of each npm-distributed payload (DISTD-04).
 
 ```jsonc
 // ✅ --strict fails on warnings, and attw packs the package to resolve its types for real.
@@ -1923,7 +1910,8 @@ untracked-unignored, as [NR-70](../entries/NR-70.md) discovers), asks npm what i
 requires each file to be either in that tarball or matched by a `!` pattern in `files`. The `!` pattern is the one
 place a deliberately unpublished file is declared; npm reads a pattern without a `/` at any depth, and so does the
 check. A published package without `files` fails outright, since without the whitelist every stray file ships.
-Mirror-only payloads are exempt: their directory is the mirror, and its unpublished files are the point.
+The rule covers an npm-distributed payload (DISTD-04): a Git-only payload's directory is its destination, and its
+unpublished files are the point.
 
 ```jsonc
 // ✅ The tsconfig beside the sources is declared unpublished, so it may stay.
@@ -1950,7 +1938,7 @@ Checked by: `./fhevm-npm-cli check package-json`
 
 Evidence:
 
-- Gap, loose check: In the mirror-only payload hardhat/v2/fhevm-hardhat-template/pkg, replace LICENSE by a symlink to ../../../../LICENSE: existingFile() uses statSync, which follows the link, so the 'regular file' test passes, and published-files.ts skips mirror-only payloads; the mirror then receives a dangling link. On a case-insensitive disk a file named `license` also passes there, but the Linux CI catches that one. Narrow: an npm-distributed payload is safe because npm does not pack a symlink and 5.2.6 then reports it. Fix: issue I-106.
+- Gap, loose check: In the Git-only payload hardhat/v3/fhevm-hardhat-template/pkg, replace LICENSE by a symlink to ../../../../LICENSE: existingFile() uses statSync, which follows the link, so the 'regular file' test passes, and published-files.ts skips Git-only payloads; the Git destination then receives a dangling link. On a case-insensitive disk a file named `license` also passes there, but the Linux CI catches that one. Narrow: an npm-distributed payload is safe because npm does not pack a symlink and 5.2.6 then reports it. Fix: issue I-106.
 
 Issues: I-07, I-106.
 
@@ -1991,7 +1979,7 @@ Issues: I-02, I-107.
 
 This is the stable public
 command for proving the installed payload; optional stages share the stem (`test:consumer:run`, …) but callers invoke
-only `test:consumer`. A mirror-only consumer project is already the consumer and is exempt.
+only `test:consumer`. The rule covers an npm-distributed package (DISTD-04): a Git-only template is already the consumer.
 
 The published entry's `consumerTests` is the SOLE registry of its consumer tests: per module format the payload exposes
 (CJS, ESM, both for a dual package — derived from the published entry points), a non-empty array of manifest package
@@ -2025,7 +2013,7 @@ this registry names, and `test-consumer-regenerate-package-lock` regenerates the
 
 A registered consumer must execute as the selected module format, define a non-empty `test` script, and directly link
 the tested package through a directory `file:` dependency. An isolated (non-member) consumer is a `standalone` fixture
-and carries a committed `package-lock.json`; a workspace-member consumer is an `internal-consumer` or a mirror-only
+and carries a committed `package-lock.json`; a workspace-member consumer is an `internal-consumer` or a Git-only
 `published` template and carries none ([NR-64](../entries/NR-64.md)). A consumer that is not itself a payload sets `private: true`. The
 validator checks all of these; `test-consumer` performs the isolated installation and execution, replaying the
 committed lockfile where one exists.
@@ -2657,7 +2645,7 @@ Evidence:
 Issues: I-01, I-117.
 
 It validates canonical keys, field shapes, package-kind
-constraints, safe lexical paths and mirror repository URLs. It also reserves `.` for the workspace root and restricts
+constraints and safe lexical paths. It also reserves `.` for the workspace root and restricts
 ownership metadata to the kinds that can carry it.
 
 <a id="nr-75"></a>
@@ -3049,7 +3037,7 @@ FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE: {
 
 ## NR-89: Solhint has no place in the workspace `[HOLD]`
 
-> Outside a mirror-only tree, no file configures, declares, installs, or names Solhint.
+> No file configures, declares, installs, or names Solhint.
 
 Check: script.
 
@@ -3067,9 +3055,8 @@ to understand. So Solhint appears nowhere:
 - No line that names it in the Solidity a Foundry dev package owns, such as a `// solhint-disable-next-line`
   directive.
 
-Two trees are exempt. A mirror-only payload keeps the Solhint its upstream declares, because the published template
-carries it ([NR-44](../entries/NR-44.md)). Vendored Solidity stays byte-identical to upstream ([NR-42a](../entries/NR-42a.md)), so a
-directive in it stays too.
+One tree is exempt: vendored Solidity stays byte-identical to upstream ([NR-42a](../entries/NR-42a.md)), so a directive in it
+stays too.
 
 ```solidity
 // ✅ forge lint reads its own directive.

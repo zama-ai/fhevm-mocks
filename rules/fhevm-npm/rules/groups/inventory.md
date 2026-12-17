@@ -182,7 +182,7 @@ Evidence:
 Issues: I-01, I-117.
 
 It validates canonical keys, field shapes, package-kind
-constraints, safe lexical paths and mirror repository URLs. It also reserves `.` for the workspace root and restricts
+constraints and safe lexical paths. It also reserves `.` for the workspace root and restricts
 ownership metadata to the kinds that can carry it.
 
 <a id="nr-75"></a>

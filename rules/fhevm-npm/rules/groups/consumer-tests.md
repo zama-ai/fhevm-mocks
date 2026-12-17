@@ -124,7 +124,7 @@ Issues: I-02, I-107.
 
 This is the stable public
 command for proving the installed payload; optional stages share the stem (`test:consumer:run`, …) but callers invoke
-only `test:consumer`. A mirror-only consumer project is already the consumer and is exempt.
+only `test:consumer`. The rule covers an npm-distributed package (DISTD-04): a Git-only template is already the consumer.
 
 The published entry's `consumerTests` is the SOLE registry of its consumer tests: per module format the payload exposes
 (CJS, ESM, both for a dual package — derived from the published entry points), a non-empty array of manifest package
@@ -158,7 +158,7 @@ this registry names, and `test-consumer-regenerate-package-lock` regenerates the
 
 A registered consumer must execute as the selected module format, define a non-empty `test` script, and directly link
 the tested package through a directory `file:` dependency. An isolated (non-member) consumer is a `standalone` fixture
-and carries a committed `package-lock.json`; a workspace-member consumer is an `internal-consumer` or a mirror-only
+and carries a committed `package-lock.json`; a workspace-member consumer is an `internal-consumer` or a Git-only
 `published` template and carries none ([NR-64](../entries/NR-64.md)). A consumer that is not itself a payload sets `private: true`. The
 validator checks all of these; `test-consumer` performs the isolated installation and execution, replaying the
 committed lockfile where one exists.

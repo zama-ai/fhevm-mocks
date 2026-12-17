@@ -89,7 +89,7 @@ test('publish pack stages a node_modules-free copy with the rendered package.jso
   }
 });
 
-test('--out-dir overrides the manifest tarballs directory; a mirror-only or unknown payload is refused before staging', () => {
+test('--out-dir overrides the manifest tarballs directory; a payload that is not npm-distributed is refused before staging', () => {
   const root = workspace();
   try {
     const elsewhere = join(root, 'elsewhere');

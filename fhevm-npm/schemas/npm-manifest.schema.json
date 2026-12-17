@@ -622,7 +622,7 @@
         "consumerTests": {
           "type": "object",
           "description": "The registry of this npm-distributed package's consumer tests, keyed by module format. It is the SOLE source of which consumer suites exist: directory names, scripts and dependencies register nothing.",
-          "$comment": "Required for every module format the package exposes. Each element is the key of another manifest package; the TypeScript validator checks that it executes as the requested format, directly file-links this package with a directory 'file:' dependency, has a runnable test script, is private unless it is itself a mirror-only payload, and carries a committed lockfile unless it is a workspace member.",
+          "$comment": "Required for every module format the package exposes. Each element is the key of another manifest package; the TypeScript validator checks that it executes as the requested format, directly file-links this package with a directory 'file:' dependency, has a runnable test script, is private unless it is itself a Git-only payload, and carries a committed lockfile unless it is a workspace member.",
           "minProperties": 1,
           "additionalProperties": false,
           "properties": {

@@ -261,7 +261,7 @@ delete list lives beside the generators — the only place it stands a chance of
 
 <a id="nr-43c"></a>
 
-## NR-43c: A package can delete its build output `[GAP]`
+## NR-43c: A package can delete its build output `[HOLD]`
 
 > A private source-owning package can delete its own build output.
 
@@ -271,14 +271,10 @@ Check: script.
 
 Checked by: `./fhevm-npm-cli check scripts`
 
-Evidence:
-
-- Gap, wrong check: Compliant change that fails: remove `clean` from hardhat/v2/fhevm-hardhat-template/package.json, the dev owner of a mirror-only payload. The rule exempts it; scripts.ts:56 reports `package must define a non-empty 'clean' script` under the label package-scripts. Fix: issue I-98.
-
-Issues: I-21, I-43, I-98.
+Issues: I-21.
 
 Every `dev`, `shared-helper` and
-`internal-consumer` package that is not a mirror owner defines a non-empty `clean`. Its content requirements are
+`internal-consumer` package defines a non-empty `clean`. Its content requirements are
 derived from what the package actually does, never listed centrally:
 
 - a package whose scripts invoke `tsc` must delete `*.tsbuildinfo`, because a surviving build-info file lets the
@@ -321,13 +317,7 @@ Evidence:
 Issues: I-42, I-99.
 
 `forge fmt` is the sole Solidity formatter, so
-`prettier:check` and `prettier:write` must exclude `.sol`. A mirror-only payload keeps its upstream Prettier setup
-instead, the Solidity Prettier plugin and `.sol` in its Prettier scripts included, and does not require `forge:fmt`,
-`forge:fmt:check` or `forge:lint` on its dev owner. The rendered mirror keeps Solhint on purpose: the mirror patch
-does not remove it, so the published template keeps the Solhint upstream declares. The workspace form does not carry
-it. In the workspace, [NR-20](../entries/NR-20.md) forbids the package unless the payload's manifest entry lists it in
-`dependencyExceptions`, and no entry does; the banned-linter scan of `fhevm-npm check lint-policy` skips mirror-only
-trees, so a Solhint configuration or directive there is not reported.
+`prettier:check` and `prettier:write` must exclude `.sol`.
 
 ```jsonc
 // ✅ Solidity is intentionally absent.
@@ -357,9 +347,8 @@ Issues: I-01, I-100.
 
 It contains `prettier.config.js` re-exporting the workspace root's `prettier.base.mjs` by relative
 path; the only accepted config filenames are those two. A dev owner containing only `package.json` and `pkg/` has no
-local source to format, so any local Prettier config is forbidden. An installation root carries neither. Two packages
-are spared the re-export. A mirror-only payload's dev owner need not carry it. A package at `<owner>/pkg` whose parent
-`<owner>` is an inventoried package whose name ends in `-dev`, such as a workspace-native template, contains its own
+local source to format, so any local Prettier config is forbidden. An installation root carries neither. One package
+is spared the re-export: a package at `<owner>/pkg` whose parent `<owner>` is an inventoried package whose name ends in `-dev`, such as a workspace-native template, contains its own
 `prettier.config.js` instead: users receive that template on its own, so `fhevm-npm check scripts` fails
 a Prettier or ESLint config in it that imports, by a literal specifier, a workspace-only package or a relative or
 absolute path that resolves lexically outside it. The check is static: it does not see a computed import or a URI
@@ -440,7 +429,7 @@ Issues: I-01, I-09, I-11, I-62.
 
 ## NR-89: Solhint has no place in the workspace `[HOLD]`
 
-> Outside a mirror-only tree, no file configures, declares, installs, or names Solhint.
+> No file configures, declares, installs, or names Solhint.
 
 Check: script.
 
@@ -458,9 +447,8 @@ to understand. So Solhint appears nowhere:
 - No line that names it in the Solidity a Foundry dev package owns, such as a `// solhint-disable-next-line`
   directive.
 
-Two trees are exempt. A mirror-only payload keeps the Solhint its upstream declares, because the published template
-carries it ([NR-44](../entries/NR-44.md)). Vendored Solidity stays byte-identical to upstream ([NR-42a](../entries/NR-42a.md)), so a
-directive in it stays too.
+One tree is exempt: vendored Solidity stays byte-identical to upstream ([NR-42a](../entries/NR-42a.md)), so a directive in it
+stays too.
 
 ```solidity
 // ✅ forge lint reads its own directive.

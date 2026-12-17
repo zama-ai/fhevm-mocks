@@ -543,7 +543,7 @@ Old number: T1.
 
 #### Gap
 
-No rule states that the owner of a package containing Solidity must define `forge:fmt`, `forge:fmt:check` and `forge:lint`. The validator requires them under the label `forge-scripts`, and [NR-44](../../fhevm-npm/rules/entries/NR-44.md) only states the mirror-only exception.
+No rule states that the owner of a package containing Solidity must define `forge:fmt`, `forge:fmt:check` and `forge:lint`. The validator requires them under the label `forge-scripts`, and [NR-44](../../fhevm-npm/rules/entries/NR-44.md) does not state it.
 
 #### Where
 
@@ -554,28 +554,6 @@ No rule states that the owner of a package containing Solidity must define `forg
 Add the requirement to 5.1.4 or 5.1.5.
 
 Affects [NR-43](../../fhevm-npm/rules/entries/NR-43.md), [NR-44](../../fhevm-npm/rules/entries/NR-44.md).
-
-<a id="i-43"></a>
-
-## I-43: The `clean` check ignores the mirror exemption `[TODO]`
-
-> The validator requires a `clean` script on mirror owners, which the rule exempts.
-
-Old number: T2.
-
-#### Gap
-
-The validator requires a `clean` script on every dev owner of a published payload, mirror owners included. Rule 5.1.4c exempts mirror owners, so for them the check fails with no rule behind it.
-
-#### Where
-
-`fhevm-npm/base/checks/scripts.ts:56`
-
-#### Fix
-
-Exempt mirror owners in the check, or remove the exemption from the rule.
-
-Affects [NR-43c](../../fhevm-npm/rules/entries/NR-43c.md).
 
 <a id="i-44"></a>
 
@@ -1001,7 +979,7 @@ Old number: T27.
 
 #### Fix
 
-Add a check: every `published` payload distributed to npm declares `exports`; a mirror-only `published` payload and every `internal-consumer` declare none. The inventory has no consumer field, so mirror-only stands in for a published consumer; add a real field if a consumer is ever published to npm. Minimality stays guidance.
+Add a check: every `published` payload distributed to npm declares `exports`; a Git-only `published` payload and every `internal-consumer` declare none. The inventory has no consumer field, so Git-only stands in for a published consumer; add a real field if a consumer is ever published to npm. Minimality stays guidance.
 
 Affects [NR-48](../../fhevm-npm/rules/entries/NR-48.md).
 
@@ -1323,7 +1301,7 @@ Old number: T44.
 
 #### Gap
 
-**Audit 2026-11-18, [GAP], loose check.** The check compares the declared name only. In hardhat/v2/fhevm-hardhat-template/pkg/package.json add "sh": "npm:solhint@^5.0.0": the name 'sh' is not forbidden, and `check lint-policy` skips mirror-only trees (lint-policy.ts:24, :94-107). For any forbidden name other than solhint the alias passes in every package, because the lint-policy scan hard-codes 'solhint' (lint-policy.ts:8).
+**Audit 2026-11-18, [GAP], loose check.** The check compares the declared name only: an alias such as "sh": "npm:<forbidden name>@1.0.0" passes, since the name 'sh' is not forbidden. `check lint-policy` catches the alias of solhint alone, because its scan hard-codes 'solhint' (lint-policy.ts:8); for any other forbidden name the alias passes in every package.
 
 #### Where
 
@@ -1577,28 +1555,6 @@ Make the check fail on this case first, then fix it; re-tag NR-43b `[HOLD]`.
 
 Affects [NR-43b](../../fhevm-npm/rules/entries/NR-43b.md).
 
-<a id="i-98"></a>
-
-## I-98: The check of NR-43c `[TODO]`
-
-> The check of NR-43c judges a case wrongly.
-
-Old number: T60.
-
-#### Gap
-
-**Audit 2026-11-18, [GAP], wrong check.** Compliant change that fails: remove `clean` from hardhat/v2/fhevm-hardhat-template/package.json, the dev owner of a mirror-only payload. The rule exempts it; scripts.ts:56 reports `package must define a non-empty 'clean' script` under the label package-scripts.
-
-#### Where
-
-see `audit/audit-auditor-*.json` for NR-43c
-
-#### Fix
-
-Make the check fail on this case first, then fix it; re-tag NR-43c `[HOLD]`.
-
-Affects [NR-43c](../../fhevm-npm/rules/entries/NR-43c.md).
-
 <a id="i-99"></a>
 
 ## I-99: The check of NR-44 `[TODO]`
@@ -1763,7 +1719,7 @@ Old number: T68.
 
 #### Gap
 
-**Audit 2026-11-18, [GAP], loose check.** In the mirror-only payload hardhat/v2/fhevm-hardhat-template/pkg, replace LICENSE by a symlink to ../../../../LICENSE: existingFile() uses statSync, which follows the link, so the 'regular file' test passes, and published-files.ts skips mirror-only payloads; the mirror then receives a dangling link. On a case-insensitive disk a file named `license` also passes there, but the Linux CI catches that one. Narrow: an npm-distributed payload is safe because npm does not pack a symlink and 5.2.6 then reports it.
+**Audit 2026-11-18, [GAP], loose check.** In the Git-only payload hardhat/v3/fhevm-hardhat-template/pkg, replace LICENSE by a symlink to ../../../../LICENSE: existingFile() uses statSync, which follows the link, so the 'regular file' test passes, and published-files.ts skips Git-only payloads; the Git destination then receives a dangling link. On a case-insensitive disk a file named `license` also passes there, but the Linux CI catches that one. Narrow: an npm-distributed payload is safe because npm does not pack a symlink and 5.2.6 then reports it.
 
 #### Where
 

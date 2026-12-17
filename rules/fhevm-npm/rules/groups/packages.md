@@ -84,7 +84,7 @@ Issues: I-71.
 
 The dev-owner root is private and holds scripts, config
 and tests; `pkg/` holds only what ships. Packing the dev-owner root publishes the development package by mistake.
-In particular, a `published` package never declares `forge:fmt` or `forge:lint`, including when it is mirror-only:
+In particular, a `published` package never declares `forge:fmt` or `forge:lint`, including when it is Git-only:
 the Forge scripts and `foundry.toml` belong to the corresponding `dev` owner.
 
 ```jsonc

@@ -24,7 +24,7 @@ Scope: the entries of the workspace manifest and the `package.json` of each, as
 **TOPOR-05.4** The `package.json` of an npm-distributed `published` package has no `devDependencies` key, and no
 `scripts` other than `{}`: they go on its dev owner.
 
-**TOPOR-05.5** The `package.json` of a `published` package, mirror-only included, declares no non-empty `forge:fmt` or
+**TOPOR-05.5** The `package.json` of a `published` package, Git-only included, declares no non-empty `forge:fmt` or
 `forge:lint`: they and `foundry.toml` go on its dev owner.
 
 **TOPOR-05.6** The dev owner of an npm-distributed package sets `pack:tarball` to the `fhevm-npm` command `publish pack

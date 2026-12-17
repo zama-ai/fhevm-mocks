@@ -43,13 +43,13 @@ Issues: I-101.
 
 `check:publint` runs `publint --strict` against `pkg/`, and `attw --pack` against it too when
 the payload ships type declarations; a Solidity-only payload ships none and runs `publint` alone. Every `check:*` leaf
-must be reachable from `check`, except `check:mirror` (network-bound) and generator `--check` conveniences.
+must be reachable from `check`, except generator `--check` conveniences.
 
 `attw --pack` resolves the packed types under node10, node16-cjs, node16-esm and bundler, and by default fails on a
 problem in any of them. Under `--profile esm-only`, which an ESM-only payload passes, problems specific to node10 and
 node16-cjs do not fail the gate; problems in node16-esm and bundler, and problems not tied to a resolution mode, still
 can. Packing stays verified with no `.tgz`. The manifest gate follows `publishedRelPath` and requires these scripts, by
-name, on the owning dev package; mirror-only payloads are exempt.
+name, on the owning dev package of each npm-distributed payload (DISTD-04).
 
 ```jsonc
 // ✅ --strict fails on warnings, and attw packs the package to resolve its types for real.
@@ -118,7 +118,8 @@ untracked-unignored, as [NR-70](../entries/NR-70.md) discovers), asks npm what i
 requires each file to be either in that tarball or matched by a `!` pattern in `files`. The `!` pattern is the one
 place a deliberately unpublished file is declared; npm reads a pattern without a `/` at any depth, and so does the
 check. A published package without `files` fails outright, since without the whitelist every stray file ships.
-Mirror-only payloads are exempt: their directory is the mirror, and its unpublished files are the point.
+The rule covers an npm-distributed payload (DISTD-04): a Git-only payload's directory is its destination, and its
+unpublished files are the point.
 
 ```jsonc
 // ✅ The tsconfig beside the sources is declared unpublished, so it may stay.
@@ -145,7 +146,7 @@ Checked by: `./fhevm-npm-cli check package-json`
 
 Evidence:
 
-- Gap, loose check: In the mirror-only payload hardhat/v2/fhevm-hardhat-template/pkg, replace LICENSE by a symlink to ../../../../LICENSE: existingFile() uses statSync, which follows the link, so the 'regular file' test passes, and published-files.ts skips mirror-only payloads; the mirror then receives a dangling link. On a case-insensitive disk a file named `license` also passes there, but the Linux CI catches that one. Narrow: an npm-distributed payload is safe because npm does not pack a symlink and 5.2.6 then reports it. Fix: issue I-106.
+- Gap, loose check: In the Git-only payload hardhat/v3/fhevm-hardhat-template/pkg, replace LICENSE by a symlink to ../../../../LICENSE: existingFile() uses statSync, which follows the link, so the 'regular file' test passes, and published-files.ts skips Git-only payloads; the Git destination then receives a dangling link. On a case-insensitive disk a file named `license` also passes there, but the Linux CI catches that one. Narrow: an npm-distributed payload is safe because npm does not pack a symlink and 5.2.6 then reports it. Fix: issue I-106.
 
 Issues: I-07, I-106.
 

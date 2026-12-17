@@ -1,22 +1,18 @@
 ---
 id: NR-43c
-tag: GAP
+tag: HOLD
 group: Tooling
 title: A package can delete its build output
 short: A private source-owning package can delete its own build output.
 old: 5.1.4c
 check: script
 checked-by: './fhevm-npm-cli check scripts'
-evidence:
-  - "Gap, wrong check: Compliant change that fails: remove `clean` from hardhat/v2/fhevm-hardhat-template/package.json, the dev owner of a mirror-only payload. The rule exempts it; scripts.ts:56 reports `package must define a non-empty 'clean' script` under the label package-scripts. Fix: issue I-98."
 issues:
   - I-21
-  - I-43
-  - I-98
 ---
 
 Every `dev`, `shared-helper` and
-`internal-consumer` package that is not a mirror owner defines a non-empty `clean`. Its content requirements are
+`internal-consumer` package defines a non-empty `clean`. Its content requirements are
 derived from what the package actually does, never listed centrally:
 
 - a package whose scripts invoke `tsc` must delete `*.tsbuildinfo`, because a surviving build-info file lets the
