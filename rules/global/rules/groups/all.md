@@ -54,13 +54,13 @@ The owning generator deletes the directory and rebuilds it, so a file added ther
 
 ## R-04: The previous generation is frozen `[HOLD]`
 
-> Change the previous generation only on its release branch, never in place.
+> Change the previous generation on its release branch; in place, only in a file its origin lists in `differs`.
 
 Check: missing.
 
 Issues: I-14, I-18.
 
-Each generation is written on its own release branch. After a rotation, the repository keeps a copy of the previous generation, and that copy stays byte-identical to its release branch, except for the files the rotation deleted. An edit to the copy makes the upgrade tests run against a stack that nobody ships. [NR-27](../../../fhevm-npm/rules/entries/NR-27.md) states the same rule for the npm workspace, and the two evolve separately.
+Each generation is written on its own release branch. After a rotation, the repository keeps a copy of the previous generation, and that copy equals its pin, except the files that its origin lists in `differs` ([DISTD-14](../../../distribution/definitions/entries/DISTD-14.md)). An edit outside a rotation lands in a `differs` file. An edit to the copy makes the upgrade tests run against a stack that nobody ships. [NR-27](../../../fhevm-npm/rules/entries/NR-27.md) states the same rule for the npm workspace, and the two evolve separately.
 
 <a id="r-05"></a>
 
