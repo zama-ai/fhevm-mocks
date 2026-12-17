@@ -269,9 +269,9 @@
       "properties": {
         "repository": {
           "type": "string",
-          "description": "Clone URL of the repository the bytes came from.",
-          "$comment": "A pattern rather than `format: uri`, which needs an optional validator plug-in and is silently ignored without one.",
-          "pattern": "^https://[^\\s]+$"
+          "description": "Clone URL of the repository the bytes came from, on github.com.",
+          "$comment": "A pattern rather than `format: uri`, which needs an optional validator plug-in and is silently ignored without one. github.com only: the download reads no other host, so a pin elsewhere could never be decided (VENDI-12).",
+          "pattern": "^https://github\\.com/[^/\\s]+/[^/\\s]+?(\\.git)?/?$"
         },
         "tag": {
           "type": "string",
@@ -952,8 +952,9 @@
       "properties": {
         "repository": {
           "type": "string",
-          "description": "Clone URL of the repository that publishes the deployed sources.",
-          "pattern": "^https://[^\\s]+$"
+          "description": "Clone URL of the repository that publishes the deployed sources, on github.com.",
+          "$comment": "github.com only, as for `pinnedSource.repository`: the download reads no other host.",
+          "pattern": "^https://github\\.com/[^/\\s]+/[^/\\s]+?(\\.git)?/?$"
         },
         "tag": {
           "type": "string",

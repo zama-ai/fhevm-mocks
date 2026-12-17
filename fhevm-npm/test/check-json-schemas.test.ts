@@ -188,6 +188,34 @@ test('a pinned copy without a digest is rejected by the schema (VENDR-01.3)', ()
   }
 });
 
+test('a pinned or deployed repository off github.com is rejected by the schema (VENDI-12)', () => {
+  for (const field of ['source', 'deployed'] as const) {
+    const workspace = makeWorkspace();
+    try {
+      const path = join(workspace, 'npm-manifest.json');
+      const manifest = JSON.parse(readFileSync(path, 'utf8')) as {
+        packages: Record<string, { vendored?: Record<string, unknown>[] }>;
+      };
+      const tree = Object.values(manifest.packages)
+        .flatMap((entry) => entry.vendored ?? [])
+        .map((copy) => copy[field])
+        .find((value) => typeof value === 'object' && value !== null) as Record<string, unknown> | undefined;
+      assert.ok(tree, `the real manifest holds a pinned copy with a ${field}`);
+      tree.repository = 'https://gitlab.com/zama-ai/fhevm';
+      writeFileSync(path, JSON.stringify(manifest));
+
+      assert.ok(
+        report(workspace).violations.some(
+          (violation) => violation.packageKey === './npm-manifest.json' && violation.message.includes('repository'),
+        ),
+        `a ${field} on gitlab.com is reported`,
+      );
+    } finally {
+      rmSync(workspace, { recursive: true, force: true });
+    }
+  }
+});
+
 /** The first local and the first pinned copy of the real manifest, in a copy of the workspace. */
 function mutateCopies(
   workspace: string,
