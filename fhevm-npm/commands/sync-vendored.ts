@@ -1,5 +1,5 @@
 import type { CommandReport } from '../base/diagnostics.ts';
-import { syncPinnedVendored, syncVendored } from '../base/sync-vendored.ts';
+import { type SyncVendoredResult, syncPinnedVendored, syncVendored } from '../base/sync-vendored.ts';
 import type { NpmManifest } from '../manifest.ts';
 
 /**
@@ -16,6 +16,8 @@ export function syncVendoredCommand(options: {
   readonly check: boolean;
   readonly digest?: boolean;
   readonly ci?: boolean;
+  /** Only the VENDD-02 local copies: no pinned tree is read, so it needs no network. */
+  readonly local?: boolean;
   readonly verbose: boolean;
 }): CommandReport {
   // Progress only in verbose mode: this walks 40 files across five destinations and two of them cost
@@ -32,8 +34,8 @@ export function syncVendoredCommand(options: {
       options.digest === true
         ? '🔑 sync-vendored: computing each pinned digest from upstream'
         : options.check
-          ? '🔎 sync-vendored: comparing every destination'
-          : '📄 sync-vendored: writing every destination',
+          ? `🔎 sync-vendored: comparing ${options.local === true ? 'the local copies' : 'every destination'}`
+          : `📄 sync-vendored: writing ${options.local === true ? 'the local copies' : 'every destination'}`,
     );
   }
 
@@ -49,19 +51,26 @@ export function syncVendoredCommand(options: {
   }
 
   const local = syncVendored(withProgress);
-  const pinned = syncPinnedVendored(withProgress);
-  const written = [...local.written, ...pinned.written];
-  const inspected = local.inspected + pinned.inspected;
+  const results = options.local === true ? [local] : [local, syncPinnedVendored(withProgress)];
+  const command = `sync-vendored${options.local === true ? ' --local' : ''}${options.check ? ' --check' : ''}`;
+
+  return syncReport(command, options.check, results);
+}
+
+/** One report for the copies that a writing or comparing sync went through. */
+function syncReport(command: string, check: boolean, results: readonly SyncVendoredResult[]): CommandReport {
+  const written = results.flatMap((result) => result.written);
+  const inspected = results.reduce((total, result) => total + result.inspected, 0);
 
   return {
-    command: options.check ? 'sync-vendored --check' : 'sync-vendored',
-    checkedPackageKeys: [...local.destinations, ...pinned.destinations],
+    command,
+    checkedPackageKeys: results.flatMap((result) => [...result.destinations]),
     checkedItemLabel: 'destination(s)',
     verboseSuccesses: [
       ...written.map((path) => (path.startsWith('removed ') ? path : `wrote ${path}`)),
-      `${String(inspected)} vendored file(s) ${options.check ? 'compared' : 'in sync'}`,
+      `${String(inspected)} vendored file(s) ${check ? 'compared' : 'in sync'}`,
     ],
-    notes: [...local.notes, ...pinned.notes],
-    violations: [...local.violations, ...pinned.violations],
+    notes: results.flatMap((result) => [...result.notes]),
+    violations: results.flatMap((result) => [...result.violations]),
   };
 }

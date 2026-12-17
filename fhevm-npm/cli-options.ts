@@ -58,6 +58,7 @@ export type CliOptions = {
     | 'install-forge-dependencies'
     | 'list-forge-std-api'
     | 'list-packages'
+    | 'list-vendored'
     | 'path-status'
     | 'reg'
     | 'check-rule'
@@ -102,6 +103,12 @@ export type CliOptions = {
   | {
       readonly command: 'list-packages';
       readonly discovered: boolean;
+    }
+  | {
+      readonly command: 'list-vendored';
+      readonly pinned: boolean;
+      readonly local: boolean;
+      readonly pins: boolean;
     }
   | {
       readonly command: 'path-status';
@@ -165,7 +172,13 @@ export type CliOptions = {
   | { readonly command: 'update-dependencies'; readonly minAgeHours: number; readonly dryRun: boolean }
   | { readonly command: 'sync-fhevm-chains'; readonly commit?: string; readonly latest: boolean }
   | { readonly command: 'sync-hh-v2-constants'; readonly check: boolean } // hh-v2-constants
-  | { readonly command: 'sync-vendored'; readonly check: boolean; readonly digest: boolean; readonly ci: boolean }
+  | {
+      readonly command: 'sync-vendored';
+      readonly check: boolean;
+      readonly digest: boolean;
+      readonly ci: boolean;
+      readonly local: boolean;
+    }
   | { readonly command: 'sync-forge-std-doc'; readonly check: boolean; readonly accept: readonly string[] }
   | { readonly command: 'sync-doc-versions'; readonly check: boolean }
   | { readonly command: 'sync-error-pages'; readonly check: boolean }
@@ -343,6 +356,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let listForgeStdApiSelected = false;
   let listPackagesSelected = false;
   let listDiscoveredPackages = false;
+  let listVendored: { readonly pinned: boolean; readonly local: boolean; readonly pins: boolean } | undefined;
   let pathStatusPath: string | undefined;
   let pathStatusShow: readonly ContainedKind[] | undefined;
   let regQuery: RegCommandInput | undefined;
@@ -368,7 +382,8 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
         readonly auditLevel?: AuditLevel;
       }
     | undefined;
-  let syncVendored: { readonly check: boolean; readonly digest: boolean; readonly ci: boolean } | undefined;
+  let syncVendored:
+    { readonly check: boolean; readonly digest: boolean; readonly ci: boolean; readonly local: boolean } | undefined;
   let syncForgeStdDoc: { readonly check: boolean; readonly accept: readonly string[] } | undefined;
   let syncDocVersions: { readonly check: boolean } | undefined;
   let syncErrorPages: { readonly check: boolean } | undefined;
@@ -706,9 +721,21 @@ Why:
       'CI mode: check a pin marked "ci": "digest-only" against its recorded digest, without downloading it',
       false,
     )
-    .action((options: { readonly check: boolean; readonly digest: boolean; readonly ci: boolean }) => {
-      syncVendored = { check: options.check, digest: options.digest, ci: options.ci };
-    });
+    .addOption(
+      new Option('--local', 'only the local copies: read no pinned tree, so no network is needed')
+        .default(false)
+        .conflicts(['digest', 'ci']),
+    )
+    .action(
+      (options: {
+        readonly check: boolean;
+        readonly digest: boolean;
+        readonly ci: boolean;
+        readonly local: boolean;
+      }) => {
+        syncVendored = { check: options.check, digest: options.digest, ci: options.ci, local: options.local };
+      },
+    );
   sync
     .command('forge-std-doc')
     .description(
@@ -911,6 +938,23 @@ Why:
     .action((options: { readonly discovered: boolean }) => {
       listPackagesSelected = true;
       listDiscoveredPackages = options.discovered;
+    });
+  program
+    .command('list-vendored')
+    .description(
+      'List the vendored copies of npm-manifest.json, one line each: folder, local or pinned, source, the files ' +
+        'of a local copy, the deployed tree of a pinned one, the copy owner, and the command that writes it.',
+    )
+    .addOption(new Option('--pinned', 'only the pinned copies').default(false).conflicts(['local']))
+    .addOption(new Option('--local', 'only the local copies').default(false).conflicts(['pins']))
+    .option(
+      '--pins',
+      'one line per pinned copy instead: its generation, its pin, and whether the copy on disk has its recorded ' +
+        'digest (matches, differs or missing)',
+      false,
+    )
+    .action((options: { readonly pinned: boolean; readonly local: boolean; readonly pins: boolean }) => {
+      listVendored = { pinned: options.pinned, local: options.local, pins: options.pins };
     });
   program
     .command('path-status <path>')
@@ -1154,6 +1198,7 @@ Why:
     cleanForgeDependencies === undefined &&
     !listForgeStdApiSelected &&
     !listPackagesSelected &&
+    listVendored === undefined &&
     pathStatusPath === undefined &&
     regQuery === undefined &&
     checkRuleId === undefined &&
@@ -1471,6 +1516,16 @@ Why:
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,
       sortPackageJson: false,
+    };
+  }
+  if (listVendored !== undefined) {
+    return {
+      command: 'list-vendored',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+      ...listVendored,
     };
   }
   if (listPackagesSelected) {

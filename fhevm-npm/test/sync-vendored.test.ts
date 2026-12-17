@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 
 import { syncPinnedVendored, syncVendored, unreadableTreeMessage, upstreamEntryDigest } from '../base/sync-vendored.ts';
+import { syncVendoredCommand } from '../commands/sync-vendored.ts';
 import { vendoredDigest } from '../base/vendored-digest.ts';
 import { type Downloader, PinnedTreeDownloadError, pinnedTreeCacheRoot } from '../base/vendored-download.ts';
 import { parseTestNpmManifest } from './helpers.ts';
@@ -731,6 +732,60 @@ test('a writing sync creates the missing folder of a local copy (VENDR-02)', () 
     const result = sync(false);
     assert.deepEqual(result.violations, []);
     assert.equal(readFileSync(join(root, 'gen', 'pkg', 'copy0', 'a.ts'), 'utf8'), 'export const a = 1;\n');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('sync vendored --local writes the local copies and never reads a pinned tree (A5)', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-vendored-only-local-'));
+  try {
+    writeFileSync(join(root, 'package.json'), '{"name":"workspace","private":true}\n');
+    mkdirSync(join(root, 'lib'), { recursive: true });
+    writeFileSync(join(root, 'lib', 'a.ts'), 'export const a = 2;\n');
+    mkdirSync(join(root, 'gen', 'pkg', 'copy'), { recursive: true });
+    writeFileSync(join(root, 'gen', 'package.json'), '{"name":"gen-dev","private":true}\n');
+    writeFileSync(join(root, 'gen', 'pkg', 'package.json'), '{"name":"gen"}\n');
+    writeFileSync(join(root, 'gen', 'pkg', 'copy', 'a.ts'), 'export const a = 1;\n');
+    const manifest = parseTestNpmManifest({
+      packageJson: { published: { required: ['name'], excluded: ['private'] } },
+      packages: {
+        '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+        './gen': {
+          kind: 'dev',
+          name: 'gen-dev',
+          private: true,
+          member: true,
+          publishedRelPath: './gen/pkg',
+          vendored: [
+            {
+              relPath: './internal/zama-config',
+              source: {
+                repository: 'https://github.com/zama-ai/fhevm-npm-no-such-repository',
+                tag: 'v0.0.1',
+                commit: source.commit,
+                from: 'library-solidity/config',
+                digest: 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+              },
+              reason: 'r',
+            },
+          ],
+        },
+        './gen/pkg': {
+          kind: 'published',
+          name: 'gen',
+          member: false,
+          vendored: [{ relPath: './copy', files: ['a.ts'], source: './lib', reason: 'r' }],
+        },
+      },
+    });
+
+    const report = syncVendoredCommand({ workspaceRoot: root, manifest, check: false, local: true, verbose: false });
+
+    assert.equal(report.command, 'sync-vendored --local');
+    assert.deepEqual(report.violations, []);
+    assert.equal(readFileSync(join(root, 'gen', 'pkg', 'copy', 'a.ts'), 'utf8'), 'export const a = 2;\n');
+    assert.equal(existsSync(join(root, 'gen', 'internal', 'zama-config')), false);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

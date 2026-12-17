@@ -50,6 +50,7 @@ import { cleanForgeDependencies } from './commands/clean-forge-dependencies.ts';
 import { installForgeDependencies } from './commands/install-forge-dependencies.ts';
 import { listForgeStdApi } from './commands/list-forge-std-api.ts';
 import { listPackages } from './commands/list-packages.ts';
+import { listVendoredCommand } from './commands/list-vendored.ts';
 import { pathStatusCommand } from './commands/path-status.ts';
 import { scaffoldCommand } from './commands/scaffold.ts';
 import { publishCheck } from './commands/publish-check.ts';
@@ -258,6 +259,7 @@ async function run(options: ParsedRun): Promise<void> {
       check: options.check,
       digest: options.digest,
       ci: options.ci,
+      local: options.local,
       verbose: hasDetailedOutput(options.verbosity),
     });
     printReport(report, options.verbosity);
@@ -283,6 +285,16 @@ async function run(options: ParsedRun): Promise<void> {
       workspaceRoot: options.workspaceRoot,
       manifest,
       discovered: options.discovered,
+    });
+    return;
+  }
+  if (options.command === 'list-vendored') {
+    listVendoredCommand({
+      workspaceRoot: options.workspaceRoot,
+      manifest,
+      pinned: options.pinned,
+      local: options.local,
+      pins: options.pins,
     });
     return;
   }
