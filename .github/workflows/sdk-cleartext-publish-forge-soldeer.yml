@@ -33,10 +33,12 @@ name: sdk-cleartext-publish-forge-soldeer
 # Each job writes what it found to the run page (job summary): mode, release commit, each check, the zip's
 # files, and what was pushed or what a real run would push.
 #
-# Jobs, in order (resolve -> prepare -> publish -> verify -> consumer-test):
+# Jobs, in order (resolve -> prepare, guard -> publish -> verify -> consumer-test):
 #   resolve  no secret. Gate, the release commit and its version.
 #   prepare  no secret. pkg/ is what npm publishes (check distribution npm-equals-git), npm first, Soldeer
 #            state, build and check the zip, hand the files over.
+#   guard    no secret; neither dry_run nor check_only. The publish guard: distribution can-publish --to soldeer
+#            (DISTD-15, DISTR-06).
 #   token-check  pre-check only (check_only). The token reaches the job and soldeer.xyz accepts it; nothing
 #            pushed. Environment `soldeer-publish`, no checkout.
 #   publish  the job with the Soldeer token that pushes (environment `soldeer-publish`, release/* only). No
@@ -520,9 +522,51 @@ jobs:
           forge soldeer login --token "$FHEVM_PUSH_TOKEN" < /dev/null
           echo "| Soldeer token | ✅ present and accepted by soldeer.xyz (login only, nothing pushed) |" >> "$GITHUB_STEP_SUMMARY"
 
+  # -------------------------------------------------------------------------
+  # The publish guard (DISTD-15, DISTR-06)
+  #   npm-manifest.json must name Soldeer in the payload's distribution, and the
+  #   run must be on the release branch of the current generation. A job of its
+  #   own, with no secret and no id-token, that publish needs: a payload the
+  #   manifest does not send to Soldeer is never pushed. It runs when publish
+  #   can: a dry run may run off a release line, which the guard would refuse.
+  #   `check distribution guards` proves that it precedes the push.
+  # -------------------------------------------------------------------------
+  guard:
+    name: sdk-cleartext-publish-forge-soldeer/guard
+    if: ${{ !inputs.dry_run && !inputs.check_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: 'read' # Required to checkout repository code
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '>=22.23.4 <23'
+          package-manager-cache: 'false' # only fhevm-npm's lockfile
+
+      - name: Install safe-chain
+        shell: bash
+        run: |
+          # Same immutable release asset as sdk-cleartext-publish-package.yml.
+          curl -fsSL https://github.com/AikidoSec/safe-chain/releases/download/1.5.3/install-safe-chain.sh | sh -s -- --ci
+
+      - name: Install the CLI dependencies
+        run: npm --prefix fhevm-npm ci --no-audit --no-fund
+
+      - name: Refuse a payload the manifest does not publish to Soldeer
+        env:
+          REF: ${{ github.ref }}
+        run: ./fhevm-npm-cli distribution can-publish "./${PAYLOAD}" --to soldeer --ref "${REF}"
+
   publish:
     name: sdk-cleartext-publish-forge-soldeer/publish
-    needs: [resolve, prepare]
+    needs: [resolve, prepare, guard]
     # Nothing is pushed on a dry run or a pre-check, nor when the version is already on Soldeer.
     if: ${{ !inputs.dry_run && !inputs.check_only && needs.prepare.outputs.published == 'false' }}
     runs-on: ubuntu-latest

@@ -1,7 +1,7 @@
-// `check distribution guards` (DISTR-06): every job of .github/workflows/ that writes to npmjs.com is preceded by the
-// publish guard (DISTD-15), `distribution can-publish <payload> --to npm --ref …`, on the payload its job chain packs,
-// in a job of its own that it needs, that every packing job needs, and that holds no credential; and no workflow that
-// publishes writes the release branch as a literal. A job that calls a reusable workflow is covered by the guard of the
+// `check distribution guards` (DISTR-06): every job of .github/workflows/ that writes to npmjs.com or pushes to
+// soldeer.xyz is preceded by the publish guard (DISTD-15), `distribution can-publish <payload> --to npm|soldeer
+// --ref …`, in a job of its own that it needs and that holds no credential; for npm, on the payload its job chain
+// packs, in a job every packing job needs; and no workflow that publishes writes the release branch as a literal. A job that calls a reusable workflow is covered by the guard of the
 // called workflow, which this check judges on its own.
 
 import type { NpmManifest } from '../../manifest.ts';
@@ -49,9 +49,30 @@ function publishes(step: Step): boolean {
   return /(^|[\s;&|(])npm\s+publish\b/m.test(step.run) || /npm-publish/i.test(step.uses);
 }
 
-/** The guard on npm: `distribution can-publish … --to npm`. */
-function isGuard(step: Step): boolean {
-  return /\bdistribution\s+can-publish\b/.test(step.run) && /--to(?:\s+|=)npm\b/.test(step.run);
+/** A step that pushes to soldeer.xyz: `forge soldeer push` on a line without `--dry-run`. */
+function pushesToSoldeer(step: Step): boolean {
+  return step.run
+    .split('\n')
+    .some((line) => /(^|[\s;&|(])forge\s+soldeer\s+push\b/.test(line) && !/--dry-run\b/.test(line));
+}
+
+/** A registry DISTR-06 guards: what writes to it, what the guard names, and whether a pack precedes the write. */
+type GuardedDestination = {
+  readonly to: 'npm' | 'soldeer';
+  readonly verb: string;
+  readonly writes: (step: Step) => boolean;
+  /** npm only: the guard checks the payload `publish pack` packs, in a job every packing job needs. */
+  readonly packed: boolean;
+};
+
+const GUARDED: readonly GuardedDestination[] = [
+  { to: 'npm', verb: 'writes to npmjs.com', writes: publishes, packed: true },
+  { to: 'soldeer', verb: 'pushes to soldeer.xyz', writes: pushesToSoldeer, packed: false },
+];
+
+/** The guard on a destination: `distribution can-publish … --to <to>`. */
+function isGuard(step: Step, to: GuardedDestination['to']): boolean {
+  return /\bdistribution\s+can-publish\b/.test(step.run) && new RegExp(`--to(?:\\s+|=)${to}\\b`).test(step.run);
 }
 
 /** A step that packs a payload: `publish pack`. */
@@ -188,75 +209,85 @@ export function inspectDistributionGuards(workspaceRoot: string, manifest: NpmMa
 
     let publishesHere = false;
     for (const job of jobs.values()) {
-      const write = job.steps.find(publishes);
-      if (write === undefined) continue;
-      publishesHere = true;
-      const where = `job ${job.name} writes to npmjs.com (step "${write.name}")`;
-      const needed = chain(job, jobs);
-      const before = [...needed.flatMap((other) => other.steps), ...job.steps.slice(0, write.index)];
-      const guard = before.find(isGuard);
-      if (guard === undefined) {
-        add(
-          'DISTR-06.1',
-          file,
-          `${where} with no distribution can-publish --to npm before it, in that job or a job it needs`,
-        );
-        continue;
-      }
-      const pack = [...needed.flatMap((other) => other.steps), ...job.steps].find(packs);
-      const packed = pack === undefined ? undefined : payloadExpression(pack, /publish\s+pack/, jobs);
-      const checked = payloadExpression(guard, /distribution\s+can-publish/, jobs);
-      const findingsBefore = violations.length;
-      if (packed === undefined) {
-        undecided.push(
-          `${file}: ${where}, but no publish pack in its job chain names the payload to compare the guard with`,
-        );
-      } else if (checked !== packed) {
-        add(
-          'DISTR-06.1',
-          file,
-          `${where}; its guard (step "${guard.name}") checks ${checked ?? 'no payload it can read'}, not ${packed}, the payload of publish pack`,
-        );
-      }
-      if (
-        guard.ifCondition !== undefined ||
-        guard.continueOnError !== undefined ||
-        /can-publish[^\n]*\|\|/.test(guard.run)
-      ) {
-        add('DISTR-06.1', file, `${where}; a non-zero exit of its guard (step "${guard.name}") does not stop the job`);
-      }
-      if (!/--ref(?:\s+|=)\S/.test(guard.run)) {
-        add('DISTR-06.2', file, `${where}; its guard (step "${guard.name}") has no --ref, so it refuses no ref`);
-      }
-      // The guard's own job: third-party code installed for the build never runs next to it, nor it next to a credential.
-      const guardJob = jobs.get(guard.job);
-      if (guardJob !== undefined) {
-        if (guardJob.steps.some((step) => packs(step) || publishes(step))) {
+      for (const destination of GUARDED) {
+        const write = job.steps.find(destination.writes);
+        if (write === undefined) continue;
+        publishesHere = true;
+        const where = `job ${job.name} ${destination.verb} (step "${write.name}")`;
+        const needed = chain(job, jobs);
+        const before = [...needed.flatMap((other) => other.steps), ...job.steps.slice(0, write.index)];
+        const guard = before.find((step) => isGuard(step, destination.to));
+        if (guard === undefined) {
           add(
             'DISTR-06.1',
             file,
-            `${where}; its guard (step "${guard.name}") runs in job ${guardJob.name}, which also packs or writes to npmjs.com: the guard needs a job of its own`,
+            `${where} with no distribution can-publish --to ${destination.to} before it, in that job or a job it needs`,
           );
+          continue;
         }
-        if (guardJob.credentials.length > 0) {
+        const pack = destination.packed
+          ? [...needed.flatMap((other) => other.steps), ...job.steps].find(packs)
+          : undefined;
+        const packed = pack === undefined ? undefined : payloadExpression(pack, /publish\s+pack/, jobs);
+        const checked = payloadExpression(guard, /distribution\s+can-publish/, jobs);
+        const findingsBefore = violations.length;
+        if (!destination.packed) {
+          // Soldeer: no publish pack; the guard's payload is not compared.
+        } else if (packed === undefined) {
+          undecided.push(
+            `${file}: ${where}, but no publish pack in its job chain names the payload to compare the guard with`,
+          );
+        } else if (checked !== packed) {
           add(
             'DISTR-06.1',
             file,
-            `${where}; its guard (step "${guard.name}") runs in job ${guardJob.name}, which holds a credential (${guardJob.credentials.join(', ')})`,
+            `${where}; its guard (step "${guard.name}") checks ${checked ?? 'no payload it can read'}, not ${packed}, the payload of publish pack`,
           );
         }
-        for (const packer of [...needed, job].filter((other) => other.steps.some(packs))) {
-          if (packer !== guardJob && !chain(packer, jobs).includes(guardJob)) {
+        if (
+          guard.ifCondition !== undefined ||
+          guard.continueOnError !== undefined ||
+          /can-publish[^\n]*\|\|/.test(guard.run)
+        ) {
+          add(
+            'DISTR-06.1',
+            file,
+            `${where}; a non-zero exit of its guard (step "${guard.name}") does not stop the job`,
+          );
+        }
+        if (!/--ref(?:\s+|=)\S/.test(guard.run)) {
+          add('DISTR-06.2', file, `${where}; its guard (step "${guard.name}") has no --ref, so it refuses no ref`);
+        }
+        // The guard's own job: third-party code installed for the build never runs next to it, nor it next to a credential.
+        const guardJob = jobs.get(guard.job);
+        if (guardJob !== undefined) {
+          if (guardJob.steps.some((step) => packs(step) || publishes(step) || pushesToSoldeer(step))) {
             add(
               'DISTR-06.1',
               file,
-              `${where}; job ${packer.name} packs without needing job ${guardJob.name}, the job of its guard (step "${guard.name}")`,
+              `${where}; its guard (step "${guard.name}") runs in job ${guardJob.name}, which also packs or writes to npmjs.com: the guard needs a job of its own`,
             );
           }
+          if (guardJob.credentials.length > 0) {
+            add(
+              'DISTR-06.1',
+              file,
+              `${where}; its guard (step "${guard.name}") runs in job ${guardJob.name}, which holds a credential (${guardJob.credentials.join(', ')})`,
+            );
+          }
+          for (const packer of [...needed, job].filter((other) => other.steps.some(packs))) {
+            if (packer !== guardJob && !chain(packer, jobs).includes(guardJob)) {
+              add(
+                'DISTR-06.1',
+                file,
+                `${where}; job ${packer.name} packs without needing job ${guardJob.name}, the job of its guard (step "${guard.name}")`,
+              );
+            }
+          }
         }
+        if (violations.length === findingsBefore && (packed !== undefined || !destination.packed))
+          guarded.push(`${file}: ${where}, guarded by "${guard.name}"`);
       }
-      if (violations.length === findingsBefore && packed !== undefined)
-        guarded.push(`${file}: ${where}, guarded by "${guard.name}"`);
     }
 
     // DISTR-06.2: the guard computes the release branch; a workflow that publishes never writes it by hand.

@@ -584,8 +584,15 @@ function judgeGit(
     for (const line of log.split('\n').filter(Boolean)) {
       const [head = '', subject = ''] = line.split('\t');
       const [commit = '', tree = '', ...parents] = head.split(' ');
-      if (parents.length === 0 && tree === EMPTY_TREE) continue; // main's first commit, made by the mirror
-      if (parents.length === 2 && MIRROR_MERGE.test(subject)) continue;
+      // DISTD-16, under -v: each commit on an owned ref, marked `mirror commit` or `not mirror`.
+      if (parents.length === 0 && tree === EMPTY_TREE) {
+        report.checked.push(`${key}: ${commit} not mirror: main's first commit, made by the mirror`);
+        continue;
+      }
+      if (parents.length === 2 && MIRROR_MERGE.test(subject)) {
+        report.checked.push(`${key}: ${commit} not mirror: the merge of mirror-<tag>`);
+        continue;
+      }
       const release = releaseTrees.get(tree);
       if (parents.length <= 1 && release !== undefined) {
         const twice = written.get(release);
@@ -593,12 +600,13 @@ function judgeGit(
           report.add('DISTR-11.5', key, `${release} is written twice: ${twice} and ${commit}`);
         }
         written.set(release, commit);
+        report.checked.push(`${key}: ${commit} mirror commit of ${release}`);
         continue;
       }
       report.add(
         'DISTR-11.5',
         key,
-        `${commit} ("${subject}") on an owned ref is neither a mirror commit nor a merge of mirror-<tag>`,
+        `${commit} ("${subject}") on an owned ref is not mirror: neither a mirror commit nor a merge of mirror-<tag>`,
       );
     }
   }
