@@ -34,7 +34,7 @@ Old number: 2.1.1.
 
 Check: script.
 
-Checked by: `./fhevm-npm-cli check workspaces`
+Checked by: `./fhevm-npm-cli check cel`
 
 Evidence:
 
@@ -142,7 +142,7 @@ Old number: 2.1.4.
 
 Check: script.
 
-Checked by: `./fhevm-npm-cli check workspaces`
+Checked by: `./fhevm-npm-cli check cel`
 
 Issues: I-08.
 

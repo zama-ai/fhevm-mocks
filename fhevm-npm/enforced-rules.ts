@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
  */
 export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check names': ['NR-01', 'NR-09', 'NR-40'],
-  'check workspaces': ['NR-02', 'NR-05', 'NR-32'],
+  'check workspaces': ['NR-32'],
   'check ownership': ['NR-03', 'NR-55'],
   'check package-json': ['NR-03', 'NR-08', 'NR-09', 'NR-10', 'NR-11', 'NR-13', 'NR-53'],
   'check package-json-paths': ['NR-07'],
@@ -59,7 +59,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check consumer-lockfiles': ['NR-66'],
   'check manifest-coverage': ['NR-70', 'NR-71', 'NR-72', 'NR-73'],
   'check json-schemas': ['NR-74', 'NR-87'],
-  'check cel': ['NR-02', 'NR-04', 'NR-42c', 'NR-55'],
+  'check cel': ['NR-02', 'NR-04', 'NR-05', 'NR-42c', 'NR-55'],
   'check lint-policy': ['NR-89'],
   'check md-links': ['R-07'],
   // NR-53: README.md and LICENSE in `files`; `check package-json` checks the license and the LICENSE file.

@@ -5,14 +5,24 @@ import { normalizeRepository } from '../bump-vendored.ts';
 import { isUnder } from '../bump-selector.ts';
 
 /** The fields the facts add to each entry. A manifest entry that holds one throws, so none is silently shadowed. */
-const DERIVED_FIELDS = ['packageJson', 'generation', 'pins', 'devOwners'] as const;
+const DERIVED_FIELDS = [
+  'packageJson',
+  'generation',
+  'pins',
+  'devOwners',
+  'installationRoot',
+  'workspacesEntry',
+] as const;
 
 /**
  * The document CEL rules read as `self`: the workspace manifest, each entry with
  * - `packageJson`: its own package.json, read raw (`{}` when it has none);
  * - `generation`: the live generation key that holds it, absent outside every live generation;
  * - `pins`: its pinned copies, `relPath`, `repository` (normalized), `tag`, `commit`, `from`;
- * - `devOwners`: the keys of the dev entries whose `publishedRelPath` is its key.
+ * - `devOwners`: the keys of the dev entries whose `publishedRelPath` is its key;
+ * - `installationRoot`, for a member inside the folder of its root only: the key of its installation root, `memberOf` or `.`;
+ * - `workspacesEntry`, for the same members: its key as its root's `workspaces` writes it, relative to the root,
+ *   without a leading `./` (member `./hardhat/v2/plugin/pkg` of root `./hardhat/v2` is `plugin/pkg`).
  * Round-tripped through JSON, so no `undefined` reaches CEL.
  */
 export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly<Record<string, unknown>> {
@@ -51,11 +61,25 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
           ...(generation === undefined ? {} : { generation }),
           pins,
           devOwners,
+          ...membership(key, entry),
         },
       ];
     }),
   );
   return JSON.parse(JSON.stringify({ ...manifest, packages })) as Readonly<Record<string, unknown>>;
+}
+
+/** The installation root of a member, and its key as that root's `workspaces` writes it; nothing for a non-member. */
+function membership(
+  key: string,
+  entry: NpmManifest['packages'][string],
+): { readonly installationRoot?: string; readonly workspacesEntry?: string } {
+  const installationRoot = entry.memberOf ?? '.';
+  // A member outside the folder of its root is rejected by the loader (TOPOR-03.5): it has no workspaces entry.
+  if (!entry.member || !isUnder(installationRoot, key)) return {};
+
+  const workspacesEntry = installationRoot === '.' ? key.slice('./'.length) : key.slice(installationRoot.length + 1);
+  return { installationRoot, workspacesEntry };
 }
 
 function readPackageJson(path: string): unknown {

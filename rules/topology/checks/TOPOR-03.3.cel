@@ -1,0 +1,6 @@
+self.packages.filter(s, self.packages[s].kind == 'standalone'
+  && self.packages.exists(r, self.packages[r].kind == 'workspace-root' && has(self.packages[r].packageJson.workspaces)
+    && self.packages[r].packageJson.workspaces.exists(w, (r == '.' ? './' + w : r + '/' + w) == s)))
+  .map(s, [s, 'listed in the workspaces of ' + self.packages.filter(r, self.packages[r].kind == 'workspace-root'
+    && has(self.packages[r].packageJson.workspaces)
+    && self.packages[r].packageJson.workspaces.exists(w, (r == '.' ? './' + w : r + '/' + w) == s)).join(', ')])

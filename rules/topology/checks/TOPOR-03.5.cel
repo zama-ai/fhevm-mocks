@@ -1,0 +1,6 @@
+self.packages.filter(p, has(self.packages[p].installationRoot) && self.packages[p].installationRoot == '.'
+  && self.packages.exists(r, r != '.' && self.packages[r].kind == 'workspace-root' && p.startsWith(r + '/')))
+  .map(p, [p, 'inside installation root ' + self.packages.filter(r, r != '.'
+    && self.packages[r].kind == 'workspace-root' && p.startsWith(r + '/')).join(', ')
+    + ': declare memberOf: ' + self.packages.filter(r, r != '.'
+    && self.packages[r].kind == 'workspace-root' && p.startsWith(r + '/')).join(', ')])

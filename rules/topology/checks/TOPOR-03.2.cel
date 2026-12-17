@@ -1,0 +1,19 @@
+// Two lists: a member missing from the workspaces of its root, reported against the member; then the entries of the
+// workspaces of a root that are no member of that root, reported against the root. A glob is TOPOR-03.1, a standalone
+// entry TOPOR-03.3: never reported here too.
+self.packages.filter(p, has(self.packages[p].installationRoot)
+  && !(has(self.packages[self.packages[p].installationRoot].packageJson.workspaces)
+    && self.packages[p].workspacesEntry in self.packages[self.packages[p].installationRoot].packageJson.workspaces))
+  .map(p, [p, 'missing from ' + self.packages[p].installationRoot + ' as ' + self.packages[p].workspacesEntry])
++ self.packages.filter(r, self.packages[r].kind == 'workspace-root' && has(self.packages[r].packageJson.workspaces)
+  && self.packages[r].packageJson.workspaces.exists(w, !w.matches('[*?\\[\\]{}]')
+    && !self.packages.exists(p, has(self.packages[p].installationRoot) && self.packages[p].installationRoot == r
+      && self.packages[p].workspacesEntry == w)
+    && !((r == '.' ? './' + w : r + '/' + w) in self.packages
+      && self.packages[r == '.' ? './' + w : r + '/' + w].kind == 'standalone')))
+  .map(r, [r, self.packages[r].packageJson.workspaces.filter(w, !w.matches('[*?\\[\\]{}]')
+    && !self.packages.exists(p, has(self.packages[p].installationRoot) && self.packages[p].installationRoot == r
+      && self.packages[p].workspacesEntry == w)
+    && !((r == '.' ? './' + w : r + '/' + w) in self.packages
+      && self.packages[r == '.' ? './' + w : r + '/' + w].kind == 'standalone')).join(', ')
+    + ': no member of ' + r + ' has this path'])

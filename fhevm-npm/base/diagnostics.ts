@@ -20,7 +20,6 @@ export type UnruledCheck =
   | 'json-schema-coverage'
   | 'json-schema-document'
   | 'json-schema-reference'
-  | 'member-of'
   | 'mirror'
   | 'package-json'
   | 'package-name'

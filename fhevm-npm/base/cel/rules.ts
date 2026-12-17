@@ -83,8 +83,19 @@ export function celFindings(rules: readonly CelRule[], facts: Facts): readonly V
 
 type Finding = { readonly key: string; readonly detail?: string };
 
+/**
+ * `expr` with each line that holds only a `//` comment left empty: @bufbuild/cel fails to parse two such lines in a
+ * row. The line count stays, so a parse error still names the line of the .cel file.
+ */
+function withoutCommentLines(expr: string): string {
+  return expr
+    .split('\n')
+    .map((line) => (line.trimStart().startsWith('//') ? '' : line))
+    .join('\n');
+}
+
 function evaluate(rule: CelRule, facts: Facts): readonly Finding[] {
-  const result: unknown = run(rule.expr, { self: toCel(facts) }, { funcs: strings });
+  const result: unknown = run(withoutCommentLines(rule.expr), { self: toCel(facts) }, { funcs: strings });
   if (isCelError(result)) throw new Error(`${rule.id}: the CEL rule cannot be evaluated: ${result.message}`);
   if (typeof result === 'string' || result === null || typeof result !== 'object' || !(Symbol.iterator in result)) {
     throw new Error(`${rule.id}: the CEL rule returns ${String(result)}, not a list of entry keys`);

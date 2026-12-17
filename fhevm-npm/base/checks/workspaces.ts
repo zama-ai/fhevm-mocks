@@ -3,77 +3,10 @@ import { packageJsonPath } from './package-names.ts';
 import type { LoadedPackage } from '../npm.ts';
 import { rangeMajor } from '../semver.ts';
 
-const GLOB_CHARACTER = /[*?[\]{}]/;
-
-// N installation roots: '.' plus every non-'.' workspace-root entry (a CLUSTER — its own npm workspace).
-// Each root's package.json#workspaces is compared against the manifest members that declare it via
-// memberOf ('.' being the default). A published name has at most one member across ALL roots: two
-// generations share a name only when the older one is not a member.
+// TOPOR-03.1 to 03.5 (workspaces against the manifest members, per installation root) are CEL rules: `check cel`,
+// rules/topology/checks/. What stays here needs the major of a semver range, which CEL cannot read: NR-32.
 export function validateWorkspaces(packages: readonly LoadedPackage[]): readonly Violation[] {
-  const roots = packages.filter((pkg) => pkg.inventory.kind === 'workspace-root');
-  if (!roots.some((root) => root.key === '.')) throw new Error('The loaded inventory has no workspace root package');
-
-  const violations: Violation[] = [];
-  for (const root of roots) validateOneRoot(root, packages, roots, violations);
-
-  return [...violations, ...dependencyMajorsSharingARoot(packages)];
-}
-
-function validateOneRoot(
-  root: LoadedPackage,
-  packages: readonly LoadedPackage[],
-  roots: readonly LoadedPackage[],
-  violations: Violation[],
-): void {
-  const workspacesFile = `${root.key === '.' ? 'sdk' : root.key}/package.json#workspaces`;
-  const actual = root.packageJson.workspaces ?? [];
-  const expected = new Map(
-    packages
-      .filter((pkg) => installationRootOf(pkg) === root.key)
-      .map((pkg) => [relativeToRoot(pkg.key, root.key), pkg] as const),
-  );
-  const actualSet = new Set(actual);
-
-  for (const entry of actual) {
-    // A glob is TOPOR-03.1, a CEL rule (`check cel`): one problem, one finding, never a TOPOR-03.2 one too.
-    if (GLOB_CHARACTER.test(entry)) continue;
-    if (expected.has(entry)) continue;
-    const key = joinRoot(root.key, entry);
-    const inventoried = packages.find((pkg) => pkg.key === key);
-    violations.push({
-      rule: inventoried?.inventory.kind === 'standalone' ? 'NR-05' : 'NR-02',
-      subRule: inventoried?.inventory.kind === 'standalone' ? 'TOPOR-03.3' : 'TOPOR-03.2',
-      packageKey: packageJsonPath(inventoried?.key ?? root.key),
-      message:
-        inventoried?.inventory.kind === 'standalone'
-          ? `standalone package '${inventoried.key}' must not appear in ${workspacesFile}`
-          : `workspace entry '${entry}' has no matching manifest member of '${root.key}'`,
-    });
-  }
-
-  for (const [entry, pkg] of expected) {
-    if (!actualSet.has(entry)) {
-      violations.push({
-        rule: 'NR-02',
-        subRule: 'TOPOR-03.2',
-        packageKey: packageJsonPath(pkg.key),
-        message: `manifest member is missing from ${workspacesFile} as '${entry}'`,
-      });
-    }
-  }
-
-  // A '.'-rooted member physically inside a cluster would be installed by TWO roots at once.
-  if (root.key !== '.') {
-    for (const pkg of packages) {
-      if (installationRootOf(pkg) !== '.' || !pkg.key.startsWith(`${root.key}/`)) continue;
-      violations.push({
-        rule: 'member-of',
-        subRule: 'TOPOR-03.5',
-        packageKey: packageJsonPath(pkg.key),
-        message: `a member inside installation root '${root.key}' must declare memberOf: "${root.key}"`,
-      });
-    }
-  }
+  return dependencyMajorsSharingARoot(packages);
 }
 
 const PRIVATE_MEMBER_KINDS = new Set(['dev', 'shared-helper', 'internal-consumer']);
@@ -122,13 +55,4 @@ function dependencyMajorsSharingARoot(packages: readonly LoadedPackage[]): reado
 export function installationRootOf(pkg: LoadedPackage): string | undefined {
   if (!pkg.inventory.member) return undefined;
   return pkg.inventory.memberOf ?? '.';
-}
-
-function relativeToRoot(key: string, rootKey: string): string {
-  if (rootKey === '.') return key.startsWith('./') ? key.slice(2) : key;
-  return key.slice(rootKey.length + 1);
-}
-
-function joinRoot(rootKey: string, entry: string): string {
-  return rootKey === '.' ? `./${entry}` : `${rootKey}/${entry}`;
 }
