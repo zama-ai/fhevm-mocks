@@ -51,13 +51,15 @@ one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-03 holds. Exit 
 
 <a id="topor-04"></a>
 
-## TOPOR-04 `[HOLD]`
+## TOPOR-04 `[GAP]`
 
 > A `dev`, `shared-helper` or `internal-consumer` package is named `…-dev`, sets `"private": true` and `"version": "0.0.0"`; a `published` name never ends in `-dev`.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
+
+Issues: TOPOI-17.
 
 #### Rule
 

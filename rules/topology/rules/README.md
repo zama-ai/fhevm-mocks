@@ -51,11 +51,11 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Packages
 
-| ID                                       | Short rule                                                                                                                                                                | Old number | Issues |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------ |
-| [TOPOR-03](entries/TOPOR-03.md) `[HOLD]` | Each installation root lists exactly its members by explicit path; the kind decides membership, a published name has one member, and a member lives in its root's folder. |            |        |
-| [TOPOR-04](entries/TOPOR-04.md) `[HOLD]` | A `dev`, `shared-helper` or `internal-consumer` package is named `…-dev`, sets `"private": true` and `"version": "0.0.0"`; a `published` name never ends in `-dev`.       |            |        |
-| [TOPOR-05](entries/TOPOR-05.md) `[HOLD]` | Each `published` package has one `dev` owner at `<owner key>/pkg`; the payload carries no development scripts or dependencies, and the owner packs it.                    |            |        |
+| ID                                       | Short rule                                                                                                                                                                | Old number | Issues   |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------- |
+| [TOPOR-03](entries/TOPOR-03.md) `[HOLD]` | Each installation root lists exactly its members by explicit path; the kind decides membership, a published name has one member, and a member lives in its root's folder. |            |          |
+| [TOPOR-04](entries/TOPOR-04.md) `[GAP]`  | A `dev`, `shared-helper` or `internal-consumer` package is named `…-dev`, sets `"private": true` and `"version": "0.0.0"`; a `published` name never ends in `-dev`.       |            | TOPOI-17 |
+| [TOPOR-05](entries/TOPOR-05.md) `[HOLD]` | Each `published` package has one `dev` owner at `<owner key>/pkg`; the payload carries no development scripts or dependencies, and the owner packs it.                    |            |          |
 
 ## Validators
 
