@@ -627,7 +627,7 @@ test('the CLI runs check --rule: lines on stdout, exit 1 on a finding', () => {
     }
 
     assert.equal(status, 1);
-    assert.match(stdout, /^TOPOR-04\.3 \.\/common\/package\.json: /m);
+    assert.match(stdout, /^TOPOR-04\.3 \.\/common: /m);
   } finally {
     copy.cleanup();
   }

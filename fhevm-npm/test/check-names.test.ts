@@ -15,7 +15,10 @@ test('accepts the -dev convention and matching manifest names', () => {
   assert.deepEqual(violations, []);
 });
 
-test('reports suffix, privacy, and inventory mismatches', () => {
+// The -dev suffix, private: true and version 0.0.0 of a private development package, and a published name without
+// -dev, are TOPOR-04.1 to 04.4: CEL rules, test/check-cel.test.ts.
+
+test('reports a package.json name that differs from the manifest', () => {
   const violations = validatePackageNames([
     loadedPackage(
       './feature',
@@ -23,34 +26,11 @@ test('reports suffix, privacy, and inventory mismatches', () => {
       { name: '@scope/feature', version: '0.0.0' },
     ),
   ]);
-  // NR-40 for the missing private flag and the -dev suffix; no rule says the name equals the manifest's.
-  assert.deepEqual(violations.map((violation) => violation.rule).sort(), ['NR-40', 'NR-40', 'package-name']);
-});
-
-test('TOPOR-04.4: a published package whose name ends in -dev fails', () => {
-  const violations = validatePackageNames([
-    loadedPackage(
-      './library/pkg',
-      {
-        kind: 'published',
-        name: '@scope/library-dev',
-        member: true,
-      },
-      {
-        name: '@scope/library-dev',
-        version: '1.0.0',
-      },
-    ),
-  ]);
-
-  assert.deepEqual(violations, [
-    {
-      rule: 'NR-40',
-      subRule: 'TOPOR-04.4',
-      packageKey: './library/pkg/package.json',
-      message: 'published package name "@scope/library-dev" cannot end in -dev',
-    },
-  ]);
+  // No rule says the name equals the manifest's: the tag is package-name.
+  assert.deepEqual(
+    violations.map((violation) => violation.rule),
+    ['package-name'],
+  );
 });
 
 test('a published package that sets private breaks the published field policy', () => {
@@ -65,34 +45,4 @@ test('a published package that sets private breaks the published field policy', 
     violations.map((violation) => [violation.rule, violation.message]),
     [['NR-09', 'a published package cannot set private: true']],
   );
-});
-
-test('reports missing and nonzero private development package versions', () => {
-  const violations = validatePackageNames([
-    loadedPackage(
-      './missing-version',
-      { kind: 'dev', name: '@scope/missing-version-dev', private: true, member: true },
-      { name: '@scope/missing-version-dev', private: true },
-    ),
-    loadedPackage(
-      './released-version',
-      { kind: 'internal-consumer', name: '@scope/released-version-dev', private: true, member: true },
-      { name: '@scope/released-version-dev', private: true, version: '1.2.3' },
-    ),
-  ]);
-
-  assert.deepEqual(violations, [
-    {
-      rule: 'NR-01',
-      subRule: 'TOPOR-04.3',
-      packageKey: './missing-version/package.json',
-      message: 'private development package version <missing> must be "0.0.0"',
-    },
-    {
-      rule: 'NR-01',
-      subRule: 'TOPOR-04.3',
-      packageKey: './released-version/package.json',
-      message: 'private development package version "1.2.3" must be "0.0.0"',
-    },
-  ]);
 });

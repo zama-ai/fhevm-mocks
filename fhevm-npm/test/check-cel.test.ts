@@ -127,6 +127,48 @@ test('TOPOR-03.5: a member of . inside the folder of another installation root i
   );
 });
 
+test('TOPOR-04.1: a private development package whose name does not end in -dev, or has none, is reported', () => {
+  const facts = factsOf(realManifest());
+  facts.packages['./common']!.packageJson.name = 'mutant-common';
+  delete facts.packages['./hardhat/v3/e2e']!.packageJson.name;
+
+  assert.deepEqual(findings(facts), { 'TOPOR-04.1': ['./common', './hardhat/v3/e2e'] });
+  assert.match(messages(facts, 'TOPOR-04.1')['./common'] ?? '', / \(name mutant-common\)$/);
+  assert.match(messages(facts, 'TOPOR-04.1')['./hardhat/v3/e2e'] ?? '', / \(no name\)$/);
+});
+
+test('TOPOR-04.2: a private development package that does not set private: true is reported', () => {
+  const facts = factsOf(realManifest());
+  delete facts.packages['./common']!.packageJson.private;
+  facts.packages['./hardhat/v3/e2e']!.packageJson.private = false;
+
+  assert.deepEqual(findings(facts), { 'TOPOR-04.2': ['./common', './hardhat/v3/e2e'] });
+  assert.match(messages(facts, 'TOPOR-04.2')['./common'] ?? '', / \(no private\)$/);
+  assert.match(messages(facts, 'TOPOR-04.2')['./hardhat/v3/e2e'] ?? '', / \(private false\)$/);
+});
+
+test('TOPOR-04.3: a private development package whose version is not 0.0.0, or is missing, is reported', () => {
+  const facts = factsOf(realManifest());
+  facts.packages['./common']!.packageJson.version = '1.2.3';
+  delete facts.packages['./hardhat/v3/e2e']!.packageJson.version;
+
+  assert.deepEqual(findings(facts), { 'TOPOR-04.3': ['./common', './hardhat/v3/e2e'] });
+  assert.match(messages(facts, 'TOPOR-04.3')['./common'] ?? '', / \(version 1\.2\.3\)$/);
+  assert.match(messages(facts, 'TOPOR-04.3')['./hardhat/v3/e2e'] ?? '', / \(no version\)$/);
+});
+
+test('TOPOR-04.4: a published package whose name ends in -dev is reported, never a private one', () => {
+  const facts = factsOf(realManifest());
+  const payload = facts.packages['./host-contracts-cleartext/v14/pkg']!.packageJson;
+  payload.name = `${String(payload.name)}-dev`;
+
+  assert.deepEqual(findings(facts), { 'TOPOR-04.4': ['./host-contracts-cleartext/v14/pkg'] });
+  assert.match(
+    messages(facts, 'TOPOR-04.4')['./host-contracts-cleartext/v14/pkg'] ?? '',
+    new RegExp(` \\(name ${String(payload.name).replace(/[./]/g, '\\$&')}\\)$`),
+  );
+});
+
 test('TOPOR-05.2: a dev entry whose publishedRelPath names no published entry is reported', () => {
   const manifest = realManifest();
   manifest.packages['./hardhat/v2/plugin']!.publishedRelPath = './hardhat/v2/nowhere/pkg';
@@ -145,9 +187,13 @@ test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
     publishedRelPath: './hardhat/v2/plugin/pkg',
   };
 
-  // The new entry is a member its root does not list: TOPOR-03.2 reports it too.
+  // The new entry is a member its root does not list (TOPOR-03.2), with no package.json (TOPOR-04.1 to 04.3).
+  const second = ['./hardhat/v2/second-owner'];
   assert.deepEqual(findings(factsOf(manifest)), {
-    'TOPOR-03.2': ['./hardhat/v2/second-owner'],
+    'TOPOR-03.2': second,
+    'TOPOR-04.1': second,
+    'TOPOR-04.2': second,
+    'TOPOR-04.3': second,
     'TOPOR-05.3': ['./hardhat/v2/plugin/pkg'],
   });
 });

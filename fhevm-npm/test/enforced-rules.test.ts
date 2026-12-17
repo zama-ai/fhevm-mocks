@@ -91,8 +91,10 @@ function readRuleEntries(): readonly RuleEntry[] {
 }
 
 test('--rule-id exits 0 when the command enforces the rule and 1 when it does not', () => {
-  assert.equal(runCli(['check', 'names', '--rule-id', 'NR-01']).status, 0);
-  assert.equal(runCli(['check', 'names', '--rule-id', 'NR-40']).status, 0);
+  assert.equal(runCli(['check', 'names', '--rule-id', 'NR-09']).status, 0);
+  assert.equal(runCli(['check', 'cel', '--rule-id', 'NR-01']).status, 0);
+  assert.equal(runCli(['check', 'cel', '--rule-id', 'NR-40']).status, 0);
+  assertNo(['check', 'names', '--rule-id', 'NR-01']);
   assertNo(['check', 'names', '--rule-id', 'NR-79']);
   assertNo(['check', 'names', '--rule-id', UNKNOWN_RULE]);
   assert.equal(runCli(['check', 'deployments', '--rule-id', 'NR-79']).status, 0);
@@ -385,7 +387,7 @@ test('a check fails loudly when a rule it lists has no entry file, or a retired 
     missingRuleFiles('check md-links', missing) ?? '',
     /'check md-links' enforces R-07, but rules\/global\/rules\/entries\/R-07\.md does not exist/,
   );
-  assert.match(missingRuleFiles('check names', retired) ?? '', /enforces NR-01, but .*NR-01\.md is retired/);
+  assert.match(missingRuleFiles('check names', retired) ?? '', /enforces NR-09, but .*NR-09\.md is retired/);
   assert.equal(
     missingRuleFiles('check md-links', () => 'live'),
     undefined,
