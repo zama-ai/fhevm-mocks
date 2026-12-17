@@ -144,3 +144,74 @@ test('a definition without aliases passes; an older one keeps its "aliases: []" 
     book.cleanup();
   }
 });
+
+/** The ZZ book with ZZR-03 retired, its short `short` and its text `> short`. */
+function withRetired(short: string): { readonly folder: string; readonly cleanup: () => void } {
+  const book = newFormRules();
+  writeFileSync(
+    join(book.folder, 'entries', 'ZZR-03.md'),
+    `---\nid: ZZR-03\ntag: RETIRED\ngroup: Fixture\nshort: ${short}\nparams: []\n---\n\n> ${short}\n`,
+  );
+  return book;
+}
+
+for (const short of ['Replaced by ZZR-01.', 'Replaced by VERSR-04.', 'Merged into ZZR-01.', 'No longer used.']) {
+  test(`a retired entry passes with the short "${short}"`, () => {
+    const book = withRetired(short);
+    try {
+      const run = generate(book.folder, false);
+      assert.equal(run.status, 0, run.output);
+    } finally {
+      book.cleanup();
+    }
+  });
+}
+
+for (const mutant of [
+  { short: 'Replaced by ZZR-03.', error: /ZZR-03\.md: a rule cannot be replaced by itself/ },
+  { short: 'Replaced by ZZR-09.', error: /ZZR-03\.md: it is replaced by ZZR-09, which does not exist/ },
+  { short: 'Replaced with ZZR-01.', error: /must be "Merged into <ID>\.", "Replaced by <ID>\." or "No longer used\."/ },
+  {
+    short: 'Replaced by a newer rule.',
+    error: /must be "Merged into <ID>\.", "Replaced by <ID>\." or "No longer used\."/,
+  },
+]) {
+  test(`a retired entry fails with the short "${mutant.short}"`, () => {
+    const book = withRetired(mutant.short);
+    try {
+      const run = generate(book.folder, false);
+      assert.notEqual(run.status, 0);
+      assert.match(run.output, mutant.error);
+    } finally {
+      book.cleanup();
+    }
+  });
+}
+
+test('a retired entry replaced by a retired one fails', () => {
+  const book = withRetired('Replaced by ZZR-02.');
+  try {
+    edit(
+      join(book.folder, 'entries', 'ZZR-02.md'),
+      () =>
+        '---\nid: ZZR-02\ntag: RETIRED\ngroup: Fixture\nshort: No longer used.\nparams: []\n---\n\n> No longer used.\n',
+    );
+    const run = generate(book.folder, false);
+    assert.notEqual(run.status, 0);
+    assert.match(run.output, /ZZR-03\.md: it is replaced by ZZR-02, which is retired too/);
+  } finally {
+    book.cleanup();
+  }
+});
+
+test('a retired entry whose text is not its short fails', () => {
+  const book = withRetired('Replaced by ZZR-01.');
+  try {
+    edit(join(book.folder, 'entries', 'ZZR-03.md'), (text: string) => text.replace('> Replaced by ZZR-01.', '> Gone.'));
+    const run = generate(book.folder, false);
+    assert.notEqual(run.status, 0);
+    assert.match(run.output, /the text of a retired rule is the line "> Replaced by ZZR-01\." and nothing else/);
+  } finally {
+    book.cleanup();
+  }
+});
