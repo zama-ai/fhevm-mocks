@@ -1,12 +1,10 @@
 ---
 id: DISTR-07
-tag: GAP
+tag: HOLD
 group: Destinations
 short: An npm-published entry with a `tree` Git copy or a Soldeer copy puts the same files, with the same bytes, on npm as there.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - DISTI-05
 ---
 
 ## Rule
@@ -20,7 +18,7 @@ Level: TypeScript.
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-07 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-07 holds. Exit 1: findings. Exit 2: not decided. It runs `./fhevm-npm-cli check distribution npm-equals-git <key>`
-(planned) per entry.
+Script: `./fhevm-npm-cli check --rule DISTR-07 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-07 holds. Exit 1: findings. Exit 2: not decided, as
+for a root with no Git history. `./fhevm-npm-cli check distribution npm-equals-git [key] --root {param:root}` prints the
+same findings, for one entry or for every entry in scope.

@@ -124,7 +124,10 @@ export function inspectNpmEqualsGit(
   const violations: Violation[] = [];
   const undecided: string[] = [];
   const compared: string[] = [];
-  for (const key of keys ?? npmEqualsGitKeys(manifest)) {
+  // A key with or without its leading ./, as publish pack takes it.
+  for (const key of (keys ?? npmEqualsGitKeys(manifest)).map((given) =>
+    given.startsWith('./') ? given : `./${given.replace(/^\/+/, '')}`,
+  )) {
     if (!inNpmEqualsGitScope(manifest, key)) {
       undecided.push(
         `${key} is not in DISTR-07's scope: not npm-published, or no tree Git copy and no Soldeer copy (in scope: ${npmEqualsGitKeys(manifest).join(', ') || 'none'})`,

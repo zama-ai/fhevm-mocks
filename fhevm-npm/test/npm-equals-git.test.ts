@@ -79,6 +79,15 @@ test('DISTR-07.1: a tracked package.json not in the format publish pack writes d
   ]);
 });
 
+test('a key without its leading ./, as the Soldeer workflow writes it, names the same entry', () => {
+  const result = inspectNpmEqualsGit(WORKSPACE_ROOT, MANIFEST, [FORGE.slice(2)], {
+    git: () => REAL_GIT,
+    npm: () => REAL_NPM,
+  });
+  assert.deepEqual(result.undecided, []);
+  assert.equal(result.compared.length, 1);
+});
+
 test('an entry out of DISTR-07 scope, or a side that cannot be read, is not decided, never passed', () => {
   const outOfScope = inspectNpmEqualsGit(WORKSPACE_ROOT, MANIFEST, ['./hardhat/v3/plugin/pkg']);
   assert.match(outOfScope.undecided[0] ?? '', /not in DISTR-07's scope/);

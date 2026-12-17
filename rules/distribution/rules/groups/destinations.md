@@ -6,15 +6,13 @@ Read these rules before you publish a release, or change what a release puts on 
 
 <a id="distr-07"></a>
 
-## DISTR-07 `[GAP]`
+## DISTR-07 `[HOLD]`
 
 > An npm-published entry with a `tree` Git copy or a Soldeer copy puts the same files, with the same bytes, on npm as there.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DISTI-05.
 
 #### Rule
 
@@ -27,10 +25,10 @@ Level: TypeScript.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-07 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-07 holds. Exit 1: findings. Exit 2: not decided. It runs `./fhevm-npm-cli check distribution npm-equals-git <key>`
-(planned) per entry.
+Script: `./fhevm-npm-cli check --rule DISTR-07 --root {param:root}`, run from the validator's repository. Each line is
+one finding, under the sub-rule ID it starts with. Exit 0: DISTR-07 holds. Exit 1: findings. Exit 2: not decided, as
+for a root with no Git history. `./fhevm-npm-cli check distribution npm-equals-git [key] --root {param:root}` prints the
+same findings, for one entry or for every entry in scope.
 
 <a id="distr-08"></a>
 

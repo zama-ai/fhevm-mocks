@@ -4,24 +4,6 @@
 
 This page holds the full text of every live issue of [README.md](../README.md), sorted by ID.
 
-<a id="disti-05"></a>
-
-## DISTI-05: npm and the Git copy compared only in the Soldeer workflow `[TODO]`
-
-> no check distribution npm-equals-git; the comparison lives in the Soldeer workflow's prepare job.
-
-#### Gap
-
-The `prepare` job of `sdk-cleartext-publish-forge-soldeer.yml` compares what npm publishes with the payload, at publish
-time only. No command decides DISTR-07.1 on the checked-out commit.
-
-#### Fix
-
-Add `check distribution npm-equals-git <key>`: `npm pack --dry-run` against the tracked files, path by path and byte by
-byte, shown failing first on a mutant. Then move the workflow's comparison onto it.
-
-Affects DISTR-07.1.
-
 <a id="disti-06"></a>
 
 ## DISTI-06: No network check of the destinations `[TODO]`

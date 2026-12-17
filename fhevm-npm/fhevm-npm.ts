@@ -74,6 +74,7 @@ import { versionCheck } from './commands/version-check.ts';
 import { versionList } from './commands/version-list.ts';
 import { versionReleasesCommand } from './commands/version-releases.ts';
 import { inspectDistributionGuards } from './base/checks/distribution-guards.ts';
+import { inspectNpmEqualsGit } from './base/checks/npm-equals-git.ts';
 import { canPublish } from './base/distribution-guard.ts';
 import { loadNpmManifest } from './manifest.ts';
 
@@ -320,6 +321,27 @@ async function run(options: ParsedRun): Promise<void> {
         checkedPackageKeys: inspection.guarded,
         checkedItemLabel: 'job(s) that write to npmjs.com, guarded',
         verboseSuccesses: inspection.guarded,
+        notes: inspection.undecided.map((reason) => `not decided: ${reason}`),
+        violations: inspection.violations,
+      },
+      options.verbosity,
+    );
+    if (inspection.violations.length > 0) process.exitCode = 1;
+    else if (inspection.undecided.length > 0) process.exitCode = 2;
+    return;
+  }
+  if (options.command === 'check-distribution-npm-equals-git') {
+    const inspection = inspectNpmEqualsGit(
+      options.workspaceRoot,
+      manifest,
+      options.key === undefined ? undefined : [options.key],
+    );
+    printReport(
+      {
+        command: 'check distribution npm-equals-git',
+        checkedPackageKeys: inspection.compared,
+        checkedItemLabel: 'entry(ies), npm against Git,',
+        verboseSuccesses: inspection.compared,
         notes: inspection.undecided.map((reason) => `not decided: ${reason}`),
         violations: inspection.violations,
       },
