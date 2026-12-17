@@ -46,13 +46,15 @@ TypeScript (git) for its `0.0.0` exemption.
 
 <a id="versr-02"></a>
 
-## VERSR-02 `[HOLD]`
+## VERSR-02 `[GAP]`
 
 > Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
+
+Issues: VERSI-08, VERSI-10.
 
 #### Rule
 
@@ -123,13 +125,15 @@ Exit 2: not decided. Level: TypeScript.
 
 <a id="versr-04"></a>
 
-## VERSR-04 `[HOLD]`
+## VERSR-04 `[GAP]`
 
 > A central version is never below the highest release of its package on the same `X.Y` line.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
+
+Issues: VERSI-09.
 
 #### Rule
 

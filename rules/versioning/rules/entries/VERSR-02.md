@@ -1,10 +1,13 @@
 ---
 id: VERSR-02
-tag: HOLD
+tag: GAP
 group: Versioning
 short: Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
+issues:
+  - VERSI-08
+  - VERSI-10
 ---
 
 ## Rule

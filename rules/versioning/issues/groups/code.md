@@ -4,4 +4,64 @@
 
 Each issue is a change to the code repository, and a new or tighter check fails first. This page holds the full text of the live issues of the group, from [README.md](../README.md).
 
-No live issue is in this group yet.
+<a id="versi-08"></a>
+
+## VERSI-08: version apply writes a previous generation's package.json `[TODO]`
+
+> version apply rewrites a previous generation's package.json when its committed central version differs, and refuses the edit that fixes it.
+
+#### Gap
+
+VERSR-02 says that in a previous generation (`npm-manifest.json#generations.<family>.previous.path`) the
+`versions.json` value is set to the `package.json` version and that `version apply` does not change the package.
+`planDerivedWrites` (`fhevm-npm/base/version-apply.ts`) plans the writes of every package with a central version, that
+one included: on a clean tree whose committed value differs, `version apply` rewrites its `package.json`. And
+`refusePreviousGeneration` refuses every changed value under that folder, the one that sets it back to the
+`package.json` version included.
+
+#### Fix
+
+Two tests fail first: a committed differing value makes `version apply` plan a write in the previous generation; an
+edit that sets the value back to the `package.json` version is refused. Then `version apply` never plans a write
+inside a previous generation, accepts that edit, and the VERSR-02.1 finding on such a package names that edit, not
+`version apply`.
+
+Affects VERSR-02.
+
+<a id="versi-09"></a>
+
+## VERSI-09: version apply judges only the changed central versions against the releases `[TODO]`
+
+> version apply refuses a central version below a release only when that value is the one being changed.
+
+#### Gap
+
+VERSR-04 says `version apply` refuses to apply a central version below a release. `refuseBelowRelease`
+(`fhevm-npm/base/version-apply.ts`) reads only the values that differ from `HEAD`: a committed value below a release
+is applied without a refusal.
+
+#### Fix
+
+A test in a tagged repository, with a committed value below a release, fails first. Then, with the tags fetched,
+`version apply` judges every central version outside a previous generation against its releases.
+
+Affects VERSR-04.
+
+<a id="versi-10"></a>
+
+## VERSI-10: The worktree condition of version apply is said nowhere `[TODO]`
+
+> version apply runs only on a clean tree or one unstaged versions.json edit, and neither its --help nor an entry says so.
+
+#### Gap
+
+`classifyWorktree` (`fhevm-npm/base/version-apply.ts`) lets `version apply`, `--dry-run` included, run only when
+`git status --porcelain -- .` prints nothing or exactly ` M versions.json`. `version apply --help` and VERSR-02 do not
+say it; X-VERSR-02-DEPRECATED planned the move to `--help`.
+
+#### Fix
+
+A test of the `--help` text fails first. Then `version apply --help` states the condition, and VERSR-02's "To
+change" cites it.
+
+Affects VERSR-02.

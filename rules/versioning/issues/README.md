@@ -28,18 +28,21 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 7      | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 10     | [code.md](groups/code.md) |
 
 ## Code
 
-| ID                                          | Issue                                                   | Short issue     | Old number |
-| ------------------------------------------- | ------------------------------------------------------- | --------------- | ---------- |
-| [VERSI-01](entries/VERSI-01.md) `[RETIRED]` | A leading zero in a prerelease identifier passes        | No longer used. |            |
-| [VERSI-02](entries/VERSI-02.md) `[RETIRED]` | A lockfile entry with no version is skipped             | No longer used. |            |
-| [VERSI-03](entries/VERSI-03.md) `[RETIRED]` | The expected range is found by name                     | No longer used. |            |
-| [VERSI-04](entries/VERSI-04.md) `[RETIRED]` | No command decides VERSR-01.4                           | No longer used. |            |
-| [VERSI-05](entries/VERSI-05.md) `[RETIRED]` | The generated version files are listed in code          | No longer used. |            |
-| [VERSI-06](entries/VERSI-06.md) `[RETIRED]` | version apply rewrites a previous generation's package  | No longer used. |            |
-| [VERSI-07](entries/VERSI-07.md) `[RETIRED]` | version apply accepts a central version below a release | No longer used. |            |
+| ID                                          | Issue                                                                       | Short issue                                                                                                                                 | Old number |
+| ------------------------------------------- | --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| [VERSI-01](entries/VERSI-01.md) `[RETIRED]` | A leading zero in a prerelease identifier passes                            | No longer used.                                                                                                                             |            |
+| [VERSI-02](entries/VERSI-02.md) `[RETIRED]` | A lockfile entry with no version is skipped                                 | No longer used.                                                                                                                             |            |
+| [VERSI-03](entries/VERSI-03.md) `[RETIRED]` | The expected range is found by name                                         | No longer used.                                                                                                                             |            |
+| [VERSI-04](entries/VERSI-04.md) `[RETIRED]` | No command decides VERSR-01.4                                               | No longer used.                                                                                                                             |            |
+| [VERSI-05](entries/VERSI-05.md) `[RETIRED]` | The generated version files are listed in code                              | No longer used.                                                                                                                             |            |
+| [VERSI-06](entries/VERSI-06.md) `[RETIRED]` | version apply rewrites a previous generation's package                      | No longer used.                                                                                                                             |            |
+| [VERSI-07](entries/VERSI-07.md) `[RETIRED]` | version apply accepts a central version below a release                     | No longer used.                                                                                                                             |            |
+| [VERSI-08](entries/VERSI-08.md) `[TODO]`    | version apply writes a previous generation's package.json                   | version apply rewrites a previous generation's package.json when its committed central version differs, and refuses the edit that fixes it. |            |
+| [VERSI-09](entries/VERSI-09.md) `[TODO]`    | version apply judges only the changed central versions against the releases | version apply refuses a central version below a release only when that value is the one being changed.                                      |            |
+| [VERSI-10](entries/VERSI-10.md) `[TODO]`    | The worktree condition of version apply is said nowhere                     | version apply runs only on a clean tree or one unstaged versions.json edit, and neither its --help nor an entry says so.                    |            |
 
 <!-- END GENERATED INDEX -->
