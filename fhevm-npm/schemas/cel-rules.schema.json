@@ -21,7 +21,7 @@
           "id": {
             "description": "The rule or sub-rule the expression decides; its expression is `rules/<book>/checks/<id>.cel`.",
             "type": "string",
-            "pattern": "^(TOPOR-[0-9]{2}\\.[0-9]+|NR-[0-9]+[a-z]?)$"
+            "pattern": "^([A-Z]*R-[0-9]{2}[a-z]?\\.[0-9]+|NR-[0-9]+[a-z]?)$"
           },
           "tag": {
             "description": "The fhevm-npm rule a finding is reported under, when it is not the ID itself: the older rule that the sub-rule restates.",

@@ -1,5 +1,5 @@
 import type { NpmManifest, NpmManifestIssue } from '../manifest.ts';
-import type { TopologySubRuleId, Violation } from '../base/diagnostics.ts';
+import type { SubRuleId, Violation } from '../base/diagnostics.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { celFacts } from '../base/cel/facts.ts';
@@ -8,10 +8,11 @@ import { inspectInventory } from '../base/checks/inventory.ts';
 import { inspectPathFormsInWorkspace } from '../base/checks/path-forms.ts';
 import { REVIEWED_FILE, validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
 import { isJsonObject } from '../base/json.ts';
+import { regLookup } from '../base/reg.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
 import { npmManifestIssues, parseNpmManifest } from '../manifest.ts';
 
-// `check --rule <ID>`: the findings of one topology rule, each under its sub-rule ID. It runs the validators that
+// `check --rule <ID>`: the findings of one rule of any book, each under its sub-rule ID. It runs the validators that
 // cover the rule (A1) and the CEL rules of its sub-rules, keeps the violations they tag with a sub-rule of the rule (A2), still runs them on the
 // manifest as written when the loader rejects it (A3), and reports a loader rejection under the sub-rule that owns
 // it (A4). Exit 0: the rule holds. Exit 1: findings. Exit 2: not decided, the reason on stderr.
@@ -19,6 +20,14 @@ import { npmManifestIssues, parseNpmManifest } from '../manifest.ts';
 export type CheckRuleInput = {
   readonly workspaceRoot: string;
   readonly ruleId: string;
+  /** The rule books and their kinds; absent for those of the validator's repository. */
+  readonly books?: RuleBooks | undefined;
+};
+
+/** Where the rule books and the `reg-<kind>/KIND.json` files live. */
+export type RuleBooks = {
+  readonly rulesRoot: string;
+  readonly kindsRoot: string;
 };
 
 export type CheckRuleResult = {
@@ -39,7 +48,8 @@ type RouteIssueInput = {
   readonly manifest: Record<string, unknown>;
 };
 
-const RULE_ID = /^TOPOR-\d{2}$/;
+/** A rule of any book, as TOPOR-05, NR-42c or R-01: its head ends in R, the letter of the rules kind. */
+const RULE_ID = /^[A-Z]*R-\d{2}[a-z]?$/;
 
 /** The validators of each rule that the CLI checks. Each tags the violations it emits with their sub-rule. */
 const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => readonly Violation[]>> = {
@@ -54,28 +64,42 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => readonly 
 /** The repository of this validator, which holds the reviewed list of TOPOR-06.1, whatever the root it checks. */
 const VALIDATOR_REPOSITORY = join(import.meta.dirname, '..', '..');
 
+/** The rule books and their kinds, in the validator's repository: they say which IDs are rules. */
+const BOOKS: RuleBooks = {
+  rulesRoot: join(VALIDATOR_REPOSITORY, 'rules'),
+  kindsRoot: join(VALIDATOR_REPOSITORY, '.claude', 'skills'),
+};
+
+/** The `issues` list of an entry's front matter, one `  - <ID>` line per issue. */
+const ISSUES_FIELD = /^issues:\n((?: {2}- .+\n?)+)/m;
+
 const PRIVATE_DEVELOPMENT_PRIVATE = /^(dev|shared-helper|internal-consumer) must set private: true$/;
 
 /**
- * Runs the checks of one topology rule and returns its findings, what stays undecided, and the exit code.
+ * Runs the checks of one rule and returns its findings, what stays undecided, and the exit code.
  */
 export function checkRule(input: CheckRuleInput): CheckRuleResult {
   const { ruleId } = input;
 
   if (!RULE_ID.test(ruleId)) {
-    return undecided(`'${ruleId}' is not the ID of a topology rule, such as TOPOR-05`);
+    return undecided(`'${ruleId}' is not the ID of a rule, such as TOPOR-05 or R-01`);
   }
+
+  const entry = regLookup({ ...(input.books ?? BOOKS), id: ruleId });
+  if (!entry.found) return undecided(entry.reason);
 
   if (ruleId === 'TOPOR-02') return checkPathForms(input.workspaceRoot);
 
   let celRules: ReturnType<typeof readCelRules>;
   try {
-    celRules = readCelRules(input.workspaceRoot).filter((rule) => rule.id.startsWith(`${ruleId}.`));
+    celRules = readCelRules(input.workspaceRoot).filter(
+      (rule) => rule.id === ruleId || rule.id.startsWith(`${ruleId}.`),
+    );
   } catch (error) {
     return undecided(`the CEL rules cannot be read, so ${ruleId} is not decided: ${errorMessage(error)}`);
   }
   const checks = RULE_CHECKS[ruleId] ?? (celRules.length > 0 ? () => [] : undefined);
-  if (checks === undefined) return undecided(`${ruleId} is not a rule of rules/topology/rules/`);
+  if (checks === undefined) return undecided(noCheckReason(ruleId, entry.text));
 
   let raw: unknown;
   try {
@@ -102,14 +126,17 @@ export function checkRule(input: CheckRuleInput): CheckRuleResult {
 
   try {
     const cel = celRules.length === 0 ? [] : celFindings(celRules, celFacts(input.workspaceRoot, manifest));
-    for (const violation of [...checks({ workspaceRoot: input.workspaceRoot, manifest }), ...cel]) {
-      if (violation.subRule?.startsWith(`${ruleId}.`) !== true) continue;
-
-      // A CEL finding's message starts with its sub-rule, which the line already starts with.
-      const message = violation.message.startsWith(`${violation.subRule}: `)
-        ? violation.message.slice(violation.subRule.length + 2)
+    const own = checks({ workspaceRoot: input.workspaceRoot, manifest }).filter(
+      (violation) => violation.subRule?.startsWith(`${ruleId}.`) === true,
+    );
+    // The CEL rules are the rule's own: a rule named by its ID has no sub-rule, and its finding goes under the ID.
+    for (const violation of [...own, ...cel]) {
+      const id = violation.subRule ?? ruleId;
+      // A CEL finding's message starts with its ID, which the line already starts with.
+      const message = violation.message.startsWith(`${id}: `)
+        ? violation.message.slice(id.length + 2)
         : violation.message;
-      findings.push(`${violation.subRule} ${violation.packageKey}: ${message}`);
+      findings.push(`${id} ${violation.packageKey}: ${message}`);
     }
   } catch (error) {
     const where = issues.length === 0 ? '' : ' on the manifest as written, which the loader rejects';
@@ -123,6 +150,18 @@ export function checkRule(input: CheckRuleInput): CheckRuleResult {
     undecided: reasons,
     exitCode: unique.length > 0 ? 1 : reasons.length > 0 ? 2 : 0,
   };
+}
+
+/**
+ * Why a rule that no validator and no CEL rule checks is not decided, with the issues its entry lists.
+ */
+function noCheckReason(ruleId: string, entryText: string): string {
+  const issues = (ISSUES_FIELD.exec(entryText)?.[1] ?? '')
+    .split('\n')
+    .map((line: string) => line.replace(/^ {2}- /, '').trim())
+    .filter(Boolean);
+  const where = issues.length === 0 ? '' : `; its issues: ${issues.join(', ')}`;
+  return `${ruleId} has no check that check --rule runs yet${where}`;
 }
 
 /**
@@ -150,7 +189,7 @@ function checkPathForms(workspaceRoot: string): CheckRuleResult {
 }
 
 /**
- * Prints the findings of one topology rule on stdout and what stays undecided on stderr; returns the exit code.
+ * Prints the findings of one rule on stdout and what stays undecided on stderr; returns the exit code.
  */
 export function checkRuleCommand(input: CheckRuleInput): number {
   const result = checkRule(input);
@@ -164,7 +203,7 @@ export function checkRuleCommand(input: CheckRuleInput): number {
 /**
  * The topology sub-rule that owns a rejection of the loader, or undefined when none does (A4).
  */
-export function loaderIssueSubRule(input: RouteIssueInput): TopologySubRuleId | undefined {
+export function loaderIssueSubRule(input: RouteIssueInput): SubRuleId | undefined {
   const { path, message } = input.issue;
 
   if (path[0] === 'generations' && message.endsWith('is not a manifest package')) return 'TOPOR-01.4';

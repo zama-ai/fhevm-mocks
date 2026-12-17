@@ -2,13 +2,16 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { type CelInput, isCelError, run } from '@bufbuild/cel';
 import { strings } from '@bufbuild/cel/ext';
-import type { TopologySubRuleId, Violation, ViolationTag } from '../diagnostics.ts';
+import type { SubRuleId, Violation, ViolationTag } from '../diagnostics.ts';
 
 /** The index of the CEL rules, relative to the workspace root; `check json-schemas` validates it. */
 export const CEL_RULES_FILE = join('fhevm-npm', 'cel', 'npm-manifest.rules.json');
 
 /** The rule books, relative to the workspace root: each rule's expression is `<book>/checks/<id>.cel`. */
 const RULE_BOOKS = 'rules';
+
+/** A sub-rule of any rule book, as TOPOR-05.6 or R-01.2: the ID `check --rule` reports a finding under. */
+const SUB_RULE_ID = /^[A-Z]*R-\d{2}[a-z]?\.\d+$/;
 
 /**
  * One rule: the entries `expr` returns break it, each a finding that says `message`. An item is an entry key, or a
@@ -71,7 +74,7 @@ export function celFindings(rules: readonly CelRule[], facts: Facts): readonly V
   return rules.flatMap((rule) => {
     const items = evaluate(rule, facts);
     const tag: ViolationTag = (rule.tag ?? (/^NR-/.test(rule.id) ? rule.id : 'cel')) as ViolationTag;
-    const subRule = /^TOPOR-/.test(rule.id) ? (rule.id as TopologySubRuleId) : undefined;
+    const subRule = SUB_RULE_ID.test(rule.id) ? (rule.id as SubRuleId) : undefined;
     return items.map(({ key, detail }) => ({
       rule: tag,
       ...(subRule === undefined ? {} : { subRule }),

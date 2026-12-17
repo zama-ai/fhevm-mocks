@@ -16,7 +16,8 @@
 			"key": "aliases",
 			"label": "Aliases",
 			"type": "list",
-			"term": true
+			"term": true,
+			"optional": true
 		},
 		{
 			"key": "short",

@@ -10,7 +10,11 @@
 			"label": "Rule",
 			"type": "text",
 			"title": true,
-			"term": true
+			"term": true,
+			"optional": true,
+			"requiredWithout": [
+				"params"
+			]
 		},
 		{
 			"key": "short",
@@ -33,6 +37,10 @@
 				"missing",
 				"impossible",
 				"ignored"
+			],
+			"optional": true,
+			"requiredWithout": [
+				"params"
 			]
 		},
 		{
@@ -67,6 +75,17 @@
 					]
 				}
 			},
+			"index": false,
+			"lines": true,
+			"requiredWithout": [
+				"params"
+			]
+		},
+		{
+			"key": "params",
+			"label": "Parameters",
+			"type": "list",
+			"optional": true,
 			"index": false,
 			"lines": true
 		},

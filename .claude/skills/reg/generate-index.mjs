@@ -100,6 +100,10 @@ const FIELD_FLAGS = [
 // A condition names a choice field, or the tag, and lists the values that
 // make it hold, or with "not" the values that make it fail.
 const CONDITIONS = ["allowedWhen", "requiredWhen"];
+// "requiredWithout": ["<field>", …] makes an optional field required while
+// every field it names is absent, and requiredWhen, if given, holds. A newer
+// entry form replaces a field with another, as "params" replaces "title".
+const REQUIRED_WITHOUT = "requiredWithout";
 const TAG_FIELD = "tag";
 const NOT = "not";
 
@@ -135,6 +139,7 @@ const FIELD_KEYS = [
   "type",
   "values",
   ...CONDITIONS,
+  REQUIRED_WITHOUT,
   ...FIELD_FLAGS,
 ];
 const NOTE_KEYS = ["tag", "text"];
@@ -190,6 +195,8 @@ let ID_PATTERN;
 let RETIRED_SUMMARY;
 let TAG_IN_TEXT;
 let ID_ANCHOR;
+// Every entry of the book, for the columns that the index tables share.
+let BOOK_ENTRIES = [];
 
 ////////////////////////////////////////////////////////////////////////////////
 // Entry point
@@ -337,6 +344,8 @@ function loadKind(indexFile) {
  * the base branch.
  */
 function checkEntries(entries, indexFile) {
+  BOOK_ENTRIES = entries;
+
   // A file that fails to parse would show up as a gap in the IDs, so the
   // checks across files wait for it.
   if (errors.length > 0) return;
@@ -438,7 +447,10 @@ function writeOutputs(changed, stalePages, renamedPages) {
  * is not valid JSON, or names a key twice.
  */
 function readJson(name, kind) {
-  const url = new URL(`../${KIND_FOLDER_PREFIX}${kind}/${name}`, import.meta.url);
+  const url = new URL(
+    `../${KIND_FOLDER_PREFIX}${kind}/${name}`,
+    import.meta.url,
+  );
   let text;
 
   try {
@@ -620,10 +632,12 @@ function checkFieldSettings(fields) {
 
   if (
     fieldsOk &&
-    (titles.length !== 1 || titles[0].type !== TEXT || titles[0].optional)
+    (titles.length !== 1 ||
+      titles[0].type !== TEXT ||
+      (titles[0].optional && titles[0][REQUIRED_WITHOUT] === undefined))
   ) {
     problems.push(
-      'needs exactly one required field of type text with "title": true',
+      'needs exactly one field of type text with "title": true, required or with "requiredWithout"',
     );
   }
 
@@ -726,6 +740,7 @@ function checkFieldExtras(field) {
   }
 
   problems.push(...checkConditionForms(field));
+  problems.push(...checkRequiredWithout(field));
 
   if (field.term === true && field.type === CHOICE) {
     problems.push(
@@ -771,6 +786,33 @@ function checkConditionForms(field) {
 }
 
 /**
+ * Returns the problems of the "requiredWithout" setting of one field: a list
+ * of field keys, on an optional field. That each key names another field of
+ * the kind is checked in checkConditionSettings.
+ */
+function checkRequiredWithout(field) {
+  const value = field[REQUIRED_WITHOUT];
+
+  if (value === undefined) return [];
+
+  const problems = [];
+
+  if (!Array.isArray(value) || value.length === 0 || !value.every(isText)) {
+    problems.push(
+      `gives "${REQUIRED_WITHOUT}" of the field "${field.key}" a form other than ["<field>", …]`,
+    );
+  }
+
+  if (field.optional !== true) {
+    problems.push(
+      `gives "${REQUIRED_WITHOUT}" to the field "${field.key}", which must then be optional`,
+    );
+  }
+
+  return problems;
+}
+
+/**
  * Returns the problems of the conditions of KIND.json once the tags are
  * known: each condition names the tag or a choice field, and only values
  * that the tag list or the choice field holds.
@@ -799,6 +841,16 @@ function checkConditionSettings(kind, tags) {
             ...checkConditionList(field.key, condition, key, spec, allowed),
           );
         }
+      }
+    }
+
+    const keys = kind.fields.map((other) => other.key);
+
+    for (const key of field[REQUIRED_WITHOUT] ?? []) {
+      if (key === field.key || !keys.includes(key)) {
+        problems.push(
+          `gives "${REQUIRED_WITHOUT}" of the field "${field.key}" the key "${key}", which is not another field`,
+        );
       }
     }
   }
@@ -1059,6 +1111,8 @@ function parseEntryFile(path) {
     ...values,
     number: idMatch === null ? NaN : Number(idMatch[2]),
     suffix: idMatch?.[3] ?? "",
+    // The front matter keys the file writes, to keep an empty list as written.
+    written: Object.keys(raw),
     title: values.fields[TITLE.key],
     summary: values.fields[SUMMARY.key],
     body,
@@ -1219,6 +1273,11 @@ function checkFieldRules(path, values) {
       .join(" and ");
   // A retired entry keeps its fields as they were, so it needs no new field.
   const retired = values.tag === RETIRED;
+  const isPresent = (key) => {
+    const value = values.fields[key];
+
+    return Array.isArray(value) ? value.length > 0 : value !== "";
+  };
 
   for (const field of KIND.fields) {
     const value = values.fields[field.key];
@@ -1242,14 +1301,22 @@ function checkFieldRules(path, values) {
       );
     }
 
+    const without = field[REQUIRED_WITHOUT];
+
     if (
       !retired &&
       !present &&
-      field.requiredWhen &&
-      holds(field.requiredWhen)
+      (field.requiredWhen || without) &&
+      (!field.requiredWhen || holds(field.requiredWhen)) &&
+      (!without || without.every((key) => !isPresent(key)))
     ) {
+      const reasons = [
+        ...(field.requiredWhen ? [describe(field.requiredWhen)] : []),
+        ...(without ? [`${without.join(" and ")} absent`] : []),
+      ];
+
       errors.push(
-        `${path}: the field "${field.key}" is required when ${describe(field.requiredWhen)}`,
+        `${path}: the field "${field.key}" is required when ${reasons.join(" and ")}`,
       );
     }
   }
@@ -1542,8 +1609,7 @@ function pickUnknownIds(entries) {
   const pad = (n) => String(n).padStart(2, "0");
   const id = (number, suffix = "") =>
     `${PREFIX}${LETTER}-${pad(number)}${suffix}`;
-  const pick = (candidates) =>
-    candidates[randomInt(candidates.length)];
+  const pick = (candidates) => candidates[randomInt(candidates.length)];
   const numbers = Array.from({ length: 99 }, (_, i) => i + 1);
   const unknown = [];
 
@@ -2189,7 +2255,9 @@ function readIndexLine(path, line, state) {
     );
   } else {
     // A value may stand in quotes, as "" or '' for the empty prefix must.
-    state.settings[key] = /^(["']).*\1$/.test(value) ? value.slice(1, -1) : value;
+    state.settings[key] = /^(["']).*\1$/.test(value)
+      ? value.slice(1, -1)
+      : value;
   }
 }
 
@@ -2310,7 +2378,8 @@ function indexedEntries(block) {
  * Renders an entry file with its front matter in canonical form and its text
  * unchanged. A list has one "  - item" line per item, not [a, b]: a Markdown
  * link checker reads [a, b] as a link reference and warns. An empty list is
- * "[]", and an empty optional list is left out.
+ * "[]". An empty optional list is left out, unless the entry writes it as
+ * "[]": the form is the author's choice, as in "aliases: []".
  */
 function renderEntryFile(entry) {
   const lines = ["---", `id: ${entry.id}`, `tag: ${entry.tag}`];
@@ -2326,7 +2395,7 @@ function renderEntryFile(entry) {
           `${field.key}:`,
           ...value.map((item) => `  - ${scalar(item)}`),
         );
-      } else if (!field.optional) {
+      } else if (!field.optional || entry.written.includes(field.key)) {
         lines.push(`${field.key}: []`);
       }
     } else if (value !== "") {
@@ -2416,10 +2485,21 @@ function indexTables(list, groups) {
 
 /**
  * Renders one table of the index: the ID with its link and its tag, then one
- * column per field of KIND.json.
+ * column per field of KIND.json. A field with "requiredWithout" has no column
+ * when no entry of the book holds it: the book is written in the newer form.
  */
 function indexTable(list) {
-  const fields = KIND.fields.filter((field) => field.index !== false);
+  const holds = (field, entry) => {
+    const value = entry.fields[field.key];
+
+    return Array.isArray(value) ? value.length > 0 : value !== "";
+  };
+  const fields = KIND.fields.filter(
+    (field) =>
+      field.index !== false &&
+      (field[REQUIRED_WITHOUT] === undefined ||
+        BOOK_ENTRIES.some((entry) => holds(field, entry))),
+  );
 
   return table(
     ["ID", ...fields.map((field) => field.label)],
@@ -2480,7 +2560,7 @@ function renderPage(title, intro, list, emptyText) {
     [
       `<a id="${entry.id.toLowerCase()}"></a>`,
       "",
-      `## ${entry.id}: ${entry.title} \`[${entry.tag}]\``,
+      `## ${entry.id}${entry.title === "" ? "" : `: ${entry.title}`} \`[${entry.tag}]\``,
       "",
       `> ${entry.summary}`,
       "",

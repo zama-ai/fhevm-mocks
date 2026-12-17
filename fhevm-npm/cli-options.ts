@@ -420,7 +420,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
     .description('Check the workspace against the project rules. Only reads files, never changes them.')
     .option(
       '--rule <id>',
-      'print the findings of one topology rule, such as TOPOR-05, each under its sub-rule ID; exit 0 holds, ' +
+      'print the findings of one rule of any book, such as TOPOR-05 or R-01, each under its sub-rule ID; exit 0 holds, ' +
         '1 findings, 2 not decided',
     )
     .action((options: { readonly rule?: string }) => {
