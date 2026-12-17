@@ -18,7 +18,7 @@ the next one. `<N>` is the `major.minor` version of `<vN>`. In a command, replac
 - `pkg/ts/` is the TypeScript library that deploys, verifies, and upgrades a stack.
 - `pkg/forge/` is the Foundry payload. See [Consuming `pkg/forge` from Foundry](#consuming-pkgforge-from-foundry).
 - `internal/` holds the generators and the checks behind the `npm run` scripts. `internal/zama-config/` is a vendored
-  copy of the upstream `library-solidity/config` (NR-42c).
+  copy of the upstream `library-solidity/config` (VENDR-01.5).
 - `create2-deploy/` holds the CREATE2 deploy, hotfix, and upgrade tools.
   [create2-deploy/README.md](create2-deploy/README.md) describes them.
 - `test/` holds the tests of this package. `test-consumer/` holds the ESM and CJS projects that consume the payload
@@ -74,7 +74,7 @@ make bump-vendored PKG=./host-contracts-cleartext/<vN> TAG=<tag> CHECK=1   # rep
 make bump-vendored PKG=./host-contracts-cleartext/<vN> TAG=<tag>
 ```
 
-The command moves both pins of this generation to one commit (NR-42c): the contracts in `pkg/src/contracts` and the
+The command moves both pins of this generation to one commit (VENDR-01.5): the contracts in `pkg/src/contracts` and the
 config in `internal/zama-config`. It resolves the tag to its commit, downloads both trees, and formats them with
 `forge fmt`. It adds the files that upstream added and removes the files that upstream dropped. Then it writes the tag,
 the commit, and the digest in `npm-manifest.json`, and `fhevm.vendoredFrom` in both `package.json` files. It never

@@ -109,7 +109,7 @@ These files name `<vN-1>` or the deleted folders. They stay as they are:
 - **The rest of `create2-deploy/`.** `deploy-cli`, `hotfix-cli`, `ts/`, and every script of `script/` outside
   `script/upgrade/` stay, with `test/Create2Ordinals.t.sol`.
 - **`internal/zama-config/`.** It is the copy of the upstream `library-solidity/config` at the commit of
-  `pkg/src/contracts` (NR-42c), and `check:zama-config` reads it. It leaves with `<vN>` itself.
+  `pkg/src/contracts` (VENDR-01.5), and `check:zama-config` reads it. It leaves with `<vN>` itself.
 
 ## 5. Delete this file, if you want
 
