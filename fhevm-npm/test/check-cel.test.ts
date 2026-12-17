@@ -7,6 +7,7 @@ import test from 'node:test';
 import { celFacts } from '../base/cel/facts.ts';
 import { CEL_RULES_FILE, type CelRule, celEvaluation, celFindings, readCelRules } from '../base/cel/rules.ts';
 import { checkCel } from '../commands/check-cel.ts';
+import { type RuleId, ruleFileState } from '../enforced-rules.ts';
 import { type NpmManifest, loadNpmManifest } from '../manifest.ts';
 
 const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..');
@@ -773,4 +774,12 @@ test('check cel prints its findings and the rules it cannot decide, then exits 2
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('the tag of every CEL rule names a live rule: a finding never reports under a retired one', () => {
+  const stale = RULES.filter((rule) => rule.tag !== undefined && ruleFileState(rule.tag as RuleId) !== 'live').map(
+    (rule) => `${rule.id} (tag ${String(rule.tag)})`,
+  );
+
+  assert.deepEqual(stale, []);
 });
