@@ -203,6 +203,61 @@ test('a loader rejection that another rule owns goes to that rule: a memberOf th
   );
 });
 
+/** The rule IDs of the findings after `mutate` changes one vendored element of the real manifest. */
+function vendoredFindingIds(key: string, index: number, mutate: (element: JsonObject) => void): readonly string[] {
+  const manifest = realManifest();
+  mutate(manifest['packages'][key].vendored[index] as JsonObject);
+
+  return [...new Set(lines(inspect({ manifest })).map((line) => line.split(' ')[0] ?? ''))];
+}
+
+test('VENDR-01.1, not TOPOR-02: a loader rejection that breaks a vendored declaration goes to VENDR-01.1', () => {
+  const local = './host-contracts-cleartext/v14/pkg';
+
+  assert.deepEqual(
+    vendoredFindingIds(local, 2, (element) => {
+      element['renamed'] = { 'absent.ts': 'cleartext-config-v14.ts' };
+    }),
+    ['VENDR-01.1'],
+  );
+  assert.deepEqual(
+    vendoredFindingIds(local, 2, (element) => {
+      element['renamed'] = { 'cleartext-config.ts': 'cleartext-config.ts' };
+    }),
+    ['VENDR-01.1'],
+  );
+  assert.deepEqual(
+    vendoredFindingIds(local, 2, (element) => {
+      element['files'] = ['cleartext-config.ts', 'other.ts'];
+      element['renamed'] = { 'cleartext-config.ts': 'x.ts', 'other.ts': 'x.ts' };
+    }),
+    ['VENDR-01.1'],
+  );
+});
+
+test('VENDR-01.1, not TOPOR-02: a schema rejection of the vendoredElement blocks that state VENDR-01.1', () => {
+  const owner = './host-contracts-cleartext/v14/pkg';
+
+  assert.deepEqual(
+    vendoredFindingIds(owner, 0, (element) => {
+      delete element['deployed'];
+    }),
+    ['VENDR-01.1'],
+  );
+  assert.deepEqual(
+    vendoredFindingIds(owner, 1, (element) => {
+      delete element['files'];
+    }),
+    ['VENDR-01.1'],
+  );
+  assert.deepEqual(
+    vendoredFindingIds(owner, 0, (element) => {
+      element['files'] = ['ACL.sol'];
+    }),
+    ['VENDR-01.1'],
+  );
+});
+
 test('TOPOR-02.1: a manifest that is not a JSON object is reported, and the rest is not decided', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-path-forms-'));
   try {

@@ -2,9 +2,9 @@
 // that decide a VENDR rule, each under its sub-rule, and why a part is not decided. `check --rule` keeps the findings
 // of the rule it was asked for.
 //
-// VENDR-01 still reads four checks whose findings carry an older ID: the schema (`check json-schemas`), the CEL rule
-// NR-42c and the scripts check (NR-42). The step 1 of X-VENDR-01-DEPRECATED gives them their sub-rule at the source;
-// until then, the routes below do.
+// VENDR-01 still reads checks whose findings carry an older rule: the schema (`check json-schemas`, NR-74), the CEL
+// rule VENDR-01.5 (tag NR-42c) and the scripts check (NR-42). The CEL rule and the scripts check give their sub-rule
+// at the source; the schema's errors are routed below.
 import type { NpmManifest } from '../../manifest.ts';
 import { checkJsonSchemas } from '../../commands/check-json-schemas.ts';
 import { celFacts } from '../cel/facts.ts';
@@ -22,8 +22,8 @@ export type RuleDecision = {
 
 const MANIFEST = './npm-manifest.json';
 
-/** The CEL rule that decides VENDR-01.5, under the ID of the rule it was written for. */
-const SAME_PIN_CEL_RULE = 'NR-42c';
+/** The CEL rule that decides VENDR-01.5. */
+const SAME_PIN_CEL_RULE = 'VENDR-01.5';
 
 /** A schema error of one `vendored` element, or of its `source`: `/packages/<key>/vendored/<i>[/source]: <message>`. */
 const VENDORED_SCHEMA_ERROR = /^\/packages\/[^/]+\/vendored\/\d+(\/source)?: (.*)$/;
@@ -119,7 +119,7 @@ function oneLocalSource(manifest: NpmManifest): readonly Violation[] {
   ];
 }
 
-/** VENDR-01.5, decided by the CEL rule NR-42c: missing, it is not decided. */
+/** VENDR-01.5, decided by its CEL rule: missing, it is not decided. */
 function samePinDecision(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const rule = readCelRules(workspaceRoot).find((each) => each.id === SAME_PIN_CEL_RULE);
   if (rule === undefined) {
@@ -131,7 +131,6 @@ function samePinDecision(workspaceRoot: string, manifest: NpmManifest): RuleDeci
 
   const violations = celFindings([rule], celFacts(workspaceRoot, manifest)).map((violation) => ({
     ...violation,
-    subRule: 'VENDR-01.5' as const,
     message: violation.message.replace(`${SAME_PIN_CEL_RULE}: `, ''),
   }));
 
@@ -140,7 +139,7 @@ function samePinDecision(workspaceRoot: string, manifest: NpmManifest): RuleDeci
 
 /** VENDR-01.6: the findings of the scripts check that an owner of a copy lacks `check:vendored-origin`. */
 function originScriptViolations(workspaceRoot: string, manifest: NpmManifest): readonly Violation[] {
-  return validateScripts(loadPackages(workspaceRoot, manifest))
-    .filter((violation) => violation.rule === 'NR-42')
-    .map((violation) => ({ ...violation, subRule: 'VENDR-01.6' as const }));
+  return validateScripts(loadPackages(workspaceRoot, manifest)).filter(
+    (violation) => violation.subRule === 'VENDR-01.6',
+  );
 }

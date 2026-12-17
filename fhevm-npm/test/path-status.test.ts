@@ -365,7 +365,7 @@ test('a folder names, per folder, the do-not-edit files below it', () => {
   ]);
 });
 
-test('the bump selector of a pin is its generation, so the pins of a generation move together (NR-42c)', () => {
+test('the bump selector of a pin is its generation, so the pins of a generation move together (VENDR-01.5)', () => {
   const reason = status('/ws/fam/v2/pkg/src/contracts/A.sol').reasons[0] ?? '';
   assert.match(reason, / bump vendored \.\/fam\/v2 --tag <tag>,/);
   assert.doesNotMatch(reason, /bump vendored \.\/fam\/v2\/pkg /);

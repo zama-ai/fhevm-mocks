@@ -104,15 +104,34 @@ const OWNERS: readonly Owner[] = [
   ],
   [/is not a dev package|does not live under|the previous generation must differ/, () => 'NR-87'],
   [/does not support (?:ESM|CJS)/, () => 'NR-54'],
-  [/must name a file listed in `files`/, () => 'NR-42b'],
+  // A vendored element that breaks its declaration, not a field's form: VENDR-01.1.
+  [
+    /only a pinned copy can take its content from a deployed tree|deployedFromOlder needs deployed|is listed in two elements of deployedFromOlder|only a local \(in-repository\) copy can be renamed|must name a file listed in `files`|renames a file to its own name|two destination files name the same source file/,
+    () => 'VENDR-01.1',
+  ],
   // Checks of one entry that JSON Schema cannot state: TOPOR-02.6.
   [
-    /is listed in two elements of deployedFromOlder|two destination files name the same source file|renames a file to its own name|a package cannot consume itself|cannot be both required and excluded|is not listed in dependencies\.forbidden/,
+    /a package cannot consume itself|cannot be both required and excluded|is not listed in dependencies\.forbidden/,
     () => 'TOPOR-02.6',
   ],
 ];
 
 const BETWEEN_FIELDS: readonly RegExp[] = OWNERS.map(([message]) => message);
+
+/**
+ * The blocks of `vendoredElement` that state VENDR-01.1: `dependentRequired` and the two `if`/`then` of its `allOf`.
+ * ajv writes a `schemaPath` from the `$ref` target, so the instance path says which definition it is.
+ */
+const VENDORED_DECLARATION_BLOCK = /^#\/(?:allOf|dependentRequired)\b/;
+
+function isVendoredDeclarationError(error: SchemaError): boolean {
+  return (
+    error.path.length === 4 &&
+    error.path[0] === 'packages' &&
+    error.path[2] === 'vendored' &&
+    VENDORED_DECLARATION_BLOCK.test(error.schemaPath)
+  );
+}
 
 /** Every path field that the probes know, with its pattern: each must be probed at least once. */
 const FIELD_FORM: Readonly<Record<string, FormName>> = {
@@ -871,9 +890,10 @@ function manifestAsWritten(input: AsWrittenInput): void {
         : (error.message ?? '');
     const named = error.params['additionalProperty'] ?? error.params['propertyName'] ?? error.propertyName;
     // The shape of a family (exactly current and previous) belongs to NR-87. Whether an entry is a member follows from
-    // its kind: TOPOR-03.3.
-    const id =
-      error.path.length === 2 && error.path[0] === 'generations' && error.keyword !== 'pattern'
+    // its kind: TOPOR-03.3. The vendoredElement blocks whose `$comment` cites VENDR-01.1 state that sub-rule.
+    const id = isVendoredDeclarationError(error)
+      ? 'VENDR-01.1'
+      : error.path.length === 2 && error.path[0] === 'generations' && error.keyword !== 'pattern'
         ? 'NR-87'
         : error.path.length === 3 &&
             error.path[0] === 'packages' &&

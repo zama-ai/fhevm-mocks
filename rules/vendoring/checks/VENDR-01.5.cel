@@ -1,3 +1,5 @@
+// VENDR-01.5: the pinned copies of one live generation from the same GitHub repository (VENDD-06) share one commit,
+// and one tag where both carry one.
 self.packages.filter(k, has(self.packages[k].generation) && self.packages[k].pins.exists(v,
   self.packages.exists(o, has(self.packages[o].generation)
     && self.packages[o].generation == self.packages[k].generation

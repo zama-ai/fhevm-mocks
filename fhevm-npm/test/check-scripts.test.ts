@@ -91,6 +91,10 @@ test('reports missing scripts and unresolved owners', () => {
   // The missing pack:tarball (TOPOR-05.6) and test:consumer on the payload (TOPOR-05.4, 05.7) are CEL rules.
   assert.equal(violations.filter((violation) => violation.rule === 'NR-03').length, 0);
   assert.equal(violations.filter((violation) => violation.rule === 'NR-42').length, 1);
+  assert.deepEqual(
+    violations.filter((violation) => violation.rule === 'NR-42').map((violation) => violation.subRule),
+    ['VENDR-01.6'],
+  );
   // Which script each missing-script violation names, so a duplicate cannot stand in for a missing one.
   const missingScripts = (rule: string) =>
     violations

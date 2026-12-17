@@ -300,34 +300,34 @@ test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
   });
 });
 
-test('NR-42c: the pins of one live generation from one repository at two commits are both reported', () => {
+test('VENDR-01.5: the pins of one live generation from one repository at two commits are both reported', () => {
   const manifest = realManifest();
   pinnedSource(manifest, './host-contracts-cleartext/v14/pkg').commit = '0'.repeat(40);
 
   assert.deepEqual(findings(factsOf(manifest)), {
-    'NR-42c': ['./host-contracts-cleartext/v14', './host-contracts-cleartext/v14/pkg'],
+    'VENDR-01.5': ['./host-contracts-cleartext/v14', './host-contracts-cleartext/v14/pkg'],
   });
 });
 
-test('NR-42c: one repository spelled with .git or a trailing slash is still one repository', () => {
+test('VENDR-01.5: one repository spelled with .git or a trailing slash is still one repository', () => {
   const manifest = realManifest();
   const source = pinnedSource(manifest, './host-contracts-cleartext/v14/pkg');
   source.repository = `${String(source.repository)}.git/`;
   source.commit = '0'.repeat(40);
 
   assert.deepEqual(findings(factsOf(manifest)), {
-    'NR-42c': ['./host-contracts-cleartext/v14', './host-contracts-cleartext/v14/pkg'],
+    'VENDR-01.5': ['./host-contracts-cleartext/v14', './host-contracts-cleartext/v14/pkg'],
   });
 });
 
-test('NR-42c: two generations pinned at two tags are not compared with each other', () => {
+test('VENDR-01.5: two generations pinned at two tags are not compared with each other', () => {
   const manifest = realManifest();
 
   assert.notEqual(
     pinnedSource(manifest, './host-contracts-cleartext/v13').tag,
     pinnedSource(manifest, './host-contracts-cleartext/v14').tag,
   );
-  assert.equal(findings(factsOf(manifest))['NR-42c'], undefined);
+  assert.equal(findings(factsOf(manifest))['VENDR-01.5'], undefined);
 });
 
 /** The message of each finding, by entry key, for the rules whose ID is `id`. */
@@ -366,7 +366,7 @@ test('each finding names what is wrong: the name, the target, the owners, the pi
   const pins = realManifest();
   pinnedSource(pins, './host-contracts-cleartext/v14/pkg').commit = '0'.repeat(40);
   assert.match(
-    messages(factsOf(pins), 'NR-42c')['./host-contracts-cleartext/v14/pkg'] ?? '',
+    messages(factsOf(pins), 'VENDR-01.5')['./host-contracts-cleartext/v14/pkg'] ?? '',
     / \(pins: v0\.14\.7 0{40}\)$/,
   );
 });
@@ -438,14 +438,14 @@ test('a rule whose .cel file is missing, or found in two books, throws', () => {
   const root = rulesWorkspace();
   try {
     cpSync(
-      join(root, 'rules', 'fhevm-npm', 'checks', 'NR-42c.cel'),
-      join(root, 'rules', 'topology', 'checks', 'NR-42c.cel'),
+      join(root, 'rules', 'vendoring', 'checks', 'VENDR-01.5.cel'),
+      join(root, 'rules', 'topology', 'checks', 'VENDR-01.5.cel'),
     );
-    assert.throws(() => readCelRules(root), /NR-42c: needs exactly one .*, found 2/);
+    assert.throws(() => readCelRules(root), /VENDR-01\.5: needs exactly one .*, found 2/);
 
-    rmSync(join(root, 'rules', 'topology', 'checks', 'NR-42c.cel'));
-    rmSync(join(root, 'rules', 'fhevm-npm', 'checks', 'NR-42c.cel'));
-    assert.throws(() => readCelRules(root), /NR-42c: needs exactly one .*, found 0/);
+    rmSync(join(root, 'rules', 'topology', 'checks', 'VENDR-01.5.cel'));
+    rmSync(join(root, 'rules', 'vendoring', 'checks', 'VENDR-01.5.cel'));
+    assert.throws(() => readCelRules(root), /VENDR-01\.5: needs exactly one .*, found 0/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

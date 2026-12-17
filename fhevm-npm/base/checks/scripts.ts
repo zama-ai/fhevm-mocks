@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 import { type ConsumerModuleKind, isGitOnly, isNpmPackage, registeredConsumerKeys } from '../../manifest.ts';
-import type { Violation, ViolationTag } from '../diagnostics.ts';
+import type { SubRuleId, Violation, ViolationTag } from '../diagnostics.ts';
 import { packageJsonPath } from './package-names.ts';
 import { forgeArtifactDirectories, memoizedForgeConfigReader } from '../forge-config.ts';
 import { collectModuleSpecifiers, packageNameFromSpecifier } from '../imports.ts';
@@ -17,6 +17,8 @@ type RequiredScript = {
   readonly owner: LoadedPackage;
   readonly script: string;
   readonly rule: ViolationTag;
+  /** The sub-rule the finding breaks, when its rule book has one. */
+  readonly subRule?: SubRuleId;
   readonly reason: string;
 };
 
@@ -36,7 +38,7 @@ export function validateScripts(
 
   const violations: Violation[] = [];
   const checkedRequirements = new Set<string>();
-  const requireScript = ({ owner, script, rule, reason }: RequiredScript): void => {
+  const requireScript = ({ owner, script, rule, subRule, reason }: RequiredScript): void => {
     const requirementKey = `${owner.key}\0${script}`;
     if (checkedRequirements.has(requirementKey)) return;
     checkedRequirements.add(requirementKey);
@@ -44,6 +46,7 @@ export function validateScripts(
     if (command === undefined || command.trim() === '') {
       violations.push({
         rule,
+        ...(subRule === undefined ? {} : { subRule }),
         packageKey: packageJsonPath(owner.key),
         message: `package must define a non-empty '${script}' script for ${reason}`,
       });
@@ -388,6 +391,7 @@ export function validateScripts(
         owner: owner,
         script: script,
         rule: 'NR-42',
+        subRule: 'VENDR-01.6',
         reason: `the '${pkg.key}' capability`,
       });
     }
