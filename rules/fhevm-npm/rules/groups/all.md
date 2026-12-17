@@ -110,7 +110,7 @@ Old number: 2.1.3.
 
 Check: script.
 
-Checked by: `./fhevm-npm-cli check workspaces`
+Checked by: `./fhevm-npm-cli check cel`
 
 Evidence:
 

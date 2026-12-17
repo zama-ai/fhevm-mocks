@@ -3,10 +3,19 @@
   "rules": [
     {
       "id": "TOPOR-03.4",
+      "tag": "NR-04",
       "message": "its published name has more than one workspace member, across every installation root"
     },
-    { "id": "TOPOR-05.2", "message": "its publishedRelPath is not the key of a published entry" },
-    { "id": "TOPOR-05.3", "message": "the published package has no dev owner, or more than one" },
+    {
+      "id": "TOPOR-05.2",
+      "tag": "NR-55",
+      "message": "its publishedRelPath is not the key of a published entry"
+    },
+    {
+      "id": "TOPOR-05.3",
+      "tag": "NR-55",
+      "message": "the published package has no dev owner, or more than one"
+    },
     {
       "id": "NR-42c",
       "message": "a pinned copy differs in tag or commit from another pin of its live generation from the same repository"

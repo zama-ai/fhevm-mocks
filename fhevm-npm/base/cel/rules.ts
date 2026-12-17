@@ -16,6 +16,8 @@ const RULE_BOOKS = 'rules';
  */
 export type CelRule = {
   readonly id: string;
+  /** The fhevm-npm rule a finding is reported under, when it is not `id`. */
+  readonly tag?: string;
   readonly message: string;
   readonly expr: string;
 };
@@ -29,7 +31,7 @@ type Facts = Readonly<Record<string, unknown>>;
  */
 export function readCelRules(workspaceRoot: string): readonly CelRule[] {
   const index = JSON.parse(readFileSync(join(workspaceRoot, CEL_RULES_FILE), 'utf8')) as {
-    rules: { id: string; message: string }[];
+    rules: { id: string; tag?: string; message: string }[];
   };
   const files = celFiles(workspaceRoot);
   const named = new Set(index.rules.map((rule) => `${rule.id}.cel`));
@@ -68,7 +70,7 @@ function celFiles(workspaceRoot: string): readonly string[] {
 export function celFindings(rules: readonly CelRule[], facts: Facts): readonly Violation[] {
   return rules.flatMap((rule) => {
     const items = evaluate(rule, facts);
-    const tag: ViolationTag = /^NR-/.test(rule.id) ? (rule.id as ViolationTag) : 'cel';
+    const tag: ViolationTag = (rule.tag ?? (/^NR-/.test(rule.id) ? rule.id : 'cel')) as ViolationTag;
     const subRule = /^TOPOR-/.test(rule.id) ? (rule.id as TopologySubRuleId) : undefined;
     return items.map(({ key, detail }) => ({
       rule: tag,

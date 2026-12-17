@@ -15,7 +15,6 @@ export function validateWorkspaces(packages: readonly LoadedPackage[]): readonly
 
   const violations: Violation[] = [];
   for (const root of roots) validateOneRoot(root, packages, roots, violations);
-  validatePublishedMemberNames(packages, violations);
 
   return [...violations, ...workspaceGlobsOutsideRoots(packages), ...dependencyMajorsSharingARoot(packages)];
 }
@@ -79,35 +78,6 @@ function validateOneRoot(
         subRule: 'TOPOR-03.5',
         packageKey: packageJsonPath(pkg.key),
         message: `a member inside installation root '${root.key}' must declare memberOf: "${root.key}"`,
-      });
-    }
-  }
-}
-
-function validatePublishedMemberNames(packages: readonly LoadedPackage[], violations: Violation[]): void {
-  const publishedMembersByName = new Map<string, LoadedPackage[]>();
-  for (const pkg of packages) {
-    const name = pkg.packageJson.name;
-    if (pkg.inventory.kind !== 'published' || installationRootOf(pkg) === undefined || name === undefined) continue;
-
-    const sameName = publishedMembersByName.get(name) ?? [];
-    sameName.push(pkg);
-    publishedMembersByName.set(name, sameName);
-  }
-
-  for (const [name, sameName] of publishedMembersByName) {
-    if (sameName.length < 2) continue;
-
-    const packageKeys = sameName
-      .map((pkg) => pkg.key)
-      .sort()
-      .join(', ');
-    for (const pkg of sameName) {
-      violations.push({
-        rule: 'NR-04',
-        subRule: 'TOPOR-03.4',
-        packageKey: packageJsonPath(pkg.key),
-        message: `published name '${name}' has more than one workspace member, across every installation root: ${packageKeys}`,
       });
     }
   }

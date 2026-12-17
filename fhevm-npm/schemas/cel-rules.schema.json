@@ -23,6 +23,11 @@
             "type": "string",
             "pattern": "^(TOPOR-[0-9]{2}\\.[0-9]+|NR-[0-9]+[a-z]?)$"
           },
+          "tag": {
+            "description": "The fhevm-npm rule a finding is reported under, when it is not the ID itself: the older rule that the sub-rule restates.",
+            "type": "string",
+            "pattern": "^NR-[0-9]+[a-z]?$"
+          },
           "message": {
             "description": "What a finding says, after the key of the entry that breaks the rule.",
             "type": "string",
