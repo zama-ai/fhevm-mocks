@@ -8,6 +8,7 @@ import test from 'node:test';
 import { bumpVendored, editPinnedSources, normalizeRepository, resolveTag } from '../base/bump-vendored.ts';
 import { type Downloader, PinnedTreeDownloadError } from '../base/vendored-download.ts';
 import { type CheckRuleResult, checkRule } from '../commands/check-rule.ts';
+import { bumpReport } from '../commands/bump-vendored.ts';
 
 const REPOSITORY = 'https://github.com/zama-ai/fhevm';
 const OLD = '07fb05fb75f0aa6cea934088640ddb4539d0b1b9';
@@ -662,4 +663,41 @@ test('check --rule VENDR-03: a forge not at foundry.version leaves .1 to .3 unde
     wrongTag.findings.every((line) => line.startsWith('VENDR-03.4 ')),
     JSON.stringify(wrongTag),
   );
+});
+
+test('the report of a bump whose copies failed to sync says the manifest was not written, and how to restore them', () => {
+  const finding = { rule: 'vendored-sync' as const, packageKey: './gen/pkg/src/contracts', message: 'a finding' };
+  const entry = {
+    packageKey: './gen/pkg',
+    relPath: './src/contracts',
+    from: { tag: 'v0.13.2', commit: OLD },
+    to: { tag: 'v0.13.6', commit: NEW, digest: 'sha256-new' },
+    copiesChange: true,
+  };
+  const base = { repository: REPOSITORY, commit: NEW, entries: [entry] };
+
+  const failedSync = bumpReport(
+    {
+      ...base,
+      manifestWritten: false,
+      sync: {
+        inspected: 1,
+        destinations: ['./src/contracts'],
+        written: ['./src/contracts/ACL.sol'],
+        notes: [],
+        violations: [finding],
+      },
+      violations: [finding],
+    },
+    false,
+  );
+  assert.ok(
+    failedSync.notes?.includes(
+      "npm-manifest.json not written: the copies did not sync; run 'fhevm-npm sync vendored' to put them back at the recorded pins",
+    ),
+    JSON.stringify(failedSync.notes),
+  );
+
+  const unread = bumpReport({ ...base, manifestWritten: false, sync: undefined, violations: [finding] }, false);
+  assert.ok(unread.notes?.includes('npm-manifest.json not written'), JSON.stringify(unread.notes));
 });
