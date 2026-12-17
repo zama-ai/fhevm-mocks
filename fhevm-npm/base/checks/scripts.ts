@@ -390,7 +390,7 @@ export function validateScripts(
       requireScript({
         owner: owner,
         script: script,
-        rule: 'NR-42',
+        rule: 'VENDR-01',
         subRule: 'VENDR-01.6',
         reason: `the '${pkg.key}' capability`,
       });

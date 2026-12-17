@@ -698,6 +698,7 @@ test('local copies that disagree on their source are a finding, not an error (VE
     const result = sync();
     assert.equal(result.violations.length, 1);
     assert.match(result.violations[0]?.message ?? '', /disagree on their source: \.\/lib\/a, \.\/lib\/b/);
+    assert.equal(result.violations[0]?.subRule, 'VENDR-01.2');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

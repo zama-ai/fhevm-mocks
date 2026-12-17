@@ -2,9 +2,8 @@
 // that decide a VENDR rule, each under its sub-rule, and why a part is not decided. `check --rule` keeps the findings
 // of the rule it was asked for.
 //
-// VENDR-01 still reads checks whose findings carry an older rule: the schema (`check json-schemas`, NR-74), the CEL
-// rule VENDR-01.5 (tag NR-42c) and the scripts check (NR-42). The CEL rule and the scripts check give their sub-rule
-// at the source; the schema's errors are routed below.
+// VENDR-01 reads the schema (`check json-schemas`), whose errors carry NR-74 and are routed below, the CEL rule
+// VENDR-01.5 and the scripts check, whose findings carry their sub-rule.
 import type { NpmManifest } from '../../manifest.ts';
 import { checkJsonSchemas } from '../../commands/check-json-schemas.ts';
 import { celFacts } from '../cel/facts.ts';

@@ -46,6 +46,9 @@ first sentence and .3, each block's `$comment` citing its sub-rule (the loader k
 vendored` loads a new pin); CEL for .2 to .6, where the loader's checks move when they next change. No command decides
 .7.
 
+Among their own findings, `./fhevm-npm-cli check scripts` prints those of .6, `./fhevm-npm-cli check cel` those of .5,
+`./fhevm-npm-cli check vendored-origin` those of .1 and .4, and `./fhevm-npm-cli sync vendored` those of .2.
+
 Agent:
 
 > For VENDR-01.7: for each element of `vendored` in `{param:root}/npm-manifest.json`, read its `reason` and check that

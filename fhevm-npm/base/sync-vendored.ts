@@ -121,6 +121,7 @@ export function syncVendored(options: SyncVendoredOptions): SyncVendoredResult {
     const listed = manifest.sources.map((each) => `./${each}`).join(', ');
     violations.push({
       rule: RULE,
+      subRule: 'VENDR-01.2',
       packageKey: '.',
       message: `local vendored copies disagree on their source: ${listed}`,
     });

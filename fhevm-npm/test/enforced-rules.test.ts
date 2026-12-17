@@ -199,8 +199,20 @@ test('a content comparison does not claim the rule about check entry points', ()
   assert.equal(answer('check vendored-origin', 'NR-42a'), true);
 });
 
+test('VENDR-01 is claimed by each command that prints one of its sub-rules, and the retired NR-42, 42b, 42c by none', () => {
+  for (const command of ['check scripts', 'check cel', 'check vendored-origin', 'sync vendored']) {
+    assert.equal(answer(command, 'VENDR-01'), true, command);
+  }
+  assert.equal(answer('sync vendored', 'VENDR-01', ['--digest']), false);
+  assert.equal(answer('bump vendored', 'VENDR-01'), false);
+  for (const id of ['NR-42', 'NR-42b', 'NR-42c']) {
+    for (const command of Object.keys(ENFORCED_RULES))
+      assert.equal(ENFORCED_RULES[command]?.includes(id as RuleId), false);
+  }
+});
+
 /**
- * A rule of a book written with a `## Check` section (DISTR-) has no checked-by: its Check section names the
+ * A rule of a book written with a `## Check` section (DISTR-, VENDR-) has no checked-by: its Check section names the
  * command instead.
  */
 function assertBookRuleNamesCommand(id: RuleId, command: string): void {
@@ -219,7 +231,7 @@ test('every rule of the table is a live rule checked by a script', () => {
   const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
   for (const [command, ids] of Object.entries(ENFORCED_RULES)) {
     for (const id of ids) {
-      if (id.startsWith('DISTR-')) {
+      if (id.startsWith('DISTR-') || id.startsWith('VENDR-')) {
         assertBookRuleNamesCommand(id, command);
         continue;
       }

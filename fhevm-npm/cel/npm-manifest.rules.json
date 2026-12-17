@@ -82,7 +82,6 @@
     },
     {
       "id": "VENDR-01.5",
-      "tag": "NR-42c",
       "message": "a pinned copy differs in tag or commit from another pin of its live generation from the same repository"
     },
     {

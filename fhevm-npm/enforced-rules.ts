@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 /**
  * The rules that each command enforces, from rules/fhevm-npm/rules/, rules/forge-fhevm-std/rules/,
- * rules/global/rules/ or rules/distribution/rules/, keyed by the command path as typed after `fhevm-npm`.
+ * rules/global/rules/, rules/distribution/rules/ or rules/vendoring/rules/, keyed by the command path as typed after `fhevm-npm`.
  * `<command> --rule-id <ID>` answers from this table: exit 0 when the command lists the ID, 1 otherwise. A
  * rule's `checked-by` names one of these commands, and the registry script proves the link by asking that command.
  *
@@ -29,7 +29,6 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check foundry': ['NR-29', 'NR-30'],
   // NR-55: a script required of the dev owner of a payload that has none, or more than one.
   'check scripts': [
-    'NR-42',
     'NR-43',
     'NR-43a',
     'NR-43b',
@@ -41,6 +40,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
     'NR-54',
     'NR-55',
     'NR-62',
+    'VENDR-01',
   ],
   'check lockfiles': ['NR-64', 'NR-113'],
   'check extraneous': ['NR-65'],
@@ -57,20 +57,20 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check consumer-lockfiles': ['NR-66'],
   'check manifest-coverage': ['NR-70', 'NR-71', 'NR-72', 'NR-73'],
   'check json-schemas': ['NR-74', 'NR-87'],
-  'check cel': ['NR-01', 'NR-02', 'NR-03', 'NR-04', 'NR-05', 'NR-36', 'NR-40', 'NR-42c', 'NR-55'],
+  'check cel': ['NR-01', 'NR-02', 'NR-03', 'NR-04', 'NR-05', 'NR-36', 'NR-40', 'NR-55', 'VENDR-01'],
   'check lint-policy': ['NR-89'],
   'check md-links': ['R-07'],
   // NR-53: README.md and LICENSE in `files`; `check package-json` checks the license and the LICENSE file.
   'check published-files': ['NR-52', 'NR-53'],
   'check deployments': ['NR-76', 'NR-77', 'NR-78', 'NR-79', 'NR-80', 'NR-81', 'NR-82', 'NR-83', 'NR-84', 'NR-85'],
   'check pinned-dependencies': ['NR-21'],
-  'check vendored-origin': ['NR-42a'],
+  'check vendored-origin': ['NR-42a', 'VENDR-01'],
   // DISTR-01: the generated index and consumer tests follow export.manifest.json, which an npm-published payload
   // must give its consumer tests.
   'generate exports': ['DISTR-01'],
   // DISTR-06: the publish guard precedes every write to npmjs.com in .github/workflows/.
   'check distribution guards': ['DISTR-06'],
-  'sync vendored': ['NR-42a', 'NR-42d'],
+  'sync vendored': ['NR-42a', 'NR-42d', 'VENDR-01'],
   'sync pinned': ['NR-21'],
   'sync hh-v2-constants': ['NR-88'], // hh-v2-constants
   'sync forge-std-doc': ['NR-94', 'NR-109', 'FR-44'],
@@ -96,6 +96,8 @@ export const REQUIRED_OPTIONS: Readonly<Record<string, Readonly<Partial<Record<R
   'sync vendored': {
     'NR-42a': { given: ['check'], absent: ['digest'] },
     'NR-42d': { given: [], absent: ['check', 'digest', 'ci'] },
+    // VENDR-01.2: --digest reads only the pinned copies.
+    'VENDR-01': { given: [], absent: ['digest'] },
   },
   'sync pinned': { 'NR-21': { given: ['check'] } },
   'generate cleartext-config': { 'NR-90': { given: ['check'] } },
@@ -116,9 +118,11 @@ export type RequiredOptions = { readonly given: readonly string[]; readonly abse
 
 /**
  * The ID of a rule of rules/fhevm-npm/rules/, as `NR-01` or `NR-42a`, of rules/forge-fhevm-std/rules/, as
- * `FR-07`, of rules/global/rules/, as `R-07`, or of rules/distribution/rules/, as `DISTR-01`.
+ * `FR-07`, of rules/global/rules/, as `R-07`, of rules/distribution/rules/, as `DISTR-01`, or of
+ * rules/vendoring/rules/, as `VENDR-01`.
  */
-export type RuleId = `NR-${string}` | `FR-${string}` | `R-${string}` | `DISTR-${string}` | `VERSR-${string}`;
+export type RuleId =
+  `NR-${string}` | `FR-${string}` | `R-${string}` | `DISTR-${string}` | `VERSR-${string}` | `VENDR-${string}`;
 
 /** Commands outside the `check` group that only read, and so are checks too. */
 const READ_ONLY_CHECKS = new Set(['version check', 'publish check']);
@@ -143,11 +147,12 @@ export type RuleFileState = 'live' | 'retired' | 'missing';
 
 /**
  * The entry file of a rule, relative to the repository root: the npm book for NR-, the forge-fhevm-std book
- * for FR-, the distribution book for DISTR-, the global one for R-.
+ * for FR-, the distribution book for DISTR-, the vendoring book for VENDR-, the global one for R-.
  */
 export function ruleFile(id: RuleId): string {
   if (id.startsWith('NR-')) return `rules/fhevm-npm/rules/entries/${id}.md`;
   if (id.startsWith('DISTR-')) return `rules/distribution/rules/entries/${id}.md`;
+  if (id.startsWith('VENDR-')) return `rules/vendoring/rules/entries/${id}.md`;
   if (id.startsWith('FR-')) return `rules/forge-fhevm-std/rules/entries/${id}.md`;
   return `rules/global/rules/entries/${id}.md`;
 }
