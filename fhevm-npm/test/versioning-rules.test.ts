@@ -75,7 +75,10 @@ test('on a copy of the real tree with no tag: VERSR-02 and VERSR-03 hold; VERSR-
     assert.deepEqual(decideVersr03(workspace, manifest), { violations: [], undecided: [] });
     assert.deepEqual(decideVersr04(workspace, manifest), {
       violations: [],
-      undecided: ['VERSR-04: the repository holds no v* tag, so its releases are not known'],
+      undecided: [
+        'VERSR-04: the repository holds no v* tag, so its releases are not known: fetch the release tags ' +
+          '(`git fetch --tags`) and run it again',
+      ],
     });
   } finally {
     rmSync(workspace, { recursive: true, force: true });
@@ -267,6 +270,96 @@ test('check --rule VERSR-01 prints the VERSR-01.2 line of a missing key, though 
       result.undecided.some((line) => line.includes('VERSR-01.4')),
       result.undecided.join('\n'),
     );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('VERSR-04 on a shallow clone: not decided, and the line names the command that fetches the tags', () => {
+  const workspace = copyVersioningTree();
+  try {
+    const shallow = (args: readonly string[]): string => (args[0] === 'rev-parse' ? 'true\n' : '');
+    assert.deepEqual(decideVersr04(workspace, manifestOf(workspace), shallow), {
+      violations: [],
+      undecided: [
+        'VERSR-04: the clone is shallow, so its releases are not known: fetch the release tags ' +
+          '(`git fetch --unshallow --tags`) and run it again',
+      ],
+    });
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+/** A packer that tars the staged copy as npm would, after `tamper` edits its package.json; it never runs npm. */
+const fakePacker =
+  (tamper: (packageJson: Record<string, Record<string, string>>) => void) =>
+  (staged: string, outDir: string): string => {
+    const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-fake-pack-'));
+    try {
+      cpSync(staged, join(root, 'package'), { recursive: true });
+      const file = join(root, 'package', 'package.json');
+      const packageJson = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Record<string, string>>;
+      tamper(packageJson);
+      writeFileSync(file, `${JSON.stringify(packageJson, null, 2)}\n`);
+      mkdirSync(outDir, { recursive: true });
+      const tarball = join(outDir, `${String(packageJson.name).replace(/^@/, '').replace('/', '-')}.tgz`);
+      execFileSync('tar', ['-czf', tarball, '-C', root, 'package']);
+      return tarball;
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+test('VERSR-03 --pack: each npm-published package is packed, and a range its tarball changed is a VERSR-03.1 finding', () => {
+  const workspace = copyVersioningTree();
+  try {
+    const manifest = manifestOf(workspace);
+    assert.deepEqual(decideVersr03(workspace, manifest, { packer: fakePacker(() => undefined) }), {
+      violations: [],
+      undecided: [],
+    });
+    const tampered = decideVersr03(workspace, manifest, {
+      packer: fakePacker((packageJson) => {
+        const dependencies = packageJson.dependencies ?? {};
+        for (const name of Object.keys(dependencies)) {
+          if (dependencies[name]?.startsWith('~')) dependencies[name] = '~0.0.1';
+        }
+      }),
+    });
+    assert.deepEqual(lines(tampered), [`VERSR-03.1 ${PLUGIN_V3}/package.json`]);
+    assert.match(
+      tampered.violations[0]?.message ?? '',
+      /tarball asks for '@fhevm\/host-contracts-cleartext' as "~0\.0\.1"/,
+    );
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+test('check --rule VERSR-03 with a packer judges the tarballs; a packer on another rule is refused', async () => {
+  const workspace = copyVersioningTree();
+  try {
+    cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'cel'), join(workspace, 'fhevm-npm', 'cel'), { recursive: true });
+    cpSync(join(SOURCE_WORKSPACE, 'rules'), join(workspace, 'rules'), {
+      recursive: true,
+      filter: (path) => !/\/(entries|groups)(\/|$)/.test(path),
+    });
+    const pack = fakePacker((packageJson) => {
+      const dependencies = packageJson.dependencies ?? {};
+      for (const name of Object.keys(dependencies)) {
+        if (dependencies[name]?.startsWith('~')) dependencies[name] = '~0.0.1';
+      }
+    });
+    const packed = await checkRule({ workspaceRoot: workspace, ruleId: 'VERSR-03', pack });
+    assert.equal(packed.exitCode, 1, packed.undecided.join('\n'));
+    assert.ok(
+      packed.findings.some((line) => line.startsWith(`VERSR-03.1 ${PLUGIN_V3}/package.json`)),
+      packed.findings.join('\n'),
+    );
+    const other = await checkRule({ workspaceRoot: workspace, ruleId: 'VERSR-01', pack });
+    assert.equal(other.exitCode, 2);
+    assert.deepEqual(other.undecided, ['--pack applies to VERSR-03 only, not to VERSR-01']);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
