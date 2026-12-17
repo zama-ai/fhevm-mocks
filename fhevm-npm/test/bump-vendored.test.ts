@@ -459,3 +459,58 @@ test('--check reports a deployedFromOlder tag that names another commit upstream
     rmSync(cacheRoot, { recursive: true, force: true });
   }
 });
+
+test('a writing bump never records a cache slot altered after an earlier read (VENDI-15)', async () => {
+  const bump = (root: string, manifestFile: string, cacheRoot: string, check: boolean) =>
+    bumpVendored({
+      workspaceRoot: root,
+      manifestFile,
+      selector: './gen',
+      repository: REPOSITORY,
+      tag: 'v0.13.6',
+      check,
+      download: serving(trees),
+      remoteRefs,
+      cacheRoot,
+    });
+  const recorded = (manifestFile: string): string =>
+    (
+      JSON.parse(readFileSync(manifestFile, 'utf8')) as {
+        packages: Record<string, { vendored: Array<{ source: { digest: string } }> }>;
+      }
+    ).packages['./gen/pkg']!.vendored[0]!.source.digest;
+
+  const clean = workspace();
+  const altered = workspace();
+  try {
+    await bump(clean.root, clean.manifestFile, clean.cacheRoot, false);
+
+    // An earlier read fills the cache; then one cached file changes, and the number of files does not.
+    await bump(altered.root, altered.manifestFile, altered.cacheRoot, true);
+    const cached = join(
+      altered.cacheRoot,
+      `zama-ai-fhevm-${NEW}`,
+      'extracted',
+      `fhevm-${NEW}`,
+      'host-contracts/contracts/ACL.sol',
+    );
+    writeFileSync(cached, readFileSync(cached, 'utf8').replace('contract ACL', 'contract Altered'));
+    const result = await bump(altered.root, altered.manifestFile, altered.cacheRoot, false);
+
+    assert.deepEqual(result.violations, []);
+    assert.equal(
+      recorded(altered.manifestFile),
+      recorded(clean.manifestFile),
+      'the digest of upstream, not of the slot',
+    );
+    assert.doesNotMatch(
+      readFileSync(join(altered.root, 'gen', 'pkg', 'src', 'contracts', 'ACL.sol'), 'utf8'),
+      /Altered/,
+    );
+  } finally {
+    for (const { root, cacheRoot } of [clean, altered]) {
+      rmSync(root, { recursive: true, force: true });
+      rmSync(cacheRoot, { recursive: true, force: true });
+    }
+  }
+});

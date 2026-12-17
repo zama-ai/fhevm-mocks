@@ -11,7 +11,8 @@
 // at deliberately different tags, so "every pin from this repository" would drag <vN-1> onto <vN>'s tag.
 // The selector is a package key prefix: `./host-contracts-cleartext/<vN-1>` covers its nested `pkg` too.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type NpmManifest, parseNpmManifest } from '../manifest.ts';
 import type { PinnedVendoredTarget } from './checks/vendored.ts';
@@ -48,7 +49,10 @@ export type BumpVendoredOptions = {
   readonly onProgress?: ProgressLogger;
   readonly download?: Downloader;
   readonly remoteRefs?: RemoteRefs;
-  /** See `SyncPinnedOptions.cacheRoot`: tests pass their own so a fake tree never lands in the real cache. */
+  /**
+   * See `SyncPinnedOptions.cacheRoot`: tests pass their own so a fake tree never lands in the real cache. Read by
+   * `--check` only; a writing bump reads into a fresh cache (see bumpVendored).
+   */
   readonly cacheRoot?: string;
 };
 
@@ -71,7 +75,23 @@ export type BumpVendoredResult = {
   readonly violations: readonly Violation[];
 };
 
+/**
+ * A writing bump records a digest, so it reads upstream into a fresh cache of its own, and drops it after: a slot of
+ * the shared cache can change after it was written, and the digest recorded must be upstream's, not the slot's
+ * (VENDI-15). `--check` keeps the shared cache: it compares with the recorded digest, which an altered slot fails.
+ */
 export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVendoredResult> {
+  if (options.check) return bumpWith(options);
+
+  const cacheRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-bump-fresh-'));
+  try {
+    return await bumpWith({ ...options, cacheRoot });
+  } finally {
+    rmSync(cacheRoot, { recursive: true, force: true });
+  }
+}
+
+async function bumpWith(options: BumpVendoredOptions): Promise<BumpVendoredResult> {
   const text = readFileSync(options.manifestFile, 'utf8');
   const json = JSON.parse(text) as ManifestJson;
   const selected = selectPinned(json, options.selector);
