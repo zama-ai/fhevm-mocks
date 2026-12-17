@@ -32,11 +32,11 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 ## Code
 
-| ID                                       | Issue                                            | Short issue                                                                     | Old number |
-| ---------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- | ---------- |
-| [VERSI-01](entries/VERSI-01.md) `[TODO]` | A leading zero in a prerelease identifier passes | The schema of versions.json and semver.ts accept 1.0.0-01.                      |            |
-| [VERSI-02](entries/VERSI-02.md) `[TODO]` | A lockfile entry with no version is skipped      | version check skips a lock entry or a consumer pin that records no version.     |            |
-| [VERSI-03](entries/VERSI-03.md) `[TODO]` | The expected range is found by name              | publish check finds the payload a file link resolves to by name, not by folder. |            |
-| [VERSI-04](entries/VERSI-04.md) `[TODO]` | No command decides VERSR-01.4                    | Only the temporary rules/versioning/checks/VERSR-01.sh decides VERSR-01.4.      |            |
+| ID                                          | Issue                                            | Short issue                                                                     | Old number |
+| ------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------- | ---------- |
+| [VERSI-01](entries/VERSI-01.md) `[RETIRED]` | A leading zero in a prerelease identifier passes | No longer used.                                                                 |            |
+| [VERSI-02](entries/VERSI-02.md) `[TODO]`    | A lockfile entry with no version is skipped      | version check skips a lock entry or a consumer pin that records no version.     |            |
+| [VERSI-03](entries/VERSI-03.md) `[TODO]`    | The expected range is found by name              | publish check finds the payload a file link resolves to by name, not by folder. |            |
+| [VERSI-04](entries/VERSI-04.md) `[TODO]`    | No command decides VERSR-01.4                    | Only the temporary rules/versioning/checks/VERSR-01.sh decides VERSR-01.4.      |            |
 
 <!-- END GENERATED INDEX -->

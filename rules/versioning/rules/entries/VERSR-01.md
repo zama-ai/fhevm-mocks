@@ -6,7 +6,6 @@ short: "`versions.json` gives each published package one canonical SemVer centra
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - VERSI-01
   - VERSI-04
 ---
 

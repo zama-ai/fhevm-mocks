@@ -14,7 +14,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: VERSI-01, VERSI-04.
+Issues: VERSI-04.
 
 #### Rule
 
