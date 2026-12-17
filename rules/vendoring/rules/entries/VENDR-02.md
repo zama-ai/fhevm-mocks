@@ -1,11 +1,10 @@
 ---
 id: VENDR-02
-tag: GAP
+tag: HOLD
 group: Vendoring
 short: Each file of a local copy equals its expected content, and the folder digest of a pinned copy equals its recorded digest; a copy is never edited by hand.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
 ---
 
 ## Rule
@@ -34,4 +33,4 @@ decided. Level: TypeScript. Today `sync vendored --check` and `check vendored-or
 the tags `vendored-sync`, `vendored-origin` and `NR-42a`.
 
 Until it exists: `rules/vendoring/checks/VENDR-02.sh {param:root}`, run from the validator's repository. It runs today's
-commands, which print the old IDs and check more than VENDR-02; exit 0 proves nothing on the open issues.
+commands, which print the old IDs and check more than VENDR-02.

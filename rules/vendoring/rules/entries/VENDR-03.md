@@ -33,9 +33,9 @@ that names its `commit`.
 
 Script: `./fhevm-npm-cli check --rule VENDR-03 --root {param:root}` (planned), run from the validator's repository.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-03 holds. Exit 1: findings. Exit 2: not
-decided, as when an upstream cannot be read. Level: TypeScript. Today `sync vendored`, without
-`--check`, `--ci` or `--digest`, decides .1 to .3 and writes the copies; with `--ci`, it decides VENDR-02.2 and, for the
-deployed files, the content half of .2, and writes too. `bump vendored <key> --tag <its tag> --check` decides .1 to .4
+decided, as when an upstream cannot be read. Level: TypeScript. Today `sync vendored`, without `--check`, `--ci` or
+`--digest`, decides .1 to .3 and writes the copies; with `--ci` on a digest-only source, it decides only VENDR-02.2,
+writes too, and its note names what it leaves undecided. `bump vendored <key> --tag <its tag> --check` decides .1 to .4
 for the pins of one key.
 
 Until it exists: `rules/vendoring/checks/VENDR-03.sh {param:root}`, run from the validator's repository. It runs today's

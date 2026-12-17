@@ -43,26 +43,26 @@ at one `relPath`, and no copy lies at or below a pinned copy's `relPath`.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule VENDR-01 --root {param:root}` (planned), run from the validator's repository.
+Script: `./fhevm-npm-cli check --rule VENDR-01 --root {param:root}`, run from the validator's repository.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-01 holds. Exit 1: findings. Exit 2: not
 decided. Level: the schema for .1's first sentence and .3, each block's `$comment` citing its sub-rule (the loader
 keeps `digest` optional so that `bump vendored` loads a new pin); CEL for the rest, where the loader's checks move when
 they next change.
 
-Until it exists: `rules/vendoring/checks/VENDR-01.sh {param:root}`, run from the validator's repository. It runs today's
-commands, which print the old IDs and check more than VENDR-01; exit 0 proves nothing on the open issues.
+Today `check --rule VENDR-01` runs only the CEL rules, part of .1 and .4: its exit 0 does not decide VENDR-01. Until
+phase 4 registers the other checks, the check is `rules/vendoring/checks/VENDR-01.sh {param:root}`, run from the
+validator's repository. It runs every command that decides a part of VENDR-01; they print the old IDs and check more
+than VENDR-01.
 
 <a id="vendr-02"></a>
 
-## VENDR-02 `[GAP]`
+## VENDR-02 `[HOLD]`
 
 > Each file of a local copy equals its expected content, and the folder digest of a pinned copy equals its recorded digest; a copy is never edited by hand.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VENDI-09.
 
 #### Rule
 
@@ -90,7 +90,7 @@ decided. Level: TypeScript. Today `sync vendored --check` and `check vendored-or
 the tags `vendored-sync`, `vendored-origin` and `NR-42a`.
 
 Until it exists: `rules/vendoring/checks/VENDR-02.sh {param:root}`, run from the validator's repository. It runs today's
-commands, which print the old IDs and check more than VENDR-02; exit 0 proves nothing on the open issues.
+commands, which print the old IDs and check more than VENDR-02.
 
 <a id="vendr-03"></a>
 
@@ -102,7 +102,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: VENDI-09, VENDI-10, VENDI-11, VENDI-12, VENDI-13.
+Issues: VENDI-11.
 
 #### Rule
 
@@ -128,9 +128,9 @@ that names its `commit`.
 
 Script: `./fhevm-npm-cli check --rule VENDR-03 --root {param:root}` (planned), run from the validator's repository.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-03 holds. Exit 1: findings. Exit 2: not
-decided, as when an upstream cannot be read. Level: TypeScript. Today `sync vendored`, without
-`--check`, `--ci` or `--digest`, decides .1 to .3 and writes the copies; with `--ci`, it decides VENDR-02.2 and, for the
-deployed files, the content half of .2, and writes too. `bump vendored <key> --tag <its tag> --check` decides .1 to .4
+decided, as when an upstream cannot be read. Level: TypeScript. Today `sync vendored`, without `--check`, `--ci` or
+`--digest`, decides .1 to .3 and writes the copies; with `--ci` on a digest-only source, it decides only VENDR-02.2,
+writes too, and its note names what it leaves undecided. `bump vendored <key> --tag <its tag> --check` decides .1 to .4
 for the pins of one key.
 
 Until it exists: `rules/vendoring/checks/VENDR-03.sh {param:root}`, run from the validator's repository. It runs today's

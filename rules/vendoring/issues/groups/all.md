@@ -17,7 +17,7 @@ at `foundry.version`. Another version can change the expected content.
 
 #### Fix
 
-A test with a `forge` of another version fails first; then the commands exit 2 when `forge` is not at
-`foundry.version`.
+Phase 4: a test with a `forge` of another version fails first; then `check --rule VENDR-03` exits 2, not decided,
+when `forge` is not at `foundry.version`. `sync vendored` and `bump vendored` keep their exit codes.
 
 Affects VENDR-03.2, VENDR-03.3.

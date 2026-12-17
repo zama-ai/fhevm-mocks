@@ -36,11 +36,13 @@ at one `relPath`, and no copy lies at or below a pinned copy's `relPath`.
 
 ## Check
 
-Script: `./fhevm-npm-cli check --rule VENDR-01 --root {param:root}` (planned), run from the validator's repository.
+Script: `./fhevm-npm-cli check --rule VENDR-01 --root {param:root}`, run from the validator's repository.
 Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-01 holds. Exit 1: findings. Exit 2: not
 decided. Level: the schema for .1's first sentence and .3, each block's `$comment` citing its sub-rule (the loader
 keeps `digest` optional so that `bump vendored` loads a new pin); CEL for the rest, where the loader's checks move when
 they next change.
 
-Until it exists: `rules/vendoring/checks/VENDR-01.sh {param:root}`, run from the validator's repository. It runs today's
-commands, which print the old IDs and check more than VENDR-01; exit 0 proves nothing on the open issues.
+Today `check --rule VENDR-01` runs only the CEL rules, part of .1 and .4: its exit 0 does not decide VENDR-01. Until
+phase 4 registers the other checks, the check is `rules/vendoring/checks/VENDR-01.sh {param:root}`, run from the
+validator's repository. It runs every command that decides a part of VENDR-01; they print the old IDs and check more
+than VENDR-01.
