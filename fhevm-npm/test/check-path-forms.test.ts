@@ -18,7 +18,7 @@ const LOADER_SOURCE = readFileSync(join(SOURCE_WORKSPACE, PATH_FORMS_LOADER_FILE
 
 type JsonObject = Record<string, any>;
 
-/** The two fields that today's manifest holds no instance of: TOPOR-02 is not decided on it. */
+/** The two docs fields, when the schema defines `docs` and the manifest holds no instance of them. */
 const UNPROBED = [
   'docs.products keys: not probed, the manifest has no instance of it',
   'docs.products.*.generator: not probed, the manifest has no instance of it',
@@ -46,8 +46,15 @@ function lines(result: PathFormsResult): readonly string[] {
   return result.findings.map((finding) => `${finding.id} ${finding.where}: ${finding.message}`);
 }
 
-test('TOPOR-02 holds on the real tree, but two fields have no instance to probe: not decided', () => {
-  assert.deepEqual(inspect({}), { findings: [], undecided: UNPROBED });
+test('TOPOR-02 holds on the real tree, and is decided: the schema defines no docs field to probe', () => {
+  assert.deepEqual(inspect({}), { findings: [], undecided: [] });
+});
+
+test('a docs field that the schema defines but the manifest holds no instance of is not probed: not decided', () => {
+  const schema = realSchema();
+  schema['properties'].docs = { type: 'object' };
+
+  assert.deepEqual(inspect({ schema }).undecided, UNPROBED);
 });
 
 test('TOPOR-02.4: a manifest path value off its pattern is reported, with the pattern', () => {

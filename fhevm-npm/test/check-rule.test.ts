@@ -602,14 +602,11 @@ test('TOPOR-06: a root without the code of fhevm-npm is not decided, never passe
   }
 });
 
-test('TOPOR-02: check --rule runs it in the CLI; the real tree has two fields with no instance to probe', () => {
+test('TOPOR-02: check --rule decides it on the real tree, and holds', () => {
   assert.deepEqual(checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'TOPOR-02' }), {
     findings: [],
-    undecided: [
-      'docs.products keys: not probed, the manifest has no instance of it',
-      'docs.products.*.generator: not probed, the manifest has no instance of it',
-    ],
-    exitCode: 2,
+    undecided: [],
+    exitCode: 0,
   });
 });
 
