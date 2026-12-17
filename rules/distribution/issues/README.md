@@ -43,6 +43,6 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [DISTI-07](entries/DISTI-07.md) `[TODO]`    | No write has run through the mirror engine yet                    | forge-mirror.sh and forge-mirror-by-hand.sh call the mirror command, but no release has been mirrored through it. |            |
 | [DISTI-08](entries/DISTI-08.md) `[TODO]`    | No two-way push                                                   | no push of a two-way destination through mirror-<tag> and a pull request; no import has run here.                 |            |
 | [DISTI-09](entries/DISTI-09.md) `[RETIRED]` | final-check fails on the releases before the forge install marker | No longer used.                                                                                                   |            |
-| [DISTI-10](entries/DISTI-10.md) `[TODO]`    | No publish guard step in the Soldeer workflow                     | can-publish --to soldeer exists, but no Soldeer workflow step runs it; the owner decides whether one goes there.  |            |
+| [DISTI-10](entries/DISTI-10.md) `[RETIRED]` | No publish guard step in the Soldeer workflow                     | No longer used.                                                                                                   |            |
 
 <!-- END GENERATED INDEX -->

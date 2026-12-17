@@ -125,5 +125,6 @@ The same release on the same parent gives the same DISTD-07 compared files.
 
 #### Test
 
-A destination commit is a mirror commit when its tree equals that of `./fhevm-npm-cli mirror build <key> <tag>` on
-DISTD-07 compared files (planned).
+`./fhevm-npm-cli check distribution git <key> --all -vv` marks each commit on a ref the mirror owns of a `one-way`
+destination: `mirror commit of vX.Y.Z` when its tree is that release's render, else `not mirror` (main's first commit,
+the merge of `mirror-<tag>`, or a DISTR-11.5 finding).

@@ -2,7 +2,7 @@
 id: DISTR-06
 tag: HOLD
 group: Declaration
-short: Every job that publishes to npmjs.com needs a job of its own, with no credential, that runs the publish guard on the payload it publishes.
+short: Every job that publishes to npmjs.com or pushes to soldeer.xyz needs a job of its own, with no credential, that runs the publish guard on that destination.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 ---
@@ -11,12 +11,14 @@ params:
 
 Terms: DISTD-01 distribution entry, DISTD-15 publish guard, VERSD-05 branch release line.
 
-Scope: every job of `{param:root}/.github/workflows/` that publishes to npmjs.com: a step runs `npm publish` or uses an
-npm-publish action. A workflow that calls one is covered by the guard of the called workflow. Level: TypeScript.
+Scope: every job of `{param:root}/.github/workflows/` that publishes to npmjs.com (a step runs `npm publish` or uses
+an npm-publish action) or to soldeer.xyz (a step runs `forge soldeer push` without `--dry-run`). A workflow that calls
+one is covered by the guard of the called workflow. Level: TypeScript.
 
-**DISTR-06.1** The publish guard runs in a job that the publishing job and every packing job of its chain `need`, on
-the same payload expression as the chain's `publish pack`; a non-zero exit stops the job. The guard's job neither packs
-nor writes to npmjs.com, holds no `id-token: write` and reads no `secrets.`.
+**DISTR-06.1** The publish guard on that destination (`--to npm`, `--to soldeer`) runs in a job that the publishing job
+`needs`; a non-zero exit stops the job. For npm, every packing job of the chain needs it too, and it checks the same
+payload expression as the chain's `publish pack`. The guard's job neither packs nor publishes, holds no
+`id-token: write` and reads no `secrets.`.
 
 **DISTR-06.2** The same guard refuses a run whose ref is not the VERSD-05 release branch; with no branch release line,
 it refuses every run.

@@ -183,7 +183,7 @@ expression is `rules/distribution/checks/DISTR-05.1.cel`, listed in `fhevm-npm/c
 
 ## DISTR-06 `[HOLD]`
 
-> Every job that publishes to npmjs.com needs a job of its own, with no credential, that runs the publish guard on the payload it publishes.
+> Every job that publishes to npmjs.com or pushes to soldeer.xyz needs a job of its own, with no credential, that runs the publish guard on that destination.
 
 Parameters:
 
@@ -193,12 +193,14 @@ Parameters:
 
 Terms: DISTD-01 distribution entry, DISTD-15 publish guard, VERSD-05 branch release line.
 
-Scope: every job of `{param:root}/.github/workflows/` that publishes to npmjs.com: a step runs `npm publish` or uses an
-npm-publish action. A workflow that calls one is covered by the guard of the called workflow. Level: TypeScript.
+Scope: every job of `{param:root}/.github/workflows/` that publishes to npmjs.com (a step runs `npm publish` or uses
+an npm-publish action) or to soldeer.xyz (a step runs `forge soldeer push` without `--dry-run`). A workflow that calls
+one is covered by the guard of the called workflow. Level: TypeScript.
 
-**DISTR-06.1** The publish guard runs in a job that the publishing job and every packing job of its chain `need`, on
-the same payload expression as the chain's `publish pack`; a non-zero exit stops the job. The guard's job neither packs
-nor writes to npmjs.com, holds no `id-token: write` and reads no `secrets.`.
+**DISTR-06.1** The publish guard on that destination (`--to npm`, `--to soldeer`) runs in a job that the publishing job
+`needs`; a non-zero exit stops the job. For npm, every packing job of the chain needs it too, and it checks the same
+payload expression as the chain's `publish pack`. The guard's job neither packs nor publishes, holds no
+`id-token: write` and reads no `secrets.`.
 
 **DISTR-06.2** The same guard refuses a run whose ref is not the VERSD-05 release branch; with no branch release line,
 it refuses every run.
@@ -430,8 +432,10 @@ finding.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-12 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-12 holds. Exit 1: findings. Exit 2: not decided. It runs `./fhevm-npm-cli check distribution git-sync <key>`
-per entry and prints the state. "No base", "behind" and "diverged" are reported states, not findings;
-"rewritten" is a finding: a person decides. A ref not fetched exits 2.
+Script: `./fhevm-npm-cli check --rule DISTR-12 --root {param:root}`, run from the validator's repository. It runs the
+check of `./fhevm-npm-cli check distribution git-sync` on every two-way entry. Each line is one finding, under the
+sub-rule ID it starts with. Exit 0: no finding on DISTR-12.1 to DISTR-12.5 as the check reads them; the push of
+DISTR-12.1 is not checked until DISTI-08 closes. Exit 1: findings. Exit 2: not decided, as for a destination that
+cannot be fetched. `./fhevm-npm-cli check distribution git-sync <key>` prints the same findings, and the state of
+each entry: "no base", "behind" and "diverged" are reported states, not findings; "rewritten" is a finding: a person
+decides.

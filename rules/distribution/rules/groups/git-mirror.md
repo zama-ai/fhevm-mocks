@@ -94,8 +94,10 @@ finding.
 
 #### Check
 
-Script: `./fhevm-npm-cli check --rule DISTR-12 --root {param:root}`, run from the validator's repository; until its
-issues are closed, it exits 2 and names them. Each line is one finding, under the sub-rule ID it starts with. Exit 0:
-DISTR-12 holds. Exit 1: findings. Exit 2: not decided. It runs `./fhevm-npm-cli check distribution git-sync <key>`
-per entry and prints the state. "No base", "behind" and "diverged" are reported states, not findings;
-"rewritten" is a finding: a person decides. A ref not fetched exits 2.
+Script: `./fhevm-npm-cli check --rule DISTR-12 --root {param:root}`, run from the validator's repository. It runs the
+check of `./fhevm-npm-cli check distribution git-sync` on every two-way entry. Each line is one finding, under the
+sub-rule ID it starts with. Exit 0: no finding on DISTR-12.1 to DISTR-12.5 as the check reads them; the push of
+DISTR-12.1 is not checked until DISTI-08 closes. Exit 1: findings. Exit 2: not decided, as for a destination that
+cannot be fetched. `./fhevm-npm-cli check distribution git-sync <key>` prints the same findings, and the state of
+each entry: "no base", "behind" and "diverged" are reported states, not findings; "rewritten" is a finding: a person
+decides.

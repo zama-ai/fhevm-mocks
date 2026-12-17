@@ -106,7 +106,8 @@ compared. NR-27 rules the copy.
 The publish guard is the check `distribution can-publish <key> --to <destination>`. With `--to npm`: exit 0 when the
 entry is DISTD-04 npm-published, 1 otherwise. With `--to git` or `--to soldeer`: exit 0 when the entry's DISTD-01
 distribution names that destination, 1 otherwise. With `--ref <ref>`, it also exits 1 unless the ref is the VERSD-05
-release branch. Where it must run: DISTR-06 for npm; the mirror engine runs it with `--to git` before any step.
+release branch. Where it must run: DISTR-06 for npm and Soldeer; the mirror engine runs it with `--to git` before any
+step.
 
 #### Test
 
