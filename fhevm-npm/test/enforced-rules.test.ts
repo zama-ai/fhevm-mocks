@@ -16,6 +16,7 @@ import {
   checkWithoutRule,
   missingRuleFiles,
   ruleFile,
+  ruleFileState,
 } from '../enforced-rules.ts';
 
 const CLI = fileURLToPath(new URL('../fhevm-npm.ts', import.meta.url));
@@ -437,9 +438,11 @@ test('every rule the table lists has a live entry file in this repository', () =
   for (const command of Object.keys(ENFORCED_RULES)) assert.equal(missingRuleFiles(command), undefined, command);
 });
 
-test('a rule id names its book: NR- the npm rules, FR- the forge-fhevm-std rules, R- the global rules', () => {
+test('a rule id names its book: NR- the npm rules, FR- the forge-fhevm-std rules, VERSR- the versioning rules, R- the global rules', () => {
   assert.equal(ruleFile('NR-94'), 'rules/fhevm-npm/rules/entries/NR-94.md');
   assert.equal(ruleFile('FR-44' as RuleId), 'rules/forge-fhevm-std/rules/entries/FR-44.md');
   assert.equal(ruleFile('R-01'), 'rules/global/rules/entries/R-01.md');
   assert.equal(ruleFile('DISTR-01' as RuleId), 'rules/distribution/rules/entries/DISTR-01.md');
+  assert.equal(ruleFile('VERSR-04' as RuleId), 'rules/versioning/rules/entries/VERSR-04.md');
+  assert.equal(ruleFileState('VERSR-04' as RuleId), 'live');
 });

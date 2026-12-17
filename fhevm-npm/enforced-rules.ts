@@ -147,12 +147,14 @@ export type RuleFileState = 'live' | 'retired' | 'missing';
 
 /**
  * The entry file of a rule, relative to the repository root: the npm book for NR-, the forge-fhevm-std book
- * for FR-, the distribution book for DISTR-, the vendoring book for VENDR-, the global one for R-.
+ * for FR-, the distribution book for DISTR-, the vendoring book for VENDR-, the versioning book for VERSR-, the global
+ * one for R-.
  */
 export function ruleFile(id: RuleId): string {
   if (id.startsWith('NR-')) return `rules/fhevm-npm/rules/entries/${id}.md`;
   if (id.startsWith('DISTR-')) return `rules/distribution/rules/entries/${id}.md`;
   if (id.startsWith('VENDR-')) return `rules/vendoring/rules/entries/${id}.md`;
+  if (id.startsWith('VERSR-')) return `rules/versioning/rules/entries/${id}.md`;
   if (id.startsWith('FR-')) return `rules/forge-fhevm-std/rules/entries/${id}.md`;
   return `rules/global/rules/entries/${id}.md`;
 }
