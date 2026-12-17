@@ -2,8 +2,8 @@
   "$schema": "../../fhevm-npm/schemas/export-manifest.schema.json",
   "//": [
     "The public export surface of @fhevm/host-contracts-cleartext, and the source of truth for it.",
-    "Edited by hand; `npm run generate:exports` renders it into pkg/ts/index.ts and into the export test in",
-    "each test-consumer fixture. `npm run check:exports` fails the build when any of the three drifts.",
+    "Edited by hand; `npm run generate:exports` renders it into pkg/ts/index.ts. `npm run check:exports` fails",
+    "the build when it drifts.",
     "",
     "`blocks` is emitted in order and reproduces index.ts exactly, comments included, so this file is the",
     "only place a new export is declared. `kind` is the runtime typeof a consumer must find; `array` and",
@@ -23,11 +23,7 @@
   ],
   "packageSpecifier": "@fhevm/host-contracts-cleartext/ts",
   "outputs": {
-    "exports": "./pkg/ts/index.ts",
-    "testConsumers": {
-      "esm": "./test-consumer/esm/src/export.ts",
-      "cjs": "./test-consumer/cjs/src/export.ts"
-    }
+    "exports": "./pkg/ts/index.ts"
   },
   "blocks": [
     {

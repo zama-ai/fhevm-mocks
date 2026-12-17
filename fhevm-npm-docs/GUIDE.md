@@ -152,7 +152,7 @@ and packs that; `publish check` proves the tarball; `publish order` says which p
 in fhevm-npm publishes — `npm publish <tarball>` is CI's, with its credentials and dist-tag:
 
 ```sh
-make publish-order                                          # ./host-contracts-cleartext/v13/pkg before ./hardhat/v3/plugin/pkg
+make publish-order                                          # ./host-contracts-cleartext/v14/pkg before ./hardhat/v3/plugin/pkg
 make publish-render PAYLOAD=./hardhat/v3/plugin/pkg         # the diff npmjs.com will see, plus the packed file list
 make publish-pack   PAYLOAD=./hardhat/v3/plugin/pkg         # ./tarballs/fhevm-hardhat-plugin-v3-0.13.0.tgz
 make publish-check  PAYLOAD=./hardhat/v3/plugin/pkg         # no file: spec survived, version is the central one
@@ -225,35 +225,35 @@ make ci           # the full gate, now that the tree is committed
 
 ```sh
 # From the fhevm/sdk root folder; Make owns the package dependency graph:
-make compile-package PACKAGE=./host-contracts-cleartext/v13
+make compile-package PACKAGE=./host-contracts-cleartext/v14
 ```
 
 or
 
 ```sh
 # from the fhevm/sdk root folder
-./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v13 --build-linked-dependencies
+./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v14 --build-linked-dependencies
 ```
 
 or
 
 ```sh
 # from the fhevm/sdk root folder
-./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v13/test-consumer/<type> --build-linked-dependencies
+./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v14/test-consumer/<type> --build-linked-dependencies
 ```
 
 ## 2. To run the 'esm' tests (without building the tested package)
 
 ```sh
 # from the fhevm/sdk root folder
-./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v13/test-consumer/esm --run --ci
+./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v14/test-consumer/esm --run --ci
 ```
 
 ## 3. To run the 'cjs' tests (without building the tested package)
 
 ```sh
 # from the fhevm/sdk root folder
-./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v13/test-consumer/cjs --run --ci
+./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v14/test-consumer/cjs --run --ci
 ```
 
 ## 4. To run a single consumer test file
@@ -263,7 +263,7 @@ or
 ```sh
 # from the fhevm/sdk root folder
 ./fhevm-npm-cli test-consumer \
-  ./host-contracts-cleartext/v13/test-consumer/esm \
+  ./host-contracts-cleartext/v14/test-consumer/esm \
   --test-file ./test/fhe-rand.test.ts \
   --run \
   --ci
@@ -273,26 +273,26 @@ or
 
 ```sh
 # esm + cjs
-./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v13 --build-linked-dependencies --run --ci
+./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v14 --build-linked-dependencies --run --ci
 ```
 
 ```sh
 # esm only
-./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v13/test-consumer/esm --build-linked-dependencies --run --ci
+./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v14/test-consumer/esm --build-linked-dependencies --run --ci
 ```
 
 ## 6. To regenerate the lock files, rebuild the tested package and run the tests
 
 ```sh
 # esm + cjs
-./fhevm-npm-cli test-consumer-regenerate-package-lock ./host-contracts-cleartext/v13
-./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v13 --build-linked-dependencies --run --ci
+./fhevm-npm-cli test-consumer-regenerate-package-lock ./host-contracts-cleartext/v14
+./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v14 --build-linked-dependencies --run --ci
 ```
 
 ```sh
 # esm only
-./fhevm-npm-cli test-consumer-regenerate-package-lock ./host-contracts-cleartext/v13/test-consumer/esm
-./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v13/test-consumer/esm --build-linked-dependencies --run --ci
+./fhevm-npm-cli test-consumer-regenerate-package-lock ./host-contracts-cleartext/v14/test-consumer/esm
+./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v14/test-consumer/esm --build-linked-dependencies --run --ci
 ```
 
 ## 7. To run a manifest-listed consumer project

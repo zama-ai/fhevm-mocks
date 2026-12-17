@@ -1,10 +1,11 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 
 import {
   type ExportBlock,
   type ExportEntry,
   type ExportManifest,
+  ExportManifestValidationError,
   type ValueKind,
   loadExportManifest,
 } from './export-manifest.ts';
@@ -75,8 +76,9 @@ export function renderExportManifest(manifestFile: string): readonly RenderedOut
   const exportPath = resolveOutputPath(root, manifest.outputs.exports);
   outputs.push({ path: exportPath, content: renderIndex(manifest, header(absoluteManifestFile, exportPath)) });
 
+  if (manifest.outputs.testConsumers === undefined) refuseNpmPublishedWithoutConsumers(absoluteManifestFile);
   for (const moduleSystem of ['cjs', 'esm'] as const) {
-    const configuredPath = manifest.outputs.testConsumers[moduleSystem];
+    const configuredPath = manifest.outputs.testConsumers?.[moduleSystem];
     if (configuredPath === undefined) continue;
     const outputPath = resolveOutputPath(root, configuredPath);
     outputs.push({
@@ -94,6 +96,34 @@ export function renderExportManifest(manifestFile: string): readonly RenderedOut
   }
 
   return outputs;
+}
+
+/**
+ * An export manifest without `outputs.testConsumers` is refused when its package owns an npm-published payload
+ * (`distribution.npm.release: here`): that payload's consumer tests are generated from here (c4). The owner is the
+ * entry of the workspace manifest, found above the export manifest, whose key is the export manifest's folder.
+ */
+function refuseNpmPublishedWithoutConsumers(manifestFile: string): void {
+  const folder = dirname(manifestFile);
+  for (let root = folder; ; root = dirname(root)) {
+    const workspaceManifest = join(root, 'npm-manifest.json');
+    if (existsSync(workspaceManifest)) {
+      const { packages } = JSON.parse(readFileSync(workspaceManifest, 'utf8')) as {
+        packages: Record<string, { publishedRelPath?: string; distribution?: { npm?: { release?: string } } }>;
+      };
+      const key = `./${relative(root, folder).split(sep).join('/')}`;
+      const payloadKey = packages[key]?.publishedRelPath;
+      if (payloadKey !== undefined && packages[payloadKey]?.distribution?.npm?.release === 'here') {
+        throw new ExportManifestValidationError(
+          manifestFile,
+          `outputs.testConsumers is missing, but ${payloadKey} is npm-published (distribution.npm.release here), ` +
+            `and its consumer tests are generated from this manifest`,
+        );
+      }
+      return;
+    }
+    if (dirname(root) === root) return;
+  }
 }
 
 function compareOutputs(outputs: readonly RenderedOutput[]): readonly GeneratedExportStatus[] {

@@ -43,11 +43,11 @@ test('consumer lock regeneration defaults to every fixture', () => {
 test('consumer lock regeneration accepts one owner or fixture selector', () => {
   const options = parseCliOptions([
     'test-consumer-regenerate-package-lock',
-    './host-contracts-cleartext/v13/test-consumer/esm',
+    './host-contracts-cleartext/v14/test-consumer/esm',
   ]);
   assert.equal(options.command, 'test-consumer-regenerate-package-lock');
   if (options.command !== 'test-consumer-regenerate-package-lock') throw new Error('unreachable');
-  assert.equal(options.packageSelector, './host-contracts-cleartext/v13/test-consumer/esm');
+  assert.equal(options.packageSelector, './host-contracts-cleartext/v14/test-consumer/esm');
 });
 
 test("test-consumer uses fresh installation by default and accepts '--ci'", () => {
@@ -65,7 +65,7 @@ test("test-consumer uses fresh installation by default and accepts '--ci'", () =
 test("test-consumer accepts '--build-linked-dependencies'", () => {
   const options = parseCliOptions([
     'test-consumer',
-    './host-contracts-cleartext/v13/test-consumer/esm',
+    './host-contracts-cleartext/v14/test-consumer/esm',
     '--build-linked-dependencies',
   ]);
   assert.equal(options.command, 'test-consumer');
@@ -76,7 +76,7 @@ test("test-consumer accepts '--build-linked-dependencies'", () => {
 test("test-consumer accepts '--test-file' without implicitly enabling '--run'", () => {
   const options = parseCliOptions([
     'test-consumer',
-    './host-contracts-cleartext/v13/test-consumer/esm',
+    './host-contracts-cleartext/v14/test-consumer/esm',
     '--test-file',
     'test/fhe-rand.test.ts',
   ]);

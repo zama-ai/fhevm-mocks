@@ -51,10 +51,21 @@
             "create2-deploy/upgrade/anvil-config.json",
             "create2-deploy/upgrade/ts/testnet.ts",
             "create2-deploy/upgrade/upgrade-cli",
+            "export.manifest.json",
             "internal/upgrade/cli/runUpgradeE2e.ts",
             "internal/upgrade/runUpgradeE2e.ts",
             "package.json",
             "pkg/README.md",
+            "test-consumer/cjs/package-lock.json",
+            "test-consumer/cjs/package.json",
+            "test-consumer/cjs/src/export.ts",
+            "test-consumer/cjs/src/index.cjs",
+            "test-consumer/cjs/tsconfig.json",
+            "test-consumer/esm/package-lock.json",
+            "test-consumer/esm/package.json",
+            "test-consumer/esm/src/export.ts",
+            "test-consumer/esm/src/index.ts",
+            "test-consumer/esm/tsconfig.json",
             "test/e2e/upgrade/create2.test.ts",
             "test/forge/ForkCleartextContext.t.sol",
             "test/forge/ForkCleartextUpgrade.t.sol",
@@ -411,10 +422,6 @@
       "name": "@fhevm/host-contracts-cleartext",
       "member": false,
       "dependencyGroup": "host-contracts-cleartext/v13",
-      "consumerTests": {
-        "cjs": ["./host-contracts-cleartext/v13/test-consumer/cjs"],
-        "esm": ["./host-contracts-cleartext/v13/test-consumer/esm"]
-      },
       "note": "Deliberately not a member: it shares its published name with v14/pkg, and listing both would make that name ambiguous.",
       "vendored": [
         {
@@ -488,38 +495,6 @@
       "browser": false,
       "member": false,
       "note": "Sets the module type for the optional TypeScript layer inside the published package."
-    },
-    "./host-contracts-cleartext/v13/test-consumer/cjs": {
-      "kind": "standalone",
-      "type": "cjs",
-      "browser": false,
-      "name": "host-contracts-cleartext-v13-consumer-cjs",
-      "private": true,
-      "member": false,
-      "dependencyGroup": "host-contracts-cleartext/v13",
-      "note": "A standard external CommonJS TypeScript consumer copied to a temporary directory by the owning dev package's test:consumer script.",
-      "generated": [
-        {
-          "relPath": "./src/export.ts",
-          "by": "cd host-contracts-cleartext/v13 && npm run generate:exports"
-        }
-      ]
-    },
-    "./host-contracts-cleartext/v13/test-consumer/esm": {
-      "kind": "standalone",
-      "type": "esm",
-      "browser": false,
-      "name": "host-contracts-cleartext-v13-consumer-esm",
-      "private": true,
-      "member": false,
-      "dependencyGroup": "host-contracts-cleartext/v13",
-      "note": "A standard external ESM TypeScript consumer copied to a temporary directory by the owning dev package's test:consumer script.",
-      "generated": [
-        {
-          "relPath": "./src/export.ts",
-          "by": "cd host-contracts-cleartext/v13 && npm run generate:exports"
-        }
-      ]
     },
     "./host-contracts-cleartext/v14": {
       "kind": "dev",

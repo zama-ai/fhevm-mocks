@@ -176,40 +176,6 @@
       }
     ]
   },
-  "test-consumer-cleartext-v-prev-cjs": {
-    "command": "./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v13/test-consumer/cjs --run --ci",
-    "package": "host-contracts-cleartext",
-    "duration": "fast",
-    "ci": true,
-    "chains": [
-      {
-        "chainid": 31337,
-        "fhevm": "local",
-        "runtime": "anvil",
-        "startedBy": "test",
-        "port": 8545,
-        "fresh": true
-      }
-    ],
-    "read": ["host-contracts-cleartext/v13"]
-  },
-  "test-consumer-cleartext-v-prev-esm": {
-    "command": "./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v13/test-consumer/esm --run --ci",
-    "package": "host-contracts-cleartext",
-    "duration": "fast",
-    "ci": true,
-    "chains": [
-      {
-        "chainid": 31337,
-        "fhevm": "local",
-        "runtime": "anvil",
-        "startedBy": "test",
-        "port": 8545,
-        "fresh": true
-      }
-    ],
-    "read": ["host-contracts-cleartext/v13"]
-  },
   "test-consumer-cleartext-v-cur-cjs": {
     "command": "./fhevm-npm-cli test-consumer ./host-contracts-cleartext/v14/test-consumer/cjs --run --ci",
     "package": "host-contracts-cleartext",

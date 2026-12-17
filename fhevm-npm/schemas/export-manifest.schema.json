@@ -13,10 +13,11 @@
     "outputs": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["exports", "testConsumers"],
+      "required": ["exports"],
       "properties": {
         "exports": { "$ref": "#/$defs/outputPath" },
         "testConsumers": {
+          "$comment": "Optional: a payload that is not npm-published has no consumer tests (c4). The generator refuses its absence for an npm-published payload.",
           "type": "object",
           "additionalProperties": false,
           "minProperties": 1,

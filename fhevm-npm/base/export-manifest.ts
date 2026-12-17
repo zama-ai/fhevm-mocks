@@ -72,7 +72,10 @@ const exportManifestSchema = z
           .strict()
           .refine((tests) => tests.cjs !== undefined || tests.esm !== undefined, {
             message: 'must define at least one of cjs or esm',
-          }),
+          })
+          // Optional: a payload that is not npm-published has no consumer tests (c4). The generator refuses
+          // its absence for an npm-published payload, the first level that reads both manifests.
+          .optional(),
         // The package's own harness test project, which runs vitest rather than node:test — so this
         // output is emitted in vitest's dialect. Optional: a package need not have one.
         test: z.string().regex(OUTPUT_PATH, 'must be a safe path relative to the export manifest').optional(),
@@ -107,8 +110,8 @@ const exportManifestSchema = z
 
     const outputPaths = [
       manifest.outputs.exports,
-      manifest.outputs.testConsumers.cjs,
-      manifest.outputs.testConsumers.esm,
+      manifest.outputs.testConsumers?.cjs,
+      manifest.outputs.testConsumers?.esm,
       manifest.outputs.test,
     ].filter((path): path is string => path !== undefined);
     addDuplicates(outputPaths, context, ['outputs'], 'output paths must be unique');
