@@ -6,7 +6,6 @@ short: '`distribution`, `consumerTests` and `previous` have the shape the schema
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - DISTI-01
   - DISTI-02
 ---
 

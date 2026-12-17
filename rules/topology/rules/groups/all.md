@@ -37,7 +37,7 @@ the `packages` keys (through their `package.json`), `inventory.exclude[]`, `publ
 and `generated[].relPath`.
 
 **TOPOR-01.4** `memberOf`, `consumerTests.cjs[]`, `consumerTests.esm[]`, `generations.*.current` and
-`generations.*.previous` each equal a key of `packages`.
+`generations.*.previous.path` each equal a key of `packages`.
 
 **TOPOR-01.5** Each file of the discovered scope (git lists it, outside the excluded folders and the validator's
 folder) whose first 15 lines carry a generated banner lies under a `generated[].relPath` or a vendored copy of the
