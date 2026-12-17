@@ -2,6 +2,7 @@ import type { NpmManifest, NpmManifestIssue } from '../manifest.ts';
 import type { SubRuleId, Violation } from '../base/diagnostics.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { type UpstreamReaders, decideUpstream } from '../base/bump-vendored.ts';
 import { celFacts } from '../base/cel/facts.ts';
 import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
@@ -27,6 +28,8 @@ export type CheckRuleInput = {
   readonly ruleId: string;
   /** The rule books and their kinds; absent for those of the validator's repository. */
   readonly books?: RuleBooks | undefined;
+  /** How VENDR-03 reads upstream and forge; absent for the real readers. */
+  readonly upstream?: UpstreamReaders | undefined;
 };
 
 /** Where the rule books and the `reg-<kind>/KIND.json` files live. */
@@ -46,6 +49,7 @@ export type CheckRuleResult = {
 type RuleChecksInput = {
   readonly workspaceRoot: string;
   readonly manifest: NpmManifest;
+  readonly upstream?: UpstreamReaders | undefined;
 };
 
 type RouteIssueInput = {
@@ -71,6 +75,7 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
     ),
   'VENDR-01': (input: RuleChecksInput) => decideVendoringDeclaration(input.workspaceRoot, input.manifest),
   'VENDR-02': (input: RuleChecksInput) => decided(vendoredOriginViolations(input.workspaceRoot, input.manifest)),
+  'VENDR-03': (input: RuleChecksInput) => decideUpstream(input.workspaceRoot, input.manifest, input.upstream),
 };
 
 /** The findings of checks that decide all of their part of the rule. */
@@ -154,7 +159,7 @@ export function checkRule(input: CheckRuleInput): CheckRuleResult {
 
   try {
     const cel = celRules.length === 0 ? [] : celFindings(celRules, celFacts(input.workspaceRoot, manifest));
-    const decision = checks({ workspaceRoot: input.workspaceRoot, manifest });
+    const decision = checks({ workspaceRoot: input.workspaceRoot, manifest, upstream: input.upstream });
     reasons.push(...decision.undecided);
     const own = decision.violations.filter((violation) => violation.subRule?.startsWith(`${ruleId}.`) === true);
     // The CEL rules are the rule's own: a rule named by its ID has no sub-rule, and its finding goes under the ID.

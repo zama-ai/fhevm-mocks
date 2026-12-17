@@ -26,7 +26,7 @@ import {
   sourceFileName,
 } from './checks/vendored.ts';
 import { bumpInstruction } from './bump-selector.ts';
-import type { Violation } from './diagnostics.ts';
+import type { SubRuleId, Violation } from './diagnostics.ts';
 import { vendoredDigest } from './vendored-digest.ts';
 import {
   type Downloader,
@@ -323,11 +323,18 @@ export function upstreamDigest(
  */
 export function upstreamEntryDigest(entry: PinnedEntrySources, download?: Downloader, cacheRoot?: string): string {
   const expected = expectedFromSources(entry, download, cacheRoot);
-  if (expected.problems.length > 0) throw new Error(expected.problems.join('; '));
+  if (expected.problems.length > 0) {
+    throw new Error(expected.problems.map((problem) => problem.message).join('; '));
+  }
 
+  return contentsDigest(expected.contents);
+}
+
+/** The folder digest of copies holding `contents`, keyed by their path under the copy. */
+export function contentsDigest(contents: ReadonlyMap<string, string>): string {
   const scratch = mkdtempSync(join(tmpdir(), 'fhevm-npm-digest-'));
   try {
-    for (const [file, content] of expected.contents) {
+    for (const [file, content] of contents) {
       mkdirSync(dirname(join(scratch, file)), { recursive: true });
       writeFileSync(join(scratch, file), content);
     }
@@ -335,6 +342,25 @@ export function upstreamEntryDigest(entry: PinnedEntrySources, download?: Downlo
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
+}
+
+/**
+ * One way the sources of a pinned copy disagree with the manifest, under the sub-rule it breaks; `unread` when a tree
+ * could not be read at all, which decides nothing (VENDR-03 is then not decided).
+ */
+export type SourceProblem = {
+  readonly message: string;
+  readonly subRule: SubRuleId;
+  readonly unread: boolean;
+};
+
+/** A tree that failed to read: a missing path the manifest names is a finding, any other failure leaves it unread. */
+function readProblem(source: PinnedSource, error: unknown, subRule: SubRuleId): SourceProblem {
+  return {
+    message: unreadableTreeMessage(source, error),
+    subRule,
+    unread: !(error instanceof PinnedTreeValueError),
+  };
 }
 
 /**
@@ -348,11 +374,11 @@ export function upstreamEntryDigest(entry: PinnedEntrySources, download?: Downlo
  * Contents are formatted the way the copies are stored, which keeps the committed copy what forge would
  * produce and the digest stable against upstream whitespace.
  */
-function expectedFromSources(
+export function expectedFromSources(
   entry: PinnedEntrySources,
   download?: Downloader,
   cacheRoot?: string,
-): { readonly contents: ReadonlyMap<string, string>; readonly problems: readonly string[] } {
+): { readonly contents: ReadonlyMap<string, string>; readonly problems: readonly SourceProblem[] } {
   const { source, deployed } = entry;
   const sourceLabel = `${source.repository} at ${source.tag ?? source.commit}`;
 
@@ -360,22 +386,25 @@ function expectedFromSources(
   try {
     upstream = new Map(readTree(source, undefined, download, cacheRoot));
   } catch (error) {
-    return { contents: new Map(), problems: [unreadableTreeMessage(source, error)] };
+    return { contents: new Map(), problems: [readProblem(source, error, 'VENDR-03.1')] };
   }
 
-  const problems: string[] = [];
+  const problems: SourceProblem[] = [];
+  const found = (subRule: SubRuleId, message: string): void => {
+    problems.push({ message, subRule, unread: false });
+  };
   for (const file of source.exclude ?? []) {
-    if (!upstream.has(file)) problems.push(`${file}: listed in exclude, but ${sourceLabel} has no such file`);
+    if (!upstream.has(file)) found('VENDR-03.1', `${file}: listed in exclude, but ${sourceLabel} has no such file`);
     upstream.delete(file);
   }
-  if (upstream.size === 0) problems.push(`${source.from} holds no Solidity files`);
+  if (upstream.size === 0) found('VENDR-03.1', `${source.from} holds no Solidity files`);
   if (deployed === undefined) return { contents: upstream, problems };
 
   let published: ReadonlyMap<string, string>;
   try {
     published = readDeployed(deployed, download, cacheRoot);
   } catch (error) {
-    return { contents: new Map(), problems: [...problems, unreadableTreeMessage(deployed, error)] };
+    return { contents: new Map(), problems: [...problems, readProblem(deployed, error, 'VENDR-03.2')] };
   }
 
   const deployedLabel = `${deployed.repository} at ${deployed.tag}`;
@@ -386,7 +415,7 @@ function expectedFromSources(
 
   for (const [file, content] of published) {
     if (!upstream.has(file)) {
-      problems.push(`${file}: deployed (${deployedLabel}), but ${sourceLabel} has no such file`);
+      found('VENDR-03.2', `${file}: deployed (${deployedLabel}), but ${sourceLabel} has no such file`);
       continue;
     }
 
@@ -395,12 +424,13 @@ function expectedFromSources(
     try {
       reference = older === undefined ? upstream.get(file) : readOlderFile(source, older, file, download, cacheRoot);
     } catch (error) {
-      problems.push(unreadableTreeMessage({ ...source, commit: older?.commit ?? source.commit }, error));
+      problems.push(readProblem({ ...source, commit: older?.commit ?? source.commit }, error, 'VENDR-03.2'));
       continue;
     }
 
     if (reference !== content) {
-      problems.push(
+      found(
+        'VENDR-03.2',
         older === undefined
           ? `${file}: the deployed copy (${deployedLabel}) differs from ${sourceLabel}; if it was deployed from ` +
               `an older release, list it in deployedFromOlder with that release`
@@ -412,7 +442,7 @@ function expectedFromSources(
 
   for (const file of olderOf.keys()) {
     if (!published.has(file)) {
-      problems.push(`${file}: listed in deployedFromOlder, but ${deployedLabel} does not deploy it`);
+      found('VENDR-03.2', `${file}: listed in deployedFromOlder, but ${deployedLabel} does not deploy it`);
     }
   }
 
@@ -580,7 +610,7 @@ function syncPinnedTarget(
 
   const expected = expectedFromSources(target, options.download, options.cacheRoot);
   if (expected.problems.length > 0) {
-    for (const message of expected.problems) {
+    for (const { message } of expected.problems) {
       violations.push({ rule: RULE, packageKey: `./${targetLabel(target)}`, message });
     }
     return 0;

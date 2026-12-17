@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 import { bumpVendored, editPinnedSources, normalizeRepository, resolveTag } from '../base/bump-vendored.ts';
-import type { Downloader } from '../base/vendored-download.ts';
+import { type Downloader, PinnedTreeDownloadError } from '../base/vendored-download.ts';
+import { type CheckRuleResult, checkRule } from '../commands/check-rule.ts';
 
 const REPOSITORY = 'https://github.com/zama-ai/fhevm';
 const OLD = '07fb05fb75f0aa6cea934088640ddb4539d0b1b9';
@@ -513,4 +514,152 @@ test('a writing bump never records a cache slot altered after an earlier read (V
       rmSync(cacheRoot, { recursive: true, force: true });
     }
   }
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// check --rule VENDR-03
+////////////////////////////////////////////////////////////////////////////////
+
+const FORGE_VERSION = '1.5.1-v1.5.1';
+
+/**
+ * The fixture with its fhevm pins bumped to v0.13.6, so each records the digest upstream implies; the pin of another
+ * repository, which no tree serves, is dropped, and `foundry.version` set.
+ */
+async function bumpedWorkspace(): Promise<{ root: string; manifestFile: string; cacheRoot: string }> {
+  const fixture = workspace();
+  await bumpVendored({
+    workspaceRoot: fixture.root,
+    manifestFile: fixture.manifestFile,
+    selector: './gen',
+    repository: REPOSITORY,
+    tag: 'v0.13.6',
+    check: false,
+    download: serving(trees),
+    remoteRefs,
+    cacheRoot: fixture.cacheRoot,
+  });
+  editManifestJson(fixture.manifestFile, (manifest) => {
+    delete (manifest['packages'] as Record<string, Record<string, unknown>>)['./lib/pkg']!['vendored'];
+    manifest['foundry'] = { version: FORGE_VERSION };
+  });
+  // check --rule reads the CEL index for every rule; VENDR-03 has no CEL rule.
+  mkdirSync(join(fixture.root, 'fhevm-npm', 'cel'), { recursive: true });
+  writeFileSync(join(fixture.root, 'fhevm-npm', 'cel', 'npm-manifest.rules.json'), '{ "rules": [] }\n');
+  return fixture;
+}
+
+function editManifestJson(file: string, edit: (manifest: Record<string, unknown>) => void): void {
+  const manifest = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+  edit(manifest);
+  writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+}
+
+/** The pinned source of `./gen/pkg`, in a parsed manifest. */
+function payloadSource(manifest: Record<string, unknown>): Record<string, unknown> {
+  const packages = manifest['packages'] as Record<string, { vendored: Array<{ source: Record<string, unknown> }> }>;
+  return packages['./gen/pkg']!.vendored[0]!.source;
+}
+
+/** check --rule VENDR-03 on the bumped fixture, after `mutate`, reading upstream through the readers given. */
+async function checkUpstream(
+  readers: {
+    readonly download?: Downloader;
+    readonly remoteRefs?: (repository: string, tag: string) => string;
+    readonly forgeVersion?: string;
+  } = {},
+  mutate: (manifestFile: string) => void = () => {},
+): Promise<CheckRuleResult> {
+  const fixture = await bumpedWorkspace();
+  try {
+    mutate(fixture.manifestFile);
+    return checkRule({
+      workspaceRoot: fixture.root,
+      ruleId: 'VENDR-03',
+      upstream: {
+        download: readers.download ?? serving(trees),
+        remoteRefs: readers.remoteRefs ?? remoteRefs,
+        cacheRoot: fixture.cacheRoot,
+        readForgeVersion: () => `forge Version: ${readers.forgeVersion ?? FORGE_VERSION}\n`,
+      },
+    });
+  } finally {
+    rmSync(fixture.root, { recursive: true, force: true });
+    rmSync(fixture.cacheRoot, { recursive: true, force: true });
+  }
+}
+
+test('check --rule VENDR-03: each pin agrees with upstream, so the rule holds', async () => {
+  assert.deepEqual(await checkUpstream(), { findings: [], undecided: [], exitCode: 0 });
+});
+
+test('check --rule VENDR-03: a recorded digest that is not the implied one is a VENDR-03.3 finding', async () => {
+  const result = await checkUpstream({}, (file) =>
+    editManifestJson(file, (manifest) => {
+      payloadSource(manifest)['digest'] = 'sha256-recorded';
+    }),
+  );
+
+  assert.equal(result.exitCode, 1, JSON.stringify(result));
+  assert.deepEqual(
+    result.findings.map((line) => line.split(' ')[0]),
+    ['VENDR-03.3'],
+    JSON.stringify(result),
+  );
+});
+
+test('check --rule VENDR-03: a tag that names another commit upstream is a VENDR-03.4 finding', async () => {
+  const result = await checkUpstream({
+    remoteRefs: (_repository, tag) => (tag === 'v0.13.6' ? `${OLD}\trefs/tags/v0.13.6\n` : ''),
+  });
+
+  assert.equal(result.exitCode, 1, JSON.stringify(result));
+  assert.ok(
+    result.findings.length > 0 && result.findings.every((line) => line.startsWith('VENDR-03.4 ')),
+    JSON.stringify(result),
+  );
+});
+
+test('check --rule VENDR-03: an exclude that names no file upstream is a VENDR-03.1 finding', async () => {
+  const result = await checkUpstream({}, (file) =>
+    editManifestJson(file, (manifest) => {
+      payloadSource(manifest)['exclude'] = ['Gone.sol'];
+    }),
+  );
+
+  assert.equal(result.exitCode, 1, JSON.stringify(result));
+  assert.ok(
+    result.findings.some((line) => line.startsWith('VENDR-03.1 ') && line.includes('Gone.sol')),
+    JSON.stringify(result),
+  );
+});
+
+test('check --rule VENDR-03: an upstream that cannot be read is not decided, never a finding', async () => {
+  const result = await checkUpstream({
+    download: () => {
+      throw new PinnedTreeDownloadError('cannot download it');
+    },
+  });
+
+  assert.deepEqual(result.findings, [], JSON.stringify(result));
+  assert.match(result.undecided.join('\n'), /cannot download it/);
+  assert.equal(result.exitCode, 2);
+});
+
+test('check --rule VENDR-03: a forge not at foundry.version leaves .1 to .3 undecided, and .4 is still decided', async () => {
+  const holds = await checkUpstream({ forgeVersion: '0.0.1-v0.0.1' });
+
+  assert.deepEqual(holds.findings, [], JSON.stringify(holds));
+  assert.match(holds.undecided.join('\n'), /forge is '0\.0\.1-v0\.0\.1', not foundry\.version '1\.5\.1-v1\.5\.1'/);
+  assert.equal(holds.exitCode, 2);
+
+  const wrongTag = await checkUpstream({
+    forgeVersion: '0.0.1-v0.0.1',
+    remoteRefs: (_repository, tag) => (tag === 'v0.13.6' ? `${OLD}\trefs/tags/v0.13.6\n` : ''),
+  });
+  assert.equal(wrongTag.exitCode, 1, JSON.stringify(wrongTag));
+  assert.ok(
+    wrongTag.findings.every((line) => line.startsWith('VENDR-03.4 ')),
+    JSON.stringify(wrongTag),
+  );
 });

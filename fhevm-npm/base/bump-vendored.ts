@@ -15,13 +15,18 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type NpmManifest, parseNpmManifest } from '../manifest.ts';
-import type { PinnedVendoredTarget } from './checks/vendored.ts';
-import type { Violation } from './diagnostics.ts';
+import { bumpInstruction } from './bump-selector.ts';
+import { parseForgeVersion } from './checks/foundry.ts';
+import { type PinnedVendoredTarget, pinnedVendoredTargets } from './checks/vendored.ts';
+import type { RuleDecision } from './checks/vendoring-rules.ts';
+import type { SubRuleId, Violation } from './diagnostics.ts';
 import {
   type DeployedFromOlder,
   type DeployedSource,
   type ProgressLogger,
   type SyncVendoredResult,
+  contentsDigest,
+  expectedFromSources,
   syncPinnedVendored,
   upstreamEntryDigest,
 } from './sync-vendored.ts';
@@ -289,6 +294,175 @@ function olderTagViolations(
           : [{ rule: RULE, packageKey, message: `${label} names ${named}, not ${older.commit}` }];
       }),
     );
+}
+
+/** How `check --rule VENDR-03` reads upstream and forge: each reader left out is the real one. */
+export type UpstreamReaders = {
+  readonly download?: Downloader | undefined;
+  readonly remoteRefs?: RemoteRefs | undefined;
+  readonly cacheRoot?: string | undefined;
+  readonly readForgeVersion?: (() => string) | undefined;
+};
+
+/** One upstream tag a pin records, and the commit it must name (VENDR-03.4). */
+type RecordedTag = {
+  readonly packageKey: string;
+  readonly label: string;
+  readonly repository: string;
+  readonly tag: string;
+  readonly commit: string;
+};
+
+/**
+ * VENDR-03 over every pinned copy, writing nothing: each recorded tag names its commit upstream (.4), and, with forge
+ * at `foundry.version`, upstream holds what the manifest names (.1, .2) and implies the recorded digest (.3). An
+ * upstream that cannot be read, or another forge, leaves its part not decided, never passed.
+ */
+export function decideUpstream(
+  workspaceRoot: string,
+  manifest: NpmManifest,
+  readers: UpstreamReaders = {},
+): RuleDecision {
+  const targets = pinnedVendoredTargets(workspaceRoot, manifest);
+  const tags = tagDecision(targets, readers.remoteRefs ?? gitLsRemote);
+  const forge = forgeMismatch(manifest, readers.readForgeVersion ?? installedForgeVersion);
+  if (forge !== undefined) return { violations: tags.violations, undecided: [...tags.undecided, forge] };
+
+  const contents = targets.map((target) => contentDecision(manifest, target, readers));
+
+  return {
+    violations: [...tags.violations, ...contents.flatMap((decision) => decision.violations)],
+    undecided: [...tags.undecided, ...contents.flatMap((decision) => decision.undecided)],
+  };
+}
+
+/** VENDR-03.4: each tag of a source and of its `deployedFromOlder`, resolved once per repository and tag. */
+function tagDecision(targets: readonly PinnedVendoredTarget[], remoteRefs: RemoteRefs): RuleDecision {
+  const recorded = targets.flatMap((target): RecordedTag[] => {
+    const { packageKey, relPath, source } = target;
+    const own: RecordedTag[] =
+      source.tag === undefined
+        ? []
+        : [
+            {
+              packageKey,
+              label: `${relPath}: tag ${source.tag}`,
+              repository: source.repository,
+              tag: source.tag,
+              commit: source.commit,
+            },
+          ];
+    const older = (target.deployedFromOlder ?? []).map((element) => ({
+      packageKey,
+      label: `${relPath}: deployedFromOlder tag ${element.tag}`,
+      repository: source.repository,
+      tag: element.tag,
+      commit: element.commit,
+    }));
+    return [...own, ...older];
+  });
+
+  const answers = new Map<string, string | Error>();
+  const violations: Violation[] = [];
+  const undecided = new Set<string>();
+
+  for (const entry of recorded) {
+    const key = `${normalizeRepository(entry.repository)} ${entry.tag}`;
+    if (!answers.has(key)) {
+      try {
+        answers.set(key, remoteRefs(entry.repository, entry.tag));
+      } catch (error) {
+        answers.set(key, error instanceof Error ? error : new Error(String(error)));
+      }
+    }
+    const refs = answers.get(key);
+    if (refs instanceof Error) {
+      undecided.add(`the tags of ${entry.repository} cannot be read, so VENDR-03.4 is not decided: ${refs.message}`);
+      continue;
+    }
+
+    let named: string;
+    try {
+      named = resolveTag(entry.repository, entry.tag, () => refs ?? '');
+    } catch (error) {
+      violations.push(upstreamFinding(entry.packageKey, 'VENDR-03.4', `${entry.label}: ${errorText(error)}`));
+      continue;
+    }
+    if (named !== entry.commit) {
+      violations.push(
+        upstreamFinding(entry.packageKey, 'VENDR-03.4', `${entry.label} names ${named}, not ${entry.commit}`),
+      );
+    }
+  }
+
+  return { violations, undecided: [...undecided] };
+}
+
+/** Why VENDR-03.1 to VENDR-03.3 are not decided with this forge, or undefined when it is at `foundry.version`. */
+function forgeMismatch(manifest: NpmManifest, readForgeVersion: () => string): string | undefined {
+  const expected = manifest.foundry?.version;
+  const consequence = 'so VENDR-03.1 to VENDR-03.3 are not decided';
+  if (expected === undefined) return `npm-manifest.json declares no foundry.version, ${consequence}`;
+
+  let actual: string;
+  try {
+    actual = parseForgeVersion(readForgeVersion());
+  } catch (error) {
+    return `forge cannot be read, ${consequence}: ${errorText(error)}`;
+  }
+
+  return actual === expected
+    ? undefined
+    : `forge is '${actual}', not foundry.version '${expected}', ${consequence} (run 'foundryup --install ${expected}')`;
+}
+
+/** VENDR-03.1 to VENDR-03.3 for one pinned copy, from upstream. */
+function contentDecision(manifest: NpmManifest, target: PinnedVendoredTarget, readers: UpstreamReaders): RuleDecision {
+  const { packageKey, relPath, source } = target;
+  const expected = expectedFromSources(target, readers.download, readers.cacheRoot);
+  const unread = expected.problems.filter((problem) => problem.unread);
+  if (unread.length > 0) {
+    return {
+      violations: [],
+      undecided: unread.map((problem) => `${packageKey} ${relPath}: ${problem.message}`),
+    };
+  }
+  if (expected.problems.length > 0) {
+    return {
+      violations: expected.problems.map((problem) =>
+        upstreamFinding(packageKey, problem.subRule, `${relPath}: ${problem.message}`),
+      ),
+      undecided: [],
+    };
+  }
+
+  // A missing digest is VENDR-01.3's finding; with none recorded, there is nothing to compare.
+  const implied = contentsDigest(expected.contents);
+  if (source.digest === undefined || source.digest === implied) return { violations: [], undecided: [] };
+
+  const instruction = source.tag === undefined ? '' : ` — ${bumpInstruction(manifest, packageKey, source.tag)}`;
+  return {
+    violations: [
+      upstreamFinding(
+        packageKey,
+        'VENDR-03.3',
+        `${relPath}: recorded digest is ${source.digest}, upstream implies ${implied}${instruction}`,
+      ),
+    ],
+    undecided: [],
+  };
+}
+
+function upstreamFinding(packageKey: string, subRule: SubRuleId, message: string): Violation {
+  return { rule: RULE, subRule, packageKey, message };
+}
+
+function installedForgeVersion(): string {
+  return execFileSync('forge', ['--version'], { encoding: 'utf8' });
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function gitLsRemote(repository: string, tag: string): string {
