@@ -125,3 +125,49 @@ test('list-vendored names a pin without tag by its commit, and its writer takes 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('list-vendored --reasons prints, per copy, its entry, the package that ships its source, and its reason', () => {
+  const pin = { repository: 'https://github.com/example/upstream', commit: '0'.repeat(40), from: 'contracts' };
+  const manifest = {
+    packages: {
+      './common': { kind: 'shared-helper', name: '@example/common', private: true },
+      './pub': {
+        kind: 'published',
+        vendored: [{ relPath: './copy', source: './common/src', files: ['a.ts'], reason: 'A published package.' }],
+      },
+      './dev': {
+        kind: 'dev',
+        vendored: [
+          { relPath: './copy', source: './common/src', files: ['a.ts'], reason: 'No dependency on a private one.' },
+          { relPath: './pinned', source: pin, reason: 'Read at the copy commit.' },
+        ],
+      },
+    },
+  } as unknown as NpmManifest;
+
+  assert.deepEqual(
+    listVendored({ workspaceRoot: '.', manifest, pinned: false, local: false, pins: false, reasons: true }),
+    [
+      './dev/copy: entry ./dev kind dev; shipped by ./common (@example/common) kind shared-helper; ' +
+        'reason No dependency on a private one.',
+      './dev/pinned: entry ./dev kind dev; shipped by none in npm-manifest.json; reason Read at the copy commit.',
+      './pub/copy: entry ./pub kind published; shipped by ./common (@example/common) kind shared-helper; ' +
+        'reason A published package.',
+    ],
+  );
+});
+
+test('list-vendored --reasons prints one line per vendored copy of the workspace', () => {
+  const run = cli(['--reasons']);
+
+  assert.equal(run.status, 0);
+  assert.equal(run.lines.length, cli([]).lines.length);
+  assert.ok(
+    run.lines.includes(
+      './hardhat/v3/plugin/pkg/src/internal/vendored: entry ./hardhat/v3/plugin/pkg kind published; ' +
+        'shipped by ./common-vendored (@fhevm/sdk-vendored-dev) kind shared-helper; reason A published package ' +
+        "cannot depend on the private @fhevm/sdk-vendored-dev; the copy's sibling type import is rewritten to " +
+        '@fhevm/host-contracts-cleartext.',
+    ),
+  );
+});
