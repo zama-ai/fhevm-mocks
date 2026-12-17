@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Mirrors one release of @fhevm/forge into zama-ai/fhevm-forge, by hand, step by step, then copies it to the
-# mirror's main. It only chains the steps of scripts/forge-mirror.sh (in the same folder), and asks before
-# every write.
+# mirror's main. It only chains the steps of scripts/forge-mirror.sh (in the same folder), a thin caller of
+# the mirroring engine (`./fhevm-npm-cli mirror`), and asks before every write.
 #
 # Usage: ./scripts/forge-mirror-by-hand.sh [--dry-run] vX.Y.Z
 #        ./scripts/forge-mirror-by-hand.sh --help
@@ -24,8 +24,10 @@
 # The script reads where the release stands first (forge-mirror.sh status), so running it again resumes: the
 # steps already done are skipped.
 #
-# ONLY REVIEWED CODE RUNS. origin must be zama-ai/fhevm-mocks. The three scripts that run (this one,
-# forge-mirror.sh and forge-consumer-test.sh) must be, byte for byte, the ones of origin/release/0.14.x; the
+# ONLY REVIEWED CODE RUNS. origin must be zama-ai/fhevm-mocks. The code that runs (this script,
+# forge-mirror.sh, forge-consumer-test.sh, the engine: fhevm-npm-cli and every tracked file of fhevm-npm/, and
+# npm-manifest.json, which gives the engine its arguments) must be, byte for byte, the one of
+# origin/release/0.14.x, with no untracked file among it; the
 # two files that give the consumer test its dependency versions must be the ones of the tag (the stop says how
 # to restore them). This is checked at the start and again before every step, so a checkout or an edit during
 # a pause stops the run. Otherwise the run stops, the rehearsal too. FORGE_MIRROR_UNPINNED=1 lets a --dry-run
@@ -33,7 +35,8 @@
 # unreviewed code. A real run never accepts it.
 # (A modified copy of this script can drop the check: the check guards against mistakes, not against you.)
 #
-# Step 9 pushes main with your own git credentials (FHEVM_MIRROR_TOKEN is used by forge-mirror.sh only).
+# Step 9 is the engine's step `main`: main moves forward to the highest published release of the mirror, with
+# your own git credentials, or FHEVM_MIRROR_TOKEN when it is set.
 #
 set -euo pipefail
 
@@ -62,9 +65,10 @@ SOURCE_REPO="zama-ai/fhevm-mocks"
 MIRROR_REPO="zama-ai/fhevm-forge"
 MIRROR_URL="https://github.com/${MIRROR_REPO}.git" # the same URL as forge-mirror.sh
 PIN_BRANCH="release/0.14.x"                       # where the reviewed mirror scripts live
-PINNED_SCRIPTS=(scripts/forge-mirror-by-hand.sh scripts/forge-mirror.sh scripts/forge-consumer-test.sh)
+# The reviewed code: the scripts, and the engine they call with what it reads.
+PINNED_PATHS=(scripts/forge-mirror-by-hand.sh scripts/forge-mirror.sh scripts/forge-consumer-test.sh fhevm-npm-cli fhevm-npm npm-manifest.json)
 TAG_FILES=(foundry/forge-fhevm-std/package.json foundry/forge-fhevm-std/foundry.toml) # read by the consumer test
-BACKFILL_RELEASES=" v0.13.0 v0.13.1 " # PRE_MARKER_RELEASES of forge-mirror.sh: their test reads TAG_FILES from the tag
+MARKER='<!-- consumer-test: ' # a README without it predates the markers: its consumer test reads TAG_FILES from the tag
 PKG="foundry/forge-fhevm-std/pkg"
 PREVIEW="forge-${TAG}"
 
@@ -236,65 +240,18 @@ fi
 
 # -----------------------------------------------------------------------
 # 9. Copy to main
-#    main = the mirror's tagged commit, only when the tag is the highest
-#    version of the mirror. Before any push: the tagged commit holds
-#    exactly pkg/ of the release and is on the line. A plain
-#    fast-forward when main is behind on the same history. A force-push
-#    with a lease when main is the first commit of an empty mirror (no
-#    parent, no file), or an older release of another line (the first
-#    release of a line has no parent).
+#    The engine's step main: main moves forward to the highest published
+#    release of the mirror, once that tag holds exactly pkg/ of its
+#    release and is on its line. A fast-forward, or a forced update with
+#    a lease from the empty first commit or from an older release, onto
+#    the first release of a new line (which has no parent).
 # -----------------------------------------------------------------------
-banner "9. Copy $TAG to main"
-REFS="$(git ls-remote "$MIRROR_URL")"
-RELEASE_TAGS="$(awk '$2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/ { sub("refs/tags/", "", $2); print $2 }' <<< "$REFS" | sort -V)"
-TAG_COMMIT="$(peeled "$TAG")"
-MAIN_COMMIT="$(ref_of refs/heads/main)"
-LINE_TIP="$(ref_of "refs/heads/$LINE")"
-HIGHEST="$(tail -1 <<< "$RELEASE_TAGS")"
-MAIN_TAG=""   # the release main is on, if any
-for t in $RELEASE_TAGS; do
-  [[ "$t" == "$TAG" || "$(peeled "$t")" != "$MAIN_COMMIT" ]] || MAIN_TAG="$t"
-done
-
-PUSH=()
-if [[ -z "$TAG_COMMIT" ]]; then
-  MAIN_RESULT="not copied: the mirror has no tag $TAG yet"
-elif [[ -z "$MAIN_COMMIT" ]]; then
-  MAIN_RESULT="not copied: the mirror has no main"
-elif [[ "$HIGHEST" != "$TAG" ]]; then
-  MAIN_RESULT="unchanged: $TAG is not the highest version of the mirror ($HIGHEST)"
-elif [[ "$MAIN_COMMIT" == "$TAG_COMMIT" ]]; then
-  MAIN_RESULT="already on $TAG ($TAG_COMMIT)"
-else
-  git fetch -q "$MIRROR_URL" "refs/heads/main" "refs/heads/$LINE" "refs/tags/$TAG"
-  tag_tree="$(git rev-parse -q --verify "$TAG_COMMIT^{tree}" || true)"
-  release_tree="$(git rev-parse -q --verify "refs/tags/$TAG:$PKG" || true)"
-  if [[ -z "$tag_tree" || "$tag_tree" != "$release_tree" ]]; then
-    problem "the mirror's tag $TAG ($TAG_COMMIT) does not hold exactly $PKG of $TAG: main is not moved"
-  elif [[ -z "$LINE_TIP" ]] || ! git merge-base --is-ancestor "$TAG_COMMIT" "$LINE_TIP"; then
-    problem "the mirror's tag $TAG ($TAG_COMMIT) is not on $LINE (or the line just moved: run again): main is not moved"
-  elif git merge-base --is-ancestor "$MAIN_COMMIT" "$TAG_COMMIT"; then
-    echo "plan: fast-forward main $MAIN_COMMIT -> $TAG_COMMIT"
-    PUSH=(git push "$MIRROR_URL" "$TAG_COMMIT:refs/heads/main")
-  elif is_empty_root "$MAIN_COMMIT" || [[ -n "$MAIN_TAG" ]]; then
-    echo "plan: FORCE main from ${MAIN_TAG:-the empty first commit} ($MAIN_COMMIT) to $TAG ($TAG_COMMIT), with a lease"
-    PUSH=(git push --force-with-lease="refs/heads/main:$MAIN_COMMIT" "$MIRROR_URL" "$TAG_COMMIT:refs/heads/main")
-  else
-    problem "main ($MAIN_COMMIT) is neither the first empty commit, nor a release, nor behind $TAG: look at it"
-  fi
-  if [[ ${#PUSH[@]} -eq 0 ]]; then
-    MAIN_RESULT="not copied: see the problem above"
-  elif [[ "$DRY_RUN" -eq 1 ]]; then
-    echo "  ${PUSH[*]}"
-    MAIN_RESULT="would be moved to $TAG ($TAG_COMMIT)"
-  else
-    echo "  ${PUSH[*]}"
-    ask "Push it?" || stop "before the copy to main"
-    check_pins
-    "${PUSH[@]}"
-    MAIN_RESULT="moved to $TAG ($TAG_COMMIT)"
-  fi
+banner "9. Copy the highest release to main"
+if [[ "$DRY_RUN" -eq 0 ]] || after publish || ! not_yet "needs the published release $TAG (step 7)"; then
+  write_step main
 fi
+MAIN_COMMIT="$(git ls-remote "$MIRROR_URL" refs/heads/main | cut -f1)"
+MAIN_RESULT="at ${MAIN_COMMIT:-nothing}"
 echo "main: $MAIN_RESULT"
 git ls-remote "$MIRROR_URL" refs/heads/main "refs/heads/$LINE" "refs/tags/$TAG" "refs/tags/${TAG}^{}"
 
@@ -356,20 +313,22 @@ same_file() { # <file> <expected blob, may be empty> → true if the file is tha
   [[ -n "$2" && -f "$1" && ! -L "$1" && "$(git hash-object --no-filters -- "$1")" == "$2" ]]
 }
 
-check_pins() { # [verbose]: the scripts are the reviewed ones, and the consumer test reads the tag's versions
+check_pins() { # [verbose]: the code is the reviewed one, and the consumer test reads the tag's versions
   local f bad=() versions=()
-  for f in "${PINNED_SCRIPTS[@]}"; do
-    same_file "$f" "$(git rev-parse -q --verify "$PIN_COMMIT:$f" || true)" || bad+=("$f")
-  done
-  if [[ "$BACKFILL_RELEASES" != *" $TAG "* ]]; then # not a backfill release: the test reads them from this checkout
+  while IFS= read -r f; do
+    [[ -z "$f" ]] || bad+=("$f")
+  done < <(pinned_differences)
+  if git show "refs/tags/$TAG:$PKG/README.md" 2> /dev/null | grep -qF "$MARKER"; then # not a backfill release: the test reads them from this checkout
     for f in "${TAG_FILES[@]}"; do
       same_file "$f" "$(git rev-parse -q --verify "refs/tags/$TAG:$f" || true)" || versions+=("$f")
     done
   fi
   if [[ ${#bad[@]} -gt 0 ]]; then
-    printf '  not the one of origin/%s: %s\n' "$PIN_BRANCH" "${bad[@]}" >&2
+    if [[ "$UNPINNED_NOTED" -eq 0 ]]; then
+      for f in "${bad[@]}"; do echo "  not the one of origin/$PIN_BRANCH: $f" >&2; done
+    fi
     if [[ "$DRY_RUN" -eq 1 && "${FORGE_MIRROR_UNPINNED:-}" == 1 ]]; then
-      [[ "$UNPINNED_NOTED" -eq 1 ]] || FAILED+=("unpinned scripts (FORGE_MIRROR_UNPINNED=1): ${bad[*]}")
+      [[ "$UNPINNED_NOTED" -eq 1 ]] || FAILED+=("unpinned code (FORGE_MIRROR_UNPINNED=1): ${#bad[@]} file(s), listed at the start")
       UNPINNED_NOTED=1
     else
       stop "only the reviewed scripts run: check out origin/$PIN_BRANCH, clean (git status)"
@@ -381,8 +340,13 @@ check_pins() { # [verbose]: the scripts are the reviewed ones, and the consumer 
     git restore --source $TAG --worktree -- ${versions[*]}
   then run this script again (git restore --worktree -- ${versions[*]} undoes it afterwards)"
   fi
-  [[ "${1:-}" != verbose ]] || echo "  ok: ${PINNED_SCRIPTS[*]}; the consumer test reads the versions of $TAG"
+  [[ "${1:-}" != verbose ]] || echo "  ok: ${PINNED_PATHS[*]}; the consumer test reads the versions of $TAG"
   return 0
+}
+
+pinned_differences() { # → each pinned path that differs from PIN_COMMIT, or is untracked there, one per line
+  git diff --name-only "$PIN_COMMIT" -- "${PINNED_PATHS[@]}"
+  git ls-files --others --exclude-standard -- "${PINNED_PATHS[@]}"
 }
 
 mirror() { # <forge-mirror.sh arguments...>: run it, after checking again that it is the reviewed one
@@ -425,11 +389,6 @@ absent_on() { # <remote or url> <ref> → true only when the remote answers that
   [[ "$code" -eq 2 ]]
 }
 
-is_empty_root() { # <commit> → true if it has no parent and an empty tree: the first main of an empty mirror
-  [[ "$(git rev-list --parents -n 1 "$1")" == "$1" ]] &&
-    [[ "$(git rev-parse "$1^{tree}")" == "$(git hash-object -t tree /dev/null)" ]]
-}
-
 not_yet() { # <reason> → true in a dry run when the step needs what only a real run makes: it says so
   [[ "$DRY_RUN" -eq 1 ]] || return 1
   echo "DRY RUN: cannot run yet: $1"
@@ -439,7 +398,7 @@ read_state() { # sets NEXT: the next step that forge-mirror.sh status names (bui
   local out
   out="$(mirror status "$TAG")" || { echo "$out"; stop "forge-mirror.sh status failed"; }
   echo "$out"
-  NEXT="$(sed -n "s/^next: '[^ ]* \([a-z-]*\) .*/\1/p" <<< "$out" | tail -1)"
+  NEXT="$(sed -n "s/^next: '\([a-z-]*\) v[0-9].*/\1/p" <<< "$out" | tail -1)"
   [[ -n "$NEXT" ]] || stop "cannot read the next step from forge-mirror.sh status"
 }
 
@@ -450,17 +409,6 @@ after() { # <step> → true if the release is already past <step>
     [[ "$s" != "$1" ]] || return 0    # <step> comes first: past it
   done
   return 1
-}
-
-ref_of() { # <ref> → its commit in the mirror's refs (REFS), empty if absent
-  awk -v r="$1" '$2 == r { print $1 }' <<< "$REFS"
-}
-
-peeled() { # <tag> → the commit of the mirror's tag, annotated or lightweight
-  local c
-  c="$(ref_of "refs/tags/$1^{}")"
-  [[ -n "$c" ]] || c="$(ref_of "refs/tags/$1")"
-  echo "$c"
 }
 
 main "$@"; exit

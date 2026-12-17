@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -488,3 +488,41 @@ withWorld(
   ['0.13.0', '0.14.0'],
   manifestOf('tree', '0.13.0'),
 );
+
+// scripts/forge-mirror-by-hand.sh chains the engine's steps: its reading of `status`, and the code it pins as reviewed.
+const BY_HAND = readFileSync(join(import.meta.dirname, '..', '..', 'scripts', 'forge-mirror-by-hand.sh'), 'utf8');
+
+/** The step forge-mirror-by-hand.sh reads from a status output, with its own sed expression. */
+function byHandNext(output: string): string {
+  const expression = /NEXT="\$\(sed -n "([^"]+)" <<< "\$out"/.exec(BY_HAND)?.[1];
+  assert.ok(expression !== undefined, 'forge-mirror-by-hand.sh reads NEXT with sed -n');
+  const lines = execFileSync('sed', ['-n', expression.replaceAll('\\\\', '\\')], { input: output, encoding: 'utf8' });
+  return lines.trim().split('\n').at(-1) ?? '';
+}
+
+withWorld("forge-mirror-by-hand.sh reads the next step from the engine's status", async (world) => {
+  assert.equal(await step(world, 'status', 'v0.14.0'), 0);
+  assert.equal(byHandNext(world.printed.join('\n')), 'main', 'an empty mirror: main first');
+  await mirrorTwoReleases(world);
+  world.printed.length = 0;
+  assert.equal(await step(world, 'status', 'v0.14.1'), 0);
+  assert.equal(byHandNext(world.printed.join('\n')), 'final-check');
+});
+
+test('forge-mirror-by-hand.sh pins the engine it runs, not only the scripts', () => {
+  const pinned = /PINNED_PATHS=\(([^)]*)\)/.exec(BY_HAND)?.[1]?.split(/\s+/) ?? [];
+  for (const path of [
+    'scripts/forge-mirror-by-hand.sh',
+    'scripts/forge-mirror.sh',
+    'scripts/forge-consumer-test.sh',
+    'fhevm-npm-cli',
+    'fhevm-npm',
+    'npm-manifest.json',
+  ]) {
+    assert.ok(pinned.includes(path), `${path} is pinned`);
+  }
+  assert.match(
+    BY_HAND,
+    /pinned_differences\(\) \{[^}]*git diff --name-only "\$PIN_COMMIT" -- "\$\{PINNED_PATHS\[@\]\}"[^}]*git ls-files --others/,
+  );
+});

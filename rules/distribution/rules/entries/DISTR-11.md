@@ -43,5 +43,5 @@ DISTR-11.1, DISTR-11.2, DISTR-11.4 after the fact, DISTR-11.5 with `one-way`, an
 one finding, under the sub-rule ID it starts with. Exit 0: those parts hold. Exit 1: findings. Exit 2: not decided, as
 for a destination that cannot be fetched or the `rendered` content kind. `./fhevm-npm-cli check distribution git [key]
 (--all | --release X.Y.Z) --root {param:root}` prints the same findings. DISTR-11.3 and the order of 11.4 and 11.6 are
-guarded at each write by `./fhevm-npm-cli mirror <step> <key> <tag>`; `forge-mirror.sh`, which the workflows still
-run, does not guard them (DISTI-07).
+guarded at each write by `./fhevm-npm-cli mirror <step> <key> <tag>`, which `scripts/forge-mirror.sh` and
+`scripts/forge-mirror-by-hand.sh` call; no write has run through it yet (DISTI-07).

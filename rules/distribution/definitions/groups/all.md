@@ -306,8 +306,8 @@ must run: DISTR-06.
 
 #### Definition
 
-The mirror is the only writer of a `git` DISTD-02 destination from this repository: the `mirror` command once it
-exists (DISTI-07); today `scripts/forge-mirror.sh` for the one entry it serves. A push is its write of one VERSD-04
+The mirror is the only writer of a `git` DISTD-02 destination from this repository: the `mirror` command, which
+`scripts/forge-mirror.sh` and `scripts/forge-mirror-by-hand.sh` call for the one entry they serve. A push is its write of one VERSD-04
 release. The mirror commit of a release is the commit it builds:
 
 - its tree: the DISTD-06 `git` render, plus, with `two-way`, the DISTD-13 destination-only files of its parent;
