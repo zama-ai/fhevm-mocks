@@ -413,3 +413,49 @@ test('the manifest edit finds each source by its JSON position: a brace or a quo
   const source = (edited.packages['./gen']!.vendored![0] as typeof element).source;
   assert.deepEqual([source.tag, source.commit, source.digest], ['v0.13.6', NEW, 'sha256-new']);
 });
+
+test('--check reports a deployedFromOlder tag that names another commit upstream, or none (VENDR-03.4)', async () => {
+  const { root, manifestFile, cacheRoot } = workspace();
+  try {
+    const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as {
+      packages: Record<string, { vendored: Record<string, unknown>[] }>;
+    };
+    Object.assign(manifest.packages['./gen/pkg']!.vendored[0]!, {
+      deployed: {
+        repository: 'https://github.com/zama-ai/deployed',
+        tag: 'main',
+        commit: OLD,
+        from: 'contracts',
+        folders: ['ACL'],
+      },
+      deployedFromOlder: [
+        { tag: 'v0.13.6', commit: OLD, files: ['ACL.sol'] },
+        { tag: 'v0.0.1', commit: OLD, files: ['Other.sol'] },
+      ],
+    });
+    writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+
+    const result = await bumpVendored({
+      workspaceRoot: root,
+      manifestFile,
+      selector: './gen/pkg',
+      tag: 'v0.13.6',
+      check: true,
+      download: serving(trees),
+      remoteRefs,
+      cacheRoot,
+    });
+    const messages = result.violations.map((violation) => violation.message);
+    assert.ok(
+      messages.some((message) => message.includes(`deployedFromOlder tag v0.13.6 names ${NEW}, not ${OLD}`)),
+      messages.join('\n'),
+    );
+    assert.ok(
+      messages.some((message) => message.includes('deployedFromOlder tag v0.0.1: ') && message.includes('has no tag')),
+      messages.join('\n'),
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+    rmSync(cacheRoot, { recursive: true, force: true });
+  }
+});

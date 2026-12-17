@@ -84,6 +84,9 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
 
   const entries: BumpedEntry[] = [];
   const violations: Violation[] = [];
+  if (options.check) {
+    violations.push(...olderTagViolations(selected, repository, options.remoteRefs ?? gitLsRemote));
+  }
 
   for (const { packageKey, element } of selected) {
     const source = element.source;
@@ -237,6 +240,35 @@ export function resolveTag(repository: string, tag: string, remoteRefs: RemoteRe
     throw new Error(`bump vendored: ${repository} has no tag '${tag}' (pass --commit to pin one that has no tag yet)`);
   }
   return sha;
+}
+
+/**
+ * Each `deployedFromOlder` tag of the selection that names no commit of `source`'s repository, or another commit than
+ * its element's (VENDR-03.4). The tag of `source` itself is resolved by the bump.
+ */
+function olderTagViolations(
+  selected: readonly SelectedPin[],
+  repository: string,
+  remoteRefs: RemoteRefs,
+): readonly Violation[] {
+  return selected
+    .filter(({ element }) => normalizeRepository(element.source.repository) === repository)
+    .flatMap(({ packageKey, element }) =>
+      (element.deployedFromOlder ?? []).flatMap((older): Violation[] => {
+        const label = `${element.relPath}: deployedFromOlder tag ${older.tag}`;
+        let named: string;
+        try {
+          named = resolveTag(element.source.repository, older.tag, remoteRefs);
+        } catch (error) {
+          return [
+            { rule: RULE, packageKey, message: `${label}: ${error instanceof Error ? error.message : String(error)}` },
+          ];
+        }
+        return named === older.commit
+          ? []
+          : [{ rule: RULE, packageKey, message: `${label} names ${named}, not ${older.commit}` }];
+      }),
+    );
 }
 
 function gitLsRemote(repository: string, tag: string): string {
