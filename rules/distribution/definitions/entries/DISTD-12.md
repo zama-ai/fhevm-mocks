@@ -3,7 +3,7 @@ id: DISTD-12
 tag: STABLE
 group: Git mirror
 name: Owned value
-short: A value in a file of a Git destination that this repository decides and the destination only renders.
+short: A value in a file of a Git destination that this repository decides and the DISTD-06 render writes.
 ---
 
 ## Definition

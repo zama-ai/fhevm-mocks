@@ -13,7 +13,7 @@ npm-published.
 
 ## Test
 
-`./fhevm-npm-cli path-status <key>` prints `git-only` (planned).
+`./fhevm-npm-cli version list` prints, in the `distribution` column of its key, `git` with no `npm`, or `npm:none+git`.
 
 ## Examples
 

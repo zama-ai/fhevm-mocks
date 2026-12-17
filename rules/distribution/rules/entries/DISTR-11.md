@@ -28,10 +28,10 @@ release's `git` render.
 absent or on the commit DISTD-09 names.
 
 **DISTR-11.4** `main` moves only forward: the mirror moves it only to a release higher than the one it holds, by a
-fast-forward or, under `lines` onto a new line, by a forced update. After the fact, under `lines`, `main` is at the
+fast-forward or, under `lines` onto a new branch, by a forced update. After the fact, under `lines`, `main` is at the
 highest release.
 
-**DISTR-11.5** The mirror writes only at a release, and only the refs its layout owns. With `one-way`, every commit
+**DISTR-11.5** The mirror writes only for a VERSD-04 release, once per release, and only the refs its layout owns. With `one-way`, every commit
 on an owned ref is a mirror commit, the merge commit of the mirror's own pull request `mirror-<tag>`, or the first
 commit of `main` when the mirror created it.
 

@@ -14,7 +14,7 @@ A distribution entry is an entry of the TOPOD-03 workspace manifest, of a TOPOD-
 
 ## Test
 
-`./fhevm-npm-cli list-distributions` lists its key (planned).
+`./fhevm-npm-cli version list` prints a non-empty `distribution` column for its key.
 
 ## Examples
 

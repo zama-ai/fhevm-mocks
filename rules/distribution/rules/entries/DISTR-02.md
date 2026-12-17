@@ -9,7 +9,8 @@ params:
 
 ## Rule
 
-Terms: TOPOD-03 workspace manifest, TOPOD-06 published package, DISTD-01 distribution entry, DISTD-14 origin.
+Terms: TOPOD-03 workspace manifest, TOPOD-06 published package, DISTD-01 distribution entry, DISTD-14
+previous-generation origin.
 
 Scope: every entry of the workspace manifest's `packages`, and the `path` of each `generations.<family>.previous`.
 Level: CEL.

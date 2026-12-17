@@ -74,12 +74,14 @@ destination commit equals a render when their compared files are equal.
 
 ## DISTD-08: Since `[STABLE]`
 
-> The first release a destination must hold, and from which it holds every release; `null` means none there yet.
+> The first release a destination must hold, and from which it holds every release of its branch's line; `null`: none from here yet.
 
 #### Definition
 
 The `since` of a DISTD-02 destination (`npm.since`, `git.history.since`, `soldeer.since`) is the first VERSD-04 release
-the destination must hold, and from which it must hold every release, in version order. `null`: no release there yet.
+the destination must hold, and from which it must hold every release `X.Y.Z` of the VERSD-05 line of this branch
+(DISTD-04), in SemVer precedence: each release branch declares only what it distributes. `null`: no release from here
+yet.
 Which keys are written, and when: DISTR-01.
 
 #### Test

@@ -18,7 +18,7 @@ A distribution entry is an entry of the TOPOD-03 workspace manifest, of a TOPOD-
 
 #### Test
 
-`./fhevm-npm-cli list-distributions` lists its key (planned).
+`./fhevm-npm-cli version list` prints a non-empty `distribution` column for its key.
 
 #### Examples
 
@@ -51,9 +51,9 @@ A new kind of destination is a new key of `distribution`. Two destinations of on
 
 ## DISTD-04: npm-distributed package `[STABLE]`
 
-> A distribution entry whose `distribution` has the key `npm`: npm-published with `release: here`, not released with `none`.
+> A distribution entry whose `distribution` has the key `npm`: npm-published with `release: here`, not npm-published with `none`.
 
-Aliases: npm-distributed payload.
+Aliases: npm-distributed payload, npm-published entry.
 
 #### Definition
 
@@ -62,15 +62,20 @@ An npm-distributed package is a DISTD-01 distribution entry whose `distribution`
 
 - **npm-published**, `here`: npmjs.com holds every release from DISTD-08 `npm.since`; this branch's release process
   publishes it;
-- **not released**, `none`: this branch does not publish it.
+- **not npm-published**, `none`: this branch does not publish it to npmjs.com; it still has VERSD-04 releases.
+
+An npm-published entry is one whose `npm.release` is `here`. "This branch" is the release branch of the VERSD-05 line of
+the manifest's commit; a topic branch declares what that release branch will publish once merged. The rules on npm
+packages (NR-48, NR-52 to NR-54, NR-63) apply to both.
 
 #### Test
 
-`./fhevm-npm-cli path-status <key>` prints `npm: here` or `npm: none` (planned).
+`./fhevm-npm-cli version list` prints, in the `distribution` column of its key, `npm` or `npm+…` (npm-published) or
+`npm:none`.
 
 #### Examples
 
-- ✅ `./hardhat/v2/plugin/pkg`: an npm-distributed package, not released.
+- ✅ `./hardhat/v2/plugin/pkg`: an npm-distributed package, not npm-published.
 - ❌ `./hardhat/v3/fhevm-hardhat-template/pkg`: no `npm` key, a DISTD-05 Git-only entry.
 
 <a id="distd-05"></a>
@@ -86,7 +91,7 @@ npm-published.
 
 #### Test
 
-`./fhevm-npm-cli path-status <key>` prints `git-only` (planned).
+`./fhevm-npm-cli version list` prints, in the `distribution` column of its key, `git` with no `npm`, or `npm:none+git`.
 
 #### Examples
 
@@ -141,12 +146,14 @@ destination commit equals a render when their compared files are equal.
 
 ## DISTD-08: Since `[STABLE]`
 
-> The first release a destination must hold, and from which it holds every release; `null` means none there yet.
+> The first release a destination must hold, and from which it holds every release of its branch's line; `null`: none from here yet.
 
 #### Definition
 
 The `since` of a DISTD-02 destination (`npm.since`, `git.history.since`, `soldeer.since`) is the first VERSD-04 release
-the destination must hold, and from which it must hold every release, in version order. `null`: no release there yet.
+the destination must hold, and from which it must hold every release `X.Y.Z` of the VERSD-05 line of this branch
+(DISTD-04), in SemVer precedence: each release branch declares only what it distributes. `null`: no release from here
+yet.
 Which keys are written, and when: DISTR-01.
 
 #### Test
@@ -161,14 +168,14 @@ Which keys are written, and when: DISTR-01.
 
 #### Definition
 
-The layout of a `git` DISTD-02 destination, `git.history.layout`, names the line each VERSD-04 release joins:
+The layout of a `git` DISTD-02 destination, `git.history.layout`, names the branch each VERSD-04 release joins:
 
 - `lines`: `release/X.Y.x`, and `main` at the highest release;
 - `main`: `main`.
 
 On a branch the mirror creates, the release is its DISTD-16 mirror commit. Otherwise it joins through the branch
-`mirror-<tag>`, holding the mirror commit, merged into the line by a pull request with a merge commit. The tag
-`vX.Y.Z` is on the commit of the line whose DISTD-07 compared files equal the render: the mirror commit, or that merge
+`mirror-<tag>`, holding the mirror commit, merged into the branch by a pull request with a merge commit. The tag
+`vX.Y.Z` is on the commit of the branch whose DISTD-07 compared files equal the render: the mirror commit, or that merge
 commit.
 
 The refs the mirror owns are the branches its layout names, the tags of the releases from `git.history.since`, and
@@ -189,11 +196,11 @@ The refs the mirror owns are the branches its layout names, the tags of the rele
 The sync mode of a `git` DISTD-02 destination, `git.sync.mode`, is one of two:
 
 - `one-way`: only the mirror (DISTD-16) writes commits on a DISTD-09 owned ref.
-- `two-way`: others may commit to `main`. Ours is the payload, theirs the head of `main`. Base (`git.sync.base`) is
+- `two-way`: others may commit to `main`. Ours is the payload at the checked-out commit, theirs the head of `main`. Base (`git.sync.base`) is
   the commit of `main` both last agreed on: the tagged commit of the last push, or theirs at the last import.
   `git.sync.baseSource` is the commit of this repository that produced it: the release commit of the push, or the
-  commit holding exactly the import of theirs, before ours is merged on top. At `git.sync.baseSource`, the DISTD-06
-  render of ours equals base on DISTD-07 compared files.
+  commit holding exactly the import of theirs, before ours is merged on top. The base invariant: the DISTD-06 render of
+  the payload at `git.sync.baseSource` equals base on DISTD-07 compared files.
 
 A fetch puts a `two-way` destination in the first state that fits, in this order: no base (`git.sync.base` is `null`);
 rewritten (theirs does not descend from base); then, on compared files, in sync (theirs and ours unchanged since base),
@@ -224,7 +231,7 @@ DISTR-12.
 
 ## DISTD-12: Owned value `[STABLE]`
 
-> A value in a file of a Git destination that this repository decides and the destination only renders.
+> A value in a file of a Git destination that this repository decides and the DISTD-06 render writes.
 
 #### Definition
 
@@ -256,15 +263,16 @@ relative to the destination's root. It is not a DISTD-07 compared file.
 
 <a id="distd-14"></a>
 
-## DISTD-14: Origin `[STABLE]`
+## DISTD-14: Previous-generation origin `[STABLE]`
 
 > Where the previous generation's folder is copied from: a repository, its owning branch, a pinned commit, and the files allowed to differ.
 
 #### Definition
 
-The origin of the previous ND-02 live generation, `generations.<family>.previous.origin`, says that its folder
-`previous.path` is a copy of the same folder of `repository` at `pin.commit`, reachable from `branch`, the release
-branch that owns the generation. `pin.tag`, optional, names that commit. `differs` lists the files, relative to
+The previous-generation origin of the previous ND-02 live generation, `generations.<family>.previous.origin`, says
+that its folder `previous.path` is a copy of the same folder of `repository` at `pin.commit`, reachable from `branch`,
+the release branch that owns the generation. `pin` has the shape of the VENDD-03 pin: `commit` decides, and `tag`,
+optional, names that commit. `differs` lists the files, relative to
 `path`, that may differ from the pin or exist only here. `null`: no branch owns the generation, and nothing is
 compared. NR-27 rules the copy.
 
@@ -276,35 +284,37 @@ compared. NR-27 rules the copy.
 
 ## DISTD-15: Publish guard `[STABLE]`
 
-> The command that refuses to publish to npmjs.com a payload the manifest does not mark npm-published.
+> The check that refuses to publish to npmjs.com a payload the manifest does not mark npm-published.
 
 #### Definition
 
-The publish guard is the command `distribution can-publish <key> --to npm`: exit 0 when the entry is DISTD-04
-npm-published, 1 otherwise. Where it runs: DISTR-06.
+The publish guard is a check that exits 0 when the entry is DISTD-04 npm-published, 1 otherwise; its command will be
+`distribution can-publish <key> --to npm` (DISTI-04). No job runs one today. Where it must run: DISTR-06.
 
 #### Test
 
-`./fhevm-npm-cli distribution can-publish <key> --to npm` exits 0 (planned).
+`./fhevm-npm-cli distribution can-publish <key> --to npm` exits 0 on an npm-published key, 1 on
+`./hardhat/v2/plugin/pkg` (planned).
 
 <a id="distd-16"></a>
 
 ## DISTD-16: Mirror commit `[STABLE]`
 
-> The commit the mirror builds for a release: its tree the Git render, its parent base or the head of the line it joins.
+> The commit the mirror builds for a release: its tree the Git render, its parent `git.sync.base` (two-way) or the head of the branch it joins.
 
 #### Definition
 
-The mirror is the `mirror` command, the only writer of a `git` DISTD-02 destination from this repository; a push is
-its write of one VERSD-04 release. The mirror commit of a release is the commit it builds:
+The mirror is the only writer of a `git` DISTD-02 destination from this repository: the `mirror` command once it
+exists (DISTI-07); today `scripts/forge-mirror.sh` for the one entry it serves. A push is its write of one VERSD-04
+release. The mirror commit of a release is the commit it builds:
 
 - its tree: the DISTD-06 `git` render, plus, with `two-way`, the DISTD-13 destination-only files of its parent;
-- its parent: `git.sync.base` with `two-way`, else the head of the DISTD-09 line it joins; none only on a branch the
+- its parent: `git.sync.base` with `two-way`, else the head of the DISTD-09 branch it joins; none only on a branch the
   mirror creates.
 
 The same release on the same parent gives the same DISTD-07 compared files.
 
 #### Test
 
-`./fhevm-npm-cli mirror build <key> <tag>` prints the mirror commit; run twice, it lists the same compared files
-(planned).
+A destination commit is a mirror commit when its tree equals that of `./fhevm-npm-cli mirror build <key> <tag>` on
+DISTD-07 compared files (planned).

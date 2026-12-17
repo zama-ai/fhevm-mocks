@@ -17,13 +17,14 @@ Parameters:
 #### Rule
 
 Terms: TOPOD-03 workspace manifest, TOPOD-06 published package, DISTD-01 distribution entry, DISTD-02 destination,
-DISTD-08 since, DISTD-09 layout, DISTD-10 sync mode, DISTD-13 destination-only file, DISTD-14 origin.
+DISTD-08 since, DISTD-09 layout, DISTD-10 sync mode, DISTD-13 destination-only file, DISTD-14
+previous-generation origin.
 
 Scope: `distribution` and `consumerTests` of every entry of the workspace manifest, and
 `generations.<family>.previous`, against `{param:root}/fhevm-npm/schemas/npm-manifest.schema.json`. Level: schema.
 
 **DISTR-01.1** Only a `kind: published` entry carries `distribution`. `distribution` holds at least one of `npm`,
-`git`, `soldeer`, and no other key. `soldeer` requires `npm.release: here`; `consumerTests` requires `npm`.
+`git`, `soldeer`, and no other key. `soldeer` requires `npm.release: here`; `consumerTests` requires `distribution.npm`, on any entry.
 
 **DISTR-01.2** `npm.release` is `here` or `none`. `npm.since`, `X.Y.Z` without a prerelease part, is required with
 `here` and absent with `none`.
@@ -74,7 +75,8 @@ Parameters:
 
 #### Rule
 
-Terms: TOPOD-03 workspace manifest, TOPOD-06 published package, DISTD-01 distribution entry, DISTD-14 origin.
+Terms: TOPOD-03 workspace manifest, TOPOD-06 published package, DISTD-01 distribution entry, DISTD-14
+previous-generation origin.
 
 Scope: every entry of the workspace manifest's `packages`, and the `path` of each `generations.<family>.previous`.
 Level: CEL.
@@ -137,12 +139,13 @@ Parameters:
 
 #### Rule
 
-Terms: TOPOD-03 workspace manifest, DISTD-01 distribution entry, DISTD-02 destination.
+Terms: TOPOD-03 workspace manifest, DISTD-01 distribution entry, DISTD-02 destination, VENDD-06 same GitHub
+repository.
 
 Scope: `git.repository` of every distribution entry. Level: CEL.
 
-**DISTR-04.1** No two entries of the workspace manifest have the same `git.repository`, compared without a
-trailing `.git` and without case.
+**DISTR-04.1** No two entries of the workspace manifest have `git.repository` values that name the VENDD-06 same
+GitHub repository. The schema pattern refuses a trailing `/`, so the expression drops only a trailing `.git`.
 
 #### Check
 
@@ -198,7 +201,8 @@ npm-publish action. A workflow that calls one is covered by the guard of the cal
 **DISTR-06.1** The publish guard runs before the job's first write to npmjs.com, in that job or in a job it `needs`,
 on the same payload expression as the job chain's `publish pack`; a non-zero exit stops the job.
 
-**DISTR-06.2** The same guard refuses a run whose ref is not the release branch of the VERSD-05 branch release line.
+**DISTR-06.2** The same guard refuses a run whose ref is not the VERSD-05 release branch; with no branch release line,
+it refuses every run.
 No workflow writes that branch as a literal, such as `ALLOWED_REF`.
 
 To add a publish job: add the guard first.
@@ -372,10 +376,10 @@ release's `git` render.
 absent or on the commit DISTD-09 names.
 
 **DISTR-11.4** `main` moves only forward: the mirror moves it only to a release higher than the one it holds, by a
-fast-forward or, under `lines` onto a new line, by a forced update. After the fact, under `lines`, `main` is at the
+fast-forward or, under `lines` onto a new branch, by a forced update. After the fact, under `lines`, `main` is at the
 highest release.
 
-**DISTR-11.5** The mirror writes only at a release, and only the refs its layout owns. With `one-way`, every commit
+**DISTR-11.5** The mirror writes only for a VERSD-04 release, once per release, and only the refs its layout owns. With `one-way`, every commit
 on an owned ref is a mirror commit, the merge commit of the mirror's own pull request `mirror-<tag>`, or the first
 commit of `main` when the mirror created it.
 
@@ -415,7 +419,7 @@ Scope: the `git` destination of every distribution entry with `git.sync.mode: tw
 TypeScript, network.
 
 **DISTR-12.1** The DISTD-10 state "rewritten" is a finding. The first write is an import; a push runs only in state
-"in sync" or "ahead" (when: DISTR-11.5), and its merge commit is pinned to the mirror commit the run tested.
+"in sync" or "ahead" (when: DISTR-11.5), and its pull request merges exactly the mirror commit the run tested.
 
 Once `git.sync.base` is set:
 

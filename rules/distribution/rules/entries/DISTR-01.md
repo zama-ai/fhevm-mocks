@@ -10,13 +10,14 @@ params:
 ## Rule
 
 Terms: TOPOD-03 workspace manifest, TOPOD-06 published package, DISTD-01 distribution entry, DISTD-02 destination,
-DISTD-08 since, DISTD-09 layout, DISTD-10 sync mode, DISTD-13 destination-only file, DISTD-14 origin.
+DISTD-08 since, DISTD-09 layout, DISTD-10 sync mode, DISTD-13 destination-only file, DISTD-14
+previous-generation origin.
 
 Scope: `distribution` and `consumerTests` of every entry of the workspace manifest, and
 `generations.<family>.previous`, against `{param:root}/fhevm-npm/schemas/npm-manifest.schema.json`. Level: schema.
 
 **DISTR-01.1** Only a `kind: published` entry carries `distribution`. `distribution` holds at least one of `npm`,
-`git`, `soldeer`, and no other key. `soldeer` requires `npm.release: here`; `consumerTests` requires `npm`.
+`git`, `soldeer`, and no other key. `soldeer` requires `npm.release: here`; `consumerTests` requires `distribution.npm`, on any entry.
 
 **DISTR-01.2** `npm.release` is `here` or `none`. `npm.since`, `X.Y.Z` without a prerelease part, is required with
 `here` and absent with `none`.

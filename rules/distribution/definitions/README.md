@@ -35,33 +35,33 @@ To read the full text of every live definition on one page, open [groups/all.md]
 
 ## Declaration
 
-| ID                                          | Name                    | Aliases                 | Short definition                                                                                                                          | Issues |
-| ------------------------------------------- | ----------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| [DISTD-01](entries/DISTD-01.md) `[STABLE]`  | Distribution entry      |                         | The workspace manifest entry of a published package that carries `distribution`; its payload is the folder of its key.                    |        |
-| [DISTD-03](entries/DISTD-03.md) `[RETIRED]` | Release                 |                         | Replaced by VERSD-04.                                                                                                                     |        |
-| [DISTD-04](entries/DISTD-04.md) `[STABLE]`  | npm-distributed package | npm-distributed payload | A distribution entry whose `distribution` has the key `npm`: npm-published with `release: here`, not released with `none`.                |        |
-| [DISTD-05](entries/DISTD-05.md) `[STABLE]`  | Git-only entry          |                         | A distribution entry with a `git` destination and no npm release: no `npm`, or `npm.release: none`.                                       |        |
-| [DISTD-14](entries/DISTD-14.md) `[STABLE]`  | Origin                  |                         | Where the previous generation's folder is copied from: a repository, its owning branch, a pinned commit, and the files allowed to differ. |        |
-| [DISTD-15](entries/DISTD-15.md) `[STABLE]`  | Publish guard           |                         | The command that refuses to publish to npmjs.com a payload the manifest does not mark npm-published.                                      |        |
+| ID                                          | Name                       | Aliases                                      | Short definition                                                                                                                          | Issues |
+| ------------------------------------------- | -------------------------- | -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| [DISTD-01](entries/DISTD-01.md) `[STABLE]`  | Distribution entry         |                                              | The workspace manifest entry of a published package that carries `distribution`; its payload is the folder of its key.                    |        |
+| [DISTD-03](entries/DISTD-03.md) `[RETIRED]` | Release                    |                                              | Replaced by VERSD-04.                                                                                                                     |        |
+| [DISTD-04](entries/DISTD-04.md) `[STABLE]`  | npm-distributed package    | npm-distributed payload, npm-published entry | A distribution entry whose `distribution` has the key `npm`: npm-published with `release: here`, not npm-published with `none`.           |        |
+| [DISTD-05](entries/DISTD-05.md) `[STABLE]`  | Git-only entry             |                                              | A distribution entry with a `git` destination and no npm release: no `npm`, or `npm.release: none`.                                       |        |
+| [DISTD-14](entries/DISTD-14.md) `[STABLE]`  | Previous-generation origin |                                              | Where the previous generation's folder is copied from: a repository, its owning branch, a pinned commit, and the files allowed to differ. |        |
+| [DISTD-15](entries/DISTD-15.md) `[STABLE]`  | Publish guard              |                                              | The check that refuses to publish to npmjs.com a payload the manifest does not mark npm-published.                                        |        |
 
 ## Destinations
 
-| ID                                           | Name          | Aliases | Short definition                                                                                                              | Issues |
-| -------------------------------------------- | ------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- | ------ |
-| [DISTD-02](entries/DISTD-02.md) `[EVOLVING]` | Destination   |         | A place outside the repository that holds the releases of a distribution entry: npm, Git or Soldeer.                          |        |
-| [DISTD-06](entries/DISTD-06.md) `[EVOLVING]` | Render        |         | The files a destination must hold for a release, built from the payload at the release commit as that destination requires.   |        |
-| [DISTD-07](entries/DISTD-07.md) `[STABLE]`   | Compared file |         | A file that a comparison between a Git destination and a render reads: neither generated at render time nor destination-only. |        |
-| [DISTD-08](entries/DISTD-08.md) `[STABLE]`   | Since         |         | The first release a destination must hold, and from which it holds every release; `null` means none there yet.                |        |
+| ID                                           | Name          | Aliases | Short definition                                                                                                                   | Issues |
+| -------------------------------------------- | ------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| [DISTD-02](entries/DISTD-02.md) `[EVOLVING]` | Destination   |         | A place outside the repository that holds the releases of a distribution entry: npm, Git or Soldeer.                               |        |
+| [DISTD-06](entries/DISTD-06.md) `[EVOLVING]` | Render        |         | The files a destination must hold for a release, built from the payload at the release commit as that destination requires.        |        |
+| [DISTD-07](entries/DISTD-07.md) `[STABLE]`   | Compared file |         | A file that a comparison between a Git destination and a render reads: neither generated at render time nor destination-only.      |        |
+| [DISTD-08](entries/DISTD-08.md) `[STABLE]`   | Since         |         | The first release a destination must hold, and from which it holds every release of its branch's line; `null`: none from here yet. |        |
 
 ## Git mirror
 
-| ID                                         | Name                  | Aliases | Short definition                                                                                                                       | Issues |
-| ------------------------------------------ | --------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| [DISTD-09](entries/DISTD-09.md) `[STABLE]` | Layout                |         | Where a Git destination puts each release: `lines` (a branch per `X.Y`, and `main`) or `main` only; it names the refs the mirror owns. |        |
-| [DISTD-10](entries/DISTD-10.md) `[STABLE]` | Sync mode             |         | Who may commit to a Git destination: `one-way`, the mirror only; `two-way`, others too, reconciled through a base.                     |        |
-| [DISTD-11](entries/DISTD-11.md) `[STABLE]` | Import                |         | Bringing the changes of a two-way Git destination, from base to theirs, back into the payload.                                         |        |
-| [DISTD-12](entries/DISTD-12.md) `[STABLE]` | Owned value           |         | A value in a file of a Git destination that this repository decides and the destination only renders.                                  |        |
-| [DISTD-13](entries/DISTD-13.md) `[STABLE]` | Destination-only file |         | A file of a two-way Git destination that matches `git.destinationOnly`: the destination owns it, the payload never holds it.           |        |
-| [DISTD-16](entries/DISTD-16.md) `[STABLE]` | Mirror commit         |         | The commit the mirror builds for a release: its tree the Git render, its parent base or the head of the line it joins.                 |        |
+| ID                                         | Name                  | Aliases | Short definition                                                                                                                              | Issues |
+| ------------------------------------------ | --------------------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| [DISTD-09](entries/DISTD-09.md) `[STABLE]` | Layout                |         | Where a Git destination puts each release: `lines` (a branch per `X.Y`, and `main`) or `main` only; it names the refs the mirror owns.        |        |
+| [DISTD-10](entries/DISTD-10.md) `[STABLE]` | Sync mode             |         | Who may commit to a Git destination: `one-way`, the mirror only; `two-way`, others too, reconciled through a base.                            |        |
+| [DISTD-11](entries/DISTD-11.md) `[STABLE]` | Import                |         | Bringing the changes of a two-way Git destination, from base to theirs, back into the payload.                                                |        |
+| [DISTD-12](entries/DISTD-12.md) `[STABLE]` | Owned value           |         | A value in a file of a Git destination that this repository decides and the DISTD-06 render writes.                                           |        |
+| [DISTD-13](entries/DISTD-13.md) `[STABLE]` | Destination-only file |         | A file of a two-way Git destination that matches `git.destinationOnly`: the destination owns it, the payload never holds it.                  |        |
+| [DISTD-16](entries/DISTD-16.md) `[STABLE]` | Mirror commit         |         | The commit the mirror builds for a release: its tree the Git render, its parent `git.sync.base` (two-way) or the head of the branch it joins. |        |
 
 <!-- END GENERATED INDEX -->

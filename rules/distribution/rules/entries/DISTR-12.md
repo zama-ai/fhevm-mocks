@@ -19,7 +19,7 @@ Scope: the `git` destination of every distribution entry with `git.sync.mode: tw
 TypeScript, network.
 
 **DISTR-12.1** The DISTD-10 state "rewritten" is a finding. The first write is an import; a push runs only in state
-"in sync" or "ahead" (when: DISTR-11.5), and its merge commit is pinned to the mirror commit the run tested.
+"in sync" or "ahead" (when: DISTR-11.5), and its pull request merges exactly the mirror commit the run tested.
 
 Once `git.sync.base` is set:
 

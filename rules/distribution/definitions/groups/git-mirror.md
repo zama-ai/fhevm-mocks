@@ -12,14 +12,14 @@ How a Git destination holds its releases, and how a two-way one comes back. This
 
 #### Definition
 
-The layout of a `git` DISTD-02 destination, `git.history.layout`, names the line each VERSD-04 release joins:
+The layout of a `git` DISTD-02 destination, `git.history.layout`, names the branch each VERSD-04 release joins:
 
 - `lines`: `release/X.Y.x`, and `main` at the highest release;
 - `main`: `main`.
 
 On a branch the mirror creates, the release is its DISTD-16 mirror commit. Otherwise it joins through the branch
-`mirror-<tag>`, holding the mirror commit, merged into the line by a pull request with a merge commit. The tag
-`vX.Y.Z` is on the commit of the line whose DISTD-07 compared files equal the render: the mirror commit, or that merge
+`mirror-<tag>`, holding the mirror commit, merged into the branch by a pull request with a merge commit. The tag
+`vX.Y.Z` is on the commit of the branch whose DISTD-07 compared files equal the render: the mirror commit, or that merge
 commit.
 
 The refs the mirror owns are the branches its layout names, the tags of the releases from `git.history.since`, and
@@ -40,11 +40,11 @@ The refs the mirror owns are the branches its layout names, the tags of the rele
 The sync mode of a `git` DISTD-02 destination, `git.sync.mode`, is one of two:
 
 - `one-way`: only the mirror (DISTD-16) writes commits on a DISTD-09 owned ref.
-- `two-way`: others may commit to `main`. Ours is the payload, theirs the head of `main`. Base (`git.sync.base`) is
+- `two-way`: others may commit to `main`. Ours is the payload at the checked-out commit, theirs the head of `main`. Base (`git.sync.base`) is
   the commit of `main` both last agreed on: the tagged commit of the last push, or theirs at the last import.
   `git.sync.baseSource` is the commit of this repository that produced it: the release commit of the push, or the
-  commit holding exactly the import of theirs, before ours is merged on top. At `git.sync.baseSource`, the DISTD-06
-  render of ours equals base on DISTD-07 compared files.
+  commit holding exactly the import of theirs, before ours is merged on top. The base invariant: the DISTD-06 render of
+  the payload at `git.sync.baseSource` equals base on DISTD-07 compared files.
 
 A fetch puts a `two-way` destination in the first state that fits, in this order: no base (`git.sync.base` is `null`);
 rewritten (theirs does not descend from base); then, on compared files, in sync (theirs and ours unchanged since base),
@@ -75,7 +75,7 @@ DISTR-12.
 
 ## DISTD-12: Owned value `[STABLE]`
 
-> A value in a file of a Git destination that this repository decides and the destination only renders.
+> A value in a file of a Git destination that this repository decides and the DISTD-06 render writes.
 
 #### Definition
 
@@ -109,20 +109,21 @@ relative to the destination's root. It is not a DISTD-07 compared file.
 
 ## DISTD-16: Mirror commit `[STABLE]`
 
-> The commit the mirror builds for a release: its tree the Git render, its parent base or the head of the line it joins.
+> The commit the mirror builds for a release: its tree the Git render, its parent `git.sync.base` (two-way) or the head of the branch it joins.
 
 #### Definition
 
-The mirror is the `mirror` command, the only writer of a `git` DISTD-02 destination from this repository; a push is
-its write of one VERSD-04 release. The mirror commit of a release is the commit it builds:
+The mirror is the only writer of a `git` DISTD-02 destination from this repository: the `mirror` command once it
+exists (DISTI-07); today `scripts/forge-mirror.sh` for the one entry it serves. A push is its write of one VERSD-04
+release. The mirror commit of a release is the commit it builds:
 
 - its tree: the DISTD-06 `git` render, plus, with `two-way`, the DISTD-13 destination-only files of its parent;
-- its parent: `git.sync.base` with `two-way`, else the head of the DISTD-09 line it joins; none only on a branch the
+- its parent: `git.sync.base` with `two-way`, else the head of the DISTD-09 branch it joins; none only on a branch the
   mirror creates.
 
 The same release on the same parent gives the same DISTD-07 compared files.
 
 #### Test
 
-`./fhevm-npm-cli mirror build <key> <tag>` prints the mirror commit; run twice, it lists the same compared files
-(planned).
+A destination commit is a mirror commit when its tree equals that of `./fhevm-npm-cli mirror build <key> <tag>` on
+DISTD-07 compared files (planned).

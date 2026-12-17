@@ -1,4 +1,5 @@
-// DISTR-04.1: no two entries have the same git.repository, compared without a trailing .git and without case.
+// DISTR-04.1: no two entries name the VENDD-06 same GitHub repository; the schema refuses a trailing /, so only a
+// trailing .git is dropped, and case is ignored.
 // Why: one manifest gives every payload the same X.Y (VERSR-01.4, with its exemption of a 0.0.0 package with no
 // release), so two entries on one repository would claim the same releases and lines.
 self.packages.filter(k, has(self.packages[k].distribution) && has(self.packages[k].distribution.git)

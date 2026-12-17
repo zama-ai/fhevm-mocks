@@ -18,7 +18,7 @@ A distribution entry is an entry of the TOPOD-03 workspace manifest, of a TOPOD-
 
 #### Test
 
-`./fhevm-npm-cli list-distributions` lists its key (planned).
+`./fhevm-npm-cli version list` prints a non-empty `distribution` column for its key.
 
 #### Examples
 
@@ -29,9 +29,9 @@ A distribution entry is an entry of the TOPOD-03 workspace manifest, of a TOPOD-
 
 ## DISTD-04: npm-distributed package `[STABLE]`
 
-> A distribution entry whose `distribution` has the key `npm`: npm-published with `release: here`, not released with `none`.
+> A distribution entry whose `distribution` has the key `npm`: npm-published with `release: here`, not npm-published with `none`.
 
-Aliases: npm-distributed payload.
+Aliases: npm-distributed payload, npm-published entry.
 
 #### Definition
 
@@ -40,15 +40,20 @@ An npm-distributed package is a DISTD-01 distribution entry whose `distribution`
 
 - **npm-published**, `here`: npmjs.com holds every release from DISTD-08 `npm.since`; this branch's release process
   publishes it;
-- **not released**, `none`: this branch does not publish it.
+- **not npm-published**, `none`: this branch does not publish it to npmjs.com; it still has VERSD-04 releases.
+
+An npm-published entry is one whose `npm.release` is `here`. "This branch" is the release branch of the VERSD-05 line of
+the manifest's commit; a topic branch declares what that release branch will publish once merged. The rules on npm
+packages (NR-48, NR-52 to NR-54, NR-63) apply to both.
 
 #### Test
 
-`./fhevm-npm-cli path-status <key>` prints `npm: here` or `npm: none` (planned).
+`./fhevm-npm-cli version list` prints, in the `distribution` column of its key, `npm` or `npm+…` (npm-published) or
+`npm:none`.
 
 #### Examples
 
-- ✅ `./hardhat/v2/plugin/pkg`: an npm-distributed package, not released.
+- ✅ `./hardhat/v2/plugin/pkg`: an npm-distributed package, not npm-published.
 - ❌ `./hardhat/v3/fhevm-hardhat-template/pkg`: no `npm` key, a DISTD-05 Git-only entry.
 
 <a id="distd-05"></a>
@@ -64,7 +69,7 @@ npm-published.
 
 #### Test
 
-`./fhevm-npm-cli path-status <key>` prints `git-only` (planned).
+`./fhevm-npm-cli version list` prints, in the `distribution` column of its key, `git` with no `npm`, or `npm:none+git`.
 
 #### Examples
 
@@ -73,15 +78,16 @@ npm-published.
 
 <a id="distd-14"></a>
 
-## DISTD-14: Origin `[STABLE]`
+## DISTD-14: Previous-generation origin `[STABLE]`
 
 > Where the previous generation's folder is copied from: a repository, its owning branch, a pinned commit, and the files allowed to differ.
 
 #### Definition
 
-The origin of the previous ND-02 live generation, `generations.<family>.previous.origin`, says that its folder
-`previous.path` is a copy of the same folder of `repository` at `pin.commit`, reachable from `branch`, the release
-branch that owns the generation. `pin.tag`, optional, names that commit. `differs` lists the files, relative to
+The previous-generation origin of the previous ND-02 live generation, `generations.<family>.previous.origin`, says
+that its folder `previous.path` is a copy of the same folder of `repository` at `pin.commit`, reachable from `branch`,
+the release branch that owns the generation. `pin` has the shape of the VENDD-03 pin: `commit` decides, and `tag`,
+optional, names that commit. `differs` lists the files, relative to
 `path`, that may differ from the pin or exist only here. `null`: no branch owns the generation, and nothing is
 compared. NR-27 rules the copy.
 
@@ -93,13 +99,14 @@ compared. NR-27 rules the copy.
 
 ## DISTD-15: Publish guard `[STABLE]`
 
-> The command that refuses to publish to npmjs.com a payload the manifest does not mark npm-published.
+> The check that refuses to publish to npmjs.com a payload the manifest does not mark npm-published.
 
 #### Definition
 
-The publish guard is the command `distribution can-publish <key> --to npm`: exit 0 when the entry is DISTD-04
-npm-published, 1 otherwise. Where it runs: DISTR-06.
+The publish guard is a check that exits 0 when the entry is DISTD-04 npm-published, 1 otherwise; its command will be
+`distribution can-publish <key> --to npm` (DISTI-04). No job runs one today. Where it must run: DISTR-06.
 
 #### Test
 
-`./fhevm-npm-cli distribution can-publish <key> --to npm` exits 0 (planned).
+`./fhevm-npm-cli distribution can-publish <key> --to npm` exits 0 on an npm-published key, 1 on
+`./hardhat/v2/plugin/pkg` (planned).

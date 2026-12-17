@@ -19,7 +19,8 @@ npm-publish action. A workflow that calls one is covered by the guard of the cal
 **DISTR-06.1** The publish guard runs before the job's first write to npmjs.com, in that job or in a job it `needs`,
 on the same payload expression as the job chain's `publish pack`; a non-zero exit stops the job.
 
-**DISTR-06.2** The same guard refuses a run whose ref is not the release branch of the VERSD-05 branch release line.
+**DISTR-06.2** The same guard refuses a run whose ref is not the VERSD-05 release branch; with no branch release line,
+it refuses every run.
 No workflow writes that branch as a literal, such as `ALLOWED_REF`.
 
 To add a publish job: add the guard first.
