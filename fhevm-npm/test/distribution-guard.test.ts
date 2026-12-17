@@ -89,6 +89,30 @@ test('DISTR-06.2: with no branch release line, every run is refused', () => {
   });
 });
 
+test('git: a payload with a git destination may go there; one with no distribution may not (DISTI-10)', () => {
+  assert.deepEqual(canPublish({ manifest: MANIFEST, key: './foundry/forge-fhevm-std/pkg', to: 'git' }), []);
+  assert.deepEqual(canPublish({ manifest: MANIFEST, key: './hardhat/v3/fhevm-hardhat-template/pkg', to: 'git' }), []);
+  assert.deepEqual(canPublish({ manifest: MANIFEST, key: './common', to: 'git' }), [
+    './common has no git destination: it has no distribution (DISTD-01)',
+  ]);
+  assert.deepEqual(
+    canPublish({ manifest: MANIFEST, key: './foundry/forge-fhevm-std/pkg', to: 'git', ref: 'refs/heads/main' }),
+    [
+      'the run is on refs/heads/main; publishing is allowed only from refs/heads/release/0.14.x, the VERSD-05 release branch',
+    ],
+  );
+});
+
+test('soldeer: a payload with a soldeer destination may go there; a Git-only one may not (DISTI-10)', () => {
+  assert.deepEqual(
+    canPublish({ manifest: MANIFEST, key: './foundry/forge-fhevm-std/pkg', to: 'soldeer', ref: RELEASE_REF }),
+    [],
+  );
+  assert.deepEqual(canPublish({ manifest: MANIFEST, key: './hardhat/v3/fhevm-hardhat-template/pkg', to: 'soldeer' }), [
+    './hardhat/v3/fhevm-hardhat-template/pkg has no soldeer destination: its distribution does not name soldeer (DISTD-01)',
+  ]);
+});
+
 test('the CLI: distribution can-publish exits 0 on an npm-published key, 1 on the Hardhat 2 plugin', () => {
   const run = (args: readonly string[]) =>
     spawnSync(process.execPath, [CLI, 'distribution', 'can-publish', ...args], { encoding: 'utf8' });
@@ -104,4 +128,16 @@ test('the CLI: distribution can-publish exits 0 on an npm-published key, 1 on th
   const ref = run(['./foundry/forge-fhevm-std/pkg', '--to', 'npm', '--ref', 'refs/heads/topic']);
   assert.equal(ref.status, 1);
   assert.match(ref.stderr, /the run is on refs\/heads\/topic/);
+
+  const git = run(['./hardhat/v3/fhevm-hardhat-template/pkg', '--to', 'git']);
+  assert.equal(git.status, 0, git.stderr);
+  assert.match(git.stdout, /may be published to git/);
+
+  const soldeer = run(['./hardhat/v3/fhevm-hardhat-template/pkg', '--to', 'soldeer']);
+  assert.equal(soldeer.status, 1);
+  assert.match(soldeer.stderr, /has no soldeer destination/);
+
+  const unknown = run(['./foundry/forge-fhevm-std/pkg', '--to', 'ftp']);
+  assert.notEqual(unknown.status, 0);
+  assert.match(unknown.stderr, /--to ftp: use one of npm, git, soldeer/);
 });

@@ -42,7 +42,7 @@ To read the full text of every live definition on one page, open [groups/all.md]
 | [DISTD-04](entries/DISTD-04.md) `[STABLE]`  | npm-distributed package    | npm-distributed payload, npm-published entry | A distribution entry whose `distribution` has the key `npm`: npm-published with `release: here`, not npm-published with `none`.           |        |
 | [DISTD-05](entries/DISTD-05.md) `[STABLE]`  | Git-only entry             |                                              | A distribution entry with a `git` destination and no npm release: no `npm`, or `npm.release: none`.                                       |        |
 | [DISTD-14](entries/DISTD-14.md) `[STABLE]`  | Previous-generation origin |                                              | Where the previous generation's folder is copied from: a repository, its owning branch, a pinned commit, and the files allowed to differ. |        |
-| [DISTD-15](entries/DISTD-15.md) `[STABLE]`  | Publish guard              |                                              | The check that refuses to publish to npmjs.com a payload the manifest does not mark npm-published.                                        |        |
+| [DISTD-15](entries/DISTD-15.md) `[STABLE]`  | Publish guard              |                                              | The check that refuses to publish a payload to a destination the manifest does not give it.                                               |        |
 
 ## Destinations
 

@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import type { DestinationInspection } from '../base/checks/destinations.ts';
 import { type MirrorIo, type MirrorOptions, type MirrorStep, githubSlug, runMirror } from '../base/mirror.ts';
 import type { NpmManifest } from '../manifest.ts';
@@ -430,12 +430,30 @@ withWorld(
 );
 
 withWorld(
-  'a rendered or two-way entry is refused: it comes with the two-way engine',
+  'a rendered or two-way entry is refused: it goes through mirror import and git-sync',
   async (world) => {
     assert.equal(await step(world, 'status', 'v0.14.0'), 1);
   },
   ['0.14.0'],
   manifestOf('rendered'),
+);
+
+withWorld(
+  'the publish guard runs first: an entry with no git destination is refused by can-publish --to git (DISTI-10)',
+  async (world) => {
+    const errors = mock.method(console, 'error', () => undefined);
+    try {
+      assert.equal(await step(world, 'status', 'v0.14.0'), 1);
+    } finally {
+      errors.mock.restore();
+    }
+    assert.deepEqual(
+      errors.mock.calls.map((call) => call.arguments[0]),
+      [`mirror: ${KEY} has no git destination: its distribution does not name git (DISTD-01)`],
+    );
+  },
+  ['0.14.0'],
+  { packages: { [KEY]: { distribution: { npm: { release: 'here', since: '0.14.0' } } } } } as unknown as NpmManifest,
 );
 
 /** Two lines on the mirror, by hand: release/0.13.x holds v0.13.0, release/0.14.x v0.14.0, both tagged; main on v0.13.0. */

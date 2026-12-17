@@ -1,5 +1,6 @@
 import type { RegCommandInput } from './commands/reg.ts';
 import { Command, InvalidArgumentError, Option } from 'commander';
+import { PUBLISH_DESTINATIONS, type PublishDestination } from './base/distribution-guard.ts';
 import { MIRROR_STEPS, type MirrorOptions, type MirrorStep } from './base/mirror.ts';
 import { CONTAINED_KINDS, type ContainedKind } from './base/path-status.ts';
 import { resolve } from 'node:path';
@@ -175,7 +176,7 @@ export type CliOptions = {
   | {
       readonly command: 'distribution-can-publish';
       readonly key: string;
-      readonly to: 'npm';
+      readonly to: PublishDestination;
       readonly ref?: string;
     }
   | {
@@ -446,7 +447,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
         readonly keep: boolean;
       }
     | undefined;
-  let canPublishRequest: { readonly key: string; readonly to: 'npm'; readonly ref?: string } | undefined;
+  let canPublishRequest: { readonly key: string; readonly to: PublishDestination; readonly ref?: string } | undefined;
   let publishRehearse: { readonly auditLevel: AuditLevel; readonly outDir?: string } | undefined;
   let publishCheck:
     | {
@@ -1353,17 +1354,18 @@ Why:
   distribution
     .command('can-publish <key>')
     .description(
-      'The publish guard (DISTD-15): exit 0 when npm-manifest.json marks the payload npm-published (npm.release ' +
-        'here) and, with --ref, the ref is the release branch of the current generation; exit 1 with the reason ' +
-        'otherwise, exit 2 when the manifest cannot be read. Each workflow job that publishes to npmjs.com runs it ' +
-        'first (DISTR-06). Example: distribution can-publish ./foundry/forge-fhevm-std/pkg --to npm --ref ' +
-        '"$GITHUB_REF"',
+      'The publish guard (DISTD-15): exit 0 when npm-manifest.json lets the payload go to the destination (--to npm: ' +
+        'npm-published, npm.release here; --to git or --to soldeer: its distribution names that destination) and, ' +
+        'with --ref, the ref is the release branch of the current generation; exit 1 with the reason otherwise, exit ' +
+        '2 when the manifest cannot be read. Each workflow job that publishes to npmjs.com runs it first (DISTR-06). ' +
+        'Example: distribution can-publish ./foundry/forge-fhevm-std/pkg --to npm --ref "$GITHUB_REF"',
     )
-    .requiredOption('--to <destination>', 'the destination; only npm today')
+    .requiredOption('--to <destination>', `the destination: ${PUBLISH_DESTINATIONS.join(', ')}`)
     .option('--ref <ref>', 'the ref of the run, such as refs/heads/release/0.14.x; refused unless the release branch')
     .action((key: string, options: { readonly to: string; readonly ref?: string }) => {
-      if (options.to !== 'npm') throw new Error(`--to ${options.to}: only npm is a destination today`);
-      canPublishRequest = { key, to: 'npm', ...(options.ref === undefined ? {} : { ref: options.ref }) };
+      const to = PUBLISH_DESTINATIONS.find((destination) => destination === options.to);
+      if (to === undefined) throw new Error(`--to ${options.to}: use one of ${PUBLISH_DESTINATIONS.join(', ')}`);
+      canPublishRequest = { key, to, ...(options.ref === undefined ? {} : { ref: options.ref }) };
     });
   // The publication group: what npmjs.com will see, and in which order payloads must get there.
   const publish = program

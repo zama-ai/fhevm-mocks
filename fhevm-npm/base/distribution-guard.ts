@@ -1,16 +1,20 @@
-// The publish guard (DISTD-15): whether the manifest lets a payload go to npmjs.com, and from which ref. Each workflow
-// job that publishes to npmjs.com runs it first (DISTR-06); `check distribution guards` proves that it does.
+// The publish guard (DISTD-15): whether the manifest lets a payload go to a destination (npmjs.com, its Git repository,
+// Soldeer), and from which ref. Each workflow job that publishes to npmjs.com runs it first (DISTR-06); `check
+// distribution guards` proves that it does. The mirror engine runs it with `--to git` before any step.
 
 import type { NpmManifest } from '../manifest.ts';
 import { posix } from 'node:path';
 import { releaseBranchOf } from './generation-names.ts';
 
+export const PUBLISH_DESTINATIONS = ['npm', 'git', 'soldeer'] as const;
+export type PublishDestination = (typeof PUBLISH_DESTINATIONS)[number];
+
 export type CanPublishInput = {
   readonly manifest: NpmManifest;
   /** The payload's key in `packages`, as `./foundry/forge-fhevm-std/pkg`. */
   readonly key: string;
-  /** The destination; only npm today. */
-  readonly to: 'npm';
+  /** The destination. */
+  readonly to: PublishDestination;
   /** The ref of the run, as `refs/heads/release/0.14.x`; absent, the ref is not judged. */
   readonly ref?: string | undefined;
 };
@@ -36,17 +40,24 @@ export function releaseBranch(manifest: NpmManifest): ReleaseBranch {
 }
 
 /**
- * Why the payload may not go to `to` from `ref`: empty when it may. It may when its entry is DISTD-04 npm-published
- * (`npm.release: here`) and, given a ref, the ref is the VERSD-05 release branch (DISTR-06.2).
+ * Why the payload may not go to `to` from `ref`: empty when it may. To npm, it may when its entry is DISTD-04
+ * npm-published (`npm.release: here`); to git or soldeer, when its distribution names that destination (DISTD-01).
+ * Given a ref, the ref must also be the VERSD-05 release branch (DISTR-06.2).
  */
 export function canPublish(input: CanPublishInput): readonly string[] {
-  const { manifest, key, ref } = input;
+  const { manifest, key, ref, to } = input;
   const entry = manifest.packages[key];
   if (entry === undefined) return [`'${key}' is not an entry of npm-manifest.json`];
 
   const refusals: string[] = [];
   const npm = entry.distribution?.npm;
-  if (entry.distribution === undefined) {
+  if (to !== 'npm') {
+    if (entry.distribution === undefined) {
+      refusals.push(`${key} has no ${to} destination: it has no distribution (DISTD-01)`);
+    } else if (entry.distribution[to] === undefined) {
+      refusals.push(`${key} has no ${to} destination: its distribution does not name ${to} (DISTD-01)`);
+    }
+  } else if (entry.distribution === undefined) {
     refusals.push(`${key} has no npm destination: it has no distribution (DISTD-04)`);
   } else if (npm === undefined) {
     refusals.push(`${key} has no npm destination: its distribution does not name npm (DISTD-04)`);

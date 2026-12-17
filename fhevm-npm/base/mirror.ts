@@ -9,9 +9,11 @@
 // rebuilds and compares, the local preview and the release commit the destination's line holds alike. Only
 // `publish` creates a tag. `main` moves the destination's main forward to its highest published release (10.4).
 //
-// Today only `git.content.kind: tree` with `git.history.layout: lines` and `git.sync.mode: one-way` runs here; the
-// rendered, two-way payload comes with step 3.11.
+// Only `git.content.kind: tree` with `git.history.layout: lines` and `git.sync.mode: one-way` runs here; a two-way
+// destination goes through `mirror import` and `check distribution git-sync` (two-way.ts). Before any step, the
+// publish guard `can-publish --to git` (DISTD-15).
 
+import { canPublish } from './distribution-guard.ts';
 import { spawnSync } from 'node:child_process';
 
 import type { NpmManifest } from '../manifest.ts';
@@ -145,6 +147,9 @@ export async function runMirror(input: MirrorInput, io?: MirrorIo): Promise<0 | 
   const key = normalizeKey(input.key);
   const effectiveIo = io ?? processIo(input.workspaceRoot, input.manifest, key);
   try {
+    // The publish guard (DISTD-15) before any step: the manifest must name a git destination (DISTI-10).
+    const refusals = canPublish({ manifest: input.manifest, key, to: 'git' });
+    if (refusals.length > 0) throw new MirrorFailure(refusals.join('; '));
     const entry = mirrorEntry(input.manifest, key);
     const tags = input.all
       ? releasesOfThisLine(input.workspaceRoot, input.manifest, key, entry.since)
@@ -175,7 +180,8 @@ function mirrorEntry(manifest: NpmManifest, key: string): MirrorEntry {
   if (git.content.kind !== 'tree' || git.history.layout !== 'lines' || git.sync.mode !== 'one-way') {
     throw new MirrorFailure(
       `${key}: the engine mirrors git.content.kind tree, layout lines, sync one-way only; ` +
-        `${git.content.kind}/${git.history.layout}/${git.sync.mode} comes with the two-way engine (step 3.11)`,
+        `${git.content.kind}/${git.history.layout}/${git.sync.mode}: a two-way destination goes through mirror import ` +
+        'and check distribution git-sync',
     );
   }
   const slug = githubSlug(git.repository);
