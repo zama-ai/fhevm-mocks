@@ -391,6 +391,7 @@
     "vendoredElement": {
       "type": "object",
       "description": "One directory of copies: the files `files` names for a local copy, the `.sol` files of `from` for a pinned copy.",
+      "$comment": "`dependentRequired` and the two `if`/`then` of `allOf` state VENDR-01.1: `deployedFromOlder` needs `deployed`; a local copy lists `files` and no `deployed`; a pinned copy lists none of `files`, `renamed`, `rewrites`.",
       "required": ["relPath", "source", "reason"],
       "additionalProperties": false,
       "properties": {
