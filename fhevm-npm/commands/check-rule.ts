@@ -2,6 +2,8 @@ import type { NpmManifest, NpmManifestIssue } from '../manifest.ts';
 import type { TopologySubRuleId, Violation } from '../base/diagnostics.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { celFacts } from '../base/cel/facts.ts';
+import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { validateWorkspaces } from '../base/checks/workspaces.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
 import { validatePackageNames } from '../base/checks/package-names.ts';
@@ -15,7 +17,7 @@ import { errorMessage } from '../base/test-engine/utils.ts';
 import { npmManifestIssues, parseNpmManifest } from '../manifest.ts';
 
 // `check --rule <ID>`: the findings of one topology rule, each under its sub-rule ID. It runs the validators that
-// cover the rule (A1), keeps the violations they tag with a sub-rule of the rule (A2), still runs them on the
+// cover the rule (A1) and the CEL rules of its sub-rules, keeps the violations they tag with a sub-rule of the rule (A2), still runs them on the
 // manifest as written when the loader rejects it (A3), and reports a loader rejection under the sub-rule that owns
 // it (A4). Exit 0: the rule holds. Exit 1: findings. Exit 2: not decided, the reason on stderr.
 
@@ -82,7 +84,13 @@ export function checkRule(input: CheckRuleInput): CheckRuleResult {
   const script = RULES_NOT_IN_THE_CLI[ruleId];
   if (script !== undefined) return undecided(`no CLI check covers ${ruleId} yet: run ${script}`);
 
-  const checks = RULE_CHECKS[ruleId];
+  let celRules: ReturnType<typeof readCelRules>;
+  try {
+    celRules = readCelRules(input.workspaceRoot).filter((rule) => rule.id.startsWith(`${ruleId}.`));
+  } catch (error) {
+    return undecided(`the CEL rules cannot be read, so ${ruleId} is not decided: ${errorMessage(error)}`);
+  }
+  const checks = RULE_CHECKS[ruleId] ?? (celRules.length > 0 ? () => [] : undefined);
   if (checks === undefined) return undecided(`${ruleId} is not a rule of rules/topology/rules/`);
 
   let raw: unknown;
@@ -109,13 +117,15 @@ export function checkRule(input: CheckRuleInput): CheckRuleResult {
   }
 
   try {
-    for (const violation of checks({
-      workspaceRoot: input.workspaceRoot,
-      manifest,
-    })) {
+    const cel = celRules.length === 0 ? [] : celFindings(celRules, celFacts(input.workspaceRoot, manifest));
+    for (const violation of [...checks({ workspaceRoot: input.workspaceRoot, manifest }), ...cel]) {
       if (violation.subRule?.startsWith(`${ruleId}.`) !== true) continue;
 
-      findings.push(`${violation.subRule} ${violation.packageKey}: ${violation.message}`);
+      // A CEL finding's message starts with its sub-rule, which the line already starts with.
+      const message = violation.message.startsWith(`${violation.subRule}: `)
+        ? violation.message.slice(violation.subRule.length + 2)
+        : violation.message;
+      findings.push(`${violation.subRule} ${violation.packageKey}: ${message}`);
     }
   } catch (error) {
     const where = issues.length === 0 ? '' : ' on the manifest as written, which the loader rejects';
