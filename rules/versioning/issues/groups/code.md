@@ -4,4 +4,42 @@
 
 Each issue is a change to the code repository, and a new or tighter check fails first. This page holds the full text of the live issues of the group, from [README.md](../README.md).
 
-No live issue is in this group yet.
+<a id="versi-06"></a>
+
+## VERSI-06: version apply rewrites a previous generation's package `[TODO]`
+
+> version apply writes a changed central version into a package of a previous generation instead of refusing.
+
+#### Gap
+
+VERSR-02 says `version apply` refuses to change the derived versions of a package of a previous generation
+(`generations.<family>.previous.path`), whose files are a frozen copy (R-04). `planDerivedWrites`
+(`fhevm-npm/base/version-apply.ts`) plans the writes of every package with a central version, that one included.
+
+#### Fix
+
+A test with a changed `versions.json` value for a package inside `generations.<family>.previous.path` fails first.
+Then `version apply` refuses the change, naming the package and saying to set its `versions.json` value to its
+`package.json` version.
+
+Affects VERSR-02.
+
+<a id="versi-07"></a>
+
+## VERSI-07: version apply accepts a central version below a release `[TODO]`
+
+> version apply refuses a central version below the one at HEAD, not below a release, and --allow-downgrade lifts it.
+
+#### Gap
+
+VERSR-04 says `version apply` refuses a central version below the highest VERSD-04 release on its line, and that
+`--allow-downgrade` does not lift that refusal. `centralDiffAgainstHead` (`fhevm-npm/base/version-apply.ts`) compares
+the new value with the one at `HEAD` only, and `--allow-downgrade` waives that comparison; no release is read.
+
+#### Fix
+
+A test in a tagged repository, a central version lowered below a release with `--allow-downgrade`, fails first. Then
+`version apply` reads the releases as `check --rule VERSR-04` does (`fhevm-npm/base/releases.ts`) and refuses, whatever
+the flag.
+
+Affects VERSR-04.

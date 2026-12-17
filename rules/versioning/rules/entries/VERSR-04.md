@@ -1,10 +1,12 @@
 ---
 id: VERSR-04
-tag: HOLD
+tag: GAP
 group: Versioning
 short: A central version is never below the highest release of its package on the same `X.Y` line.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
+issues:
+  - VERSI-07
 ---
 
 ## Rule
@@ -19,7 +21,7 @@ tag `HEAD` reaches.
 version's, in SemVer precedence. Equal is allowed.
 
 To fix a finding: raise the central version to at least that release in `versions.json`, then run
-`./fhevm-npm-cli version apply`. It refuses to apply a central version below a release (planned); `--allow-downgrade`
+`./fhevm-npm-cli version apply`. It refuses to apply a central version below a release (planned, VERSI-07); `--allow-downgrade`
 does not lift that refusal.
 
 ## Check

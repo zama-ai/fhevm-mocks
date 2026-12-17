@@ -1,10 +1,12 @@
 ---
 id: VERSR-02
-tag: HOLD
+tag: GAP
 group: Versioning
 short: Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
+issues:
+  - VERSI-06
 ---
 
 ## Rule
@@ -36,7 +38,7 @@ version of the payload that the plugin's `file:` link resolves to.
 To change: edit `versions.json`, then run `./fhevm-npm-cli version apply`; never edit a derived version by hand. When
 a generated file no longer matches its pattern, run the generator the finding names; when a consumer lock records no
 version, `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`. In a previous generation, set the
-package's `versions.json` value to its `package.json` version; `version apply` refuses to change it (planned).
+package's `versions.json` value to its `package.json` version; `version apply` refuses to change it (planned, VERSI-06).
 
 ## Check
 
