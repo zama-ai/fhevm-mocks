@@ -534,6 +534,66 @@ test('a deployedFromOlder file absent at its readable commit is a finding, not a
   ]);
 });
 
+test('a file altered in a cached slot, with the same number of files, never passes (VENDI-13)', () => {
+  // Upstream content reaches the copies only through the digest; deployed content is also compared with
+  // upstream, except in CI mode on a digest-only source, where the digest is again what catches it.
+  const cases = [
+    {
+      ci: false,
+      commit: UPSTREAM_COMMIT,
+      repository: 'fhevm',
+      file: `${UPSTREAM_FROM}/emptyProxy/EmptyUUPSProxy.sol`,
+      rule: 'NR-42a',
+    },
+    {
+      ci: false,
+      commit: DEPLOYED_COMMIT,
+      repository: 'zama-protocol',
+      file: `${HOST_CONTRACTS}/ACL/contracts/ACL.sol`,
+      rule: 'vendored-sync',
+    },
+    {
+      ci: true,
+      commit: DEPLOYED_COMMIT,
+      repository: 'zama-protocol',
+      file: `${HOST_CONTRACTS}/ACL/contracts/ACL.sol`,
+      rule: 'NR-42a',
+    },
+  ];
+  for (const slot of cases) {
+    const label = `${slot.repository}${slot.ci ? ' in CI mode' : ''}`;
+    const { root, sync } = twoSourcesWorkspace(formattedExpected());
+    try {
+      assert.deepEqual(
+        sync({ ci: slot.ci, download: serving(ALL_TREES, []) }).violations,
+        [],
+        `a clean first run, ${label}`,
+      );
+      const cached = join(
+        root,
+        '.cache',
+        `zama-ai-${slot.repository}-${slot.commit}`,
+        'extracted',
+        `repository-${slot.commit}`,
+        slot.file,
+      );
+      writeFileSync(cached, readFileSync(cached, 'utf8').replace('contract ', 'contract Altered'));
+
+      const calls: string[] = [];
+      const result = sync({ ci: slot.ci, download: serving(ALL_TREES, calls) });
+
+      assert.deepEqual(calls, [], `the altered slot is reused, not downloaded again, ${label}`);
+      assert.deepEqual(
+        result.violations.map((violation) => violation.rule),
+        [slot.rule],
+        `an altered slot is caught, ${label}`,
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
 test('two sources: the digest computed from upstream is the digest of the copies the sync writes', () => {
   const cacheRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-digest-cache-'));
   try {
