@@ -32,16 +32,3 @@ and `generated[].relPath`.
 **TOPOR-01.5** Each file that git lists under `{param:root}`, outside a folder of `inventory.exclude` and the
 validator's folder, and that carries a generated banner, lies under a `generated[].relPath` or a vendored copy of the
 manifest. Each `generated[].relPath` exists.
-
-To add a package:
-
-1. Add its entry to `packages`, keyed by its folder path.
-2. Run `./fhevm-npm-cli check --rule TOPOR-02 --root {param:root}`.
-   - If it rejects the key: rename the folder, or ignore it in git.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-01 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: no finding on TOPOR-01.2 to TOPOR-01.5 as the check reads
-them; TOPOR-01.1 has no finding of its own, it fixes the set that TOPOR-01.2 compares; the `docs.products` keys and
-`generator` of TOPOR-01.3 are not checked until TOPOI-03 closes. Exit 1: findings. Exit 2: not decided.

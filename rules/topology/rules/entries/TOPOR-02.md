@@ -32,18 +32,3 @@ goes.
 carry given its kind and other fields, the pattern of each other value, and least counts.
 
 **TOPOR-02.6** The workspace manifest loads: it meets the loader checks that JSON Schema cannot express.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-02 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with.
-
-Exit 0: no finding on TOPOR-02.1 to TOPOR-02.6 as the check reads them. Holes:
-
-- TOPOR-02.2: a string field that the check counts as not a path is not judged (TOPOI-20).
-- TOPOR-02.3 and TOPOR-02.4: not fully decided (TOPOI-21).
-- The `docs.products` fields count only once the schema defines `docs` (TOPOI-03).
-- TOPOR-02.5 and TOPOR-02.6 are found only where the manifest breaks them.
-- A schema or loader rejection that another rule owns is left out here, as that rule's.
-
-Exit 1: findings. Exit 2: not decided.

@@ -37,22 +37,3 @@ resolves to.
 Not VERSR-02: a missing lockfile, NR-64; a missing generated file, TOPOR-01.5; which package a consumer lock resolves
 to, NR-66; the `version` of a tarball, NR-63; a doc page's generated block, NR-103; a version written by hand, in a
 test, a README or a changelog: no rule.
-
-To change: edit `versions.json`, then run `./fhevm-npm-cli version apply` with that one unstaged edit, before any commit
-of it (its `--help`); never edit a derived version by hand, nor with `npm version`. `version apply` refreshes the
-lockfile of each installation root with npm and has no rollback: when it fails, restore every file but `versions.json`
-(`git restore <path>`), fix the cause, and run it again. It does not write the VERSR-02.5 spots: then run
-`./fhevm-npm-cli sync hh-v2-constants`, which also writes the `@fhevm/solidity` block (NR-88). When a generated file no
-longer matches its pattern, run the generator the finding names; when a consumer lock records no version,
-`./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`. In a previous generation, set the package's
-`versions.json` value to its `package.json` version: the one change `version apply` accepts there, and it never writes
-inside that folder.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule VERSR-02 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: VERSR-02 holds. Exit 1: findings. Exit 2: not decided, also while `versions.json` breaks
-VERSR-01.1, VERSR-01.2 or VERSR-01.3. Level: TypeScript (lockfiles and file text); the schema and the loader for the
-form of `versionPattern`.
-
-Among their own findings, `./fhevm-npm-cli version check` and `./fhevm-npm-cli version apply` print those of .1 to .4.

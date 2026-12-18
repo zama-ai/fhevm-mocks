@@ -47,23 +47,6 @@ repository share one `source.commit`, and one `source.tag` where both carry one.
 **VENDR-01.7** A vendored copy whose `vendored[].reason` no longer holds is deleted, and the entry depends on the
 package that ships `source` instead.
 
-#### Check
-
-Script: `./fhevm-npm-cli check --rule VENDR-01 --root {param:root}`.
-Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-01.1 to VENDR-01.6 hold. Exit 1: findings.
-Exit 2: not decided, as when the schema of npm-manifest.json cannot be applied. Level: the schema for .1's first
-sentence and .3, each block's `$comment` citing its sub-rule; CEL for parts of .1, .4 and .5; TypeScript for the rest of
-.1, .2, .4 and .6, which move to CEL when they next change. No command decides .7.
-
-Among their own findings, `./fhevm-npm-cli check scripts` prints those of .6, `./fhevm-npm-cli check cel` those of .5,
-`./fhevm-npm-cli check vendored-origin` those of .1 and .4, and `./fhevm-npm-cli sync vendored --check` those of .2,
-under the tag `vendored-sync`.
-
-Agent:
-
-> For VENDR-01.7: run `./fhevm-npm-cli list-vendored --reasons --root {param:root}`. Report each copy whose reason no
-> longer holds, with the dependency that would replace it. Nothing found: "VENDR-01.7 holds".
-
 <a id="vendr-02"></a>
 
 ## VENDR-02 `[GAP]`
@@ -92,34 +75,6 @@ sources of the local copies. Decided offline.
 **VENDR-02.3** No copy and no recorded digest is edited by hand.
 
 **VENDR-02.4** The pin of a copy inside a previous generation does not move on this branch (R-04, NR-27).
-
-To change a local copy: change its VENDD-02 source file, the way that file's own `path-status` says, then run
-`./fhevm-npm-cli sync vendored --local`, which writes every local copy. When a `copied to:` line of that file, or of
-the file generated from it, names a copy that `path-status` marks `status: frozen`: first give the current generation
-its own source file (a new `renamed` value, as `cleartext-config-v13.ts` and `cleartext-config-v14.ts` do), so the
-frozen copy keeps its source; else list the frozen file in `generations.<family>.previous.origin.differs` (DISTD-14).
-Then commit, and run `./fhevm-npm-cli check generation-parity` (NR-27), which reads `HEAD`.
-
-To undo an edit of a copy: `./fhevm-npm-cli sync vendored --local` for a local copy, `./fhevm-npm-cli sync vendored`
-for a pinned one, which reads upstream, needs `forge` at `foundry.version`, and moves neither the pin nor the digest;
-`make generate` runs it.
-
-To move a pin: `./fhevm-npm-cli bump vendored <package> --tag <tag>`, or `--commit <sha>`, with `--check` first: it
-writes nothing and prints what would move. `<package>` is the folder that the `writer` of `list-vendored --pinned`
-names: the folder of the current generation that holds the copy (a previous one is frozen: VENDR-02.4), else its copy
-owner. The command moves the pinned copies under it from one repository, so the copies of VENDR-01.5 move together; add
-`--repository <url>` when they name more than one. On a copy with `deployed`, each deployed file that the new pin
-changes gets a VENDR-03.2 finding: list it in `deployedFromOlder` at the tag it was deployed from (VENDD-05), or move
-`deployed` too. To move `deployed`: edit `deployed.commit`, and `deployed.folders` and `deployedFromOlder` as VENDD-05
-defines them, then `bump vendored <package> --tag <its source.tag>`, or `--commit <its source.commit>` when it has no
-tag. After a `foundry.version` change: `sync vendored`, then the `bump vendored` its findings name; on a frozen copy, at
-its own `source.tag` (VENDR-02.4), with each file it changes listed in `differs`.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule VENDR-02 --root {param:root}`.
-Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-02.1 and VENDR-02.2 hold. Exit 1:
-findings. Exit 2: not decided. Level: TypeScript. No command decides .3 and .4 (VENDI-20).
 
 <a id="vendr-03"></a>
 
@@ -153,10 +108,3 @@ element's `commit`.
 
 **VENDR-03.4** Each `source.tag`, and the `tag` of each element of `deployedFromOlder`, is a tag of
 `source.repository` that names its `commit`. `deployed.tag` is not compared (VENDD-05).
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule VENDR-03 --root {param:root}`.
-Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-03 holds. Exit 1: findings. Exit 2: not
-decided: an upstream or its tags cannot be read, or `forge` is not at `foundry.version`; that last case leaves .1 to .3
-not decided and .4 decided. No CI job runs it. Level: TypeScript.

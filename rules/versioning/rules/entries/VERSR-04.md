@@ -20,19 +20,3 @@ version's, in SemVer precedence. Equal is allowed.
 
 A prerelease is no release: nothing here keeps a central version above a published prerelease; `version apply
 --check-npmjs` refuses one that npmjs.com already has.
-
-To fix a finding: raise the central version to at least that release in `versions.json`, then run
-`./fhevm-npm-cli version apply`. With the release tags fetched, it refuses a central version that breaks VERSR-04.1,
-whatever `--allow-downgrade` says; without them it judges none, and says so. It also refuses a changed central version
-that does not increase against `HEAD:versions.json`; `--allow-downgrade` lifts that refusal, and only that one: pass it
-only for a version no destination received, with `--check-npmjs`. Both judge only the unstaged edit: never commit
-`versions.json` before `version apply`.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule VERSR-04 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: VERSR-04 holds. Exit 1: findings. Exit 2: not decided, without git, or when the clone is shallow
-or holds no `v*` tag; the line names the command that fetches the tags. A central version that breaks VERSR-01.1 is not
-judged: run `check --rule VERSR-01` first. Level: TypeScript (git).
-
-`./fhevm-npm-cli version apply` refuses a central version that breaks VERSR-04.1 (To fix).

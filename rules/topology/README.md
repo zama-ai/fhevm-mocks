@@ -32,6 +32,15 @@ which package owns which. Read this page before you edit a file, add, remove, mo
   `<dev>/` owns it. An npm-distributed `pkg/` has no `devDependencies` and no scripts: they go on the dev owner
   (TOPOR-05.4).
 
+## How-tos
+
+- **Add a member** (TOPOH-01): when a package must join an installation root, make it a member of that root.
+- **Remove a member** (TOPOH-02): when a package must leave its installation root, undo its membership.
+- **Add a published package** (TOPOH-03): when a new package must be published, add its dev owner, its payload, its
+  distribution and its version.
+- **Declare a generated file** (TOPOH-04): when a generator writes a new file with a generated banner, declare it in the
+  `generated` of its entry.
+
 ## Look up
 
 The data changes: read it from the CLI, never from memory.
@@ -52,14 +61,9 @@ The data changes: read it from the CLI, never from memory.
 - Run `npm install` at the workspace root `.`, never in the package folder. When `path-status` prints `install in`,
   run it there instead; `install in: none`: nothing installs the package on its own. `make install` installs every
   root.
-- Do: when a generator writes a new file with a generated banner, add its path to `generated` of its entry in
-  `npm-manifest.json`, with the command that writes it. TOPOR-01.5 fails until you do.
 
 ## Verify
 
-- After a topology change, run `./fhevm-npm-cli check --rule TOPOR-<NN> --root .` for each rule, 01 to 06. Exit 0:
-  no finding as the check reads the rule; the rule's `## Check` names what that leaves undecided. Exit 1: each line
-  is a finding. Exit 2: not decided.
 - No make target runs `check --rule`: run it yourself.
 - These checks don't cover dependencies or moves. A move, a rename or a dependency change can pass every check and
   still be incomplete.

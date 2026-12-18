@@ -20,13 +20,3 @@ package carries the rendered range of the package the link resolves to by folder
 
 Not VERSR-03: a dependency that is no `file:` link, NR-15; a `file:` spec left in the tarball, NR-63; the `package.json`
 of a Git `rendered` render (DISTD-06), which no check judges yet.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule VERSR-03 --root {param:root}` judges the rendered `package.json` of each package
-in scope, with no pack. With `--pack`, it packs each one into a temp folder and judges the `package.json` of its
-tarball, the DISTD-06 npm render, with no registry access. Each line is one finding, under the sub-rule ID it starts
-with. Exit 0: VERSR-03 holds. Exit 1: findings. Exit 2: not decided. Level: TypeScript.
-
-Among their own findings, `./fhevm-npm-cli publish check` and `./fhevm-npm-cli publish rehearse` print those of the
-tarball they judge.

@@ -40,19 +40,6 @@ and `generated[].relPath`.
 validator's folder, and that carries a generated banner, lies under a `generated[].relPath` or a vendored copy of the
 manifest. Each `generated[].relPath` exists.
 
-To add a package:
-
-1. Add its entry to `packages`, keyed by its folder path.
-2. Run `./fhevm-npm-cli check --rule TOPOR-02 --root {param:root}`.
-   - If it rejects the key: rename the folder, or ignore it in git.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-01 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: no finding on TOPOR-01.2 to TOPOR-01.5 as the check reads
-them; TOPOR-01.1 has no finding of its own, it fixes the set that TOPOR-01.2 compares; the `docs.products` keys and
-`generator` of TOPOR-01.3 are not checked until TOPOI-03 closes. Exit 1: findings. Exit 2: not decided.
-
 <a id="topor-02"></a>
 
 ## TOPOR-02 `[GAP]`
@@ -86,21 +73,6 @@ goes.
 carry given its kind and other fields, the pattern of each other value, and least counts.
 
 **TOPOR-02.6** The workspace manifest loads: it meets the loader checks that JSON Schema cannot express.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-02 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with.
-
-Exit 0: no finding on TOPOR-02.1 to TOPOR-02.6 as the check reads them. Holes:
-
-- TOPOR-02.2: a string field that the check counts as not a path is not judged (TOPOI-20).
-- TOPOR-02.3 and TOPOR-02.4: not fully decided (TOPOI-21).
-- The `docs.products` fields count only once the schema defines `docs` (TOPOI-03).
-- TOPOR-02.5 and TOPOR-02.6 are found only where the manifest breaks them.
-- A schema or loader rejection that another rule owns is left out here, as that rule's.
-
-Exit 1: findings. Exit 2: not decided.
 
 <a id="topor-03"></a>
 
@@ -139,14 +111,6 @@ another installation root.
 
 Never reorder `workspaces`: put a new member after every member it depends on.
 
-To add a member: give its entry `member: true` (and `memberOf` when the root is not `.`), add its path to the root's
-`workspaces`, then follow NR-67. To remove one, undo both in reverse order.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-03 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-03 holds. Exit 1: findings. Exit 2: not decided.
-
 <a id="topor-04"></a>
 
 ## TOPOR-04 `[GAP]`
@@ -174,13 +138,6 @@ lists them with their kind.
 **TOPOR-04.3** It sets `"version": "0.0.0"`.
 
 **TOPOR-04.4** The `name` of a published package does not end in `-dev`.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-04 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: no finding on TOPOR-04.1 to TOPOR-04.4 as the check reads
-them; that the `name` of a `package.json` equals the `name` of its manifest entry has no sub-rule yet (TOPOI-17).
-Exit 1: findings. Exit 2: not decided.
 
 <a id="topor-05"></a>
 
@@ -216,14 +173,6 @@ Scope: the entries of the workspace manifest and the `package.json` of each, as
 <its own key>` and nothing else, as in `node ../../fhevm-npm/fhevm-npm.ts publish pack ./host-contracts-cleartext/v14`.
 
 **TOPOR-05.7** Only a `dev` package declares `check:publint` or `test:consumer`.
-
-To add a published package: add its `dev` entry with `publishedRelPath` `<key>/pkg`, the `published` entry at that key,
-and `pack:tarball` on the owner when it is npm-distributed.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-05 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-05 holds. Exit 1: findings. Exit 2: not decided.
 
 <a id="topor-06"></a>
 

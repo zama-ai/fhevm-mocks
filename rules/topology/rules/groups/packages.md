@@ -41,14 +41,6 @@ another installation root.
 
 Never reorder `workspaces`: put a new member after every member it depends on.
 
-To add a member: give its entry `member: true` (and `memberOf` when the root is not `.`), add its path to the root's
-`workspaces`, then follow NR-67. To remove one, undo both in reverse order.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-03 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-03 holds. Exit 1: findings. Exit 2: not decided.
-
 <a id="topor-04"></a>
 
 ## TOPOR-04 `[GAP]`
@@ -76,13 +68,6 @@ lists them with their kind.
 **TOPOR-04.3** It sets `"version": "0.0.0"`.
 
 **TOPOR-04.4** The `name` of a published package does not end in `-dev`.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-04 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: no finding on TOPOR-04.1 to TOPOR-04.4 as the check reads
-them; that the `name` of a `package.json` equals the `name` of its manifest entry has no sub-rule yet (TOPOI-17).
-Exit 1: findings. Exit 2: not decided.
 
 <a id="topor-05"></a>
 
@@ -118,11 +103,3 @@ Scope: the entries of the workspace manifest and the `package.json` of each, as
 <its own key>` and nothing else, as in `node ../../fhevm-npm/fhevm-npm.ts publish pack ./host-contracts-cleartext/v14`.
 
 **TOPOR-05.7** Only a `dev` package declares `check:publint` or `test:consumer`.
-
-To add a published package: add its `dev` entry with `publishedRelPath` `<key>/pkg`, the `published` entry at that key,
-and `pack:tarball` on the owner when it is npm-distributed.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-05 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-05 holds. Exit 1: findings. Exit 2: not decided.

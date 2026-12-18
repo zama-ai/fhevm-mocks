@@ -303,6 +303,10 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
+          "relPath": "./rules/topology/howtos/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
           "relPath": "./rules/topology/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
@@ -315,6 +319,10 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
+          "relPath": "./rules/vendoring/howtos/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
           "relPath": "./rules/vendoring/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
@@ -324,6 +332,10 @@
         },
         {
           "relPath": "./rules/versioning/definitions/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/versioning/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {

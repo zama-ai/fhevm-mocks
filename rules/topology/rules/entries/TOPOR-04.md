@@ -24,10 +24,3 @@ lists them with their kind.
 **TOPOR-04.3** It sets `"version": "0.0.0"`.
 
 **TOPOR-04.4** The `name` of a published package does not end in `-dev`.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-04 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: no finding on TOPOR-04.1 to TOPOR-04.4 as the check reads
-them; that the `name` of a `package.json` equals the `name` of its manifest entry has no sub-rule yet (TOPOI-17).
-Exit 1: findings. Exit 2: not decided.

@@ -25,6 +25,21 @@ entry: `./fhevm-npm-cli reg <ID>` prints it.
 - A package that is not published has no central version. The `version` of a `dev`, `shared-helper` or
   `internal-consumer` package follows TOPOR-04; no rule sets the others (`standalone`, `workspace-root`).
 
+## How-tos
+
+- **Change a version** (VERSH-01): when a published package needs a new version, change its central version and every
+  derived version with it.
+- **Restore the derived versions** (VERSH-02): when `versions.json` holds the right version and a derived version
+  differs from it, write the derived versions from it again.
+- **Regenerate a version file** (VERSH-03): when a generated version file does not embed its central version, write it
+  again with its generator.
+- **Regenerate a consumer lockfile** (VERSH-04): when the lockfile of an isolated consumer records another version of a
+  published package, rebuild that lockfile.
+- **Order the keys of versions.json** (VERSH-05): when the keys of `versions.json#packages` are not in the order of the
+  manifest, put them in that order.
+- **Align a previous-generation version** (VERSH-06): when a package of a previous generation has a central version that
+  differs from its `package.json` version, set the central version to it.
+
 ## Look up
 
 The data changes: read it from the CLI, never from memory.
@@ -36,33 +51,15 @@ The data changes: read it from the CLI, never from memory.
   reaches it. Exit 2 when `<key>`, the manifest key (`./…`), has no central version, in a shallow clone, or without
   `v*` tags.
 - `./fhevm-npm-cli reg --list VERS`: the IDs of the versioning definitions and rules, one per line.
-- `./fhevm-npm-cli reg <ID>`: one entry. `reg <ID> --section check`: how its rule is checked.
+- `./fhevm-npm-cli reg <ID>`: one entry.
 
 ## Where to work
 
-- Change a version only in `versions.json`, then run `./fhevm-npm-cli version apply`. It runs only on a clean tree or
-  with that one unstaged edit; `--dry-run` prints the derived writes first, not the doc pages. Never edit a derived
-  version by hand, and never commit `versions.json` before `version apply`: its checks judge only the unstaged edit.
-- When `version apply` writes a derived version, it also rewrites the generated version blocks of the doc pages
-  (NR-103): review them in `git diff`; otherwise run `./fhevm-npm-cli sync doc-versions`. It does not write the Hardhat 2
-  constants (VERSR-02.5): after it, run `./fhevm-npm-cli sync hh-v2-constants`, which also writes the `@fhevm/solidity`
-  block (NR-88): review it in `git diff`.
-- `version apply` refuses a central version that breaks VERSR-04.1, and one that does not increase against `HEAD`;
-  when to pass `--allow-downgrade`, which lifts only the second: VERSR-04. It does not judge VERSR-01.4: run
-  `check --rule VERSR-01` after it.
 - After a version change, the old version can remain where it is written by hand: a Forge test, a package's
   `README.md`, the changelogs. These are not derived versions: no check and no command sees them yet.
-- To add a published package: follow VERSR-01 for its version and the distribution book (`reg --list DIST`) for where
-  it ships; `reg VERSR-01 --section rule` prints the steps.
-- In a previous generation, set the `versions.json` value to the `package.json` version: the one change `version apply`
-  accepts there.
-- For a VERSR-02 finding, run the command the finding names.
 
 ## Verify
 
-- Run `./fhevm-npm-cli check --rule VERSR-<NN> --root .` for 01, 02, 03 and 04. Exit 0: the rule holds. Exit 1: each
-  line is a finding, under its sub-rule ID; a part can still be not decided (stderr): run it again after the fix. Exit
-  2: not decided.
 - VERSR-04, and VERSR-01 for a package at `0.0.0`, read the tags: without git, in a shallow clone or without `v*`
   tags they exit 2, VERSR-04 naming the command that fetches them.
 - No make target and no CI job runs `check --rule VERSR-<NN>`. `make check-pre` runs `version check` (VERSR-01.1 to .3,

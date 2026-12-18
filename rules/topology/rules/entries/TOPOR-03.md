@@ -33,11 +33,3 @@ roots. Which generation's payload is the member: NR-25.
 another installation root.
 
 Never reorder `workspaces`: put a new member after every member it depends on.
-
-To add a member: give its entry `member: true` (and `memberOf` when the root is not `.`), add its path to the root's
-`workspaces`, then follow NR-67. To remove one, undo both in reverse order.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-03 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-03 holds. Exit 1: findings. Exit 2: not decided.

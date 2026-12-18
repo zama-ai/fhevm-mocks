@@ -41,20 +41,3 @@ repository share one `source.commit`, and one `source.tag` where both carry one.
 
 **VENDR-01.7** A vendored copy whose `vendored[].reason` no longer holds is deleted, and the entry depends on the
 package that ships `source` instead.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule VENDR-01 --root {param:root}`.
-Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-01.1 to VENDR-01.6 hold. Exit 1: findings.
-Exit 2: not decided, as when the schema of npm-manifest.json cannot be applied. Level: the schema for .1's first
-sentence and .3, each block's `$comment` citing its sub-rule; CEL for parts of .1, .4 and .5; TypeScript for the rest of
-.1, .2, .4 and .6, which move to CEL when they next change. No command decides .7.
-
-Among their own findings, `./fhevm-npm-cli check scripts` prints those of .6, `./fhevm-npm-cli check cel` those of .5,
-`./fhevm-npm-cli check vendored-origin` those of .1 and .4, and `./fhevm-npm-cli sync vendored --check` those of .2,
-under the tag `vendored-sync`.
-
-Agent:
-
-> For VENDR-01.7: run `./fhevm-npm-cli list-vendored --reasons --root {param:root}`. Report each copy whose reason no
-> longer holds, with the dependency that would replace it. Nothing found: "VENDR-01.7 holds".

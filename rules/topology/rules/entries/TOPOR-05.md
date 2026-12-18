@@ -31,11 +31,3 @@ Scope: the entries of the workspace manifest and the `package.json` of each, as
 <its own key>` and nothing else, as in `node ../../fhevm-npm/fhevm-npm.ts publish pack ./host-contracts-cleartext/v14`.
 
 **TOPOR-05.7** Only a `dev` package declares `check:publint` or `test:consumer`.
-
-To add a published package: add its `dev` entry with `publishedRelPath` `<key>/pkg`, the `published` entry at that key,
-and `pack:tarball` on the owner when it is npm-distributed.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule TOPOR-05 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: TOPOR-05 holds. Exit 1: findings. Exit 2: not decided.

@@ -28,6 +28,22 @@ move a pin, or delete a copy. Each ID below is one book item: `./fhevm-npm-cli r
   VENDR-03, a pinned copy agrees with its upstream at its pin. NR-42a and NR-42d in rules/fhevm-npm state the same
   until they are retired; VENDR prevails.
 
+## How-tos
+
+- **Change a local copy** (VENDH-01): when a file of a local copy must change, change its source file and copy it again.
+- **Undo an edit of a copy** (VENDH-02): when a copy was edited by hand, write it again from its source, and leave its
+  pin and its digest as they are.
+- **Move a pin** (VENDH-03): when a pinned copy must follow new upstream code, move its pin, with every copy of its
+  generation pinned from the same repository.
+- **Keep a deployed file at its older tag** (VENDH-04): when a pin move changes a deployed file that the deployed tree
+  still holds at an older tag, record that tag for the file.
+- **Move deployed** (VENDH-05): when the contracts deployed on mainnet changed, move `deployed` to the commit that holds
+  them.
+- **Re-pin after a Forge change** (VENDH-06): when `foundry.version` changed, write the pinned copies again with the new
+  `forge`, and record their new digests.
+- **Delete a copy** (VENDH-07): when the reason of a copy no longer holds (VENDR-01.7), delete the copy and depend on
+  the package that ships its source.
+
 ## Look up
 
 The data changes: read it from the CLI, never from memory.
@@ -42,34 +58,18 @@ The data changes: read it from the CLI, never from memory.
   copy.
 - `./fhevm-npm-cli reg --list VEND`: the definitions and rules; `reg --list VENDI`: the issues, the open ones listed in
   each rule's `issues`.
-- `./fhevm-npm-cli reg <ID>`: one item. `reg <ID> --section check`: how its rule is checked.
+- `./fhevm-npm-cli reg <ID>`: one item.
 
 ## Where to work
 
 - Never edit a copy, or type a digest, by hand (VENDR-02.3). On a copy, `path-status` exits 1: when it prints
-  `status: frozen`, stop there; to undo an edit, follow VENDR-02, not the `reason:` line.
-- To change a local copy: change its source file, the way that file's own `path-status` says, then run
-  `./fhevm-npm-cli sync vendored --local`, which writes every local copy. If a `copied to:` line of that file, or of
-  the file generated from it, names a frozen copy, follow VENDR-02 first.
-- To undo an edit of a copy, to move a pin or `deployed`, or after a `foundry.version` change: follow VENDR-02, which
-  `reg VENDR-02 --section rule` prints.
-- After a pin move, read the diff and `<generation folder>/README.md`, its checklist for a pin move, commit, then run
-  `make ci`, which needs a clean tree: the copies changed, the code that wraps them did not.
-- To add or delete a copy: no tested recipe yet (VENDI-17). To delete one (VENDR-01.7): remove its `vendored`
-  element, and the `vendored` key with the last one, and its files; depend on the package that ships `source` instead;
-  remove `fhevm.vendoredFrom` for a pinned copy (VENDR-01.4), and `check:vendored-origin` when the copy owner has no
-  copy left (VENDR-01.6).
+  `status: frozen`, stop there.
 
 ## Verify
 
-- Run `./fhevm-npm-cli check --rule VENDR-<NN> --root .` for 01, 02 and 03. Exit 0: the rule holds, except the cases
-  its open issues name. Exit 1: each line is a finding, under its sub-rule ID. Exit 2: not decided.
 - VENDR-03 needs what its `Scope:` line names: the upstream of each pinned copy (VENDD-03), and `forge` at
   `foundry.version`. Without them it exits 2.
 - `make check-vendored` runs `sync vendored --check`, `check vendored-origin`, and `check --rule` for VENDR-01 and
   VENDR-02; run VENDR-03 yourself. `make ci` does not run it. CI runs `sync vendored --ci` and `check vendored-origin`,
   never `check --rule`.
-- After a change that reaches a frozen copy: commit, then run `./fhevm-npm-cli check generation-parity` (NR-27). It
-  reads `HEAD`; no `check --rule VENDR-<NN>` sees it (VENDI-20).
-- No command decides VENDR-01.7: follow the Agent part of `reg VENDR-01 --section check`.
 - These checks see only the copies that `npm-manifest.json` declares (VENDI-16).

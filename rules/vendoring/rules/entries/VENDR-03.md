@@ -29,10 +29,3 @@ element's `commit`.
 
 **VENDR-03.4** Each `source.tag`, and the `tag` of each element of `deployedFromOlder`, is a tag of
 `source.repository` that names its `commit`. `deployed.tag` is not compared (VENDD-05).
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule VENDR-03 --root {param:root}`.
-Each line is one finding, under the sub-rule ID it starts with. Exit 0: VENDR-03 holds. Exit 1: findings. Exit 2: not
-decided: an upstream or its tags cannot be read, or `forge` is not at `foundry.version`; that last case leaves .1 to .3
-not decided and .4 decided. No CI job runs it. Level: TypeScript.
