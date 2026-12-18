@@ -2,6 +2,7 @@ import type { RegCommandInput } from './commands/reg.ts';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import { PUBLISH_DESTINATIONS, type PublishDestination } from './base/distribution-guard.ts';
 import { MIRROR_STEPS, type MirrorOptions, type MirrorStep } from './base/mirror.ts';
+import { BANNER_LINES, HEAD_BYTES } from './base/checks/generated.ts';
 import { CONTAINED_KINDS, type ContainedKind } from './base/path-status.ts';
 import { resolve } from 'node:path';
 
@@ -1202,7 +1203,8 @@ Why:
         'workspace (sensitive), and whether you may edit it in place. Exit 0: editable or outside-manifest (no ' +
         'known reason not to edit it, which proves nothing). Exit 1: ignored (git ignores it), frozen (a previous generation), ' +
         'vendored (a copy that a command refreshes), generated (a declared generated path: rerun its command) or ' +
-        'do-not-edit (a lockfile, or its first lines say so). Exit 2: outside the workspace root. For a folder, ' +
+        `do-not-edit (a lockfile, or its first ${BANNER_LINES} lines, within the first ` +
+        `${HEAD_BYTES.toLocaleString('en-US')} bytes, say so). Exit 2: outside the workspace root. For a folder, ` +
         'one contains line counts what lies below that is published or not editable; --show or -v lists them. ' +
         'install in: where to run npm install when it is not the workspace root (.), or none when nothing ' +
         'installs the package on its own; sensitive: the path may leave the workspace. source: where a vendored ' +

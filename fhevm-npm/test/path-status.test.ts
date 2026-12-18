@@ -6,6 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import type { NpmManifest } from '../manifest.ts';
+import { BANNER_LINES, HEAD_BYTES } from '../base/checks/generated.ts';
 import { type PathStatusFiles, pathStatus } from '../base/path-status.ts';
 
 const CLI = fileURLToPath(new URL('../fhevm-npm.ts', import.meta.url));
@@ -596,5 +597,14 @@ test('a pinned copy without tag names its commit, and says to bump it with --com
     './fam/v2/pkg/src/contracts is vendored from https://github.com/example/upstream ' +
       '0123456789abcdef0123456789abcdef01234567 contracts: move it with ' +
       './fhevm-npm-cli bump vendored ./fam/v2 --commit <sha>, never by hand (VENDR-02)',
+  );
+});
+
+test('path-status --help names both limits of a generated banner: its first lines and its first bytes (TOPOI-18)', () => {
+  const help = cli(['path-status', '--help']).stdout.replace(/\s+/g, ' ');
+
+  assert.match(
+    help,
+    new RegExp(`its first ${BANNER_LINES} lines, within the first ${HEAD_BYTES.toLocaleString('en-US')} bytes, say so`),
   );
 });
