@@ -121,3 +121,66 @@ A test fails first on a loader that accepts `./a/..` for `generated[].relPath`. 
 field, and fails on a path field with a `$ref` to a path pattern that its list does not hold.
 
 Affects TOPOR-02.3, TOPOR-02.4.
+
+<a id="topoi-22"></a>
+
+## TOPOI-22: The repository-root check sees a root only by name `[TODO]`
+
+> The TOPOR-06.1 check finds a use of the repository root only by names that no command prints, and a reviewer, not the check, judges that each use serves git alone.
+
+#### Gap
+
+The check of TOPOR-06.1 reports each line of the code that names a repository root by a name it knows, or that passes
+a pathspec to git in a file that names one, when `rules/topology/checks/TOPOR-06.reviewed.txt` does not list the line.
+Whether a listed line serves git alone is the reviewer's call. A root passed to a parameter of another name is seen
+only at the line that passes it, and a workspace path resolved from another base, such as the current directory, is not
+seen. No command prints the names the check knows.
+
+#### Fix
+
+A test fails first on a function that takes the repository root as a parameter of another name and resolves a manifest
+path against it. Then the check follows the value into the function, and `./fhevm-npm-cli check --help` lists the
+names it looks for.
+
+Affects TOPOR-06.1.
+
+<a id="topoi-23"></a>
+
+## TOPOI-23: The below-root test is judged by its name `[TODO]`
+
+> The TOPOR-06.2 check passes when any one test is named `below the repository root`, whatever checks it runs.
+
+#### Gap
+
+The check of TOPOR-06.2 looks in `fhevm-npm/test/` for one test, not skipped, whose name contains `below the
+repository root`. It does not see which checks that test runs, nor whether each check that obtains a repository root
+has one. Today `check generation-parity` obtains a repository root; its tests run the workspace one folder below the
+repository root, and none of them has that name.
+
+#### Fix
+
+A test fails first on a check that obtains a repository root and has no test of that name. Then the check pairs each
+check that obtains a repository root with a test of that name that runs it.
+
+Affects TOPOR-06.2.
+
+<a id="topoi-24"></a>
+
+## TOPOI-24: The gate check reads only the run-fhevm-npm lines `[TODO]`
+
+> The TOPOR-06.3 check sees only the gate lines that call `run-fhevm-npm`, allows `check fhetest-consistency` first by its name, and no command prints the gate.
+
+#### Gap
+
+The check of TOPOR-06.3 reads only the commands that a line of the TOPOD-18 gate passes to `run-fhevm-npm`, so a check
+run another way is not seen. It allows `check fhetest-consistency` before `check manifest-coverage` by its name: if
+that command starts to load the workspace manifest, the check still passes. It finds a failure that does not stop the
+gate only in a few written forms, such as a leading `-` or `|| true`. No `./fhevm-npm-cli` command prints the gate.
+
+#### Fix
+
+A test fails first on a gate that runs `./fhevm-npm-cli check names` directly, before `check manifest-coverage`. Then
+the check reads every line of the gate, and a command prints the commands of the gate in order, as the check reads
+them, each with whether it loads the workspace manifest.
+
+Affects TOPOR-06.3, TOPOD-18.

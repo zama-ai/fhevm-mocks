@@ -59,8 +59,8 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Validators
 
-| ID                                       | Short rule                                                                                                                                                                                                   | Old number | Issues |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------ |
-| [TOPOR-06](entries/TOPOR-06.md) `[HOLD]` | The checks resolve every workspace path from the workspace root, a test runs them below the repository root, and the gate runs `check manifest-coverage` before any check that loads the workspace manifest. |            |        |
+| ID                                      | Short rule                                                                                                                                                                                                   | Old number | Issues                       |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------------------------- |
+| [TOPOR-06](entries/TOPOR-06.md) `[GAP]` | The checks resolve every workspace path from the workspace root, a test runs them below the repository root, and the gate runs `check manifest-coverage` before any check that loads the workspace manifest. |            | TOPOI-22, TOPOI-23, TOPOI-24 |
 
 <!-- END GENERATED INDEX -->

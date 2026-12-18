@@ -28,7 +28,7 @@ To read the full text of every live definition on one page, open [groups/all.md]
 
 | Group                   | Description                                                 | Definitions | Full text                           |
 | ----------------------- | ----------------------------------------------------------- | ----------- | ----------------------------------- |
-| [Workspace](#workspace) | The workspace root, its manifest, and how packages install. | 9           | [workspace.md](groups/workspace.md) |
+| [Workspace](#workspace) | The workspace root, its manifest, and how packages install. | 10          | [workspace.md](groups/workspace.md) |
 | [Kinds](#kinds)         | The kind of each package of the workspace.                  | 8           | [kinds.md](groups/kinds.md)         |
 
 ## Workspace
@@ -44,6 +44,7 @@ To read the full text of every live definition on one page, open [groups/all.md]
 | [TOPOD-15](entries/TOPOD-15.md) `[STABLE]` | Generated banner   |         | A line among the first 15 lines of a file that says a generator wrote the file.                                        | TOPOI-18 |
 | [TOPOD-16](entries/TOPOD-16.md) `[STABLE]` | Path field         |         | A field of the workspace manifest whose value, or whose keys, name a file or a folder.                                 | TOPOI-20 |
 | [TOPOD-17](entries/TOPOD-17.md) `[STABLE]` | Path pattern       |         | One of the four `$defs` of the workspace manifest's schema that give a path field its form.                            | TOPOI-20 |
+| [TOPOD-18](entries/TOPOD-18.md) `[STABLE]` | Gate               |         | The recipe of `make check-npm-cli-pre-build`: the `fhevm-npm` checks that need no generated output.                    | TOPOI-24 |
 
 ## Kinds
 
