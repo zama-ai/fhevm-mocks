@@ -16,7 +16,7 @@ The central version of a TOPOD-06 published package is the value of `versions.js
 in the TOPOD-03 workspace manifest. It is the authority for the package's version: each VERSD-02 derived version
 copies it.
 
-Except in the previous generation of a family (ND-02, `npm-manifest.json#generations.<family>.previous.path`): its
+Except in the previous generation of a family (GENED-02, `npm-manifest.json#generations.<family>.previous.path`): its
 packages are a frozen copy (R-04). Their central version is still the `versions.json` value, which must equal the
 copy's `package.json` version (VERSR-02).
 
@@ -89,7 +89,7 @@ version, or when the tags cannot be read (no git, a shallow clone, no `v*` tag).
 
 #### Definition
 
-The branch release line is the `X.Y` of the current generation: the ND-02 live generation that
+The branch release line is the `X.Y` of the current generation: the GENED-02 live generation that
 `generations.<family>.current` names in the TOPOD-03 workspace manifest. A folder `v<N>` gives `0.<N>`, a folder
 `v<M>.<N>` gives `<M>.<N>`. Its release branch is `release/X.Y.x` of the TOPOD-02 repository. A line is the `X.Y` of a
 version; the line of a generation is the one its folder gives.

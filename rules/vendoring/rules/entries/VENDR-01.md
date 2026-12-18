@@ -13,7 +13,7 @@ issues:
 
 ## Rule
 
-Terms: TOPOD-03 workspace manifest, ND-02 live generation (named in `npm-manifest.json#generations`), VENDD-01 vendored
+Terms: TOPOD-03 workspace manifest, GENED-02 live generation (named in `npm-manifest.json#generations`), VENDD-01 vendored
 copy and its copy owner, VENDD-02 local copy, VENDD-03 pinned copy and its pin, VENDD-04 recorded digest, VENDD-06 same
 GitHub repository.
 

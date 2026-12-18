@@ -12,7 +12,7 @@ The central version of a TOPOD-06 published package is the value of `versions.js
 in the TOPOD-03 workspace manifest. It is the authority for the package's version: each VERSD-02 derived version
 copies it.
 
-Except in the previous generation of a family (ND-02, `npm-manifest.json#generations.<family>.previous.path`): its
+Except in the previous generation of a family (GENED-02, `npm-manifest.json#generations.<family>.previous.path`): its
 packages are a frozen copy (R-04). Their central version is still the `versions.json` value, which must equal the
 copy's `package.json` version (VERSR-02).
 

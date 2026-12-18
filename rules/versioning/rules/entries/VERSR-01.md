@@ -10,7 +10,7 @@ params:
 ## Rule
 
 Terms: TOPOD-03 workspace manifest, TOPOD-04 installation root, TOPOD-06 published package, VERSD-01 central version,
-VERSD-04 release, VERSD-05 branch release line and line, ND-02 live generation.
+VERSD-04 release, VERSD-05 branch release line and line, GENED-02 live generation.
 
 Scope: the published packages, as `./fhevm-npm-cli list-packages --root {param:root}` lists them, and the keys of
 `{param:root}/versions.json#packages`.

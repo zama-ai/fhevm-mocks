@@ -13,7 +13,7 @@ issues:
 
 ## Rule
 
-Terms: ND-02 live generation, VENDD-01 vendored copy, its copy owner and its writer, VENDD-02 local copy and its
+Terms: GENED-02 live generation, VENDD-01 vendored copy, its copy owner and its writer, VENDD-02 local copy and its
 expected content, VENDD-03 pinned copy, VENDD-04 folder digest, recorded digest.
 
 Scope: every vendored copy, as `./fhevm-npm-cli list-vendored --root {param:root}` lists them, and the

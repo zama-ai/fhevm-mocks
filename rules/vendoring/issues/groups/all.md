@@ -95,7 +95,7 @@ Affects VENDR-01.1.
 
 #### Gap
 
-A copy inside a previous ND-02 live generation is frozen (R-04, NR-27). `list-vendored --pinned` prints `bump vendored
+A copy inside a previous GENED-02 live generation is frozen (R-04, NR-27). `list-vendored --pinned` prints `bump vendored
 <previous generation>` as its `writer`, and `bump vendored` moves it. The `path-status` `copied to:` lines of a source
 file name a copy in a previous generation like any other, with exit 0, and `sync vendored --local` rewrites it. A frozen
 copy is also reached through a generated source: `path-status cleartext-config.json` prints no `copied to:` line, yet
