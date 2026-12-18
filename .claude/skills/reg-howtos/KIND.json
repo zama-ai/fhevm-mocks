@@ -1,0 +1,12 @@
+{
+	"letter": "H",
+	"noun": "how-to",
+	"plural": "howtos",
+	"suffixes": false,
+	"tagLabel": "How-to tag",
+	"fields": [
+		{ "key": "title", "label": "How-to", "type": "text", "title": true, "term": true },
+		{ "key": "short", "label": "Short how-to", "type": "sentence", "summary": true },
+		{ "key": "fixes", "label": "Fixes", "type": "list", "optional": true }
+	]
+}

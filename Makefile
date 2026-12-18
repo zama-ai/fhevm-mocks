@@ -785,10 +785,14 @@ endef
 # Fails on a malformed entry, a reused ID, an unknown tag, or an index or group page that does not match
 # the entries; with RULES_BASE, also on an ID deleted or un-retired since that ref. It never reports a
 # rule's status: a GAP or VIOLATED rule passes. check-terms fails when two live definitions, in any book, share a
-# name or an alias: reg resolves IDs only, so such a term has no single meaning.
-check-rules: ## Check every registry folder under rules/ (entries, IDs, tags, generated indexes, shared terms)
+# name or an alias: reg resolves IDs only, so such a term has no single meaning. check-howto-fixes fails when a
+# live how-to lists in fixes a sub-rule that no live rule has under its Rule section, twice, or out of order.
+# check-prompts fails when a <book>/checks/<sub-rule>.prompt.md names no such sub-rule, or does not say who runs it.
+check-rules: ## Check every registry folder under rules/ (entries, IDs, tags, generated indexes, shared terms, how-to fixes, prompts)
 	$(call check-registries,--check $(if $(RULES_BASE),--base $(RULES_BASE)))
 	@node .claude/skills/reg/check-terms.mjs rules
+	@node .claude/skills/reg/check-howto-fixes.mjs rules
+	@node .claude/skills/reg/check-prompts.mjs rules
 
 # Asks the check each checked-by names whether it enforces the rule: about two minutes for the npm
 # rules, so it is not part of check-pre. It RUNS whatever a checked-by names, without a shell but also

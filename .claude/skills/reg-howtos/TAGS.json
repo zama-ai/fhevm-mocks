@@ -1,0 +1,6 @@
+{
+	"DRAFT": "The steps are written but no agent has run them end to end yet.",
+	"TESTED": "An agent ran every step end to end on a clean tree, and the check of each rule it fixes held after.",
+	"STALE": "The how-to is still wanted, but a command, file, or field it names changed. The fix goes to the how-to.",
+	"RETIRED": "The how-to is withdrawn: its task no longer exists, or another how-to replaces it. Delete the text and keep the ID."
+}
