@@ -35,6 +35,14 @@ import {
   decideGener05,
 } from '../base/checks/generations-rules.ts';
 import {
+  type LiveChainsReaders,
+  decideLiver01,
+  decideLiver02,
+  decideLiver03,
+  decideLiver04,
+  decideLiver05,
+} from '../base/checks/live-chains-rules.ts';
+import {
   decidePkgfr01,
   decidePkgfr02,
   decidePkgfr03,
@@ -62,6 +70,8 @@ export type CheckRuleInput = {
   readonly pack?: Packer | undefined;
   /** How DISTR-12 reads theirs and renders ours; absent for the real readers. */
   readonly gitSync?: Pick<GitSyncOptions, 'readers' | 'sources'> | undefined;
+  /** How LIVER-01, LIVER-04 and LIVER-05 read the registry and RPCs; absent for the real readers. */
+  readonly liveChains?: LiveChainsReaders | undefined;
 };
 
 /** Where the rule books and the `reg-<kind>/KIND.json` files live. */
@@ -157,6 +167,7 @@ type RuleChecksInput = {
   readonly upstream?: UpstreamReaders | undefined;
   readonly pack?: Packer | undefined;
   readonly gitSync?: Pick<GitSyncOptions, 'readers' | 'sources'> | undefined;
+  readonly liveChains?: LiveChainsReaders | undefined;
 };
 
 type RouteIssueInput = {
@@ -219,6 +230,11 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'GENER-03': (input: RuleChecksInput) => decideGener03(input.workspaceRoot, input.manifest),
   'GENER-04': (input: RuleChecksInput) => decideGener04(input.workspaceRoot, input.manifest),
   'GENER-05': () => decideGener05(),
+  'LIVER-01': (input: RuleChecksInput) => decideLiver01(input.workspaceRoot, input.liveChains),
+  'LIVER-02': (input: RuleChecksInput) => decideLiver02(input.workspaceRoot),
+  'LIVER-03': (input: RuleChecksInput) => decideLiver03(input.workspaceRoot),
+  'LIVER-04': (input: RuleChecksInput) => decideLiver04(input.workspaceRoot, input.liveChains),
+  'LIVER-05': (input: RuleChecksInput) => decideLiver05(input.workspaceRoot, input.manifest, input.liveChains),
 };
 
 /**
@@ -385,6 +401,7 @@ async function decideChecks(input: CheckRuleInput): Promise<RuleOutcome> {
       upstream: input.upstream,
       pack: input.pack,
       gitSync: input.gitSync,
+      liveChains: input.liveChains,
     });
     reasons.push(...decision.undecided);
     const own = decision.violations.filter((violation) => violation.subRule?.startsWith(`${ruleId}.`) === true);
