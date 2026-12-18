@@ -57,6 +57,19 @@ function editJson(file: string, edit: (value: Record<string, unknown>) => void):
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
+/** The reason that leaves the tarballs of VERSR-03.1 not decided when `check --rule VERSR-03` runs with no `--pack`. */
+const VERSR_03_NO_PACK =
+  'VERSR-03.1 is not decided on the tarballs (the DISTD-06 npm render): run check --rule VERSR-03 --pack, which packs ' +
+  'each npm-published package';
+
+/** The "prompt" item of a sub-rule of the versioning book that no script decides, as the reply gives it. */
+const promptItem = (subRule: string) => ({
+  action: 'prompt',
+  subRule,
+  text: `no script decides ${subRule}: run the prompt`,
+  prompt: { file: `rules/versioning/checks/${subRule}.prompt.md`, freshSubagent: false },
+});
+
 const centralOf = (workspace: string, key: string): string =>
   (JSON.parse(readFileSync(join(workspace, 'versions.json'), 'utf8')) as { packages: Record<string, string> }).packages[
     key
@@ -72,7 +85,8 @@ test('on a copy of the real tree with no tag: VERSR-02 and VERSR-03 hold; VERSR-
       `VERSR-01.4 ${TEMPLATE}: its central version is 0.0.0, off the branch release line, and the repository holds no v* tag, so whether it has a release is not known`,
     ]);
     assert.deepEqual(decideVersr02(workspace, manifest), { violations: [], undecided: [] });
-    assert.deepEqual(decideVersr03(workspace, manifest), { violations: [], undecided: [] });
+    // With no packer, the rendered package.json is judged and the tarballs are not.
+    assert.deepEqual(decideVersr03(workspace, manifest), { violations: [], undecided: [VERSR_03_NO_PACK] });
     assert.deepEqual(decideVersr04(workspace, manifest), {
       violations: [],
       undecided: [
@@ -194,6 +208,27 @@ test('VERSR-03.1: a rendered range off the central version of the payload the li
       ],
     ],
   );
+});
+
+test('VERSR-04.1: a central version that is not canonical SemVer is not decided, never passed', () => {
+  const workspace = copyVersioningTree();
+  try {
+    git(workspace, 'add', '-A');
+    git(workspace, 'commit', '--quiet', '-m', 'base');
+    git(workspace, 'tag', 'v0.14.2');
+    editJson(join(workspace, 'versions.json'), (file) => {
+      (file['packages'] as Record<string, string>)[PLUGIN_V3] = '0.14.2-01';
+    });
+    assert.deepEqual(decideVersr04(workspace, manifestOf(workspace)), {
+      violations: [],
+      undecided: [
+        `VERSR-04.1 is not decided for '${PLUGIN_V3}': its central version 0.14.2-01 is not canonical SemVer ` +
+          '(VERSR-01.1): run check --rule VERSR-01',
+      ],
+    });
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
 });
 
 test('VERSR-04.1 and the 0.0.0 exemption of VERSR-01.4 read the releases reachable from HEAD', () => {
@@ -367,14 +402,33 @@ test('check --rule VERSR-03 with a packer judges the tarballs; a packer on anoth
 
 // check --rule <ID> --json: the reply of the rule-book preamble, for the versioning book.
 
-test('--json: each VERSR rule replies on its own, and holds on the real tree', async () => {
-  for (const ruleId of ['VERSR-01', 'VERSR-02', 'VERSR-03', 'VERSR-04']) {
+test('--json: on the real tree, VERSR-01 holds; VERSR-02 and VERSR-04 wait for their prompts, VERSR-03 for --pack', async () => {
+  const expected = {
+    'VERSR-01': { result: 'holds', items: [] },
+    'VERSR-02': { result: 'undecided', items: [promptItem('VERSR-02.6')] },
+    'VERSR-03': { result: 'undecided', items: [{ action: 'report', text: VERSR_03_NO_PACK }] },
+    'VERSR-04': { result: 'undecided', items: [promptItem('VERSR-04.2'), promptItem('VERSR-04.3')] },
+  } as const;
+  for (const [ruleId, { result, items }] of Object.entries(expected)) {
     const outcome = await checkRuleReply({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
     const text = JSON.stringify(outcome, undefined, 2);
 
     assert.ok('reply' in outcome, text);
-    assert.deepEqual(outcome.reply, { rule: ruleId, result: 'holds', items: [] }, text);
-    assert.equal(outcome.exitCode, 0, text);
+    assert.deepEqual(outcome.reply, { rule: ruleId, result, items }, text);
+    assert.equal(outcome.exitCode, result === 'holds' ? 0 : 2, text);
+  }
+});
+
+test('the prompt files of the versioning and vendoring books, and who runs each', () => {
+  for (const [file, fresh] of [
+    ['rules/versioning/checks/VERSR-02.6.prompt.md', false],
+    ['rules/versioning/checks/VERSR-04.2.prompt.md', false],
+    ['rules/versioning/checks/VERSR-04.3.prompt.md', false],
+    ['rules/vendoring/checks/VENDR-01.7.prompt.md', true],
+    ['rules/vendoring/checks/VENDR-02.3.prompt.md', false],
+  ] as const) {
+    const prompt = readFileSync(join(SOURCE_WORKSPACE, file), 'utf8');
+    assert.match(prompt, new RegExp(`^---\\nfreshSubagent: ${String(fresh)}\\n---\\n\\n\\S`), file);
   }
 });
 

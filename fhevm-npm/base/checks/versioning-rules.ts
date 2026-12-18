@@ -193,8 +193,10 @@ export function decideVersr03(
   const packages = loadPackages(workspaceRoot, manifest);
   const violations: Violation[] = [];
   const undecided: string[] = [];
+  let published = false;
   for (const pkg of packages) {
     if (pkg.inventory.kind !== 'published' || !isNpmPublished(pkg.inventory)) continue;
+    published = true;
     if (options.packer !== undefined) {
       try {
         violations.push(...packedRangeFindings(workspaceRoot, manifest, pkg, packages, versions, options.packer));
@@ -213,6 +215,13 @@ export function decideVersr03(
       continue;
     }
     violations.push(...renderedRangeFindings(pkg, rendered, packages, versions));
+  }
+  // With no packer the tarballs, the other half of VERSR-03.1, are not judged.
+  if (published && options.packer === undefined) {
+    undecided.push(
+      'VERSR-03.1 is not decided on the tarballs (the DISTD-06 npm render): run check --rule VERSR-03 --pack, which ' +
+        'packs each npm-published package',
+    );
   }
   return { violations, undecided };
 }
@@ -279,11 +288,18 @@ export function decideVersr04(workspaceRoot: string, manifest: NpmManifest, git:
     folder === undefined ? [] : [folder.path],
   );
   const violations: Violation[] = [];
+  const undecided: string[] = [];
   for (const [key, central] of Object.entries(versions.packages)) {
     if (previous.some((folder) => isUnder(folder, key))) continue;
     const parsed = parseVersion(central);
-    // A value that is not canonical is VERSR-01.1's.
-    if (parsed === undefined) continue;
+    // A value that is not canonical is VERSR-01.1's finding; here it has no precedence to compare.
+    if (parsed === undefined) {
+      undecided.push(
+        `VERSR-04.1 is not decided for '${key}': its central version ${central} is not canonical SemVer (VERSR-01.1): ` +
+          'run check --rule VERSR-01',
+      );
+      continue;
+    }
     const line = `${String(parsed.major)}.${String(parsed.minor)}`;
     const release = highest(releasesOf(workspaceRoot, key, { reachable: true, line, git }));
     if (release === undefined || compareVersions(parsed, parseVersion(release)!) >= 0) continue;
@@ -294,5 +310,5 @@ export function decideVersr04(workspaceRoot: string, manifest: NpmManifest, git:
       message: `'${key}' is ${central}, below its release ${release}`,
     });
   }
-  return { violations, undecided: [] };
+  return { violations, undecided };
 }

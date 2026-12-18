@@ -691,8 +691,12 @@ async function checkVendoring(
   }
 }
 
-test('VENDR-02 holds on a copy of the real tree with its vendored copies: exit 0 and no line', async () => {
-  assert.deepEqual(await checkVendoring('VENDR-02'), { findings: [], undecided: [], exitCode: 0 });
+test('VENDR-02 has no finding on a copy of the real tree with its vendored copies; its prompt leaves it not decided', async () => {
+  assert.deepEqual(await checkVendoring('VENDR-02'), {
+    findings: [],
+    undecided: ['VENDR-02.3 is not decided by a script: run the prompt rules/vendoring/checks/VENDR-02.3.prompt.md'],
+    exitCode: 2,
+  });
 });
 
 for (const [subRule, key, relPath] of [
@@ -825,8 +829,12 @@ const VENDORING_MUTANTS: readonly {
   },
 ];
 
-test('VENDR-01 holds on a copy of the real tree with its vendored copies: exit 0 and no line', async () => {
-  assert.deepEqual(await checkVendoring('VENDR-01'), { findings: [], undecided: [], exitCode: 0 });
+test('VENDR-01 has no finding on a copy of the real tree with its vendored copies; its prompt leaves it not decided', async () => {
+  assert.deepEqual(await checkVendoring('VENDR-01'), {
+    findings: [],
+    undecided: ['VENDR-01.7 is not decided by a script: run the prompt rules/vendoring/checks/VENDR-01.7.prompt.md'],
+    exitCode: 2,
+  });
 });
 
 for (const mutant of VENDORING_MUTANTS) {
@@ -1246,10 +1254,17 @@ function addCelRule(input: { readonly workspace: string; readonly id: string; re
   writeFileSync(join(input.workspace, 'rules', 'fixture', 'checks', `${input.id}.cel`), `${input.expr}\n`);
 }
 
-test('VERSR-01 to VERSR-04: check --rule decides each on the real tree, and each holds', async () => {
+test('VERSR-01 to VERSR-04: check --rule decides each on the real tree with no finding; only prompts and --pack stay', async () => {
   for (const ruleId of ['VERSR-01', 'VERSR-02', 'VERSR-03', 'VERSR-04']) {
     const result = await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
-    assert.deepEqual(result, { findings: [], undecided: [], exitCode: 0 }, `${ruleId}: ${describe(result)}`);
+    assert.deepEqual(result.findings, [], `${ruleId}: ${describe(result)}`);
+    assert.ok(
+      result.undecided.every((reason) =>
+        /is not decided by a script: run the prompt|run check --rule VERSR-03 --pack/.test(reason),
+      ),
+      `${ruleId}: ${describe(result)}`,
+    );
+    assert.equal(result.exitCode, ruleId === 'VERSR-01' ? 0 : 2, `${ruleId}: ${describe(result)}`);
   }
 });
 
@@ -1491,11 +1506,17 @@ test('--json: a broken vendoring rule replies "broken", each finding a "fix" ite
 
     assert.ok('reply' in outcome, text);
     assert.equal(outcome.reply.result, 'broken', text);
-    assert.ok(outcome.reply.items.length > 0, text);
-    for (const item of outcome.reply.items) {
-      assert.equal(item.action, 'fix', text);
-      assert.match(item.subRule ?? '', /^VENDR-02\.\d+$/, text);
-    }
+    // Beside the "fix" items, VENDR-02.3 keeps its "prompt" item: no script decides it.
+    const fixes = outcome.reply.items.filter((item: CheckItem) => item.action === 'fix');
+    assert.ok(fixes.length > 0, text);
+    for (const item of fixes) assert.match(item.subRule ?? '', /^VENDR-02\.\d+$/, text);
+    assert.deepEqual(
+      outcome.reply.items
+        .filter((item: CheckItem) => item.action !== 'fix')
+        .map((item: CheckItem) => [item.action, item.subRule]),
+      [['prompt', 'VENDR-02.3']],
+      text,
+    );
     assert.equal(outcome.exitCode, 1, text);
   } finally {
     copy.cleanup();
