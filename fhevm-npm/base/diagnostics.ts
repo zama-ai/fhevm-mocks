@@ -40,6 +40,8 @@ export type Violation = {
   readonly message: string;
   /** The sub-rule the violation breaks, which `check --rule` reports it under. */
   readonly subRule?: SubRuleId | undefined;
+  /** true when a person decides the violation, never an agent: `check --rule --json` gives it as a "stop" item. */
+  readonly personDecides?: true | undefined;
 };
 
 /**

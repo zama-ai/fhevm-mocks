@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -18,6 +18,7 @@ import {
   syncState,
 } from '../base/two-way.ts';
 import type { NpmManifest } from '../manifest.ts';
+import { checkRuleReply } from '../commands/check-rule.ts';
 
 // The two-way destination (DISTD-10/11, DISTR-12), offline: this repository is a local workspace, theirs a local bare
 // repository read through the same fetch as GitHub's. Nothing reaches the network, nothing is written to theirs.
@@ -292,6 +293,32 @@ test('git-sync: theirs rewritten is a finding (DISTR-12.1)', async (t) => {
   assert.equal(result.violations.length, 1);
   assert.match(result.violations[0]!.message, /^DISTR-12\.1: theirs .* does not descend from base/);
   assert.equal(result.violations[0]!.subRule, 'DISTR-12.1');
+});
+
+test('check --rule DISTR-12 --json: theirs rewritten is a "stop" item, and the rule is broken (DISTR-12.1)', async (t) => {
+  const w = world();
+  t.after(() => rmSync(w.scratch, { recursive: true, force: true }));
+  const { base, baseSource } = withBase(w);
+  git(w.theirsWork, ['checkout', '-q', '--orphan', 'other']);
+  theirsCommit(w, theirsOf(), 'rewritten');
+  writeFileSync(join(w.root, 'npm-manifest.json'), JSON.stringify(manifestOf(base, baseSource), undefined, 2));
+  // The CEL rules that check --rule reads in the workspace it checks: those of this repository.
+  const repository = join(import.meta.dirname, '..', '..');
+  cpSync(join(repository, 'fhevm-npm', 'cel'), join(w.root, 'fhevm-npm', 'cel'), { recursive: true });
+  cpSync(join(repository, 'rules'), join(w.root, 'rules'), { recursive: true });
+  const outcome = await checkRuleReply({
+    workspaceRoot: w.root,
+    ruleId: 'DISTR-12',
+    gitSync: { readers: w.readers, sources: w.sources },
+  });
+  assert.ok(!('usageError' in outcome));
+  assert.equal(outcome.reply.result, 'broken');
+  assert.equal(outcome.exitCode, 1);
+  const items = outcome.reply.items.filter((item) => item.subRule === 'DISTR-12.1');
+  assert.equal(items.length, 1);
+  assert.equal(items[0]!.action, 'stop');
+  assert.equal(items[0]!.howtos, undefined);
+  assert.match(items[0]!.text, /does not descend from base: a person decides/);
 });
 
 test('git-sync: the base invariant broken at baseSource is a finding (DISTR-12.2)', async (t) => {

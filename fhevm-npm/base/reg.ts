@@ -8,7 +8,7 @@ export type RegLookupInput = {
   readonly rulesRoot: string;
   /** The folder of the `reg-<kind>/KIND.json` files, which give each kind its ID letter. */
   readonly kindsRoot: string;
-  /** A rule, definition or issue ID, such as TOPOD-02. */
+  /** A rule, definition, issue or how-to ID, such as TOPOD-02. */
   readonly id: string;
   /** The heading of one `##` section, in any case, such as `definition`; absent for the whole entry. */
   readonly section?: string | undefined;
@@ -20,7 +20,7 @@ export type RegListInput = {
   readonly kindsRoot: string;
   /**
    * Keep only the IDs that start with `<head>-`, such as TOPOD; or, for the prefix of an area, such as TOPO,
-   * the IDs of its definitions and its rules. Absent for every ID.
+   * the IDs of its definitions, its rules and its how-tos. Absent for every ID.
    */
   readonly head?: string | undefined;
 };
@@ -47,12 +47,17 @@ type Book = {
   readonly kind: string;
 };
 
-/** The kinds that an area prefix lists, in this order: the terms before the rules that use them. */
-const AREA_KINDS: readonly string[] = ['definitions', 'rules'];
+/**
+ * The kinds that an area prefix lists, in this order: the terms before the rules that use them, and the how-tos
+ * that reach the rules last. Issues are listed by their own head: a rule's header lists its open ones.
+ */
+const AREA_KINDS: readonly string[] = ['definitions', 'rules', 'howtos'];
 
 const README = 'README.md';
 const ENTRIES = 'entries';
 const ID = /^([A-Z]+)-\d+[a-z]?$/;
+/** The `fixes` list of a how-to's front matter, one `  - <sub-rule ID>` line each. */
+const FIXES_FIELD = /^fixes:\n((?: {2}- .+\n?)+)/m;
 /** A sub-rule ID: the rule ID, a dot, the number of the sub-rule in `## Rule`, as TOPOR-01.4. */
 const SUB_RULE_ID = /^([A-Z]+-\d+[a-z]?)\.\d+$/;
 /** The bold sub-rule ID that starts a sub-rule paragraph of `## Rule`, as `**TOPOR-01.4**`. */
@@ -191,7 +196,7 @@ export function regList(input: RegListInput): string[] {
   return selectBooks(input).flatMap((book: Book) => bookIds(book));
 }
 
-/** True when `head` names a book, as TOPOD, or the prefix of an area that has definitions or rules, as TOPO. */
+/** True when `head` names a book, as TOPOD, or an area prefix with definitions, rules or how-tos, as TOPO. */
 export function regHasBook(input: RegListInput & { readonly head: string }): boolean {
   return selectBooks(input).length > 0;
 }
@@ -222,6 +227,71 @@ function bookIds(book: Book): string[] {
         numeric: true,
       }),
     );
+}
+
+/**
+ * The how-tos that may fix each sub-rule, as alternatives: each live how-to, of every book of kind howtos, under each
+ * sub-rule ID that its `fixes` list names, in number order. A RETIRED how-to fixes nothing. A sub-rule that no how-to
+ * lists has no key. `check-howto-fixes` proves each listed ID is a sub-rule of a live rule.
+ */
+export function regFixingHowtos(input: Omit<RegListInput, 'head'>): ReadonlyMap<string, readonly string[]> {
+  const fixing = new Map<string, string[]>();
+
+  for (const book of loadBooks(input).filter((candidate: Book) => candidate.kind === 'howtos')) {
+    for (const id of bookIds(book)) {
+      const text = readFileSync(join(book.entries, `${id}.md`), 'utf8');
+      if (frontMatter(text).get('tag') === 'RETIRED') continue;
+
+      const front = text.split('\n---')[0] ?? '';
+      for (const line of FIXES_FIELD.exec(front)?.[1]?.match(/(?<=^ {2}- ).+$/gm) ?? []) {
+        const subRule = line.trim();
+        fixing.set(subRule, [...(fixing.get(subRule) ?? []), id]);
+      }
+    }
+  }
+
+  return fixing;
+}
+
+/** A prompt that judges a sub-rule no script decides: `rules/<book>/checks/<sub-rule ID>.prompt.md`. */
+export type RegPrompt = {
+  readonly subRule: string;
+  /** The file, relative to the folder that holds `rules/`, such as `rules/lockfiles/checks/LOCKR-01.3.prompt.md`. */
+  readonly file: string;
+  /** From the file's front matter: true to give the prompt to a fresh subagent, false to run it yourself. */
+  readonly freshSubagent: boolean;
+};
+
+/**
+ * The prompts of a rule's sub-rules, in sub-rule order: each `<rule ID>.<n>.prompt.md` in the `checks` folder of a
+ * book under `rulesRoot`, beside the `.cel` files. Throws on a prompt whose front matter has no `freshSubagent` of
+ * `true` or `false`, or no text after it.
+ */
+export function regPrompts(input: { readonly rulesRoot: string; readonly ruleId: string }): RegPrompt[] {
+  if (!/^[A-Z]*R-\d+[a-z]?$/.test(input.ruleId)) throw new Error(`'${input.ruleId}' is not a rule ID`);
+  const name = new RegExp(`^(${input.ruleId}\\.\\d+)\\.prompt\\.md$`);
+  const prompts: RegPrompt[] = [];
+
+  for (const book of subfolders(input.rulesRoot)) {
+    const checks = join(book, 'checks');
+    if (!existsSync(checks)) continue;
+
+    for (const file of readdirSync(checks)) {
+      const subRule = name.exec(file)?.[1];
+      if (subRule === undefined) continue;
+
+      const path = join(checks, file);
+      const text = readFileSync(path, 'utf8');
+      const shown = relative(dirname(input.rulesRoot), path).split(sep).join('/');
+      const fresh = frontMatter(text).get('freshSubagent');
+      if (fresh !== 'true' && fresh !== 'false') throw new Error(`${shown} has no freshSubagent: true or false`);
+      if (text.split('\n---').slice(1).join('\n---').trim() === '') throw new Error(`${shown} holds no prompt`);
+
+      prompts.push({ subRule, file: shown, freshSubagent: fresh === 'true' });
+    }
+  }
+
+  return prompts.sort((a: RegPrompt, b: RegPrompt) => a.subRule.localeCompare(b.subRule, 'en', { numeric: true }));
 }
 
 function found(text: string): RegLookup {
@@ -318,7 +388,7 @@ function frontMatter(text: string): Map<string, string> {
   for (const line of lines.slice(1)) {
     if (line === '---') break;
 
-    const match = /^([a-z][a-z-]*):\s*(.*)$/.exec(line);
+    const match = /^([a-z][A-Za-z-]*):\s*(.*)$/.exec(line);
     if (match?.[1] === undefined || match[2] === undefined) continue;
 
     values.set(match[1], unquote(match[2].trim()));

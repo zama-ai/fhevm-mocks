@@ -7,6 +7,7 @@ import { CONTAINED_KINDS, type ContainedKind } from './base/path-status.ts';
 import { resolve } from 'node:path';
 
 import { defaultWorkspaceRoot } from './base/paths.ts';
+import { jsonBooksPhrase } from './base/json-rule-books.ts';
 import { ENFORCED_RULES, REQUIRED_OPTIONS, type RuleId } from './enforced-rules.ts';
 import { type AuditLevel, auditLevels, isAuditLevel } from './base/publish-audit.ts';
 import { type Verbosity, increaseVerbosity } from './base/verbosity.ts';
@@ -146,6 +147,8 @@ export type CliOptions = {
       readonly ruleId: string;
       /** VERSR-03 only: pack each npm-published package and judge its tarball. */
       readonly pack: boolean;
+      /** Print one CheckResult as JSON instead of lines; topology rules only, for now. */
+      readonly json: boolean;
     }
   | {
       readonly command: 'scaffold';
@@ -430,6 +433,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let regQuery: RegCommandInput | undefined;
   let checkRuleId: string | undefined;
   let checkRulePack = false;
+  let checkRuleJson = false;
   let scaffoldOptions:
     | { readonly selector: string; readonly out: string; readonly registry?: string; readonly force: boolean }
     | undefined;
@@ -530,11 +534,17 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
       '--pack',
       'with --rule VERSR-03: pack each npm-published package into a temp folder and judge its tarball; no registry access',
     )
-    .action((options: { readonly rule?: string; readonly pack?: boolean }) => {
+    .option(
+      '--json',
+      'with --rule: print one JSON object (rule, result, items with an action each) instead of lines; ' +
+        `${jsonBooksPhrase()} rules only for now, any other rule replies one "stop" item`,
+    )
+    .action((options: { readonly rule?: string; readonly pack?: boolean; readonly json?: boolean }) => {
       if (options.rule === undefined) check.help({ error: true });
 
       checkRuleId = options.rule;
       checkRulePack = options.pack === true;
+      checkRuleJson = options.json === true;
     });
   check
     .command('names')
@@ -1231,7 +1241,8 @@ Why:
     .option(
       '--list [head]',
       'print every ID, one per line; with <head>, such as TOPOD, only the IDs of that book; with the prefix of an ' +
-        'area, such as TOPO, its definitions then its rules; with a rule ID, such as TOPOR-01, its sub-rule IDs. ' +
+        'area, such as TOPO, its definitions, then its rules, then its how-tos; with a rule ID, such as TOPOR-01, ' +
+        'its sub-rule IDs. ' +
         'Exit 1 when <head> names no book and no area',
     )
     .action((id: string | undefined, options: RawRegOptions) => {
@@ -1631,6 +1642,7 @@ Why:
       sortPackageJson: false,
       ruleId: checkRuleId,
       pack: checkRulePack,
+      json: checkRuleJson,
     };
   }
   if (regQuery !== undefined) {

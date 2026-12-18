@@ -13,7 +13,7 @@ import {
   renderedRangeFindings,
 } from '../base/checks/versioning-rules.ts';
 import { packageDirectory } from '../base/paths.ts';
-import { checkRule } from '../commands/check-rule.ts';
+import { checkRule, checkRuleReply } from '../commands/check-rule.ts';
 import { HH_V2_CONSTANTS_FILE } from '../commands/sync-hh-v2-constants.ts';
 import { type NpmManifest, loadNpmManifest } from '../manifest.ts';
 import { loadedPackage, NPM_DISTRIBUTION } from './helpers.ts';
@@ -360,6 +360,49 @@ test('check --rule VERSR-03 with a packer judges the tarballs; a packer on anoth
     const other = await checkRule({ workspaceRoot: workspace, ruleId: 'VERSR-01', pack });
     assert.equal(other.exitCode, 2);
     assert.deepEqual(other.undecided, ['--pack applies to VERSR-03 only, not to VERSR-01']);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
+// check --rule <ID> --json: the reply of the rule-book preamble, for the versioning book.
+
+test('--json: each VERSR rule replies on its own, and holds on the real tree', async () => {
+  for (const ruleId of ['VERSR-01', 'VERSR-02', 'VERSR-03', 'VERSR-04']) {
+    const outcome = await checkRuleReply({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.deepEqual(outcome.reply, { rule: ruleId, result: 'holds', items: [] }, text);
+    assert.equal(outcome.exitCode, 0, text);
+  }
+});
+
+test('--json: a broken VERSR rule replies "broken", each finding a "fix" item under its sub-rule', async () => {
+  const workspace = copyVersioningTree();
+  try {
+    editJson(join(workspace, 'versions.json'), (file) => {
+      const packages = file['packages'] as Record<string, string>;
+      packages[PLUGIN_V3] = '0.14.2-01';
+    });
+    // `check --rule` also runs the CEL rules of the rule (VERSR-01.4), which read their `.cel` files in the books.
+    cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'cel'), join(workspace, 'fhevm-npm', 'cel'), { recursive: true });
+    cpSync(join(SOURCE_WORKSPACE, 'rules'), join(workspace, 'rules'), { recursive: true });
+
+    const outcome = await checkRuleReply({ workspaceRoot: workspace, ruleId: 'VERSR-01' });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.result, 'broken', text);
+    // The copy holds no v* tag: VERSR-01.4 on the 0.0.0 template is a "report" item beside the finding.
+    const fixes = outcome.reply.items.filter((item) => item.action === 'fix');
+    assert.equal(fixes.length, 1, text);
+    assert.equal(fixes[0]?.subRule, 'VERSR-01.1', text);
+    assert.equal(fixes[0]?.place, './versions.json', text);
+    assert.match(fixes[0]?.text ?? '', /'\.\/hardhat\/v3\/plugin\/pkg' is "0\.14\.2-01"/, text);
+    // The how-tos whose fixes list VERSR-01.1, as alternatives: VERSH-01, the one of the books today.
+    assert.deepEqual(fixes[0]?.howtos, ['VERSH-01'], text);
+    assert.equal(outcome.exitCode, 1, text);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }

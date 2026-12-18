@@ -8,7 +8,7 @@ import { celFindings, readCelRules } from '../base/cel/rules.ts';
 import { inspectDistributionGuards } from '../base/checks/distribution-guards.ts';
 import { inspectNpmEqualsGit } from '../base/checks/npm-equals-git.ts';
 import { inspectExists, inspectGit, inspectNpm, inspectSoldeer } from '../base/checks/destinations.ts';
-import { inspectGitSync } from '../base/two-way.ts';
+import { type GitSyncOptions, inspectGitSync } from '../base/two-way.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
 import { inspectPathFormsInWorkspace } from '../base/checks/path-forms.ts';
 import { REVIEWED_FILE, validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
@@ -34,7 +34,8 @@ import {
   decidePkgfr04,
   decidePkgfr05,
 } from '../base/checks/package-json-rules.ts';
-import { regLookup } from '../base/reg.ts';
+import { type RegPrompt, regFixingHowtos, regLookup, regPrompts } from '../base/reg.ts';
+import { isJsonBookRuleId, jsonBooksExamples, jsonBooksPhrase } from '../base/json-rule-books.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
 import { npmManifestIssues, parseNpmManifest } from '../manifest.ts';
 
@@ -52,6 +53,8 @@ export type CheckRuleInput = {
   readonly upstream?: UpstreamReaders | undefined;
   /** VERSR-03 only (`--pack`): packs each npm-published package, so its tarball is judged instead of its render. */
   readonly pack?: Packer | undefined;
+  /** How DISTR-12 reads theirs and renders ours; absent for the real readers. */
+  readonly gitSync?: Pick<GitSyncOptions, 'readers' | 'sources'> | undefined;
 };
 
 /** Where the rule books and the `reg-<kind>/KIND.json` files live. */
@@ -68,16 +71,99 @@ export type CheckRuleResult = {
   readonly exitCode: 0 | 1 | 2;
 };
 
+/** One finding, in parts: the line and the `--json` item are both built from them. */
+type RuleFinding = {
+  /** The sub-rule ID the finding's line starts with, or the rule ID for a finding of a CEL rule named by it. */
+  readonly subRule: string;
+  readonly place: string;
+  readonly message: string;
+  /** true when a person decides the finding, never an agent. */
+  readonly personDecides?: true | undefined;
+};
+
+/** What `check --rule` decides on one rule, before it is printed as lines or as JSON. */
+type RuleOutcome = {
+  readonly findings: readonly RuleFinding[];
+  readonly undecided: readonly string[];
+  readonly exitCode: 0 | 1 | 2;
+};
+
+/** A rule's outcome with the prompts of its sub-rules that no script decides. */
+type RuleOutcomeWithPrompts = RuleOutcome & { readonly prompts: readonly RegPrompt[] };
+
+/** `check --rule <ID>` as a command: `--json` prints one `CheckResult` instead of lines. */
+export type CheckRuleCommandInput = CheckRuleInput & {
+  readonly json?: boolean | undefined;
+};
+
+/** The reply of `check --rule <ID> --json`, as `rules/PREAMBLE.md` specifies it. */
+/** A rule ID of the reply, such as "TOPOR-01". */
+export type ReplyRuleId = `${string}R-${string}`;
+
+/** A how-to ID, such as "TOPOH-01". */
+export type HowtoId = `${string}H-${string}`;
+
+export type CheckResult = {
+  /** The rule ID you passed. */
+  readonly rule: ReplyRuleId;
+  readonly result: 'holds' | 'broken' | 'undecided';
+  /** One item per thing the check has to tell you. */
+  readonly items: readonly CheckItem[];
+};
+
+export type CheckItem = {
+  readonly action: 'fix' | 'report' | 'prompt' | 'stop';
+  /** The sub-rule the item is about, such as "TOPOR-01.2", when it is about one. */
+  readonly subRule?: SubRuleId | undefined;
+  /** The file or place the item is about, when there is one. */
+  readonly place?: string | undefined;
+  /** What the check has to say. For "fix": what is wrong and how it may be fixed. */
+  readonly text: string;
+  /** Only on a "fix" item: the how-tos that may fix it, as alternatives. */
+  readonly howtos?: readonly HowtoId[] | undefined;
+  /** Only when `action` is "prompt". */
+  readonly prompt?: CheckPrompt | undefined;
+};
+
+export type CheckPrompt = {
+  /** The prompt itself, or the path of a file that holds it: exactly one of the two. */
+  readonly text?: string | undefined;
+  readonly file?: string | undefined;
+  /** true: give the prompt to a fresh subagent. false: run it yourself. */
+  readonly freshSubagent: boolean;
+};
+
+/** A `CheckResult` and the exit code that goes with it. */
+export type CheckRuleReply = {
+  readonly reply: CheckResult;
+  readonly exitCode: 0 | 1 | 2;
+};
+
+/** An ID that names no rule: no reply at all, only the reason, for stderr. */
+export type CheckRuleUsageError = {
+  readonly usageError: string;
+};
+
 type RuleChecksInput = {
   readonly workspaceRoot: string;
   readonly manifest: NpmManifest;
   readonly upstream?: UpstreamReaders | undefined;
   readonly pack?: Packer | undefined;
+  readonly gitSync?: Pick<GitSyncOptions, 'readers' | 'sources'> | undefined;
 };
 
 type RouteIssueInput = {
   readonly issue: NpmManifestIssue;
   readonly manifest: Record<string, unknown>;
+};
+
+/** A sub-rule ID, such as TOPOR-01.2: its rule ID, then a dot and a number. */
+const SUB_RULE_ID = /^([A-Z]*R-\d{2,3}[a-z]?)\.\d+$/;
+
+const RESULT_OF_EXIT_CODE: Readonly<Record<0 | 1 | 2, CheckResult['result']>> = {
+  0: 'holds',
+  1: 'broken',
+  2: 'undecided',
 };
 
 /** A rule of any book, as TOPOR-05, NR-42a, NR-110 or R-01: its head ends in R, the letter of the rules kind. */
@@ -109,7 +195,7 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'DISTR-09': (input: RuleChecksInput) => inspectNpm(input.workspaceRoot, input.manifest),
   'DISTR-10': (input: RuleChecksInput) => inspectSoldeer(input.workspaceRoot, input.manifest),
   'DISTR-11': (input: RuleChecksInput) => inspectGit(input.workspaceRoot, input.manifest),
-  'DISTR-12': (input: RuleChecksInput) => inspectGitSync(input.workspaceRoot, input.manifest),
+  'DISTR-12': (input: RuleChecksInput) => inspectGitSync(input.workspaceRoot, input.manifest, input.gitSync ?? {}),
   'VERSR-01': (input: RuleChecksInput) => decideVersr01(input.workspaceRoot, input.manifest),
   'VERSR-02': (input: RuleChecksInput) => decideVersr02(input.workspaceRoot, input.manifest),
   'VERSR-03': (input: RuleChecksInput) =>
@@ -127,6 +213,17 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'PKGFR-04': (input: RuleChecksInput) => decidePkgfr04(input.workspaceRoot, input.manifest),
   'PKGFR-05': (input: RuleChecksInput) => decidePkgfr05(input.workspaceRoot, input.manifest),
 };
+
+/**
+ * Whether `check --rule <ID> --json` decides the rule: its book is one `--json` covers, and a decider exists for it, a
+ * validator or a CEL rule of the validator's repository.
+ */
+export function jsonDecidesRule(ruleId: string): boolean {
+  if (!isJsonBookRuleId(ruleId)) return false;
+  if (Object.hasOwn(RULE_CHECKS, ruleId)) return true;
+
+  return readCelRules(VALIDATOR_REPOSITORY).some((rule) => rule.id === ruleId || rule.id.startsWith(`${ruleId}.`));
+}
 
 /** The findings of checks that decide all of their part of the rule. */
 function decided(violations: readonly Violation[]): RuleDecision {
@@ -159,9 +256,60 @@ const VENDORED_DECLARATION_ISSUES: readonly RegExp[] = [
 ];
 
 /**
- * Runs the checks of one rule and returns its findings, what stays undecided, and the exit code.
+ * Runs the checks of one rule and returns its finding lines, what stays undecided, and the exit code.
  */
 export async function checkRule(input: CheckRuleInput): Promise<CheckRuleResult> {
+  const outcome = await decideRule(input);
+
+  return {
+    findings: outcome.findings.map(findingLine),
+    undecided: [
+      ...outcome.undecided,
+      ...outcome.prompts.map(
+        (prompt: RegPrompt) => `${prompt.subRule} is not decided by a script: run the prompt ${prompt.file}`,
+      ),
+    ],
+    exitCode: outcome.exitCode,
+  };
+}
+
+/** A finding as one line: `<sub-rule ID> <place>: <message>`. */
+function findingLine(finding: RuleFinding): string {
+  return `${finding.subRule} ${finding.place}: ${finding.message}`;
+}
+
+/** The findings, each kept once: two findings with the same line are one. */
+function uniqueFindings(findings: readonly RuleFinding[]): RuleFinding[] {
+  return [...new Map(findings.map((finding: RuleFinding) => [findingLine(finding), finding])).values()];
+}
+
+/**
+ * Runs the checks of one rule and returns its findings in parts, what stays undecided, and the exit code.
+ */
+/**
+ * The checks of one rule, then the prompts of its sub-rules that no script decides: a prompt leaves the rule not
+ * decided, unless a finding breaks it.
+ */
+async function decideRule(input: CheckRuleInput): Promise<RuleOutcomeWithPrompts> {
+  const outcome = await decideChecks(input);
+  if (!RULE_ID.test(input.ruleId)) return { ...outcome, prompts: [] };
+
+  let prompts: RegPrompt[];
+  try {
+    prompts = regPrompts({ rulesRoot: (input.books ?? BOOKS).rulesRoot, ruleId: input.ruleId });
+  } catch (error) {
+    return {
+      ...outcome,
+      prompts: [],
+      undecided: [...outcome.undecided, `the prompts of ${input.ruleId} cannot be read: ${errorMessage(error)}`],
+      exitCode: outcome.exitCode === 1 ? 1 : 2,
+    };
+  }
+
+  return { ...outcome, prompts, exitCode: outcome.exitCode === 0 && prompts.length > 0 ? 2 : outcome.exitCode };
+}
+
+async function decideChecks(input: CheckRuleInput): Promise<RuleOutcome> {
   const { ruleId } = input;
 
   if (!RULE_ID.test(ruleId)) {
@@ -198,7 +346,7 @@ export async function checkRule(input: CheckRuleInput): Promise<CheckRuleResult>
 
   const issues = npmManifestIssues(raw);
   const manifest = issues.length === 0 ? parseNpmManifest(raw) : (raw as unknown as NpmManifest);
-  const findings: string[] = [];
+  const findings: RuleFinding[] = [];
   const reasons: string[] = [];
 
   for (const issue of issues) {
@@ -207,7 +355,11 @@ export async function checkRule(input: CheckRuleInput): Promise<CheckRuleResult>
       manifest: raw,
     });
     if (subRule?.startsWith(`${ruleId}.`) === true) {
-      findings.push(`${subRule} ./npm-manifest.json: ${manifestPath(issue.path)}: ${issue.message}`);
+      findings.push({
+        subRule,
+        place: './npm-manifest.json',
+        message: `${manifestPath(issue.path)}: ${issue.message}`,
+      });
     }
   }
 
@@ -225,6 +377,7 @@ export async function checkRule(input: CheckRuleInput): Promise<CheckRuleResult>
       manifest,
       upstream: input.upstream,
       pack: input.pack,
+      gitSync: input.gitSync,
     });
     reasons.push(...decision.undecided);
     const own = decision.violations.filter((violation) => violation.subRule?.startsWith(`${ruleId}.`) === true);
@@ -235,13 +388,18 @@ export async function checkRule(input: CheckRuleInput): Promise<CheckRuleResult>
       const message = violation.message.startsWith(`${id}: `)
         ? violation.message.slice(id.length + 2)
         : violation.message;
-      findings.push(`${id} ${violation.packageKey}: ${message}`);
+      findings.push({
+        subRule: id,
+        place: violation.packageKey,
+        message,
+        ...(violation.personDecides === true ? { personDecides: true } : {}),
+      });
     }
   } catch (error) {
     reasons.push(`the checks of ${ruleId} could not run${where}: ${errorMessage(error)}`);
   }
 
-  const unique = [...new Set(findings)];
+  const unique = uniqueFindings(findings);
 
   return {
     findings: unique,
@@ -266,18 +424,16 @@ function noCheckReason(ruleId: string, entryText: string): string {
  * TOPOR-02 reads the manifest, its schema and the loader itself, and judges the manifest even when it is not JSON or
  * does not load: it needs neither the loader's routing nor CEL. Its lines owned by another rule are left out (A2).
  */
-function checkPathForms(workspaceRoot: string): CheckRuleResult {
+function checkPathForms(workspaceRoot: string): RuleOutcome {
   distr01Messages = undefined;
   try {
     const result = inspectPathFormsInWorkspace(workspaceRoot, VALIDATOR_REPOSITORY);
-    const findings = [
-      ...new Set(
-        result.findings
-          .filter((finding) => finding.id.startsWith('TOPOR-02.'))
-          .filter((finding) => finding.id !== 'TOPOR-02.1' || !reportedUnderDistr01(workspaceRoot, finding))
-          .map((finding) => `${finding.id} ${finding.where}: ${finding.message}`),
-      ),
-    ];
+    const findings = uniqueFindings(
+      result.findings
+        .filter((finding) => finding.id.startsWith('TOPOR-02.'))
+        .filter((finding) => finding.id !== 'TOPOR-02.1' || !reportedUnderDistr01(workspaceRoot, finding))
+        .map((finding): RuleFinding => ({ subRule: finding.id, place: finding.where, message: finding.message })),
+    );
     return {
       findings,
       undecided: result.undecided,
@@ -289,9 +445,123 @@ function checkPathForms(workspaceRoot: string): CheckRuleResult {
 }
 
 /**
- * Prints the findings of one rule on stdout and what stays undecided on stderr; returns the exit code.
+ * Prints the findings of one rule on stdout and what stays undecided on stderr, or with `--json` one `CheckResult` on
+ * stdout; returns the exit code.
  */
-export async function checkRuleCommand(input: CheckRuleInput): Promise<number> {
+/**
+ * The reply of `check --rule <ID> --json`. An ID that names no rule is a usage error, with no reply. The reply covers
+ * the books of JSON_RULE_BOOKS only, for now: a rule of another book gets one "stop" item. Each prompt of a sub-rule that no script decides is a "prompt" item. Each finding is a "fix" item,
+ * or a "stop" item when a person decides it; each reason a part is not decided is a "report" item.
+ */
+export async function checkRuleReply(input: CheckRuleInput): Promise<CheckRuleReply | CheckRuleUsageError> {
+  const { ruleId } = input;
+
+  const parent = SUB_RULE_ID.exec(ruleId)?.[1];
+  if (parent !== undefined) return { usageError: `'${ruleId}' is a sub-rule ID: pass its rule ID, ${parent}` };
+
+  if (!isReplyRuleId(ruleId)) return { usageError: `'${ruleId}' is not the ID of a rule, such as TOPOR-01` };
+
+  const entry = regLookup({ ...(input.books ?? BOOKS), id: ruleId });
+  if (!entry.found) return { usageError: entry.reason };
+
+  if (!isJsonBookRuleId(ruleId)) {
+    return stopReply({
+      rule: ruleId,
+      text:
+        `--json covers the rules of the ${jsonBooksPhrase()} books only, such as ${jsonBooksExamples()}; ` +
+        `'${ruleId}' is not one of them`,
+    });
+  }
+
+  const result = await decideRule(input);
+  const fixing = regFixingHowtos(input.books ?? BOOKS);
+  const items: CheckItem[] = [
+    ...result.findings.map((finding: RuleFinding) => findingItem(finding, fixing)),
+    ...result.undecided.map((reason: string): CheckItem => ({ action: 'report', text: reason })),
+    ...result.prompts.map(promptItem),
+  ];
+
+  return {
+    reply: {
+      rule: ruleId,
+      result: RESULT_OF_EXIT_CODE[result.exitCode],
+      items,
+    },
+    exitCode: result.exitCode,
+  };
+}
+
+/** A reply that stops the agent: one "stop" item, and the rule not decided. */
+function stopReply(input: { readonly rule: ReplyRuleId; readonly text: string }): CheckRuleReply {
+  return {
+    reply: {
+      rule: input.rule,
+      result: 'undecided',
+      items: [{ action: 'stop', text: input.text }],
+    },
+    exitCode: 2,
+  };
+}
+
+/** True for a rule ID, such as TOPOR-01: never a sub-rule ID. */
+function isReplyRuleId(id: string): id is ReplyRuleId {
+  return RULE_ID.test(id);
+}
+
+/** True for a sub-rule ID, such as TOPOR-01.2: never a rule ID. */
+function isSubRuleId(id: string): id is SubRuleId {
+  return SUB_RULE_ID.test(id);
+}
+
+/**
+ * A finding as a "fix" item: its sub-rule when it has one, its place, its message as the text, and the how-tos whose
+ * `fixes` list its sub-rule, when there are any. A finding that a person decides is a "stop" item, with no how-to.
+ */
+function findingItem(finding: RuleFinding, fixing: ReadonlyMap<string, readonly string[]>): CheckItem {
+  const subRule = isSubRuleId(finding.subRule) ? finding.subRule : undefined;
+  if (finding.personDecides === true) {
+    return { action: 'stop', subRule, place: finding.place, text: finding.message };
+  }
+  const howtos = subRule === undefined ? [] : (fixing.get(subRule) ?? []).filter(isHowtoId);
+
+  return {
+    action: 'fix',
+    subRule,
+    place: finding.place,
+    text: finding.message,
+    ...(howtos.length === 0 ? {} : { howtos }),
+  };
+}
+
+/** A prompt of a sub-rule that no script decides, as a "prompt" item. */
+function promptItem(prompt: RegPrompt): CheckItem {
+  return {
+    action: 'prompt',
+    subRule: isSubRuleId(prompt.subRule) ? prompt.subRule : undefined,
+    text: `no script decides ${prompt.subRule}: run the prompt`,
+    prompt: { file: prompt.file, freshSubagent: prompt.freshSubagent },
+  };
+}
+
+/** True for a how-to ID, such as TOPOH-01. */
+function isHowtoId(id: string): id is HowtoId {
+  return /^[A-Z]*H-\d+[a-z]?$/.test(id);
+}
+
+export async function checkRuleCommand(input: CheckRuleCommandInput): Promise<number> {
+  if (input.json === true) {
+    const outcome = await checkRuleReply(input);
+    if ('usageError' in outcome) {
+      console.error(`error: ${outcome.usageError}`);
+
+      return 2;
+    }
+
+    console.log(JSON.stringify(outcome.reply, undefined, 2));
+
+    return outcome.exitCode;
+  }
+
   const result = await checkRule(input);
 
   for (const line of result.findings) console.log(line);
@@ -401,7 +671,7 @@ function loaderMessagesOf(workspaceRoot: string, prefix: string): ReadonlySet<st
 const DISTR_01_FIELD =
   /^(?:packages\[[^\]]+\]\.(?:distribution|consumerTests)|generations(?:\.[\w$]+|\[[^\]]+\])\.previous)(?=[.[]|$)/;
 
-function undecided(reason: string): CheckRuleResult {
+function undecided(reason: string): RuleOutcome {
   return {
     findings: [],
     undecided: [reason],

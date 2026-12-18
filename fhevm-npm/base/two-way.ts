@@ -358,8 +358,14 @@ export async function inspectGitSync(
   const undecided: string[] = [];
   const notes: string[] = [];
   const destinationOnlyFiles: string[] = [];
-  const add = (subRule: SubRuleId, key: string, message: string): void => {
-    violations.push({ rule: 'DISTR-12', subRule, packageKey: key, message: `${subRule}: ${message}` });
+  const add = (subRule: SubRuleId, key: string, message: string, personDecides = false): void => {
+    violations.push({
+      rule: 'DISTR-12',
+      subRule,
+      packageKey: key,
+      message: `${subRule}: ${message}`,
+      ...(personDecides ? { personDecides: true } : {}),
+    });
   };
   for (const entry of twoWayEntries(manifest, options.keys)) {
     let repository: FetchedRepository;
@@ -395,6 +401,7 @@ export async function inspectGitSync(
           'DISTR-12.1',
           entry.key,
           `theirs (${short(reading.theirsCommit)}) does not descend from base: a person decides`,
+          true,
         );
         continue;
       }

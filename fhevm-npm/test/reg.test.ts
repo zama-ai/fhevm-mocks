@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { regHasBook, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
+import { regFixingHowtos, regHasBook, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
 
 const CLI = fileURLToPath(new URL('../fhevm-npm.ts', import.meta.url));
 
@@ -70,6 +70,10 @@ function fixture(): Fixture {
       path: 'reg-rules/KIND.json',
       text: '{ "letter": "R" }\n',
     },
+    {
+      path: 'reg-howtos/KIND.json',
+      text: '{ "letter": "H" }\n',
+    },
   ];
   for (const file of files) writeFile(kindsRoot, file);
 
@@ -112,6 +116,14 @@ function fixture(): Fixture {
     {
       path: 'topology/rules/entries/notes.md',
       text: 'Not an entry.\n',
+    },
+    {
+      path: 'topology/howtos/README.md',
+      text: readme('howtos', 'TOPO'),
+    },
+    {
+      path: 'topology/howtos/entries/TOPOH-01.md',
+      text: '---\nid: TOPOH-01\nfixes:\n  - TOPOR-03.1\n---\n\n1. Run `./fhevm-npm-cli sync`.\n',
     },
     {
       path: 'global/rules/entries/R-07.md',
@@ -274,7 +286,15 @@ test('reg exits 1 on an unknown ID, with the reason on stderr only', () => {
 test('reg --list lists every ID of every book, in number order within a book', () => {
   const books = fixture();
 
-  assert.deepEqual(regList(books).toSorted(), ['R-07', 'TOPOD-02', 'TOPOR-01', 'TOPOR-02', 'TOPOR-03', 'TOPOR-10']);
+  assert.deepEqual(regList(books).toSorted(), [
+    'R-07',
+    'TOPOD-02',
+    'TOPOH-01',
+    'TOPOR-01',
+    'TOPOR-02',
+    'TOPOR-03',
+    'TOPOR-10',
+  ]);
 
   const topologyRules: readonly string[] = regList(books).filter((id: string) => id.startsWith('TOPOR-'));
   assert.deepEqual(topologyRules, ['TOPOR-01', 'TOPOR-02', 'TOPOR-03', 'TOPOR-10']);
@@ -306,10 +326,18 @@ test('reg --list <head> lists only the IDs that start with <head>-', () => {
   );
 });
 
-test('reg --list <area prefix> lists the definitions, then the rules, of that area', () => {
+test('reg --list <area prefix> lists the definitions, then the rules, then the how-tos of that area', () => {
   const books = fixture();
 
-  assert.deepEqual(regList({ ...books, head: 'TOPO' }), ['TOPOD-02', 'TOPOR-01', 'TOPOR-02', 'TOPOR-03', 'TOPOR-10']);
+  assert.deepEqual(regList({ ...books, head: 'TOPO' }), [
+    'TOPOD-02',
+    'TOPOR-01',
+    'TOPOR-02',
+    'TOPOR-03',
+    'TOPOR-10',
+    'TOPOH-01',
+  ]);
+  assert.deepEqual(regList({ ...books, head: 'TOPOH' }), ['TOPOH-01']);
   assert.equal(regHasBook({ ...books, head: 'TOPO' }), true);
   assert.equal(regHasBook({ ...books, head: 'TOPOR' }), true);
   assert.equal(regHasBook({ ...books, head: 'XYZD' }), false);
@@ -548,4 +576,37 @@ test('reg --list TOPOR-01 prints TOPOR-01.1 to TOPOR-01.5, and an unknown rule e
   const unknown = list('TOPOR-99');
   assert.equal(unknown.status, 1);
   assert.equal(unknown.stdout, '');
+});
+
+test('reg <how-to ID> prints the how-to, its header and its steps', () => {
+  const books = fixture();
+
+  const result = regLookup({ ...books, id: 'TOPOH-01' });
+
+  assert.ok(result.found, JSON.stringify(result));
+  assert.match(result.text, /^fixes:\n {2}- TOPOR-03\.1$/m);
+  assert.match(result.text, /^1\. Run `\.\/fhevm-npm-cli sync`\.$/m);
+});
+
+test('regFixingHowtos maps each sub-rule to the live how-tos that list it in fixes, in number order', () => {
+  const books = fixture();
+  writeFile(books.rulesRoot, {
+    path: 'topology/howtos/entries/TOPOH-10.md',
+    text: '---\nid: TOPOH-10\ntag: DRAFT\nfixes:\n  - TOPOR-03.1\n  - TOPOR-03.2\n---\n\n1. Step.\n',
+  });
+  writeFile(books.rulesRoot, {
+    path: 'topology/howtos/entries/TOPOH-02.md',
+    text: "---\nid: TOPOH-02\ntag: 'RETIRED'\nfixes:\n  - TOPOR-03.1\n---\n\n> No longer used.\n",
+  });
+  writeFile(books.rulesRoot, {
+    path: 'topology/howtos/entries/TOPOH-03.md',
+    text: '---\nid: TOPOH-03\ntag: DRAFT\n---\n\n1. Fixes nothing named.\n',
+  });
+
+  const fixing = regFixingHowtos(books);
+
+  assert.deepEqual(Object.fromEntries(fixing), {
+    'TOPOR-03.1': ['TOPOH-01', 'TOPOH-10'],
+    'TOPOR-03.2': ['TOPOH-10'],
+  });
 });

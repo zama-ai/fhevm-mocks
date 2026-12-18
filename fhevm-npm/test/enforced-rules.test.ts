@@ -8,6 +8,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { addRuleIdOption, parseCli } from '../cli-options.ts';
+import { jsonDecidesRule } from '../commands/check-rule.ts';
 import {
   ENFORCED_RULES,
   REQUIRED_OPTIONS,
@@ -214,19 +215,43 @@ test('VENDR-01 is claimed by each command that prints one of its sub-rules, and 
 
 /**
  * A rule of a book written with a `## Check` section (DISTR-, VENDR-) has no checked-by: its Check section names the
- * command instead.
+ * command instead. A rule that `check --rule <ID> --json` decides has no Check section: that command is its check.
  */
 function assertBookRuleNamesCommand(id: RuleId, command: string): void {
   const file = fileURLToPath(new URL(`../../${ruleFile(id)}`, import.meta.url));
   assert.ok(existsSync(file), `${command} lists ${id}, which has no file in the rule books`);
   const text = readFileSync(file, 'utf8');
   assert.doesNotMatch(text.split('\n---')[0] ?? '', /^tag: RETIRED$/m, `${command} lists ${id}, which is retired`);
+  if (jsonDecidesRule(id)) return;
+
   const check = text.split(/^## Check$/m)[1] ?? '';
   assert.ok(
     check.includes(`./fhevm-npm-cli ${command}`),
     `${command} lists ${id}, whose ## Check section does not name ./fhevm-npm-cli ${command}`,
   );
 }
+
+test('check --rule --json decides the rules of the books it covers that have a decider, and no other rule', () => {
+  // DISTR-02 to DISTR-05 have a CEL rule and no TypeScript decider: the CEL rule decides them.
+  for (const id of [
+    'TOPOR-01',
+    'TOPOR-06',
+    'VENDR-01',
+    'VENDR-03',
+    'VERSR-01',
+    'VERSR-04',
+    'DISTR-01',
+    'DISTR-04',
+    'DISTR-12',
+    'PKGFR-01',
+    'PKGFR-05',
+    'LOCKR-01',
+    'LOCKR-05',
+  ])
+    assert.equal(jsonDecidesRule(id), true, id);
+  for (const id of ['VENDR-99', 'VERSR-99', 'DISTR-99', 'PKGFR-99', 'LOCKR-99', 'R-01', 'NR-07', 'TOPOR-01.2'])
+    assert.equal(jsonDecidesRule(id), false, id);
+});
 
 test('every rule of the table is a live rule checked by a script', () => {
   const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
@@ -338,6 +363,8 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/versioning-rules.ts': [],
   // The same for the Lockfiles book: check --rule prints the LOCKR sub-rule of each finding.
   'base/checks/lockfiles-rules.ts': [],
+  // The same for the package.json fields book: check --rule prints the PKGFR sub-rule of each finding.
+  'base/checks/package-json-rules.ts': [],
   'base/checks/makefile-installs.ts': ['check makefile-installs'],
   'base/checks/safechain-exclusions.ts': ['check safechain-exclusions'],
   // `check --rule <ID>` prints the ID it was given: the rule is the argument, not a table entry.

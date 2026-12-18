@@ -1,4 +1,4 @@
-import type { CheckRuleResult, RuleBooks } from '../commands/check-rule.ts';
+import type { CheckItem, CheckRuleResult, RuleBooks } from '../commands/check-rule.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
@@ -15,7 +15,8 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-import { checkRule } from '../commands/check-rule.ts';
+import { checkRule, checkRuleCommand, checkRuleReply } from '../commands/check-rule.ts';
+import { jsonBooksExamples, jsonBooksPhrase } from '../base/json-rule-books.ts';
 import { packageDirectory } from '../base/paths.ts';
 import { CEL_RULES_FILE, readCelRules } from '../base/cel/rules.ts';
 
@@ -1264,5 +1265,305 @@ test('a rule ID takes two or three digits and an optional letter: NR-110 and NR-
     const result = await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
     assert.deepEqual(result.undecided, [`'${ruleId}' is not the ID of a rule, such as TOPOR-05 or R-01`], ruleId);
     assert.equal(result.exitCode, 2, ruleId);
+  }
+});
+
+////////////////////////////////////////////////////////////////////////////////
+// check --rule <ID> --json: the reply of the rule-book preamble
+////////////////////////////////////////////////////////////////////////////////
+
+test('--json: a topology rule that holds replies "holds" with no item, exit 0', async () => {
+  const copy = copyRealTree();
+  try {
+    const outcome = await checkRuleReply({
+      workspaceRoot: copy.workspace,
+      ruleId: 'TOPOR-01',
+    });
+
+    assert.deepEqual(outcome, {
+      reply: {
+        rule: 'TOPOR-01',
+        result: 'holds',
+        items: [],
+      },
+      exitCode: 0,
+    });
+  } finally {
+    copy.cleanup();
+  }
+});
+
+test('--json: a broken topology rule replies "broken", each finding a "fix" item under its sub-rule, exit 1', async () => {
+  const copy = copyRealTree();
+  try {
+    writeJson({
+      file: join(copy.workspace, 'extra', 'package.json'),
+      value: {},
+    });
+
+    const outcome = await checkRuleReply({
+      workspaceRoot: copy.workspace,
+      ruleId: 'TOPOR-01',
+    });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.rule, 'TOPOR-01', text);
+    assert.equal(outcome.reply.result, 'broken', text);
+    assert.equal(outcome.exitCode, 1, text);
+    assert.ok(
+      outcome.reply.items.some((item: CheckItem) => item.subRule === 'TOPOR-01.2'),
+      text,
+    );
+    for (const item of outcome.reply.items) {
+      assert.equal(item.action, 'fix', text);
+      assert.match(item.subRule ?? '', /^TOPOR-01\.\d+$/, text);
+      assert.ok(item.text.length > 0, text);
+    }
+    // No how-to lists TOPOR-01.2 in its fixes: the item carries no howtos key at all.
+    for (const item of outcome.reply.items.filter((candidate: CheckItem) => candidate.subRule === 'TOPOR-01.2')) {
+      assert.equal('howtos' in item, false, text);
+    }
+  } finally {
+    copy.cleanup();
+  }
+});
+
+test('--json: a topology rule that is not decided replies "undecided", each reason a "report" item, exit 2', async () => {
+  const copy = copyRealTree();
+  try {
+    writeFileSync(join(copy.workspace, 'npm-manifest.json'), '{ not json');
+
+    const outcome = await checkRuleReply({
+      workspaceRoot: copy.workspace,
+      ruleId: 'TOPOR-03',
+    });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.result, 'undecided', text);
+    assert.equal(outcome.reply.items.length, 1, text);
+    assert.equal(outcome.reply.items[0]?.action, 'report', text);
+    assert.match(outcome.reply.items[0]?.text ?? '', /npm-manifest\.json cannot be read as JSON/, text);
+    assert.equal(outcome.exitCode, 2, text);
+  } finally {
+    copy.cleanup();
+  }
+});
+
+test('--json: a rule of another book replies one "stop" item, exit 2', async () => {
+  for (const ruleId of ['NR-07', 'R-01']) {
+    const outcome = await checkRuleReply({
+      workspaceRoot: SOURCE_WORKSPACE,
+      ruleId,
+    });
+    const shown = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, shown);
+    assert.equal(outcome.reply.rule, ruleId, shown);
+    assert.equal(outcome.reply.result, 'undecided', shown);
+    assert.equal(outcome.reply.items.length, 1, shown);
+    assert.equal(outcome.reply.items[0]?.action, 'stop', shown);
+    assert.ok(
+      outcome.reply.items[0]?.text.startsWith(`--json covers the rules of the ${jsonBooksPhrase()} books only`),
+      shown,
+    );
+    assert.equal(outcome.exitCode, 2, shown);
+  }
+});
+
+test('--json: an ID that names no rule is a usage error: no JSON on stdout, the reason on stderr, exit 2', async (t) => {
+  const cases: readonly { readonly ruleId: string; readonly error: string }[] = [
+    { ruleId: 'TOPOR-01.2', error: "error: 'TOPOR-01.2' is a sub-rule ID: pass its rule ID, TOPOR-01" },
+    { ruleId: 'TOPOR-99', error: 'error: TOPOR-99 has no entry' },
+    { ruleId: 'foo', error: "error: 'foo' is not the ID of a rule, such as TOPOR-01" },
+  ];
+
+  for (const { ruleId, error } of cases) {
+    const out: string[] = [];
+    const err: string[] = [];
+    t.mock.method(console, 'log', (line: string) => out.push(line));
+    t.mock.method(console, 'error', (line: string) => err.push(line));
+
+    const exitCode = await checkRuleCommand({
+      workspaceRoot: SOURCE_WORKSPACE,
+      ruleId,
+      json: true,
+    });
+
+    t.mock.restoreAll();
+    assert.deepEqual(out, [], ruleId);
+    assert.equal(err.length, 1, ruleId);
+    assert.ok(err[0]?.startsWith(error), `${ruleId}: ${err[0]}`);
+    assert.equal(exitCode, 2, ruleId);
+  }
+});
+
+test('--json: the command prints exactly one JSON object on stdout and nothing on stderr', async (t) => {
+  const out: string[] = [];
+  const err: string[] = [];
+  t.mock.method(console, 'log', (line: string) => out.push(line));
+  t.mock.method(console, 'error', (line: string) => err.push(line));
+
+  const exitCode = await checkRuleCommand({
+    workspaceRoot: SOURCE_WORKSPACE,
+    ruleId: 'R-01',
+    json: true,
+  });
+
+  t.mock.restoreAll();
+  assert.equal(out.length, 1, out.join('\n'));
+  assert.deepEqual(err, []);
+  assert.deepEqual(JSON.parse(out[0] ?? ''), {
+    rule: 'R-01',
+    result: 'undecided',
+    items: [
+      {
+        action: 'stop',
+        text:
+          `--json covers the rules of the ${jsonBooksPhrase()} books only, such as ${jsonBooksExamples()}; ` +
+          "'R-01' is not one of them",
+      },
+    ],
+  });
+  assert.equal(exitCode, 2);
+});
+
+test('--json: a TOPOR-02 finding keeps its whole place, even when a key holds ": "', async () => {
+  const copy = copyRealTree();
+  try {
+    const schema = join('fhevm-npm', 'schemas', 'npm-manifest.schema.json');
+    mkdirSync(dirname(join(copy.workspace, schema)), { recursive: true });
+    cpSync(join(SOURCE_WORKSPACE, schema), join(copy.workspace, schema));
+    editManifest({
+      workspace: copy.workspace,
+      edit: (manifest: JsonObject) => {
+        (manifest['packages'] as JsonObject)['./a: b'] = manifestEntry({ manifest, key: SHARED_HELPER });
+      },
+    });
+
+    const outcome = await checkRuleReply({ workspaceRoot: copy.workspace, ruleId: 'TOPOR-02' });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.result, 'broken', text);
+    const onKey = outcome.reply.items.filter((item: CheckItem) => text.includes('a: b') && item.place?.includes('./a'));
+    assert.ok(onKey.length > 0, text);
+    for (const item of onKey) {
+      assert.match(item.place ?? '', /\.\/a: b/, text);
+      assert.match(item.subRule ?? '', /^TOPOR-02\.\d+$/, text);
+    }
+  } finally {
+    copy.cleanup();
+  }
+});
+
+test('--json: the vendoring rules get a reply of their own, not a "stop" item', async () => {
+  for (const ruleId of ['VENDR-01', 'VENDR-02', 'VENDR-03']) {
+    const outcome = await checkRuleReply({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.rule, ruleId, text);
+    assert.ok(
+      outcome.reply.items.every((item: CheckItem) => item.action !== 'stop'),
+      text,
+    );
+  }
+});
+
+test('--json: a broken vendoring rule replies "broken", each finding a "fix" item under its sub-rule', async () => {
+  const copy = copyRealTree();
+  try {
+    copyVendoredCopies(copy.workspace);
+    cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'schemas'), join(copy.workspace, 'fhevm-npm', 'schemas'), {
+      recursive: true,
+    });
+    const file = firstCopiedFile({
+      workspace: copy.workspace,
+      key: './hardhat/v3/plugin/pkg',
+      relPath: './src/internal/vendored',
+    });
+    writeFileSync(file, `${readFileSync(file, 'utf8')}// edited by hand\n`);
+
+    const outcome = await checkRuleReply({ workspaceRoot: copy.workspace, ruleId: 'VENDR-02' });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.result, 'broken', text);
+    assert.ok(outcome.reply.items.length > 0, text);
+    for (const item of outcome.reply.items) {
+      assert.equal(item.action, 'fix', text);
+      assert.match(item.subRule ?? '', /^VENDR-02\.\d+$/, text);
+    }
+    assert.equal(outcome.exitCode, 1, text);
+  } finally {
+    copy.cleanup();
+  }
+});
+
+// The distribution book. DISTR-08 to DISTR-12 read the destinations over the network: no test here runs them.
+
+test('--json: DISTR-01 to DISTR-07 get a reply of their own, and hold on the real tree', async () => {
+  for (const ruleId of ['DISTR-01', 'DISTR-02', 'DISTR-03', 'DISTR-04', 'DISTR-05', 'DISTR-06', 'DISTR-07']) {
+    const outcome = await checkRuleReply({ workspaceRoot: SOURCE_WORKSPACE, ruleId });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.deepEqual(outcome.reply, { rule: ruleId, result: 'holds', items: [] }, text);
+    assert.equal(outcome.exitCode, 0, text);
+  }
+});
+
+test('--json: a publish job without the guard is a DISTR-06.1 "fix" item, with the how-to that fixes it', async () => {
+  const copy = copyRealTree();
+  try {
+    const workflow = join(copy.workspace, '.github', 'workflows', 'rogue.yml');
+    mkdirSync(dirname(workflow), { recursive: true });
+    writeFileSync(
+      workflow,
+      'jobs:\n  ship:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Publish\n        run: npm publish x.tgz\n',
+    );
+
+    const outcome = await checkRuleReply({ workspaceRoot: copy.workspace, ruleId: 'DISTR-06' });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.result, 'broken', text);
+    const fixes = outcome.reply.items.filter((item: CheckItem) => item.action === 'fix');
+    assert.equal(fixes.length, 1, text);
+    assert.equal(fixes[0]?.subRule, 'DISTR-06.1', text);
+    assert.match(fixes[0]?.text ?? '', /job ship writes to npmjs\.com/, text);
+    assert.deepEqual(fixes[0]?.howtos, ['DISTH-02'], text);
+    assert.equal(outcome.exitCode, 1, text);
+  } finally {
+    copy.cleanup();
+  }
+});
+
+test('--json: two entries on one Git repository are a DISTR-04.1 "fix" item, from its CEL rule', async () => {
+  const copy = copyRealTree();
+  try {
+    editManifest({
+      workspace: copy.workspace,
+      edit: (manifest: JsonObject) => {
+        const template = distributionOf({ manifest, key: './hardhat/v3/fhevm-hardhat-template/pkg' });
+        (template['git'] as JsonObject)['repository'] = 'https://github.com/zama-ai/fhevm-forge.git';
+      },
+    });
+
+    const outcome = await checkRuleReply({ workspaceRoot: copy.workspace, ruleId: 'DISTR-04' });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.result, 'broken', text);
+    assert.ok(outcome.reply.items.length > 0, text);
+    for (const item of outcome.reply.items) {
+      assert.equal(item.action, 'fix', text);
+      assert.equal(item.subRule, 'DISTR-04.1', text);
+    }
+    assert.equal(outcome.exitCode, 1, text);
+  } finally {
+    copy.cleanup();
   }
 });
