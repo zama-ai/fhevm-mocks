@@ -14,7 +14,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: TOPOI-03, TOPOI-18.
+Issues: TOPOI-03.
 
 #### Rule
 

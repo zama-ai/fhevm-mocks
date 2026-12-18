@@ -7,7 +7,6 @@ params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
   - TOPOI-03
-  - TOPOI-18
 ---
 
 ## Rule
