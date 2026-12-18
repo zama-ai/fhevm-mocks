@@ -367,6 +367,22 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
+          "relPath": "./rules/generations/definitions/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/generations/howtos/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/generations/issues/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/generations/rules/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
           "relPath": "./rules/package-json/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },

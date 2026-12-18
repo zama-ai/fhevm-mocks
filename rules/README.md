@@ -9,6 +9,7 @@ In an entry, `{param:<name>}` stands for the parameter `<name>` that its `params
 | [topology/](topology/README.md)                                        | Topology: how the workspace is cut into packages. Start here, then `reg <ID>` for `TOPOD-<NN>` and `TOPOR-<NN>`              |
 | [vendoring/](vendoring/README.md)                                      | Vendoring: the copies a package holds instead of a dependency. Start here, then `reg <ID>` for `VENDD-<NN>` and `VENDR-<NN>` |
 | [versioning/](versioning/README.md)                                    | Versioning: how each published package gets its version. Start here, then `reg <ID>` for `VERSD-<NN>` and `VERSR-<NN>`       |
+| [generations/](generations/README.md)                                  | Generations: the live generations of a package family. Start here, then `reg <ID>` for `GENED-<NN>` and `GENER-<NN>`         |
 | [global/definitions/](global/definitions/README.md)                    | The definitions that every book uses, `D-<NN>`                                                                               |
 | [global/rules/](global/rules/README.md)                                | The rules that apply to every package, `R-<NN>`                                                                              |
 | [forge-fhevm-std/rules/](forge-fhevm-std/rules/README.md)              | The rules of the forge-fhevm-std package, `FR-<NN>`                                                                          |
