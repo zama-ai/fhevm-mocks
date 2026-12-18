@@ -449,9 +449,13 @@
           ]
         },
         "reason": {
+          "enum": ["no-package", "dev-package", "source-commit"],
+          "description": "Why the copy exists instead of a dependency on `source`: one of the values VENDD-01 lists.",
+          "$comment": "Required. A copy whose reason no longer holds is deleted (VENDR-01.7)."
+        },
+        "note": {
           "type": "string",
-          "description": "Why the copy exists instead of a dependency (VENDD-01). Prose.",
-          "$comment": "Required, and the most important field here. A copy whose reason no longer holds is deleted (VENDR-01.7), and nothing else in the repository records why one was made.",
+          "description": "Optional: the details of `reason`, in prose (VENDD-01).",
           "minLength": 1
         },
         "rewrites": {

@@ -45,7 +45,7 @@ test('checks every banned lint surface, a Git-only payload included, while exclu
             {
               relPath: './src/contracts',
               source: './source',
-              reason: 'Upstream sources must remain byte-identical.',
+              reason: 'dev-package',
             },
           ],
         },

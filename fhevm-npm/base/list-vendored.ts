@@ -108,19 +108,21 @@ function reasonLine(manifest: NpmManifest, { key, element, destination }: Copy):
 }
 
 /**
- * The manifest package that holds a local copy's `source` path, the deepest one, with its name and kind. A pinned
- * copy's source is an upstream folder, which no manifest entry ships.
+ * The key of the manifest package that holds a local copy's `source` path, the deepest one. A pinned copy's source
+ * is an upstream folder, which no manifest entry ships.
  */
+export function shipperOf(manifest: NpmManifest, source: VendoredElement['source']): string | undefined {
+  if (typeof source !== 'string') return undefined;
+
+  return Object.entries(manifest.packages)
+    .filter(([key, entry]) => entry.kind !== 'workspace-root' && entry.kind !== 'non-package' && isUnder(key, source))
+    .map(([key]) => key)
+    .sort((left, right) => right.length - left.length)[0];
+}
+
+/** The package that ships a copy's `source`, with its name and kind. */
 function shipperText(manifest: NpmManifest, source: VendoredElement['source']): string {
-  const shipper: string | undefined =
-    typeof source === 'string'
-      ? Object.entries(manifest.packages)
-          .filter(
-            ([key, entry]) => entry.kind !== 'workspace-root' && entry.kind !== 'non-package' && isUnder(key, source),
-          )
-          .map(([key]) => key)
-          .sort((left, right) => right.length - left.length)[0]
-      : undefined;
+  const shipper: string | undefined = shipperOf(manifest, source);
   if (shipper === undefined) return 'none in npm-manifest.json';
 
   const entry: NpmManifestEntry | undefined = manifest.packages[shipper];

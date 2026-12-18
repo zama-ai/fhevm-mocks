@@ -1470,5 +1470,5 @@ function consumerFixture(moduleKind: 'cjs' | 'esm', ownerKey = './library', payl
 }
 
 function vendoredCapability() {
-  return { relPath: './src/vendored', source: './sdk/source', reason: 'Private source cannot be imported.' } as const;
+  return { relPath: './src/vendored', source: './sdk/source', reason: 'dev-package' } as const;
 }

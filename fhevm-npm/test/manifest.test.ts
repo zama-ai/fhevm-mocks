@@ -417,7 +417,7 @@ test('a pinned source may say its copies are checked by digest only in CI mode, 
               from: 'contracts',
               ci,
             },
-            reason: 'pinned',
+            reason: 'source-commit',
           },
         ],
       },
@@ -457,7 +457,7 @@ test('a pinned entry may take its content from a deployed tree, some files from 
     folders: ['ACL', 'InputVerifier'],
   };
   const older = { tag: 'v1.0.0', commit: 'fedcba9876543210fedcba9876543210fedcba98', files: ['InputVerifier.sol'] };
-  const element = { relPath: './src/contracts', source, deployed, deployedFromOlder: [older], reason: 'pinned' };
+  const element = { relPath: './src/contracts', source, deployed, deployedFromOlder: [older], reason: 'source-commit' };
 
   const entry = parseNpmManifest(withVendored(element)).packages['./lib/pkg']?.vendored?.[0];
   assert.deepEqual(typeof entry?.source === 'object' ? entry.source.exclude : undefined, ['bridge/Bridge.sol']);
@@ -477,11 +477,11 @@ test('a pinned entry may take its content from a deployed tree, some files from 
       /InputVerifier\.sol is listed in two elements of deployedFromOlder/,
     ],
     [
-      { relPath: './src/contracts', source, deployedFromOlder: [older], reason: 'r' },
+      { relPath: './src/contracts', source, deployedFromOlder: [older], reason: 'source-commit' },
       /deployedFromOlder needs deployed/,
     ],
     [
-      { relPath: './ts', files: ['a.ts'], source: './common-vendored/src', deployed, reason: 'copy' },
+      { relPath: './ts', files: ['a.ts'], source: './common-vendored/src', deployed, reason: 'dev-package' },
       /only a pinned copy can take its content from a deployed tree/,
     ],
   ];
@@ -504,7 +504,12 @@ test('a vendored `renamed` map names listed files, distinct sources, and only on
       './lib/pkg': { kind: 'published', type: 'esm', browser: false, name: 'lib', member: true, vendored: [vendored] },
     },
   });
-  const local = { relPath: './ts', files: ['cleartext-config.ts'], source: './common-vendored/src', reason: 'copy' };
+  const local = {
+    relPath: './ts',
+    files: ['cleartext-config.ts'],
+    source: './common-vendored/src',
+    reason: 'dev-package',
+  };
 
   // The intended shape: the stable destination name, renamed from the generation-named source.
   const ok = parseNpmManifest(
@@ -533,7 +538,7 @@ test('a vendored `renamed` map names listed files, distinct sources, and only on
           commit: '0123456789abcdef0123456789abcdef01234567',
           from: 'contracts',
         },
-        reason: 'pinned',
+        reason: 'source-commit',
       },
       /only a local \(in-repository\) copy can be renamed/,
     ],

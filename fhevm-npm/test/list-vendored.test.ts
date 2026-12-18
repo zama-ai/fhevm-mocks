@@ -81,8 +81,8 @@ test('list-vendored --pins tells a copy that differs from its recorded digest fr
     };
     const manifest = {
       packages: {
-        './a': { kind: 'dev', vendored: [{ relPath: './copy', source: pin, reason: 'r' }] },
-        './b': { kind: 'dev', vendored: [{ relPath: './copy', source: pin, reason: 'r' }] },
+        './a': { kind: 'dev', vendored: [{ relPath: './copy', source: pin, reason: 'source-commit' }] },
+        './b': { kind: 'dev', vendored: [{ relPath: './copy', source: pin, reason: 'source-commit' }] },
       },
     } as unknown as NpmManifest;
 
@@ -110,7 +110,7 @@ test('list-vendored names a pin without tag by its commit, and its writer takes 
     };
     const manifest = {
       packages: {
-        './a': { kind: 'dev', vendored: [{ relPath: './copy', source: pin, reason: 'r' }] },
+        './a': { kind: 'dev', vendored: [{ relPath: './copy', source: pin, reason: 'source-commit' }] },
       },
     } as unknown as NpmManifest;
 
@@ -133,13 +133,13 @@ test('list-vendored --reasons prints, per copy, its entry, the package that ship
       './common': { kind: 'shared-helper', name: '@example/common', private: true },
       './pub': {
         kind: 'published',
-        vendored: [{ relPath: './copy', source: './common/src', files: ['a.ts'], reason: 'A published package.' }],
+        vendored: [{ relPath: './copy', source: './common/src', files: ['a.ts'], reason: 'dev-package' }],
       },
       './dev': {
         kind: 'dev',
         vendored: [
-          { relPath: './copy', source: './common/src', files: ['a.ts'], reason: 'No dependency on a private one.' },
-          { relPath: './pinned', source: pin, reason: 'Read at the copy commit.' },
+          { relPath: './copy', source: './common/src', files: ['a.ts'], reason: 'dev-package' },
+          { relPath: './pinned', source: pin, reason: 'source-commit' },
         ],
       },
     },
@@ -149,10 +149,10 @@ test('list-vendored --reasons prints, per copy, its entry, the package that ship
     listVendored({ workspaceRoot: '.', manifest, pinned: false, local: false, pins: false, reasons: true }),
     [
       './dev/copy: entry ./dev kind dev; shipped by ./common (@example/common) kind shared-helper; ' +
-        'reason No dependency on a private one.',
-      './dev/pinned: entry ./dev kind dev; shipped by none in npm-manifest.json; reason Read at the copy commit.',
+        'reason dev-package',
+      './dev/pinned: entry ./dev kind dev; shipped by none in npm-manifest.json; reason source-commit',
       './pub/copy: entry ./pub kind published; shipped by ./common (@example/common) kind shared-helper; ' +
-        'reason A published package.',
+        'reason dev-package',
     ],
   );
 });
@@ -165,9 +165,7 @@ test('list-vendored --reasons prints one line per vendored copy of the workspace
   assert.ok(
     run.lines.includes(
       './hardhat/v3/plugin/pkg/src/internal/vendored: entry ./hardhat/v3/plugin/pkg kind published; ' +
-        'shipped by ./common-vendored (@fhevm/sdk-vendored-dev) kind shared-helper; reason A published package ' +
-        "cannot depend on the private @fhevm/sdk-vendored-dev; the copy's sibling type import is rewritten to " +
-        '@fhevm/host-contracts-cleartext.',
+        'shipped by ./common-vendored (@fhevm/sdk-vendored-dev) kind shared-helper; reason dev-package',
     ),
   );
 });

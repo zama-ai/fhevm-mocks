@@ -4,13 +4,14 @@
 //
 // VENDR-01 reads the schema (`check json-schemas`), whose errors carry NR-74 and are routed below, the CEL rule
 // VENDR-01.5 and the scripts check, whose findings carry their sub-rule.
-import type { NpmManifest } from '../../manifest.ts';
+import type { NpmManifest, NpmManifestEntry } from '../../manifest.ts';
 import { checkJsonSchemas } from '../../commands/check-json-schemas.ts';
 import { celFacts } from '../cel/facts.ts';
 import { celFindings, readCelRules } from '../cel/rules.ts';
 import type { SubRuleId, Violation } from '../diagnostics.ts';
 import { loadPackages } from '../npm.ts';
 import { validateScripts } from './scripts.ts';
+import { shipperOf } from '../list-vendored.ts';
 import { localVendoredManifest, validateVendoredPackages, vendoredPackageKeys } from './vendored.ts';
 
 /** The findings of the checks behind one rule, and why a part of it is not decided. */
@@ -20,6 +21,8 @@ export type RuleDecision = {
 };
 
 const MANIFEST = './npm-manifest.json';
+
+type VendoredElement = NonNullable<NpmManifestEntry['vendored']>[number];
 
 /** The CEL rule that decides VENDR-01.5. */
 const SAME_PIN_CEL_RULE = 'VENDR-01.5';
@@ -63,6 +66,7 @@ export function decideVendoringDeclaration(workspaceRoot: string, manifest: NpmM
       ...oneLocalSource(manifest),
       ...samePin.violations,
       ...originScriptViolations(workspaceRoot, manifest),
+      ...vendoredReasonViolations(manifest),
     ],
     undecided: [...schema.undecided, ...samePin.undecided],
   };
@@ -141,4 +145,71 @@ function originScriptViolations(workspaceRoot: string, manifest: NpmManifest): r
   return validateScripts(loadPackages(workspaceRoot, manifest)).filter(
     (violation) => violation.subRule === 'VENDR-01.6',
   );
+}
+
+/** The TOPOD-13 private development packages: the kinds of a package that never leaves the workspace. */
+const PRIVATE_DEVELOPMENT_KINDS: ReadonlySet<string> = new Set(['dev', 'shared-helper', 'internal-consumer']);
+
+/**
+ * VENDR-01.7: each copy whose VENDD-01 reason no longer holds. `dev-package` holds while the copy is local, its
+ * entry is published and the package that ships `source` is a private development package; `source-commit` holds
+ * while the copy is pinned. No script decides `no-package`.
+ */
+export function vendoredReasonViolations(manifest: NpmManifest): readonly Violation[] {
+  return Object.entries(manifest.packages).flatMap(([key, entry]) =>
+    (entry.vendored ?? []).flatMap((element, index): Violation[] => {
+      const broken: string | undefined = brokenReason({ manifest, key, element });
+      if (broken === undefined) return [];
+
+      return [
+        {
+          rule: 'VENDR-01',
+          subRule: 'VENDR-01.7',
+          packageKey: MANIFEST,
+          message: `packages["${key}"].vendored[${String(index)}].reason: ${broken}`,
+        },
+      ];
+    }),
+  );
+}
+
+/** Why the reason of one copy no longer holds, or undefined when it holds or no script decides it. */
+function brokenReason({
+  manifest,
+  key,
+  element,
+}: {
+  readonly manifest: NpmManifest;
+  readonly key: string;
+  readonly element: VendoredElement;
+}): string | undefined {
+  const { reason, source } = element;
+
+  if (reason === 'source-commit') {
+    return typeof source === 'string'
+      ? `source-commit, but ${source} makes it a local copy, which no commit pins: give it the reason VENDD-01 lists for it`
+      : undefined;
+  }
+
+  if (reason !== 'dev-package') return undefined;
+
+  if (typeof source !== 'string') {
+    return 'dev-package, but it is a pinned copy, which no package of the workspace ships: give it the reason VENDD-01 lists for it';
+  }
+
+  const kind: string | undefined = manifest.packages[key]?.kind;
+  if (kind !== 'published') {
+    return `dev-package, but ${key} is kind ${kind ?? 'none'}, not published, so it can depend on the package that ships ${source}: delete the copy and depend on that package instead`;
+  }
+
+  const shipper: string | undefined = shipperOf(manifest, source);
+  if (shipper === undefined) {
+    return `dev-package, but no package of npm-manifest.json ships ${source}: give the copy the reason that holds, or delete it and depend on the package that ships ${source}`;
+  }
+
+  const shipperEntry = manifest.packages[shipper];
+  if (PRIVATE_DEVELOPMENT_KINDS.has(shipperEntry?.kind ?? '')) return undefined;
+
+  const name: string = shipperEntry?.name ?? shipper;
+  return `dev-package, but ${shipper} (${name}) is kind ${shipperEntry?.kind ?? 'none'}, no longer a private development package: delete the copy and depend on ${name} instead`;
 }

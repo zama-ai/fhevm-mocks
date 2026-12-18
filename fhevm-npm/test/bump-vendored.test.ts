@@ -85,7 +85,11 @@ function workspace(): { root: string; manifestFile: string; cacheRoot: string } 
           member: true,
           publishedRelPath: './gen/pkg',
           vendored: [
-            { relPath: './internal/zama-config', source: pin('library-solidity/config', 'sha256-old1'), reason: 'r' },
+            {
+              relPath: './internal/zama-config',
+              source: pin('library-solidity/config', 'sha256-old1'),
+              reason: 'source-commit',
+            },
           ],
         },
         './gen/pkg': {
@@ -95,7 +99,11 @@ function workspace(): { root: string; manifestFile: string; cacheRoot: string } 
           name: 'gen',
           member: false,
           vendored: [
-            { relPath: './src/contracts', source: pin('host-contracts/contracts', 'sha256-old2'), reason: 'r' },
+            {
+              relPath: './src/contracts',
+              source: pin('host-contracts/contracts', 'sha256-old2'),
+              reason: 'source-commit',
+            },
           ],
         },
         './lib/pkg': {
@@ -108,7 +116,7 @@ function workspace(): { root: string; manifestFile: string; cacheRoot: string } 
             {
               relPath: './src/other',
               source: { repository: OTHER, tag: 'v1', commit: OLD, digest: 'sha256-other', from: 'x' },
-              reason: 'r',
+              reason: 'source-commit',
             },
           ],
         },
@@ -369,7 +377,7 @@ test('the manifest edit touches the moved fields only: expanded objects, escapes
     "./gen": {
       "note": "a \\u2014 dash and a literal — dash",
       "vendored": [
-        { "relPath": "./ts", "source": "./common/src", "reason": "local" },
+        { "relPath": "./ts", "source": "./common/src", "reason": "dev-package" },
         {
           "relPath": "./internal/zama-config",
           "source": {
@@ -378,7 +386,7 @@ test('the manifest edit touches the moved fields only: expanded objects, escapes
             "commit": "${OLD}",
             "from": "library-solidity/config"
           },
-          "reason": "no digest yet"
+          "reason": "source-commit"
         }
       ]
     },
@@ -393,7 +401,7 @@ test('the manifest edit touches the moved fields only: expanded objects, escapes
             "digest": "sha256-old",
             "from": "host-contracts/contracts"
           },
-          "reason": "r"
+          "reason": "source-commit"
         }
       ]
     }
@@ -484,7 +492,7 @@ test('the manifest edit finds each source by its JSON position: a brace or a quo
             "commit": "${OLD}",
             "from": "host-contracts/contracts"
           },
-          "reason": "r"
+          "reason": "source-commit"
         }
       ]
     }

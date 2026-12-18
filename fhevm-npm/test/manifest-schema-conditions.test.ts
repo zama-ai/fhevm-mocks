@@ -25,7 +25,7 @@ const LOCAL_COPY: Record<string, unknown> = {
   relPath: './src/local',
   files: ['a.ts'],
   source: './lib/src',
-  reason: 'copy',
+  reason: 'dev-package',
 };
 
 const PINNED_COPY: Record<string, unknown> = {
@@ -37,7 +37,7 @@ const PINNED_COPY: Record<string, unknown> = {
     from: 'contracts',
     digest: 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
   },
-  reason: 'pinned',
+  reason: 'source-commit',
 };
 
 const DEPLOYED: Record<string, unknown> = {
@@ -178,6 +178,30 @@ const CASES: readonly Case[] = [
     },
   },
   {
+    name: 'a vendored reason in prose (VENDD-01)',
+    change: (manifest: Manifest) => {
+      (copies(manifest)[0] ?? {}).reason = 'copy';
+    },
+  },
+  {
+    name: 'a vendored reason that VENDD-01 does not list',
+    change: (manifest: Manifest) => {
+      (copies(manifest)[0] ?? {}).reason = 'private-package';
+    },
+  },
+  {
+    name: 'a vendored note that is not a string',
+    change: (manifest: Manifest) => {
+      (copies(manifest)[0] ?? {}).note = 1;
+    },
+  },
+  {
+    name: 'an empty vendored note',
+    change: (manifest: Manifest) => {
+      (copies(manifest)[0] ?? {}).note = '';
+    },
+  },
+  {
     name: 'memberOf on an entry that is not a member',
     change: (manifest: Manifest) => {
       const consumer = manifest.packages['./consumer/esm'] ?? {};
@@ -208,6 +232,22 @@ test('the loader and the schema both accept a pinned copy without tag: the commi
   assert.doesNotThrow(() => parseNpmManifest(manifest), 'the loader rejects it');
   assert.equal(validate(manifest), true, JSON.stringify(validate.errors));
 });
+
+for (const reason of ['no-package', 'dev-package', 'source-commit']) {
+  test(`the loader and the schema both accept the vendored reason ${reason}, with or without a note (VENDD-01)`, () => {
+    for (const note of [undefined, 'why, in prose']) {
+      const manifest = base();
+      const copy = copies(manifest)[0] ?? {};
+      copy.reason = reason;
+      if (note !== undefined) {
+        copy.note = note;
+      }
+
+      assert.equal(parseNpmManifest(manifest).packages['./lib/pkg']?.vendored?.[0]?.reason, reason);
+      assert.equal(validate(manifest), true, JSON.stringify(validate.errors));
+    }
+  });
+}
 
 // DISTR-01.1 to DISTR-01.6: `distribution` is an object keyed by destination, `npm`, `git` and `soldeer`.
 

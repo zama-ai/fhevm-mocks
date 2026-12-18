@@ -231,7 +231,7 @@ test('resolves a string vendored source from the workspace root, also in a subfo
               relPath: './src/local',
               files: ['a.ts'],
               source: './shared',
-              reason: 'copy',
+              reason: 'dev-package',
             },
           ],
         },

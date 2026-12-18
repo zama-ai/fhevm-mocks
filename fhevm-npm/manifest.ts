@@ -387,7 +387,9 @@ const vendoredElementSchema = z
     // Two sources of truth: `source` decides which files exist, `deployed` what the files it publishes hold.
     deployed: deployedSchema.optional(),
     deployedFromOlder: z.array(deployedFromOlderSchema).min(1).optional(),
-    reason: z.string().min(1),
+    // The values VENDD-01 lists.
+    reason: z.enum(['no-package', 'dev-package', 'source-commit']),
+    note: z.string().min(1).optional(),
   })
   .strict()
   .superRefine((value, context) => {

@@ -491,7 +491,7 @@ test('VENDR-01.1: two local copies of an entry that list one file at one relPath
     relPath: './ts',
     files: ['cleartext-config.ts'],
     source: './common-vendored/src',
-    reason: 'a second copy of one file',
+    reason: 'dev-package',
   });
 
   assert.deepEqual(findings(factsOf(manifest)), { 'VENDR-01.1': ['./host-contracts-cleartext/v14/pkg'] });
@@ -507,7 +507,7 @@ test('VENDR-01.1: a copy at or below the relPath of a pinned copy is reported', 
     relPath: './src/contracts/extra',
     files: ['cleartext-config.ts'],
     source: './common-vendored/src',
-    reason: 'a copy inside a pinned folder',
+    reason: 'dev-package',
   });
 
   assert.deepEqual(findings(factsOf(manifest)), { 'VENDR-01.1': ['./host-contracts-cleartext/v14/pkg'] });

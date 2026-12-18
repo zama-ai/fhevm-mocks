@@ -49,7 +49,7 @@ test('checks a manifest-selected local vendored copy with its declared rewrite',
               files: ['adapter.ts'],
               source: './common-vendored/src',
               rewrites: [{ file: 'adapter.ts', from: "'./types.ts'", to: "'types-package'" }],
-              reason: 'The published package cannot import the private source package.',
+              reason: 'dev-package',
             },
           ],
         },
@@ -96,7 +96,7 @@ test('a renamed local copy is compared against the source file it was renamed fr
               files: ['cleartext-config.ts'],
               renamed: { 'cleartext-config.ts': 'cleartext-config-v14.ts' },
               source: './common-vendored/src',
-              reason: 'The generation lives in the source name, not in the module a consumer imports.',
+              reason: 'dev-package',
             },
           ],
         },
@@ -123,7 +123,7 @@ test('requires package.json fhevm.vendoredFrom to match the pinned manifest sour
       commit: '0123456789abcdef0123456789abcdef01234567',
       from: 'contracts',
     },
-    reason: 'The upstream source is not available as an npm dependency.',
+    reason: 'no-package',
   } as const;
   const valid = {
     repository: entry.source.repository,
@@ -150,7 +150,7 @@ test('a pin without tag matches a vendoredFrom without tag, and a tag on one sid
       commit: '0123456789abcdef0123456789abcdef01234567',
       from: 'contracts',
     },
-    reason: 'The upstream source is not available as an npm dependency.',
+    reason: 'no-package',
   };
   const valid = {
     repository: entry.source.repository,
@@ -177,7 +177,7 @@ test('rejects stale fhevm.vendoredFrom metadata for a package with only local ve
   const localEntry = {
     relPath: './src/vendored',
     source: './common-vendored/src',
-    reason: 'The published package cannot depend on a private package.',
+    reason: 'dev-package',
   } as const;
 
   assert.deepEqual(validateVendoredMetadata({}, [localEntry]), []);
@@ -197,7 +197,7 @@ test('with no selector, enumerates every package that declares vendored content'
         browser: false,
         name: 'library',
         member: false,
-        vendored: [{ relPath: './vendored', source: './common-vendored/src', reason: 'reason' }],
+        vendored: [{ relPath: './vendored', source: './common-vendored/src', reason: 'dev-package' }],
       },
       './plain': { kind: 'published', type: 'esm', browser: false, name: 'plain', member: false },
     },
@@ -284,7 +284,7 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
             {
               relPath: './internal/zama-config',
               source: recorded,
-              reason: 'The check reads upstream config at the commit this generation pins; the copy never ships.',
+              reason: 'source-commit',
             },
           ],
         },
@@ -299,7 +299,7 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
               relPath: './vendored',
               files: ['adapter.ts'],
               source: './common-vendored/src',
-              reason: 'The published package cannot import the private source package.',
+              reason: 'dev-package',
             },
           ],
         },
@@ -351,7 +351,7 @@ test('an entry that is neither published nor dev owns its copies, and is graded 
               relPath: './vendored',
               files: ['adapter.ts'],
               source: './common-vendored/src',
-              reason: 'The helper cannot import the source package.',
+              reason: 'dev-package',
             },
           ],
         },
@@ -390,7 +390,7 @@ test('each finding of check vendored-origin carries the sub-rule it breaks (VEND
       relPath: `./${relPath}`,
       source: './common-vendored/src',
       files: ['a.ts'],
-      reason: 'r',
+      reason: 'dev-package',
       ...extra,
     });
     const manifest = {
@@ -418,7 +418,7 @@ test('each finding of check vendored-origin carries the sub-rule it breaks (VEND
                 from: 'contracts',
                 digest: 'sha256-recorded',
               },
-              reason: 'r',
+              reason: 'source-commit',
             },
             {
               relPath: './gone',
@@ -429,7 +429,7 @@ test('each finding of check vendored-origin carries the sub-rule it breaks (VEND
                 from: 'contracts',
                 digest: 'sha256-recorded',
               },
-              reason: 'r',
+              reason: 'source-commit',
             },
           ],
         },

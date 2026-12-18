@@ -98,7 +98,7 @@ function workspace(input: { readonly ci?: 'digest-only'; readonly edited?: boole
               digest,
               ...(input.ci === undefined ? {} : { ci: input.ci }),
             },
-            reason: 'r',
+            reason: 'source-commit',
           },
         ],
       },
@@ -378,7 +378,7 @@ function twoSourcesWorkspace(
             source: { ...upstreamSource, digest: recorded },
             deployed: deployedSource,
             ...(older.length === 0 ? {} : { deployedFromOlder: older }),
-            reason: 'r',
+            reason: 'source-commit',
           },
         ],
       },
@@ -696,7 +696,7 @@ function localWorkspace(input: { readonly sources: readonly string[]; readonly p
     const relPath = `./copy${String(index)}`;
     mkdirSync(join(root, 'gen', 'pkg', relPath), { recursive: true });
     writeFileSync(join(root, 'gen', 'pkg', relPath, 'a.ts'), 'export const a = 1;\n');
-    return { relPath, files: ['a.ts'], source: `./${folder}`, reason: 'r' };
+    return { relPath, files: ['a.ts'], source: `./${folder}`, reason: 'dev-package' };
   });
 
   const manifest = parseTestNpmManifest({
@@ -792,7 +792,7 @@ test('sync vendored --local writes the local copies and never reads a pinned tre
                 from: 'library-solidity/config',
                 digest: 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
               },
-              reason: 'r',
+              reason: 'source-commit',
             },
           ],
         },
@@ -800,7 +800,7 @@ test('sync vendored --local writes the local copies and never reads a pinned tre
           kind: 'published',
           name: 'gen',
           member: false,
-          vendored: [{ relPath: './copy', files: ['a.ts'], source: './lib', reason: 'r' }],
+          vendored: [{ relPath: './copy', files: ['a.ts'], source: './lib', reason: 'dev-package' }],
         },
       },
     });
