@@ -35,14 +35,3 @@ nested one.
 
 Not LOCKR-03: the `version` of these nodes, VERSR-02.4; a consumer without a lockfile, LOCKR-01.1; the host of a
 downloaded node, LOCKR-02.2 (a node with both findings carries two facts, one per rule).
-
-To fix: `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule LOCKR-03 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: LOCKR-03 holds. Exit 1: findings. Exit 2: not decided. Holes: a payload node with no `file:`
-`resolved` passes (LOCKI-08); a `file:` node passes when its folder holds any published package (LOCKI-09); a `link: true`
-node passes (LOCKI-10); `peerDependencies` and `optionalDependencies` are not read (LOCKI-11); for .2 any node of the name
-passes, wherever it sits (LOCKI-12); an aliased node escapes (LOCKI-13). The version lines of the same code are
-VERSR-02.4's. Level: TypeScript (file contents).

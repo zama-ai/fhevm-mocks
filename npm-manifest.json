@@ -355,6 +355,10 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
+          "relPath": "./rules/lockfiles/howtos/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
           "relPath": "./rules/lockfiles/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },

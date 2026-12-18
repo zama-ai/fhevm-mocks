@@ -28,7 +28,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 18     | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 21     | [code.md](groups/code.md) |
 
 ## Code
 
@@ -48,9 +48,12 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [LOCKI-12](entries/LOCKI-12.md) `[TODO]`    | Any node of the name satisfies a file: dependency                                        | check consumer-lockfiles accepts any node of the dependency's name, wherever it sits, not the node npm uses for the depender.                                          |            |
 | [LOCKI-13](entries/LOCKI-13.md) `[TODO]`    | An aliased node escapes check consumer-lockfiles                                         | check consumer-lockfiles reads a node's package from its key only, so an aliased payload node escapes it.                                                              |            |
 | [LOCKI-14](entries/LOCKI-14.md) `[TODO]`    | check installed-optionals reads the manifest entries' lockfiles only                     | check installed-optionals never reads the installed trees of fhevm-npm/ and the docs site.                                                                             |            |
-| [LOCKI-15](entries/LOCKI-15.md) `[TODO]`    | Nothing decides LOCKR-04.2                                                               | check installed-optionals compares the optional nodes only; a required node missing from the tree passes.                                                              |            |
+| [LOCKI-15](entries/LOCKI-15.md) `[RETIRED]` | Nothing decides LOCKR-04.2                                                               | No longer used.                                                                                                                                                        |            |
 | [LOCKI-16](entries/LOCKI-16.md) `[TODO]`    | make install runs no check after its installs                                            | make install installs the installation roots and runs no check installed-optionals after; check makefile-installs reports it.                                          |            |
 | [LOCKI-17](entries/LOCKI-17.md) `[RETIRED]` | check safechain reads part of the lockfiles and nodes, and exits 0 when it cannot decide | No longer used.                                                                                                                                                        |            |
 | [LOCKI-18](entries/LOCKI-18.md) `[RETIRED]` | Nothing decides LOCKR-05.2                                                               | No longer used.                                                                                                                                                        |            |
+| [LOCKI-19](entries/LOCKI-19.md) `[RETIRED]` | Nothing decides LOCKR-05.4                                                               | No longer used.                                                                                                                                                        |            |
+| [LOCKI-20](entries/LOCKI-20.md) `[TODO]`    | No command installs or relocks the tree of a lockfile                                    | the lockfiles how-tos run npm install, npm ci and npm install --package-lock-only, which are no fhevm-npm-cli commands.                                                |            |
+| [LOCKI-21](entries/LOCKI-21.md) `[TODO]`    | Nothing decides LOCKR-02.4                                                               | a lockfile updated with --registry, then fixed by hand, looks like one updated through the .npmrc registry.                                                            |            |
 
 <!-- END GENERATED INDEX -->

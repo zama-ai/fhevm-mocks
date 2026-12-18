@@ -38,34 +38,17 @@ names, followed by the regeneration; never by `npm install` in its holder.
 Not LOCKR-01.1, LOCKR-01.2: a lockfile that is not directly in the folder of a key that `list-packages` lists, such
 as `fhevm-npm/package-lock.json` or one in a subfolder of an entry; LOCKD-01 still counts it.
 
-To add a lockfile: for a consumer lockfile, `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`; for
-any other, `npm install` in its holder. To remove one: delete the file. To fix LOCKR-01.3: `git restore <lockfile>`,
-then the fix of LOCKR-03.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule LOCKR-01 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: LOCKR-01 holds. Exit 1: findings. Exit 2: not decided, also when git cannot list the committed
-lockfiles. It decides .1 and .2. Nothing decides .3 (LOCKI-04). `./fhevm-npm-cli check scripts` reports a missing
-consumer lockfile a second time (LOCKI-03), and `./fhevm-npm-cli path-status` misnames the writer of a consumer lockfile
-(LOCKI-02). Level: TypeScript (files and git).
-
-Agent:
-
-> LOCKR-01.3: in a change to a consumer lockfile that `./fhevm-npm-cli list-lockfiles --root {param:root}` marks
-> `consumer`, report each node with `link: true`, and a change that
-> `./fhevm-npm-cli test-consumer-regenerate-package-lock` does not explain. Report "LOCKR-01.3 holds" when you find
-> nothing.
-
 <a id="lockr-02"></a>
 
-## LOCKR-02 `[HOLD]`
+## LOCKR-02 `[GAP]`
 
 > Each committed lockfile is JSON with a `packages` map, has no node marked `"extraneous": true`, and resolves each downloaded node from `https://registry.npmjs.org/`.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
+
+Issues: LOCKI-21.
 
 #### Rule
 
@@ -79,20 +62,8 @@ Scope: every LOCKD-01 committed lockfile under `{param:root}`, as its Test lists
 
 **LOCKR-02.3** Each committed lockfile is JSON whose `packages` is an object.
 
-To fix LOCKR-02.1: delete the holder's `node_modules` and lockfile, then run `npm install` there; for a consumer
-lockfile, run `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>` instead, with `--fresh` when the node
-stays. Deleting the lockfile, or `--fresh`, picks every version again: review the whole diff, and decide LOCKR-02.2
-and LOCKR-05.1 on it before pushing. To fix LOCKR-02.2: in each such `resolved`, replace everything before the
-package's own path (`<name>/-/<file>.tgz`) with `https://registry.npmjs.org/`; `integrity` stays valid. LOCKR-01.3
-allows this hand edit in a consumer lockfile. Update a lockfile through the registry the machine's `.npmrc` sets,
-never with `--registry` to bypass it; then apply this fix. To fix LOCKR-02.3: regenerate the lockfile as for
-LOCKR-02.1.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule LOCKR-02 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: LOCKR-02 holds. Exit 1: findings. Exit 2: not decided, also when git cannot list the committed
-lockfiles. It decides .1, .2 and .3 on every LOCKD-01 committed lockfile. Level: TypeScript (file contents).
+**LOCKR-02.4** A committed lockfile is updated through the registry the machine's `.npmrc` sets, never with
+`--registry` to bypass it.
 
 <a id="lockr-03"></a>
 
@@ -128,17 +99,6 @@ nested one.
 Not LOCKR-03: the `version` of these nodes, VERSR-02.4; a consumer without a lockfile, LOCKR-01.1; the host of a
 downloaded node, LOCKR-02.2 (a node with both findings carries two facts, one per rule).
 
-To fix: `./fhevm-npm-cli test-consumer-regenerate-package-lock <consumer>`.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule LOCKR-03 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: LOCKR-03 holds. Exit 1: findings. Exit 2: not decided. Holes: a payload node with no `file:`
-`resolved` passes (LOCKI-08); a `file:` node passes when its folder holds any published package (LOCKI-09); a `link: true`
-node passes (LOCKI-10); `peerDependencies` and `optionalDependencies` are not read (LOCKI-11); for .2 any node of the name
-passes, wherever it sits (LOCKI-12); an aliased node escapes (LOCKI-13). The version lines of the same code are
-VERSR-02.4's. Level: TypeScript (file contents).
-
 <a id="lockr-04"></a>
 
 ## LOCKR-04 `[GAP]`
@@ -149,7 +109,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: LOCKI-14, LOCKI-15, LOCKI-16.
+Issues: LOCKI-14, LOCKI-16.
 
 #### Rule
 
@@ -174,27 +134,9 @@ folder.
 
 Not LOCKR-04.3: `make install-npm-cli`, which installs `fhevm-npm/` only, no installation root .
 
-To fix LOCKR-04.1 or LOCKR-04.2: run `npm ci` in the lockfile's folder. To rebuild every tree:
-`./scripts/clean-node-modules.sh --force` (`--include-fhevm-npm` for `fhevm-npm/`), then `make install-ci`, then
-`npm ci` by hand in each folder `make install-ci` does not install, such as the docs site.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule LOCKR-04 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: LOCKR-04 holds. Exit 1: findings. Exit 2: not decided. It decides .1 on the installed trees of the
-manifest entries only (LOCKI-14), and .3, which `./fhevm-npm-cli check makefile-installs --root {param:root}` also
-prints: `make install` breaks it (LOCKI-16). Nothing decides .2 (LOCKI-15). An install that a script starts, not a
-Makefile target, is outside .3. Level: TypeScript (the installed tree and the `Makefile`).
-
-Agent:
-
-> LOCKR-04.2: for each lockfile that `./fhevm-npm-cli list-lockfiles --root {param:root}` prints and whose folder holds
-> `node_modules`, report each node that is neither `optional` nor `devOptional`, nor a link, fits this platform and has
-> no `package.json` at its key under that folder. Report "LOCKR-04.2 holds" when you find nothing.
-
 <a id="lockr-05"></a>
 
-## LOCKR-05 `[GAP]`
+## LOCKR-05 `[HOLD]`
 
 > No downloaded node of a committed lockfile is a safe-chain refusal, and the `Makefile` and the workflows give the same exemption list; run `make check-safechain` before pushing a lockfile change.
 
@@ -217,26 +159,6 @@ check, with the exemption list that LOCKR-05.2 keeps equal in the `Makefile` and
 
 **LOCKR-05.3** Whoever changes a committed lockfile runs `make check-safechain` before pushing the change.
 
+**LOCKR-05.4** No LOCKR-05.1 finding is fixed with `npm install <package>@<older>`: it adds a direct dependency.
+
 Not LOCKR-05: which workflow jobs install safe-chain, and its version.
-
-To fix LOCKR-05.1: a version on the malware list, move off it now. A version too young: wait until the time the
-finding gives. In an installation root's lockfile you may instead delete the node's entry and run
-`npm install --package-lock-only --before=<cutoff>` in the root, `<cutoff>` the time 48 hours ago: npm locks that node
-again at the newest version its range admits before the cutoff and moves nothing else; when no such version exists, it
-fails with `ETARGET`, and you wait. Never `npm install <package>@<older>`: it adds a direct dependency. A consumer
-lockfile has no such fix: wait. `make update-dependencies` never lowers a version already locked: it fixes no
-LOCKR-05.1 finding.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule LOCKR-05 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: LOCKR-05 holds. Exit 1: findings. Exit 2: not decided: a version with no publish time, a node
-downloaded from another host than npmjs.com, a malware list it cannot read, or git unable to list the committed
-lockfiles. It decides .1 with the `Makefile` default exemption list, and .2, which
-`./fhevm-npm-cli check safechain-exclusions --root {param:root}` also prints. It reads the network and the clock, so no
-`make check` or CI target runs it: run it by hand. No tool can decide .3. Level: TypeScript (the network).
-
-Agent:
-
-> LOCKR-05.3: in a change to a committed lockfile, ask whether `make check-safechain` ran on it before the push;
-> report "not decided" when no one can say.

@@ -177,24 +177,6 @@ lockfile whose folder has a `node_modules`.
 
 Affects LOCKR-04.1, LOCKR-04.2.
 
-<a id="locki-15"></a>
-
-## LOCKI-15: Nothing decides LOCKR-04.2 `[TODO]`
-
-> check installed-optionals compares the optional nodes only; a required node missing from the tree passes.
-
-#### Gap
-
-`fhevm-npm/base/checks/installed-optionals.ts:53-91` read only the nodes marked `optional` or `devOptional`. On 2026-12-17, LOCKR-04.2 failed on three `dev` nodes of `hardhat/v2` and `hardhat/v3` (the trees installed before the lockfiles changed) while the check exited 0.
-
-#### Fix
-
-A test fails first on a required node deleted from an installed copy. Then the check reads every node that fits the
-platform, under a new name, with `check installed-optionals` kept as an alias until no caller remains; when a
-`--package-lock-only` writer ran after the last install, its message names `npm ci` in the lockfile's folder.
-
-Affects LOCKR-04.2.
-
 <a id="locki-16"></a>
 
 ## LOCKI-16: make install runs no check after its installs `[TODO]`
@@ -212,3 +194,40 @@ With TOPO Doc's release of the `Makefile`: `make install` runs `./fhevm-npm-cli 
 exits 0.
 
 Affects LOCKR-04.3.
+
+<a id="locki-20"></a>
+
+## LOCKI-20: No command installs or relocks the tree of a lockfile `[TODO]`
+
+> the lockfiles how-tos run npm install, npm ci and npm install --package-lock-only, which are no fhevm-npm-cli commands.
+
+#### Gap
+
+A how-to names `./fhevm-npm-cli` commands only (reg-howtos). To write, rebuild or relock the lockfile of an
+installation root, or to install its tree again, LOCKH-01, LOCKH-04, LOCKH-07, LOCKH-09 and TOPOH-03 run `npm install`,
+`npm ci` or `npm install --package-lock-only --before=<cutoff>` in the holder, and no command does it.
+
+#### Fix
+
+A test fails first, then an `./fhevm-npm-cli` command installs, rebuilds or relocks the tree of one lockfile through
+the registry the machine's `.npmrc` sets; the how-tos name it instead of npm.
+
+Affects LOCKR-01.1, LOCKR-02.1, LOCKR-02.3, LOCKR-04.1, LOCKR-04.2, LOCKR-05.1.
+
+<a id="locki-21"></a>
+
+## LOCKI-21: Nothing decides LOCKR-02.4 `[TODO]`
+
+> a lockfile updated with --registry, then fixed by hand, looks like one updated through the .npmrc registry.
+
+#### Gap
+
+`check --rule LOCKR-02` reads the host of each `resolved`, not how the lockfile was updated. A lockfile updated with
+`--registry`, then fixed as LOCKR-02.2 asks, passes every check.
+
+#### Fix
+
+The owner chooses the checker: a prompt file for LOCKR-02.4, or the command of LOCKI-20, which would refuse
+`--registry`.
+
+Affects LOCKR-02.4.
