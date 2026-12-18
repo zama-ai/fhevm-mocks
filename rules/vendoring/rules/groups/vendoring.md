@@ -74,7 +74,7 @@ sources of the local copies. Decided offline.
 
 **VENDR-02.3** No copy and no recorded digest is edited by hand.
 
-**VENDR-02.4** The pin of a copy inside a previous generation does not move on this branch (R-04, NR-27).
+**VENDR-02.4** The pin of a copy inside a previous generation does not move on this branch (R-04, GENER-03).
 
 <a id="vendr-03"></a>
 

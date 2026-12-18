@@ -16,30 +16,26 @@ previous-generation origin.
 Scope: `distribution` and `consumerTests` of every entry of the workspace manifest, and
 `generations.<family>.previous`, against `{param:root}/fhevm-npm/schemas/npm-manifest.schema.json`.
 
-**DISTR-01.1** Only a `kind: published` entry carries `distribution`. `distribution` holds at least one of `npm`,
-`git`, `soldeer`, and no other key. `soldeer` requires `npm.release: here`; `consumerTests` requires `distribution.npm`, on any entry.
+**DISTR-01.1** Only a `published` entry carries `distribution`, shaped by `$defs.distribution` (at least one
+destination; `soldeer` requires `npm.release: here`); `consumerTests` requires `distribution.npm`.
 
-**DISTR-01.2** `npm.release` is `here` or `none`. `npm.since`, `X.Y.Z` without a prerelease part, is required with
-`here` and absent with `none`.
+**DISTR-01.2** `distribution.npm` matches `$defs.npmDestination` (`release` is `here` or `none`; `since` is required
+with `here` and absent with `none`).
 
-**DISTR-01.3** `git` requires `repository`, `content.kind`, `history.layout` and `sync.mode`.
-`git.repository` matches `^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$`; `git.content.kind` is `tree` or
-`rendered`; `git.history.layout` is `lines` or `main`; `git.sync.mode` is `one-way` or `two-way`, and `two-way`
-requires `main`.
+**DISTR-01.3** `distribution.git` matches `$defs.gitDestination` (repository URL, `content.kind`, `history.layout`, and
+`sync.mode`; `two-way` requires `main`).
 
-**DISTR-01.4** `git.sync.base` and `git.sync.baseSource` are present with `two-way` and absent with `one-way`: each
-a 40-hex commit hash, or `null`, both `null` or neither. With `two-way` and a non-`null` `git.history.since`, they are
-not `null`.
+**DISTR-01.4** `git.sync.base` and `git.sync.baseSource` follow `$defs.gitDestination`: present with `two-way` only,
+paired as commit hashes or `null`, and non-`null` once `git.history.since` is set.
 
-**DISTR-01.5** `git.destinationOnly` appears with `two-way` only; each glob is relative to the destination's root,
-without `./`.
+**DISTR-01.5** `git.destinationOnly` follows `$defs.gitDestination`: present with `two-way` only, with
+destination-relative globs.
 
-**DISTR-01.6** `soldeer` requires `name`, a string. `git.history.since` and `soldeer.since` are always written:
-`X.Y.Z` without a prerelease part, or `null` for "not yet".
+**DISTR-01.6** `distribution.soldeer` matches `$defs.soldeerDestination`, and both `git.history.since` and
+`soldeer.since` are always written (release version, or `null` for "not yet").
 
-**DISTR-01.7** `previous` is an object with `path` and `origin`, both required. `origin` is `null` or an object
-that requires `repository`, `branch`, `pin.commit` and `differs`: `pin.commit` a 40-hex hash, `pin.tag`, if
-present, `vX.Y.Z`; each `differs` path relative to `path`, without `./`.
+**DISTR-01.7** `generations.<family>.previous` matches `$defs.previousGeneration` (`path`, and `origin` as `null` or
+its repository, branch, pinned commit, and `differs` paths).
 
 A schema finding on these fields is reported under DISTR-01, not TOPOR-02.1. `previous.path` and `origin.differs[]`
 are TOPOR-02 path fields; the globs of `git.destinationOnly` are not.

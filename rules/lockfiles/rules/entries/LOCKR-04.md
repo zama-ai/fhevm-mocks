@@ -14,13 +14,9 @@ issues:
 
 Terms: TOPOD-04 installation root, LOCKD-01 committed lockfile.
 
-Scope: the folder of each LOCKD-01 committed lockfile that has a `node_modules`, and the nodes of its `packages` whose
-key holds `node_modules/`. A node fits this platform when each of its `os`, `cpu` and `libc` lists admits this
-machine's value (`node -p process.platform`, `node -p process.arch`; `glibc` or `musl` on Linux, and no `libc` test
-elsewhere). A node without a list is admitted; a list that holds `!value` excludes `value`; a list with entries that
-do not start with `!` admits only those values. Exempt: a node with `link: true` or `inBundle: true`, and a node whose
-key holds `/node_modules/` after its first segment when the folder at the part of the key before the last
-`/node_modules/` does not exist under the lockfile's folder.
+Scope: the folder of each LOCKD-01 committed lockfile that has a `node_modules`, and its non-link, non-bundled
+installed nodes whose `os`, `cpu`, and `libc` constraints fit this machine (excluding nested nodes whose parent folder
+is absent).
 
 **LOCKR-04.1** Each node with `optional: true` or `devOptional: true` that fits this platform has a `package.json` on
 disk at its key, under the lockfile's folder.
@@ -31,4 +27,4 @@ folder.
 **LOCKR-04.3** Every Makefile target that runs `npm install` or `npm ci` in an installation root, without
 `--package-lock-only`, runs `./fhevm-npm-cli check installed-optionals` after it, and fails when it fails.
 
-Not LOCKR-04.3: `make install-npm-cli`, which installs `fhevm-npm/` only, no installation root .
+Not LOCKR-04.3: `make install-npm-cli`, which installs `fhevm-npm/` only, no installation root.
