@@ -8,6 +8,7 @@ import {
   CONTAINED_KINDS,
   type Contained,
   type ContainedKind,
+  type PathReason,
   type PathStatusFiles,
   pathStatus,
 } from '../base/path-status.ts';
@@ -27,10 +28,33 @@ export type PathStatusCommandInput = {
   readonly verbosity: Verbosity;
   /** The kinds of `contains` items to list, one line each, in place of the counts. */
   readonly show?: readonly ContainedKind[] | undefined;
+  /** Print one `PathStatusReply` as JSON instead of the lines; the verbosity changes nothing then. */
+  readonly json?: boolean | undefined;
 };
 
 /**
- * Prints where a path sits in the topology, one `field: value` per line, and returns the exit code: 0 when the
+ * What `path-status --json` prints: the facts of the lines, every one of them. `installIn` is `none` for a package
+ * that nothing installs on its own, as on its line; `contains` lists every item, or the kinds of `--show` only.
+ */
+export type PathStatusReply = {
+  readonly path: string;
+  readonly exists: boolean;
+  readonly package?: string | undefined;
+  readonly kind?: string | undefined;
+  readonly installIn?: string | undefined;
+  readonly devOwner?: string | undefined;
+  readonly sensitive?: string | undefined;
+  readonly status: string;
+  /** Each reason with its kind and facts, without the sentence of its line. */
+  readonly reasons: readonly Omit<PathReason, 'text'>[];
+  readonly source?: string | undefined;
+  readonly copiedTo: readonly string[];
+  readonly contains: readonly Contained[];
+};
+
+/**
+ * Prints where a path sits in the topology, one `field: value` per line, or with `json` one `PathStatusReply`,
+ * and returns the exit code: 0 when the
  * path is editable or outside the manifest (no known reason not to edit it, which proves nothing), 1 when it is
  * ignored, frozen, vendored, generated or do-not-edit. `exists: no` marks a path that does not exist yet. A
  * `contains` line names what is not editable below a folder, which does not change the exit code. A path outside
@@ -44,6 +68,28 @@ export function pathStatusCommand(input: PathStatusCommandInput): number {
     toolRoot,
     files: diskFiles(input.workspaceRoot),
   });
+  const exitCode = result.status === 'editable' || result.status === 'outside-manifest' ? 0 : 1;
+
+  if (input.json === true) {
+    const reply: PathStatusReply = {
+      path: result.path,
+      exists: result.exists,
+      package: result.package,
+      kind: result.kind,
+      installIn: result.package === undefined ? undefined : (result.installIn ?? 'none'),
+      devOwner: result.devOwner,
+      sensitive: result.sensitive,
+      status: result.status,
+      reasons: result.reasons.map(({ text: _text, ...facts }) => facts),
+      source: result.source,
+      copiedTo: result.copiedTo,
+      contains: result.contains.filter(({ kind }) => input.show?.includes(kind) ?? true),
+    };
+    console.log(JSON.stringify(reply, undefined, 2));
+
+    return exitCode;
+  }
+
   const contains =
     input.show !== undefined
       ? result.contains.filter(({ kind }) => input.show?.includes(kind)).map(({ text }) => text)
@@ -59,13 +105,13 @@ export function pathStatusCommand(input: PathStatusCommandInput): number {
     ['dev owner', result.devOwner],
     ['sensitive', result.sensitive],
     ['status', result.status],
-    ...result.reasons.map((reason): [string, string] => ['reason', reason]),
+    ...result.reasons.map((reason): [string, string] => ['reason', reason.text]),
     ['source', result.source],
     ...result.copiedTo.map((copy): [string, string] => ['copied to', copy]),
     ...contains.map((line): [string, string] => ['contains', line]),
   ];
   for (const [field, value] of lines) if (value !== undefined) console.log(`${field}: ${value}`);
-  return result.status === 'editable' || result.status === 'outside-manifest' ? 0 : 1;
+  return exitCode;
 }
 
 /** The files of the workspace, by key. A folder lists what git sees below it, read once. */

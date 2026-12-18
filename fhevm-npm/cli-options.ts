@@ -137,6 +137,8 @@ export type CliOptions = {
       readonly path: string;
       /** The kinds of `contains` items to list; undefined lists none, only their counts (or all with -v). */
       readonly show: readonly ContainedKind[] | undefined;
+      /** Print one JSON object instead of the lines. */
+      readonly json: boolean;
     }
   | {
       readonly command: 'reg';
@@ -430,6 +432,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
     | undefined;
   let pathStatusPath: string | undefined;
   let pathStatusShow: readonly ContainedKind[] | undefined;
+  let pathStatusJson = false;
   let regQuery: RegCommandInput | undefined;
   let checkRuleId: string | undefined;
   let checkRulePack = false;
@@ -1225,9 +1228,16 @@ Why:
       `list the contains items of these kinds, comma-separated: ${CONTAINED_KINDS.join(', ')}`,
       parseContainedKinds,
     )
-    .action((path: string, options: { readonly show?: readonly ContainedKind[] }) => {
+    .option(
+      '--json',
+      'print one JSON object instead of the lines: every field, reasons, copiedTo and contains as arrays, each ' +
+        'contains item with its kind, count and text; the exit code is the same',
+      false,
+    )
+    .action((path: string, options: { readonly show?: readonly ContainedKind[]; readonly json: boolean }) => {
       pathStatusPath = path;
       pathStatusShow = options.show;
+      pathStatusJson = options.json;
     });
   program
     .command('reg [id]')
@@ -1909,6 +1919,7 @@ Why:
       command: 'path-status',
       path: pathStatusPath,
       show: pathStatusShow,
+      json: pathStatusJson,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,

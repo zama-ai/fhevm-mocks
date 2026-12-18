@@ -130,6 +130,7 @@ async function run(options: ParsedRun): Promise<void> {
     process.exitCode = await checkRuleCommand({
       workspaceRoot: options.workspaceRoot,
       ruleId: options.ruleId,
+      json: options.json,
       ...(options.pack ? { pack: packOne } : {}),
     });
     return;
@@ -292,6 +293,7 @@ async function run(options: ParsedRun): Promise<void> {
       path: options.path,
       verbosity: options.verbosity,
       show: options.show,
+      json: options.json,
     });
     return;
   }

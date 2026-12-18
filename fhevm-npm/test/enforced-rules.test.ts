@@ -400,6 +400,8 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/tsconfig-paths.ts': ['check tsconfig-paths'],
   'base/checks/vendored.ts': ['check vendored-origin'],
   'base/checks/workspaces.ts': ['check workspaces'],
+  // path-status cites the rules behind each reason; it enforces none of them.
+  'base/path-status.ts': [],
   'base/publish-check.ts': ['publish check', 'publish rehearse'],
   'base/sync-vendored.ts': ['sync vendored', 'bump vendored'],
   'base/version-check.ts': ['version check', 'version apply'],

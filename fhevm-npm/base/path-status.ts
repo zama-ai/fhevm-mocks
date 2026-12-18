@@ -14,6 +14,46 @@ import { bannerLine, coveringPath, generatedPaths, isLockfile, vendoredPaths } f
 export type PathStatusValue =
   'ignored' | 'frozen' | 'vendored' | 'generated' | 'do-not-edit' | 'editable' | 'outside-manifest';
 
+/** Which rule makes a path not editable, or why no manifest entry holds it. */
+export type PathReasonKind =
+  | 'ignored'
+  | 'lockfile'
+  | 'marker'
+  | 'undeclared-banner'
+  | 'validator'
+  | 'excluded'
+  | 'frozen'
+  | 'local-copy'
+  | 'pinned-copy'
+  | 'generated';
+
+/**
+ * One reason a path is not editable, or is outside the manifest: its kind, the path it is about (the path itself, or
+ * the copy, the generated path, the previous generation or the folder that holds it), and only the facts of that
+ * kind. `text` is the sentence the lines print.
+ */
+export type PathReason = {
+  readonly kind: PathReasonKind;
+  readonly path: string;
+  /** The command to run, in `in` when it does not run at the workspace root. */
+  readonly command?: string;
+  readonly in?: string;
+  /** The rules that say so. */
+  readonly rules?: readonly string[];
+  /** A local copy: its source file, and the marker line of that source when it has one. */
+  readonly source?: string;
+  readonly sourceMarker?: string;
+  /** A marked file: the line that says not to edit it. */
+  readonly marker?: string;
+  /** A previous generation: its family. */
+  readonly family?: string;
+  /** A pinned copy: its pin, as `source.repository`, its tag or else its commit, and `source.from`. */
+  readonly repository?: string;
+  readonly at?: string;
+  readonly from?: string;
+  readonly text: string;
+};
+
 /** What pathStatus reads from the disk, by key (`./<path>`), so that its tests need no files. */
 export type PathStatusFiles = {
   readonly exists: (key: string) => boolean;
@@ -51,7 +91,7 @@ export type PathStatus = {
   readonly sensitive?: string;
   readonly status: PathStatusValue;
   /** Why the path is not editable, each with the rule or the command that says so; most binding first. */
-  readonly reasons: readonly string[];
+  readonly reasons: readonly PathReason[];
   /**
    * Where a vendored path takes its content from: the VENDD-02 source file of a local copy, or
    * `<repository>@<tag> <commit> <path>` upstream for a VENDD-03 pinned copy, without `@<tag>` when it has none.
@@ -96,8 +136,8 @@ export function pathStatus(input: PathStatusInput): PathStatus {
   if (path === undefined) throw new Error(`${absolute} is outside the workspace root ${input.workspaceRoot}`);
 
   const exists = input.files.exists(path);
-  const ignored = input.files.ignored(path)
-    ? [`git ignores ${path}: a build or an install writes it; never edit or commit it`]
+  const ignored: readonly PathReason[] = input.files.ignored(path)
+    ? [{ kind: 'ignored', path, text: `git ignores ${path}: a build or an install writes it; never edit or commit it` }]
     : [];
   const doNotEdit = doNotEditReasons(input.manifest, input.files, path);
 
@@ -183,32 +223,54 @@ function publishedBelow(manifest: NpmManifest, path: string): readonly Contained
  * Why a file that no `generated` or `vendored` path holds must not be edited: it is a lockfile, or its first
  * lines say so. A generated banner there also breaks TOPOR-01.5.
  */
-function doNotEditReasons(manifest: NpmManifest, files: PathStatusFiles, key: string): readonly string[] {
+function doNotEditReasons(manifest: NpmManifest, files: PathStatusFiles, key: string): readonly PathReason[] {
   if (isLockfile(key)) {
     const folder = key.slice(0, key.lastIndexOf('/')) || '.';
-    const action = key.endsWith('/package-lock.json') ? `run npm install in ${folder}` : 'run its package manager';
-    return [`${key} is a lockfile: its package manager writes it; ${action}`];
+    const npm = key.endsWith('/package-lock.json');
+    const action = npm ? `run npm install in ${folder}` : 'run its package manager';
+    return [
+      {
+        kind: 'lockfile',
+        path: key,
+        command: npm ? 'npm install' : undefined,
+        in: npm ? folder : undefined,
+        text: `${key} is a lockfile: its package manager writes it; ${action}`,
+      },
+    ];
   }
-  const marker = markerReason(files, key);
-  if (marker === undefined) return [];
+  const line = markerLine(files, key);
+  if (line === undefined) return [];
+  const marker: PathReason = { kind: 'marker', path: key, marker: line, text: `${key} says: ${line}` };
   const file = key.slice(2);
   const declared = coveringPath([...generatedPaths(manifest), ...vendoredPaths(manifest)], file) !== undefined;
   if (declared || bannerLine(key, files.head(key)) === undefined) return [marker];
   return [
     marker,
-    `no 'generated' path of npm-manifest.json declares it, so ./fhevm-npm-cli check --rule TOPOR-01 fails ` +
-      `(TOPOR-01.5): declare it, with the command that writes it`,
+    {
+      kind: 'undeclared-banner',
+      path: key,
+      rules: ['TOPOR-01.5'],
+      text:
+        `no 'generated' path of npm-manifest.json declares it, so ./fhevm-npm-cli check --rule TOPOR-01 fails ` +
+        `(TOPOR-01.5): declare it, with the command that writes it`,
+    },
   ];
 }
 
 /** The deepest `generated` path that holds the path, with the command that writes it. */
-function generatedReason(manifest: NpmManifest, key: string): string | undefined {
+function generatedReason(manifest: NpmManifest, key: string): PathReason | undefined {
   const file = key === '.' ? '' : key.slice(2);
   const holding = generatedPaths(manifest)
     .filter(({ path }) => file === path || file.startsWith(`${path}/`))
     .sort((left, right) => right.path.length - left.path.length)[0];
   if (holding === undefined) return undefined;
-  return `./${holding.path} is generated: edit its source, then run ${holding.by} (TOPOR-01.5)`;
+  return {
+    kind: 'generated',
+    path: `./${holding.path}`,
+    command: holding.by,
+    rules: ['TOPOR-01.5'],
+    text: `./${holding.path} is generated: edit its source, then run ${holding.by} (TOPOR-01.5)`,
+  };
 }
 
 /**
@@ -225,11 +287,6 @@ function markerLine(files: PathStatusFiles, key: string): string | undefined {
     .find((line) => MARKER.test(line))
     ?.trim();
   return marker ?? bannerLine(key, head);
-}
-
-function markerReason(files: PathStatusFiles, key: string): string | undefined {
-  const line = markerLine(files, key);
-  return line === undefined ? undefined : `${key} says: ${line}`;
 }
 
 /** Per folder, the do-not-edit files strictly below `path`: one line each, sorted by folder. */
@@ -261,7 +318,7 @@ function readOnlyBelow(manifest: NpmManifest, files: PathStatusFiles, path: stri
   const zones = [
     ...Object.entries(manifest.generations ?? {}).flatMap(([family, { previous }]) =>
       previous !== undefined && below(previous.path)
-        ? [{ at: previous.path, kind: 'frozen' as const, reason: frozenReason(previous.path, family) }]
+        ? [{ at: previous.path, kind: 'frozen' as const, reason: frozenReason(previous.path, family).text }]
         : [],
     ),
     ...Object.entries(manifest.packages).flatMap(([key, entry]) =>
@@ -274,7 +331,7 @@ function readOnlyBelow(manifest: NpmManifest, files: PathStatusFiles, path: stri
           .map(({ at, file }) => ({
             at,
             kind: 'vendored' as const,
-            reason: vendoredReason(files, bumpSelector(manifest, key), element, destination, file),
+            reason: vendoredReason(files, bumpSelector(manifest, key), element, destination, file).text,
           }));
       }),
     ),
@@ -291,8 +348,14 @@ function readOnlyBelow(manifest: NpmManifest, files: PathStatusFiles, path: stri
     .map(({ kind, reason }) => ({ kind, count: 1, text: reason }));
 }
 
-function frozenReason(previous: string, family: string): string {
-  return `${previous} is the previous generation of ${family}: change it only on its release branch (R-04, NR-27)`;
+function frozenReason(previous: string, family: string): PathReason {
+  return {
+    kind: 'frozen',
+    path: previous,
+    family,
+    rules: ['R-04', 'NR-27'],
+    text: `${previous} is the previous generation of ${family}: change it only on its release branch (R-04, NR-27)`,
+  };
 }
 
 /** `./a/b` for a path inside the root, `.` for the root itself, undefined outside it. */
@@ -303,14 +366,24 @@ function keyOf(root: string, absolute: string): string | undefined {
   return `./${fromRoot.split(sep).join('/')}`;
 }
 
-function outsideManifestReason(input: PathStatusInput, absolute: string, path: string): string | undefined {
+function outsideManifestReason(input: PathStatusInput, absolute: string, path: string): PathReason | undefined {
   const toolKey = keyOf(input.workspaceRoot, input.toolRoot);
   if (toolKey !== undefined && keyOf(input.toolRoot, absolute) !== undefined) {
-    return `the validator ${toolKey} has no manifest entry (TOPOR-01.1)`;
+    return {
+      kind: 'validator',
+      path: toolKey,
+      rules: ['TOPOR-01.1'],
+      text: `the validator ${toolKey} has no manifest entry (TOPOR-01.1)`,
+    };
   }
   const excluded = (input.manifest.inventory?.exclude ?? []).find((key) => isUnder(key, path));
-  if (excluded !== undefined) return `${excluded} is in inventory.exclude, so no manifest entry holds it (TOPOR-01.1)`;
-  return undefined;
+  if (excluded === undefined) return undefined;
+  return {
+    kind: 'excluded',
+    path: excluded,
+    rules: ['TOPOR-01.1'],
+    text: `${excluded} is in inventory.exclude, so no manifest entry holds it (TOPOR-01.1)`,
+  };
 }
 
 function holdingPackage(manifest: NpmManifest, path: string): string {
@@ -327,14 +400,14 @@ function installIn(key: string, entry: NpmManifestEntry | undefined): string | u
   return undefined;
 }
 
-function frozenReasons(manifest: NpmManifest, path: string): readonly string[] {
+function frozenReasons(manifest: NpmManifest, path: string): readonly PathReason[] {
   return Object.entries(manifest.generations ?? {}).flatMap(([family, { previous }]) =>
     previous !== undefined && isUnder(previous.path, path) ? [frozenReason(previous.path, family)] : [],
   );
 }
 
-function vendoredReasons(manifest: NpmManifest, files: PathStatusFiles, path: string): readonly string[] {
-  const reasons: string[] = [];
+function vendoredReasons(manifest: NpmManifest, files: PathStatusFiles, path: string): readonly PathReason[] {
+  const reasons: PathReason[] = [];
   for (const [key, entry] of Object.entries(manifest.packages)) {
     for (const element of entry.vendored ?? []) {
       const destination = join(key, element.relPath);
@@ -361,23 +434,41 @@ function vendoredReason(
   element: VendoredElement,
   destination: string,
   file: string,
-): string {
+): PathReason {
   if (typeof element.source === 'string') {
     const source = file === '' ? element.source : `${element.source}/${element.renamed?.[file] ?? file}`;
     const copy = file === '' ? destination : `${destination}/${file}`;
-    const sourceMarker = file === '' ? undefined : markerReason(files, source);
-    const action = 'edit the source, then run ./fhevm-npm-cli sync vendored --local (VENDR-02)';
-    return sourceMarker === undefined
-      ? `${copy} is a copy of ${source}: ${action}`
-      : `${copy} is a copy of ${source}: ${action}; the source is not edited by hand either, ${sourceMarker}`;
+    const sourceMarker = file === '' ? undefined : markerLine(files, source);
+    const command = './fhevm-npm-cli sync vendored --local';
+    const action = `edit the source, then run ${command} (VENDR-02)`;
+    return {
+      kind: 'local-copy',
+      path: copy,
+      source,
+      sourceMarker,
+      command,
+      rules: ['VENDR-02'],
+      text:
+        sourceMarker === undefined
+          ? `${copy} is a copy of ${source}: ${action}`
+          : `${copy} is a copy of ${source}: ${action}; the source is not edited by hand either, ${source} says: ` +
+            sourceMarker,
+    };
   }
   const { repository, tag, from } = element.source;
   const at = tag === undefined ? `${element.source.commit}` : tag;
   const writer = tag === undefined ? '--commit <sha>' : '--tag <tag>';
-  return (
-    `${destination} is vendored from ${repository} ${at} ${from}: move it with ` +
-    `./fhevm-npm-cli bump vendored ${owner} ${writer}, never by hand (VENDR-02)`
-  );
+  const command = `./fhevm-npm-cli bump vendored ${owner} ${writer}`;
+  return {
+    kind: 'pinned-copy',
+    path: destination,
+    repository,
+    at,
+    from,
+    command,
+    rules: ['VENDR-02'],
+    text: `${destination} is vendored from ${repository} ${at} ${from}: move it with ${command}, never by hand (VENDR-02)`,
+  };
 }
 
 /** Where the vendored path takes its content from; undefined when no copy holds it. */
