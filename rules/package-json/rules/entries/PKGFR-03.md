@@ -23,18 +23,9 @@ Scope: every PKGFD-01 listed package.json, with the `npm-manifest.json#packages.
 
 **PKGFR-03.3** `npm-manifest.json#packageJson` has a pair for every kind.
 
+**PKGFR-03.4** A `required` or `excluded` list of `npm-manifest.json#packageJson.<kind>` never changes to make a
+listed package.json pass PKGFR-03.1 or PKGFR-03.2.
+
 Not PKGFR-03: a missing `license` of a published package, NR-53; `private`, DISTR-05.1; the value of `version`,
 VERSR-02.1 and TOPOR-04.3; the value of `name`, no rule yet (TOPOI-17 plans one in TOPOR-04); a field in both lists of
 a kind, which the manifest loader refuses (TOPOR-02.6).
-
-To fix .1, .2: add the field to the file, or remove it; never edit a list to pass. To change a list: edit
-`npm-manifest.json#packageJson.<kind>`, then the listed package.json files of that kind. Files of the previous
-generation: R-04.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule PKGFR-03 --root {param:root}`; it decides .1 and .2. Each line is one finding,
-under the sub-rule ID it starts with. Exit 0: .1 and .2 hold. Exit 1: findings. Exit 2: not decided, for a listed
-package.json that the loader refuses. `./fhevm-npm-cli check package-json --root {param:root}` prints the same findings
-under `NR-09`; the `NR-09` lines of `check names`, for `private: true`, are DISTR-05.1's (TOPOI-17). Hole: .3 has no
-check, and a kind with no pair is unchecked (PKGFI-11). Level: TypeScript today; CEL once the check changes.

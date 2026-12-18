@@ -24,13 +24,3 @@ digits only; `^22.0.0` and `>=22 <23` are none.
 
 Not PKGFR-05: the rest of the `@types/node` spec, NR-31 (every private package repeats the root's spec); the Node
 version CI installs, no rule.
-
-To fix: change the `@types/node` spec to the major of `engines.node`, or both when the supported Node changes. Files
-of the previous generation: R-04.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule PKGFR-05 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: PKGFR-05 holds. Exit 1: findings. Exit 2: not decided, for a listed package.json that the loader
-refuses. `./fhevm-npm-cli check package-json --root {param:root}` prints the same findings under `NR-13`. Hole: an
-`engines.node` that is not a string is a loader refusal with no rule ID (PKGFI-04). Level: TypeScript.

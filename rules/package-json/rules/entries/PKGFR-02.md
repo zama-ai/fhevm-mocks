@@ -46,19 +46,3 @@ above it; a `.js` whose nearest `package.json` sets neither `module` nor `common
 
 Not PKGFR-02: the presence of `packages.<key>.type` and `.browser`, TOPOR-02; which consumers `consumerTests` names,
 and that a consumer declares its registered format, NR-54.
-
-To fix .1, .2: edit `package.json#type`. To fix .3: edit `packages.<key>.type` to the declared formats; edit the
-fields PKGFD-03 reads instead when a format that `consumerTests` registers is missing (NR-54). To fix .4: the build
-step, or the nearest `package.json` of the target. Files of the previous generation: R-04.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule PKGFR-02 --root {param:root}`; it decides .1 for an absent `type`, .2 for a
-consumer in a `test-consumer/cjs` or `test-consumer/esm` folder, and .3. Each line is one finding, under the sub-rule
-ID it starts with. Exit 0: those parts hold. Exit 1: findings. Exit 2: not decided, for a listed package.json that the
-loader refuses. `./fhevm-npm-cli check package-json --root {param:root}` prints the same findings under `NR-08` and
-`NR-10`. Holes: a `type` other than `module` or `commonjs` is a loader refusal with no rule ID (PKGFI-04), and no CEL
-rule reads the value (PKGFI-05); for a consumer package, an absent `type` prints the message of a wrong one (PKGFI-06);
-.2 reads folder names, not `consumerTests`, so a registered consumer that declares a `require` or `import` key can set
-the other `package.json#type` and pass (PKGFI-07); .4 has no check (PKGFI-08); .5 has no check (PKGFI-09), and no
-command prints `packages.<key>.browser` (PKGFI-10). Level: TypeScript today; CEL for .1 and .2 (PKGFI-05, PKGFI-07).

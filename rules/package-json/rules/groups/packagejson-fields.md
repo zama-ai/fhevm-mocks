@@ -32,22 +32,10 @@ that exists. Example: `./abi/*.json` needs the folder `./abi`; `./src/x*` needs 
 **PKGFR-01.3** A target is a non-empty string, starts with `./` and has no `..` segment; an exact target of `exports`,
 `types` or `typings` names a file, never a folder.
 
+**PKGFR-01.4** No build output is committed to make a target exist.
+
 Not PKGFR-01: which files the package ships, NR-52 and NR-53; which paths `exports` makes public, NR-48; whether a
 tarball holds each target, NR-63; whether Node loads a target in its declared format, PKGFR-02.4.
-
-To fix: correct the field, or the build step that writes the target. Never commit a build output to make a target
-exist. Files of the previous generation: R-04.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule PKGFR-01 --root {param:root}`; it decides .1 and .2. Each line is one finding,
-under the sub-rule ID it starts with. Exit 0: .1 and .2 hold. Exit 1: findings. Exit 2: not decided, for a missing
-target that git ignores (run `make compile`; never build to check) or a listed package.json that the loader refuses.
-`./fhevm-npm-cli -vv check package-json-paths --root {param:root}` prints the same findings under `NR-07`, and one
-`✅` line per entry point it reads. Holes: .2 accepts a file where a folder is needed (PKGFI-01); `package.json#browser`,
-`bin`, `typesVersions` and an `imports` string starting with `/` are unread (PKGFI-02); .3 is not decided and `?` is
-read as a wildcard (PKGFI-03); an empty `main`, `module`, `types` or `typings` is a loader refusal with no rule ID
-(PKGFI-04). Level: TypeScript (the files).
 
 <a id="pkgfr-02"></a>
 
@@ -93,22 +81,6 @@ above it; a `.js` whose nearest `package.json` sets neither `module` nor `common
 Not PKGFR-02: the presence of `packages.<key>.type` and `.browser`, TOPOR-02; which consumers `consumerTests` names,
 and that a consumer declares its registered format, NR-54.
 
-To fix .1, .2: edit `package.json#type`. To fix .3: edit `packages.<key>.type` to the declared formats; edit the
-fields PKGFD-03 reads instead when a format that `consumerTests` registers is missing (NR-54). To fix .4: the build
-step, or the nearest `package.json` of the target. Files of the previous generation: R-04.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule PKGFR-02 --root {param:root}`; it decides .1 for an absent `type`, .2 for a
-consumer in a `test-consumer/cjs` or `test-consumer/esm` folder, and .3. Each line is one finding, under the sub-rule
-ID it starts with. Exit 0: those parts hold. Exit 1: findings. Exit 2: not decided, for a listed package.json that the
-loader refuses. `./fhevm-npm-cli check package-json --root {param:root}` prints the same findings under `NR-08` and
-`NR-10`. Holes: a `type` other than `module` or `commonjs` is a loader refusal with no rule ID (PKGFI-04), and no CEL
-rule reads the value (PKGFI-05); for a consumer package, an absent `type` prints the message of a wrong one (PKGFI-06);
-.2 reads folder names, not `consumerTests`, so a registered consumer that declares a `require` or `import` key can set
-the other `package.json#type` and pass (PKGFI-07); .4 has no check (PKGFI-08); .5 has no check (PKGFI-09), and no
-command prints `packages.<key>.browser` (PKGFI-10). Level: TypeScript today; CEL for .1 and .2 (PKGFI-05, PKGFI-07).
-
 <a id="pkgfr-03"></a>
 
 ## PKGFR-03 `[GAP]`
@@ -135,21 +107,12 @@ Scope: every PKGFD-01 listed package.json, with the `npm-manifest.json#packages.
 
 **PKGFR-03.3** `npm-manifest.json#packageJson` has a pair for every kind.
 
+**PKGFR-03.4** A `required` or `excluded` list of `npm-manifest.json#packageJson.<kind>` never changes to make a
+listed package.json pass PKGFR-03.1 or PKGFR-03.2.
+
 Not PKGFR-03: a missing `license` of a published package, NR-53; `private`, DISTR-05.1; the value of `version`,
 VERSR-02.1 and TOPOR-04.3; the value of `name`, no rule yet (TOPOI-17 plans one in TOPOR-04); a field in both lists of
 a kind, which the manifest loader refuses (TOPOR-02.6).
-
-To fix .1, .2: add the field to the file, or remove it; never edit a list to pass. To change a list: edit
-`npm-manifest.json#packageJson.<kind>`, then the listed package.json files of that kind. Files of the previous
-generation: R-04.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule PKGFR-03 --root {param:root}`; it decides .1 and .2. Each line is one finding,
-under the sub-rule ID it starts with. Exit 0: .1 and .2 hold. Exit 1: findings. Exit 2: not decided, for a listed
-package.json that the loader refuses. `./fhevm-npm-cli check package-json --root {param:root}` prints the same findings
-under `NR-09`; the `NR-09` lines of `check names`, for `private: true`, are DISTR-05.1's (TOPOI-17). Hole: .3 has no
-check, and a kind with no pair is unchecked (PKGFI-11). Level: TypeScript today; CEL once the check changes.
 
 <a id="pkgfr-04"></a>
 
@@ -180,17 +143,6 @@ the keys that list does not name come after them, in the order of JavaScript's `
 Not PKGFR-04: the order of `workspaces`, which is never sorted (TOPOR-03); the key order of the dependency sections,
 `check dependencies` (`dependencies-order`, no rule yet).
 
-To fix .1, .2: `./fhevm-npm-cli check package-json --sort --root {param:root}`, which writes every listed package.json,
-those of the previous generation included (PKGFI-12). To change the order: edit `packageJsonFieldOrder`, then run the
-fix. Files of the previous generation: R-04.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule PKGFR-04 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: PKGFR-04 holds. Exit 1: findings. Exit 2: not decided, for a listed package.json that the loader
-refuses. `./fhevm-npm-cli check package-json --root {param:root}` prints the same findings under `NR-11`,
-`scripts-order` and `package-json`. Level: TypeScript.
-
 <a id="pkgfr-05"></a>
 
 ## PKGFR-05 `[GAP]`
@@ -218,13 +170,3 @@ digits only; `^22.0.0` and `>=22 <23` are none.
 
 Not PKGFR-05: the rest of the `@types/node` spec, NR-31 (every private package repeats the root's spec); the Node
 version CI installs, no rule.
-
-To fix: change the `@types/node` spec to the major of `engines.node`, or both when the supported Node changes. Files
-of the previous generation: R-04.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule PKGFR-05 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: PKGFR-05 holds. Exit 1: findings. Exit 2: not decided, for a listed package.json that the loader
-refuses. `./fhevm-npm-cli check package-json --root {param:root}` prints the same findings under `NR-13`. Hole: an
-`engines.node` that is not a string is a loader refusal with no rule ID (PKGFI-04). Level: TypeScript.

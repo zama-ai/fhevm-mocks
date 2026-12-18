@@ -25,14 +25,3 @@ the keys that list does not name come after them, in the order of JavaScript's `
 
 Not PKGFR-04: the order of `workspaces`, which is never sorted (TOPOR-03); the key order of the dependency sections,
 `check dependencies` (`dependencies-order`, no rule yet).
-
-To fix .1, .2: `./fhevm-npm-cli check package-json --sort --root {param:root}`, which writes every listed package.json,
-those of the previous generation included (PKGFI-12). To change the order: edit `packageJsonFieldOrder`, then run the
-fix. Files of the previous generation: R-04.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule PKGFR-04 --root {param:root}`. Each line is one finding, under the sub-rule ID it
-starts with. Exit 0: PKGFR-04 holds. Exit 1: findings. Exit 2: not decided, for a listed package.json that the loader
-refuses. `./fhevm-npm-cli check package-json --root {param:root}` prints the same findings under `NR-11`,
-`scripts-order` and `package-json`. Level: TypeScript.
