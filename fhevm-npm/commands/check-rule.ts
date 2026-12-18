@@ -28,6 +28,13 @@ import {
   decideLockr05,
 } from '../base/checks/lockfiles-rules.ts';
 import {
+  decideGener01,
+  decideGener02,
+  decideGener03,
+  decideGener04,
+  decideGener05,
+} from '../base/checks/generations-rules.ts';
+import {
   decidePkgfr01,
   decidePkgfr02,
   decidePkgfr03,
@@ -206,6 +213,12 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'PKGFR-03': (input: RuleChecksInput) => decidePkgfr03(input.workspaceRoot, input.manifest),
   'PKGFR-04': (input: RuleChecksInput) => decidePkgfr04(input.workspaceRoot, input.manifest),
   'PKGFR-05': (input: RuleChecksInput) => decidePkgfr05(input.workspaceRoot, input.manifest),
+  'GENER-01': (input: RuleChecksInput) => decideGener01(input.workspaceRoot, input.manifest),
+  'GENER-02': (input: RuleChecksInput) => decideGener02(input.workspaceRoot, input.manifest),
+  // GENER-03 reads git history, read-only: a clone that lacks a commit, a tag or a branch the origin names is a finding.
+  'GENER-03': (input: RuleChecksInput) => decideGener03(input.workspaceRoot, input.manifest),
+  'GENER-04': (input: RuleChecksInput) => decideGener04(input.workspaceRoot, input.manifest),
+  'GENER-05': () => decideGener05(),
 };
 
 /**
@@ -565,7 +578,7 @@ export async function checkRuleCommand(input: CheckRuleCommandInput): Promise<nu
 }
 
 /**
- * The sub-rule, of Topology, Vendoring or Distribution, that owns a rejection of the loader, or undefined when none
+ * The sub-rule, of Topology, Vendoring, Distribution or Generations, that owns a rejection of the loader, or undefined when none
  * does (A4).
  */
 export function loaderIssueSubRule(input: RouteIssueInput): SubRuleId | undefined {
@@ -573,7 +586,8 @@ export function loaderIssueSubRule(input: RouteIssueInput): SubRuleId | undefine
 
   if (path[0] === 'generations' && message.endsWith('is not a manifest package')) return 'TOPOR-01.4';
   if (path[0] === 'generations') {
-    return path[2] === 'previous' && !NR_87_GENERATION_ISSUE.test(message) ? 'DISTR-01.7' : undefined;
+    if (NR_87_GENERATION_ISSUE.test(message)) return 'GENER-01.2';
+    return path[2] === 'previous' ? 'DISTR-01.7' : undefined;
   }
   if (path[0] !== 'packages' || path.length < 3) return undefined;
 
@@ -608,7 +622,7 @@ export function loaderIssueSubRule(input: RouteIssueInput): SubRuleId | undefine
   return undefined;
 }
 
-/** The loader's checks of a family that NR-87 owns, on `current` and `previous` alike. */
+/** The loader's checks of a family that GENER-01.2 states, on `current` and `previous` alike. */
 const NR_87_GENERATION_ISSUE = /is not a dev package|does not live under|the previous generation must differ/;
 
 /** The loader's rejection of `consumerTests` on an entry that npm does not distribute (DISTR-01.1, c4). */

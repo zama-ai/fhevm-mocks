@@ -247,9 +247,20 @@ test('check --rule --json decides the rules of the books it covers that have a d
     'PKGFR-05',
     'LOCKR-01',
     'LOCKR-05',
+    'GENER-01',
   ])
     assert.equal(jsonDecidesRule(id), true, id);
-  for (const id of ['VENDR-99', 'VERSR-99', 'DISTR-99', 'PKGFR-99', 'LOCKR-99', 'R-01', 'NR-07', 'TOPOR-01.2'])
+  for (const id of [
+    'VENDR-99',
+    'VERSR-99',
+    'DISTR-99',
+    'PKGFR-99',
+    'LOCKR-99',
+    'GENER-99',
+    'R-01',
+    'NR-07',
+    'TOPOR-01.2',
+  ])
     assert.equal(jsonDecidesRule(id), false, id);
 });
 
@@ -363,6 +374,8 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/versioning-rules.ts': [],
   // The same for the Lockfiles book: check --rule prints the LOCKR sub-rule of each finding.
   'base/checks/lockfiles-rules.ts': [],
+  // The Generations book's decider: it routes the findings of the generation checks to GENER sub-rules.
+  'base/checks/generations-rules.ts': [],
   // The same for the package.json fields book: check --rule prints the PKGFR sub-rule of each finding.
   'base/checks/package-json-rules.ts': [],
   'base/checks/makefile-installs.ts': ['check makefile-installs'],
