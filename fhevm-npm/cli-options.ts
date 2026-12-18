@@ -149,6 +149,8 @@ export type CliOptions = {
       readonly ruleId: string;
       /** VERSR-03 only: pack each npm-published package and judge its tarball. */
       readonly pack: boolean;
+      /** DEPLR-04 only: base git ref for frozen-record comparison. */
+      readonly base?: string | undefined;
       /** Print one CheckResult as JSON instead of lines; topology rules only, for now. */
       readonly json: boolean;
     }
@@ -436,6 +438,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let regQuery: RegCommandInput | undefined;
   let checkRuleId: string | undefined;
   let checkRulePack = false;
+  let checkRuleBase: string | undefined;
   let checkRuleJson = false;
   let scaffoldOptions:
     | { readonly selector: string; readonly out: string; readonly registry?: string; readonly force: boolean }
@@ -537,18 +540,27 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
       '--pack',
       'with --rule VERSR-03: pack each npm-published package into a temp folder and judge its tarball; no registry access',
     )
+    .option('--base-ref <ref>', 'with --rule DEPLR-04: git base ref for frozen-record comparison')
     .option(
       '--json',
       'with --rule: print one JSON object (rule, result, items with an action each) instead of lines; ' +
         `${jsonBooksPhrase()} rules only for now, any other rule replies one "stop" item`,
     )
-    .action((options: { readonly rule?: string; readonly pack?: boolean; readonly json?: boolean }) => {
-      if (options.rule === undefined) check.help({ error: true });
+    .action(
+      (options: {
+        readonly rule?: string;
+        readonly pack?: boolean;
+        readonly baseRef?: string;
+        readonly json?: boolean;
+      }) => {
+        if (options.rule === undefined) check.help({ error: true });
 
-      checkRuleId = options.rule;
-      checkRulePack = options.pack === true;
-      checkRuleJson = options.json === true;
-    });
+        checkRuleId = options.rule;
+        checkRulePack = options.pack === true;
+        checkRuleBase = options.baseRef;
+        checkRuleJson = options.json === true;
+      },
+    );
   check
     .command('names')
     .description('Check every package name, its -dev suffix and its private flag.')
@@ -1652,6 +1664,7 @@ Why:
       sortPackageJson: false,
       ruleId: checkRuleId,
       pack: checkRulePack,
+      ...(checkRuleBase === undefined ? {} : { base: checkRuleBase }),
       json: checkRuleJson,
     };
   }

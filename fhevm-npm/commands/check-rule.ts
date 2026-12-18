@@ -34,6 +34,8 @@ import {
   decideGener04,
   decideGener05,
 } from '../base/checks/generations-rules.ts';
+import type { DeploymentsGit } from '../base/checks/deployments.ts';
+import { decideDeplr01, decideDeplr02, decideDeplr03, decideDeplr04 } from '../base/checks/deployments-rules.ts';
 import {
   type LiveChainsReaders,
   decideLiver01,
@@ -72,6 +74,10 @@ export type CheckRuleInput = {
   readonly gitSync?: Pick<GitSyncOptions, 'readers' | 'sources'> | undefined;
   /** How LIVER-01, LIVER-04 and LIVER-05 read the registry and RPCs; absent for the real readers. */
   readonly liveChains?: LiveChainsReaders | undefined;
+  /** DEPLR-04 only (`--base <ref>`): base git ref for frozen-record comparison. */
+  readonly base?: string | undefined;
+  /** How DEPLR-04 reads git history; absent for realDeploymentsGit. */
+  readonly deploymentsGit?: DeploymentsGit | undefined;
 };
 
 /** Where the rule books and the `reg-<kind>/KIND.json` files live. */
@@ -168,6 +174,8 @@ type RuleChecksInput = {
   readonly pack?: Packer | undefined;
   readonly gitSync?: Pick<GitSyncOptions, 'readers' | 'sources'> | undefined;
   readonly liveChains?: LiveChainsReaders | undefined;
+  readonly base?: string | undefined;
+  readonly deploymentsGit?: DeploymentsGit | undefined;
 };
 
 type RouteIssueInput = {
@@ -235,6 +243,11 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'LIVER-03': (input: RuleChecksInput) => decideLiver03(input.workspaceRoot),
   'LIVER-04': (input: RuleChecksInput) => decideLiver04(input.workspaceRoot, input.liveChains),
   'LIVER-05': (input: RuleChecksInput) => decideLiver05(input.workspaceRoot, input.manifest, input.liveChains),
+  'DEPLR-01': (input: RuleChecksInput) => decideDeplr01(input.workspaceRoot),
+  'DEPLR-02': (input: RuleChecksInput) => decideDeplr02(input.workspaceRoot),
+  'DEPLR-03': (input: RuleChecksInput) => decideDeplr03(input.workspaceRoot),
+  'DEPLR-04': (input: RuleChecksInput) =>
+    decideDeplr04(input.workspaceRoot, { base: input.base, git: input.deploymentsGit }),
 };
 
 /**
@@ -343,6 +356,10 @@ async function decideChecks(input: CheckRuleInput): Promise<RuleOutcome> {
     return undecided(`--pack applies to VERSR-03 only, not to ${ruleId}`);
   }
 
+  if (input.base !== undefined && ruleId !== 'DEPLR-04') {
+    return undecided(`--base-ref applies to DEPLR-04 only, not to ${ruleId}`);
+  }
+
   const entry = regLookup({ ...(input.books ?? BOOKS), id: ruleId });
   if (!entry.found) return undecided(entry.reason);
 
@@ -402,6 +419,8 @@ async function decideChecks(input: CheckRuleInput): Promise<RuleOutcome> {
       pack: input.pack,
       gitSync: input.gitSync,
       liveChains: input.liveChains,
+      base: input.base,
+      deploymentsGit: input.deploymentsGit,
     });
     reasons.push(...decision.undecided);
     const own = decision.violations.filter((violation) => violation.subRule?.startsWith(`${ruleId}.`) === true);

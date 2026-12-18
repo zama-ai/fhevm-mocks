@@ -132,6 +132,7 @@ async function run(options: ParsedRun): Promise<void> {
       ruleId: options.ruleId,
       json: options.json,
       ...(options.pack ? { pack: packOne } : {}),
+      ...(options.base === undefined ? {} : { base: options.base }),
     });
     return;
   }
