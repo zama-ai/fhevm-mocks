@@ -14,7 +14,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: GENEI-01, GENEI-02, GENEI-12.
+Issues: GENEI-01, GENEI-02, GENEI-12, GENEI-15.
 
 #### Rule
 
@@ -91,7 +91,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: GENEI-11, GENEI-13.
+Issues: GENEI-11, GENEI-13, GENEI-16.
 
 #### Rule
 

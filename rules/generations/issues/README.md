@@ -29,7 +29,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group           | Description                                                                            | Issues | Full text                   |
 | --------------- | -------------------------------------------------------------------------------------- | ------ | --------------------------- |
-| [Code](#code)   | Each issue is a change to the code repository, and a new or tighter check fails first. | 13     | [code.md](groups/code.md)   |
+| [Code](#code)   | Each issue is a change to the code repository, and a new or tighter check fails first. | 15     | [code.md](groups/code.md)   |
 | [Books](#books) | Each issue is a change to another rule book, made when that book moves to a new area.  | 1      | [books.md](groups/books.md) |
 
 ## Code
@@ -49,6 +49,8 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [GENEI-12](entries/GENEI-12.md) `[TODO]` | The generation checks still handle a family with no previous generation                | Branches for a missing previous are dead now that the schema requires it.                            |            |
 | [GENEI-13](entries/GENEI-13.md) `[TODO]` | No check tells a change to the published previous generation from a change to its copy | Nothing checks that a file listed in differs only lets the copy build and test in this workspace.    |            |
 | [GENEI-14](entries/GENEI-14.md) `[TODO]` | No check reads a cleartext value outside the faces                                     | Nothing checks that a value of cleartext-config.json is written by hand in no other file.            |            |
+| [GENEI-15](entries/GENEI-15.md) `[TODO]` | A family with no previous generation is a fix item                                     | The reply asks an agent to fix a missing previous, which only the user can choose.                   |            |
+| [GENEI-16](entries/GENEI-16.md) `[TODO]` | A pin missing from the clone is a fix item                                             | The reply asks to fix the repository when the clone lacks the pinned commit.                         |            |
 
 ## Books
 

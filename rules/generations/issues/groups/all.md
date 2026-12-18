@@ -191,12 +191,14 @@ Affects GENER-03.1, GENER-03.4.
 
 #### Gap
 
-The schema of `npm-manifest.json` requires `previous` (GENER-01.1), yet `fhevm-npm/base/checks/generations.ts` keeps a
-branch for each family whose `previous` is missing.
+The schema of `npm-manifest.json` requires `previous` (GENER-01.1), yet the manifest loader accepts a family without
+it (`fhevm-npm/manifest.ts`, `previous` is optional), and `fhevm-npm/base/checks/generations.ts` keeps a branch for
+each family whose `previous` is missing.
 
 #### Fix
 
-Make `previous` required in the type of a family, and remove each `previous === undefined` branch.
+A test fails first on the loader with a family that has no `previous`. Then make `previous` required in the loader
+and in the type of a family, and remove each `previous === undefined` branch.
 
 Affects GENER-01.1.
 
@@ -233,3 +235,39 @@ Affects GENER-03.4.
 A test fails first on a hand-written copy of a value. Then `check --rule GENER-04` reads the files that hold one.
 
 Affects GENER-04.2.
+
+<a id="genei-15"></a>
+
+## GENEI-15: A family with no previous generation is a fix item `[TODO]`
+
+> The reply asks an agent to fix a missing previous, which only the user can choose.
+
+#### Gap
+
+`check --rule GENER-01` gives a family with no `previous` as a "fix" item. Naming a previous generation is part of a
+rotation, which an agent makes only when the user asks (GENER-05.1), so the agent cannot fix it.
+
+#### Fix
+
+A test fails first on a family with no `previous`. Then the decider gives that finding as a "stop" item; an unknown
+key stays a "fix" item.
+
+Affects GENER-01.1.
+
+<a id="genei-16"></a>
+
+## GENEI-16: A pin missing from the clone is a fix item `[TODO]`
+
+> The reply asks to fix the repository when the clone lacks the pinned commit.
+
+#### Gap
+
+`check --rule GENER-03` gives a pinned commit, tag or branch that the clone lacks as a "fix" item. The repository is
+right; the clone is short of history, and editing the pin would hide it.
+
+#### Fix
+
+A test fails first on a clone that lacks `pin.commit`. Then the decider gives that finding as a "report" item that
+says to fetch the branch.
+
+Affects GENER-03.3.

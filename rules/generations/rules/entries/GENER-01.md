@@ -9,6 +9,7 @@ issues:
   - GENEI-01
   - GENEI-02
   - GENEI-12
+  - GENEI-15
 ---
 
 ## Rule
