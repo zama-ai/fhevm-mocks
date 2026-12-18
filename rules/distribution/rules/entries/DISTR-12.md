@@ -15,11 +15,11 @@ Terms: DISTD-01 distribution entry, VERSD-04 release, DISTD-06 render, DISTD-07 
 DISTD-10 sync mode, DISTD-11 import, DISTD-12 owned value, DISTD-13 destination-only file, DISTD-16 mirror commit and
 push.
 
-Scope: the `git` destination of every distribution entry with `git.sync.mode: two-way`, read on GitHub. Level:
-TypeScript, network.
+Scope: the `git` destination of every distribution entry with `git.sync.mode: two-way`, read on GitHub.
 
-**DISTR-12.1** The DISTD-10 state "rewritten" is a finding. The first write is an import; a push runs only in state
-"in sync" or "ahead" (when: DISTR-11.5), and its pull request merges exactly the mirror commit the run tested.
+**DISTR-12.1** The DISTD-10 state "rewritten" is a finding, which a person decides. The first write is an import; a
+push runs only in state "in sync" or "ahead" (when: DISTR-11.5), and its pull request merges exactly the mirror commit
+the run tested.
 
 Once `git.sync.base` is set:
 
@@ -34,13 +34,3 @@ owner.
 **DISTR-12.5** An import skips a destination-only file (a push keeps it: DISTD-16). A file of the render
 that matches a glob of `git.destinationOnly` is a finding. A glob that matches nothing in theirs is reported, not a
 finding.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-12 --root {param:root}`, run from the validator's repository. It runs the
-check of `./fhevm-npm-cli check distribution git-sync` on every two-way entry. Each line is one finding, under the
-sub-rule ID it starts with. Exit 0: no finding on DISTR-12.1 to DISTR-12.5 as the check reads them; the push of
-DISTR-12.1 is not checked until DISTI-08 closes. Exit 1: findings. Exit 2: not decided, as for a destination that
-cannot be fetched. `./fhevm-npm-cli check distribution git-sync <key>` prints the same findings, and the state of
-each entry: "no base", "behind" and "diverged" are reported states, not findings; "rewritten" is a finding: a person
-decides.

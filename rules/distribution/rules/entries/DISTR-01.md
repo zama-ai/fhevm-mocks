@@ -14,7 +14,7 @@ DISTD-08 since, DISTD-09 layout, DISTD-10 sync mode, DISTD-13 destination-only f
 previous-generation origin.
 
 Scope: `distribution` and `consumerTests` of every entry of the workspace manifest, and
-`generations.<family>.previous`, against `{param:root}/fhevm-npm/schemas/npm-manifest.schema.json`. Level: schema.
+`generations.<family>.previous`, against `{param:root}/fhevm-npm/schemas/npm-manifest.schema.json`.
 
 **DISTR-01.1** Only a `kind: published` entry carries `distribution`. `distribution` holds at least one of `npm`,
 `git`, `soldeer`, and no other key. `soldeer` requires `npm.release: here`; `consumerTests` requires `distribution.npm`, on any entry.
@@ -43,15 +43,3 @@ present, `vX.Y.Z`; each `differs` path relative to `path`, without `./`.
 
 A schema finding on these fields is reported under DISTR-01, not TOPOR-02.1. `previous.path` and `origin.differs[]`
 are TOPOR-02 path fields; the globs of `git.destinationOnly` are not.
-
-To add a field: add it to the schema first, then to the loader (TOPOR-02.5).
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-01 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-01 holds. Exit 1: findings. Exit 2: not decided. Each
-finding is a rejection of the loader, which rejects what the schema rejects (TOPOR-02.5); `check --rule TOPOR-02`
-leaves these fields out of TOPOR-02.1.
-
-`./fhevm-npm-cli generate exports <export manifest> --check` refuses an export manifest without
-`outputs.testConsumers` when its payload is npm-published, since that payload's consumer tests are generated from it.

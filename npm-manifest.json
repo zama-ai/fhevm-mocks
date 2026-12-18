@@ -267,6 +267,10 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
+          "relPath": "./rules/distribution/howtos/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
           "relPath": "./rules/distribution/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },

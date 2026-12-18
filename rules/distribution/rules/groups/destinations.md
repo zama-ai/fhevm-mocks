@@ -19,16 +19,8 @@ Parameters:
 Terms: DISTD-01 distribution entry, DISTD-04 npm-distributed package, DISTD-06 render.
 
 Scope: every DISTD-04 npm-published entry with `git.content.kind: tree` or with `soldeer`, at the checked-out commit.
-Level: TypeScript.
 
 **DISTR-07.1** The files `publish pack` makes for the entry equal its tracked files, path by path and byte by byte.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-07 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-07 holds. Exit 1: findings. Exit 2: not decided, as
-for a root with no Git history. `./fhevm-npm-cli check distribution npm-equals-git [key] --root {param:root}` prints the
-same findings, for one entry or for every entry in scope.
 
 <a id="distr-08"></a>
 
@@ -44,8 +36,7 @@ Parameters:
 
 Terms: DISTD-01 distribution entry, DISTD-02 destination.
 
-Scope: the destinations of every distribution entry, read over the network, whatever their `since` says. Level:
-TypeScript, network.
+Scope: the destinations of every distribution entry, read over the network, whatever their `since` says.
 
 **DISTR-08.1** With `git`, the GitHub repository of `git.repository` exists and can be read without credentials.
 
@@ -53,13 +44,6 @@ TypeScript, network.
 placeholder included.
 
 **DISTR-08.3** With `soldeer`, soldeer.xyz knows the project `soldeer.name`, with or without a revision.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-08 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-08 holds. Exit 1: findings. Exit 2: not decided, as
-for an unreachable destination, never 0. `./fhevm-npm-cli check distribution exists [key] --root {param:root}` prints
-the same findings, for one entry or for every entry.
 
 <a id="distr-09"></a>
 
@@ -75,8 +59,7 @@ Parameters:
 
 Terms: DISTD-01 distribution entry, VERSD-04 release, DISTD-04 npm-distributed package, DISTD-06 render, DISTD-08 since.
 
-Scope: every DISTD-04 npm-published entry, and each of its releases from `npm.since`, read on npmjs.com. Level:
-TypeScript, network.
+Scope: every DISTD-04 npm-published entry, and each of its releases from `npm.since`, read on npmjs.com.
 
 **DISTR-09.1** npmjs.com serves `name@X.Y.Z` for each release `X.Y.Z` from `npm.since`.
 
@@ -90,14 +73,6 @@ credential that runs `check distribution npm <payload> --release <version> --ren
 chain packs.
 
 Not DISTR-09: which entries `publish rehearse` releases, NR-63.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-09 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-09 holds. Exit 1: findings. Exit 2: not decided, as
-for an unreachable registry or an earlier release of a payload with a build. `./fhevm-npm-cli check distribution npm
-[key] (--all | --release X.Y.Z) --root {param:root}` prints the same findings; with `<key> --release X.Y.Z --render
-<tarball>`, the release workflow's comparison after publish.
 
 <a id="distr-10"></a>
 
@@ -114,7 +89,7 @@ Parameters:
 Terms: DISTD-01 distribution entry, VERSD-04 release, DISTD-06 render, DISTD-08 since.
 
 Scope: every distribution entry with `soldeer` and a non-`null` `soldeer.since`, and each of its releases from
-there, read on soldeer.xyz. Level: TypeScript, network.
+there, read on soldeer.xyz.
 
 **DISTR-10.1** soldeer.xyz serves `soldeer.name~X.Y.Z` for each release `X.Y.Z` from `soldeer.since`, and no
 prerelease version.
@@ -123,10 +98,3 @@ prerelease version.
 
 **DISTR-10.3** npmjs.com serves each release that soldeer.xyz serves. The Soldeer workflow publishes a release only
 once npm holds it; a check after the fact sees presence, not order.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-10 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-10 holds. Exit 1: findings. Exit 2: not decided, as
-for an unreachable registry. `./fhevm-npm-cli check distribution soldeer [key] (--all | --release X.Y.Z) --root
-{param:root}` prints the same findings.

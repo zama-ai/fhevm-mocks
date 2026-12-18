@@ -11,8 +11,7 @@ params:
 
 Terms: DISTD-01 distribution entry, VERSD-04 release, DISTD-04 npm-distributed package, DISTD-06 render, DISTD-08 since.
 
-Scope: every DISTD-04 npm-published entry, and each of its releases from `npm.since`, read on npmjs.com. Level:
-TypeScript, network.
+Scope: every DISTD-04 npm-published entry, and each of its releases from `npm.since`, read on npmjs.com.
 
 **DISTR-09.1** npmjs.com serves `name@X.Y.Z` for each release `X.Y.Z` from `npm.since`.
 
@@ -26,11 +25,3 @@ credential that runs `check distribution npm <payload> --release <version> --ren
 chain packs.
 
 Not DISTR-09: which entries `publish rehearse` releases, NR-63.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-09 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-09 holds. Exit 1: findings. Exit 2: not decided, as
-for an unreachable registry or an earlier release of a payload with a build. `./fhevm-npm-cli check distribution npm
-[key] (--all | --release X.Y.Z) --root {param:root}` prints the same findings; with `<key> --release X.Y.Z --render
-<tarball>`, the release workflow's comparison after publish.

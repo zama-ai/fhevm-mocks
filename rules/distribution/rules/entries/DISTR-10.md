@@ -12,7 +12,7 @@ params:
 Terms: DISTD-01 distribution entry, VERSD-04 release, DISTD-06 render, DISTD-08 since.
 
 Scope: every distribution entry with `soldeer` and a non-`null` `soldeer.since`, and each of its releases from
-there, read on soldeer.xyz. Level: TypeScript, network.
+there, read on soldeer.xyz.
 
 **DISTR-10.1** soldeer.xyz serves `soldeer.name~X.Y.Z` for each release `X.Y.Z` from `soldeer.since`, and no
 prerelease version.
@@ -21,10 +21,3 @@ prerelease version.
 
 **DISTR-10.3** npmjs.com serves each release that soldeer.xyz serves. The Soldeer workflow publishes a release only
 once npm holds it; a check after the fact sees presence, not order.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-10 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-10 holds. Exit 1: findings. Exit 2: not decided, as
-for an unreachable registry. `./fhevm-npm-cli check distribution soldeer [key] (--all | --release X.Y.Z) --root
-{param:root}` prints the same findings.

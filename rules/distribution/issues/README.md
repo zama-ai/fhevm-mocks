@@ -28,7 +28,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 10     | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 11     | [code.md](groups/code.md) |
 
 ## Code
 
@@ -44,5 +44,6 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [DISTI-08](entries/DISTI-08.md) `[TODO]`    | No two-way push                                                   | no push of a two-way destination through mirror-<tag> and a pull request; no import has run here.                 |            |
 | [DISTI-09](entries/DISTI-09.md) `[RETIRED]` | final-check fails on the releases before the forge install marker | No longer used.                                                                                                   |            |
 | [DISTI-10](entries/DISTI-10.md) `[RETIRED]` | No publish guard step in the Soldeer workflow                     | No longer used.                                                                                                   |            |
+| [DISTI-11](entries/DISTI-11.md) `[RETIRED]` | A rewritten destination is a "fix" item                           | No longer used.                                                                                                   |            |
 
 <!-- END GENERATED INDEX -->

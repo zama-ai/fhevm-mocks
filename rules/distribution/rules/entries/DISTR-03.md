@@ -12,7 +12,7 @@ params:
 Terms: DISTD-01 distribution entry, DISTD-04 npm-distributed package, DISTD-06 render.
 
 Scope: the `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies` and `overrides` of the
-`package.json` of every distribution entry. Level: CEL.
+`package.json` of every distribution entry.
 
 **DISTR-03.1** An entry with `soldeer` has no `file:` link.
 
@@ -21,11 +21,3 @@ Scope: the `dependencies`, `devDependencies`, `peerDependencies`, `optionalDepen
 **DISTR-03.3** With `git.content.kind: rendered`, the target of each `file:` link is a DISTD-04 npm-published entry.
 
 Not DISTR-03: what an npm tarball may link to, NR-15. DISTR-07.1 implies DISTR-03.1; CEL decides it sooner.
-
-## Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-03 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-03 holds. Exit 1: findings. Exit 2: not decided. Each
-sub-rule is an expression in `rules/distribution/checks/<sub-rule>.cel`, listed in
-`fhevm-npm/cel/npm-manifest.rules.json`. It reads `package.json` through `fhevm-npm/base/cel/facts.ts`; DISTR-03.3 reads
-its fact `fileLinks`, the key each `file:` link resolves to.

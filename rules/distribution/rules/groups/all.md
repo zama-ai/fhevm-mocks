@@ -21,7 +21,7 @@ DISTD-08 since, DISTD-09 layout, DISTD-10 sync mode, DISTD-13 destination-only f
 previous-generation origin.
 
 Scope: `distribution` and `consumerTests` of every entry of the workspace manifest, and
-`generations.<family>.previous`, against `{param:root}/fhevm-npm/schemas/npm-manifest.schema.json`. Level: schema.
+`generations.<family>.previous`, against `{param:root}/fhevm-npm/schemas/npm-manifest.schema.json`.
 
 **DISTR-01.1** Only a `kind: published` entry carries `distribution`. `distribution` holds at least one of `npm`,
 `git`, `soldeer`, and no other key. `soldeer` requires `npm.release: here`; `consumerTests` requires `distribution.npm`, on any entry.
@@ -51,18 +51,6 @@ present, `vX.Y.Z`; each `differs` path relative to `path`, without `./`.
 A schema finding on these fields is reported under DISTR-01, not TOPOR-02.1. `previous.path` and `origin.differs[]`
 are TOPOR-02 path fields; the globs of `git.destinationOnly` are not.
 
-To add a field: add it to the schema first, then to the loader (TOPOR-02.5).
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-01 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-01 holds. Exit 1: findings. Exit 2: not decided. Each
-finding is a rejection of the loader, which rejects what the schema rejects (TOPOR-02.5); `check --rule TOPOR-02`
-leaves these fields out of TOPOR-02.1.
-
-`./fhevm-npm-cli generate exports <export manifest> --check` refuses an export manifest without
-`outputs.testConsumers` when its payload is npm-published, since that payload's consumer tests are generated from it.
-
 <a id="distr-02"></a>
 
 ## DISTR-02 `[HOLD]`
@@ -79,20 +67,12 @@ Terms: TOPOD-03 workspace manifest, TOPOD-06 published package, DISTD-01 distrib
 previous-generation origin.
 
 Scope: every entry of the workspace manifest's `packages`, and the `path` of each `generations.<family>.previous`.
-Level: CEL.
 
 **DISTR-02.1** No entry inside the `path` of a `previous` carries `distribution`.
 
 **DISTR-02.2** Every `kind: published` entry outside every `previous` `path` carries `distribution`.
 
 Not DISTR-02: what the copy holds, NR-27.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-02 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-02 holds. Exit 1: findings. Exit 2: not decided. Each
-sub-rule is an expression in `rules/distribution/checks/<sub-rule>.cel`, listed in
-`fhevm-npm/cel/npm-manifest.rules.json`.
 
 <a id="distr-03"></a>
 
@@ -109,7 +89,7 @@ Parameters:
 Terms: DISTD-01 distribution entry, DISTD-04 npm-distributed package, DISTD-06 render.
 
 Scope: the `dependencies`, `devDependencies`, `peerDependencies`, `optionalDependencies` and `overrides` of the
-`package.json` of every distribution entry. Level: CEL.
+`package.json` of every distribution entry.
 
 **DISTR-03.1** An entry with `soldeer` has no `file:` link.
 
@@ -118,14 +98,6 @@ Scope: the `dependencies`, `devDependencies`, `peerDependencies`, `optionalDepen
 **DISTR-03.3** With `git.content.kind: rendered`, the target of each `file:` link is a DISTD-04 npm-published entry.
 
 Not DISTR-03: what an npm tarball may link to, NR-15. DISTR-07.1 implies DISTR-03.1; CEL decides it sooner.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-03 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-03 holds. Exit 1: findings. Exit 2: not decided. Each
-sub-rule is an expression in `rules/distribution/checks/<sub-rule>.cel`, listed in
-`fhevm-npm/cel/npm-manifest.rules.json`. It reads `package.json` through `fhevm-npm/base/cel/facts.ts`; DISTR-03.3 reads
-its fact `fileLinks`, the key each `file:` link resolves to.
 
 <a id="distr-04"></a>
 
@@ -142,16 +114,10 @@ Parameters:
 Terms: TOPOD-03 workspace manifest, DISTD-01 distribution entry, DISTD-02 destination, VENDD-06 same GitHub
 repository.
 
-Scope: `git.repository` of every distribution entry. Level: CEL.
+Scope: `git.repository` of every distribution entry.
 
 **DISTR-04.1** No two entries of the workspace manifest have `git.repository` values that name the VENDD-06 same
 GitHub repository. The schema pattern refuses a trailing `/`, so the expression drops only a trailing `.git`.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-04 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-04 holds. Exit 1: findings. Exit 2: not decided. The
-expression is `rules/distribution/checks/DISTR-04.1.cel`, listed in `fhevm-npm/cel/npm-manifest.rules.json`.
 
 <a id="distr-05"></a>
 
@@ -167,17 +133,11 @@ Parameters:
 
 Terms: DISTD-01 distribution entry, DISTD-04 npm-distributed package.
 
-Scope: `private` in the `package.json` of every distribution entry. Level: CEL.
+Scope: `private` in the `package.json` of every distribution entry.
 
 **DISTR-05.1** A DISTD-04 npm-published entry does not set `private`.
 
 NR-09 cites this rule for `private`.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-05 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-05 holds. Exit 1: findings. Exit 2: not decided. The
-expression is `rules/distribution/checks/DISTR-05.1.cel`, listed in `fhevm-npm/cel/npm-manifest.rules.json`.
 
 <a id="distr-06"></a>
 
@@ -195,7 +155,7 @@ Terms: DISTD-01 distribution entry, DISTD-15 publish guard, VERSD-05 branch rele
 
 Scope: every job of `{param:root}/.github/workflows/` that publishes to npmjs.com (a step runs `npm publish` or uses
 an npm-publish action) or to soldeer.xyz (a step runs `forge soldeer push` without `--dry-run`). A workflow that calls
-one is covered by the guard of the called workflow. Level: TypeScript.
+one is covered by the guard of the called workflow.
 
 **DISTR-06.1** The publish guard on that destination (`--to npm`, `--to soldeer`) runs in a job that the publishing job
 `needs`; a non-zero exit stops the job. For npm, every packing job of the chain needs it too, and it checks the same
@@ -205,15 +165,6 @@ payload expression as the chain's `publish pack`. The guard's job neither packs 
 **DISTR-06.2** The same guard refuses a run whose ref is not the VERSD-05 release branch; with no branch release line,
 it refuses every run.
 No workflow that holds such a job writes that branch as a literal, such as `ALLOWED_REF`; the guard computes it.
-
-To add a publish job: add the guard first.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-06 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-06 holds. Exit 1: findings. Exit 2: not decided, as
-for a workflow its reader cannot read. `./fhevm-npm-cli check distribution guards --root {param:root}` prints the same
-findings, with each guarded job under `-v`.
 
 <a id="distr-07"></a>
 
@@ -230,16 +181,8 @@ Parameters:
 Terms: DISTD-01 distribution entry, DISTD-04 npm-distributed package, DISTD-06 render.
 
 Scope: every DISTD-04 npm-published entry with `git.content.kind: tree` or with `soldeer`, at the checked-out commit.
-Level: TypeScript.
 
 **DISTR-07.1** The files `publish pack` makes for the entry equal its tracked files, path by path and byte by byte.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-07 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-07 holds. Exit 1: findings. Exit 2: not decided, as
-for a root with no Git history. `./fhevm-npm-cli check distribution npm-equals-git [key] --root {param:root}` prints the
-same findings, for one entry or for every entry in scope.
 
 <a id="distr-08"></a>
 
@@ -255,8 +198,7 @@ Parameters:
 
 Terms: DISTD-01 distribution entry, DISTD-02 destination.
 
-Scope: the destinations of every distribution entry, read over the network, whatever their `since` says. Level:
-TypeScript, network.
+Scope: the destinations of every distribution entry, read over the network, whatever their `since` says.
 
 **DISTR-08.1** With `git`, the GitHub repository of `git.repository` exists and can be read without credentials.
 
@@ -264,13 +206,6 @@ TypeScript, network.
 placeholder included.
 
 **DISTR-08.3** With `soldeer`, soldeer.xyz knows the project `soldeer.name`, with or without a revision.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-08 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-08 holds. Exit 1: findings. Exit 2: not decided, as
-for an unreachable destination, never 0. `./fhevm-npm-cli check distribution exists [key] --root {param:root}` prints
-the same findings, for one entry or for every entry.
 
 <a id="distr-09"></a>
 
@@ -286,8 +221,7 @@ Parameters:
 
 Terms: DISTD-01 distribution entry, VERSD-04 release, DISTD-04 npm-distributed package, DISTD-06 render, DISTD-08 since.
 
-Scope: every DISTD-04 npm-published entry, and each of its releases from `npm.since`, read on npmjs.com. Level:
-TypeScript, network.
+Scope: every DISTD-04 npm-published entry, and each of its releases from `npm.since`, read on npmjs.com.
 
 **DISTR-09.1** npmjs.com serves `name@X.Y.Z` for each release `X.Y.Z` from `npm.since`.
 
@@ -301,14 +235,6 @@ credential that runs `check distribution npm <payload> --release <version> --ren
 chain packs.
 
 Not DISTR-09: which entries `publish rehearse` releases, NR-63.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-09 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-09 holds. Exit 1: findings. Exit 2: not decided, as
-for an unreachable registry or an earlier release of a payload with a build. `./fhevm-npm-cli check distribution npm
-[key] (--all | --release X.Y.Z) --root {param:root}` prints the same findings; with `<key> --release X.Y.Z --render
-<tarball>`, the release workflow's comparison after publish.
 
 <a id="distr-10"></a>
 
@@ -325,7 +251,7 @@ Parameters:
 Terms: DISTD-01 distribution entry, VERSD-04 release, DISTD-06 render, DISTD-08 since.
 
 Scope: every distribution entry with `soldeer` and a non-`null` `soldeer.since`, and each of its releases from
-there, read on soldeer.xyz. Level: TypeScript, network.
+there, read on soldeer.xyz.
 
 **DISTR-10.1** soldeer.xyz serves `soldeer.name~X.Y.Z` for each release `X.Y.Z` from `soldeer.since`, and no
 prerelease version.
@@ -334,13 +260,6 @@ prerelease version.
 
 **DISTR-10.3** npmjs.com serves each release that soldeer.xyz serves. The Soldeer workflow publishes a release only
 once npm holds it; a check after the fact sees presence, not order.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-10 --root {param:root}`, run from the validator's repository. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: DISTR-10 holds. Exit 1: findings. Exit 2: not decided, as
-for an unreachable registry. `./fhevm-npm-cli check distribution soldeer [key] (--all | --release X.Y.Z) --root
-{param:root}` prints the same findings.
 
 <a id="distr-11"></a>
 
@@ -361,7 +280,6 @@ compared file, DISTD-08 since, DISTD-09 layout, DISTD-10 sync mode, DISTD-16 mir
 
 Scope: the `git` destination of every distribution entry with `git.sync.mode: one-way` (a `two-way` one is DISTR-12's),
 read on GitHub; DISTR-11.1 to DISTR-11.4 only with a non-`null` `git.history.since`, for each release from there.
-Level: TypeScript, network.
 
 **DISTR-11.1** The destination holds the tag `vX.Y.Z` for each release from `git.history.since`. A prerelease tag
 `vX.Y.Z-A` is a finding; other tags are not the mirror's (DISTD-09).
@@ -382,16 +300,6 @@ commit of `main` when the mirror created it.
 
 **DISTR-11.6** With DISTD-04 npm-published, npm holds a release before the mirror's first write for it.
 
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-11 --root {param:root}`, run from the validator's repository; it decides
-DISTR-11.1, DISTR-11.2, DISTR-11.4 after the fact, DISTR-11.5 with `one-way`, and DISTR-11.6 as presence. Each line is
-one finding, under the sub-rule ID it starts with. Exit 0: those parts hold. Exit 1: findings. Exit 2: not decided, as
-for a destination that cannot be fetched or the `rendered` content kind. `./fhevm-npm-cli check distribution git [key]
-(--all | --release X.Y.Z) --root {param:root}` prints the same findings. DISTR-11.3 and the order of 11.4 and 11.6 are
-guarded at each write by `./fhevm-npm-cli mirror <step> <key> <tag>`, which `scripts/forge-mirror.sh` and
-`scripts/forge-mirror-by-hand.sh` call; no write has run through it yet (DISTI-07).
-
 <a id="distr-12"></a>
 
 ## DISTR-12 `[GAP]`
@@ -410,11 +318,11 @@ Terms: DISTD-01 distribution entry, VERSD-04 release, DISTD-06 render, DISTD-07 
 DISTD-10 sync mode, DISTD-11 import, DISTD-12 owned value, DISTD-13 destination-only file, DISTD-16 mirror commit and
 push.
 
-Scope: the `git` destination of every distribution entry with `git.sync.mode: two-way`, read on GitHub. Level:
-TypeScript, network.
+Scope: the `git` destination of every distribution entry with `git.sync.mode: two-way`, read on GitHub.
 
-**DISTR-12.1** The DISTD-10 state "rewritten" is a finding. The first write is an import; a push runs only in state
-"in sync" or "ahead" (when: DISTR-11.5), and its pull request merges exactly the mirror commit the run tested.
+**DISTR-12.1** The DISTD-10 state "rewritten" is a finding, which a person decides. The first write is an import; a
+push runs only in state "in sync" or "ahead" (when: DISTR-11.5), and its pull request merges exactly the mirror commit
+the run tested.
 
 Once `git.sync.base` is set:
 
@@ -429,13 +337,3 @@ owner.
 **DISTR-12.5** An import skips a destination-only file (a push keeps it: DISTD-16). A file of the render
 that matches a glob of `git.destinationOnly` is a finding. A glob that matches nothing in theirs is reported, not a
 finding.
-
-#### Check
-
-Script: `./fhevm-npm-cli check --rule DISTR-12 --root {param:root}`, run from the validator's repository. It runs the
-check of `./fhevm-npm-cli check distribution git-sync` on every two-way entry. Each line is one finding, under the
-sub-rule ID it starts with. Exit 0: no finding on DISTR-12.1 to DISTR-12.5 as the check reads them; the push of
-DISTR-12.1 is not checked until DISTI-08 closes. Exit 1: findings. Exit 2: not decided, as for a destination that
-cannot be fetched. `./fhevm-npm-cli check distribution git-sync <key>` prints the same findings, and the state of
-each entry: "no base", "behind" and "diverged" are reported states, not findings; "rewritten" is a finding: a person
-decides.
