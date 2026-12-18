@@ -3,17 +3,21 @@
 // refuses stops every check: the rule is not decided, under the sub-rule that owns the refused field (PKGFI-04).
 
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { relative, resolve } from 'node:path';
 
 import type { NpmManifest } from '../../manifest.ts';
-import type { Violation } from '../diagnostics.ts';
+import { type Violation, subRuleField } from '../diagnostics.ts';
 import { type LoadedPackage, loadPackages } from '../npm.ts';
 import { validatePackageJson } from './package-json.ts';
-import { inspectPackageJsonPaths, neededPath } from './package-json-paths.ts';
+import { collectPackageJsonPathClaims, inspectPackageJsonPaths, neededPath } from './package-json-paths.ts';
+import { packageJsonPath } from './package-names.ts';
 import type { RuleDecision } from './vendoring-rules.ts';
 
 /** Whether git ignores a path of the workspace: a build or an install writes it. */
 export type GitIgnores = (workspaceRoot: string, path: string) => boolean;
+
+/** The files that git tracks although its ignore rules exclude them, relative to the workspace root. */
+export type GitTrackedIgnored = (workspaceRoot: string) => readonly string[];
 
 type PackageJsonRule = 'PKGFR-01' | 'PKGFR-02' | 'PKGFR-03' | 'PKGFR-04' | 'PKGFR-05';
 
@@ -39,6 +43,13 @@ const gitCheckIgnore: GitIgnores = (workspaceRoot: string, path: string): boolea
     return false;
   }
 };
+
+const gitLsTrackedIgnored: GitTrackedIgnored = (workspaceRoot: string): readonly string[] =>
+  execFileSync('git', ['-C', workspaceRoot, 'ls-files', '-z', '--cached', '--ignored', '--exclude-standard'], {
+    encoding: 'utf8',
+  })
+    .split('\0')
+    .filter(Boolean);
 
 /** The listed package.json files, or why the rule is not decided when the loader refuses one. */
 function loaded(
@@ -78,12 +89,14 @@ function ownViolations(violations: readonly Violation[], ruleId: PackageJsonRule
 
 /**
  * PKGFR-01: `check package-json-paths` decides .1 and .2. A missing target that git ignores is build output: it is not
- * decided until `make compile` runs, never a finding.
+ * decided until `make compile` runs, never a finding. .4: a target that names, or a wildcard folder that holds, a file
+ * that git tracks although its ignore rules exclude it.
  */
 export function decidePkgfr01(
   workspaceRoot: string,
   manifest: NpmManifest,
   gitIgnores: GitIgnores = gitCheckIgnore,
+  gitTrackedIgnored: GitTrackedIgnored = gitLsTrackedIgnored,
 ): RuleDecision {
   const packages = loaded(workspaceRoot, manifest, 'PKGFR-01');
   if (!Array.isArray(packages)) return packages as RuleDecision;
@@ -99,6 +112,31 @@ export function decidePkgfr01(
       );
     } else {
       violations.push(violation);
+    }
+  }
+
+  let tracked: readonly string[] = [];
+  try {
+    tracked = gitTrackedIgnored(workspaceRoot);
+  } catch (error) {
+    undecided.push(`PKGFR-01.4 is not decided: git cannot list the tracked files it ignores: ${errorMessage(error)}`);
+  }
+  for (const pkg of packages) {
+    const reported = new Set<string>();
+    for (const claim of collectPackageJsonPathClaims(pkg.packageJson)) {
+      const needed = relative(workspaceRoot, resolve(pkg.directory, neededPath(claim.target))).replace(/\/$/, '');
+      for (const file of tracked) {
+        if ((file !== needed && !file.startsWith(`${needed}/`)) || reported.has(file)) continue;
+        reported.add(file);
+        violations.push({
+          rule: 'NR-07',
+          packageKey: packageJsonPath(pkg.key),
+          message:
+            `'${claim.field}' target '${claim.target}' exists through ${file}, which git tracks although its ` +
+            'ignore rules exclude it: build output is committed',
+          ...subRuleField('PKGFR-01.4'),
+        });
+      }
     }
   }
 

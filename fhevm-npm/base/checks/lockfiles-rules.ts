@@ -11,7 +11,12 @@ import { type PackumentFetch, fetchPackument, fetchPackuments } from '../registr
 import { loadVersions } from '../versions.ts';
 import { validateConsumerLockfiles } from './consumer-lockfiles.ts';
 import { extraneousNodes } from './extraneous.ts';
-import { validateInstalledOptionals } from './installed-optionals.ts';
+import {
+  type InstallReader,
+  type Platform,
+  validateInstalledOptionals,
+  validateInstalledRequired,
+} from './installed-optionals.ts';
 import { committedLockfiles, downloadedNodes, lockfilePackages } from './lockfile-files.ts';
 import { validateLockfileRegistry } from './lockfile-registry.ts';
 import { makefileInstallViolations } from './makefile-installs.ts';
@@ -150,16 +155,24 @@ export function decideLockr03(workspaceRoot: string, manifest: NpmManifest): Rul
 }
 
 /**
- * LOCKR-04: .1 from `check installed-optionals`, on the lockfiles of manifest entries; .3 from the Makefile. Its "not
- * valid JSON" and "no packages section" lines are LOCKR-02.3's. LOCKR-04.2 is decided by no command yet.
+ * LOCKR-04: .1 from `check installed-optionals`, and .2 from the same reading of the other nodes, on the lockfiles of
+ * manifest entries; .3 from the Makefile. Their "not valid JSON" and "no packages section" lines are LOCKR-02.3's.
+ * Tests inject the platform and the disk.
  */
-export function decideLockr04(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
-  const optionals = validateInstalledOptionals(loadPackages(workspaceRoot, manifest)).filter(
-    (violation) => !/is not valid JSON|has no "packages" section/.test(violation.message),
-  );
+export function decideLockr04(
+  workspaceRoot: string,
+  manifest: NpmManifest,
+  install: { readonly platform?: Platform; readonly reader?: InstallReader } = {},
+): RuleDecision {
+  const packages = loadPackages(workspaceRoot, manifest);
+  const own = (violations: readonly Violation[]): readonly Violation[] =>
+    violations.filter((violation) => !/is not valid JSON|has no "packages" section/.test(violation.message));
+  const optionals = own(validateInstalledOptionals(packages, install.platform, install.reader));
+  const required = own(validateInstalledRequired(packages, install.platform, install.reader));
   return {
     violations: [
       ...optionals.map((violation) => under('LOCKR-04.1', violation)),
+      ...required.map((violation) => under('LOCKR-04.2', violation)),
       ...makefileInstallViolations(workspaceRoot, manifest),
     ],
     undecided: [],

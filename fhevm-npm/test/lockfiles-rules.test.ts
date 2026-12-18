@@ -20,6 +20,7 @@ import { validateLockfileExtraneous } from '../base/checks/extraneous.ts';
 import { loadPackages } from '../base/npm.ts';
 import type { Packument } from '../base/registry-age.ts';
 import { type NpmManifest, loadNpmManifest } from '../manifest.ts';
+import { type CheckItem, checkRule, checkRuleReply } from '../commands/check-rule.ts';
 
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
 const CONSUMER_LOCK = 'hardhat/v3/plugin/test-consumer/esm/package-lock.json';
@@ -214,6 +215,43 @@ test('LOCKR-03.1: a payload node resolved to no published package folder; a vers
   }
 });
 
+test('LOCKR-04.2: a required node missing from an installed tree is a finding', () => {
+  const tree = copyTree();
+  try {
+    const packages = lockfilePackages(readFileSync(join(tree.root, 'package-lock.json'), 'utf8'))!;
+    const nodeOf = (wanted: (node: Record<string, unknown>) => boolean): string =>
+      Object.entries(packages).find(
+        ([key, node]) =>
+          /^node_modules\/[^/]+$/.test(key) && node.link !== true && node.os === undefined && wanted(node),
+      )![0];
+    const required = nodeOf((node) => node.optional !== true && node.devOptional !== true);
+    // An installed root: every path exists but the required node, and the files are read from the copy.
+    const reader = {
+      read: (file: string) => {
+        try {
+          return readFileSync(file, 'utf8');
+        } catch {
+          return undefined;
+        }
+      },
+      exists: (path: string) => path !== join(tree.root, required, 'package.json'),
+    };
+    const decision = decideLockr04(tree.root, tree.manifest, { platform: { os: 'darwin', cpu: 'arm64' }, reader });
+    assert.deepEqual(
+      decision.violations
+        .filter((violation) => violation.subRule !== 'LOCKR-04.3')
+        .map((v) => `${String(v.subRule)} ${v.packageKey}`),
+      ['LOCKR-04.2 ./package-lock.json'],
+    );
+    assert.match(
+      decision.violations.find((v) => v.subRule === 'LOCKR-04.2')!.message,
+      new RegExp(`'${required}'.*npm ci`),
+    );
+  } finally {
+    tree.cleanup();
+  }
+});
+
 test('LOCKR-04.3: make install runs no check after its installs; the check line, or a lock-only install, satisfies it', () => {
   const tree = copyTree();
   try {
@@ -326,5 +364,113 @@ test('LOCKR-05.1: a young or malware version is a finding; an undated version, a
     assert.match(unread.undecided.join('\n'), /malware list cannot be read \(offline\)/);
   } finally {
     tree.cleanup();
+  }
+});
+
+// check --rule <ID> --json: the reply of the rule-book preamble, for the Lockfiles book. LOCKR-05 reads the network:
+// no test here runs it through check --rule.
+
+/** A copy of the tree with what check --rule also reads: the CEL rules and their books. */
+function copyTreeForCheckRule(): Tree {
+  const tree = copyTree();
+  cpSync(join(SOURCE, 'fhevm-npm', 'cel'), join(tree.root, 'fhevm-npm', 'cel'), { recursive: true });
+  cpSync(join(SOURCE, 'rules'), join(tree.root, 'rules'), { recursive: true });
+  return tree;
+}
+
+/** The "prompt" item of a sub-rule that no script decides, as the reply gives it. */
+function promptItem(subRule: string, freshSubagent: boolean): CheckItem {
+  return {
+    action: 'prompt',
+    subRule: subRule as CheckItem['subRule'],
+    text: `no script decides ${subRule}: run the prompt`,
+    prompt: { file: `rules/lockfiles/checks/${subRule}.prompt.md`, freshSubagent },
+  };
+}
+
+test('--json: LOCKR-02 and LOCKR-03 hold on the copy; LOCKR-01 is "undecided", its one item the prompt of LOCKR-01.3', async () => {
+  const tree = copyTreeForCheckRule();
+  try {
+    for (const ruleId of ['LOCKR-02', 'LOCKR-03']) {
+      const outcome = await checkRuleReply({ ruleId, workspaceRoot: tree.root });
+      const text = JSON.stringify(outcome, undefined, 2);
+      assert.ok('reply' in outcome, text);
+      assert.deepEqual(outcome.reply, { rule: ruleId, result: 'holds', items: [] }, text);
+    }
+
+    const outcome = await checkRuleReply({ ruleId: 'LOCKR-01', workspaceRoot: tree.root });
+    const text = JSON.stringify(outcome, undefined, 2);
+    assert.ok('reply' in outcome, text);
+    assert.deepEqual(
+      outcome.reply,
+      { rule: 'LOCKR-01', result: 'undecided', items: [promptItem('LOCKR-01.3', true)] },
+      text,
+    );
+    assert.equal(outcome.exitCode, 2, text);
+    // The prompt file exists in the validator's repository, and holds the prompt after its front matter.
+    const prompt = readFileSync(join(SOURCE, 'rules/lockfiles/checks/LOCKR-01.3.prompt.md'), 'utf8');
+    assert.match(prompt, /^---\nfreshSubagent: true\n---\n\n\S/);
+
+    // Without --json, the prompt is a reason the rule is not decided.
+    const lines = await checkRule({ ruleId: 'LOCKR-01', workspaceRoot: tree.root });
+    assert.deepEqual(lines, {
+      findings: [],
+      undecided: ['LOCKR-01.3 is not decided by a script: run the prompt rules/lockfiles/checks/LOCKR-01.3.prompt.md'],
+      exitCode: 2,
+    });
+  } finally {
+    tree.cleanup();
+  }
+});
+
+test('--json: a broken LOCKR-01 is "broken": a "fix" item with its how-to, and the prompt of LOCKR-01.3', async () => {
+  const tree = copyTreeForCheckRule();
+  try {
+    cpSync(join(tree.root, 'package-lock.json'), join(tree.root, 'common', 'package-lock.json'));
+
+    const outcome = await checkRuleReply({ ruleId: 'LOCKR-01', workspaceRoot: tree.root });
+    const text = JSON.stringify(outcome, undefined, 2);
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.result, 'broken', text);
+    assert.equal(outcome.exitCode, 1, text);
+    const [fix, prompt, ...rest] = outcome.reply.items;
+    assert.equal(fix?.action, 'fix', text);
+    assert.equal(fix?.subRule, 'LOCKR-01.2', text);
+    assert.equal(fix?.place, './common/package-lock.json', text);
+    assert.deepEqual(fix?.howtos, ['LOCKH-02'], text);
+    assert.deepEqual(prompt, promptItem('LOCKR-01.3', true), text);
+    assert.deepEqual(rest, [], text);
+  } finally {
+    tree.cleanup();
+  }
+});
+
+test('--json: a proxy URL is a LOCKR-02.2 "fix" item with its how-to', async () => {
+  const tree = copyTreeForCheckRule();
+  try {
+    edit(tree.root, 'foundry/forge-fhevm-std/docs-site/package-lock.json', (text) =>
+      text.replace('https://registry.npmjs.org/', 'https://zama.firewall.socket.dev/'),
+    );
+
+    const outcome = await checkRuleReply({ ruleId: 'LOCKR-02', workspaceRoot: tree.root });
+    const text = JSON.stringify(outcome, undefined, 2);
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.result, 'broken', text);
+    assert.equal(outcome.reply.items.length, 1, text);
+    assert.equal(outcome.reply.items[0]?.subRule, 'LOCKR-02.2', text);
+    assert.deepEqual(outcome.reply.items[0]?.howtos, ['LOCKH-05'], text);
+  } finally {
+    tree.cleanup();
+  }
+});
+
+test('the prompt files of the Lockfiles book: LOCKR-01.3 to a fresh subagent, LOCKR-05.3 and LOCKR-05.4 run by the agent itself', () => {
+  for (const [subRule, fresh] of [
+    ['LOCKR-01.3', true],
+    ['LOCKR-05.3', false],
+    ['LOCKR-05.4', false],
+  ] as const) {
+    const prompt = readFileSync(join(SOURCE, `rules/lockfiles/checks/${subRule}.prompt.md`), 'utf8');
+    assert.match(prompt, new RegExp(`^---\\nfreshSubagent: ${String(fresh)}\\n---\\n\\n\\S`), subRule);
   }
 });

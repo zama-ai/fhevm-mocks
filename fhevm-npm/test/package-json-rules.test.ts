@@ -13,7 +13,7 @@ import {
   decidePkgfr04,
   decidePkgfr05,
 } from '../base/checks/package-json-rules.ts';
-import { checkRule } from '../commands/check-rule.ts';
+import { type CheckItem, checkRule, checkRuleReply } from '../commands/check-rule.ts';
 import { type NpmManifest, loadNpmManifest } from '../manifest.ts';
 
 const SOURCE = fileURLToPath(new URL('../../', import.meta.url));
@@ -28,6 +28,7 @@ type Decision = {
   readonly violations: readonly {
     readonly subRule?: string;
     readonly packageKey: string;
+    readonly message: string;
   }[];
   readonly undecided: readonly string[];
 };
@@ -109,6 +110,27 @@ test('PKGFR-01: a missing exact target is .1, a missing wildcard folder .2', () 
     () => decidePkgfr01(tree.root, tree.manifest()),
   );
   assert.deepEqual(lines(decision), ['PKGFR-01.1 ./common/package.json', 'PKGFR-01.2 ./common/package.json']);
+});
+
+test('PKGFR-01: a build output that git tracks to make a target exist is .4, once per file and package.json', () => {
+  const output = 'hardhat/v3/plugin/pkg/_types/index.d.ts';
+  mkdirSync(dirname(join(tree.root, output)), { recursive: true });
+  writeFileSync(join(tree.root, output), 'export {};\n');
+  try {
+    // Ignored: a build writes it. Before git tracks it, the target exists and nothing is wrong.
+    assert.deepEqual(lines(decidePkgfr01(tree.root, tree.manifest())), []);
+    execFileSync('git', ['add', '--force', '--', output], { cwd: tree.root });
+    const decision = decidePkgfr01(tree.root, tree.manifest());
+    // The exact target of the published package.json, and the wildcard folder of the one beside it.
+    assert.deepEqual(lines(decision), [
+      'PKGFR-01.4 ./hardhat/v3/plugin/package.json',
+      'PKGFR-01.4 ./hardhat/v3/plugin/pkg/package.json',
+    ]);
+    assert.ok(decision.violations.every((violation) => violation.message.includes(output)));
+  } finally {
+    execFileSync('git', ['rm', '--cached', '--quiet', '--ignore-unmatch', '--', output], { cwd: tree.root });
+    rmSync(join(tree.root, 'hardhat/v3/plugin/pkg/_types'), { recursive: true, force: true });
+  }
 });
 
 test('PKGFR-01: an empty main is not decided under .3', () => {
@@ -237,6 +259,63 @@ test('check --rule PKGFR-04 prints each finding under its sub-rule', async () =>
       result.findings.map((line) => line.split(':')[0]),
       ['PKGFR-04.3 ./common/package.json'],
     );
+  } finally {
+    writeFileSync(file, saved);
+  }
+});
+
+// check --rule <ID> --json: the reply of the rule-book preamble, for the package.json fields book.
+
+test('--json: PKGFR-02, PKGFR-04 and PKGFR-05 hold on the copy; PKGFR-03 is "undecided" with the prompt of PKGFR-03.4; PKGFR-01, with no build output, is "undecided" with "report" items', async () => {
+  for (const ruleId of ['PKGFR-02', 'PKGFR-04', 'PKGFR-05']) {
+    const outcome = await checkRuleReply({ ruleId, workspaceRoot: tree.root });
+    const text = JSON.stringify(outcome, undefined, 2);
+    assert.ok('reply' in outcome, text);
+    assert.deepEqual(outcome.reply, { rule: ruleId, result: 'holds', items: [] }, text);
+  }
+
+  const prompted = await checkRuleReply({ ruleId: 'PKGFR-03', workspaceRoot: tree.root });
+  assert.ok('reply' in prompted);
+  assert.deepEqual(prompted.reply, {
+    rule: 'PKGFR-03',
+    result: 'undecided',
+    items: [
+      {
+        action: 'prompt',
+        subRule: 'PKGFR-03.4',
+        text: 'no script decides PKGFR-03.4: run the prompt',
+        prompt: { file: 'rules/package-json/checks/PKGFR-03.4.prompt.md', freshSubagent: false },
+      },
+    ],
+  });
+
+  const outcome = await checkRuleReply({ ruleId: 'PKGFR-01', workspaceRoot: tree.root });
+  const text = JSON.stringify(outcome, undefined, 2);
+  assert.ok('reply' in outcome, text);
+  assert.equal(outcome.reply.result, 'undecided', text);
+  assert.ok(outcome.reply.items.length > 0, text);
+  assert.ok(
+    outcome.reply.items.every((item: CheckItem) => item.action === 'report' && item.text.includes('run make compile')),
+    text,
+  );
+});
+
+test('--json: a broken PKGFR-04 is a "fix" item under its sub-rule, with the how-to that fixes it', async () => {
+  const file = join(tree.root, 'common/package.json');
+  const saved = readFileSync(file, 'utf8');
+  try {
+    editJson(tree.root, 'common/package.json', (pkg) => void (pkg['scripts'] = { zz: 'true', aa: 'true' }));
+    const outcome = await checkRuleReply({ ruleId: 'PKGFR-04', workspaceRoot: tree.root });
+    const text = JSON.stringify(outcome, undefined, 2);
+
+    assert.ok('reply' in outcome, text);
+    assert.equal(outcome.reply.result, 'broken', text);
+    assert.equal(outcome.reply.items.length, 1, text);
+    assert.equal(outcome.reply.items[0]?.action, 'fix', text);
+    assert.equal(outcome.reply.items[0]?.subRule, 'PKGFR-04.2', text);
+    assert.equal(outcome.reply.items[0]?.place, './common/package.json', text);
+    assert.deepEqual(outcome.reply.items[0]?.howtos, ['PKGFH-07'], text);
+    assert.equal(outcome.exitCode, 1, text);
   } finally {
     writeFileSync(file, saved);
   }

@@ -69,20 +69,24 @@ type LockNode = {
   readonly libc?: unknown;
 };
 
+/** The nodes a check reads: those marked `optional` or `devOptional`, or every other one. */
+export type NodeKind = 'optional' | 'required';
+
 /**
- * The `packages` keys of every optional node that this platform should have on disk but does not.
+ * The `packages` keys of every node of the kind that this platform should have on disk but does not.
  * `isInstalled` answers for a key, relative to the installation root.
  */
 export function missingOptionals(
   packages: Readonly<Record<string, LockNode>>,
   platform: Platform,
   isInstalled: (key: string) => boolean,
+  kind: NodeKind = 'optional',
 ): readonly string[] {
   const missing: string[] = [];
   for (const [key, node] of Object.entries(packages)) {
     if (!key.includes('node_modules/')) continue; // the root, and workspace members, which are links
     if (node.link === true || node.inBundle === true) continue;
-    if (node.optional !== true && node.devOptional !== true) continue;
+    if ((node.optional === true || node.devOptional === true) !== (kind === 'optional')) continue;
     if (!fits(node.os, platform.os) || !fits(node.cpu, platform.cpu)) continue;
     if (platform.libc !== undefined && !fits(node.libc, platform.libc)) continue;
     const nested = key.lastIndexOf('/node_modules/');
@@ -100,6 +104,28 @@ export function validateInstalledOptionals(
   packages: readonly LoadedPackage[],
   platform: Platform = currentPlatform(),
   reader: InstallReader = DISK,
+): readonly Violation[] {
+  return validateInstalled(packages, platform, reader, 'optional');
+}
+
+/**
+ * The required nodes, neither `optional` nor `devOptional`, that fit this machine and are not on disk. npm fails when
+ * it cannot install one, so a missing one means `node_modules` is older than the lockfile, as after a
+ * `--package-lock-only` write.
+ */
+export function validateInstalledRequired(
+  packages: readonly LoadedPackage[],
+  platform: Platform = currentPlatform(),
+  reader: InstallReader = DISK,
+): readonly Violation[] {
+  return validateInstalled(packages, platform, reader, 'required');
+}
+
+function validateInstalled(
+  packages: readonly LoadedPackage[],
+  platform: Platform,
+  reader: InstallReader,
+  kind: NodeKind,
 ): readonly Violation[] {
   const violations: Violation[] = [];
 
@@ -132,16 +158,22 @@ export function validateInstalledOptionals(
       continue;
     }
 
-    for (const node of missingOptionals(lockPackages as Record<string, LockNode>, platform, (path) =>
-      reader.exists(join(pkg.directory, path)),
+    for (const node of missingOptionals(
+      lockPackages as Record<string, LockNode>,
+      platform,
+      (path) => reader.exists(join(pkg.directory, path)),
+      kind,
     )) {
       violations.push({
         rule: RULE,
         packageKey: key,
         message:
-          `'${node}' is optional and fits ${describe(platform)}, but it is not installed. npm leaves out an ` +
-          `optional package whose download or install script failed, and still exits 0, so the install ` +
-          `looked fine. Install again from the lockfile: 'npm ci' in ${pkg.key}`,
+          kind === 'optional'
+            ? `'${node}' is optional and fits ${describe(platform)}, but it is not installed. npm leaves out an ` +
+              `optional package whose download or install script failed, and still exits 0, so the install ` +
+              `looked fine. Install again from the lockfile: 'npm ci' in ${pkg.key}`
+            : `'${node}' fits ${describe(platform)}, but it is not installed: node_modules is older than the ` +
+              `lockfile. Install again from the lockfile: 'npm ci' in ${pkg.key}`,
       });
     }
   }
