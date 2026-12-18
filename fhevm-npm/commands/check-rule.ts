@@ -11,7 +11,7 @@ import { inspectExists, inspectGit, inspectNpm, inspectSoldeer } from '../base/c
 import { type GitSyncOptions, inspectGitSync } from '../base/two-way.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
 import { inspectPathFormsInWorkspace } from '../base/checks/path-forms.ts';
-import { REVIEWED_FILE, validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
+import { validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
 import {
   type RuleDecision,
   decideVendoringDeclaration,
@@ -175,13 +175,7 @@ const RULE_ID = /^[A-Z]*R-\d{2,3}[a-z]?$/;
  */
 const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecision | Promise<RuleDecision>>> = {
   'TOPOR-01': (input: RuleChecksInput) => decided(inspectInventory(input.workspaceRoot, input.manifest).violations),
-  'TOPOR-06': (input: RuleChecksInput) =>
-    decided(
-      validateRepositoryRootUse({
-        workspaceRoot: input.workspaceRoot,
-        reviewed: readFileSync(join(VALIDATOR_REPOSITORY, REVIEWED_FILE), 'utf8').split('\n').filter(Boolean),
-      }),
-    ),
+  'TOPOR-06': (input: RuleChecksInput) => decided(validateRepositoryRootUse({ workspaceRoot: input.workspaceRoot })),
   'VENDR-01': (input: RuleChecksInput) => decideVendoringDeclaration(input.workspaceRoot, input.manifest),
   'VENDR-02': (input: RuleChecksInput) => decided(vendoredOriginViolations(input.workspaceRoot, input.manifest)),
   'VENDR-03': (input: RuleChecksInput) => decideUpstream(input.workspaceRoot, input.manifest, input.upstream),
@@ -230,7 +224,7 @@ function decided(violations: readonly Violation[]): RuleDecision {
   return { violations, undecided: [] };
 }
 
-/** The repository of this validator, which holds the reviewed list of TOPOR-06.1, whatever the root it checks. */
+/** The repository of this validator, which holds the rule books, whatever the root it checks. */
 const VALIDATOR_REPOSITORY = join(import.meta.dirname, '..', '..');
 
 /** The rule books and their kinds, in the validator's repository: they say which IDs are rules. */
