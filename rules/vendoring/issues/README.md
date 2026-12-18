@@ -28,7 +28,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 22     | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 25     | [code.md](groups/code.md) |
 
 ## Code
 
@@ -56,5 +56,8 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [VENDI-20](entries/VENDI-20.md) `[TODO]`    | The writers do not stop at a previous generation                    | `bump vendored` moves a pin under a previous generation, and `path-status` marks no `copied to:` line that reaches one.                         |            |
 | [VENDI-21](entries/VENDI-21.md) `[TODO]`    | bump vendored compares repositories with case                       | `bump vendored` takes two pins whose repositories differ only in ASCII case for two repositories, against VENDD-06.                             |            |
 | [VENDI-22](entries/VENDI-22.md) `[TODO]`    | No command says which files a deployed tree gives                   | `path-status` names `source` for every file of a pinned copy, also for a file whose content comes from its deployed tree.                       |            |
+| [VENDI-23](entries/VENDI-23.md) `[RETIRED]` | Nothing decides VENDR-01.7                                          | No longer used.                                                                                                                                 |            |
+| [VENDI-24](entries/VENDI-24.md) `[RETIRED]` | Nothing decides VENDR-02.3                                          | No longer used.                                                                                                                                 |            |
+| [VENDI-25](entries/VENDI-25.md) `[TODO]`    | No CI job runs check --rule VENDR-03                                | VENDR-03 reads upstream and needs forge, and no CI job runs it, so a pin that disagrees with its upstream reaches main.                         |            |
 
 <!-- END GENERATED INDEX -->

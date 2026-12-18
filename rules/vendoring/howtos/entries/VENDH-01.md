@@ -15,4 +15,5 @@ fixes:
    list the frozen file in `generations.<family>.previous.origin.differs` (DISTD-14).
 3. Change the source file, the way its `path-status` says.
 4. Run `./fhevm-npm-cli sync vendored --local`. It writes every local copy.
-5. Once the change is committed, run `./fhevm-npm-cli check generation-parity` (NR-27): it reads `HEAD`.
+5. Once the change is committed, run `./fhevm-npm-cli check generation-parity` (NR-27): it reads `HEAD`, and no
+   `check --rule VENDR-<NN>` sees a change that reaches a frozen copy (VENDI-20).

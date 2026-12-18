@@ -28,7 +28,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 12     | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 17     | [code.md](groups/code.md) |
 
 ## Code
 
@@ -46,5 +46,10 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [VERSI-10](entries/VERSI-10.md) `[RETIRED]` | The worktree condition of version apply is said nowhere                            | No longer used. |            |
 | [VERSI-11](entries/VERSI-11.md) `[RETIRED]` | check --rule VERSR-01 hides a missing key behind an undecided CEL rule             | No longer used. |            |
 | [VERSI-12](entries/VERSI-12.md) `[RETIRED]` | version apply drops the release guard without a word when the tags are not fetched | No longer used. |            |
+| [VERSI-13](entries/VERSI-13.md) `[RETIRED]` | Nothing decides VERSR-02.6                                                         | No longer used. |            |
+| [VERSI-14](entries/VERSI-14.md) `[RETIRED]` | Nothing decides VERSR-04.2                                                         | No longer used. |            |
+| [VERSI-15](entries/VERSI-15.md) `[RETIRED]` | Nothing decides VERSR-04.3                                                         | No longer used. |            |
+| [VERSI-16](entries/VERSI-16.md) `[RETIRED]` | check --rule VERSR-03 holds without judging the tarballs                           | No longer used. |            |
+| [VERSI-17](entries/VERSI-17.md) `[RETIRED]` | check --rule VERSR-04 passes a central version that is not canonical               | No longer used. |            |
 
 <!-- END GENERATED INDEX -->

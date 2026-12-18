@@ -34,6 +34,9 @@ folder has `version` equal to its central version; when that node is a link, the
 version of the published package that the `file:` link of the plugin's dependency `@fhevm/host-contracts-cleartext`
 resolves to.
 
+**VERSR-02.6** A derived version is written only by a `./fhevm-npm-cli` command: never by hand, never with
+`npm version`.
+
 Not VERSR-02: a missing lockfile, NR-64; a missing generated file, TOPOR-01.5; which package a consumer lock resolves
 to, NR-66; the `version` of a tarball, NR-63; a doc page's generated block, NR-103; a version written by hand, in a
 test, a README or a changelog: no rule.

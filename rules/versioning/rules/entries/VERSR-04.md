@@ -18,5 +18,10 @@ releases whose tag `HEAD` reaches.
 **VERSR-04.1** A central version is never below the highest release of its package whose `X.Y` is the central
 version's, in SemVer precedence. Equal is allowed.
 
+**VERSR-04.2** `version apply` runs with `--allow-downgrade` only for a central version that no destination received,
+and then with `--check-npmjs`.
+
+**VERSR-04.3** `versions.json` is never committed before `version apply` has run on its edit.
+
 A prerelease is no release: nothing here keeps a central version above a published prerelease; `version apply
 --check-npmjs` refuses one that npmjs.com already has.

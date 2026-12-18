@@ -78,7 +78,7 @@ sources of the local copies. Decided offline.
 
 <a id="vendr-03"></a>
 
-## VENDR-03 `[HOLD]`
+## VENDR-03 `[GAP]`
 
 > A pinned copy agrees with its upstream at its pin: `source.from` and `source.exclude` exist, each deployed file equals `source` at its commit or an older one, the recorded digest is the implied one, and `source.tag` and each `deployedFromOlder[].tag` name their commit.
 
@@ -86,7 +86,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: VENDI-18.
+Issues: VENDI-18, VENDI-25.
 
 #### Rule
 
