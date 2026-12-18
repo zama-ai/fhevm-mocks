@@ -41,7 +41,7 @@ To read the full text of every live definition on one page, open [groups/all.md]
 | [TOPOD-04](entries/TOPOD-04.md) `[STABLE]` | Installation root  |         | An entry of kind `workspace-root`: the directory where `npm install` runs once for the members its `workspaces` lists. |          |
 | [TOPOD-05](entries/TOPOD-05.md) `[STABLE]` | Member             |         | An entry of the workspace manifest with `member: true`; its `memberOf` names its installation root.                    |          |
 | [TOPOD-14](entries/TOPOD-14.md) `[STABLE]` | Discovered set     |         | The package folders that git sees under the workspace root, which the workspace manifest must key one by one.          |          |
-| [TOPOD-15](entries/TOPOD-15.md) `[STABLE]` | Generated banner   |         | A line among the first 15 lines of a file that says a generator wrote the file.                                        | TOPOI-18 |
+| [TOPOD-15](entries/TOPOD-15.md) `[STABLE]` | Generated banner   |         | A line within the first 15 lines and the first 4,096 bytes of a file that says a generator wrote the file.             | TOPOI-18 |
 | [TOPOD-16](entries/TOPOD-16.md) `[STABLE]` | Path field         |         | A field of the workspace manifest whose value, or whose keys, name a file or a folder.                                 | TOPOI-20 |
 | [TOPOD-17](entries/TOPOD-17.md) `[STABLE]` | Path pattern       |         | One of the four `$defs` of the workspace manifest's schema that give a path field its form.                            | TOPOI-20 |
 | [TOPOD-18](entries/TOPOD-18.md) `[STABLE]` | Gate               |         | The recipe of `make check-npm-cli-pre-build`: the `fhevm-npm` checks that need no generated output.                    | TOPOI-24 |

@@ -14,7 +14,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: TOPOI-03, TOPOI-18, TOPOI-19.
+Issues: TOPOI-03, TOPOI-18.
 
 #### Rule
 
@@ -51,8 +51,7 @@ To add a package:
 Script: `./fhevm-npm-cli check --rule TOPOR-01 --root {param:root}`, run from the validator's repository. Each line is
 one finding, under the sub-rule ID it starts with. Exit 0: no finding on TOPOR-01.2 to TOPOR-01.5 as the check reads
 them; TOPOR-01.1 has no finding of its own, it fixes the set that TOPOR-01.2 compares; the `docs.products` keys and
-`generator` of TOPOR-01.3 are not checked until TOPOI-03 closes; a banner past the first 4,096 bytes of a file is not
-read for TOPOR-01.5 until TOPOI-19 closes. Exit 1: findings. Exit 2: not decided.
+`generator` of TOPOR-01.3 are not checked until TOPOI-03 closes. Exit 1: findings. Exit 2: not decided.
 
 <a id="topor-02"></a>
 
