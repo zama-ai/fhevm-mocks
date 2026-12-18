@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
@@ -333,17 +333,16 @@ test('reg --list with a head that names no book exits 1 and says so', () => {
   assert.match(result.stderr, /no book/);
 });
 
-test('reg --list prints the topology definitions from TOPOD-01 to TOPOD-13', () => {
+test('reg --list prints every topology definition of the book, in order', () => {
   const result = spawnSync(process.execPath, [CLI, 'reg', '--list', 'TOPOD'], {
     encoding: 'utf8',
   });
 
-  const expected: readonly string[] = Array.from(
-    {
-      length: 13,
-    },
-    (_: unknown, index: number) => `TOPOD-${String(index + 1).padStart(2, '0')}`,
-  );
+  const entries = fileURLToPath(new URL('../../rules/topology/definitions/entries', import.meta.url));
+  const expected: readonly string[] = readdirSync(entries)
+    .filter((name: string) => /^TOPOD-\d{2}\.md$/.test(name))
+    .map((name: string) => name.slice(0, -'.md'.length))
+    .sort();
   assert.equal(result.stderr, '');
   assert.equal(result.status, 0);
   assert.equal(result.stdout, `${expected.join('\n')}\n`);
