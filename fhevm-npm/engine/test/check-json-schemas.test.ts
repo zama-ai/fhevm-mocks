@@ -31,6 +31,11 @@ function makeWorkspace(): string {
   cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'schemas'), join(workspace, 'fhevm-npm', 'schemas'), {
     recursive: true,
   });
+  cpSync(
+    join(SOURCE_WORKSPACE, 'repo-plugins', 'fhevm-mocks', 'schemas'),
+    join(workspace, 'repo-plugins', 'fhevm-mocks', 'schemas'),
+    { recursive: true },
+  );
   cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'engine', 'cel'), join(workspace, 'fhevm-npm', 'engine', 'cel'), {
     recursive: true,
   });
@@ -113,7 +118,7 @@ test('requires local schema references and rejects orphan schemas', () => {
       violations.some(
         (violation) =>
           violation.rule === 'json-schema-coverage' &&
-          violation.packageKey === './fhevm-npm/schemas/cleartext-config.schema.json',
+          violation.packageKey === './repo-plugins/fhevm-mocks/schemas/cleartext-config.schema.json',
       ),
     );
   } finally {

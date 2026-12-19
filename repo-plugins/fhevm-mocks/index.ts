@@ -60,6 +60,12 @@ export const fhevmMocksPlugin: RepoRulesPlugin = {
   checkCommands: {
     'cleartext-config': checkCleartextConfig,
   },
+  schemas: {
+    directory: 'repo-plugins/fhevm-mocks/schemas',
+    files: {
+      'cleartext-config.schema.json': 'cleartext-config.json',
+    },
+  },
   cliCommands: {
     'check-deployments': ({ workspaceRoot, base, verbosity }) => {
       const report = checkDeployments({ workspaceRoot, base });

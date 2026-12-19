@@ -44,7 +44,7 @@ test('boundary: no file inside fhevm-npm/engine/plugins/ contains any cleartext 
   }
 });
 
-test('boundary: fhevm-npm/engine/ ships zero deployments/ or cleartext-config modules', () => {
+test('boundary: fhevm-npm/engine/ ships zero deployments/ or cleartext-config modules and fhevm-npm/schemas/ ships zero cleartext schemas', () => {
   for (const file of collectTsFiles(join(TOOL_ROOT, 'engine'))) {
     const base = file.split('/').at(-1) ?? '';
     assert.ok(
@@ -53,6 +53,9 @@ test('boundary: fhevm-npm/engine/ ships zero deployments/ or cleartext-config mo
       ),
       `${file} belongs in repo-plugins/`,
     );
+  }
+  for (const entry of readdirSync(join(TOOL_ROOT, 'schemas'))) {
+    assert.ok(!/cleartext/i.test(entry), `fhevm-npm/schemas/${entry} belongs in repo-plugins/`);
   }
 });
 

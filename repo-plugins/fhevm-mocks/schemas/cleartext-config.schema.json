@@ -9,7 +9,7 @@
   "additionalProperties": false,
   "properties": {
     "$schema": {
-      "const": "./fhevm-npm/schemas/cleartext-config.schema.json"
+      "const": "./repo-plugins/fhevm-mocks/schemas/cleartext-config.schema.json"
     },
     "_readme": {
       "$ref": "#/$defs/proseLines"

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -189,5 +189,33 @@ test('synthetic 2nd repo: reg resolves core rules from fhevm-npm/rules/ without 
     assert.match(res.stdout, /TOPOR-01/);
   } finally {
     repo.cleanup();
+  }
+});
+
+test('standalone submodule: copying fhevm-npm/ alone as fhevm-repo-rules-core/ typechecks and runs CLI with zero host repo', () => {
+  const sandbox = mkdtempSync(join(tmpdir(), 'standalone-fhevm-repo-rules-core-'));
+  const standalone = join(sandbox, 'fhevm-repo-rules-core');
+  try {
+    mkdirSync(standalone, { recursive: true });
+    for (const item of ['engine', 'rules', 'schemas', 'skills', 'fhevm-npm.ts', 'package.json', 'tsconfig.json']) {
+      cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', item), join(standalone, item), { recursive: true });
+    }
+    symlinkSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'node_modules'), join(standalone, 'node_modules'));
+
+    const tsc = join(standalone, 'node_modules', '.bin', 'tsc');
+    const typecheck = spawnSync(tsc, ['-p', join(standalone, 'tsconfig.json'), '--noEmit'], {
+      cwd: standalone,
+      encoding: 'utf8',
+    });
+    assert.equal(typecheck.status, 0, `standalone tsc failed:\n${typecheck.stdout}${typecheck.stderr}`);
+
+    const reg = spawnSync(process.execPath, [join(standalone, 'fhevm-npm.ts'), 'reg', 'TOPOR-01'], {
+      cwd: standalone,
+      encoding: 'utf8',
+    });
+    assert.equal(reg.status, 0, `standalone reg TOPOR-01 failed:\n${reg.stdout}${reg.stderr}`);
+    assert.match(reg.stdout, /TOPOR-01/);
+  } finally {
+    rmSync(sandbox, { recursive: true, force: true });
   }
 });

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 
 import { parseNpmManifest } from '../../manifest.ts';
+import { toolDirName } from '../paths.ts';
 
 // TOPOR-02 (rules/topology/rules/entries/TOPOR-02.md): the path fields of the workspace manifest, its schema and its
 // loader agree on the four path patterns. The schema alone: every string field is a path field with a $ref to a path
@@ -40,10 +41,10 @@ export type PathFormsInput = {
 };
 
 /** The schema of the workspace manifest, from the workspace root. */
-export const PATH_FORMS_SCHEMA_FILE = 'fhevm-npm/schemas/npm-manifest.schema.json';
+export const PATH_FORMS_SCHEMA_FILE = `${toolDirName}/schemas/npm-manifest.schema.json`;
 
 /** The loader, from the validator's repository. */
-export const PATH_FORMS_LOADER_FILE = 'fhevm-npm/engine/manifest.ts';
+export const PATH_FORMS_LOADER_FILE = `${toolDirName}/engine/manifest.ts`;
 
 const SEGMENT = '(?!\\.{1,2}(?:/|$))[A-Za-z0-9._-]+';
 

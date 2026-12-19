@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { NpmManifest } from '../manifest.ts';
@@ -8,6 +8,7 @@ import type { NpmManifest } from '../manifest.ts';
 const SOURCE_EXTENSION = /\.(?:c|m)?(?:j|t)sx?$/;
 
 export const toolRoot = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
+export const toolDirName = basename(toolRoot);
 export const defaultWorkspaceRoot = dirname(toolRoot);
 
 export function resolveFrom(baseDir: string, value: string): string {

@@ -69,6 +69,11 @@ export type RepoRulesPlugin = {
   readonly checkCommands?: Readonly<Record<string, CheckCommand>>;
   /** Standalone manifest-free CLI commands owned by this plugin (keyed by parsed command name). */
   readonly cliCommands?: Readonly<Record<string, PluginCliCommand>>;
+  /** Optional JSON Schemas owned by this plugin (`directory` relative to workspace root, `files` maps schema filename -> root JSON path). */
+  readonly schemas?: {
+    readonly directory: string;
+    readonly files: Readonly<Record<string, string>>;
+  };
 };
 
 /** Root configuration exported by `<workspaceRoot>/fhevm-npm.config.ts` (Hardhat v3 style). */

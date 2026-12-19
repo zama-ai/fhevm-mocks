@@ -5,11 +5,16 @@ import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.
 
 import type { CheckCommand } from '../base/command.ts';
 import type { Violation, ViolationTag } from '../base/diagnostics.ts';
+import { toolDirName } from '../base/paths.ts';
+import { getCachedWorkspacePlugins } from '../plugins/config.ts';
 
-const SCHEMA_DIRECTORY = join('fhevm-npm', 'schemas');
+const SCHEMA_DIRECTORY = join(toolDirName, 'schemas');
 
 /** Core JSON files required in every repository that uses this engine. */
-const CORE_REQUIRED_JSON_FILES = ['npm-manifest.json', 'fhevm-npm/engine/cel/npm-manifest.rules.json'] as const;
+const CORE_REQUIRED_JSON_FILES = [
+  'npm-manifest.json',
+  join(toolDirName, 'engine', 'cel', 'npm-manifest.rules.json'),
+] as const;
 
 /**
  * Optional feature / plugin JSON files at the workspace root, paired with the schema they own.
@@ -18,7 +23,6 @@ const CORE_REQUIRED_JSON_FILES = ['npm-manifest.json', 'fhevm-npm/engine/cel/npm
  */
 const OPTIONAL_ROOT_JSON_BY_SCHEMA: Readonly<Record<string, string>> = {
   'versions.schema.json': 'versions.json',
-  'cleartext-config.schema.json': 'cleartext-config.json',
   'fhevm-chains.config.schema.json': 'fhevm-chains.config.json',
   'fhevm-network-groups.config.schema.json': 'fhevm-network-groups.config.json',
   'fhetest-deployments.schema.json': 'fhetest-deployments.json',
@@ -32,9 +36,35 @@ type JsonObject = Readonly<Record<string, unknown>>;
 /** Validate the committed JSON configuration surface against its editor-visible JSON Schemas. */
 export const checkJsonSchemas: CheckCommand = (context) => {
   const schemaDirectory = join(context.workspaceRoot, SCHEMA_DIRECTORY);
+  const pluginSchemas = getCachedWorkspacePlugins(context.workspaceRoot)
+    .map((p) => p.schemas)
+    .filter((s): s is NonNullable<typeof s> => s !== undefined);
+  const pluginSchemaDirectories = pluginSchemas
+    .map((s) => join(context.workspaceRoot, s.directory))
+    .filter((dir) => existsSync(dir));
+  const allSchemaDirectories = [schemaDirectory, ...pluginSchemaDirectories];
+
   const violations: Violation[] = [];
-  const validators = loadSchemas(schemaDirectory, context.workspaceRoot, violations);
-  const { targets, hasExportManifests } = jsonTargets(context.workspaceRoot, Object.keys(context.manifest.packages));
+  const validators = new Map<string, ValidateFunction<unknown>>();
+  for (const dir of allSchemaDirectories) {
+    for (const [k, v] of loadSchemas(dir, context.workspaceRoot, violations)) {
+      validators.set(k, v);
+    }
+  }
+  const optionalBySchemaPath = new Map<string, string>();
+  for (const [schemaName, file] of Object.entries(OPTIONAL_ROOT_JSON_BY_SCHEMA)) {
+    optionalBySchemaPath.set(join(schemaDirectory, schemaName), file);
+  }
+  for (const pluginSchema of pluginSchemas) {
+    const dir = join(context.workspaceRoot, pluginSchema.directory);
+    for (const [schemaName, file] of Object.entries(pluginSchema.files)) {
+      optionalBySchemaPath.set(join(dir, schemaName), file);
+    }
+  }
+
+  const { targets, hasExportManifests } = jsonTargets(context.workspaceRoot, Object.keys(context.manifest.packages), [
+    ...optionalBySchemaPath.values(),
+  ]);
   const referencedSchemas = new Set<string>();
 
   for (const target of targets) {
@@ -53,7 +83,7 @@ export const checkJsonSchemas: CheckCommand = (context) => {
     }
 
     const schemaPath = resolve(dirname(target), schemaReference);
-    if (!isInside(schemaDirectory, schemaPath)) {
+    if (!allSchemaDirectories.some((dir) => isInside(dir, schemaPath))) {
       violations.push({
         rule: 'json-schema-reference',
         packageKey: targetKey,
@@ -87,7 +117,7 @@ export const checkJsonSchemas: CheckCommand = (context) => {
     if (referencedSchemas.has(schemaPath)) continue;
     const schemaName = relative(schemaDirectory, schemaPath);
     if (schemaName === EXPORT_MANIFEST_SCHEMA && !hasExportManifests) continue;
-    const optionalFile = OPTIONAL_ROOT_JSON_BY_SCHEMA[schemaName];
+    const optionalFile = optionalBySchemaPath.get(schemaPath);
     if (optionalFile !== undefined && !existsSync(join(context.workspaceRoot, optionalFile))) continue;
     violations.push({
       rule: 'json-schema-coverage',
@@ -149,9 +179,10 @@ function loadSchemas(
 function jsonTargets(
   workspaceRoot: string,
   packageKeys: readonly string[],
+  optionalFiles: readonly string[],
 ): { readonly targets: string[]; readonly hasExportManifests: boolean } {
   const targets = CORE_REQUIRED_JSON_FILES.map((file) => join(workspaceRoot, file));
-  for (const file of Object.values(OPTIONAL_ROOT_JSON_BY_SCHEMA)) {
+  for (const file of optionalFiles) {
     const abs = join(workspaceRoot, file);
     if (existsSync(abs)) targets.push(abs);
   }

@@ -44,6 +44,7 @@ const NOT_READ = [
   /^operators-data\//,
   /^rules\//,
   /^fhevm-npm\/rules\//,
+  /^fhevm-npm\/skills\//,
   /^\.claude\//,
   /\/docs\/skills\//,
   /\.md$/,

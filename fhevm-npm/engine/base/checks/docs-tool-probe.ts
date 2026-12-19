@@ -5,11 +5,15 @@
 // because both tools answer asynchronously and a check command is synchronous.
 
 import { existsSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
-import { ESLint } from 'eslint';
 import { getFileInfo } from 'prettier';
 
+type EslintConstructor = new (options: { readonly cwd: string }) => {
+  isPathIgnored(filePath: string): Promise<boolean>;
+};
 type ToolReads = { readonly file: string; readonly prettier: boolean; readonly eslint: boolean };
 
 const files = process.argv.slice(2);
@@ -18,6 +22,9 @@ const cwd = process.cwd();
 const ignorePath = ['.gitignore', '.prettierignore']
   .map((name) => resolve(cwd, name))
   .filter((path) => existsSync(path));
+// Resolve ESLint from the probed workspace/package so the rule engine itself carries no compile-time `eslint` dep.
+const eslintEntry = createRequire(resolve(cwd, 'package.json')).resolve('eslint');
+const { ESLint } = (await import(pathToFileURL(eslintEntry).href)) as { readonly ESLint: EslintConstructor };
 const eslint = new ESLint({ cwd });
 
 const results: ToolReads[] = [];

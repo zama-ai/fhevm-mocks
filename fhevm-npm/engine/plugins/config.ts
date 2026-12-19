@@ -8,7 +8,16 @@ import { BUILTIN_PLUGINS } from './index.ts';
 export type { FhevmNpmConfig } from './contract.ts';
 export { defineConfig } from './contract.ts';
 
+export const CONFIG_FILENAMES = ['repo-rules.config.ts', 'fhevm-npm.config.ts'] as const;
 export const CONFIG_FILENAME = 'fhevm-npm.config.ts';
+
+function findConfigFile(dir: string): string | undefined {
+  for (const name of CONFIG_FILENAMES) {
+    const candidate = join(dir, name);
+    if (existsSync(candidate)) return candidate;
+  }
+  return undefined;
+}
 
 const VALIDATOR_REPOSITORY = resolve(import.meta.dirname, '..', '..', '..');
 const pluginCache = new Map<string, readonly RepoRulesPlugin[]>();
@@ -23,24 +32,24 @@ export async function loadWorkspacePlugins(workspaceRoot: string): Promise<reado
   const cached = pluginCache.get(resolvedRoot);
   if (cached !== undefined) return cached;
 
-  const candidate = join(resolvedRoot, CONFIG_FILENAME);
-  const fallback = resolvedRoot !== VALIDATOR_REPOSITORY ? join(VALIDATOR_REPOSITORY, CONFIG_FILENAME) : undefined;
+  const candidate = findConfigFile(resolvedRoot);
+  const fallback = resolvedRoot !== VALIDATOR_REPOSITORY ? findConfigFile(VALIDATOR_REPOSITORY) : undefined;
 
   let repoPlugins: readonly RepoRulesPlugin[] = [];
-  if (existsSync(candidate)) {
+  if (candidate !== undefined) {
     try {
       const mod = (await import(pathToFileURL(candidate).href)) as { readonly default?: FhevmNpmConfig };
       repoPlugins = mod.default?.plugins ?? [];
     } catch (error) {
       const code = (error as { readonly code?: unknown }).code;
-      if (code === 'ERR_MODULE_NOT_FOUND' && fallback !== undefined && existsSync(fallback)) {
+      if (code === 'ERR_MODULE_NOT_FOUND' && fallback !== undefined) {
         const mod = (await import(pathToFileURL(fallback).href)) as { readonly default?: FhevmNpmConfig };
         repoPlugins = mod.default?.plugins ?? [];
       } else {
         throw error;
       }
     }
-  } else if (fallback !== undefined && existsSync(fallback)) {
+  } else if (fallback !== undefined) {
     const mod = (await import(pathToFileURL(fallback).href)) as { readonly default?: FhevmNpmConfig };
     repoPlugins = mod.default?.plugins ?? [];
   }

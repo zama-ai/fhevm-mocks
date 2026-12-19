@@ -1,13 +1,14 @@
-import type { RegLookup } from '../base/reg.ts';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import type { RegLookup } from '../base/reg.ts';
 import { isEntryId, regHasBook, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
 
 /** The books and their kinds, in the repository that holds this tool (repo-local first, then vendored core). */
 const RULES_ROOT: readonly string[] = [
   fileURLToPath(new URL('../../../rules', import.meta.url)),
   fileURLToPath(new URL('../../rules', import.meta.url)),
-];
-const KINDS_ROOT = fileURLToPath(new URL('../../../.claude/skills', import.meta.url));
+].filter((root) => existsSync(root));
+const KINDS_ROOT = fileURLToPath(new URL('../../skills', import.meta.url));
 
 /**
  * What `reg` is asked for: one entry or one section of it, printed or, with `exists`, answered by the exit
