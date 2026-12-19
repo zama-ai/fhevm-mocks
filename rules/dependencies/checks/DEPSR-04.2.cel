@@ -1,0 +1,4 @@
+// DEPSR-04.2: a dev package declares dependencies in devDependencies only.
+self.packages.filter(k, self.packages[k].kind == 'dev'
+  && ['dependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+       (f in self.packages[k].packageJson) && size(self.packages[k].packageJson[f]) > 0))

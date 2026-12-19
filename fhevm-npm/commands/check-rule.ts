@@ -47,6 +47,13 @@ import {
   decideToolr06,
 } from '../base/checks/tooling-rules.ts';
 import {
+  decideDepsr01,
+  decideDepsr02,
+  decideDepsr03,
+  decideDepsr04,
+  decideDepsr05,
+} from '../base/checks/dependencies-rules.ts';
+import {
   type LiveChainsReaders,
   decideLiver01,
   decideLiver02,
@@ -271,6 +278,11 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'TOOLR-04': (input: RuleChecksInput) => decideToolr04(input.workspaceRoot, input.manifest),
   'TOOLR-05': (input: RuleChecksInput) => decideToolr05(input.workspaceRoot, input.manifest),
   'TOOLR-06': (input: RuleChecksInput) => decideToolr06(input.workspaceRoot, input.manifest),
+  'DEPSR-01': () => decideDepsr01(),
+  'DEPSR-02': (input: RuleChecksInput) => decideDepsr02(input.workspaceRoot, input.manifest),
+  'DEPSR-03': (input: RuleChecksInput) => decideDepsr03(input.workspaceRoot, input.manifest),
+  'DEPSR-04': (input: RuleChecksInput) => decideDepsr04(input.workspaceRoot, input.manifest),
+  'DEPSR-05': (input: RuleChecksInput) => decideDepsr05(input.workspaceRoot, input.manifest),
 };
 
 /**

@@ -1,0 +1,4 @@
+// DEPSR-04.4: a non-package declares no dependencies in any section.
+self.packages.filter(k, self.packages[k].kind == 'non-package'
+  && ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+       (f in self.packages[k].packageJson) && size(self.packages[k].packageJson[f]) > 0))

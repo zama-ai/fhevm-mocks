@@ -1,0 +1,13 @@
+// DEPSR-03.2: every package repeats npm-manifest.json#dependencies.pinned specs verbatim, and every pin is used.
+(!has(self.dependencies) || !has(self.dependencies.pinned)) ? [] :
+  self.packages.filter(k,
+    ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+      (f in self.packages[k].packageJson)
+      && self.packages[k].packageJson[f].exists(d,
+           (d in self.dependencies.pinned)
+           && self.packages[k].packageJson[f][d] != self.dependencies.pinned[d])))
+  + self.dependencies.pinned.filter(p,
+      !self.packages.exists(k,
+        ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+          (f in self.packages[k].packageJson) && (p in self.packages[k].packageJson[f]))))
+      .map(p, ['./npm-manifest.json', 'unused pin ' + p])

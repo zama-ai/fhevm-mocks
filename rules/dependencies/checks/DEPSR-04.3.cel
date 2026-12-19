@@ -1,0 +1,15 @@
+// DEPSR-04.3: a published package's dependencies and peerDependencies floor equals the exact root pin.
+!('.' in self.packages) ? [] :
+  self.packages.filter(k, self.packages[k].kind == 'published'
+    && ['dependencies', 'peerDependencies'].exists(f,
+         (f in self.packages[k].packageJson)
+         && self.packages[k].packageJson[f].exists(d,
+              ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(rf,
+                (rf in self.packages['.'].packageJson)
+                && (d in self.packages['.'].packageJson[rf])
+                && self.packages['.'].packageJson[rf][d].matches('^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$')
+                && !(self.packages[k].packageJson[f][d] in [
+                     self.packages['.'].packageJson[rf][d],
+                     '^' + self.packages['.'].packageJson[rf][d],
+                     '~' + self.packages['.'].packageJson[rf][d]
+                   ])))))

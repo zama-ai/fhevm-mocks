@@ -1,0 +1,6 @@
+// DEPSR-01.2: no package uses a file:*.tgz tarball spec for a package name that is a workspace member.
+self.packages.filter(k,
+  self.packages[k].fileLinks.exists(l, l.field != 'overrides' && l.spec.endsWith('.tgz')
+    && self.packages.exists(m, self.packages[m].member
+         && has(self.packages[m].packageJson.name)
+         && self.packages[m].packageJson.name == l.name)))

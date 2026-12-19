@@ -1,0 +1,18 @@
+// DEPSR-01.1: members link members by relative directory file: link, and npm-distributed payloads link only npm-published members.
+self.packages.filter(k, self.packages[k].member && (
+  self.packages[k].fileLinks.exists(l, l.field != 'overrides' && !l.spec.endsWith('.tgz') && (
+    !has(l.target)
+    || !has(self.packages[l.target].packageJson.name)
+    || self.packages[l.target].packageJson.name != l.name
+    || (self.packages[k].kind == 'published' && self.packages[k].npmDistributed
+        && !(self.packages[l.target].kind == 'published'
+             && has(self.packages[l.target].distribution)
+             && has(self.packages[l.target].distribution.npm)
+             && self.packages[l.target].distribution.npm.release == 'here'))))
+  || ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+       (f in self.packages[k].packageJson)
+       && self.packages[k].packageJson[f].exists(d,
+            !self.packages[k].packageJson[f][d].startsWith('file:')
+            && self.packages.exists(m, self.packages[m].member
+                 && has(self.packages[m].packageJson.name)
+                 && self.packages[m].packageJson.name == d)))))

@@ -54,6 +54,7 @@ test('TOPOR-03.4: two published members with one name are both reported', () => 
 
   assert.deepEqual(findings(facts), {
     'CONSR-01.3': ['./hardhat/v3/plugin/pkg'],
+    'DEPSR-01.1': ['./hardhat/v3/fhevm-hardhat-template/pkg', './hardhat/v3/e2e'],
     'TOPOR-03.4': ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg'],
   });
 });
@@ -137,7 +138,15 @@ test('TOPOR-04.1: a private development package whose name does not end in -dev,
   facts.packages['./common']!.packageJson.name = 'mutant-common';
   delete facts.packages['./hardhat/v3/e2e']!.packageJson.name;
 
-  assert.deepEqual(findings(facts), { 'TOPOR-04.1': ['./common', './hardhat/v3/e2e'] });
+  assert.deepEqual(findings(facts), {
+    'DEPSR-01.1': [
+      './common-vendored',
+      './host-contracts-cleartext/v13',
+      './host-contracts-cleartext/v14',
+      './hardhat/v2/plugin',
+    ],
+    'TOPOR-04.1': ['./common', './hardhat/v3/e2e'],
+  });
   assert.match(messages(facts, 'TOPOR-04.1')['./common'] ?? '', / \(name mutant-common\)$/);
   assert.match(messages(facts, 'TOPOR-04.1')['./hardhat/v3/e2e'] ?? '', / \(no name\)$/);
 });
@@ -169,6 +178,7 @@ test('TOPOR-04.4: a published package whose name ends in -dev is reported, never
 
   assert.deepEqual(findings(facts), {
     'CONSR-01.3': ['./host-contracts-cleartext/v14/pkg'],
+    'DEPSR-01.1': ['./hardhat/v2/plugin/pkg', './hardhat/v2/e2e', './hardhat/v3/plugin', './hardhat/v3/plugin/pkg'],
     'TOPOR-04.4': ['./host-contracts-cleartext/v14/pkg'],
   });
   assert.match(
@@ -607,14 +617,21 @@ test('DISTR-02.2: a published entry outside the previous generation without a di
   const manifest = realManifest();
   delete (manifest.packages['./host-contracts-cleartext/v14/pkg'] as { distribution?: unknown }).distribution;
 
-  assert.deepEqual(findings(factsOf(manifest)), { 'DISTR-02.2': ['./host-contracts-cleartext/v14/pkg'] });
+  assert.deepEqual(findings(factsOf(manifest)), {
+    'DEPSR-01.1': ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg'],
+    'DISTR-02.2': ['./host-contracts-cleartext/v14/pkg'],
+  });
 });
 
 test('DISTR-03.1 and DISTR-03.2: a file: link of an entry with soldeer, or with a tree, is reported', () => {
   const facts = factsOf(realManifest());
   fileLinksOf(facts, FORGE_PAYLOAD).push({ field: 'dependencies', name: 'b', spec: 'file:../b', target: './common' });
 
-  assert.deepEqual(findings(facts), { 'DISTR-03.1': [FORGE_PAYLOAD], 'DISTR-03.2': [FORGE_PAYLOAD] });
+  assert.deepEqual(findings(facts), {
+    'DEPSR-01.1': [FORGE_PAYLOAD],
+    'DISTR-03.1': [FORGE_PAYLOAD],
+    'DISTR-03.2': [FORGE_PAYLOAD],
+  });
   assert.match(messages(facts, 'DISTR-03.1')[FORGE_PAYLOAD] ?? '', / \(dependencies b file:\.\.\/b\)$/);
 
   const tree = realManifest();
@@ -622,7 +639,7 @@ test('DISTR-03.1 and DISTR-03.2: a file: link of an entry with soldeer, or with 
   const treeFacts = factsOf(tree);
   fileLinksOf(treeFacts, FORGE_PAYLOAD).push({ field: 'devDependencies', name: 'b', spec: 'file:../b' });
 
-  assert.deepEqual(findings(treeFacts), { 'DISTR-03.2': [FORGE_PAYLOAD] });
+  assert.deepEqual(findings(treeFacts), { 'DEPSR-01.1': [FORGE_PAYLOAD], 'DISTR-03.2': [FORGE_PAYLOAD] });
 });
 
 test('DISTR-03.3: a rendered entry whose file: link targets no npm-published entry is reported', () => {
@@ -634,6 +651,7 @@ test('DISTR-03.3: a rendered entry whose file: link targets no npm-published ent
 
   assert.deepEqual(findings(facts), {
     'CONSR-01.3': ['./hardhat/v3/plugin/pkg'],
+    'DEPSR-01.1': ['./hardhat/v3/fhevm-hardhat-template/pkg'],
     'DISTR-03.3': [TEMPLATE_PAYLOAD],
   });
   assert.match(
@@ -789,7 +807,13 @@ test('decision 48: with no central version, VERSR-01.4 alone is not decided; eve
   assert.match(result.undecided[0]?.reason ?? '', /^VERSR-01\.4: the CEL rule cannot be evaluated/);
   assert.deepEqual(
     result.violations.map((violation) => violation.packageKey),
-    ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg', './hardhat/v3/plugin/pkg'],
+    [
+      './hardhat/v2/plugin/pkg',
+      './hardhat/v3/plugin/pkg',
+      './hardhat/v3/plugin/pkg',
+      './hardhat/v3/fhevm-hardhat-template/pkg',
+      './hardhat/v3/e2e',
+    ],
   );
   // celFindings, for the callers that decide one rule, still throws: after every rule ran.
   assert.throws(() => celFindings(RULES, facts), /^Error: VERSR-01\.4: the CEL rule cannot be evaluated/);

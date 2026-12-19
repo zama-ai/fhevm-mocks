@@ -251,6 +251,34 @@
     {
       "id": "TOOLR-06.2",
       "message": "test-ports.config.json ranges and ports must be valid, non-overlapping, ordered, and contiguous for current generations"
+    },
+    {
+      "id": "DEPSR-01.1",
+      "message": "workspace member must link another member by relative directory file: link, and npm-distributed payloads link only npm-published members"
+    },
+    {
+      "id": "DEPSR-01.2",
+      "message": "package must not use a file:*.tgz tarball spec for a workspace member name"
+    },
+    {
+      "id": "DEPSR-03.1",
+      "message": "forbidden dependency declared without exception, or unused dependencyExceptions entry"
+    },
+    {
+      "id": "DEPSR-03.2",
+      "message": "package spec disagrees with npm-manifest.json#dependencies.pinned, or pin is unused"
+    },
+    {
+      "id": "DEPSR-04.2",
+      "message": "dev package must declare dependencies in devDependencies only"
+    },
+    {
+      "id": "DEPSR-04.3",
+      "message": "published package dependency or peerDependency floor must equal the exact root pin"
+    },
+    {
+      "id": "DEPSR-04.4",
+      "message": "non-package must declare no dependencies"
     }
   ]
 }

@@ -1,0 +1,13 @@
+// DEPSR-03.1: forbidden dependencies (including npm:<forbidden>@ aliases) require a package-level exception, and no exception is unused.
+(!has(self.dependencies) || !has(self.dependencies.forbidden)) ? [] :
+  self.packages.filter(k,
+    ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+      (f in self.packages[k].packageJson)
+      && self.packages[k].packageJson[f].exists(d,
+           self.dependencies.forbidden.exists(forb,
+             (d == forb || self.packages[k].packageJson[f][d].startsWith('npm:' + forb + '@'))
+             && !(has(self.packages[k].dependencyExceptions) && (forb in self.packages[k].dependencyExceptions)))))
+    || (has(self.packages[k].dependencyExceptions)
+        && self.packages[k].dependencyExceptions.exists(exc,
+             !['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+               (f in self.packages[k].packageJson) && (exc in self.packages[k].packageJson[f])))))
