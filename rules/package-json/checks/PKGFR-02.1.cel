@@ -1,0 +1,4 @@
+// PKGFR-02.1: every non-consumer package.json defines "type" as "module" or "commonjs".
+self.packages.filter(k, !k.endsWith('/test-consumer/cjs') && !k.endsWith('/test-consumer/esm')
+  && (!has(self.packages[k].packageJson.type)
+      || !(self.packages[k].packageJson.type in ['module', 'commonjs'])))

@@ -53,7 +53,7 @@ export function vendoredOriginViolations(workspaceRoot: string, manifest: NpmMan
 
 /**
  * VENDR-01 but its CEL rules, which `check --rule` runs itself: the schema (.1, .3), `check vendored-origin` (.1, .4),
- * the local sources (.2), the CEL rule VENDR-01.5 (.5) and the scripts check (.6).
+ * the local sources (.2), the CEL rule VENDR-01.5 (.5), and reasons (.7). VENDR-01.6 is a CEL rule.
  */
 export function decideVendoringDeclaration(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const schema = schemaDecision(workspaceRoot, manifest);
@@ -65,7 +65,6 @@ export function decideVendoringDeclaration(workspaceRoot: string, manifest: NpmM
       ...vendoredOriginViolations(workspaceRoot, manifest),
       ...oneLocalSource(manifest),
       ...samePin.violations,
-      ...originScriptViolations(workspaceRoot, manifest),
       ...vendoredReasonViolations(manifest),
     ],
     undecided: [...schema.undecided, ...samePin.undecided],
@@ -138,13 +137,6 @@ function samePinDecision(workspaceRoot: string, manifest: NpmManifest): RuleDeci
   }));
 
   return { violations, undecided: [] };
-}
-
-/** VENDR-01.6: the findings of the scripts check that an owner of a copy lacks `check:vendored-origin`. */
-function originScriptViolations(workspaceRoot: string, manifest: NpmManifest): readonly Violation[] {
-  return validateScripts(loadPackages(workspaceRoot, manifest)).filter(
-    (violation) => violation.subRule === 'VENDR-01.6',
-  );
 }
 
 /** The TOPOD-13 private development packages: the kinds of a package that never leaves the workspace. */

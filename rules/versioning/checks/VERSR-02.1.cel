@@ -1,0 +1,5 @@
+// VERSR-02.1: every published package's package.json#version equals its central version in versions.json.
+self.packages.filter(k, self.packages[k].kind == 'published'
+  && has(self.packages[k].central)
+  && (!has(self.packages[k].packageJson.version)
+      || self.packages[k].packageJson.version != self.packages[k].central))

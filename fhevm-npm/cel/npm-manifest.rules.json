@@ -121,8 +121,40 @@
       "message": "an npm-published package.json sets private"
     },
     {
+      "id": "VENDR-01.6",
+      "message": "owner of a package with vendored copies must define a non-empty check:vendored-origin script"
+    },
+    {
+      "id": "VERSR-01.2",
+      "message": "published package has no entry in versions.json"
+    },
+    {
       "id": "VERSR-01.4",
       "message": "the central version is not on its generation's line, or on the branch release line"
+    },
+    {
+      "id": "VERSR-02.1",
+      "message": "published package.json#version disagrees with versions.json"
+    },
+    {
+      "id": "PKGFR-02.1",
+      "message": "package.json must define type as module or commonjs"
+    },
+    {
+      "id": "PKGFR-02.2",
+      "message": "consumer package.json must define type matching its module format folder"
+    },
+    {
+      "id": "PKGFR-03.1",
+      "message": "package.json is missing a field required for its kind in npm-manifest.json#packageJson"
+    },
+    {
+      "id": "PKGFR-03.2",
+      "message": "package.json defines a field excluded for its kind in npm-manifest.json#packageJson"
+    },
+    {
+      "id": "PKGFR-04.3",
+      "message": "package.json must not contain a top-level \"//\" entry"
     },
     {
       "id": "GENER-01.2",

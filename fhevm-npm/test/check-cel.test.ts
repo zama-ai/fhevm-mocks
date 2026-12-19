@@ -299,6 +299,7 @@ test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
   assert.deepEqual(findings(factsOf(manifest)), {
     'CONSR-01.1': second,
     'PAYLR-03.1': second,
+    'PKGFR-02.1': second,
     'TOPOR-03.2': second,
     'TOPOR-04.1': second,
     'TOPOR-04.2': second,
@@ -746,6 +747,7 @@ test('VERSR-01.4: a v<N> payload at 0.<N-1>.5, or another payload off the releas
 
   assert.deepEqual(findings(facts), {
     'VERSR-01.4': ['./host-contracts-cleartext/v14/pkg', './hardhat/v3/plugin/pkg'],
+    'VERSR-02.1': ['./host-contracts-cleartext/v14/pkg', './hardhat/v3/plugin/pkg'],
   });
   assert.match(
     messages(facts, 'VERSR-01.4')['./host-contracts-cleartext/v14/pkg'] ?? '',
@@ -760,14 +762,17 @@ test('VERSR-01.4: with no release line, a previous payload off its own line is r
   versioning(facts).packages['./host-contracts-cleartext/v13/pkg']!.central = '0.12.1';
   versioning(facts).packages['./hardhat/v3/plugin/pkg']!.central = '0.15.0';
 
-  assert.deepEqual(findings(facts), { 'VERSR-01.4': ['./host-contracts-cleartext/v13/pkg'] });
+  assert.deepEqual(findings(facts), {
+    'VERSR-01.4': ['./host-contracts-cleartext/v13/pkg'],
+    'VERSR-02.1': ['./host-contracts-cleartext/v13/pkg', './hardhat/v3/plugin/pkg'],
+  });
 });
 
 test('VERSR-01.4: a central version 0.0.0 passes in CEL; its exemption before the first release is TypeScript', () => {
   const facts = factsOf(realManifest());
   versioning(facts).packages['./hardhat/v3/plugin/pkg']!.central = '0.0.0';
 
-  assert.deepEqual(findings(facts), {});
+  assert.deepEqual(findings(facts), { 'VERSR-02.1': ['./hardhat/v3/plugin/pkg'] });
 });
 
 test('decision 48: with no central version, VERSR-01.4 alone is not decided; every other rule still runs', () => {

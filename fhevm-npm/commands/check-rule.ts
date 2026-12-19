@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { type UpstreamReaders, decideUpstream } from '../base/bump-vendored.ts';
 import { celFacts } from '../base/cel/facts.ts';
-import { celFindings, readCelRules } from '../base/cel/rules.ts';
+import { celEvaluation, readCelRules } from '../base/cel/rules.ts';
 import { inspectDistributionGuards } from '../base/checks/distribution-guards.ts';
 import { inspectNpmEqualsGit } from '../base/checks/npm-equals-git.ts';
 import { inspectExists, inspectGit, inspectNpm, inspectSoldeer } from '../base/checks/destinations.ts';
@@ -427,12 +427,18 @@ async function decideChecks(input: CheckRuleInput): Promise<RuleOutcome> {
   }
 
   const where = issues.length === 0 ? '' : ' on the manifest as written, which the loader rejects';
-  // A CEL rule that is not decided leaves the TypeScript checks to run: their findings still count (VERSI-11).
+  // A CEL rule that is not decided leaves sibling CEL rules and TypeScript checks to run: their findings still count (VERSI-11).
   let cel: readonly Violation[] = [];
-  try {
-    cel = celRules.length === 0 ? [] : celFindings(celRules, celFacts(input.workspaceRoot, manifest));
-  } catch (error) {
-    reasons.push(`the CEL rules of ${ruleId} could not run${where}: ${errorMessage(error)}`);
+  if (celRules.length > 0) {
+    try {
+      const evaluated = celEvaluation(celRules, celFacts(input.workspaceRoot, manifest));
+      cel = evaluated.violations;
+      for (const each of evaluated.undecided) {
+        reasons.push(`the CEL rule ${each.id} could not run${where}: ${each.reason}`);
+      }
+    } catch (error) {
+      reasons.push(`the CEL rules of ${ruleId} could not run${where}: ${errorMessage(error)}`);
+    }
   }
   try {
     const decision = await checks({

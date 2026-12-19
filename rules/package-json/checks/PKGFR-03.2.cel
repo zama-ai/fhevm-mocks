@@ -1,0 +1,5 @@
+// PKGFR-03.2: no package defines a field excluded for its kind in npm-manifest.json#packageJson.
+!has(self.packageJson) ? [] :
+  self.packages.filter(k, (self.packages[k].kind in self.packageJson)
+    && has(self.packageJson[self.packages[k].kind].excluded)
+    && self.packageJson[self.packages[k].kind].excluded.exists(f, f in self.packages[k].packageJson))

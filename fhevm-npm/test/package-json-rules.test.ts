@@ -86,6 +86,16 @@ function onMutant(files: readonly string[], mutate: () => void, decide: () => De
   }
 }
 
+async function onMutantAsync<T>(files: readonly string[], mutate: () => void, run: () => Promise<T>): Promise<T> {
+  const saved = files.map((file) => [file, readFileSync(join(tree.root, file), 'utf8')] as const);
+  try {
+    mutate();
+    return await run();
+  } finally {
+    for (const [file, text] of saved) writeFileSync(join(tree.root, file), text);
+  }
+}
+
 test('the copy of the real tree breaks no PKGFR rule', () => {
   for (const decide of [decidePkgfr01, decidePkgfr02, decidePkgfr03, decidePkgfr04, decidePkgfr05]) {
     assert.deepEqual(lines(decide(tree.root, tree.manifest())), []);
@@ -144,9 +154,9 @@ test('PKGFR-01: an empty main is not decided under .3', () => {
   assert.match(decision.undecided[0]!, /^PKGFR-01\.3 is not decided: Invalid package\.json .*common\/package\.json/s);
 });
 
-test('PKGFR-02: an absent type is .1, a wrong consumer type .2, a wrong manifest type .3', () => {
+test('PKGFR-02: an absent type is .1, a wrong consumer type .2, a wrong manifest type .3', async () => {
   const consumer = 'host-contracts-cleartext/v14/test-consumer/cjs/package.json';
-  const decision = onMutant(
+  const result = await onMutantAsync(
     ['common/package.json', consumer, 'npm-manifest.json'],
     () => {
       editJson(tree.root, 'common/package.json', (pkg) => void delete pkg['type']);
@@ -157,11 +167,11 @@ test('PKGFR-02: an absent type is .1, a wrong consumer type .2, a wrong manifest
         (manifest) => void (manifest['packages']['./hardhat/v3/e2e']['type'] = 'cjs'),
       );
     },
-    () => decidePkgfr02(tree.root, tree.manifest()),
+    () => checkRule({ ruleId: 'PKGFR-02', workspaceRoot: tree.root }),
   );
-  assert.deepEqual(lines(decision).sort(), [
-    'PKGFR-02.1 ./common/package.json',
-    'PKGFR-02.2 ./host-contracts-cleartext/v14/test-consumer/cjs/package.json',
+  assert.deepEqual(result.findings.map((line) => line.split(':')[0]).sort(), [
+    'PKGFR-02.1 ./common',
+    'PKGFR-02.2 ./host-contracts-cleartext/v14/test-consumer/cjs',
     // A changed type also changes the declared module formats.
     'PKGFR-02.3 ./common/package.json',
     'PKGFR-02.3 ./hardhat/v3/e2e/package.json',
@@ -179,9 +189,9 @@ test('PKGFR-02: a type the loader refuses is not decided under .1', () => {
   assert.match(decision.undecided.join('\n'), /^PKGFR-02\.1 is not decided: Invalid package\.json/);
 });
 
-test('PKGFR-03: a missing required field is .1, an excluded one .2', () => {
+test('PKGFR-03: a missing required field is .1, an excluded one .2', async () => {
   const published = 'hardhat/v3/plugin/pkg/package.json';
-  const decision = onMutant(
+  const result = await onMutantAsync(
     [published, 'npm-manifest.json'],
     () => {
       editJson(tree.root, published, (pkg) => void delete pkg['description']);
@@ -191,19 +201,22 @@ test('PKGFR-03: a missing required field is .1, an excluded one .2', () => {
         (manifest) => void manifest['packageJson']['dev']['excluded'].push('scripts'),
       );
     },
-    () => decidePkgfr03(tree.root, tree.manifest()),
+    () => checkRule({ ruleId: 'PKGFR-03', workspaceRoot: tree.root }),
   );
-  const found = lines(decision);
-  assert.ok(found.includes('PKGFR-03.1 ./hardhat/v3/plugin/pkg/package.json'), found.join('\n'));
-  assert.ok(found.includes('PKGFR-03.2 ./hardhat/v3/plugin/package.json'), found.join('\n'));
+  const found = result.findings.map((line) => line.split(':')[0]);
+  assert.ok(found.includes('PKGFR-03.1 ./hardhat/v3/plugin/pkg'), found.join('\n'));
   assert.ok(
-    found.every((line) => /^PKGFR-03\.[12] /.test(line)),
+    found.some((line) => line?.startsWith('PKGFR-03.2 ')),
+    found.join('\n'),
+  );
+  assert.ok(
+    found.every((line) => /^PKGFR-03\.[12] /.test(line ?? '')),
     found.join('\n'),
   );
 });
 
-test('PKGFR-04: key order is .1, scripts order .2, a // key .3', () => {
-  const decision = onMutant(
+test('PKGFR-04: key order is .1, scripts order .2, a // key .3', async () => {
+  const result = await onMutantAsync(
     ['common/package.json'],
     () =>
       editJson(tree.root, 'common/package.json', (pkg) => {
@@ -215,12 +228,12 @@ test('PKGFR-04: key order is .1, scripts order .2, a // key .3', () => {
           scripts: { zz: 'true', aa: 'true' },
         };
       }),
-    () => decidePkgfr04(tree.root, tree.manifest()),
+    () => checkRule({ ruleId: 'PKGFR-04', workspaceRoot: tree.root }),
   );
-  assert.deepEqual(lines(decision), [
+  assert.deepEqual(result.findings.map((line) => line.split(':')[0]).sort(), [
     'PKGFR-04.1 ./common/package.json',
-    'PKGFR-04.3 ./common/package.json',
     'PKGFR-04.2 ./common/package.json',
+    'PKGFR-04.3 ./common/package.json',
   ]);
 });
 

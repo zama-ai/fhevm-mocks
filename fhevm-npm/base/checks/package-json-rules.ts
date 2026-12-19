@@ -83,8 +83,18 @@ function packageJsonFindings(workspaceRoot: string, manifest: NpmManifest, ruleI
   };
 }
 
+const CEL_OWNED_PKGFR: ReadonlySet<string> = new Set([
+  'PKGFR-02.1',
+  'PKGFR-02.2',
+  'PKGFR-03.1',
+  'PKGFR-03.2',
+  'PKGFR-04.3',
+]);
+
 function ownViolations(violations: readonly Violation[], ruleId: PackageJsonRule): readonly Violation[] {
-  return violations.filter((violation) => violation.subRule?.startsWith(`${ruleId}.`) === true);
+  return violations.filter(
+    (violation) => violation.subRule?.startsWith(`${ruleId}.`) === true && !CEL_OWNED_PKGFR.has(violation.subRule),
+  );
 }
 
 /**

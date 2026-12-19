@@ -1,0 +1,3 @@
+// VERSR-01.2: every published package has an entry in versions.json (when versions.json is present).
+!self.packages.exists(k, has(self.packages[k].central)) ? [] :
+  self.packages.filter(k, self.packages[k].kind == 'published' && !has(self.packages[k].central))

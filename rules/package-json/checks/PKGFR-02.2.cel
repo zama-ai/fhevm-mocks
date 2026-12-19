@@ -1,0 +1,6 @@
+// PKGFR-02.2: test-consumer/cjs defines "type": "commonjs" and test-consumer/esm defines "type": "module".
+self.packages.filter(k,
+  (k.endsWith('/test-consumer/cjs')
+    && (!has(self.packages[k].packageJson.type) || self.packages[k].packageJson.type != 'commonjs'))
+  || (k.endsWith('/test-consumer/esm')
+      && (!has(self.packages[k].packageJson.type) || self.packages[k].packageJson.type != 'module')))

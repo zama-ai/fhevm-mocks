@@ -1,0 +1,7 @@
+// PKGFR-03.1: every package defines every field required for its kind in npm-manifest.json#packageJson (except license on published, owned by PAYLR-01.2).
+!has(self.packageJson) ? [] :
+  self.packages.filter(k, (self.packages[k].kind in self.packageJson)
+    && has(self.packageJson[self.packages[k].kind].required)
+    && self.packageJson[self.packages[k].kind].required.exists(f,
+         !(self.packages[k].kind == 'published' && f == 'license')
+         && !(f in self.packages[k].packageJson)))

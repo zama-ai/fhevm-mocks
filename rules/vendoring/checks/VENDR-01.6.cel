@@ -1,0 +1,10 @@
+// VENDR-01.6: every package with vendored entries (or its single dev owner when published) defines a non-empty check:vendored-origin script.
+self.packages.filter(k, has(self.packages[k].vendored)
+  && (self.packages[k].kind == 'published'
+    ? (size(self.packages[k].devOwners) == 1
+       && (!has(self.packages[self.packages[k].devOwners[0]].packageJson.scripts)
+           || !('check:vendored-origin' in self.packages[self.packages[k].devOwners[0]].packageJson.scripts)
+           || self.packages[self.packages[k].devOwners[0]].packageJson.scripts['check:vendored-origin'].trim() == ''))
+    : (!has(self.packages[k].packageJson.scripts)
+       || !('check:vendored-origin' in self.packages[k].packageJson.scripts)
+       || self.packages[k].packageJson.scripts['check:vendored-origin'].trim() == '')))

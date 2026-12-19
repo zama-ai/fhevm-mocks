@@ -77,11 +77,9 @@ export function decideVersr01(workspaceRoot: string, manifest: NpmManifest, git:
   } catch (error) {
     return { violations, undecided: [`VERSR-01 is not decided: ${errorMessage(error)}`] };
   }
-  // .1 is the schema's, above; the graph's own canonical check would report it twice.
+  // .1 is the schema's, above; .2 is decided by VERSR-01.2.cel.
   violations.push(
-    ...validateVersionGraph(manifest, versions).filter(
-      (violation) => violation.subRule === 'VERSR-01.2' || violation.subRule === 'VERSR-01.3',
-    ),
+    ...validateVersionGraph(manifest, versions).filter((violation) => violation.subRule === 'VERSR-01.3'),
   );
   try {
     const exemption = zeroVersionExemption(workspaceRoot, manifest, git);
@@ -148,6 +146,8 @@ export function decideVersr02(workspaceRoot: string, manifest: NpmManifest): Rul
   if (violations.some((violation) => violation.subRule?.startsWith('VERSR-02.') !== true)) {
     return notDecided(`VERSR-02 is not decided: ${VERSIONS_FILE} breaks VERSR-01; run check --rule VERSR-01`);
   }
+  // VERSR-02.1 is decided by VERSR-02.1.cel.
+  violations = violations.filter((violation) => violation.subRule !== 'VERSR-02.1');
   const undecided: string[] = [];
   // Hardhat 2 only: gone with hardhat/v2, and VERSR-02.5 with it.
   if (existsSync(join(workspaceRoot, HH_V2_CONSTANTS_FILE))) {

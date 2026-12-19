@@ -1,0 +1,3 @@
+// PKGFR-04.3: no package.json contains a top-level "//" entry.
+self.packages.filter(k, '//' in self.packages[k].packageJson)
+  .map(k, k == '.' ? './package.json' : k + '/package.json')

@@ -99,7 +99,7 @@ test('on a copy of the real tree with no tag: VERSR-02 and VERSR-03 hold; VERSR-
   }
 });
 
-test('VERSR-01.1 to VERSR-01.3: a schema pattern error, a missing key and a key out of order', () => {
+test('VERSR-01.1 to VERSR-01.3: a schema pattern error, a missing key and a key out of order', async () => {
   const workspace = copyVersioningTree();
   try {
     const manifest = manifestOf(workspace);
@@ -117,8 +117,14 @@ test('VERSR-01.1 to VERSR-01.3: a schema pattern error, a missing key and a key 
       entries.reverse();
       file['packages'] = Object.fromEntries(entries.map(([key, value]) => [key, key === PLUGIN_V3 ? '0.14.2' : value]));
     });
-    assert.deepEqual(lines(decideVersr01(workspace, manifest)), [
-      'VERSR-01.2 ./versions.json',
+    cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'cel'), join(workspace, 'fhevm-npm', 'cel'), { recursive: true });
+    cpSync(join(SOURCE_WORKSPACE, 'rules'), join(workspace, 'rules'), {
+      recursive: true,
+      filter: (path) => !/\/(entries|groups)(\/|$)/.test(path),
+    });
+    const result = await checkRule({ ruleId: 'VERSR-01', workspaceRoot: workspace });
+    assert.deepEqual(result.findings.map((line) => line.split(':')[0]).sort(), [
+      'VERSR-01.2 ./foundry/forge-fhevm-std/pkg',
       'VERSR-01.3 ./versions.json',
     ]);
   } finally {
@@ -126,10 +132,9 @@ test('VERSR-01.1 to VERSR-01.3: a schema pattern error, a missing key and a key 
   }
 });
 
-test('VERSR-02.1, .3 and .5: a package.json, a generated version file and the Hardhat 2 constant off the central version', () => {
+test('VERSR-02.1, .3 and .5: a package.json, a generated version file and the Hardhat 2 constant off the central version', async () => {
   const workspace = copyVersioningTree();
   try {
-    const manifest = manifestOf(workspace);
     editJson(join(packageDirectory(workspace, PLUGIN_V3), 'package.json'), (pkg) => {
       pkg['version'] = '0.14.1';
     });
@@ -145,10 +150,14 @@ test('VERSR-02.1, .3 and .5: a package.json, a generated version file and the Ha
       ),
     );
 
-    const decision = decideVersr02(workspace, manifest);
-    assert.deepEqual(decision.undecided, []);
-    assert.deepEqual(lines(decision), [
-      'VERSR-02.1 ./hardhat/v3/plugin/pkg/package.json',
+    cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'cel'), join(workspace, 'fhevm-npm', 'cel'), { recursive: true });
+    cpSync(join(SOURCE_WORKSPACE, 'rules'), join(workspace, 'rules'), {
+      recursive: true,
+      filter: (path) => !/\/(entries|groups)(\/|$)/.test(path),
+    });
+    const result = await checkRule({ ruleId: 'VERSR-02', workspaceRoot: workspace });
+    assert.deepEqual(result.findings.map((line) => line.split(':')[0]).sort(), [
+      'VERSR-02.1 ./hardhat/v3/plugin/pkg',
       'VERSR-02.3 ./foundry/forge-fhevm-std/pkg/src/StdFhevmVersion.sol',
       `VERSR-02.5 ./${HH_V2_CONSTANTS_FILE}`,
     ]);
