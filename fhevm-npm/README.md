@@ -1,17 +1,58 @@
-# fhevm-npm
+# `@zama-ai/fhevm-repo-rules-core` (`fhevm-npm`)
 
-Autonomous Node-native TypeScript CLI for validating [the npm rules](../rules/fhevm-npm/rules/README.md). It owns its dependencies,
-TypeScript configuration and tests, and imports no code from the surrounding SDK.
+Standalone, Node-native TypeScript rule engine and CLI (`zama-ai/fhevm-repo-rules-core`, mounted here at `fhevm-npm/`).
+It owns its own dependencies, TypeScript configuration, JSON Schemas, generic rule books, registry skills, and tests,
+and statically imports no code from the host repository.
+
+## Standalone Submodule Layout
+
+```text
+fhevm-npm/                              # @zama-ai/fhevm-repo-rules-core
+├── engine/                             # TypeScript engine, CLI, built-in plugins, CEL index, tests
+│   ├── base/                           # Core engine, checks, CEL runtime
+│   ├── cel/                            # CEL rule index (npm-manifest.rules.json)
+│   ├── commands/                       # CLI commands & unified `check --rule <ID> --json`
+│   ├── plugins/                        # Built-in sibling plugins (foundry, generations, vendoring, documentation, live-chains, fhetest)
+│   └── test/                           # Engine, boundary, and standalone smoke tests
+├── rules/                              # 14 generic + built-in plugin rule books + RULE-BOOKS-PREAMBLE.md
+├── schemas/                            # Shared JSON Schemas (contract between engine, rules, and host repo)
+├── skills/                             # Canonical `reg*` registry authoring skills & validator scripts
+├── fhevm-npm.ts                        # 1-line executable entrypoint shim -> ./engine/fhevm-npm.ts
+└── package.json                        # Standalone root package (check, typecheck, test, prettier)
+```
+
+## Extending from a Host Repository
+
+A consuming repository wires repo-local plugins (rule books, deciders, CEL facts, CLI commands, and JSON Schemas) via
+`<repo-root>/repo-rules.config.ts` (or `<repo-root>/fhevm-npm.config.ts`) using Hardhat v3-style `defineConfig`:
+
+```ts
+import { defineConfig } from './fhevm-npm/engine/plugins/contract.ts';
+import { myRepoPlugin } from './repo-plugins/my-repo/index.ts';
+
+export default defineConfig({
+  plugins: [myRepoPlugin],
+});
+```
+
+Repos that only need the built-in plugins omit the config file entirely. Declarative policy data and machine-verifiable
+invariants always stay in `npm-manifest.json`, JSON Schemas, and `.cel` rules.
+
+## Common Commands
 
 ```sh
 npm install
+npm run check                           # typecheck + unit tests
+node ./fhevm-npm.ts check --rule TOPOR-01 --json
+node ./fhevm-npm.ts check cel
+node ./fhevm-npm.ts check json-schemas
+node ./fhevm-npm.ts reg TOPOR-01
 node ./fhevm-npm.ts check names
 node ./fhevm-npm.ts check dependencies
 node ./fhevm-npm.ts check pinned-dependencies
 node ./fhevm-npm.ts check package-json
 node ./fhevm-npm.ts check package-json-paths
 node ./fhevm-npm.ts check workspaces
-node ./fhevm-npm.ts check ownership
 node ./fhevm-npm.ts check scripts
 node ./fhevm-npm.ts check lockfiles
 node ./fhevm-npm.ts check consumer-lockfiles

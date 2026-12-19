@@ -310,6 +310,7 @@ test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
     'CONSR-01.1': second,
     'PAYLR-03.1': second,
     'PKGFR-02.1': second,
+    'PKGFR-02.3': second,
     'TOPOR-03.2': second,
     'TOPOR-04.1': second,
     'TOPOR-04.2': second,
@@ -328,6 +329,7 @@ test('VENDR-01.5: the pins of one live generation from one repository at two com
   pinnedSource(manifest, './host-contracts-cleartext/v14/pkg').commit = '0'.repeat(40);
 
   assert.deepEqual(findings(factsOf(manifest)), {
+    'VENDR-01.4': ['./host-contracts-cleartext/v14/pkg'],
     'VENDR-01.5': ['./host-contracts-cleartext/v14', './host-contracts-cleartext/v14/pkg'],
   });
 });
@@ -339,6 +341,7 @@ test('VENDR-01.5: one repository spelled with .git or a trailing slash is still 
   source.commit = '0'.repeat(40);
 
   assert.deepEqual(findings(factsOf(manifest)), {
+    'VENDR-01.4': ['./host-contracts-cleartext/v14/pkg'],
     'VENDR-01.5': ['./host-contracts-cleartext/v14', './host-contracts-cleartext/v14/pkg'],
   });
 });
@@ -357,10 +360,13 @@ test('VENDR-01.5: a pin without tag at the commit of its generation agrees; at a
   const manifest = realManifest();
   delete pinnedSource(manifest, './host-contracts-cleartext/v14/pkg').tag;
 
-  assert.deepEqual(findings(factsOf(manifest)), {});
+  assert.deepEqual(findings(factsOf(manifest)), {
+    'VENDR-01.4': ['./host-contracts-cleartext/v14/pkg'],
+  });
 
   pinnedSource(manifest, './host-contracts-cleartext/v14/pkg').commit = '0'.repeat(40);
   assert.deepEqual(findings(factsOf(manifest)), {
+    'VENDR-01.4': ['./host-contracts-cleartext/v14/pkg'],
     'VENDR-01.5': ['./host-contracts-cleartext/v14', './host-contracts-cleartext/v14/pkg'],
   });
   assert.match(
@@ -454,9 +460,13 @@ function rulesWorkspace(): string {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-cel-'));
   cpSync(join(SOURCE_WORKSPACE, CEL_RULES_FILE), join(root, CEL_RULES_FILE));
   // The checks folder of every book, as `readCelRules` looks for a rule's expression in each.
-  for (const book of readdirSync(join(SOURCE_WORKSPACE, 'rules'))) {
-    const checks = join(SOURCE_WORKSPACE, 'rules', book, 'checks');
-    if (existsSync(checks)) cpSync(checks, join(root, 'rules', book, 'checks'), { recursive: true });
+  for (const rulesRoot of ['rules', join('fhevm-npm', 'rules')]) {
+    const absRoot = join(SOURCE_WORKSPACE, rulesRoot);
+    if (!existsSync(absRoot)) continue;
+    for (const book of readdirSync(absRoot)) {
+      const checks = join(absRoot, book, 'checks');
+      if (existsSync(checks)) cpSync(checks, join(root, rulesRoot, book, 'checks'), { recursive: true });
+    }
   }
   return root;
 }
@@ -465,9 +475,9 @@ test('a .cel file that no rule of the index names throws, so it never silently s
   const root = rulesWorkspace();
   try {
     assert.equal(readCelRules(root).length, RULES.length);
-    writeFileSync(join(root, 'rules', 'topology', 'checks', 'TOPOR-09.1.cel'), '[]\n');
+    writeFileSync(join(root, 'fhevm-npm', 'rules', 'topology', 'checks', 'TOPOR-09.1.cel'), '[]\n');
 
-    assert.throws(() => readCelRules(root), /names rules\/topology\/checks\/TOPOR-09\.1\.cel/);
+    assert.throws(() => readCelRules(root), /names fhevm-npm\/rules\/topology\/checks\/TOPOR-09\.1\.cel/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -477,13 +487,13 @@ test('a rule whose .cel file is missing, or found in two books, throws', () => {
   const root = rulesWorkspace();
   try {
     cpSync(
-      join(root, 'rules', 'vendoring', 'checks', 'VENDR-01.5.cel'),
-      join(root, 'rules', 'topology', 'checks', 'VENDR-01.5.cel'),
+      join(root, 'fhevm-npm', 'rules', 'vendoring', 'checks', 'VENDR-01.5.cel'),
+      join(root, 'fhevm-npm', 'rules', 'topology', 'checks', 'VENDR-01.5.cel'),
     );
     assert.throws(() => readCelRules(root), /VENDR-01\.5: needs exactly one .*, found 2/);
 
-    rmSync(join(root, 'rules', 'topology', 'checks', 'VENDR-01.5.cel'));
-    rmSync(join(root, 'rules', 'vendoring', 'checks', 'VENDR-01.5.cel'));
+    rmSync(join(root, 'fhevm-npm', 'rules', 'topology', 'checks', 'VENDR-01.5.cel'));
+    rmSync(join(root, 'fhevm-npm', 'rules', 'vendoring', 'checks', 'VENDR-01.5.cel'));
     assert.throws(() => readCelRules(root), /VENDR-01\.5: needs exactly one .*, found 0/);
   } finally {
     rmSync(root, { recursive: true, force: true });
@@ -542,8 +552,8 @@ test('VENDR-01.1: a copy at or below the relPath of a pinned copy is reported', 
 test('VENDR-01.4: a vendoredFrom on an entry without a pinned copy is reported, with or without vendored', () => {
   const facts = factsOf(realManifest());
   const vendoredFrom = { repository: 'https://github.com/zama-ai/fhevm', commit: '0'.repeat(40), from: 'a', to: 'b' };
-  facts.packages['./hardhat/v3/plugin/pkg']!.packageJson.fhevm = { vendoredFrom };
-  facts.packages['./common']!.packageJson.fhevm = { vendoredFrom };
+  (facts.packages['./hardhat/v3/plugin/pkg']! as Record<string, unknown>).vendoredFrom = vendoredFrom;
+  (facts.packages['./common']! as Record<string, unknown>).vendoredFrom = vendoredFrom;
 
   assert.deepEqual(findings(facts), { 'VENDR-01.4': ['./common', './hardhat/v3/plugin/pkg'] });
 });
@@ -605,6 +615,7 @@ test('DISTR-02.1: an entry inside the previous generation that carries a distrib
 
   assert.deepEqual(findings(factsOf(manifest)), {
     'CONSR-01.1': ['./host-contracts-cleartext/v13'],
+    'CONSR-01.2': ['./host-contracts-cleartext/v13/pkg'],
     'DISTR-02.1': ['./host-contracts-cleartext/v13/pkg'],
   });
   assert.match(

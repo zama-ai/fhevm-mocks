@@ -1,4 +1,6 @@
-// TOOLR-02.1: when the workspace uses Foundry (`foundry` section present or any package sets `solidity: true`), npm-manifest.json#foundry.version declares a non-empty Foundry version pin.
-((!has(self.foundry) && !self.packages.exists(k, has(self.packages[k].solidity) && self.packages[k].solidity))
+// TOOLR-02.1: when the workspace uses Foundry (`foundry` section present or any Foundry/Soldeer package), npm-manifest.json#foundry.version declares a non-empty Foundry version pin.
+((!has(self.foundry) && !self.packages.exists(k,
+    (has(self.packages[k].type) && self.packages[k].type == 'foundry')
+    || (has(self.packages[k].distribution) && has(self.packages[k].distribution.soldeer))))
   || (has(self.foundry) && has(self.foundry.version) && self.foundry.version.trim() != ''))
   ? [] : ['./npm-manifest.json']
