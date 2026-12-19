@@ -479,19 +479,51 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/dependencies/definitions/groups",
+          "relPath": "./rules/deps/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/dependencies/howtos/groups",
+          "relPath": "./rules/deps/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/dependencies/issues/groups",
+          "relPath": "./rules/deps/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/dependencies/rules/groups",
+          "relPath": "./rules/deps/rules/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/public-api/definitions/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/public-api/howtos/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/public-api/issues/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/public-api/rules/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/documentation/definitions/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/documentation/howtos/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/documentation/issues/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/documentation/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
