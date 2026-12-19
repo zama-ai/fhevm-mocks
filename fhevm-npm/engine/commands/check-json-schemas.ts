@@ -7,16 +7,25 @@ import type { CheckCommand } from '../base/command.ts';
 import type { Violation, ViolationTag } from '../base/diagnostics.ts';
 
 const SCHEMA_DIRECTORY = join('fhevm-npm', 'schemas');
-const REQUIRED_JSON_FILES = [
-  'npm-manifest.json',
-  'versions.json',
-  'cleartext-config.json',
-  'fhevm-chains.config.json',
-  'fhevm-network-groups.config.json',
-  'fhetest-deployments.json',
-  'test-ports.config.json',
-  'fhevm-npm/engine/cel/npm-manifest.rules.json',
-] as const;
+
+/** Core JSON files required in every repository that uses this engine. */
+const CORE_REQUIRED_JSON_FILES = ['npm-manifest.json', 'fhevm-npm/engine/cel/npm-manifest.rules.json'] as const;
+
+/**
+ * Optional feature / plugin JSON files at the workspace root, paired with the schema they own.
+ * When the JSON file exists in a workspace, it is validated and its schema must be referenced;
+ * when absent (e.g. a repo that does not use that feature/plugin), neither is required.
+ */
+const OPTIONAL_ROOT_JSON_BY_SCHEMA: Readonly<Record<string, string>> = {
+  'versions.schema.json': 'versions.json',
+  'cleartext-config.schema.json': 'cleartext-config.json',
+  'fhevm-chains.config.schema.json': 'fhevm-chains.config.json',
+  'fhevm-network-groups.config.schema.json': 'fhevm-network-groups.config.json',
+  'fhetest-deployments.schema.json': 'fhetest-deployments.json',
+  'test-ports.config.schema.json': 'test-ports.config.json',
+};
+
+const EXPORT_MANIFEST_SCHEMA = 'export-manifest.schema.json';
 
 type JsonObject = Readonly<Record<string, unknown>>;
 
@@ -25,7 +34,7 @@ export const checkJsonSchemas: CheckCommand = (context) => {
   const schemaDirectory = join(context.workspaceRoot, SCHEMA_DIRECTORY);
   const violations: Violation[] = [];
   const validators = loadSchemas(schemaDirectory, context.workspaceRoot, violations);
-  const targets = jsonTargets(context.workspaceRoot, Object.keys(context.manifest.packages));
+  const { targets, hasExportManifests } = jsonTargets(context.workspaceRoot, Object.keys(context.manifest.packages));
   const referencedSchemas = new Set<string>();
 
   for (const target of targets) {
@@ -76,6 +85,10 @@ export const checkJsonSchemas: CheckCommand = (context) => {
 
   for (const schemaPath of validators.keys()) {
     if (referencedSchemas.has(schemaPath)) continue;
+    const schemaName = relative(schemaDirectory, schemaPath);
+    if (schemaName === EXPORT_MANIFEST_SCHEMA && !hasExportManifests) continue;
+    const optionalFile = OPTIONAL_ROOT_JSON_BY_SCHEMA[schemaName];
+    if (optionalFile !== undefined && !existsSync(join(context.workspaceRoot, optionalFile))) continue;
     violations.push({
       rule: 'json-schema-coverage',
       packageKey: displayPath(context.workspaceRoot, schemaPath),
@@ -133,13 +146,24 @@ function loadSchemas(
   return validators;
 }
 
-function jsonTargets(workspaceRoot: string, packageKeys: readonly string[]): string[] {
-  const targets = REQUIRED_JSON_FILES.map((file) => join(workspaceRoot, file));
+function jsonTargets(
+  workspaceRoot: string,
+  packageKeys: readonly string[],
+): { readonly targets: string[]; readonly hasExportManifests: boolean } {
+  const targets = CORE_REQUIRED_JSON_FILES.map((file) => join(workspaceRoot, file));
+  for (const file of Object.values(OPTIONAL_ROOT_JSON_BY_SCHEMA)) {
+    const abs = join(workspaceRoot, file);
+    if (existsSync(abs)) targets.push(abs);
+  }
+  let hasExportManifests = false;
   for (const packageKey of packageKeys) {
     const exportManifest = join(workspaceRoot, packageKey, 'export.manifest.json');
-    if (existsSync(exportManifest)) targets.push(exportManifest);
+    if (existsSync(exportManifest)) {
+      hasExportManifests = true;
+      targets.push(exportManifest);
+    }
   }
-  return [...new Set(targets)].sort();
+  return { targets: [...new Set(targets)].sort(), hasExportManifests };
 }
 
 function readJsonObject(

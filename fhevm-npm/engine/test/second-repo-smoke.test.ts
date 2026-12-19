@@ -129,10 +129,11 @@ function runCli(
   return { status: result.status, stdout: result.stdout, stderr: result.stderr };
 }
 
-test('synthetic 2nd repo: check cel, check names, check workspaces, and check package-json pass with zero repo plugins', () => {
+test('synthetic 2nd repo: check json-schemas, check cel, check names, check workspaces, and check package-json pass with zero repo plugins', () => {
   const repo = createSecondRepo();
   try {
     for (const args of [
+      ['check', 'json-schemas'],
       ['check', 'cel'],
       ['check', 'names'],
       ['check', 'workspaces'],
