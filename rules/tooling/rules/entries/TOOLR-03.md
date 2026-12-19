@@ -28,9 +28,11 @@ and `compile` through same-package `npm run` references.
 
 **TOOLR-03.3** Every package with one or more `generate:*` scripts defines non-empty `generate` and `clean:generated`
 scripts; no package defines `generate` or `clean:generated` without a `generate:*` script. Every `generate:*` script
-except `generate:genesis` and `generate:patch-sites` is reachable from `generate` through same-package `npm run`
-references. `clean:generated` (expanding same-package `npm run` references) deletes every file written by the package's
-`generate:*` scripts, including every output declared in `export.manifest.json` when that file exists.
+not listed in `npm-manifest.json#tooling.unaggregatedGenerators` is reachable from `generate` through same-package
+`npm run` references, and every entry in `tooling.unaggregatedGenerators` starts with `generate:` and names a script
+declared by at least one package. `clean:generated` (expanding same-package `npm run` references) deletes every file
+written by the package's `generate:*` scripts, including every output declared in
+`npm-manifest.json#tooling.exportManifestFile` when that file exists.
 
 **TOOLR-03.4** Every TOPOD-13 private development package defines a non-empty `clean` script. Expanding same-package
 `npm run` references in `clean`: if any script of the package invokes `tsc`, `clean` deletes `.tsbuildinfo` files

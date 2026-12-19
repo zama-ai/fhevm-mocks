@@ -2,7 +2,7 @@
 id: TOOLR-06
 tag: GAP
 group: Tooling
-short: Every local test node port is allocated in `test-ports.config.json`, with non-overlapping ranges and exact source parity.
+short: Every local test node port is allocated in the TOOLD-04 test port registry, with non-overlapping ranges and exact source parity.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
@@ -15,11 +15,11 @@ Terms: TOPOD-01 workspace root, GENED-02 live generation, GENED-04 rotation, TOO
 
 Scope: TOOLD-04 and every test or script starting a local test node in `{param:root}`.
 
-**TOOLR-06.1** TOOLD-04 (`{param:root}/test-ports.config.json`) conforms to
-`fhevm-npm/schemas/test-ports.config.schema.json` and contains exactly `shared`, `foundry/forge-fhevm-std`, and every
-GENED-02 live generation (current and previous, keyed by workspace-relative path without leading `./`), with no missing
-or extra groups. At a GENED-04 rotation, the incoming generation gains a new group above all existing ranges, the
-outgoing generation keeps its range and drops removed suites, and the retired generation's group is removed.
+**TOOLR-06.1** TOOLD-04 conforms to its schema and contains exactly `npm-manifest.json#tooling.testPorts.staticGroups`
+(which must be disjoint from live generations) plus every GENED-02 live generation (current and previous, keyed by
+workspace-relative path without leading `./`), with no missing or extra groups. At a GENED-04 rotation, the incoming
+generation gains a new group above all existing ranges, the outgoing generation keeps its range and drops removed
+suites, and the retired generation's group is removed.
 
 **TOOLR-06.2** Every group's `range` (`[first, last]`) has `first <= last`, groups are ordered by strictly increasing
 non-overlapping ranges, every port lies within its group's range, and ports within each group are ordered by strictly

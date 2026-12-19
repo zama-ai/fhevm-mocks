@@ -101,9 +101,11 @@ and `compile` through same-package `npm run` references.
 
 **TOOLR-03.3** Every package with one or more `generate:*` scripts defines non-empty `generate` and `clean:generated`
 scripts; no package defines `generate` or `clean:generated` without a `generate:*` script. Every `generate:*` script
-except `generate:genesis` and `generate:patch-sites` is reachable from `generate` through same-package `npm run`
-references. `clean:generated` (expanding same-package `npm run` references) deletes every file written by the package's
-`generate:*` scripts, including every output declared in `export.manifest.json` when that file exists.
+not listed in `npm-manifest.json#tooling.unaggregatedGenerators` is reachable from `generate` through same-package
+`npm run` references, and every entry in `tooling.unaggregatedGenerators` starts with `generate:` and names a script
+declared by at least one package. `clean:generated` (expanding same-package `npm run` references) deletes every file
+written by the package's `generate:*` scripts, including every output declared in
+`npm-manifest.json#tooling.exportManifestFile` when that file exists.
 
 **TOOLR-03.4** Every TOPOD-13 private development package defines a non-empty `clean` script. Expanding same-package
 `npm run` references in `clean`: if any script of the package invokes `tsc`, `clean` deletes `.tsbuildinfo` files
@@ -162,7 +164,7 @@ conforms to TOOLD-03.
 
 ## TOOLR-05 `[HOLD]`
 
-> No file in the workspace configures, declares, installs, or names Solhint.
+> No file in the workspace configures, declares, installs, or names any tool listed in `npm-manifest.json#tooling.forbiddenTools`.
 
 Parameters:
 
@@ -172,24 +174,27 @@ Parameters:
 
 Terms: TOPOD-01 workspace root, TOPOD-08 dev package.
 
-Scope: `{param:root}` (excluding `.git`, `tarballs`, and `docs/`).
+Scope: `{param:root}` (excluding `.git`, `tarballs`, and `docs/`), for every `<tool>` in
+`npm-manifest.json#tooling.forbiddenTools`.
 
-**TOOLR-05.1** No file or directory whose name starts with `.solhint` or `solhint.config.` exists anywhere in
+**TOOLR-05.1** No file or directory whose name starts with `.<tool>` or `<tool>.config.` exists anywhere in
 `{param:root}` (excluding `node_modules`).
 
-**TOOLR-05.2** No `package.json` in `{param:root}` (excluding `node_modules`) contains the substring `solhint`.
+**TOOLR-05.2** Every `<tool>` in `npm-manifest.json#tooling.forbiddenTools` is also listed in
+`npm-manifest.json#dependencies.forbidden`, and no `package.json` in `{param:root}` (excluding `node_modules`) contains
+the substring `<tool>`.
 
-**TOOLR-05.3** No `node_modules/.bin/solhint` binary exists anywhere in `{param:root}`.
+**TOOLR-05.3** No `node_modules/.bin/<tool>` binary exists anywhere in `{param:root}`.
 
 **TOOLR-05.4** No `.sol` file owned by a TOPOD-08 dev package containing `foundry.toml` (excluding vendored roots
 declared in `npm-manifest.json#packages.<key>.vendored[].relPath` and generated directories `broadcast`, `cache`,
-`dependencies`, `node_modules`, `out`) contains the substring `solhint`.
+`dependencies`, `node_modules`, `out`) contains the substring `<tool>`.
 
 <a id="toolr-06"></a>
 
 ## TOOLR-06 `[GAP]`
 
-> Every local test node port is allocated in `test-ports.config.json`, with non-overlapping ranges and exact source parity.
+> Every local test node port is allocated in the TOOLD-04 test port registry, with non-overlapping ranges and exact source parity.
 
 Parameters:
 
@@ -203,11 +208,11 @@ Terms: TOPOD-01 workspace root, GENED-02 live generation, GENED-04 rotation, TOO
 
 Scope: TOOLD-04 and every test or script starting a local test node in `{param:root}`.
 
-**TOOLR-06.1** TOOLD-04 (`{param:root}/test-ports.config.json`) conforms to
-`fhevm-npm/schemas/test-ports.config.schema.json` and contains exactly `shared`, `foundry/forge-fhevm-std`, and every
-GENED-02 live generation (current and previous, keyed by workspace-relative path without leading `./`), with no missing
-or extra groups. At a GENED-04 rotation, the incoming generation gains a new group above all existing ranges, the
-outgoing generation keeps its range and drops removed suites, and the retired generation's group is removed.
+**TOOLR-06.1** TOOLD-04 conforms to its schema and contains exactly `npm-manifest.json#tooling.testPorts.staticGroups`
+(which must be disjoint from live generations) plus every GENED-02 live generation (current and previous, keyed by
+workspace-relative path without leading `./`), with no missing or extra groups. At a GENED-04 rotation, the incoming
+generation gains a new group above all existing ranges, the outgoing generation keeps its range and drops removed
+suites, and the retired generation's group is removed.
 
 **TOOLR-06.2** Every group's `range` (`[first, last]`) has `first <= last`, groups are ordered by strictly increasing
 non-overlapping ranges, every port lies within its group's range, and ports within each group are ordered by strictly
