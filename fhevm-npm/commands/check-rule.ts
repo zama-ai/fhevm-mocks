@@ -37,6 +37,7 @@ import {
 import type { DeploymentsGit } from '../base/checks/deployments.ts';
 import { decideDeplr01, decideDeplr02, decideDeplr03, decideDeplr04 } from '../base/checks/deployments-rules.ts';
 import { decidePaylr01, decidePaylr03, decidePaylr04 } from '../base/checks/payload-contents-rules.ts';
+import { decideConsr01, decideConsr02, decideConsr03, decideConsr04 } from '../base/checks/consumer-tests-rules.ts';
 import {
   type LiveChainsReaders,
   decideLiver01,
@@ -252,6 +253,10 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'PAYLR-01': (input: RuleChecksInput) => decidePaylr01(input.workspaceRoot, input.manifest),
   'PAYLR-03': (input: RuleChecksInput) => decidePaylr03(input.workspaceRoot, input.manifest),
   'PAYLR-04': (input: RuleChecksInput) => decidePaylr04(input.workspaceRoot, input.manifest),
+  'CONSR-01': (input: RuleChecksInput) => decideConsr01(input.workspaceRoot, input.manifest),
+  'CONSR-02': () => decideConsr02(),
+  'CONSR-03': (input: RuleChecksInput) => decideConsr03(input.workspaceRoot),
+  'CONSR-04': (input: RuleChecksInput) => decideConsr04(input.workspaceRoot, input.manifest),
 };
 
 /**
