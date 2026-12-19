@@ -37,6 +37,13 @@ test('boundary: no file anywhere inside fhevm-npm/ statically imports from repo-
   }
 });
 
+test('boundary: no file inside fhevm-npm/plugins/ contains any cleartext logic or reference', () => {
+  for (const file of collectTsFiles(join(TOOL_ROOT, 'plugins'))) {
+    const source = readFileSync(file, 'utf8');
+    assert.ok(!/cleartext/i.test(source), `${file} must not contain cleartext logic`);
+  }
+});
+
 test('loadWorkspacePlugins loads fhevm-npm.config.ts dynamically from the workspace root', async () => {
   const plugins = await loadWorkspacePlugins(WORKSPACE_ROOT);
   const names = plugins.map((p) => p.name);
@@ -44,6 +51,8 @@ test('loadWorkspacePlugins loads fhevm-npm.config.ts dynamically from the worksp
   assert.ok(names.includes('generations'));
   assert.ok(names.includes('vendoring'));
   assert.ok(names.includes('documentation'));
+  assert.ok(names.includes('live-chains'));
+  assert.ok(names.includes('fhetest'));
   assert.ok(names.includes('fhevm-mocks'));
 });
 
@@ -84,10 +93,12 @@ test('celFacts with zero plugins omits repo-specific facts while all CEL rules s
   const loaded = await loadWorkspacePlugins(WORKSPACE_ROOT);
   const withPlugins = celFacts(WORKSPACE_ROOT, manifest, loaded);
   assert.ok('liveChains' in withPlugins);
+  assert.ok('fhetest' in withPlugins);
   assert.ok('cleartextGenerations' in withPlugins);
 
   const withoutPlugins = celFacts(WORKSPACE_ROOT, manifest, []);
   assert.ok(!('liveChains' in withoutPlugins));
+  assert.ok(!('fhetest' in withoutPlugins));
   assert.ok(!('cleartextGenerations' in withoutPlugins));
 
   // Cross-book CEL guards (`has(...)`) ensure every rule degrades cleanly without crashing.

@@ -41,7 +41,7 @@ export type RepoRulesPlugin = {
   readonly books?: readonly JsonRuleBook[];
   /** Rule deciders owned by this plugin, keyed by RuleId (e.g. "GENER-01"). */
   readonly deciders?: Readonly<Record<string, PluginRuleDecider>>;
-  /** Extra top-level keys merged into `celFacts` (e.g. `liveChains`, `cleartextGenerations`). */
+  /** Extra top-level keys merged into `celFacts` (e.g. `liveChains`, `fhetest`). */
   readonly celFacts?: (workspaceRoot: string, manifest: NpmManifest) => Readonly<Record<string, unknown>>;
 };
 

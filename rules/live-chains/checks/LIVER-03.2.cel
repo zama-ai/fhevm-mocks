@@ -1,6 +1,6 @@
 // LIVER-03.2: every entry in fhetest-deployments.json names a group and host of fhevm-chains.config.json with matching chainId.
-(!has(self.liveChains) || !has(self.liveChains.fhetestDeployments)) ? [] :
-  self.liveChains.fhetestDeployments
+(!has(self.liveChains) || !has(self.fhetest) || !has(self.fhetest.deployments)) ? [] :
+  self.fhetest.deployments
     .filter(d, !self.liveChains.chainGroups.exists(g,
       g.group == d.group && g.hosts.exists(h, h.name == d.host && int(h.chainId) == int(d.chainId))))
     .map(d, ['./fhetest-deployments.json#' + d.key, 'host or chainId disagrees with fhevm-chains.config.json'])

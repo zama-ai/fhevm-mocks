@@ -1,5 +1,5 @@
 // LIVER-03.1: every entry in fhetest-deployments.json has seededAtBlock >= deployedAtBlock.
-(!has(self.liveChains) || !has(self.liveChains.fhetestDeployments)) ? [] :
-  self.liveChains.fhetestDeployments
+(!has(self.fhetest) || !has(self.fhetest.deployments)) ? [] :
+  self.fhetest.deployments
     .filter(d, int(d.seededAtBlock) < int(d.deployedAtBlock))
     .map(d, ['./fhetest-deployments.json#' + d.key, 'seededAtBlock is before deployedAtBlock'])
