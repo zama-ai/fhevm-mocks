@@ -35,6 +35,8 @@ export type RegListInput = {
    * the IDs of its definitions, its rules and its how-tos. Absent for every ID.
    */
   readonly head?: string | undefined;
+  /** Keep only books of this kind, such as `issues`, `rules`, `definitions`, or `howtos`. Absent for every kind. */
+  readonly kind?: string | undefined;
 };
 
 /** The text that `reg` prints, or why it found nothing. */
@@ -213,13 +215,23 @@ export function regHasBook(input: RegListInput & { readonly head: string }): boo
   return selectBooks(input).length > 0;
 }
 
+/** True when at least one book under `rulesRoot` has the given `kind`, such as `issues` or `rules`. */
+export function regHasKind(input: RegListInput & { readonly kind: string }): boolean {
+  return loadBooks(input).some((book: Book) => book.kind === input.kind);
+}
+
 function selectBooks(input: RegListInput): Book[] {
-  const books = loadBooks(input);
+  const all = loadBooks(input);
+  const books = input.kind === undefined ? all : all.filter((book: Book) => book.kind === input.kind);
   const head = input.head;
   if (head === undefined) return books;
 
   const exact = books.filter((book: Book) => book.head === head);
   if (exact.length > 0) return exact;
+
+  if (input.kind !== undefined) {
+    return books.filter((book: Book) => head !== '' && book.prefix === head);
+  }
 
   return books
     .filter((book: Book) => head !== '' && book.prefix === head && AREA_KINDS.includes(book.kind))

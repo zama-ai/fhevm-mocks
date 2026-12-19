@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { RegLookup } from '../base/reg.ts';
-import { isEntryId, regHasBook, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
+import { isEntryId, regHasBook, regHasKind, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
 
 /** The books and their kinds, in the repository that holds this tool (repo-local first, then vendored core). */
 const RULES_ROOT: readonly string[] = [
@@ -28,6 +28,7 @@ export type RegCommandInput =
   | {
       readonly mode: 'list';
       readonly head?: string | undefined;
+      readonly kind?: string | undefined;
     };
 
 /**
@@ -49,13 +50,17 @@ export function regCommand(input: RegCommandInput): number {
 
   if (input.mode === 'list') {
     const books = { rulesRoot: RULES_ROOT, kindsRoot: KINDS_ROOT };
-    if (input.head !== undefined && !regHasBook({ ...books, head: input.head })) {
+    if (input.kind !== undefined && !regHasKind({ ...books, kind: input.kind })) {
+      console.error(`🛑 no book has kind '${input.kind}'`);
+      return 1;
+    }
+    if (input.head !== undefined && !regHasBook({ ...books, head: input.head, kind: input.kind })) {
       console.error(
         `🛑 no book holds IDs that start with '${input.head}-', and no area has the prefix '${input.head}'`,
       );
       return 1;
     }
-    const ids = regList({ ...books, head: input.head });
+    const ids = regList({ ...books, head: input.head, kind: input.kind });
     if (ids.length > 0) console.log(ids.join('\n'));
     return 0;
   }

@@ -610,3 +610,32 @@ test('regFixingHowtos maps each sub-rule to the live how-tos that list it in fix
     'TOPOR-03.2': ['TOPOH-10'],
   });
 });
+
+test('reg --list --kind filters books by kind, combines with area prefix, and rejects unknown kinds', () => {
+  const issues = spawnSync(process.execPath, [CLI, 'reg', '--list', '--kind', 'issues'], { encoding: 'utf8' });
+  assert.equal(issues.status, 0, issues.stderr);
+  const lines = issues.stdout.trim().split('\n');
+  assert.ok(lines.includes('TOPOI-03'));
+  assert.ok(lines.includes('DEPLI-01'));
+  assert.ok(!lines.includes('TOPOR-01'));
+  assert.ok(!lines.includes('TOPOD-01'));
+
+  const topoIssues = spawnSync(process.execPath, [CLI, 'reg', '--list', 'TOPO', '--kind', 'issues'], {
+    encoding: 'utf8',
+  });
+  assert.equal(topoIssues.status, 0, topoIssues.stderr);
+  assert.ok(
+    topoIssues.stdout
+      .trim()
+      .split('\n')
+      .every((id) => id.startsWith('TOPOI-')),
+  );
+
+  const unknown = spawnSync(process.execPath, [CLI, 'reg', '--list', '--kind', 'nonexistent'], { encoding: 'utf8' });
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /no book has kind 'nonexistent'/);
+
+  const withoutList = spawnSync(process.execPath, [CLI, 'reg', 'TOPOR-01', '--kind', 'rules'], { encoding: 'utf8' });
+  assert.equal(withoutList.status, 2);
+  assert.match(withoutList.stderr, /--kind requires --list/);
+});

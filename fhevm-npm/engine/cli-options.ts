@@ -1267,6 +1267,7 @@ Why:
         'its sub-rule IDs. ' +
         'Exit 1 when <head> names no book and no area',
     )
+    .option('--kind <kind>', 'with --list, keep only books of this kind, such as issues, rules, definitions, or howtos')
     .action((id: string | undefined, options: RawRegOptions) => {
       regQuery = regCommandInput({
         id,
@@ -2166,6 +2167,7 @@ type RawRegOptions = {
   readonly exists: boolean;
   readonly sections: boolean;
   readonly list?: string | true | undefined;
+  readonly kind?: string | undefined;
 };
 
 type RegCommandInputSource = {
@@ -2186,8 +2188,11 @@ function regCommandInput(input: RegCommandInputSource): RegCommandInput {
     return {
       mode: 'list',
       head: options.list === true ? undefined : options.list,
+      kind: options.kind,
     };
   }
+
+  if (options.kind !== undefined) throw new Error('reg --kind requires --list.');
 
   if (id === undefined) throw new Error('reg needs an ID, such as TOPOD-02, or --list.');
 
