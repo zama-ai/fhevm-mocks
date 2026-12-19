@@ -10,4 +10,6 @@
     || (has(self.packages[k].dependencyExceptions)
         && self.packages[k].dependencyExceptions.exists(exc,
              !['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
-               (f in self.packages[k].packageJson) && (exc in self.packages[k].packageJson[f])))))
+               (f in self.packages[k].packageJson)
+               && self.packages[k].packageJson[f].exists(d,
+                    d == exc || self.packages[k].packageJson[f][d].startsWith('npm:' + exc + '@'))))))

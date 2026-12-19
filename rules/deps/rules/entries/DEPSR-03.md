@@ -1,12 +1,10 @@
 ---
 id: DEPSR-03
-tag: GAP
+tag: HOLD
 group: Dependencies
 short: Forbidden dependencies require exact package exceptions, and manifest-pinned dependencies match verbatim across manifests and lockfiles.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - DEPSI-05
 ---
 
 ## Rule

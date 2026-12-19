@@ -56,20 +56,6 @@ exists, a task-scoped prompt covers added or modified files under published pack
 
 Affects DEPSR-02.
 
-<a id="depsi-05"></a>
-
-## DEPSI-05: Pinned dependency check does not enforce role-alias ownership on current generation `[TODO]`
-
-> DEPSR-03.2 does not check that `<name>-prev<k>` role aliases appear only on the current GENED-02 live generation.
-
-#### Gap
-
-`DEPSR-03.2.cel` and `validatePinnedDependencies` compare pinned specs verbatim but do not verify that role-named
-aliases (`<name>-prev<k>`) are declared only by the current GENED-02 live generation (not shared helpers or previous
-generations).
-
-Affects DEPSR-03.
-
 <a id="depsi-06"></a>
 
 ## DEPSI-06: Root pin check does not require shared deps at root or check cluster roots `[TODO]`

@@ -1,11 +1,16 @@
-// DEPSR-03.2: every package repeats npm-manifest.json#dependencies.pinned specs verbatim, and every pin is used.
+// DEPSR-03.2: every package repeats npm-manifest.json#dependencies.pinned specs verbatim, every pin is used, and -prev<k> role aliases appear only on a current generation.
 (!has(self.dependencies) || !has(self.dependencies.pinned)) ? [] :
   self.packages.filter(k,
     ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
       (f in self.packages[k].packageJson)
       && self.packages[k].packageJson[f].exists(d,
            (d in self.dependencies.pinned)
-           && self.packages[k].packageJson[f][d] != self.dependencies.pinned[d])))
+           && (self.packages[k].packageJson[f][d] != self.dependencies.pinned[d]
+               || (d.matches('^.*-prev[0-9]+$')
+                   && !(has(self.generations)
+                        && self.generations.exists(fam,
+                             k == self.generations[fam].current
+                             || k.startsWith(self.generations[fam].current + '/'))))))))
   + self.dependencies.pinned.filter(p,
       !self.packages.exists(k,
         ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
