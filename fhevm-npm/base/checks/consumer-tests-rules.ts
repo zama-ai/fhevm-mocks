@@ -42,30 +42,37 @@ export function decideConsr02(): RuleDecision {
 }
 
 /**
- * CONSR-03: name resolution (.1) and `nodenext` declaration probe (.2) run inside `test-consumer`; Hardhat v2's
- * dedicated `node10` declaration trace (.3) is verified offline.
+ * CONSR-03: name resolution (.1) and `nodenext` declaration probe (.2) run inside `test-consumer`; dedicated
+ * module-resolution declaration traces listed in `npm-manifest.json#consumerTests.resolutionProbes` (.3) are verified
+ * offline.
  */
-export function decideConsr03(workspaceRoot: string): RuleDecision {
+export function decideConsr03(workspaceRoot: string, manifest?: NpmManifest): RuleDecision {
   const violations: Violation[] = [];
-  const tracePath = join(workspaceRoot, HH_V2_NODE10_TRACE_TEST);
-  const hhV2PluginDir = join(workspaceRoot, 'hardhat', 'v2', 'plugin');
+  const probes = manifest?.consumerTests?.resolutionProbes ?? [
+    { package: './hardhat/v2/plugin', moduleResolution: 'node10', testFile: 'test/node10-cjs-resolution.test.ts' },
+  ];
 
-  if (existsSync(hhV2PluginDir)) {
+  for (const probe of probes) {
+    const pkgRel = probe.package.replace(/^\.\//, '');
+    const pkgDir = join(workspaceRoot, pkgRel);
+    if (!existsSync(pkgDir)) continue;
+    const relTestPath = `${pkgRel}/${probe.testFile}`;
+    const tracePath = join(workspaceRoot, relTestPath);
     if (!existsSync(tracePath)) {
       violations.push({
         rule: 'package-json',
         subRule: 'CONSR-03.3',
-        packageKey: `./${HH_V2_NODE10_TRACE_TEST}`,
-        message: 'missing Hardhat v2 node10 declaration trace test',
+        packageKey: `./${relTestPath}`,
+        message: `missing ${probe.moduleResolution} declaration trace test`,
       });
     } else {
       const content = readFileSync(tracePath, 'utf8');
-      if (!content.includes('node10') || !content.includes('traceResolution')) {
+      if (!content.includes(probe.moduleResolution) || !content.includes('traceResolution')) {
         violations.push({
           rule: 'package-json',
           subRule: 'CONSR-03.3',
-          packageKey: `./${HH_V2_NODE10_TRACE_TEST}`,
-          message: 'must trace declaration resolution under node10 (`traceResolution`)',
+          packageKey: `./${relTestPath}`,
+          message: `must trace declaration resolution under ${probe.moduleResolution} (\`traceResolution\`)`,
         });
       }
     }

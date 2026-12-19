@@ -46,10 +46,12 @@ export const packageJsonFieldOrder = [
 
 const fieldPositions = new Map<string, number>(packageJsonFieldOrder.map((field, index) => [field, index]));
 
-export function sortPackageJsonFields(fields: readonly string[]): readonly string[] {
+export function sortPackageJsonFields(fields: readonly string[], order?: readonly string[]): readonly string[] {
+  const positions =
+    order === undefined ? fieldPositions : new Map<string, number>(order.map((field, index) => [field, index]));
   return [...fields].sort((left, right) => {
-    const leftPosition = fieldPositions.get(left);
-    const rightPosition = fieldPositions.get(right);
+    const leftPosition = positions.get(left);
+    const rightPosition = positions.get(right);
     if (leftPosition !== undefined && rightPosition !== undefined) return leftPosition - rightPosition;
     if (leftPosition !== undefined) return -1;
     if (rightPosition !== undefined) return 1;

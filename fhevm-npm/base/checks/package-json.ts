@@ -17,7 +17,7 @@ export function validatePackageJson(
   for (const pkg of packages) {
     const packageJsonKey = pkg.key === '.' ? './package.json' : `${pkg.key}/package.json`;
     const actualFields = Object.keys(pkg.packageJson);
-    const expectedFields = sortPackageJsonFields(actualFields);
+    const expectedFields = sortPackageJsonFields(actualFields, policies.fieldOrder);
     if (actualFields.some((field, index) => field !== expectedFields[index])) {
       violations.push({
         rule: 'NR-11',
@@ -69,14 +69,15 @@ export function validatePackageJson(
     }
 
     if (pkg.inventory.kind === 'published') {
+      const expectedLicense = policies.published?.license ?? 'BSD-3-Clause-Clear';
       // No devDependencies on an npm-distributed payload: TOPOR-05.4, a CEL rule (`check cel`).
-      if (pkg.packageJson.license !== 'BSD-3-Clause-Clear') {
+      if (pkg.packageJson.license !== expectedLicense) {
         const actualLicense =
           typeof pkg.packageJson.license === 'string' ? `"${pkg.packageJson.license}"` : '<missing>';
         violations.push({
           rule: 'NR-53',
           packageKey: packageJsonKey,
-          message: `published package must set "license": "BSD-3-Clause-Clear"; found ${actualLicense}`,
+          message: `published package must set "license": "${expectedLicense}"; found ${actualLicense}`,
         });
       }
       if (!isFile(join(pkg.directory, 'LICENSE'))) {

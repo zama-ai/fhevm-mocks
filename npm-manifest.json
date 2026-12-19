@@ -215,9 +215,53 @@
     "TS_NODE_TRANSPILE_ONLY"
   ],
   "packageJson": {
+    "fieldOrder": [
+      "name",
+      "version",
+      "description",
+      "private",
+      "license",
+      "type",
+      "author",
+      "contributors",
+      "funding",
+      "homepage",
+      "repository",
+      "bugs",
+      "keywords",
+      "engines",
+      "packageManager",
+      "os",
+      "cpu",
+      "main",
+      "module",
+      "browser",
+      "types",
+      "typings",
+      "typesVersions",
+      "sideEffects",
+      "files",
+      "exports",
+      "imports",
+      "bin",
+      "man",
+      "workspaces",
+      "scripts",
+      "config",
+      "dependencies",
+      "devDependencies",
+      "peerDependencies",
+      "peerDependenciesMeta",
+      "optionalDependencies",
+      "bundledDependencies",
+      "overrides",
+      "publishConfig",
+      "fhevm"
+    ],
     "published": {
       "required": ["name", "version", "description", "license", "repository"],
-      "excluded": []
+      "excluded": [],
+      "license": "BSD-3-Clause-Clear"
     },
     "dev": {
       "required": [],
@@ -242,6 +286,37 @@
     "workspace-root": {
       "required": [],
       "excluded": []
+    }
+  },
+  "vendoring": {
+    "packageJsonField": ["fhevm", "vendoredFrom"]
+  },
+  "versioning": {
+    "neverReleasedGenerations": ["0.15"],
+    "derivedVersionSpots": [
+      {
+        "file": "hardhat/v2/plugin/pkg/src/internal/constants.ts",
+        "dependency": "@fhevm/host-contracts-cleartext",
+        "syncCommand": "./fhevm-npm-cli sync hh-v2-constants"
+      }
+    ]
+  },
+  "consumerTests": {
+    "resolutionProbes": [
+      {
+        "package": "./hardhat/v2/plugin",
+        "moduleResolution": "node10",
+        "testFile": "test/node10-cjs-resolution.test.ts"
+      }
+    ]
+  },
+  "lockfiles": {
+    "supplyChainGuard": {
+      "tool": "safe-chain",
+      "minAgeHours": 48,
+      "malwareListUrl": "https://malware-list.aikido.dev/malware_predictions.json",
+      "exclusionsEnvVar": "SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS",
+      "checkCommand": "make check-safechain"
     }
   },
   "packages": {

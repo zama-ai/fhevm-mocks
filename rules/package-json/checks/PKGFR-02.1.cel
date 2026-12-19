@@ -1,4 +1,8 @@
-// PKGFR-02.1: every non-consumer package.json defines "type" as "module" or "commonjs".
-self.packages.filter(k, !k.endsWith('/test-consumer/cjs') && !k.endsWith('/test-consumer/esm')
+// PKGFR-02.1: every package not registered as a CJS or ESM consumer in consumerTests defines "type" as "module" or "commonjs".
+self.packages.filter(k,
+  !self.packages.exists(p,
+    has(self.packages[p].consumerTests)
+    && ((has(self.packages[p].consumerTests.cjs) && k in self.packages[p].consumerTests.cjs)
+        || (has(self.packages[p].consumerTests.esm) && k in self.packages[p].consumerTests.esm)))
   && (!has(self.packages[k].packageJson.type)
       || !(self.packages[k].packageJson.type in ['module', 'commonjs'])))

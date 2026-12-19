@@ -1,11 +1,11 @@
-// The owner of an npm-distributed payload: pack:tarball runs publish pack with its own key, and nothing else.
+// The owner of an npm-distributed payload: pack:tarball runs `<cli> publish pack <key>`, and nothing else.
 self.packages.filter(k, self.packages[k].kind == 'dev' && has(self.packages[k].publishedRelPath)
   && self.packages[k].publishedRelPath in self.packages
   && has(self.packages[self.packages[k].publishedRelPath].npmDistributed)
   && self.packages[self.packages[k].publishedRelPath].npmDistributed
   && !(has(self.packages[k].packageJson.scripts) && 'pack:tarball' in self.packages[k].packageJson.scripts
     && self.packages[k].packageJson.scripts['pack:tarball']
-      .matches('^(?:node \\S*fhevm-npm\\.ts|\\S*fhevm-npm-cli) publish pack \\S+$')
+      .matches('^(?:node \\S+|\\S+) publish pack \\S+$')
     && self.packages[k].packageJson.scripts['pack:tarball'].endsWith(' publish pack ' + k)))
   .map(k, [k, has(self.packages[k].packageJson.scripts) && 'pack:tarball' in self.packages[k].packageJson.scripts
     ? 'pack:tarball ' + self.packages[k].packageJson.scripts['pack:tarball'] : 'no pack:tarball'])

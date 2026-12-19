@@ -250,6 +250,7 @@ const packageJsonKindPolicySchema = z
   .object({
     required: packageJsonFieldNamesSchema,
     excluded: packageJsonFieldNamesSchema,
+    license: z.string().min(1).optional(),
   })
   .strict()
   .superRefine((policy, context) => {
@@ -261,6 +262,7 @@ const packageJsonKindPolicySchema = z
 
 const packageJsonPolicySchema = z
   .object({
+    fieldOrder: packageJsonFieldNamesSchema.min(1).optional(),
     published: packageJsonKindPolicySchema.optional(),
     dev: packageJsonKindPolicySchema.optional(),
     'shared-helper': packageJsonKindPolicySchema.optional(),
@@ -271,6 +273,63 @@ const packageJsonPolicySchema = z
   })
   .strict()
   .refine((policy) => Object.keys(policy).length > 0, 'must define at least one package kind policy');
+
+const vendoringPolicySchema = z
+  .object({
+    packageJsonField: z.array(z.string().min(1)).min(1).max(2).optional(),
+  })
+  .strict();
+
+const versioningPolicySchema = z
+  .object({
+    neverReleasedGenerations: z
+      .array(z.string().regex(/^(0|[1-9]\d*)\.(0|[1-9]\d*)$/, 'must be a major.minor generation line'))
+      .superRefine(uniqueStrings)
+      .optional(),
+    derivedVersionSpots: z
+      .array(
+        z
+          .object({
+            file: z.string().min(1),
+            dependency: z.string().min(1),
+            syncCommand: z.string().min(1),
+          })
+          .strict(),
+      )
+      .optional(),
+  })
+  .strict();
+
+const consumerTestsPolicySchema = z
+  .object({
+    resolutionProbes: z
+      .array(
+        z
+          .object({
+            package: z.string().min(1),
+            moduleResolution: z.string().min(1),
+            testFile: z.string().min(1),
+          })
+          .strict(),
+      )
+      .optional(),
+  })
+  .strict();
+
+const lockfilesPolicySchema = z
+  .object({
+    supplyChainGuard: z
+      .object({
+        tool: z.string().min(1),
+        minAgeHours: z.number().int().min(0),
+        malwareListUrl: z.string().min(1),
+        exclusionsEnvVar: z.string().min(1),
+        checkCommand: z.string().min(1),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
 
 const pinnedSourceSchema = z
   .object({
@@ -571,6 +630,10 @@ const npmManifestSchema = z
     envVarNames: envVarNamesSchema.optional(),
     toolEnvVarNames: envVarNamesSchema.optional(),
     packageJson: packageJsonPolicySchema,
+    vendoring: vendoringPolicySchema.optional(),
+    versioning: versioningPolicySchema.optional(),
+    consumerTests: consumerTestsPolicySchema.optional(),
+    lockfiles: lockfilesPolicySchema.optional(),
     packages: z.record(
       z.string().regex(PACKAGE_KEY, 'must be a canonical package key, relative to the workspace root'),
       packageEntrySchema,

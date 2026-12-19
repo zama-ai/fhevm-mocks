@@ -21,6 +21,7 @@ const DERIVED_FIELDS = [
   'central',
   'generationLine',
   'moduleKinds',
+  'vendoredFrom',
 ] as const;
 
 /** The top-level fields the facts add to the document; a manifest that holds one throws, as for `DERIVED_FIELDS`. */
@@ -59,6 +60,8 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
     if (field in manifest) throw new Error(`the manifest holds '${field}', a field the CEL facts derive`);
   }
   const central = centralVersions(workspaceRoot);
+  const neverReleased = manifest.versioning?.neverReleasedGenerations ?? NEVER_RELEASED_GENERATIONS;
+  const vendoredFieldPath = manifest.vendoring?.packageJsonField ?? ['fhevm', 'vendoredFrom'];
   const generationKeys = Object.values(manifest.generations ?? {})
     .flatMap(({ current, previous }) => [current, previous?.path])
     .filter((key): key is string => key !== undefined);
@@ -87,6 +90,7 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
         .filter(([, owner]) => owner.kind === 'dev' && owner.publishedRelPath === key)
         .map(([ownerKey]) => ownerKey);
       const packageJson = readPackageJson(join(workspaceRoot, key, 'package.json'));
+      const vendoredFrom = readNestedField(packageJson, vendoredFieldPath);
       return [
         key,
         {
@@ -99,8 +103,9 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
           ...(entry.kind === 'published' ? { npmDistributed: isNpmPackage(entry) } : {}),
           fileLinks: fileLinks(key, packageJson, manifest),
           ...(entry.kind === 'published' && central?.[key] !== undefined ? { central: central[key] } : {}),
-          ...lineOf(generation),
+          ...lineOf(generation, neverReleased),
           moduleKinds: isRecord(packageJson) ? consumerModuleKinds(packageJson as PackageJson) : [],
+          ...(vendoredFrom === undefined ? {} : { vendoredFrom }),
         },
       ];
     }),
@@ -111,7 +116,7 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
   return JSON.parse(
     JSON.stringify({
       ...manifest,
-      ...releaseLine(manifest),
+      ...releaseLine(manifest, neverReleased),
       ...(testPorts === undefined ? {} : { testPorts }),
       ...(liveChains === undefined ? {} : { liveChains }),
       ...(cleartextGenerations === undefined ? {} : { cleartextGenerations }),
@@ -130,28 +135,47 @@ function centralVersions(workspaceRoot: string): Readonly<Record<string, string>
 }
 
 /** The line of a generation folder, `major.minor`; undefined for a never-released generation or a foreign name. */
-function generationLine(generationKey: string): string | undefined {
+function generationLine(generationKey: string, neverReleased: readonly string[]): string | undefined {
   const version = parseGenerationName(posix.basename(generationKey));
   if (version === undefined) return undefined;
   const line = `${String(version.major)}.${String(version.minor)}`;
-  return NEVER_RELEASED_GENERATIONS.includes(line) ? undefined : line;
+  return neverReleased.includes(line) ? undefined : line;
 }
 
-function lineOf(generation: string | undefined): { readonly generationLine?: string } {
-  const line = generation === undefined ? undefined : generationLine(generation);
+function lineOf(
+  generation: string | undefined,
+  neverReleased: readonly string[],
+): { readonly generationLine?: string } {
+  const line = generation === undefined ? undefined : generationLine(generation, neverReleased);
   return line === undefined ? {} : { generationLine: line };
 }
 
 /** The branch release line (VERSD-05), or the reason there is none. */
-function releaseLine(manifest: NpmManifest): { readonly releaseLine: string } | { readonly releaseLineNote: string } {
+function releaseLine(
+  manifest: NpmManifest,
+  neverReleased: readonly string[],
+): { readonly releaseLine: string } | { readonly releaseLineNote: string } {
   const currents = Object.values(manifest.generations ?? {}).map(({ current }) => current);
   if (currents.length === 0) return { releaseLineNote: 'no generations' };
-  const lines = [...new Set(currents.map(generationLine).filter((line): line is string => line !== undefined))].sort();
+  const lines = [
+    ...new Set(
+      currents.map((key) => generationLine(key, neverReleased)).filter((line): line is string => line !== undefined),
+    ),
+  ].sort();
   if (lines.length === 0) return { releaseLineNote: 'every current generation will never be released' };
   if (lines.length > 1) {
     return { releaseLineNote: `the current generations name more than one line: ${lines.join(', ')}` };
   }
   return { releaseLine: lines[0]! };
+}
+
+function readNestedField(obj: unknown, path: readonly string[]): unknown {
+  let current: unknown = obj;
+  for (const segment of path) {
+    if (!isRecord(current) || !(segment in current)) return undefined;
+    current = current[segment];
+  }
+  return current;
 }
 
 /** The installation root of a member, and its key as that root's `workspaces` writes it; nothing for a non-member. */

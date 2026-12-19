@@ -128,9 +128,18 @@
     },
     "packageJson": {
       "type": "object",
-      "description": "Required and excluded package.json fields, selected by manifest package kind.",
+      "description": "Required and excluded package.json fields, selected by manifest package kind, plus optional canonical top-level key order.",
       "additionalProperties": false,
       "properties": {
+        "fieldOrder": {
+          "type": "array",
+          "description": "Canonical top-level package.json key order; unlisted keys sort alphabetically after these.",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/packageJsonFieldName"
+          }
+        },
         "published": {
           "$ref": "#/$defs/packageJsonKindPolicy"
         },
@@ -154,6 +163,93 @@
         }
       },
       "minProperties": 1
+    },
+    "vendoring": {
+      "type": "object",
+      "description": "Repository-wide vendoring metadata configuration.",
+      "additionalProperties": false,
+      "properties": {
+        "packageJsonField": {
+          "type": "array",
+          "description": "Nested package.json key path storing pinned vendoring provenance (e.g. [\"fhevm\", \"vendoredFrom\"]).",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "versioning": {
+      "type": "object",
+      "description": "Repository-wide versioning policy overrides.",
+      "additionalProperties": false,
+      "properties": {
+        "neverReleasedGenerations": {
+          "type": "array",
+          "description": "Generation major.minor lines that will never be released and own no release branch.",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(0|[1-9]\\d*)\\.(0|[1-9]\\d*)$"
+          }
+        },
+        "derivedVersionSpots": {
+          "type": "array",
+          "description": "Source files carrying a derived package version constant synced from a dependency.",
+          "items": {
+            "type": "object",
+            "required": ["file", "dependency", "syncCommand"],
+            "additionalProperties": false,
+            "properties": {
+              "file": { "type": "string", "minLength": 1 },
+              "dependency": { "type": "string", "minLength": 1 },
+              "syncCommand": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "consumerTests": {
+      "type": "object",
+      "description": "Repository-wide consumer-test policy configuration.",
+      "additionalProperties": false,
+      "properties": {
+        "resolutionProbes": {
+          "type": "array",
+          "description": "Dedicated module-resolution declaration trace tests required while their package exists.",
+          "items": {
+            "type": "object",
+            "required": ["package", "moduleResolution", "testFile"],
+            "additionalProperties": false,
+            "properties": {
+              "package": { "type": "string", "minLength": 1 },
+              "moduleResolution": { "type": "string", "minLength": 1 },
+              "testFile": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
+    "lockfiles": {
+      "type": "object",
+      "description": "Repository-wide lockfile and supply-chain guard configuration.",
+      "additionalProperties": false,
+      "properties": {
+        "supplyChainGuard": {
+          "type": "object",
+          "required": ["tool", "minAgeHours", "malwareListUrl", "exclusionsEnvVar", "checkCommand"],
+          "additionalProperties": false,
+          "properties": {
+            "tool": { "type": "string", "minLength": 1 },
+            "minAgeHours": { "type": "integer", "minimum": 0 },
+            "malwareListUrl": { "type": "string", "minLength": 1 },
+            "exclusionsEnvVar": { "type": "string", "minLength": 1 },
+            "checkCommand": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
     },
     "packages": {
       "type": "object",
@@ -209,6 +305,11 @@
           "items": {
             "$ref": "#/$defs/packageJsonFieldName"
           }
+        },
+        "license": {
+          "type": "string",
+          "description": "Expected SPDX license identifier for packages of this kind.",
+          "minLength": 1
         }
       }
     },
