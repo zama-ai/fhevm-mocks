@@ -15,6 +15,15 @@ This folder holds the settings of the kind:
 
 Apply the `unslop` and `technical-writing` skills to every rule you write. A change to a rule is critical, because every package that follows the book changes at once. `rules/global/README.md` says how to review one.
 
+## Prefer machine-checkable and formally verified rules
+
+The best rules are rules that can be decided automatically — never rely on prose alone when a check is possible. Design every rule and sub-rule along this verification hierarchy (prefer the highest tier that fits without losing efficiency):
+
+1. **Declarative & formal verification first**: JSON Schemas (structural invariants), **CEL** expressions (cross-entry and manifest/metadata invariants — always prefer CEL over TypeScript when ordering or heavy I/O is not required), **CUE** (typed config constraints), **TLA+ / ATL+** (stateful, concurrent, or irreversible multi-step protocols such as deployments, releases, and rotations), and **Lean** (mathematical or cryptographic invariants).
+2. **Deterministic scripts second**: TypeScript / CLI validators for filesystem, AST, git history, build-artifact, or network checks that declarative/formal layers cannot express directly.
+3. **Script-backed prompts (`.prompt.md` combining CLI/script execution with explicit agentic duties & process steps) third**: when semantic judgment is unavoidable, ground the prompt in deterministic scripts/CLI commands that gather exact facts, diffs, or inventories first, paired with an explicit step-by-step process and pass/fail criteria. This is **always better than pure agentic prose**, which leaves the agent to guess inputs or improvise steps.
+4. **Pure agentic prose or human stop (`personDecides`) last**: only when no script can even gather the evidence or an owner decision is required — never silently pass an unchecked rule (emit `undecided` or `stop`).
+
 ## Give each rule book its prefix
 
 Each rule book has its own prefix, which its `README.md` declares:

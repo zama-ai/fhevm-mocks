@@ -43,23 +43,22 @@ Never reorder `workspaces`: put a new member after every member it depends on.
 
 <a id="topor-04"></a>
 
-## TOPOR-04 `[GAP]`
+## TOPOR-04 `[HOLD]`
 
-> A private development package is named `…-dev`, sets `"private": true` and `"version": "0.0.0"`; a published package's name never ends in `-dev`.
+> A private development package is named `…-dev`, sets `"private": true` and `"version": "0.0.0"`; a published package's name never ends in `-dev`; every `package.json#name` matches its manifest entry.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: TOPOI-17.
-
 #### Rule
 
-Terms: TOPOD-03 workspace manifest, TOPOD-13 private development package, TOPOD-06 published package.
+Terms: TOPOD-03 workspace manifest, TOPOD-13 private development package, TOPOD-06 published package, TOPOD-12
+non-package manifest.
 
-Scope: the `package.json` of each private development package (TOPOR-04.1 to TOPOR-04.3) and of each published package
-(TOPOR-04.4), among the entries of the workspace manifest, as `./fhevm-npm-cli list-packages --root {param:root}`
-lists them with their kind.
+Scope: the `package.json` of each private development package (TOPOR-04.1 to TOPOR-04.3), each published package
+(TOPOR-04.4), and every entry of the workspace manifest (TOPOR-04.5), as
+`./fhevm-npm-cli list-packages --root {param:root}` lists them with their kind.
 
 **TOPOR-04.1** Its `name` ends in `-dev`.
 
@@ -68,6 +67,9 @@ lists them with their kind.
 **TOPOR-04.3** It sets `"version": "0.0.0"`.
 
 **TOPOR-04.4** The `name` of a published package does not end in `-dev`.
+
+**TOPOR-04.5** Each entry's `package.json#name` equals `packages.<key>.name`; a non-package manifest defines no
+`package.json#name`.
 
 <a id="topor-05"></a>
 

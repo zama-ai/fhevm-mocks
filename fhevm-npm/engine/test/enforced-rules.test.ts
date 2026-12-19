@@ -93,7 +93,7 @@ function readRuleEntries(): readonly RuleEntry[] {
 }
 
 test('--rule-id exits 0 when the command enforces the rule and 1 when it does not', () => {
-  assert.equal(runCli(['check', 'names', '--rule-id', 'NR-09']).status, 0);
+  assert.equal(runCli(['check', 'names', '--rule-id', 'TOPOR-04']).status, 0);
   assert.equal(runCli(['check', 'cel', '--rule-id', 'NR-01']).status, 0);
   assert.equal(runCli(['check', 'cel', '--rule-id', 'NR-40']).status, 0);
   assertNo(['check', 'names', '--rule-id', 'NR-01']);
@@ -293,7 +293,13 @@ test('every rule of the table is a live rule checked by a script', () => {
   const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
   for (const [command, ids] of Object.entries(ENFORCED_RULES)) {
     for (const id of ids) {
-      if (id.startsWith('DISTR-') || id.startsWith('VENDR-') || id.startsWith('VERSR-') || id.startsWith('LOCKR-')) {
+      if (
+        id.startsWith('TOPOR-') ||
+        id.startsWith('DISTR-') ||
+        id.startsWith('VENDR-') ||
+        id.startsWith('VERSR-') ||
+        id.startsWith('LOCKR-')
+      ) {
         assertBookRuleNamesCommand(id, command);
         continue;
       }
@@ -428,7 +434,6 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/lockfiles.ts': ['check lockfiles'],
   'base/checks/package-json-paths.ts': ['check package-json-paths'],
   'base/checks/package-json.ts': ['check package-json'],
-  'base/checks/package-names.ts': ['check names'],
   'base/checks/pinned-dependencies.ts': ['check pinned-dependencies'],
   'base/checks/published-files.ts': ['check published-files'],
   'base/checks/scripts.ts': ['check scripts'],
@@ -511,7 +516,7 @@ test('a check fails loudly when a rule it lists has no entry file, or a retired 
     missingRuleFiles('check md-links', missing) ?? '',
     /'check md-links' enforces R-07, but rules\/global\/rules\/entries\/R-07\.md does not exist/,
   );
-  assert.match(missingRuleFiles('check names', retired) ?? '', /enforces NR-09, but .*NR-09\.md is retired/);
+  assert.match(missingRuleFiles('check names', retired) ?? '', /enforces TOPOR-04, but .*TOPOR-04\.md is retired/);
   assert.equal(
     missingRuleFiles('check md-links', () => 'live'),
     undefined,

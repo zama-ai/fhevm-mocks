@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
  * checked-by names the command that checks its core.
  */
 export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
-  'check names': ['NR-09'],
+  'check names': ['TOPOR-04'],
   'check workspaces': ['NR-32'],
   'check package-json': ['NR-08', 'NR-09', 'NR-10', 'NR-11', 'NR-13', 'NR-53'],
   'check package-json-paths': ['NR-07'],
@@ -133,6 +133,7 @@ export type RuleId =
   | `NR-${string}`
   | `FR-${string}`
   | `R-${string}`
+  | `TOPOR-${string}`
   | `DISTR-${string}`
   | `VERSR-${string}`
   | `VENDR-${string}`
@@ -166,6 +167,7 @@ export type RuleFileState = 'live' | 'retired' | 'missing';
  */
 export function ruleFile(id: RuleId): string {
   if (id.startsWith('NR-')) return `rules/fhevm-npm/rules/entries/${id}.md`;
+  if (id.startsWith('TOPOR-')) return `fhevm-npm/rules/topology/rules/entries/${id}.md`;
   if (id.startsWith('DISTR-')) return `fhevm-npm/rules/distribution/rules/entries/${id}.md`;
   if (id.startsWith('VENDR-')) return `fhevm-npm/rules/vendoring/rules/entries/${id}.md`;
   if (id.startsWith('VERSR-')) return `fhevm-npm/rules/versioning/rules/entries/${id}.md`;

@@ -46,6 +46,10 @@
       "message": "the name of a published package ends in -dev"
     },
     {
+      "id": "TOPOR-04.5",
+      "message": "package.json name does not match its workspace manifest entry"
+    },
+    {
       "id": "TOPOR-05.1",
       "tag": "NR-03",
       "message": "the publishedRelPath of a dev entry is not its own key followed by /pkg"

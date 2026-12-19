@@ -56,6 +56,7 @@ test('TOPOR-03.4: two published members with one name are both reported', () => 
     'CONSR-01.3': ['./hardhat/v3/plugin/pkg'],
     'DEPSR-01.1': ['./hardhat/v3/fhevm-hardhat-template/pkg', './hardhat/v3/e2e'],
     'TOPOR-03.4': ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg'],
+    'TOPOR-04.5': ['./hardhat/v3/plugin/pkg'],
   });
 });
 
@@ -146,6 +147,7 @@ test('TOPOR-04.1: a private development package whose name does not end in -dev,
       './hardhat/v2/plugin',
     ],
     'TOPOR-04.1': ['./common', './hardhat/v3/e2e'],
+    'TOPOR-04.5': ['./common', './hardhat/v3/e2e'],
   });
   assert.match(messages(facts, 'TOPOR-04.1')['./common'] ?? '', / \(name mutant-common\)$/);
   assert.match(messages(facts, 'TOPOR-04.1')['./hardhat/v3/e2e'] ?? '', / \(no name\)$/);
@@ -180,6 +182,7 @@ test('TOPOR-04.4: a published package whose name ends in -dev is reported, never
     'CONSR-01.3': ['./host-contracts-cleartext/v14/pkg'],
     'DEPSR-01.1': ['./hardhat/v2/plugin/pkg', './hardhat/v2/e2e', './hardhat/v3/plugin', './hardhat/v3/plugin/pkg'],
     'TOPOR-04.4': ['./host-contracts-cleartext/v14/pkg'],
+    'TOPOR-04.5': ['./host-contracts-cleartext/v14/pkg'],
   });
   assert.match(
     messages(facts, 'TOPOR-04.4')['./host-contracts-cleartext/v14/pkg'] ?? '',
@@ -315,6 +318,7 @@ test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
     'TOPOR-04.1': second,
     'TOPOR-04.2': second,
     'TOPOR-04.3': second,
+    'TOPOR-04.5': second,
     'TOPOR-05.1': second,
     'TOPOR-05.3': ['./hardhat/v2/plugin/pkg'],
     'TOPOR-05.6': second,
@@ -820,6 +824,7 @@ test('decision 48: with no central version, VERSR-01.4 alone is not decided; eve
     result.violations.map((violation) => violation.packageKey),
     [
       './hardhat/v2/plugin/pkg',
+      './hardhat/v3/plugin/pkg',
       './hardhat/v3/plugin/pkg',
       './hardhat/v3/plugin/pkg',
       './hardhat/v3/fhevm-hardhat-template/pkg',

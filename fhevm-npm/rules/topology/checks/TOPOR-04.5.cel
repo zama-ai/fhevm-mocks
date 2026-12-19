@@ -1,0 +1,5 @@
+// TOPOR-04.5: each entry's package.json#name equals packages.<key>.name; a non-package manifest defines no name.
+self.packages.filter(k,
+  has(self.packages[k].name)
+    ? (!has(self.packages[k].packageJson.name) || self.packages[k].packageJson.name != self.packages[k].name)
+    : has(self.packages[k].packageJson.name))
