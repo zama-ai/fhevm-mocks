@@ -59,7 +59,7 @@ import { fileURLToPath } from "node:url";
 ////////////////////////////////////////////////////////////////////////////////
 
 const USAGE =
-  "Usage: node generate-index.mjs [--check] [--base <git ref>] [--verify-commands] <registry folder>";
+  "Usage: node generate-index.mjs [--check] [--prune-retired] [--base <git ref>] [--verify-commands] <registry folder>";
 const EXIT_OK = 0;
 const EXIT_FAILED = 1;
 const EXIT_SETUP = 2;
@@ -123,12 +123,13 @@ const COMMAND_KILL_SIGNAL = "SIGKILL";
 const SHELL_CHARACTERS = /["'$;&|<>#`\\\n]/;
 const WORDS = /\s+/;
 const RESERVED_FIELDS = ["id", "tag", "group"];
-const INDEX_FIELDS = ["kind", "prefix", "groups"];
+const INDEX_FIELDS = ["kind", "prefix", "next-id", "groups"];
 const KIND_KEYS = [
   "letter",
   "noun",
   "plural",
   "suffixes",
+  "allowDeleteRetired",
   "tagLabel",
   "fields",
   "note",
@@ -175,6 +176,7 @@ const INDEX_ROW = new RegExp(
 
 const errors = [];
 let check = false;
+let pruneRetired = false;
 let base;
 let verifyCommands = false;
 let folder;
@@ -225,6 +227,42 @@ function main() {
 
   const entries = readEntries();
 
+  if (pruneRetired) {
+    if (!KIND.allowDeleteRetired) {
+      errors.push(
+        `${indexPath}: --prune-retired is only allowed for kinds whose ${KIND_FILE} sets "allowDeleteRetired": true`,
+      );
+      return stop(EXIT_SETUP);
+    }
+    checkEntries(entries, indexFile);
+    if (errors.length > 0) return stop(EXIT_FAILED);
+
+    const retired = entries.filter((entry) => entry.tag === RETIRED);
+    const kept = entries.filter((entry) => entry.tag !== RETIRED);
+    const maxNumber = Math.max(0, ...entries.map((entry) => entry.number));
+    const nextId = Math.max(indexFile.nextId ?? 0, maxNumber + 1);
+    const updatedIndex = withNextId(indexFile, nextId);
+
+    const { outputs, stalePages, renamedPages } = renderAll(kept, updatedIndex);
+    if (errors.length > 0) return stop(EXIT_FAILED);
+
+    const changed = outputs.filter(
+      ({ path, content }) =>
+        !existsSync(path) || readFileSync(path, "utf8") !== content,
+    );
+    const status = writeOutputs(changed, stalePages, renamedPages);
+    if (status === EXIT_OK) {
+      for (const entry of retired) rmSync(entry.path);
+      if (retired.length > 0) {
+        console.log(
+          `Pruned ${retired.length} retired ${retired.length === 1 ? NOUN : PLURAL} (next-id: ${nextId}).`,
+        );
+      }
+    }
+    process.exitCode = status;
+    return;
+  }
+
   checkEntries(entries, indexFile);
 
   const { outputs, stalePages, renamedPages } = renderAll(entries, indexFile);
@@ -261,6 +299,8 @@ function parseArgs(args) {
   for (let i = 0; i < args.length; i += 1) {
     if (args[i] === "--check") {
       check = true;
+    } else if (args[i] === "--prune-retired") {
+      pruneRetired = true;
     } else if (args[i] === "--verify-commands") {
       verifyCommands = true;
     } else if (
@@ -277,7 +317,7 @@ function parseArgs(args) {
     }
   }
 
-  if (folders.length !== 1) return false;
+  if (folders.length !== 1 || (check && pruneRetired)) return false;
 
   folder = folders[0];
   indexPath = join(folder, INDEX);
@@ -310,6 +350,13 @@ function loadKind(indexFile) {
     for (const problem of conditionProblems) {
       errors.push(`${KIND_FILE} of the kind "${indexFile.kind}" ${problem}`);
     }
+    return false;
+  }
+
+  if (indexFile.nextId !== undefined && !kind.allowDeleteRetired) {
+    errors.push(
+      `${indexPath}: "next-id" is only allowed for kinds whose ${KIND_FILE} sets "allowDeleteRetired": true`,
+    );
     return false;
   }
 
@@ -350,14 +397,26 @@ function checkEntries(entries, indexFile) {
   // checks across files wait for it.
   if (errors.length > 0) return;
 
-  checkIds(entries);
+  checkIds(entries, indexFile.nextId);
   checkTerms(entries);
   checkRetired(entries);
   checkGroups(entries, indexFile.groups);
-  checkHistory(entries, indexFile.indexed, indexPath);
+  checkHistory(
+    entries,
+    { indexed: indexFile.indexed, nextId: indexFile.nextId },
+    indexPath,
+    indexFile.nextId,
+    false,
+  );
 
   if (base !== undefined) {
-    checkHistory(entries, readBaseIndex(base), `${indexPath} at ${base}`);
+    checkHistory(
+      entries,
+      readBaseIndex(base),
+      `${indexPath} at ${base}`,
+      indexFile.nextId,
+      true,
+    );
   }
 
   if (verifyCommands && errors.length === 0) checkCommands(entries);
@@ -587,6 +646,15 @@ function checkKindSettings(settings) {
     typeof settings.suffixes !== "boolean"
   ) {
     problems.push('gives "suffixes" a value other than true or false');
+  }
+
+  if (
+    settings.allowDeleteRetired !== undefined &&
+    typeof settings.allowDeleteRetired !== "boolean"
+  ) {
+    problems.push(
+      'gives "allowDeleteRetired" a value other than true or false',
+    );
   }
 
   if (
@@ -1789,8 +1857,21 @@ function stopProcessGroup(pid) {
  * never deleted. With suffixes, each suffixed ID follows its base ID, as in
  * FR-07, FR-07a, FR-07b.
  */
-function checkIds(list) {
+function checkIds(list, nextId) {
   const pad = (n) => String(n).padStart(2, "0");
+
+  if (nextId !== undefined) {
+    for (const entry of list) {
+      if (entry.number >= nextId) {
+        errors.push(
+          `${entry.path}: ${entry.id} exceeds next-id (${nextId}); raise next-id in ${INDEX} to at least ${entry.number + 1}`,
+        );
+        return;
+      }
+    }
+    return;
+  }
+
   let number = 0;
   let suffix = "";
 
@@ -1947,13 +2028,44 @@ function checkGroups(list, groups) {
  * deleted entry, and an ID indexed as retired that is no longer retired is a
  * reused one.
  */
-function checkHistory(list, indexed, source) {
+function checkHistory(list, baseInfo, source, currentNextId, enforceNoReuse) {
+  const { indexed, nextId: baseNextId } = baseInfo;
   const byId = new Map(list.map((entry) => [entry.id, entry]));
+
+  if (enforceNoReuse && baseNextId !== undefined) {
+    if (currentNextId === undefined) {
+      errors.push(
+        `${indexPath}: ${source} declares next-id: ${baseNextId}, which cannot be removed`,
+      );
+    } else if (currentNextId < baseNextId) {
+      errors.push(
+        `${indexPath}: next-id (${currentNextId}) is smaller than ${source} (${baseNextId}); next-id never decreases`,
+      );
+    }
+    for (const entry of list) {
+      if (!indexed.has(entry.id) && entry.number < baseNextId) {
+        errors.push(
+          `${entry.path}: ${entry.id} reuses a retired ID below ${source}'s next-id (${baseNextId}); assign at least ${PREFIX}${LETTER}-${String(baseNextId).padStart(2, "0")}`,
+        );
+      }
+    }
+  }
 
   for (const [id, tag] of indexed) {
     const entry = byId.get(id);
 
     if (entry === undefined) {
+      const idMatch = ID_PATTERN.exec(id);
+      const idNumber = idMatch === null ? undefined : Number(idMatch[2]);
+      if (
+        KIND.allowDeleteRetired &&
+        currentNextId !== undefined &&
+        tag === RETIRED &&
+        idNumber !== undefined &&
+        currentNextId > idNumber
+      ) {
+        continue;
+      }
       errors.push(
         `${source}: lists ${id}, but ${ENTRIES}/${id}.md is missing. Never delete a ${NOUN}. Restore the file and retire the ${NOUN}`,
       );
@@ -1966,9 +2078,7 @@ function checkHistory(list, indexed, source) {
 }
 
 /**
- * Reads the IDs and tags that README.md indexed at a git ref. A README.md
- * that did not exist at that ref, or that had neither marker yet, as before a
- * conversion, indexed nothing. A broken pair of markers is an error.
+ * Reads the IDs, tags, and optional next-id that README.md indexed at a git ref.
  */
 function readBaseIndex(ref) {
   let text;
@@ -1987,21 +2097,51 @@ function readBaseIndex(ref) {
       );
     }
 
-    return new Map();
+    return { indexed: new Map(), nextId: undefined };
   }
 
   const normalized = text.replace(BYTE_ORDER_MARK, "").replace(CRLF, "\n");
-  // A README.md with neither marker had no generated index yet, as before a
-  // conversion. A broken pair of markers is an error, as on this branch.
+  const fmMatch = FRONT_MATTER.exec(normalized);
+  const nextIdMatch =
+    fmMatch === null ? null : /^next-id:\s*(\d+)\s*$/m.exec(fmMatch[1]);
+  const nextId = nextIdMatch === null ? undefined : Number(nextIdMatch[1]);
+
   if (!normalized.includes(BEGIN) && !normalized.includes(END)) {
-    return new Map();
+    return { indexed: new Map(), nextId };
   }
 
   const markers = findMarkers(`${indexPath} at ${ref}`, normalized, true);
 
-  return markers === undefined
-    ? new Map()
-    : indexedEntries(normalized.slice(markers.begin, markers.end));
+  return {
+    indexed:
+      markers === undefined
+        ? new Map()
+        : indexedEntries(normalized.slice(markers.begin, markers.end)),
+    nextId,
+  };
+}
+
+/** Returns a copy of `indexFile` with `next-id: <nextId>` updated or inserted in its front matter. */
+function withNextId(indexFile, nextId) {
+  const updatedText = indexFile.text.replace(FRONT_MATTER, (block, body) => {
+    const lines = body.split("\n");
+    const existing = lines.findIndex((line) => /^next-id:/.test(line));
+    if (existing !== -1) {
+      lines[existing] = `next-id: ${nextId}`;
+    } else {
+      const prefixIdx = lines.findIndex((line) => /^prefix:/.test(line));
+      lines.splice(prefixIdx === -1 ? lines.length : prefixIdx + 1, 0, `next-id: ${nextId}`);
+    }
+    return `---\n${lines.join("\n")}\n---\n`;
+  });
+  const markers = findMarkers(indexPath, updatedText, true);
+  return {
+    ...indexFile,
+    text: updatedText,
+    begin: markers.begin,
+    end: markers.end,
+    nextId,
+  };
 }
 
 /**
@@ -2216,14 +2356,14 @@ function readIndexLine(path, line, state) {
 
   state.inGroups = false;
 
-  if (/^[a-z]+:[^ ]/.test(line)) {
+  if (/^[a-z][a-z-]*:[^ ]/.test(line)) {
     errors.push(
       `${path}: the front matter line "${line}" needs a space after the colon, as YAML requires`,
     );
     return;
   }
 
-  const entry = /^([a-z]+):(?: (.*))?$/.exec(line);
+  const entry = /^([a-z][a-z-]*):(?: (.*))?$/.exec(line);
 
   if (entry === null || !INDEX_FIELDS.includes(entry[1])) {
     errors.push(
@@ -2248,6 +2388,14 @@ function readIndexLine(path, line, state) {
         `${path}: "groups:" takes no value on its line. Write one "  <Group>: <description>" line per group below it`,
       );
     state.inGroups = true;
+  } else if (key === "next-id") {
+    if (!/^[1-9]\d*$/.test(value)) {
+      errors.push(
+        `${path}: the field "next-id" must be a positive integer (got "${value}")`,
+      );
+    } else {
+      state.settings.nextId = Number(value);
+    }
   } else if (value === "") {
     errors.push(
       `${path}: the field "${key}" is empty. Write "" for the empty prefix`,

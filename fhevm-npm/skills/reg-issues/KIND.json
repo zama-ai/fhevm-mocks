@@ -3,6 +3,7 @@
 	"noun": "issue",
 	"plural": "issues",
 	"suffixes": false,
+	"allowDeleteRetired": true,
 	"tagLabel": "Issue tag",
 	"fields": [
 		{ "key": "title", "label": "Issue", "type": "text", "title": true, "term": true },

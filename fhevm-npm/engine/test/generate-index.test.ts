@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -211,6 +211,110 @@ test('a retired entry whose text is not its short fails', () => {
     const run = generate(book.folder, false);
     assert.notEqual(run.status, 0);
     assert.match(run.output, /the text of a retired rule is the line "> Replaced by ZZR-01\." and nothing else/);
+  } finally {
+    book.cleanup();
+  }
+});
+
+/** An issues registry with 3 entries (ZZI-01 OPEN, ZZI-02 RETIRED, ZZI-03 OPEN) inside a git repo. */
+function issuesBookInGit(): { readonly folder: string; readonly cleanup: () => void } {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-issues-prune-'));
+  const folder = join(root, 'issues');
+  mkdirSync(join(folder, 'entries'), { recursive: true });
+  writeFileSync(
+    join(folder, 'README.md'),
+    '---\nkind: issues\nprefix: ZZ\ngroups:\n  Code: Issues in code.\n---\n\n# ZZ issues\n\n' +
+      '<!-- BEGIN GENERATED INDEX. Edit the entry files, then run generate-index.mjs. -->\n<!-- END GENERATED INDEX -->\n',
+  );
+  writeFileSync(
+    join(folder, 'entries', 'ZZI-01.md'),
+    '---\nid: ZZI-01\ntag: TODO\ngroup: Code\ntitle: First issue\nshort: First open issue.\n---\n\nBody 1.\n',
+  );
+  writeFileSync(
+    join(folder, 'entries', 'ZZI-02.md'),
+    '---\nid: ZZI-02\ntag: RETIRED\ngroup: Code\ntitle: Old issue\nshort: No longer used.\n---\n\n> No longer used.\n',
+  );
+  writeFileSync(
+    join(folder, 'entries', 'ZZI-03.md'),
+    '---\nid: ZZI-03\ntag: TODO\ngroup: Code\ntitle: Third issue\nshort: Third open issue.\n---\n\nBody 3.\n',
+  );
+  assert.equal(generate(folder, false).status, 0);
+  execFileSync('git', ['init', '--quiet', root]);
+  execFileSync('git', ['-C', root, 'config', 'user.email', 'test@example.com']);
+  execFileSync('git', ['-C', root, 'config', 'user.name', 'Test']);
+  execFileSync('git', ['-C', root, 'add', '.']);
+  execFileSync('git', ['-C', root, 'commit', '--quiet', '-m', 'init']);
+  return { folder, cleanup: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+function runScript(args: readonly string[]): Run {
+  const result = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8' });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+test('--prune-retired deletes retired issues, records next-id, and passes --check and --base', () => {
+  const book = issuesBookInGit();
+  try {
+    const prune = runScript(['--prune-retired', book.folder]);
+    assert.equal(prune.status, 0, prune.output);
+    assert.ok(!existsSync(join(book.folder, 'entries', 'ZZI-02.md')));
+    assert.ok(existsSync(join(book.folder, 'entries', 'ZZI-01.md')));
+    assert.ok(existsSync(join(book.folder, 'entries', 'ZZI-03.md')));
+    assert.match(readFileSync(join(book.folder, 'README.md'), 'utf8'), /^next-id: 4$/m);
+
+    assert.equal(runScript(['--check', book.folder]).status, 0);
+    assert.equal(runScript(['--check', '--base', 'HEAD', book.folder]).status, 0);
+  } finally {
+    book.cleanup();
+  }
+});
+
+test('--prune-retired is refused on rules registries', () => {
+  const book = newFormRules();
+  try {
+    const run = runScript(['--prune-retired', book.folder]);
+    assert.equal(run.status, 2);
+    assert.match(run.output, /allowDeleteRetired/);
+  } finally {
+    book.cleanup();
+  }
+});
+
+test('next-id forbids reusing deleted retired IDs, decreasing next-id, or deleting open issues', () => {
+  const book = issuesBookInGit();
+  try {
+    assert.equal(runScript(['--prune-retired', book.folder]).status, 0);
+    execFileSync('git', ['-C', book.folder, 'add', '.']);
+    execFileSync('git', ['-C', book.folder, 'commit', '--quiet', '-m', 'prune']);
+
+    // Reusing deleted ZZI-02 is rejected against HEAD's next-id: 4.
+    writeFileSync(
+      join(book.folder, 'entries', 'ZZI-02.md'),
+      '---\nid: ZZI-02\ntag: TODO\ngroup: Code\ntitle: Reused\nshort: Reused retired ID.\n---\n\nBody.\n',
+    );
+    const reuse = runScript(['--check', '--base', 'HEAD', book.folder]);
+    assert.equal(reuse.status, 1);
+    assert.match(reuse.output, /reuses a retired ID/);
+    rmSync(join(book.folder, 'entries', 'ZZI-02.md'));
+
+    // Adding ZZI-04 without raising next-id fails; raising next-id to 5 passes.
+    writeFileSync(
+      join(book.folder, 'entries', 'ZZI-04.md'),
+      '---\nid: ZZI-04\ntag: TODO\ngroup: Code\ntitle: Fourth\nshort: Fourth open issue.\n---\n\nBody.\n',
+    );
+    const exceeds = runScript(['--check', book.folder]);
+    assert.equal(exceeds.status, 1);
+    assert.match(exceeds.output, /exceeds next-id/);
+
+    edit(join(book.folder, 'README.md'), (t) => t.replace('next-id: 4', 'next-id: 5'));
+    assert.equal(runScript([book.folder]).status, 0);
+    assert.equal(runScript(['--check', '--base', 'HEAD', book.folder]).status, 0);
+
+    // Deleting an OPEN issue is still rejected even when next-id is present.
+    rmSync(join(book.folder, 'entries', 'ZZI-01.md'));
+    const delOpen = runScript(['--check', '--base', 'HEAD', book.folder]);
+    assert.equal(delOpen.status, 1);
+    assert.match(delOpen.output, /ZZI-01\.md is missing/);
   } finally {
     book.cleanup();
   }
