@@ -351,19 +351,19 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/distribution/definitions/groups",
+          "relPath": "./fhevm-npm/rules/distribution/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/distribution/howtos/groups",
+          "relPath": "./fhevm-npm/rules/distribution/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/distribution/issues/groups",
+          "relPath": "./fhevm-npm/rules/distribution/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/distribution/rules/groups",
+          "relPath": "./fhevm-npm/rules/distribution/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
@@ -391,115 +391,115 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/topology/definitions/groups",
+          "relPath": "./fhevm-npm/rules/topology/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/topology/howtos/groups",
+          "relPath": "./fhevm-npm/rules/topology/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/topology/issues/groups",
+          "relPath": "./fhevm-npm/rules/topology/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/topology/rules/groups",
+          "relPath": "./fhevm-npm/rules/topology/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/vendoring/definitions/groups",
+          "relPath": "./fhevm-npm/rules/vendoring/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/vendoring/howtos/groups",
+          "relPath": "./fhevm-npm/rules/vendoring/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/vendoring/issues/groups",
+          "relPath": "./fhevm-npm/rules/vendoring/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/vendoring/rules/groups",
+          "relPath": "./fhevm-npm/rules/vendoring/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/versioning/definitions/groups",
+          "relPath": "./fhevm-npm/rules/versioning/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/versioning/howtos/groups",
+          "relPath": "./fhevm-npm/rules/versioning/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/versioning/issues/groups",
+          "relPath": "./fhevm-npm/rules/versioning/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/versioning/rules/groups",
+          "relPath": "./fhevm-npm/rules/versioning/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/lockfiles/definitions/groups",
+          "relPath": "./fhevm-npm/rules/lockfiles/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/lockfiles/howtos/groups",
+          "relPath": "./fhevm-npm/rules/lockfiles/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/lockfiles/issues/groups",
+          "relPath": "./fhevm-npm/rules/lockfiles/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/lockfiles/rules/groups",
+          "relPath": "./fhevm-npm/rules/lockfiles/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/generations/definitions/groups",
+          "relPath": "./fhevm-npm/rules/generations/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/generations/howtos/groups",
+          "relPath": "./fhevm-npm/rules/generations/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/generations/issues/groups",
+          "relPath": "./fhevm-npm/rules/generations/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/generations/rules/groups",
+          "relPath": "./fhevm-npm/rules/generations/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/package-json/definitions/groups",
+          "relPath": "./fhevm-npm/rules/package-json/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/package-json/howtos/groups",
+          "relPath": "./fhevm-npm/rules/package-json/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/package-json/issues/groups",
+          "relPath": "./fhevm-npm/rules/package-json/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/package-json/rules/groups",
+          "relPath": "./fhevm-npm/rules/package-json/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/live-chains/definitions/groups",
+          "relPath": "./fhevm-npm/rules/live-chains/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/live-chains/howtos/groups",
+          "relPath": "./fhevm-npm/rules/live-chains/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/live-chains/issues/groups",
+          "relPath": "./fhevm-npm/rules/live-chains/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/live-chains/rules/groups",
+          "relPath": "./fhevm-npm/rules/live-chains/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
@@ -519,99 +519,99 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/payload-contents/definitions/groups",
+          "relPath": "./fhevm-npm/rules/payload-contents/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/payload-contents/howtos/groups",
+          "relPath": "./fhevm-npm/rules/payload-contents/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/payload-contents/issues/groups",
+          "relPath": "./fhevm-npm/rules/payload-contents/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/payload-contents/rules/groups",
+          "relPath": "./fhevm-npm/rules/payload-contents/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/consumer-tests/definitions/groups",
+          "relPath": "./fhevm-npm/rules/consumer-tests/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/consumer-tests/howtos/groups",
+          "relPath": "./fhevm-npm/rules/consumer-tests/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/consumer-tests/issues/groups",
+          "relPath": "./fhevm-npm/rules/consumer-tests/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/consumer-tests/rules/groups",
+          "relPath": "./fhevm-npm/rules/consumer-tests/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/tooling/definitions/groups",
+          "relPath": "./fhevm-npm/rules/tooling/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/tooling/howtos/groups",
+          "relPath": "./fhevm-npm/rules/tooling/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/tooling/issues/groups",
+          "relPath": "./fhevm-npm/rules/tooling/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/tooling/rules/groups",
+          "relPath": "./fhevm-npm/rules/tooling/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/deps/definitions/groups",
+          "relPath": "./fhevm-npm/rules/deps/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/deps/howtos/groups",
+          "relPath": "./fhevm-npm/rules/deps/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/deps/issues/groups",
+          "relPath": "./fhevm-npm/rules/deps/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/deps/rules/groups",
+          "relPath": "./fhevm-npm/rules/deps/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/public-api/definitions/groups",
+          "relPath": "./fhevm-npm/rules/public-api/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/public-api/howtos/groups",
+          "relPath": "./fhevm-npm/rules/public-api/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/public-api/issues/groups",
+          "relPath": "./fhevm-npm/rules/public-api/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/public-api/rules/groups",
+          "relPath": "./fhevm-npm/rules/public-api/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/documentation/definitions/groups",
+          "relPath": "./fhevm-npm/rules/documentation/definitions/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/documentation/howtos/groups",
+          "relPath": "./fhevm-npm/rules/documentation/howtos/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/documentation/issues/groups",
+          "relPath": "./fhevm-npm/rules/documentation/issues/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
-          "relPath": "./rules/documentation/rules/groups",
+          "relPath": "./fhevm-npm/rules/documentation/rules/groups",
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {

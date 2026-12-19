@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
-const root = process.argv[2] ?? "rules";
+const roots = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ["rules"];
 
 const PROMPT_NAME = /^(([A-Z]*R-\d{2,3}[a-z]?)\.\d+)\.prompt\.md$/;
 
@@ -43,38 +43,42 @@ function subRules(text) {
 let prompts;
 let rules;
 try {
-  prompts = foldersNamed(root, "checks")
-    .flatMap((folder) =>
-      readdirSync(folder)
-        .filter((name) => name.endsWith(".prompt.md"))
-        .map((name) => join(folder, name)),
+  prompts = roots
+    .flatMap((root) =>
+      foldersNamed(root, "checks").flatMap((folder) =>
+        readdirSync(folder)
+          .filter((name) => name.endsWith(".prompt.md"))
+          .map((name) => join(folder, name)),
+      ),
     )
     .sort();
   rules = new Map(
-    foldersNamed(root, "rules")
-      .map((folder) => join(folder, "entries"))
-      .filter((folder) => existsSync(folder))
-      .flatMap((folder) =>
-        readdirSync(folder)
-          .filter((name) => name.endsWith(".md"))
-          .map((name) => {
-            const entry = readFile(join(folder, name));
-            return [entry.field("id"), entry];
-          }),
-      ),
+    roots.flatMap((root) =>
+      foldersNamed(root, "rules")
+        .map((folder) => join(folder, "entries"))
+        .filter((folder) => existsSync(folder))
+        .flatMap((folder) =>
+          readdirSync(folder)
+            .filter((name) => name.endsWith(".md"))
+            .map((name) => {
+              const entry = readFile(join(folder, name));
+              return [entry.field("id"), entry];
+            }),
+        ),
+    ),
   );
 } catch (error) {
-  console.error(`🛑 ${root} cannot be read: ${error.message}`);
+  console.error(`🛑 ${roots.join(", ")} cannot be read: ${error.message}`);
   process.exit(2);
 }
 if (prompts.length === 0) {
-  console.error(`🛑 no prompt file under ${root}: nothing would be checked`);
+  console.error(`🛑 no prompt file under ${roots.join(", ")}: nothing would be checked`);
   process.exit(2);
 }
 
 const findings = [];
 for (const file of prompts) {
-  const shown = relative(root, file).split(sep).join("/");
+  const shown = (roots.length === 1 ? relative(roots[0], file) : file).split(sep).join("/");
   const name = PROMPT_NAME.exec(file.split(sep).at(-1));
   if (name === null) {
     findings.push(`${shown}: the name is not <sub-rule ID>.prompt.md`);

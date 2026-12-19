@@ -42,7 +42,7 @@
     "list:packages": "node ./fhevm-npm.ts list-packages",
     "prettier:check": "prettier --check \"**/*.{js,json,md,mjs,ts,yml}\"",
     "prettier:write": "prettier --write \"**/*.{js,json,md,mjs,ts,yml}\"",
-    "test": "node --test ./test/*.test.ts",
+    "test": "node --test ./engine/test/*.test.ts",
     "test:consumer:prepare": "node ./fhevm-npm.ts test-consumer",
     "typecheck": "tsc --project ./tsconfig.json"
   },

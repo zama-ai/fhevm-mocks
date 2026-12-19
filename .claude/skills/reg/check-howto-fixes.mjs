@@ -10,7 +10,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const root = process.argv[2] ?? "rules";
+const roots = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ["rules"];
 
 const SUB_RULE_ID = /^([A-Z]*R-\d{2,3}[a-z]?)\.\d+$/;
 
@@ -50,23 +50,25 @@ function subRules(text) {
 let howtoFolders;
 let rules;
 try {
-  howtoFolders = entryFolders(root, "howtos");
+  howtoFolders = roots.flatMap((root) => entryFolders(root, "howtos"));
   rules = new Map(
-    entryFolders(root, "rules").flatMap((folder) =>
-      readdirSync(folder)
-        .filter((name) => name.endsWith(".md"))
-        .map((name) => {
-          const entry = readEntry(join(folder, name));
-          return [entry.id, entry];
-        }),
+    roots.flatMap((root) =>
+      entryFolders(root, "rules").flatMap((folder) =>
+        readdirSync(folder)
+          .filter((name) => name.endsWith(".md"))
+          .map((name) => {
+            const entry = readEntry(join(folder, name));
+            return [entry.id, entry];
+          }),
+      ),
     ),
   );
 } catch (error) {
-  console.error(`🛑 ${root} cannot be read: ${error.message}`);
+  console.error(`🛑 ${roots.join(", ")} cannot be read: ${error.message}`);
   process.exit(2);
 }
 if (howtoFolders.length === 0) {
-  console.error(`🛑 no how-to registry under ${root}: nothing would be checked`);
+  console.error(`🛑 no how-to registry under ${roots.join(", ")}: nothing would be checked`);
   process.exit(2);
 }
 

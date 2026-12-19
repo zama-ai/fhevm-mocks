@@ -154,7 +154,7 @@ jobs:
             err="${RUNNER_TEMP:-/tmp}/npm-view.err"
             if npm_latest="$(npm view "$name" dist-tags.latest 2>"$err")"; then :; elif grep -q E404 "$err"; then npm_latest=''; else cat "$err"; exit 1; fi
             if [[ -n "$npm_latest" ]]; then
-              order="$(VERSION="$version" LATEST="$npm_latest" node --input-type=module -e "import { compareVersions, parseVersion } from './fhevm-npm/base/semver.ts'; const v = parseVersion(process.env.VERSION), l = parseVersion(process.env.LATEST); if (!v || !l) process.exit(2); process.stdout.write(String(Math.sign(compareVersions(v, l))));")"
+              order="$(VERSION="$version" LATEST="$npm_latest" node --input-type=module -e "import { compareVersions, parseVersion } from './fhevm-npm/engine/base/semver.ts'; const v = parseVersion(process.env.VERSION), l = parseVersion(process.env.LATEST); if (!v || !l) process.exit(2); process.stdout.write(String(Math.sign(compareVersions(v, l))));")"
               if [[ "$order" == "-1" ]]; then
                 echo "::error::${name}@${version} is lower than npmjs.com latest ${npm_latest}; it can be published neither as latest nor as next — publish it by hand under its own tag"
                 exit 1

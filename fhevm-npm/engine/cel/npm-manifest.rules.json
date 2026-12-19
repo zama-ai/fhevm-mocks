@@ -1,0 +1,344 @@
+{
+  "$schema": "../../schemas/cel-rules.schema.json",
+  "rules": [
+    {
+      "id": "TOPOR-03.1",
+      "tag": "NR-02",
+      "message": "a workspaces entry is a glob, not an explicit relative path"
+    },
+    {
+      "id": "TOPOR-03.2",
+      "tag": "NR-02",
+      "message": "the workspaces of an installation root and the keys of its members differ"
+    },
+    {
+      "id": "TOPOR-03.3",
+      "tag": "NR-05",
+      "message": "a standalone entry is listed in the workspaces of an installation root"
+    },
+    {
+      "id": "TOPOR-03.4",
+      "tag": "NR-04",
+      "message": "its published name has more than one workspace member, across every installation root"
+    },
+    {
+      "id": "TOPOR-03.5",
+      "message": "a member of . lives in the folder of another installation root"
+    },
+    {
+      "id": "TOPOR-04.1",
+      "tag": "NR-40",
+      "message": "the name of a private development package does not end in -dev"
+    },
+    {
+      "id": "TOPOR-04.2",
+      "tag": "NR-40",
+      "message": "a private development package does not set private: true"
+    },
+    {
+      "id": "TOPOR-04.3",
+      "tag": "NR-01",
+      "message": "the version of a private development package is not 0.0.0"
+    },
+    {
+      "id": "TOPOR-04.4",
+      "tag": "NR-40",
+      "message": "the name of a published package ends in -dev"
+    },
+    {
+      "id": "TOPOR-05.1",
+      "tag": "NR-03",
+      "message": "the publishedRelPath of a dev entry is not its own key followed by /pkg"
+    },
+    {
+      "id": "TOPOR-05.2",
+      "tag": "NR-55",
+      "message": "its publishedRelPath is not the key of a published entry"
+    },
+    {
+      "id": "TOPOR-05.3",
+      "tag": "NR-55",
+      "message": "the published package has no dev owner, or more than one"
+    },
+    {
+      "id": "TOPOR-05.4",
+      "tag": "NR-03",
+      "message": "an npm-distributed published package.json has devDependencies or scripts, which belong on its dev owner"
+    },
+    {
+      "id": "TOPOR-05.5",
+      "tag": "NR-03",
+      "message": "a published package.json declares a non-empty forge:fmt or forge:lint, which belongs on its dev owner"
+    },
+    {
+      "id": "TOPOR-05.6",
+      "tag": "NR-03",
+      "message": "the pack:tarball of the dev owner of an npm-distributed payload is not publish pack with its own key"
+    },
+    {
+      "id": "TOPOR-05.7",
+      "tag": "NR-55",
+      "message": "a package other than dev declares check:publint or test:consumer"
+    },
+    {
+      "id": "VENDR-01.5",
+      "message": "a pinned copy differs in tag or commit from another pin of its live generation from the same repository"
+    },
+    {
+      "id": "VENDR-01.1",
+      "message": "a vendored copy breaks a condition the schema cannot state"
+    },
+    {
+      "id": "VENDR-01.4",
+      "message": "package.json declares fhevm.vendoredFrom, but the entry has no pinned copy"
+    },
+    {
+      "id": "DISTR-02.1",
+      "message": "an entry inside a previous generation carries a distribution"
+    },
+    {
+      "id": "DISTR-02.2",
+      "message": "a published entry outside every previous generation carries no distribution"
+    },
+    {
+      "id": "DISTR-03.1",
+      "message": "an entry with soldeer has a file: link"
+    },
+    {
+      "id": "DISTR-03.2",
+      "message": "an entry with git.content.kind tree has a file: link"
+    },
+    {
+      "id": "DISTR-03.3",
+      "message": "a rendered entry has a file: link whose target is not an npm-published entry"
+    },
+    {
+      "id": "DISTR-04.1",
+      "message": "its git.repository is the repository of another entry"
+    },
+    {
+      "id": "DISTR-05.1",
+      "message": "an npm-published package.json sets private"
+    },
+    {
+      "id": "VENDR-01.6",
+      "message": "owner of a package with vendored copies must define a non-empty check:vendored-origin script"
+    },
+    {
+      "id": "VERSR-01.2",
+      "message": "published package has no entry in versions.json"
+    },
+    {
+      "id": "VERSR-01.4",
+      "message": "the central version is not on its generation's line, or on the branch release line"
+    },
+    {
+      "id": "VERSR-02.1",
+      "message": "published package.json#version disagrees with versions.json"
+    },
+    {
+      "id": "PKGFR-02.1",
+      "message": "package.json must define type as module or commonjs"
+    },
+    {
+      "id": "PKGFR-02.2",
+      "message": "consumer package.json must define type matching its module format folder"
+    },
+    {
+      "id": "PKGFR-03.1",
+      "message": "package.json is missing a field required for its kind in npm-manifest.json#packageJson"
+    },
+    {
+      "id": "PKGFR-03.2",
+      "message": "package.json defines a field excluded for its kind in npm-manifest.json#packageJson"
+    },
+    {
+      "id": "PKGFR-04.3",
+      "message": "package.json must not contain a top-level \"//\" entry"
+    },
+    {
+      "id": "GENER-01.2",
+      "message": "current and previous.path must be two distinct non-nested dev packages under their family folder"
+    },
+    {
+      "id": "GENER-01.3",
+      "message": "cleartext-config.json#appliesTo.generations must equal the two live generation folder names"
+    },
+    {
+      "id": "GENER-02.4",
+      "message": "current family payload must be a manifest member and previous family payload must be a manifest non-member"
+    },
+    {
+      "id": "GENER-02.5",
+      "message": "current dev package must define non-empty test:upgrade and previous dev package must define no test:upgrade or test:upgrade:*"
+    },
+    {
+      "id": "PAYLR-01.2",
+      "message": "published package.json must declare license BSD-3-Clause-Clear"
+    },
+    {
+      "id": "PAYLR-01.3",
+      "message": "npm-distributed payload package.json#files must list LICENSE and README.md"
+    },
+    {
+      "id": "PAYLR-02.1",
+      "message": "an npm-distributed payload does not declare exports in package.json"
+    },
+    {
+      "id": "PAYLR-02.2",
+      "message": "a consumer or Git-only package declares exports in package.json"
+    },
+    {
+      "id": "PAYLR-03.1",
+      "message": "dev owner of an npm-distributed payload must define non-empty check and check:publint scripts"
+    },
+    {
+      "id": "PAYLR-03.2",
+      "message": "check:publint does not run publint --strict ./pkg (and attw --pack ./pkg when the payload ships types)"
+    },
+    {
+      "id": "PAYLR-03.3",
+      "message": "a dev owner's compile script calls pack:tarball"
+    },
+    {
+      "id": "CONSR-01.1",
+      "message": "dev owner of an npm-distributed payload must define a non-empty test:consumer script"
+    },
+    {
+      "id": "CONSR-01.2",
+      "message": "registered consumer key in consumerTests is not a package in npm-manifest.json"
+    },
+    {
+      "id": "CONSR-01.3",
+      "message": "registered consumer breaks kind/member shape, privacy, test script, or direct directory file: link requirement"
+    },
+    {
+      "id": "LIVER-01.2",
+      "message": "fhevm-chains.config.json has duplicate host chain IDs in one network group"
+    },
+    {
+      "id": "LIVER-03.1",
+      "message": "fhetest-deployments.json entry has seededAtBlock before deployedAtBlock"
+    },
+    {
+      "id": "LIVER-03.2",
+      "message": "fhetest-deployments.json entry disagrees with fhevm-chains.config.json group, host, or chainId"
+    },
+    {
+      "id": "TOOLR-02.1",
+      "message": "npm-manifest.json#foundry.version must declare a non-empty Foundry version pin"
+    },
+    {
+      "id": "TOOLR-03.1",
+      "message": "private development package is missing required hygiene scripts (lint, prettier:check, prettier:write, fmt, fmt:check)"
+    },
+    {
+      "id": "TOOLR-03.2",
+      "message": "dev package must define a non-empty compile script"
+    },
+    {
+      "id": "TOOLR-03.3",
+      "message": "generate:* scripts must pair with non-empty generate and clean:generated scripts (and not vice versa)"
+    },
+    {
+      "id": "TOOLR-03.4",
+      "message": "private development package must define a non-empty clean script"
+    },
+    {
+      "id": "TOOLR-05.2",
+      "message": "every tool in tooling.forbiddenTools must appear in dependencies.forbidden and in no manifested package.json dependency or script"
+    },
+    {
+      "id": "TOOLR-06.1",
+      "message": "test port registry groups must match npm-manifest.json#tooling.testPorts.staticGroups and live generations"
+    },
+    {
+      "id": "TOOLR-06.2",
+      "message": "test-ports.config.json ranges and ports must be valid, non-overlapping, ordered, and contiguous for current generations"
+    },
+    {
+      "id": "DEPSR-01.1",
+      "message": "workspace member must link another member by relative directory file: link, and npm-distributed payloads link only npm-published members"
+    },
+    {
+      "id": "DEPSR-01.2",
+      "message": "package must not use a file:*.tgz tarball spec for a workspace member name"
+    },
+    {
+      "id": "DEPSR-03.1",
+      "message": "forbidden dependency declared without exception, or unused dependencyExceptions entry"
+    },
+    {
+      "id": "DEPSR-03.2",
+      "message": "package spec disagrees with npm-manifest.json#dependencies.pinned, or pin is unused"
+    },
+    {
+      "id": "DEPSR-04.2",
+      "message": "dev package must declare dependencies in devDependencies only"
+    },
+    {
+      "id": "DEPSR-04.3",
+      "message": "published package dependency or peerDependency floor must equal the exact root pin"
+    },
+    {
+      "id": "DEPSR-04.4",
+      "message": "non-package must declare no dependencies"
+    },
+    {
+      "id": "VENDR-01.2",
+      "message": "every local vendored copy across npm-manifest.json must name the same source directory"
+    },
+    {
+      "id": "VENDR-01.7",
+      "message": "vendored[].reason does not match the copy kind or shipper package kind"
+    },
+    {
+      "id": "PKGFR-02.3",
+      "message": "npm-manifest.json#packages.<key>.type disagrees with the module formats exported by package.json"
+    },
+    {
+      "id": "PKGFR-05.1",
+      "message": "package declaring @types/node must define engines.node as `>= <major>[.<minor>[.<patch>]]`"
+    },
+    {
+      "id": "PKGFR-05.2",
+      "message": "@types/node version spec must match the minimum Node major in engines.node"
+    },
+    {
+      "id": "GENER-01.4",
+      "message": "local vendored destination under a generation family must sit under a live generation (current or previous)"
+    },
+    {
+      "id": "GENER-02.1",
+      "message": "package depends on a retired generation, or a package other than current depends on previous"
+    },
+    {
+      "id": "GENER-02.2",
+      "message": "current generation dev package may depend only on previous generation dev package itself, from devDependencies only"
+    },
+    {
+      "id": "GENER-02.3",
+      "message": "non-file: dependency naming a package shared across multiple generations of a family must be an exact version matching one generation"
+    },
+    {
+      "id": "PAYLR-01.1",
+      "message": "npm-distributed published package.json must declare \"files\" as a list of strings"
+    },
+    {
+      "id": "DEPSR-04.1",
+      "message": "private package declaring a root-declared dependency must repeat root's spec verbatim"
+    },
+    {
+      "id": "DEPSR-05.1",
+      "message": "dependency declared with different specs across dependency groups must not be declared in root"
+    },
+    {
+      "id": "DEPSR-05.2",
+      "message": "siblings in the same dependencyGroup must declare the same spec for any shared dependency"
+    },
+    {
+      "id": "LIVER-03.3",
+      "message": "forge-fhevm-std forge-fork block in ALL_TESTS.json is before seededAtBlock in fhetest-deployments.json"
+    }
+  ]
+}

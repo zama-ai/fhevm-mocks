@@ -771,8 +771,8 @@ RULES_BASE ?=
 # Runs the registry script on every registry folder, with the flags in $(1). Checks every folder before
 # it fails, so one run shows the errors of every book; fails as well when it finds no folder at all.
 define check-registries
-	@folders=$$(find rules -type d -name entries -prune | sed 's#/entries$$##' | sort); \
-	test -n "$$folders" || { echo "🛑 no registry folder under rules/: nothing would be checked"; exit 1; }; \
+	@folders=$$(find rules fhevm-npm/rules -type d -name entries -prune | sed 's#/entries$$##' | sort); \
+	test -n "$$folders" || { echo "🛑 no registry folder under rules/ or fhevm-npm/rules/: nothing would be checked"; exit 1; }; \
 	status=0; \
 	while IFS= read -r folder; do \
 	  if node $(REGISTRY_SCRIPT) $(1) "$$folder"; then echo "✅ $$folder"; else echo "❌ $$folder"; status=1; fi; \
@@ -788,11 +788,11 @@ endef
 # name or an alias: reg resolves IDs only, so such a term has no single meaning. check-howto-fixes fails when a
 # live how-to lists in fixes a sub-rule that no live rule has under its Rule section, twice, or out of order.
 # check-prompts fails when a <book>/checks/<sub-rule>.prompt.md names no such sub-rule, or does not say who runs it.
-check-rules: ## Check every registry folder under rules/ (entries, IDs, tags, generated indexes, shared terms, how-to fixes, prompts)
+check-rules: ## Check every registry folder under rules/ and fhevm-npm/rules/ (entries, IDs, tags, generated indexes, shared terms, how-to fixes, prompts)
 	$(call check-registries,--check $(if $(RULES_BASE),--base $(RULES_BASE)))
-	@node .claude/skills/reg/check-terms.mjs rules
-	@node .claude/skills/reg/check-howto-fixes.mjs rules
-	@node .claude/skills/reg/check-prompts.mjs rules
+	@node .claude/skills/reg/check-terms.mjs rules fhevm-npm/rules
+	@node .claude/skills/reg/check-howto-fixes.mjs rules fhevm-npm/rules
+	@node .claude/skills/reg/check-prompts.mjs rules fhevm-npm/rules
 
 # Asks the check each checked-by names whether it enforces the rule: about two minutes for the npm
 # rules, so it is not part of check-pre. It RUNS whatever a checked-by names, without a shell but also

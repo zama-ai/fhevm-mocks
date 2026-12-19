@@ -9,7 +9,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const root = process.argv[2] ?? "rules";
+const roots = process.argv.slice(2).length > 0 ? process.argv.slice(2) : ["rules"];
 
 /** Every `definitions/entries` folder below `dir`. */
 function definitionFolders(dir) {
@@ -53,13 +53,13 @@ function readEntry(file) {
 
 let folders;
 try {
-  folders = definitionFolders(root);
+  folders = roots.flatMap((root) => definitionFolders(root));
 } catch (error) {
-  console.error(`🛑 ${root} cannot be read: ${error.message}`);
+  console.error(`🛑 ${roots.join(", ")} cannot be read: ${error.message}`);
   process.exit(2);
 }
 if (folders.length === 0) {
-  console.error(`🛑 no definitions registry under ${root}: nothing would be checked`);
+  console.error(`🛑 no definitions registry under ${roots.join(", ")}: nothing would be checked`);
   process.exit(2);
 }
 

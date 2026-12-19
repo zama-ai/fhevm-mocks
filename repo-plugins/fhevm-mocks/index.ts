@@ -6,9 +6,9 @@ import {
   decideDeplr02,
   decideDeplr03,
   decideDeplr04,
-} from '../../fhevm-npm/base/checks/deployments-rules.ts';
-import { decideGener04 } from '../../fhevm-npm/base/checks/generations-rules.ts';
-import type { RepoRulesPlugin } from '../../fhevm-npm/plugins/contract.ts';
+} from '../../fhevm-npm/engine/base/checks/deployments-rules.ts';
+import { decideGener04 } from '../../fhevm-npm/engine/base/checks/generations-rules.ts';
+import type { RepoRulesPlugin } from '../../fhevm-npm/engine/plugins/contract.ts';
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
