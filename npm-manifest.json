@@ -319,6 +319,15 @@
       "checkCommand": "make check-safechain"
     }
   },
+  "tooling": {
+    "unaggregatedGenerators": ["generate:genesis", "generate:patch-sites"],
+    "exportManifestFile": "export.manifest.json",
+    "forbiddenTools": ["solhint"],
+    "testPorts": {
+      "configPath": "test-ports.config.json",
+      "staticGroups": ["shared", "foundry/forge-fhevm-std"]
+    }
+  },
   "packages": {
     ".": {
       "kind": "workspace-root",

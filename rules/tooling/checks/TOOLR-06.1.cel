@@ -1,8 +1,15 @@
-// TOOLR-06.1: test-ports.config.json groups match shared, foundry/forge-fhevm-std, and live generations.
-!has(self.testPorts) ? [] :
+// TOOLR-06.1: test port registry groups match npm-manifest.json#tooling.testPorts.staticGroups and live generations, with no staticGroup colliding with a live generation.
+(!has(self.testPorts) ? [] :
   self.testPorts.expectedGroups
     .filter(name, !self.testPorts.groups.exists(g, g.name == name))
     .map(name, ['./test-ports.config.json', 'missing group ' + name])
   + self.testPorts.groups
     .filter(g, !(g.name in self.testPorts.expectedGroups))
-    .map(g, ['./test-ports.config.json', 'unowned group ' + g.name])
+    .map(g, ['./test-ports.config.json', 'unowned group ' + g.name]))
++ ((!has(self.tooling) || !has(self.tooling.testPorts) || !has(self.generations)) ? [] :
+    self.tooling.testPorts.staticGroups.filter(sg,
+      self.generations.exists(fam,
+        sg == self.generations[fam].current.substring(2)
+        || (has(self.generations[fam].previous)
+            && sg == self.generations[fam].previous.path.substring(2))))
+      .map(sg, ['./npm-manifest.json', 'staticGroup ' + sg + ' collides with a live generation']))

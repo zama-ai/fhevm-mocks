@@ -218,6 +218,11 @@ const NOT_PATHS: ReadonlySet<string> = new Set([
   '#/properties/lockfiles/properties/supplyChainGuard/properties/malwareListUrl',
   '#/properties/lockfiles/properties/supplyChainGuard/properties/exclusionsEnvVar',
   '#/properties/lockfiles/properties/supplyChainGuard/properties/checkCommand',
+  '#/properties/tooling/properties/unaggregatedGenerators/items',
+  '#/properties/tooling/properties/exportManifestFile',
+  '#/properties/tooling/properties/forbiddenTools/items',
+  '#/properties/tooling/properties/testPorts/properties/configPath',
+  '#/properties/tooling/properties/testPorts/properties/staticGroups/items',
   // The globs of git.destinationOnly are not path fields (DISTR-01).
   '#/$defs/relativeGlob',
 ]);

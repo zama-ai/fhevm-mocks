@@ -331,6 +331,21 @@ const lockfilesPolicySchema = z
   })
   .strict();
 
+const toolingPolicySchema = z
+  .object({
+    unaggregatedGenerators: z.array(z.string().min(1)).superRefine(uniqueStrings).optional(),
+    exportManifestFile: z.string().min(1).optional(),
+    forbiddenTools: z.array(z.string().min(1)).superRefine(uniqueStrings).optional(),
+    testPorts: z
+      .object({
+        configPath: z.string().min(1),
+        staticGroups: z.array(z.string().min(1)).superRefine(uniqueStrings),
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
 const pinnedSourceSchema = z
   .object({
     repository: z.string().regex(HTTPS_URL, 'must be an HTTPS repository URL'),
@@ -634,6 +649,7 @@ const npmManifestSchema = z
     versioning: versioningPolicySchema.optional(),
     consumerTests: consumerTestsPolicySchema.optional(),
     lockfiles: lockfilesPolicySchema.optional(),
+    tooling: toolingPolicySchema.optional(),
     packages: z.record(
       z.string().regex(PACKAGE_KEY, 'must be a canonical package key, relative to the workspace root'),
       packageEntrySchema,

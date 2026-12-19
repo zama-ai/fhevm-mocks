@@ -245,8 +245,12 @@
       "message": "private development package must define a non-empty clean script"
     },
     {
+      "id": "TOOLR-05.2",
+      "message": "every tool in tooling.forbiddenTools must appear in dependencies.forbidden and in no manifested package.json dependency or script"
+    },
+    {
       "id": "TOOLR-06.1",
-      "message": "test-ports.config.json groups must match shared, foundry/forge-fhevm-std, and live generations"
+      "message": "test port registry groups must match npm-manifest.json#tooling.testPorts.staticGroups and live generations"
     },
     {
       "id": "TOOLR-06.2",

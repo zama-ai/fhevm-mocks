@@ -1,0 +1,16 @@
+// TOOLR-05.2: every tool in tooling.forbiddenTools is also in dependencies.forbidden, and no manifested package.json names it in dependencies or scripts.
+(!has(self.tooling) || !has(self.tooling.forbiddenTools)) ? [] :
+  self.tooling.forbiddenTools.filter(tool,
+    has(self.dependencies) && has(self.dependencies.forbidden)
+    && !(tool in self.dependencies.forbidden))
+    .map(tool, ['./npm-manifest.json', 'forbidden tool ' + tool + ' missing from dependencies.forbidden'])
+  + self.packages.filter(k,
+      self.tooling.forbiddenTools.exists(tool,
+        ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+          (f in self.packages[k].packageJson)
+          && self.packages[k].packageJson[f].exists(d,
+               d.contains(tool) || self.packages[k].packageJson[f][d].contains(tool)))
+        || (has(self.packages[k].packageJson.scripts)
+            && self.packages[k].packageJson.scripts.exists(s,
+                 s.contains(tool) || self.packages[k].packageJson.scripts[s].contains(tool)))))
+      .map(k, [k, 'package.json references a forbidden tool from tooling.forbiddenTools'])

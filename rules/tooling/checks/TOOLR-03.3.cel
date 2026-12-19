@@ -1,4 +1,4 @@
-// TOOLR-03.3: packages with `generate:*` scripts define non-empty `generate` and `clean:generated`, and not vice versa.
+// TOOLR-03.3: packages with `generate:*` scripts define non-empty `generate` and `clean:generated` (and not vice versa), and every tooling.unaggregatedGenerators entry names an existing `generate:*` script.
 self.packages.filter(k, has(self.packages[k].packageJson.scripts) && (
   (self.packages[k].packageJson.scripts.exists(s, s.startsWith('generate:'))
     && (!('generate' in self.packages[k].packageJson.scripts)
@@ -8,4 +8,11 @@ self.packages.filter(k, has(self.packages[k].packageJson.scripts) && (
   || (!self.packages[k].packageJson.scripts.exists(s, s.startsWith('generate:'))
       && (('generate' in self.packages[k].packageJson.scripts)
           || ('clean:generated' in self.packages[k].packageJson.scripts)))
-))
+)).map(k, [k, 'generate / clean:generated script mismatch'])
++ ((!has(self.tooling) || !has(self.tooling.unaggregatedGenerators)) ? [] :
+    self.tooling.unaggregatedGenerators.filter(g,
+      !g.startsWith('generate:')
+      || !self.packages.exists(k,
+           has(self.packages[k].packageJson.scripts)
+           && (g in self.packages[k].packageJson.scripts)))
+      .map(g, ['./npm-manifest.json', 'stale or invalid unaggregatedGenerator ' + g]))

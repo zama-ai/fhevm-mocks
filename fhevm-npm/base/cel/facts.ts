@@ -247,9 +247,10 @@ type TestPortsFacts = {
   readonly groups: readonly TestPortGroupFact[];
 };
 
-/** Ordered facts of `test-ports.config.json`, or undefined when missing/malformed (reported by TS). */
+/** Ordered facts of the configured test-port registry, or undefined when missing/malformed (reported by TS). */
 function testPortsFacts(workspaceRoot: string, manifest: NpmManifest): TestPortsFacts | undefined {
-  const filePath = join(workspaceRoot, 'test-ports.config.json');
+  const configPath = manifest.tooling?.testPorts?.configPath ?? 'test-ports.config.json';
+  const filePath = join(workspaceRoot, configPath);
   if (!existsSync(filePath)) return undefined;
   let parsed: unknown;
   try {
@@ -278,8 +279,9 @@ function testPortsFacts(workspaceRoot: string, manifest: NpmManifest): TestPorts
   const previousGroups = generations.flatMap((g) =>
     g.previous === undefined ? [] : [g.previous.path.replace(/^\.\//, '')],
   );
+  const staticGroups = manifest.tooling?.testPorts?.staticGroups ?? ['shared', 'foundry/forge-fhevm-std'];
   return {
-    expectedGroups: ['shared', 'foundry/forge-fhevm-std', ...currentGroups, ...previousGroups],
+    expectedGroups: [...staticGroups, ...currentGroups, ...previousGroups],
     currentGroups,
     groups,
   };

@@ -251,6 +251,43 @@
         }
       }
     },
+    "tooling": {
+      "type": "object",
+      "description": "Repository-wide tooling policy configuration.",
+      "additionalProperties": false,
+      "properties": {
+        "unaggregatedGenerators": {
+          "type": "array",
+          "description": "Package generate:* scripts exempted from reachability via `generate`.",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "exportManifestFile": {
+          "type": "string",
+          "description": "Optional per-package generated-export manifest filename cleaned by `clean:generated`.",
+          "minLength": 1
+        },
+        "forbiddenTools": {
+          "type": "array",
+          "description": "Tool names forbidden from config files, package.json, node_modules/.bin, and owned Solidity sources.",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "testPorts": {
+          "type": "object",
+          "required": ["configPath", "staticGroups"],
+          "additionalProperties": false,
+          "properties": {
+            "configPath": { "type": "string", "minLength": 1 },
+            "staticGroups": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": { "type": "string", "minLength": 1 }
+            }
+          }
+        }
+      }
+    },
     "packages": {
       "type": "object",
       "description": "Every in-scope source package.json under the TOPOD-01 workspace root, keyed by its directory relative to that root \u2014 leading `./`, no trailing slash, and `.` for the workspace root itself. Nested installation roots use their normal `./\u2026` key.",
