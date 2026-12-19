@@ -42,8 +42,8 @@ To read the full text of every live definition on one page, open [groups/all.md]
 | [TOPOD-05](entries/TOPOD-05.md) `[STABLE]` | Member             |         | An entry of the workspace manifest with `member: true`; its `memberOf` names its installation root.                               |          |
 | [TOPOD-14](entries/TOPOD-14.md) `[STABLE]` | Discovered set     |         | The package folders that git sees under the workspace root, which the workspace manifest must key one by one.                     |          |
 | [TOPOD-15](entries/TOPOD-15.md) `[STABLE]` | Generated banner   |         | A line among the first lines of a file, within the limits that `path-status --help` prints, that says a generator wrote the file. |          |
-| [TOPOD-16](entries/TOPOD-16.md) `[STABLE]` | Path field         |         | A field of the workspace manifest whose value, or whose keys, name a file or a folder.                                            | TOPOI-20 |
-| [TOPOD-17](entries/TOPOD-17.md) `[STABLE]` | Path pattern       |         | One of the four `$defs` of the workspace manifest's schema that give a path field its form.                                       | TOPOI-20 |
+| [TOPOD-16](entries/TOPOD-16.md) `[STABLE]` | Path field         |         | A field of the workspace manifest whose value, or whose keys, name a file or a folder.                                            |          |
+| [TOPOD-17](entries/TOPOD-17.md) `[STABLE]` | Path pattern       |         | One of the four `$defs` of the workspace manifest's schema that give a path field its form.                                       |          |
 | [TOPOD-18](entries/TOPOD-18.md) `[STABLE]` | Gate               |         | The workspace pre-build check gate: the validator checks that need no generated output.                                           | TOPOI-24 |
 
 ## Kinds

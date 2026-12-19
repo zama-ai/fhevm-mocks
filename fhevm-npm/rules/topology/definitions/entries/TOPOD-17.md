@@ -4,8 +4,6 @@ tag: STABLE
 group: Workspace
 name: Path pattern
 short: One of the four `$defs` of the workspace manifest's schema that give a path field its form.
-issues:
-  - TOPOI-20
 ---
 
 ## Definition
@@ -16,7 +14,7 @@ each says which values it accepts.
 
 ## Test
 
-No command prints the path patterns (TOPOI-20).
+Run `./fhevm-npm-cli list-path-fields` to see every path field paired with its path pattern.
 
 ## Examples
 

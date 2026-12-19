@@ -1016,11 +1016,13 @@ test('DISTR-07: check --rule decides it on the real tree, and holds; a tree with
   }
 });
 
-test('TOPOR-02: check --rule decides it on the real tree, and holds', async () => {
+test('TOPOR-02: check --rule decides it on the real tree, and waits only for the TOPOR-02.2 prompt', async () => {
   assert.deepEqual(await checkRule({ workspaceRoot: SOURCE_WORKSPACE, ruleId: 'TOPOR-02' }), {
     findings: [],
-    undecided: [],
-    exitCode: 0,
+    undecided: [
+      'TOPOR-02.2 is not decided by a script: run the prompt fhevm-npm/rules/topology/checks/TOPOR-02.2.prompt.md',
+    ],
+    exitCode: 2,
   });
 });
 

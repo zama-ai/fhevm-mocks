@@ -29,14 +29,13 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 4      | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 3      | [code.md](groups/code.md) |
 
 ## Code
 
 | ID                                       | Issue                                             | Short issue                                                                                                                                                    | Old number |
 | ---------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
 | [TOPOI-03](entries/TOPOI-03.md) `[TODO]` | Paths the inventory check does not resolve        | check manifest-coverage does not check the docs.products keys or generator.                                                                                    |            |
-| [TOPOI-20](entries/TOPOI-20.md) `[TODO]` | No command lists the path fields                  | No command prints the path fields of the manifest schema with their path patterns, or the string fields that the TOPOR-02 check counts as not a path.          |            |
 | [TOPOI-23](entries/TOPOI-23.md) `[TODO]` | The below-root test is judged by its name         | The TOPOR-06.1 check passes when any one test is named `below the repository root`, whatever checks it runs.                                                   |            |
 | [TOPOI-24](entries/TOPOI-24.md) `[TODO]` | The gate check reads only the run-fhevm-npm lines | The TOPOR-06.2 check sees only the gate lines that call `run-fhevm-npm`, allows `check fhetest-consistency` first by its name, and no command prints the gate. |            |
 

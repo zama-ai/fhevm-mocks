@@ -4,8 +4,6 @@ tag: STABLE
 group: Workspace
 name: Path field
 short: A field of the workspace manifest whose value, or whose keys, name a file or a folder.
-issues:
-  - TOPOI-20
 ---
 
 ## Definition
@@ -15,7 +13,8 @@ takes a TOPOD-17 path pattern (TOPOR-02.2).
 
 ## Test
 
-No command prints which fields are path fields (TOPOI-20).
+Run `./fhevm-npm-cli list-path-fields`: every line ending in a path pattern (`packageKey`, `prefixedRelativePath`,
+`unprefixedRelativePath`, or `filename`) is a path field; every line ending in `not a path` is not.
 
 ## Examples
 

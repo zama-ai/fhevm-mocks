@@ -151,8 +151,6 @@ line says it is a lockfile.
 
 > A field of the workspace manifest whose value, or whose keys, name a file or a folder.
 
-Issues: TOPOI-20.
-
 #### Definition
 
 A path field is a field of the TOPOD-03 workspace manifest whose value, or whose keys, name a file or a folder. Each
@@ -160,7 +158,8 @@ takes a TOPOD-17 path pattern (TOPOR-02.2).
 
 #### Test
 
-No command prints which fields are path fields (TOPOI-20).
+Run `./fhevm-npm-cli list-path-fields`: every line ending in a path pattern (`packageKey`, `prefixedRelativePath`,
+`unprefixedRelativePath`, or `filename`) is a path field; every line ending in `not a path` is not.
 
 #### Examples
 
@@ -173,8 +172,6 @@ No command prints which fields are path fields (TOPOI-20).
 
 > One of the four `$defs` of the workspace manifest's schema that give a path field its form.
 
-Issues: TOPOI-20.
-
 #### Definition
 
 A path pattern is one of the four `$defs` of the schema of the TOPOD-03 workspace manifest that give a TOPOD-16 path
@@ -183,7 +180,7 @@ each says which values it accepts.
 
 #### Test
 
-No command prints the path patterns (TOPOI-20).
+Run `./fhevm-npm-cli list-path-fields` to see every path field paired with its path pattern.
 
 #### Examples
 

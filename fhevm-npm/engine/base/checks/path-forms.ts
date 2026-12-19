@@ -164,6 +164,18 @@ const FIELD_FORM: Readonly<Record<string, FormName>> = {
   'generated[].relPath': 'prefixedRelativePath',
 };
 
+/**
+ * Lists every manifest schema string field known to TOPOR-02, one line per field:
+ * `<field>: <path pattern>` for TOPOD-16 path fields, and `<schema pointer>: not a path` for non-path string fields.
+ */
+export function listPathFields(): readonly string[] {
+  const pathLines = Object.entries(FIELD_FORM)
+    .map(([field, form]) => `${field}: ${form}`)
+    .sort();
+  const nonPathLines = [...NOT_PATHS].sort().map((pointer) => `${pointer}: not a path`);
+  return [...pathLines, ...nonPathLines];
+}
+
 const PATH_DEFS: ReadonlySet<string> = new Set(Object.keys(FORM).map((name) => `#/$defs/${name}`));
 
 /**

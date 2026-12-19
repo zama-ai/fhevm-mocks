@@ -65,6 +65,7 @@ export type CliOptions = {
     | 'list-forge-std-api'
     | 'list-lockfiles'
     | 'list-packages'
+    | 'list-path-fields'
     | 'list-vendored'
     | 'path-status'
     | 'reg'
@@ -116,6 +117,7 @@ export type CliOptions = {
       readonly force: boolean;
     }
   | { readonly command: 'list-forge-std-api' }
+  | { readonly command: 'list-path-fields' }
   | {
       readonly command: 'list-lockfiles';
       /** A lockfile: list its LOCKD-03 downloaded nodes instead of the lockfiles. */
@@ -426,6 +428,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let cleanForgeDependencies:
     { readonly packageSelector?: string; readonly dryRun: boolean; readonly force: boolean } | undefined;
   let listForgeStdApiSelected = false;
+  let listPathFieldsSelected = false;
   let listPackagesSelected = false;
   let listLockfilesSelected: { readonly downloaded?: string | undefined } | undefined;
   let listDiscoveredPackages = false;
@@ -1164,6 +1167,14 @@ Why:
       listForgeStdApiSelected = true;
     });
   program
+    .command('list-path-fields')
+    .description(
+      'List every workspace-manifest schema string field known to TOPOR-02 with its TOPOD-17 path pattern or "not a path".',
+    )
+    .action(() => {
+      listPathFieldsSelected = true;
+    });
+  program
     .command('list-lockfiles')
     .description(
       "List each committed package-lock.json, one line each: path, holder, the holder's kind (no entry when no " +
@@ -1605,6 +1616,7 @@ Why:
     forgeDependencyPackageSelector === undefined &&
     cleanForgeDependencies === undefined &&
     !listForgeStdApiSelected &&
+    !listPathFieldsSelected &&
     !listPackagesSelected &&
     listLockfilesSelected === undefined &&
     listVendored === undefined &&
@@ -1948,6 +1960,15 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       ...listVendored,
+    };
+  }
+  if (listPathFieldsSelected) {
+    return {
+      command: 'list-path-fields',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
     };
   }
   if (listLockfilesSelected !== undefined) {

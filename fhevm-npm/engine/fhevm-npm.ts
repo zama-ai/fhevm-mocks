@@ -82,6 +82,7 @@ import { consumerTest } from './base/consumer-test.ts';
 import { runMirror } from './base/mirror.ts';
 import { canPublish } from './base/distribution-guard.ts';
 import { loadNpmManifest } from './manifest.ts';
+import { listPathFields } from './base/checks/path-forms.ts';
 import { loadWorkspacePlugins } from './plugins/config.ts';
 import { findPluginCheckCommand, findPluginCliCommand } from './plugins/contract.ts';
 
@@ -121,6 +122,11 @@ async function run(options: ParsedRun): Promise<void> {
   // Manifest-free: it reads the rule books of the repository that holds this tool.
   if (options.command === 'reg') {
     process.exitCode = regCommand(options.query);
+    return;
+  }
+  // Manifest-free: prints every schema string field known to TOPOR-02 with its path pattern or "not a path".
+  if (options.command === 'list-path-fields') {
+    console.log(listPathFields().join('\n'));
     return;
   }
   // It reads the manifest itself, and still decides when the loader rejects it.

@@ -11,7 +11,9 @@ import {
   type PathFormsResult,
   inspectPathForms,
   inspectPathFormsInWorkspace,
+  listPathFields,
 } from '../base/checks/path-forms.ts';
+import { parseCli } from '../cli-options.ts';
 import { npmManifestIssues } from '../manifest.ts';
 
 const SOURCE_WORKSPACE = join(import.meta.dirname, '..', '..', '..');
@@ -271,4 +273,15 @@ test('TOPOR-02.1: a manifest that is not a JSON object is reported, and the rest
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }
+});
+
+test('listPathFields prints every path field with its pattern and every non-path string field', () => {
+  const parsed = parseCli(['list-path-fields']);
+  assert.equal(parsed.command, 'list-path-fields');
+
+  const entries = listPathFields();
+  assert.ok(entries.includes('memberOf: prefixedRelativePath'));
+  assert.ok(entries.includes('generated[].relPath: prefixedRelativePath'));
+  assert.ok(entries.includes('packages keys: packageKey'));
+  assert.ok(entries.some((line) => line.endsWith(': not a path')));
 });

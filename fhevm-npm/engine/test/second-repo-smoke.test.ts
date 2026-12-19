@@ -176,7 +176,7 @@ test('synthetic 2nd repo: check --rule TOPOR-01,03,04,05 hold and TOPOR-02 has z
     assert.equal(parsed02.rule, 'TOPOR-02');
     assert.notEqual(parsed02.result, 'broken');
     assert.deepEqual(
-      parsed02.items.filter((i) => i.action !== 'report'),
+      parsed02.items.filter((i) => i.action !== 'report' && i.action !== 'prompt'),
       [],
     );
   } finally {
