@@ -3,6 +3,7 @@ id: LIVEI-03
 tag: TODO
 group: Code
 title: check forge-std-chains omits FhevmPrivateGroups.sol, reference tables, and defaultFhevmGroup
+severity: high
 short: '`Makefile` `check-std-fhevm-chains` checks extra generated Solidity/doc faces that `fhevm-npm` does not check.'
 ---
 

@@ -3,6 +3,7 @@ id: PKGFI-12
 tag: TODO
 group: Code
 title: The key-order fix writes the previous generation
+severity: critical
 short: check package-json --sort, a writer under check, rewrites every listed package.json, those R-04 freezes included.
 ---
 

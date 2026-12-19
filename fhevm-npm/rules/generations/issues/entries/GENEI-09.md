@@ -3,6 +3,7 @@ id: GENEI-09
 tag: TODO
 group: Code
 title: No test proves that the checks only read
+severity: medium
 short: Nothing fails when a check writes the workspace.
 ---
 

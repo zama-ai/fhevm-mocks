@@ -228,7 +228,7 @@ function issuesBookInGit(): { readonly folder: string; readonly cleanup: () => v
   );
   writeFileSync(
     join(folder, 'entries', 'ZZI-01.md'),
-    '---\nid: ZZI-01\ntag: TODO\ngroup: Code\ntitle: First issue\nshort: First open issue.\n---\n\nBody 1.\n',
+    '---\nid: ZZI-01\ntag: TODO\ngroup: Code\nseverity: high\ntitle: First issue\nshort: First open issue.\n---\n\nBody 1.\n',
   );
   writeFileSync(
     join(folder, 'entries', 'ZZI-02.md'),
@@ -236,7 +236,7 @@ function issuesBookInGit(): { readonly folder: string; readonly cleanup: () => v
   );
   writeFileSync(
     join(folder, 'entries', 'ZZI-03.md'),
-    '---\nid: ZZI-03\ntag: TODO\ngroup: Code\ntitle: Third issue\nshort: Third open issue.\n---\n\nBody 3.\n',
+    '---\nid: ZZI-03\ntag: TODO\ngroup: Code\nseverity: low\ntitle: Third issue\nshort: Third open issue.\n---\n\nBody 3.\n',
   );
   assert.equal(generate(folder, false).status, 0);
   execFileSync('git', ['init', '--quiet', root]);
@@ -290,7 +290,7 @@ test('next-id forbids reusing deleted retired IDs, decreasing next-id, or deleti
     // Reusing deleted ZZI-02 is rejected against HEAD's next-id: 4.
     writeFileSync(
       join(book.folder, 'entries', 'ZZI-02.md'),
-      '---\nid: ZZI-02\ntag: TODO\ngroup: Code\ntitle: Reused\nshort: Reused retired ID.\n---\n\nBody.\n',
+      '---\nid: ZZI-02\ntag: TODO\ngroup: Code\nseverity: medium\ntitle: Reused\nshort: Reused retired ID.\n---\n\nBody.\n',
     );
     const reuse = runScript(['--check', '--base', 'HEAD', book.folder]);
     assert.equal(reuse.status, 1);
@@ -300,7 +300,7 @@ test('next-id forbids reusing deleted retired IDs, decreasing next-id, or deleti
     // Adding ZZI-04 without raising next-id fails; raising next-id to 5 passes.
     writeFileSync(
       join(book.folder, 'entries', 'ZZI-04.md'),
-      '---\nid: ZZI-04\ntag: TODO\ngroup: Code\ntitle: Fourth\nshort: Fourth open issue.\n---\n\nBody.\n',
+      '---\nid: ZZI-04\ntag: TODO\ngroup: Code\nseverity: medium\ntitle: Fourth\nshort: Fourth open issue.\n---\n\nBody.\n',
     );
     const exceeds = runScript(['--check', book.folder]);
     assert.equal(exceeds.status, 1);
@@ -315,6 +315,24 @@ test('next-id forbids reusing deleted retired IDs, decreasing next-id, or deleti
     const delOpen = runScript(['--check', '--base', 'HEAD', book.folder]);
     assert.equal(delOpen.status, 1);
     assert.match(delOpen.output, /ZZI-01\.md is missing/);
+  } finally {
+    book.cleanup();
+  }
+});
+
+test('issues require a valid severity on live entries and forbid it on RETIRED entries', () => {
+  const book = issuesBookInGit();
+  try {
+    edit(join(book.folder, 'entries', 'ZZI-01.md'), (t) => t.replace('severity: high\n', ''));
+    const missing = runScript(['--check', book.folder]);
+    assert.equal(missing.status, 1);
+    assert.match(missing.output, /severity/);
+
+    edit(join(book.folder, 'entries', 'ZZI-01.md'), (t) => t.replace('group: Code\n', 'group: Code\nseverity: high\n'));
+    edit(join(book.folder, 'entries', 'ZZI-02.md'), (t) => t.replace('group: Code\n', 'group: Code\nseverity: low\n'));
+    const onRetired = runScript(['--check', book.folder]);
+    assert.equal(onRetired.status, 1);
+    assert.match(onRetired.output, /severity/);
   } finally {
     book.cleanup();
   }

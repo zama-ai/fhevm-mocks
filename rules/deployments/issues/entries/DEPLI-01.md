@@ -3,6 +3,7 @@ id: DEPLI-01
 tag: TODO
 group: Code
 title: Nested .git and off-root forge scratch pass check deployments
+severity: high
 short: '`deployments.ts` checks `.git` only at the record root and forge scratch only directly under `outDir`.'
 ---
 

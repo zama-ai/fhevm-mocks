@@ -10,6 +10,8 @@ Each issue is a change to the code repository, and a new or tighter check fails 
 
 > `PAYLR-03.3.cel` checks dev owner `package.json#scripts.compile`, but no check inspects Makefile compile targets.
 
+Severity: high.
+
 #### Gap
 
 A Makefile compile target adding `pack:tarball` as a prerequisite or recipe step passes every check today.
@@ -26,6 +28,8 @@ Affects PAYLR-03.3.
 ## PAYLI-04: Release workflow lists publish order by hand `[TODO]`
 
 > `.github/workflows/sdk-cleartext-publish-release.yml` hardcodes job publish order instead of verifying it against `publish order`.
+
+Severity: critical.
 
 #### Gap
 

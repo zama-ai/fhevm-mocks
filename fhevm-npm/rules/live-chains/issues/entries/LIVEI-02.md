@@ -3,6 +3,7 @@ id: LIVEI-02
 tag: TODO
 group: Books
 title: Keeping devnet out of the published table overlaps with FR-45
+severity: low
 short: Both `LIVER-02.2` and `FR-45` forbid `devnet` entries in `StdFhevmChains.sol`.
 ---
 

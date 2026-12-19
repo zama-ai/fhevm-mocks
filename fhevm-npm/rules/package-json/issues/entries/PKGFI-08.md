@@ -3,6 +3,7 @@ id: PKGFI-08
 tag: TODO
 group: Code
 title: No check reads the format Node loads a target in
+severity: high
 short: No command decides PKGFR-02.4; the declared module formats are read from the fields only.
 ---
 

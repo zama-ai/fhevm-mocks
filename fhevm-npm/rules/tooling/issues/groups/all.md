@@ -10,6 +10,8 @@ This page holds the full text of every live issue of [README.md](../README.md), 
 
 > TOOLR-01.2 (`inspectTscMode`) skips bare `tsc` with valued flags, ignores `extends` inheritance, and only reads inventoried `package.json` scripts.
 
+Severity: high.
+
 #### Gap
 
 `fhevm-npm/base/checks/tsc-mode.ts` lets three violations pass:
@@ -29,6 +31,8 @@ Affects TOOLR-01.
 
 > TOOLR-02.3 (`extendsSharedFoundryConfig`) rejects valid TOML table `extends` and spaced headers, and skips `foundry.toml` in subfolders.
 
+Severity: medium.
+
 #### Gap
 
 `extendsSharedFoundryConfig` in `fhevm-npm/base/checks/foundry.ts` matches `[profile.default]` and `extends = "..."`
@@ -44,6 +48,8 @@ Affects TOOLR-02.
 
 > TOOLR-03.2 has no automated check ensuring `compile` never rewrites a git-tracked file.
 
+Severity: high.
+
 #### Gap
 
 No gate in `fhevm-npm` verifies that running `compile` leaves tracked files untouched. Until a script check exists,
@@ -56,6 +62,8 @@ Affects TOOLR-03.
 ## TOOLI-07: cleanRemoves requires literal export paths and ignores non-manifest generator outputs `[TODO]`
 
 > TOOLR-03.3 (`cleanRemoves`) rejects parent-directory removals and ignores generator outputs outside `export.manifest.json`.
+
+Severity: medium.
 
 #### Gap
 
@@ -70,6 +78,8 @@ Affects TOOLR-03.
 ## TOOLI-10: inspectTestPorts does not scan Makefile, scripts/, or non-generation package tests `[TODO]`
 
 > TOOLR-06 (`inspectTestPorts`) scans only live-generation `test/**/*.ts` files and `foundry/forge-fhevm-std/package.json` scripts.
+
+Severity: medium.
 
 #### Gap
 

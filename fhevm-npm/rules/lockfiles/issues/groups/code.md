@@ -10,6 +10,8 @@ Each issue is a change to the code repository, and a new or tighter check fails 
 
 > The path-status `reason:` line of a consumer lockfile names the write LOCKR-01.3 forbids and marks the LOCKR-02.2 hand fix do-not-edit.
 
+Severity: medium.
+
 #### Gap
 
 `fhevm-npm/base/path-status.ts:187-190`: the `reason:` of a consumer lockfile says to run `npm install` in its holder, and its status is `do-not-edit`, against the hand fix LOCKR-01.3 allows. `rules/topology/README.md` tells agents to follow that line.
@@ -28,6 +30,8 @@ Affects LOCKR-01.3.
 
 > check lockfiles reports a missing consumer lockfile under NR-64 and check scripts reports it again under NR-54.
 
+Severity: low.
+
 #### Gap
 
 `fhevm-npm/base/checks/scripts.ts:469-475` reports the consumer lockfile LOCKR-01.1 requires a second time, under `NR-54`; NEW-RULE-HEADER point 11 asks for each finding once.
@@ -45,6 +49,8 @@ Affects LOCKR-01.1.
 
 > Only test-consumer refuses a link node, at test time and for the consumer's own file: dependencies; nothing else detects a consumer lockfile that npm install rewrote.
 
+Severity: high.
+
 #### Gap
 
 `fhevm-npm/base/test-consumer.ts:517`, `:1158` refuse a `link: true` node of the consumer's own `file:` dependencies, at test time only; a `link: true` node of a transitive payload, or any other trace of `npm install` in the holder, passes every check.
@@ -61,6 +67,8 @@ Affects LOCKR-01.3.
 ## LOCKI-08: A payload node without a file: resolution is matched by name `[TODO]`
 
 > check consumer-lockfiles matches a payload node with no file: resolved to a published package by name, so a downloaded, git or bare-path node passes.
+
+Severity: critical.
 
 #### Gap
 
@@ -80,6 +88,8 @@ Affects LOCKR-03.1.
 
 > check consumer-lockfiles accepts a file: node whose folder holds any published package, whatever its name.
 
+Severity: critical.
+
 #### Gap
 
 `fhevm-npm/base/checks/consumer-lockfiles.ts:280-281` resolve a `file:` node to the published package of its folder and never compare that package's `name` with the node's package: `@fhevm/forge` resolved to the host contracts' folder passes.
@@ -96,6 +106,8 @@ Affects LOCKR-03.1.
 ## LOCKI-10: check consumer-lockfiles accepts a link node `[TODO]`
 
 > A payload node with link: true passes check consumer-lockfiles.
+
+Severity: critical.
 
 #### Gap
 
@@ -114,6 +126,8 @@ Affects LOCKR-03.1.
 
 > check consumer-lockfiles reads the file: dependencies of dependencies and devDependencies only.
 
+Severity: high.
+
 #### Gap
 
 `fhevm-npm/base/checks/consumer-lockfiles.ts:301` reads `dependencies` and `devDependencies` only; a `file:` link in `peerDependencies` or `optionalDependencies`, which `test-consumer` installs, is never checked. Part (2) of I-114 of the shared issues book.
@@ -130,6 +144,8 @@ Affects LOCKR-03.2.
 ## LOCKI-12: Any node of the name satisfies a file: dependency `[TODO]`
 
 > check consumer-lockfiles accepts any node of the dependency's name, wherever it sits, not the node npm uses for the depender.
+
+Severity: high.
 
 #### Gap
 
@@ -149,6 +165,8 @@ Affects LOCKR-03.2.
 
 > check consumer-lockfiles reads a node's package from its key only, so an aliased payload node escapes it.
 
+Severity: high.
+
 #### Gap
 
 `fhevm-npm/base/checks/consumer-lockfiles.ts:262-265` (`nodeName`) read the package from the key, never from the node's `name`: a node `node_modules/hcc-alias` with `name: @fhevm/host-contracts-cleartext`, resolved to the npmjs.com tarball, passes.
@@ -166,6 +184,8 @@ Affects LOCKR-03.1, LOCKR-03.2.
 
 > check installed-optionals never reads the installed trees of fhevm-npm/ and the docs site.
 
+Severity: high.
+
 #### Gap
 
 `fhevm-npm/base/checks/installed-optionals.ts:107` reads `<key>/package-lock.json` only, so the trees of `fhevm-npm/` and `foundry/forge-fhevm-std/docs-site` are never compared with their lockfiles.
@@ -182,6 +202,8 @@ Affects LOCKR-04.1, LOCKR-04.2.
 ## LOCKI-16: make install runs no check after its installs `[TODO]`
 
 > make install installs the installation roots and runs no check installed-optionals after; check makefile-installs reports it.
+
+Severity: high.
 
 #### Gap
 
@@ -201,6 +223,8 @@ Affects LOCKR-04.3.
 
 > the lockfiles how-tos run npm install, npm ci and npm install --package-lock-only, which are no fhevm-npm-cli commands.
 
+Severity: low.
+
 #### Gap
 
 A how-to names `./fhevm-npm-cli` commands only (reg-howtos). To write, rebuild or relock the lockfile of an
@@ -219,6 +243,8 @@ Affects LOCKR-01.1, LOCKR-02.1, LOCKR-02.3, LOCKR-04.1, LOCKR-04.2, LOCKR-05.1.
 ## LOCKI-21: Nothing decides LOCKR-02.4 `[TODO]`
 
 > a lockfile updated with --registry, then fixed by hand, looks like one updated through the .npmrc registry.
+
+Severity: medium.
 
 #### Gap
 

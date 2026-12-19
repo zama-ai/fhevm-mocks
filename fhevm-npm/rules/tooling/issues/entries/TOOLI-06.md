@@ -3,6 +3,7 @@ id: TOOLI-06
 tag: TODO
 group: Tooling
 title: No script check verifies that compile writes only gitignored output
+severity: high
 short: TOOLR-03.2 has no automated check ensuring `compile` never rewrites a git-tracked file.
 ---
 

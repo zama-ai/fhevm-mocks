@@ -3,6 +3,7 @@ id: LOCKI-12
 tag: TODO
 group: Code
 title: 'Any node of the name satisfies a file: dependency'
+severity: high
 short: check consumer-lockfiles accepts any node of the dependency's name, wherever it sits, not the node npm uses for the depender.
 ---
 

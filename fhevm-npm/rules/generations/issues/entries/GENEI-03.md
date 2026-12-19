@@ -3,6 +3,7 @@ id: GENEI-03
 tag: TODO
 group: Code
 title: check generations does not see an npm alias
+severity: high
 short: A dependency written as an npm alias of a family package is not resolved.
 ---
 

@@ -639,3 +639,31 @@ test('reg --list --kind filters books by kind, combines with area prefix, and re
   assert.equal(withoutList.status, 2);
   assert.match(withoutList.stderr, /--kind requires --list/);
 });
+
+test('reg --list --severity filters issues by severity and rejects invalid values', () => {
+  const high = spawnSync(process.execPath, [CLI, 'reg', '--list', '--kind', 'issues', '--severity', 'critical,high'], {
+    encoding: 'utf8',
+  });
+  assert.equal(high.status, 0, high.stderr);
+  const highIds = high.stdout.trim().split('\n').filter(Boolean);
+  assert.ok(highIds.length > 0);
+  assert.ok(!highIds.includes('TOPOI-24'));
+
+  const lowTopo = spawnSync(
+    process.execPath,
+    [CLI, 'reg', '--list', 'TOPO', '--kind', 'issues', '--severity', 'low'],
+    { encoding: 'utf8' },
+  );
+  assert.equal(lowTopo.status, 0, lowTopo.stderr);
+  assert.ok(lowTopo.stdout.trim().split('\n').includes('TOPOI-24'));
+
+  const invalid = spawnSync(process.execPath, [CLI, 'reg', '--list', '--kind', 'issues', '--severity', 'urgent'], {
+    encoding: 'utf8',
+  });
+  assert.equal(invalid.status, 2);
+  assert.match(invalid.stderr, /--severity expects one of/);
+
+  const withoutList = spawnSync(process.execPath, [CLI, 'reg', 'TOPOI-24', '--severity', 'low'], { encoding: 'utf8' });
+  assert.equal(withoutList.status, 2);
+  assert.match(withoutList.stderr, /--severity requires --list/);
+});

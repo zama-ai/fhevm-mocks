@@ -3,6 +3,7 @@ id: DOCSI-08
 tag: TODO
 group: Docs
 title: No check verifies workspace builds and passes with doc sites deleted
+severity: medium
 short: DOCSR-04.3 has no automated check proving the workspace builds, tests, and publishes with doc sites removed.
 ---
 

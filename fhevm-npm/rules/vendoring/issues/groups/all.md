@@ -10,6 +10,8 @@ This page holds the full text of every live issue of [README.md](../README.md), 
 
 > A file copied by hand into a package, with no `vendored` element, passes every vendoring check.
 
+Severity: high.
+
 #### Gap
 
 Every vendoring check starts from the `vendored` elements of `npm-manifest.json`: `list-vendored`, `path-status`,
@@ -30,6 +32,8 @@ Affects VENDR-01.4.
 ## VENDI-17: No tested recipe adds or deletes a vendored copy `[TODO]`
 
 > Nothing tests how a copy is added or deleted, and the loader and the schema disagree on a new pin's `source.digest`.
+
+Severity: medium.
 
 #### Gap
 
@@ -53,6 +57,8 @@ Affects VENDR-01.3, VENDR-01.6.
 
 > A file in a copy of one entry and a copy of another entry, or a copy under another entry's pinned copy, gets no finding.
 
+Severity: high.
+
 #### Gap
 
 VENDR-01.1 forbids two copies of one entry that share a file. Across entries, nothing compares them: a second local
@@ -71,6 +77,8 @@ Affects VENDR-01.1.
 ## VENDI-20: The writers do not stop at a previous generation `[TODO]`
 
 > `bump vendored` moves a pin under a previous generation, and `path-status` marks no `copied to:` line that reaches one.
+
+Severity: critical.
 
 #### Gap
 
@@ -97,6 +105,8 @@ Affects VENDR-02.4.
 
 > `path-status` names `source` for every file of a pinned copy, also for a file whose content comes from its deployed tree.
 
+Severity: medium.
+
 #### Gap
 
 The expected content of a file of a VENDD-03 pinned copy comes from its VENDD-05 deployed tree when that tree holds
@@ -117,6 +127,8 @@ Affects VENDD-05.
 ## VENDI-25: No CI job runs check --rule VENDR-03 `[TODO]`
 
 > VENDR-03 reads upstream and needs forge, and no CI job runs it, so a pin that disagrees with its upstream reaches main.
+
+Severity: critical.
 
 #### Gap
 

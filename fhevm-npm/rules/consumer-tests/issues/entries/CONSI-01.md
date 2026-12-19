@@ -3,6 +3,7 @@ id: CONSI-01
 tag: TODO
 group: Code
 title: 'Callers invoking internal test:consumer:* stages pass check scripts'
+severity: medium
 short: 'No check refuses a Makefile target or workflow step that invokes an internal `test:consumer:*` stage instead of `test:consumer`.'
 ---
 

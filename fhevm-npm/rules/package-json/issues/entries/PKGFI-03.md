@@ -3,6 +3,7 @@ id: PKGFI-03
 tag: TODO
 group: Code
 title: No check decides the form of a target
+severity: medium
 short: No command decides PKGFR-01.3, and check package-json-paths reads a question mark as a wildcard.
 ---
 

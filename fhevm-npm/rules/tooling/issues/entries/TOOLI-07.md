@@ -3,6 +3,7 @@ id: TOOLI-07
 tag: TODO
 group: Tooling
 title: cleanRemoves requires literal export paths and ignores non-manifest generator outputs
+severity: medium
 short: TOOLR-03.3 (`cleanRemoves`) rejects parent-directory removals and ignores generator outputs outside `export.manifest.json`.
 ---
 

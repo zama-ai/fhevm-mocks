@@ -3,6 +3,7 @@ id: DOCSI-06
 tag: TODO
 group: Docs
 title: No script verifies quoted revert messages against code builders
+severity: medium
 short: DOCSR-03.2 has no automated check comparing revert messages quoted on troubleshooting pages against product code.
 ---
 

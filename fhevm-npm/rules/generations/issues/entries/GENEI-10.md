@@ -3,6 +3,7 @@ id: GENEI-10
 tag: TODO
 group: Code
 title: No check reads the test script of a family dev package
+severity: medium
 short: Nothing checks that the script test of a family dev package leaves the upgrade suite out.
 ---
 

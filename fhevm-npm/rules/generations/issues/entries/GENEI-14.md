@@ -3,6 +3,7 @@ id: GENEI-14
 tag: TODO
 group: Code
 title: No check reads a cleartext value outside the faces
+severity: high
 short: Nothing checks that a value of cleartext-config.json is written by hand in no other file.
 ---
 

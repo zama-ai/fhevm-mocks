@@ -3,6 +3,7 @@ id: DEPLI-05
 tag: TODO
 group: Code
 title: Attempt first transaction is not checked to be the journal's lowest block
+severity: high
 short: '`deployments.ts` checks only that `event.json#first` is in `journal.jsonl`, not that it has the lowest block.'
 ---
 

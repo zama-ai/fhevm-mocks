@@ -10,6 +10,8 @@ This page holds the full text of every live issue of [README.md](../README.md), 
 
 > `DebugZamaConfig.sol` and `hardhat/v2/e2e/test/sepolia/addresses.ts` hold deployed addresses that no check compares with `fhevm-chains.config.json`.
 
+Severity: critical.
+
 #### Gap
 
 `foundry/forge-fhevm-std/pkg/src/config/DebugZamaConfig.sol` and `hardhat/v2/e2e/test/sepolia/addresses.ts` carry
@@ -29,6 +31,8 @@ Affects LIVER-02.3.
 
 > Both `LIVER-02.2` and `FR-45` forbid `devnet` entries in `StdFhevmChains.sol`.
 
+Severity: low.
+
 #### Gap
 
 `FR-45` in `rules/forge-fhevm-std/rules/` also requires `StdFhevmChains.sol` to hold no `devnet` entry. Until
@@ -46,6 +50,8 @@ Affects LIVER-02.2.
 ## LIVEI-03: check forge-std-chains omits FhevmPrivateGroups.sol, reference tables, and defaultFhevmGroup `[TODO]`
 
 > `Makefile` `check-std-fhevm-chains` checks extra generated Solidity/doc faces that `fhevm-npm` does not check.
+
+Severity: high.
 
 #### Gap
 
@@ -66,6 +72,8 @@ Affects LIVER-02.2.
 
 > `make check-fhetest-fixtures` checks `FHETestFixtures.sol` against `fhetest-deployments.json`, outside `fhevm-npm`.
 
+Severity: high.
+
 #### Gap
 
 `decideLiver03` checks `fhetest-deployments.json`, `fhevm-chains.config.json`, and `ALL_TESTS.json`, but does not
@@ -85,6 +93,8 @@ Affects LIVER-03.4.
 
 > `LIVE_HOSTS` in `host-contract-versions.ts` is hardcoded, so a newly added mainnet or testnet host is skipped.
 
+Severity: high.
+
 #### Gap
 
 `fhevm-npm/base/checks/host-contract-versions.ts` hardcodes `LIVE_HOSTS` instead of reading `mainnet` and `testnet`
@@ -102,6 +112,8 @@ Affects LIVER-05.1, LIVER-05.2.
 ## LIVEI-06: Regenerating Solidity chain tables has no fhevm-npm-cli command `[TODO]`
 
 > `LIVEH-02` invokes `make generate` because `fhevm-npm` has no command to regenerate the Solidity chain tables.
+
+Severity: medium.
 
 #### Gap
 

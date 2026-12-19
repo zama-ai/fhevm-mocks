@@ -3,6 +3,7 @@ id: PKGFI-10
 tag: TODO
 group: Code
 title: No command prints the declared module formats
+severity: low
 short: No command prints a key's declared module formats, packages.<key>.type or packages.<key>.browser.
 ---
 

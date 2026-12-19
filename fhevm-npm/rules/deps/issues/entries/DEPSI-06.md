@@ -3,6 +3,7 @@ id: DEPSI-06
 tag: TODO
 group: Dependencies
 title: Root pin check does not require shared deps at root or check cluster roots
+severity: high
 short: DEPSR-04.1 (`validatePrivateRootPins`) skips cluster roots and does not fail if a shared pin is deleted from the TOPOD-01 workspace root's `package.json`.
 ---
 

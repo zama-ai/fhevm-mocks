@@ -3,6 +3,7 @@ id: LOCKI-11
 tag: TODO
 group: Code
 title: peerDependencies and optionalDependencies are not read
+severity: high
 short: 'check consumer-lockfiles reads the file: dependencies of dependencies and devDependencies only.'
 ---
 

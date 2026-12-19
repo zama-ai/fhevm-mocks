@@ -3,6 +3,7 @@ id: GENEI-07
 tag: TODO
 group: Code
 title: check cleartext-config does not see a face of a generation no longer listed
+severity: high
 short: A cleartext face left for a generation that `appliesTo.generations` no longer lists is not compared.
 ---
 

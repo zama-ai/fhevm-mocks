@@ -3,6 +3,7 @@ id: DEPLI-03
 tag: TODO
 group: Code
 title: Missing or non-string admin in record config skips admin comparison
+severity: critical
 short: The deployment check compares `config.admin` against `manifest.admin` only when `config.admin` is a string.
 ---
 

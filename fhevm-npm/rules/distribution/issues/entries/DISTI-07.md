@@ -3,6 +3,7 @@ id: DISTI-07
 tag: TODO
 group: Code
 title: No write has run through the mirror engine yet
+severity: critical
 short: forge-mirror.sh and forge-mirror-by-hand.sh call the mirror command, but no release has been mirrored through it.
 ---
 

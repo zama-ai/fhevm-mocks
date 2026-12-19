@@ -3,6 +3,7 @@ id: PKGFI-02
 tag: TODO
 group: Code
 title: Some entry points are unread
+severity: high
 short: check package-json-paths reads no target of bin, package.json#browser or typesVersions, nor an imports string starting with /.
 ---
 

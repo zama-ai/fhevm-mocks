@@ -3,6 +3,7 @@ id: DEPLI-02
 tag: TODO
 group: Code
 title: Deploy records may omit event.json and packageVersion unconditionally
+severity: high
 short: The deployment check excuses missing `event.json` and `packageVersion` on any deploy instead of only pre-`toolCommit` records.
 ---
 

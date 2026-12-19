@@ -3,6 +3,7 @@ id: LOCKI-20
 tag: TODO
 group: Code
 title: No command installs or relocks the tree of a lockfile
+severity: low
 short: the lockfiles how-tos run npm install, npm ci and npm install --package-lock-only, which are no fhevm-npm-cli commands.
 ---
 

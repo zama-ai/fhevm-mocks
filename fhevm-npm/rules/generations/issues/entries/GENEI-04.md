@@ -3,6 +3,7 @@ id: GENEI-04
 tag: TODO
 group: Code
 title: 'check generations does not judge a file: tarball'
+severity: high
 short: 'A `file:` dependency on a `.tgz` into a family is not judged.'
 ---
 

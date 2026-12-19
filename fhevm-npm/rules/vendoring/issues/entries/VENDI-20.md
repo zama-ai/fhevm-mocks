@@ -3,6 +3,7 @@ id: VENDI-20
 tag: TODO
 group: Code
 title: The writers do not stop at a previous generation
+severity: critical
 short: '`bump vendored` moves a pin under a previous generation, and `path-status` marks no `copied to:` line that reaches one.'
 ---
 

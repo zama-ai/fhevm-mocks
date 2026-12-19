@@ -3,6 +3,7 @@ id: DOCSI-07
 tag: TODO
 group: Docs
 title: No sync readme command generates product pkg/README.md yet
+severity: medium
 short: DOCSR-03.3 has no `sync readme` generator or `--check` gate yet.
 ---
 

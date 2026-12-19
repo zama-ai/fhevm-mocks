@@ -3,6 +3,7 @@ id: DEPLI-06
 tag: TODO
 group: Code
 title: Deploy without event.json skips defining-block order check
+severity: high
 short: When a deploy omits `event.json`, `deployments.ts` skips checking that the next event's defining block is higher.
 ---
 

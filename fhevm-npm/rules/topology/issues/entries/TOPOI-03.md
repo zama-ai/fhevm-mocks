@@ -3,6 +3,7 @@ id: TOPOI-03
 tag: TODO
 group: Code
 title: Paths the inventory check does not resolve
+severity: medium
 short: check manifest-coverage does not check the docs.products keys or generator.
 ---
 

@@ -3,6 +3,7 @@ id: LOCKI-16
 tag: TODO
 group: Code
 title: make install runs no check after its installs
+severity: high
 short: make install installs the installation roots and runs no check installed-optionals after; check makefile-installs reports it.
 ---
 

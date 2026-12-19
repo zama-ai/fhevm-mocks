@@ -3,6 +3,7 @@ id: LOCKI-10
 tag: TODO
 group: Code
 title: check consumer-lockfiles accepts a link node
+severity: critical
 short: 'A payload node with link: true passes check consumer-lockfiles.'
 ---
 

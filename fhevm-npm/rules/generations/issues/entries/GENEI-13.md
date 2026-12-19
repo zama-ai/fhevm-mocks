@@ -3,6 +3,7 @@ id: GENEI-13
 tag: TODO
 group: Code
 title: No check tells a change to the published previous generation from a change to its copy
+severity: high
 short: Nothing checks that a file listed in differs only lets the copy build and test in this workspace.
 ---
 

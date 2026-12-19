@@ -10,6 +10,8 @@ This page holds the full text of every live issue of [README.md](../README.md), 
 
 > The terms "workspace root" and "installation root" have no definition, and the old one of "workspace root" is wrong.
 
+Severity: medium.
+
 Old number: Q1.
 
 The manifest lists three workspace roots: `.`, `./hardhat/v2`, and `./hardhat/v3`. NR-69 speaks of a nested workspace root. "Installation root" appears in 14 rules and has no definition. The old npm book defined "workspace root" as "`sdk/` itself", which is wrong.
@@ -25,6 +27,8 @@ Affects [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md), [NR-02](../../fhe
 
 > The old definition of a published package says it declares `exports`, which is a requirement, and NR-48 already holds it.
 
+Severity: medium.
+
 Old number: Q3.
 
 NR-48 says that "a payload with a public API declares `exports`", and that a consumer declares none. A requirement goes into a rule, never into a definition.
@@ -39,6 +43,8 @@ Affects [TOPOD-06](../../topology/definitions/entries/TOPOD-06.md), [NR-48](../.
 ## I-03: The package kinds, their aliases, and their tag `[QUESTION]`
 
 > The package kinds of the old npm book need definitions, and two choices about them wait.
+
+Severity: medium.
 
 Old number: Q5.
 
@@ -57,6 +63,8 @@ Affects [TOPOD-06](../../topology/definitions/entries/TOPOD-06.md), [ND-04](../.
 
 > Four requirements of the old package definitions may have no rule, and each one needs approval as a new rule.
 
+Severity: medium.
+
 Old number: Q6.
 
 Rules already hold most requirements of the old definitions: NR-03, NR-05, NR-09, NR-39, NR-40, NR-55, and NR-64. These four still need a check against the rules. Each one that no rule holds becomes a new rule in the Packages group, if the owner approves it:
@@ -74,6 +82,8 @@ Affects [TOPOD-06](../../topology/definitions/entries/TOPOD-06.md).
 
 > The six goal lines of the old npm book are instructions, and no rule says that a `.tgz` file is never committed.
 
+Severity: medium.
+
 Old number: Q9.
 
 The old "Goal" lists six aims: no tarballs, consumer fidelity, repository hygiene, no version drift, automatic validation, and CI-ready.
@@ -87,6 +97,8 @@ The old "Goal" lists six aims: no tarballs, consumer fidelity, repository hygien
 
 > The old npm book tells readers to name the kind of a package first, which is an instruction with no place yet.
 
+Severity: low.
+
 Old number: Q10.
 
 - **Answer A (recommended):** `fhevm-npm/WORKSPACE.md` keeps only the fact behind it, "the kind of a package decides which rules apply to it", and links the package kinds.
@@ -97,6 +109,8 @@ Old number: Q10.
 ## I-07: What a check label means `[QUESTION]`
 
 > A check prints a label, often an old rule number, and the table that resolved named labels was not ported.
+
+Severity: medium.
 
 Old number: Q11.
 
@@ -115,6 +129,8 @@ Affects [NR-72](../../fhevm-npm/rules/entries/NR-72.md), [NR-53](../../fhevm-npm
 
 > NR-05, NR-25, and NR-34 say `check: script` only because a coverage audit graded them full, and the book names no check.
 
+Severity: medium.
+
 Old number: N1.
 
 For each rule: name the check in `checked-by`, or set `check: missing` and the tag `GAP`.
@@ -126,6 +142,8 @@ Affects [NR-05](../../fhevm-npm/rules/entries/NR-05.md), [NR-25](../../fhevm-npm
 ## I-09: Rules labelled no check that describe a partial check `[QUESTION]`
 
 > Five npm rules say "no check" in their evidence, and the same evidence describes a partial check.
+
+Severity: medium.
 
 Old number: N2.
 
@@ -139,6 +157,8 @@ Affects [NR-21](../../fhevm-npm/rules/entries/NR-21.md), [NR-26](../../fhevm-npm
 
 > The short rules of NR-76 to NR-85 are new prose, because the old rules began with a heading.
 
+Severity: low.
+
 Old number: N3.
 
 Read each short rule and confirm that it says what the rule means.
@@ -150,6 +170,8 @@ Affects [NR-76](../../fhevm-npm/rules/entries/NR-76.md), [NR-77](../../fhevm-npm
 ## I-11: Three ESLint layers or four parts `[QUESTION]`
 
 > The short rule of NR-46 says "three layers", and its text lists four parts.
+
+Severity: low.
 
 Old number: N4.
 
@@ -163,6 +185,8 @@ Affects [NR-46](../../fhevm-npm/rules/entries/NR-46.md).
 
 > The port agent wrote the fix part of the evidence of five forge rules, and nobody reviewed those fixes.
 
+Severity: medium.
+
 Old number: F2.
 
 Confirm or correct the "Fix:" part of the evidence of FR-07, FR-08, FR-17, FR-19, and FR-19b.
@@ -174,6 +198,8 @@ Affects [FR-07](../../forge-fhevm-std/rules/entries/FR-07.md), [FR-08](../../for
 ## I-13: The partners of each forge conflict `[QUESTION]`
 
 > The tagging named no partner for the forge conflicts, so the port inferred three pairs, and five rules have none.
+
+Severity: medium.
 
 Old number: F3.
 
@@ -195,6 +221,8 @@ Affects [FR-03](../../forge-fhevm-std/rules/entries/FR-03.md), [FR-05](../../for
 
 > Ten rules are tagged `HOLD` with `check: missing`, and an enforceable rule with no check is a `GAP`.
 
+Severity: medium.
+
 Old number: F5, G3.
 
 For each rule: name the check that exists, and set `check: script`, or change the tag to `GAP`. R-02 and R-03 could be checked by regenerating the index and comparing.
@@ -206,6 +234,8 @@ Affects [FR-18](../../forge-fhevm-std/rules/entries/FR-18.md), [FR-23](../../for
 ## I-15: Where the commands to run before a push live `[QUESTION]`
 
 > FR-28 holds the commands to run before every push, which may deserve a rule of their own.
+
+Severity: medium.
 
 Old number: F9.
 
@@ -220,6 +250,8 @@ Affects [FR-28](../../forge-fhevm-std/rules/entries/FR-28.md).
 
 > FR-10 and FR-14 say `check: impossible`, and their evidence names defects that a script could find.
 
+Severity: medium.
+
 Old number: F1b.
 
 - FR-10: the evidence names a duplicate helper. Proposed: `check: missing`.
@@ -233,6 +265,8 @@ Affects [FR-10](../../forge-fhevm-std/rules/entries/FR-10.md), [FR-14](../../for
 
 > Every global rule says `check: missing`, and nobody has confirmed that no script checks them.
 
+Severity: medium.
+
 Old number: G2.
 
 For each global rule, name the script that checks it, or confirm that none does.
@@ -245,6 +279,8 @@ Affects [R-01](../../global/rules/entries/R-01.md), [R-02](../../global/rules/en
 
 > A rule can claim `check: script` without naming its check, because `checked-by` is optional.
 
+Severity: medium.
+
 Old number: K1.
 
 An earlier review asked to require `checked-by` whenever `check: script`. Today 73 rules have `check: script` and no `checked-by`. Requiring it is a change to the `KIND.json` of the rules kind, after which the script lists every rule that breaks it.
@@ -255,6 +291,8 @@ An earlier review asked to require `checked-by` whenever `check: script`. Today 
 
 > Three defaults of the rules kind were never confirmed.
 
+Severity: medium.
+
 Old number: K2.
 
 Confirm or change each one: a rule has two text fields, `title` and `short`; rules have no aliases; `evidence` is a list.
@@ -264,6 +302,8 @@ Confirm or change each one: a rule has two text fields, `title` and `short`; rul
 ## I-21: Whether a rule can be split into sub-rules `[QUESTION]`
 
 > A split into sub-rules narrows what the parent ID means, against the principle that an ID never changes meaning.
+
+Severity: medium.
 
 Old number: K3.
 
@@ -280,6 +320,8 @@ Affects [FR-19a](../../forge-fhevm-std/rules/entries/FR-19a.md), [FR-19b](../../
 
 > The rules kind allows `check: ignored`, and nothing says what it means or whether it counts as a gap.
 
+Severity: medium.
+
 Old number: K4.
 
 No rule uses it today. Define it in the `reg-rules` skill, or remove the value.
@@ -290,6 +332,8 @@ No rule uses it today. Define it in the `reg-rules` skill, or remove the value.
 
 > Every rule must carry a real tag, even while it waits for a review or a decision from the owner.
 
+Severity: medium.
+
 Old number: K5.
 
 Decide whether a rule tag for "not reviewed yet" or "waiting on the owner" is needed. The issues registry may cover that need: a rule waiting on a decision lists the issue in its `issues` field.
@@ -299,6 +343,8 @@ Decide whether a rule tag for "not reviewed yet" or "waiting on the owner" is ne
 ## I-24: Four cleanups of the registry script `[QUESTION]`
 
 > Four small defects of `generate-index.mjs` wait for a decision.
+
+Severity: low.
 
 Old number: K6.
 
@@ -315,6 +361,8 @@ Choose which to fix:
 
 > The global definitions define a definition folder, a rule folder, and their tags, and never define "definition" or "rule".
 
+Severity: low.
+
 Two new global definitions, "Definition" and "Rule", would go through the review in `global/README.md`. If they come before the roots of Q1, they take the next two global IDs, and the roots take the two after.
 
 <a id="i-27"></a>
@@ -322,6 +370,8 @@ Two new global definitions, "Definition" and "Rule", would go through the review
 ## I-27: Review the npm definitions, then link rules to them `[QUESTION]`
 
 > No rule links to the npm definitions ND-01 to ND-04 yet, because the owner has not reviewed them.
+
+Severity: low.
 
 Old number: Q7c.
 
@@ -334,6 +384,8 @@ Affects [ND-01](../../fhevm-npm/definitions/entries/ND-01.md), [ND-02](../../fhe
 ## I-28: Every npm verb and its `make` target `[QUESTION]`
 
 > Whether every npm verb needs a `make` target decides the tag of FR-04.
+
+Severity: medium.
 
 Old number: forge D1.
 
@@ -352,6 +404,8 @@ Affects [FR-04](../../forge-fhevm-std/rules/entries/FR-04.md).
 
 > Which files must carry `Forge` in their name decides the tags of FR-05 and FR-29.
 
+Severity: medium.
+
 Old number: forge D2.
 
 Does "carries `Forge` in its name" apply to every file in `pkg/src` that uses the VM, or only to host source and `_host/`?
@@ -366,6 +420,8 @@ Affects [FR-05](../../forge-fhevm-std/rules/entries/FR-05.md), [FR-29](../../for
 ## I-30: What the version gate refuses `[QUESTION]`
 
 > Whether the version gate refuses an unsupported cleartext fork decides the tag of FR-19.
+
+Severity: medium.
 
 Old number: forge D3.
 
@@ -396,6 +452,8 @@ Affects [FR-19](../../forge-fhevm-std/rules/entries/FR-19.md).
 
 > Whether a test of the debug config may change the chain id decides the tag of FR-21.
 
+Severity: medium.
+
 Old number: forge D4.
 
 May a test of the debug config change the chain id around `new`?
@@ -413,6 +471,8 @@ Affects [FR-21](../../forge-fhevm-std/rules/entries/FR-21.md).
 
 > Whether the debug config must return what upstream returns decides the tag of FR-22.
 
+Severity: medium.
+
 Old number: forge D5.
 
 Must the debug config return what upstream returns where upstream returns 0, as for `getConfidentialProtocolId`?
@@ -427,6 +487,8 @@ Affects [FR-22](../../forge-fhevm-std/rules/entries/FR-22.md).
 ## I-33: The untyped batch overloads of decrypt `[QUESTION]`
 
 > Whether the untyped batch overloads are an allowed exception decides the tags of FR-12 and FR-14.
+
+Severity: medium.
 
 Old number: forge D6.
 
@@ -445,6 +507,8 @@ Affects [FR-12](../../forge-fhevm-std/rules/entries/FR-12.md), [FR-14](../../for
 
 > Whether custom errors cover the argument checks of the public mixins decides the tags of FR-32 and FR-15.
 
+Severity: medium.
+
 Old number: forge D7.
 
 Does "custom errors over `require` strings" cover the argument checks in the public mixins?
@@ -459,6 +523,8 @@ Affects [FR-32](../../forge-fhevm-std/rules/entries/FR-32.md), [FR-15](../../for
 ## I-35: History passages in rule texts `[QUESTION]`
 
 > Whether a history passage is retired text or rationale decides the tags of FR-07, FR-13, and FR-39.
+
+Severity: low.
 
 Old number: forge D8.
 
@@ -477,6 +543,8 @@ Affects [FR-07](../../forge-fhevm-std/rules/entries/FR-07.md), [FR-13](../../for
 
 > Whether repeating one sentence of another rule is a conflict decides the tags of seven forge rules.
 
+Severity: low.
+
 Old number: forge D9.
 
 Does a rule that repeats one sentence of another rule count as `CONFLICT`?
@@ -494,6 +562,8 @@ Affects [FR-04](../../forge-fhevm-std/rules/entries/FR-04.md), [FR-07](../../for
 
 > Whether the gas-metering rule binds the cleartext mocks decides the tags of FR-07 and FR-34.
 
+Severity: medium.
+
 Old number: forge D10.
 
 Does the gas-metering rule bind the cleartext mock contracts and the `view` helpers?
@@ -508,6 +578,8 @@ Affects [FR-07](../../forge-fhevm-std/rules/entries/FR-07.md), [FR-34](../../for
 ## I-38: Which upgrade paths patch bytecode `[QUESTION]`
 
 > Whether all three upgrade paths patch bytecode decides the tag of FR-26.
+
+Severity: medium.
 
 Old number: forge D11.
 
@@ -524,6 +596,8 @@ Affects [FR-26](../../forge-fhevm-std/rules/entries/FR-26.md).
 
 > Whether `setProtocol` is a user path decides which of FR-16 and FR-33 changes.
 
+Severity: medium.
+
 Old number: forge D12.
 
 Is `setProtocol` a user path, or internal?
@@ -538,6 +612,8 @@ Affects [FR-16](../../forge-fhevm-std/rules/entries/FR-16.md), [FR-33](../../for
 ## I-42: A package with Solidity defines the forge scripts `[TODO]`
 
 > No rule states that the owner of a package with Solidity defines `forge:fmt`, `forge:fmt:check`, and `forge:lint`, although the validator requires them.
+
+Severity: medium.
 
 Old number: T1.
 
@@ -561,6 +637,8 @@ Affects [NR-43](../../fhevm-npm/rules/entries/NR-43.md), [NR-44](../../fhevm-npm
 
 > The parity check labels its failures `3.4.7`, a rule the book does not have.
 
+Severity: low.
+
 Old number: T3.
 
 #### Gap
@@ -580,6 +658,8 @@ Write rule 3.4.7, or point the label to an existing rule.
 ## I-45: A `memberOf` error carries the label of another rule `[TODO]`
 
 > A `memberOf` error is labelled `2.1.6`, the entry-point rule.
+
+Severity: low.
 
 Old number: T4.
 
@@ -603,6 +683,8 @@ Affects [NR-07](../../fhevm-npm/rules/entries/NR-07.md).
 
 > Error messages still print `sdk/`, the old workspace location.
 
+Severity: low.
+
 Old number: T5.
 
 #### Gap
@@ -623,6 +705,8 @@ Drop the `sdk/` prefix.
 
 > Three notes in `npm-manifest.json` describe a file and versions that changed.
 
+Severity: low.
+
 Old number: T6.
 
 #### Gap
@@ -642,6 +726,8 @@ Correct the notes.
 ## I-48: The release workflow lists the publish order by hand `[TODO]`
 
 > The release workflow writes the publish order by hand, and the rule says that `publish order` computes it.
+
+Severity: critical.
 
 Old number: T7.
 
@@ -665,6 +751,8 @@ Affects [NR-63](../../fhevm-npm/rules/entries/NR-63.md).
 
 > Two rules name `check-foundry`, which is neither a command nor a `make` target.
 
+Severity: low.
+
 Old number: T8.
 
 #### Gap
@@ -686,6 +774,8 @@ Affects [NR-29](../../fhevm-npm/rules/entries/NR-29.md), [NR-30](../../fhevm-npm
 ## I-50: Every `test:upgrade` script leaves the previous generation `[TODO]`
 
 > The check reads only `test:upgrade`, so a leftover `test:upgrade:fast` on `<vN-1>` passes.
+
+Severity: high.
 
 Old number: T9.
 
@@ -709,6 +799,8 @@ Affects [NR-26](../../fhevm-npm/rules/entries/NR-26.md).
 
 > The four `host-contracts-cleartext` consumer fixtures import private helpers that a real consumer cannot install.
 
+Severity: critical.
+
 Old number: T11.
 
 #### Gap
@@ -729,6 +821,8 @@ Remove the imports, or write a rule that allows them.
 
 > A comment in `eslint.config.js` points to `common-vendored/manifest.json`, which no longer exists.
 
+Severity: low.
+
 Old number: T12.
 
 #### Gap
@@ -748,6 +842,8 @@ Correct the comment.
 ## I-53: A test imports a package that its dev package does not declare `[TODO]`
 
 > The test of the v3 plugin imports `@fhevm/host-contracts-cleartext/ts`, which its dev package does not declare.
+
+Severity: high.
 
 Old number: T13.
 
@@ -771,6 +867,8 @@ Affects [NR-18](../../fhevm-npm/rules/entries/NR-18.md).
 
 > The decision is made: packages installed together declare identical ranges, and the rule and the check must follow it.
 
+Severity: medium.
+
 Old number: T14.
 
 #### Gap
@@ -792,6 +890,8 @@ Affects [NR-33](../../fhevm-npm/rules/entries/NR-33.md).
 ## I-55: The workspace root everywhere `[TODO]`
 
 > The decision is made: the rules say "workspace root" everywhere, and the workspace may sit inside a monorepo.
+
+Severity: medium.
 
 Old number: T15.
 
@@ -815,6 +915,8 @@ Affects [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md).
 
 > The decision is made: serial mode covers tests that share state outside their process, and the rule and the check must follow it.
 
+Severity: medium.
+
 Old number: T16.
 
 #### Gap
@@ -836,6 +938,8 @@ Affects [NR-62](../../fhevm-npm/rules/entries/NR-62.md).
 ## I-57: A deploy may omit `event.json` for now `[TODO]`
 
 > A deploy may omit `event.json` and `packageVersion` for now, as the check accepts, and the rules must say so.
+
+Severity: medium.
 
 Old number: T17.
 
@@ -859,6 +963,8 @@ Affects [NR-79](../../fhevm-npm/rules/entries/NR-79.md), [NR-80](../../fhevm-npm
 
 > The decision is made: for a shared helper whose npm script runs the executable of an exact root pin, `devDependencies` wins.
 
+Severity: medium.
+
 Old number: T18.
 
 #### Gap
@@ -880,6 +986,8 @@ Affects [NR-31](../../fhevm-npm/rules/entries/NR-31.md).
 ## I-59: An attempt may link through a copy of its manifest `[TODO]`
 
 > The decision is made: an attempt may link through a byte-identical copy of the manifest it started from.
+
+Severity: medium.
 
 Old number: T21.
 
@@ -903,6 +1011,8 @@ Affects [NR-83](../../fhevm-npm/rules/entries/NR-83.md).
 
 > No check enforces NR-41.
 
+Severity: medium.
+
 Old number: T22.
 
 #### Gap
@@ -924,6 +1034,8 @@ Affects [NR-41](../../fhevm-npm/rules/entries/NR-41.md).
 ## I-62: A shared ESLint layout module is allowed `[TODO]`
 
 > The decision is made: a shared ESLint layout module is allowed, and the rule and the check must follow it.
+
+Severity: medium.
 
 Old number: T24.
 
@@ -947,6 +1059,8 @@ Affects [NR-46](../../fhevm-npm/rules/entries/NR-46.md).
 
 > The header comments of `eslint.cleartext.mjs` name files, a generation, and a rule number that changed.
 
+Severity: low.
+
 Old number: T25.
 
 #### Gap
@@ -966,6 +1080,8 @@ Rewrite the comments: the workspace root's `eslint.base.mjs`, generations as `v<
 ## I-65: No check enforces NR-48 `[TODO]`
 
 > No check enforces NR-48.
+
+Severity: medium.
 
 Old number: T27.
 
@@ -989,6 +1105,8 @@ Affects [NR-48](../../fhevm-npm/rules/entries/NR-48.md).
 
 > A deploy without `event.json` has no defining block, so the block-order check between it and the next event is skipped.
 
+Severity: high.
+
 Old number: T28.
 
 #### Gap
@@ -1010,6 +1128,8 @@ Affects [NR-82](../../fhevm-npm/rules/entries/NR-82.md).
 ## I-67: The defining transaction of an upgrade is not verified `[TODO]`
 
 > The check never verifies that the defining block of an upgrade is its `ACLOwner.upgrade` transaction.
+
+Severity: critical.
 
 Old number: T29.
 
@@ -1033,6 +1153,8 @@ Affects [NR-77](../../fhevm-npm/rules/entries/NR-77.md), [NR-81](../../fhevm-npm
 
 > No rule says what `previous.packageVersion` must be when the previous event is a deploy with no `packageVersion`.
 
+Severity: medium.
+
 Old number: T30.
 
 #### Gap
@@ -1054,6 +1176,8 @@ Affects [NR-83](../../fhevm-npm/rules/entries/NR-83.md).
 ## I-69: The deployment check enforces three unstated requirements `[TODO]`
 
 > The deployment check enforces three things that no rule states.
+
+Severity: medium.
 
 Old number: T31.
 
@@ -1077,6 +1201,8 @@ Affects [NR-79](../../fhevm-npm/rules/entries/NR-79.md), [NR-80](../../fhevm-npm
 
 > The check of NR-03 lets a violation pass.
 
+Severity: medium.
+
 Old number: T33.
 
 #### Gap
@@ -1098,6 +1224,8 @@ Affects [NR-03](../../fhevm-npm/rules/entries/NR-03.md).
 ## I-72: The check of NR-04 `[TODO]`
 
 > The check of NR-04 lets a violation pass.
+
+Severity: medium.
 
 Old number: T34.
 
@@ -1121,6 +1249,8 @@ Affects [NR-04](../../fhevm-npm/rules/entries/NR-04.md).
 
 > The check of NR-06 lets a violation pass.
 
+Severity: medium.
+
 Old number: T35.
 
 #### Gap
@@ -1142,6 +1272,8 @@ Affects [NR-06](../../fhevm-npm/rules/entries/NR-06.md).
 ## I-74: The check of NR-07 `[TODO]`
 
 > The check of NR-07 lets a violation pass.
+
+Severity: medium.
 
 Old number: T36.
 
@@ -1165,6 +1297,8 @@ Affects [NR-07](../../fhevm-npm/rules/entries/NR-07.md).
 
 > The check of NR-10 lets a violation pass.
 
+Severity: medium.
+
 Old number: T38.
 
 #### Gap
@@ -1186,6 +1320,8 @@ Affects [NR-10](../../fhevm-npm/rules/entries/NR-10.md).
 ## I-77: The check of NR-14 `[TODO]`
 
 > The check of NR-14 lets a violation pass.
+
+Severity: medium.
 
 Old number: T39.
 
@@ -1209,6 +1345,8 @@ Affects [NR-14](../../fhevm-npm/rules/entries/NR-14.md).
 
 > The check of NR-15 lets a violation pass.
 
+Severity: medium.
+
 Old number: T40.
 
 #### Gap
@@ -1230,6 +1368,8 @@ Affects [NR-15](../../fhevm-npm/rules/entries/NR-15.md).
 ## I-79: The check of NR-16 `[TODO]`
 
 > The check of NR-16 lets a violation pass.
+
+Severity: medium.
 
 Old number: T41.
 
@@ -1253,6 +1393,8 @@ Affects [NR-16](../../fhevm-npm/rules/entries/NR-16.md).
 
 > The check of NR-17 lets a violation pass.
 
+Severity: medium.
+
 Old number: T42.
 
 #### Gap
@@ -1274,6 +1416,8 @@ Affects [NR-17](../../fhevm-npm/rules/entries/NR-17.md).
 ## I-81: The check of NR-19 `[TODO]`
 
 > No check enforces NR-19.
+
+Severity: medium.
 
 Old number: T43.
 
@@ -1297,6 +1441,8 @@ Affects [NR-19](../../fhevm-npm/rules/entries/NR-19.md).
 
 > The check of NR-20 lets a violation pass.
 
+Severity: medium.
+
 Old number: T44.
 
 #### Gap
@@ -1318,6 +1464,8 @@ Affects [NR-20](../../fhevm-npm/rules/entries/NR-20.md).
 ## I-83: The check of NR-21 `[TODO]`
 
 > No check enforces NR-21.
+
+Severity: medium.
 
 Old number: T45.
 
@@ -1341,6 +1489,8 @@ Affects [NR-21](../../fhevm-npm/rules/entries/NR-21.md).
 
 > The check of NR-22 lets a violation pass.
 
+Severity: medium.
+
 Old number: T46.
 
 #### Gap
@@ -1362,6 +1512,8 @@ Affects [NR-22](../../fhevm-npm/rules/entries/NR-22.md).
 ## I-86: The check of NR-28 `[TODO]`
 
 > The check of NR-28 lets a violation pass.
+
+Severity: medium.
 
 Old number: T48.
 
@@ -1385,6 +1537,8 @@ Affects [NR-28](../../fhevm-npm/rules/entries/NR-28.md).
 
 > The check of NR-29 lets a violation pass.
 
+Severity: medium.
+
 Old number: T49.
 
 #### Gap
@@ -1406,6 +1560,8 @@ Affects [NR-29](../../fhevm-npm/rules/entries/NR-29.md).
 ## I-88: The check of NR-30 `[TODO]`
 
 > The check of NR-30 judges a case wrongly.
+
+Severity: medium.
 
 Old number: T50.
 
@@ -1429,6 +1585,8 @@ Affects [NR-30](../../fhevm-npm/rules/entries/NR-30.md).
 
 > No check enforces NR-32.
 
+Severity: medium.
+
 Old number: T51.
 
 #### Gap
@@ -1450,6 +1608,8 @@ Affects [NR-32](../../fhevm-npm/rules/entries/NR-32.md).
 ## I-90: The check of NR-35 `[TODO]`
 
 > No check enforces NR-35.
+
+Severity: medium.
 
 Old number: T52.
 
@@ -1473,6 +1633,8 @@ Affects [NR-35](../../fhevm-npm/rules/entries/NR-35.md).
 
 > No check enforces NR-39.
 
+Severity: medium.
+
 Old number: T56.
 
 #### Gap
@@ -1494,6 +1656,8 @@ Affects [NR-39](../../fhevm-npm/rules/entries/NR-39.md).
 ## I-95: The check of NR-43 `[TODO]`
 
 > The check of NR-43 lets a violation pass.
+
+Severity: medium.
 
 Old number: T57.
 
@@ -1517,6 +1681,8 @@ Affects [NR-43](../../fhevm-npm/rules/entries/NR-43.md).
 
 > No check enforces NR-43a.
 
+Severity: medium.
+
 Old number: T58.
 
 #### Gap
@@ -1538,6 +1704,8 @@ Affects [NR-43a](../../fhevm-npm/rules/entries/NR-43a.md).
 ## I-97: The check of NR-43b `[TODO]`
 
 > The check of NR-43b judges a case wrongly.
+
+Severity: medium.
 
 Old number: T59.
 
@@ -1561,6 +1729,8 @@ Affects [NR-43b](../../fhevm-npm/rules/entries/NR-43b.md).
 
 > The check of NR-44 lets a violation pass.
 
+Severity: medium.
+
 Old number: T61.
 
 #### Gap
@@ -1582,6 +1752,8 @@ Affects [NR-44](../../fhevm-npm/rules/entries/NR-44.md).
 ## I-100: The check of NR-45 `[TODO]`
 
 > The check of NR-45 judges a case wrongly.
+
+Severity: medium.
 
 Old number: T62.
 
@@ -1605,6 +1777,8 @@ Affects [NR-45](../../fhevm-npm/rules/entries/NR-45.md).
 
 > The check of NR-47 lets a violation pass.
 
+Severity: medium.
+
 Old number: T63.
 
 #### Gap
@@ -1626,6 +1800,8 @@ Affects [NR-47](../../fhevm-npm/rules/entries/NR-47.md).
 ## I-102: The check of NR-49 `[TODO]`
 
 > No check enforces NR-49.
+
+Severity: medium.
 
 Old number: T64.
 
@@ -1649,6 +1825,8 @@ Affects [NR-49](../../fhevm-npm/rules/entries/NR-49.md).
 
 > No check enforces NR-50.
 
+Severity: medium.
+
 Old number: T65.
 
 #### Gap
@@ -1670,6 +1848,8 @@ Affects [NR-50](../../fhevm-npm/rules/entries/NR-50.md).
 ## I-104: The check of NR-51 `[TODO]`
 
 > No check enforces NR-51.
+
+Severity: medium.
 
 Old number: T66.
 
@@ -1693,6 +1873,8 @@ Affects [NR-51](../../fhevm-npm/rules/entries/NR-51.md).
 
 > The check of NR-52 judges a case wrongly.
 
+Severity: medium.
+
 Old number: T67.
 
 #### Gap
@@ -1714,6 +1896,8 @@ Affects [NR-52](../../fhevm-npm/rules/entries/NR-52.md).
 ## I-106: The check of NR-53 `[TODO]`
 
 > The check of NR-53 lets a violation pass.
+
+Severity: medium.
 
 Old number: T68.
 
@@ -1737,6 +1921,8 @@ Affects [NR-53](../../fhevm-npm/rules/entries/NR-53.md).
 
 > No check enforces NR-54.
 
+Severity: medium.
+
 Old number: T69.
 
 #### Gap
@@ -1758,6 +1944,8 @@ Affects [NR-54](../../fhevm-npm/rules/entries/NR-54.md).
 ## I-108: The check of NR-56 `[TODO]`
 
 > The check of NR-56 lets a violation pass.
+
+Severity: medium.
 
 Old number: T70.
 
@@ -1781,6 +1969,8 @@ Affects [NR-56](../../fhevm-npm/rules/entries/NR-56.md).
 
 > The check of NR-58 lets a violation pass.
 
+Severity: medium.
+
 Old number: T71.
 
 #### Gap
@@ -1802,6 +1992,8 @@ Affects [NR-58](../../fhevm-npm/rules/entries/NR-58.md).
 ## I-110: The check of NR-60 `[TODO]`
 
 > The check of NR-60 lets a violation pass.
+
+Severity: medium.
 
 Old number: T72.
 
@@ -1825,6 +2017,8 @@ Affects [NR-60](../../fhevm-npm/rules/entries/NR-60.md).
 
 > No check enforces NR-61.
 
+Severity: medium.
+
 Old number: T73.
 
 #### Gap
@@ -1846,6 +2040,8 @@ Affects [NR-61](../../fhevm-npm/rules/entries/NR-61.md).
 ## I-113: The check of NR-64 `[TODO]`
 
 > The check of NR-64 lets a violation pass.
+
+Severity: medium.
 
 Old number: T75.
 
@@ -1869,6 +2065,8 @@ Affects [NR-64](../../fhevm-npm/rules/entries/NR-64.md).
 
 > The check of NR-66 lets a violation pass.
 
+Severity: medium.
+
 Old number: T76.
 
 #### Gap
@@ -1890,6 +2088,8 @@ Affects [NR-66](../../fhevm-npm/rules/entries/NR-66.md).
 ## I-115: The check of NR-71 `[TODO]`
 
 > The check of NR-71 lets a violation pass.
+
+Severity: medium.
 
 Old number: T77.
 
@@ -1913,6 +2113,8 @@ Affects [NR-71](../../fhevm-npm/rules/entries/NR-71.md).
 
 > The check of NR-73 judges a case wrongly.
 
+Severity: medium.
+
 Old number: T78.
 
 #### Gap
@@ -1934,6 +2136,8 @@ Affects [NR-73](../../fhevm-npm/rules/entries/NR-73.md).
 ## I-117: The check of NR-74 `[TODO]`
 
 > The check of NR-74 lets a violation pass.
+
+Severity: medium.
 
 Old number: T79.
 
@@ -1957,6 +2161,8 @@ Affects [NR-74](../../fhevm-npm/rules/entries/NR-74.md).
 
 > The check of NR-78 lets a violation pass.
 
+Severity: medium.
+
 Old number: T80.
 
 #### Gap
@@ -1978,6 +2184,8 @@ Affects [NR-78](../../fhevm-npm/rules/entries/NR-78.md).
 ## I-119: The check of NR-79 `[TODO]`
 
 > The check of NR-79 lets a violation pass.
+
+Severity: medium.
 
 Old number: T81.
 
@@ -2001,6 +2209,8 @@ Affects [NR-79](../../fhevm-npm/rules/entries/NR-79.md).
 
 > The schema change that makes `previous` required is ready and not committed.
 
+Severity: medium.
+
 Old number: T82.
 
 #### Gap
@@ -2022,6 +2232,8 @@ Affects [NR-87](../../fhevm-npm/rules/entries/NR-87.md).
 ## I-121: Remove the validator branches for a missing `previous` `[TODO]`
 
 > The validator still handles a family with no previous generation, which the schema will forbid.
+
+Severity: low.
 
 Old number: T83.
 
@@ -2045,6 +2257,8 @@ Affects [NR-87](../../fhevm-npm/rules/entries/NR-87.md).
 
 > The draft `GENERATE.md` repeats FR-26, FR-27, and the generate chain of `BUILD.md`.
 
+Severity: low.
+
 Old number: T84.
 
 #### Gap
@@ -2067,6 +2281,8 @@ Affects [FR-26](../../forge-fhevm-std/rules/entries/FR-26.md), [FR-27](../../for
 
 > The change that renders every dependency range with a tilde is ready and not committed.
 
+Severity: medium.
+
 Old number: T85.
 
 #### Gap
@@ -2088,6 +2304,8 @@ Affects [VERSD-03](../../versioning/definitions/entries/VERSD-03.md).
 ## I-124: Public files of forge-fhevm-std cite rules `[TODO]`
 
 > Three comments in the public files of forge-fhevm-std cite `rules.md`, which R-01 forbids.
+
+Severity: high.
 
 #### Gap
 
@@ -2117,6 +2335,8 @@ Affects [R-01](../../global/rules/entries/R-01.md).
 
 > Comments in 49 files cite a rule by its old number, as "rules.md 2.11" or "§ 3.4.5", and the books that held those numbers are gone.
 
+Severity: low.
+
 #### Gap
 
 The old books, `fhevm-npm-docs/FHEVM_NPM_RULES.md` and `foundry/forge-fhevm-std/rules.md`, are deleted, and `rules/` replaces them. Comments in the source, the tests, the scripts, and the `Makefile` still cite their numbers. `.CLAUDE.md` requires a comment to cite a rule by its ID.
@@ -2140,6 +2360,8 @@ Rewrite each citation as the ID of the rule. Three citations sit in public files
 ## I-127: The marker of a user-defined value type `[QUESTION]`
 
 > FR-44 says that a user-defined value type of the API needs another marker than `@custom:api`, because solc keeps no NatSpec for one, and no marker is chosen.
+
+Severity: medium.
 
 FR-44 marks a struct or an enum with `/// @custom:api types.<Name>`. A user-defined value type, as
 `type Price is uint256`, cannot carry it: solc keeps no NatSpec for one. forge-fhevm-std declares none today, so
@@ -2165,6 +2387,8 @@ Affects [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md).
 
 > The id `types.<Name>` drops the contract of a struct or an enum declared inside one, as `StdFhevmChains.FhevmChain`, so two such types with one name would share an id.
 
+Severity: medium.
+
 `foundry/forge-fhevm-std/pkg/src/StdFhevmChains.sol:84`, `:99` and `:129` declare `FhevmChainData`, `FhevmChain` and
 `FhevmChainKey` inside the contract, and `getFhevmChain` at `:180` returns one. `fhevm-npm/base/forge-std-api.ts:121`
 reads such types, and `:190` keeps only the last part of the name, so the id is `types.FhevmChain`. FR-44 says
@@ -2188,6 +2412,8 @@ Affects [FR-44](../../forge-fhevm-std/rules/entries/FR-44.md).
 
 > The Foundry installation page has no Prerequisites section and no step that verifies the install, and NR-100 follows it.
 
+Severity: medium.
+
 The Foundry page names a requirement only inside the method that needs it, such as Rust for a build from source. An
 FHEVM product installs into a project that already needs Node.js, Foundry or Hardhat, and peer packages, and a user who
 skips one finds out at the first test, far from the cause.
@@ -2207,6 +2433,8 @@ Affects [NR-100](../../fhevm-npm/rules/entries/NR-100.md).
 ## I-132: The links between pages and the reference, and the list of sources `[QUESTION]`
 
 > The pages live in the docs folder of the product, and three points still wait for a decision, how a page links a name to its reference item, how a reference item links to a page, and where the list of sources is.
+
+Severity: medium.
 
 The owner decided on 2026-12-02 that the pages of a product live in its docs folder, next to `skills/` (R-09). Three
 points still wait for a decision.
@@ -2246,6 +2474,8 @@ Affects [NR-94](../../fhevm-npm/rules/entries/NR-94.md), [NR-96](../../fhevm-npm
 ## I-133: What a new version asks of the doc `[QUESTION]`
 
 > R-13 asks the doc to follow each new version of its package, and two points wait for a decision, what "up to date" means and which new versions count.
+
+Severity: medium.
 
 **What "up to date" means.**
 

@@ -3,6 +3,7 @@ id: LIVEI-06
 tag: TODO
 group: Code
 title: Regenerating Solidity chain tables has no fhevm-npm-cli command
+severity: medium
 short: '`LIVEH-02` invokes `make generate` because `fhevm-npm` has no command to regenerate the Solidity chain tables.'
 ---
 

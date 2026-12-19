@@ -3,6 +3,7 @@ id: VENDI-17
 tag: TODO
 group: Code
 title: No tested recipe adds or deletes a vendored copy
+severity: medium
 short: Nothing tests how a copy is added or deleted, and the loader and the schema disagree on a new pin's `source.digest`.
 ---
 

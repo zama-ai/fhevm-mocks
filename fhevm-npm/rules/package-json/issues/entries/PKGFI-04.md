@@ -3,6 +3,7 @@ id: PKGFI-04
 tag: TODO
 group: Code
 title: The loader refuses a package.json with no rule ID
+severity: medium
 short: A listed package.json the loader refuses stops every command that loads it, exit 2, and the message names no sub-rule.
 ---
 

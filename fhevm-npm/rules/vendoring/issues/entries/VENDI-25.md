@@ -3,6 +3,7 @@ id: VENDI-25
 tag: TODO
 group: Code
 title: No CI job runs check --rule VENDR-03
+severity: critical
 short: VENDR-03 reads upstream and needs forge, and no CI job runs it, so a pin that disagrees with its upstream reaches main.
 ---
 

@@ -3,6 +3,7 @@ id: TOOLI-04
 tag: TODO
 group: Tooling
 title: extendsSharedFoundryConfig uses a line regex and skips subfolder foundry.toml
+severity: medium
 short: TOOLR-02.3 (`extendsSharedFoundryConfig`) rejects valid TOML table `extends` and spaced headers, and skips `foundry.toml` in subfolders.
 ---
 

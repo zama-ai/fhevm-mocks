@@ -3,6 +3,7 @@ id: DEPSI-02
 tag: TODO
 group: Dependencies
 title: Outside consumer link check covers only the registered candidate
+severity: high
 short: DEPSR-01.3 has no offline check for non-candidate workspace payloads named by version in standalone consumers.
 ---
 

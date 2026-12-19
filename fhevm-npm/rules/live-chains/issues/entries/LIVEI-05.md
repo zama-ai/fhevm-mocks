@@ -3,6 +3,7 @@ id: LIVEI-05
 tag: TODO
 group: Code
 title: host-contract-versions checks a hardcoded host list instead of fhevm-chains.config.json
+severity: high
 short: '`LIVE_HOSTS` in `host-contract-versions.ts` is hardcoded, so a newly added mainnet or testnet host is skipped.'
 ---
 

@@ -3,6 +3,7 @@ id: LIVEI-01
 tag: TODO
 group: Code
 title: Hand-written deployed-address copies are unchecked
+severity: critical
 short: '`DebugZamaConfig.sol` and `hardhat/v2/e2e/test/sepolia/addresses.ts` hold deployed addresses that no check compares with `fhevm-chains.config.json`.'
 ---
 

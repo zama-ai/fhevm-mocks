@@ -3,6 +3,7 @@ id: TOPOI-23
 tag: TODO
 group: Code
 title: The below-root test is judged by its name
+severity: medium
 short: The TOPOR-06.1 check passes when any one test is named `below the repository root`, whatever checks it runs.
 ---
 

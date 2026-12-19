@@ -3,6 +3,7 @@ id: DEPSI-10
 tag: TODO
 group: Dependencies
 title: Sibling range check does not bound standalone consumers inside published peer ranges
+severity: high
 short: DEPSR-05.2 (`validateSiblingRanges`) compares TOPOD-13 private development packages only and does not check TOPOD-11 standalone consumers against published peer ranges.
 ---
 

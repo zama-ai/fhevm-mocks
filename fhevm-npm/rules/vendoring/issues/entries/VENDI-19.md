@@ -3,6 +3,7 @@ id: VENDI-19
 tag: TODO
 group: Code
 title: Copies of two entries can overlap unseen
+severity: high
 short: A file in a copy of one entry and a copy of another entry, or a copy under another entry's pinned copy, gets no finding.
 ---
 

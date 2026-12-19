@@ -3,6 +3,7 @@ id: TOOLI-10
 tag: TODO
 group: Tooling
 title: inspectTestPorts does not scan Makefile, scripts/, or non-generation package tests
+severity: medium
 short: TOOLR-06 (`inspectTestPorts`) scans only live-generation `test/**/*.ts` files and `foundry/forge-fhevm-std/package.json` scripts.
 ---
 

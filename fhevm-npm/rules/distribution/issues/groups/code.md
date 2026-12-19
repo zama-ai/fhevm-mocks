@@ -10,6 +10,8 @@ Each issue is a change to the code repository, and a new or tighter check fails 
 
 > forge-mirror.sh and forge-mirror-by-hand.sh call the mirror command, but no release has been mirrored through it.
 
+Severity: critical.
+
 #### Gap
 
 `./fhevm-npm-cli mirror <step> <key> (<tag> | --all)` (`fhevm-npm/base/mirror.ts`) guards that a tag never moves, that
@@ -33,6 +35,8 @@ Affects DISTR-11.3, DISTR-11.4, DISTR-11.6.
 ## DISTI-08: No two-way push `[TODO]`
 
 > no push of a two-way destination through mirror-<tag> and a pull request; no import has run here.
+
+Severity: critical.
 
 #### Gap
 

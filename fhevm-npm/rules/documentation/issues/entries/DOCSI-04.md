@@ -3,6 +3,7 @@ id: DOCSI-04
 tag: QUESTION
 group: Docs
 title: No script compares quoted page blocks with listed tested sources
+severity: medium
 short: DOCSR-02.2 and DOCSR-02.3 have no source list or script comparing quoted blocks with tested sources and test lanes.
 ---
 

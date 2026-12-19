@@ -3,6 +3,7 @@ id: TOPOI-24
 tag: TODO
 group: Code
 title: The gate check reads only the run-fhevm-npm lines
+severity: low
 short: The TOPOR-06.2 check sees only the gate lines that call `run-fhevm-npm`, allows `check fhetest-consistency` first by its name, and no command prints the gate.
 ---
 

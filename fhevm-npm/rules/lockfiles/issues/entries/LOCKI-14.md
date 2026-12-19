@@ -3,6 +3,7 @@ id: LOCKI-14
 tag: TODO
 group: Code
 title: check installed-optionals reads the manifest entries' lockfiles only
+severity: high
 short: check installed-optionals never reads the installed trees of fhevm-npm/ and the docs site.
 ---
 

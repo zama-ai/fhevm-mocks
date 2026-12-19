@@ -10,6 +10,8 @@ Each issue is a change to another rule book, made when that book moves to a new 
 
 > Global R-04 and forge FR-03 repeat the duties of GENER-03 and cite the old NR-27.
 
+Severity: low.
+
 #### Gap
 
 R-04, in the global book, says where a change to the previous generation is made, as GENER-03.4 does. FR-03, in the

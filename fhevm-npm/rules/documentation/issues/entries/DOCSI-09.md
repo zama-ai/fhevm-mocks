@@ -3,6 +3,7 @@ id: DOCSI-09
 tag: TODO
 group: Docs
 title: publish check does not run doc, reference, or link checks yet
+severity: high
 short: DOCSR-04.4 is not enforced on the npm publish path (`publish check` runs neither reference, page, nor JSON link checks).
 ---
 

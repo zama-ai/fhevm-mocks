@@ -3,6 +3,7 @@ id: LOCKI-02
 tag: TODO
 group: Code
 title: path-status names npm install as the writer of a consumer lockfile
+severity: medium
 short: 'The path-status `reason:` line of a consumer lockfile names the write LOCKR-01.3 forbids and marks the LOCKR-02.2 hand fix do-not-edit.'
 ---
 

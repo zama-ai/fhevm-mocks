@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import type { RegLookup } from '../base/reg.ts';
+import type { IssueSeverity, RegLookup } from '../base/reg.ts';
 import { isEntryId, regHasBook, regHasKind, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
 
 /** The books and their kinds, in the repository that holds this tool (repo-local first, then vendored core). */
@@ -29,6 +29,7 @@ export type RegCommandInput =
       readonly mode: 'list';
       readonly head?: string | undefined;
       readonly kind?: string | undefined;
+      readonly severity?: readonly IssueSeverity[] | undefined;
     };
 
 /**
@@ -60,7 +61,7 @@ export function regCommand(input: RegCommandInput): number {
       );
       return 1;
     }
-    const ids = regList({ ...books, head: input.head, kind: input.kind });
+    const ids = regList({ ...books, head: input.head, kind: input.kind, severity: input.severity });
     if (ids.length > 0) console.log(ids.join('\n'));
     return 0;
   }

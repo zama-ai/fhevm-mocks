@@ -3,6 +3,7 @@ id: VENDI-22
 tag: TODO
 group: Code
 title: No command says which files a deployed tree gives
+severity: medium
 short: '`path-status` names `source` for every file of a pinned copy, also for a file whose content comes from its deployed tree.'
 ---
 

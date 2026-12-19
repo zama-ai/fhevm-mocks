@@ -3,6 +3,7 @@ id: PAYLI-04
 tag: TODO
 group: Code
 title: Release workflow lists publish order by hand
+severity: critical
 short: '`.github/workflows/sdk-cleartext-publish-release.yml` hardcodes job publish order instead of verifying it against `publish order`.'
 ---
 

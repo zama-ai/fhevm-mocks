@@ -3,6 +3,7 @@ id: LOCKI-03
 tag: TODO
 group: Code
 title: A missing consumer lockfile is reported twice
+severity: low
 short: check lockfiles reports a missing consumer lockfile under NR-64 and check scripts reports it again under NR-54.
 ---
 

@@ -26,6 +26,10 @@ export type RegLookupInput = {
   readonly section?: string | undefined;
 };
 
+/** Valid issue severity grades, highest first (matching `reg-issues/KIND.json`). */
+export const ISSUE_SEVERITIES = ['critical', 'high', 'medium', 'low'] as const;
+export type IssueSeverity = (typeof ISSUE_SEVERITIES)[number];
+
 /** Where the books and their kinds live, and which IDs `reg --list` keeps. */
 export type RegListInput = {
   readonly rulesRoot: RulesRoot;
@@ -37,6 +41,8 @@ export type RegListInput = {
   readonly head?: string | undefined;
   /** Keep only books of this kind, such as `issues`, `rules`, `definitions`, or `howtos`. Absent for every kind. */
   readonly kind?: string | undefined;
+  /** Keep only entries whose front matter `severity` is one of these grades. Absent for every entry. */
+  readonly severity?: readonly IssueSeverity[] | undefined;
 };
 
 /** The text that `reg` prints, or why it found nothing. */
@@ -207,7 +213,15 @@ function readEntry(input: RegLookupInput): RegLookup {
  * entry files that have the ID form of their book. Book by book, and in number order within a book.
  */
 export function regList(input: RegListInput): string[] {
-  return selectBooks(input).flatMap((book: Book) => bookIds(book));
+  const severities = input.severity === undefined ? undefined : new Set<string>(input.severity);
+  return selectBooks(input).flatMap((book: Book) => {
+    const ids = bookIds(book);
+    if (severities === undefined) return ids;
+    return ids.filter((id: string) => {
+      const value = frontMatter(readFileSync(join(book.entries, `${id}.md`), 'utf8')).get('severity');
+      return value !== undefined && severities.has(value);
+    });
+  });
 }
 
 /** True when `head` names a book, as TOPOD, or an area prefix with definitions, rules or how-tos, as TOPO. */

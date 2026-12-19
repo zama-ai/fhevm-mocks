@@ -3,6 +3,7 @@ id: PKGFI-07
 tag: TODO
 group: Code
 title: The consumer type is read from folder names
+severity: medium
 short: check package-json decides PKGFR-02.2 by the folder name test-consumer/cjs or esm, not by consumerTests.
 ---
 

@@ -3,6 +3,7 @@ id: PAYLI-03
 tag: TODO
 group: Code
 title: 'Makefile compile targets calling pack:tarball are unchecked'
+severity: high
 short: '`PAYLR-03.3.cel` checks dev owner `package.json#scripts.compile`, but no check inspects Makefile compile targets.'
 ---
 

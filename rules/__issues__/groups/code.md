@@ -10,6 +10,8 @@ Each issue is a change to the code repository, and a new or tighter check fails 
 
 > No rule states that the owner of a package with Solidity defines `forge:fmt`, `forge:fmt:check`, and `forge:lint`, although the validator requires them.
 
+Severity: medium.
+
 Old number: T1.
 
 #### Gap
@@ -32,6 +34,8 @@ Affects [NR-43](../../fhevm-npm/rules/entries/NR-43.md), [NR-44](../../fhevm-npm
 
 > The parity check labels its failures `3.4.7`, a rule the book does not have.
 
+Severity: low.
+
 Old number: T3.
 
 #### Gap
@@ -51,6 +55,8 @@ Write rule 3.4.7, or point the label to an existing rule.
 ## I-45: A `memberOf` error carries the label of another rule `[TODO]`
 
 > A `memberOf` error is labelled `2.1.6`, the entry-point rule.
+
+Severity: low.
 
 Old number: T4.
 
@@ -74,6 +80,8 @@ Affects [NR-07](../../fhevm-npm/rules/entries/NR-07.md).
 
 > Error messages still print `sdk/`, the old workspace location.
 
+Severity: low.
+
 Old number: T5.
 
 #### Gap
@@ -94,6 +102,8 @@ Drop the `sdk/` prefix.
 
 > Three notes in `npm-manifest.json` describe a file and versions that changed.
 
+Severity: low.
+
 Old number: T6.
 
 #### Gap
@@ -113,6 +123,8 @@ Correct the notes.
 ## I-48: The release workflow lists the publish order by hand `[TODO]`
 
 > The release workflow writes the publish order by hand, and the rule says that `publish order` computes it.
+
+Severity: critical.
 
 Old number: T7.
 
@@ -136,6 +148,8 @@ Affects [NR-63](../../fhevm-npm/rules/entries/NR-63.md).
 
 > Two rules name `check-foundry`, which is neither a command nor a `make` target.
 
+Severity: low.
+
 Old number: T8.
 
 #### Gap
@@ -157,6 +171,8 @@ Affects [NR-29](../../fhevm-npm/rules/entries/NR-29.md), [NR-30](../../fhevm-npm
 ## I-50: Every `test:upgrade` script leaves the previous generation `[TODO]`
 
 > The check reads only `test:upgrade`, so a leftover `test:upgrade:fast` on `<vN-1>` passes.
+
+Severity: high.
 
 Old number: T9.
 
@@ -180,6 +196,8 @@ Affects [NR-26](../../fhevm-npm/rules/entries/NR-26.md).
 
 > The four `host-contracts-cleartext` consumer fixtures import private helpers that a real consumer cannot install.
 
+Severity: critical.
+
 Old number: T11.
 
 #### Gap
@@ -200,6 +218,8 @@ Remove the imports, or write a rule that allows them.
 
 > A comment in `eslint.config.js` points to `common-vendored/manifest.json`, which no longer exists.
 
+Severity: low.
+
 Old number: T12.
 
 #### Gap
@@ -219,6 +239,8 @@ Correct the comment.
 ## I-53: A test imports a package that its dev package does not declare `[TODO]`
 
 > The test of the v3 plugin imports `@fhevm/host-contracts-cleartext/ts`, which its dev package does not declare.
+
+Severity: high.
 
 Old number: T13.
 
@@ -242,6 +264,8 @@ Affects [NR-18](../../fhevm-npm/rules/entries/NR-18.md).
 
 > The decision is made: packages installed together declare identical ranges, and the rule and the check must follow it.
 
+Severity: medium.
+
 Old number: T14.
 
 #### Gap
@@ -263,6 +287,8 @@ Affects [NR-33](../../fhevm-npm/rules/entries/NR-33.md).
 ## I-55: The workspace root everywhere `[TODO]`
 
 > The decision is made: the rules say "workspace root" everywhere, and the workspace may sit inside a monorepo.
+
+Severity: medium.
 
 Old number: T15.
 
@@ -286,6 +312,8 @@ Affects [NR-73a](../../fhevm-npm/rules/entries/NR-73a.md).
 
 > The decision is made: serial mode covers tests that share state outside their process, and the rule and the check must follow it.
 
+Severity: medium.
+
 Old number: T16.
 
 #### Gap
@@ -307,6 +335,8 @@ Affects [NR-62](../../fhevm-npm/rules/entries/NR-62.md).
 ## I-57: A deploy may omit `event.json` for now `[TODO]`
 
 > A deploy may omit `event.json` and `packageVersion` for now, as the check accepts, and the rules must say so.
+
+Severity: medium.
 
 Old number: T17.
 
@@ -330,6 +360,8 @@ Affects [NR-79](../../fhevm-npm/rules/entries/NR-79.md), [NR-80](../../fhevm-npm
 
 > The decision is made: for a shared helper whose npm script runs the executable of an exact root pin, `devDependencies` wins.
 
+Severity: medium.
+
 Old number: T18.
 
 #### Gap
@@ -351,6 +383,8 @@ Affects [NR-31](../../fhevm-npm/rules/entries/NR-31.md).
 ## I-59: An attempt may link through a copy of its manifest `[TODO]`
 
 > The decision is made: an attempt may link through a byte-identical copy of the manifest it started from.
+
+Severity: medium.
 
 Old number: T21.
 
@@ -374,6 +408,8 @@ Affects [NR-83](../../fhevm-npm/rules/entries/NR-83.md).
 
 > No check enforces NR-41.
 
+Severity: medium.
+
 Old number: T22.
 
 #### Gap
@@ -395,6 +431,8 @@ Affects [NR-41](../../fhevm-npm/rules/entries/NR-41.md).
 ## I-62: A shared ESLint layout module is allowed `[TODO]`
 
 > The decision is made: a shared ESLint layout module is allowed, and the rule and the check must follow it.
+
+Severity: medium.
 
 Old number: T24.
 
@@ -418,6 +456,8 @@ Affects [NR-46](../../fhevm-npm/rules/entries/NR-46.md).
 
 > The header comments of `eslint.cleartext.mjs` name files, a generation, and a rule number that changed.
 
+Severity: low.
+
 Old number: T25.
 
 #### Gap
@@ -437,6 +477,8 @@ Rewrite the comments: the workspace root's `eslint.base.mjs`, generations as `v<
 ## I-65: No check enforces NR-48 `[TODO]`
 
 > No check enforces NR-48.
+
+Severity: medium.
 
 Old number: T27.
 
@@ -460,6 +502,8 @@ Affects [NR-48](../../fhevm-npm/rules/entries/NR-48.md).
 
 > A deploy without `event.json` has no defining block, so the block-order check between it and the next event is skipped.
 
+Severity: high.
+
 Old number: T28.
 
 #### Gap
@@ -481,6 +525,8 @@ Affects [NR-82](../../fhevm-npm/rules/entries/NR-82.md).
 ## I-67: The defining transaction of an upgrade is not verified `[TODO]`
 
 > The check never verifies that the defining block of an upgrade is its `ACLOwner.upgrade` transaction.
+
+Severity: critical.
 
 Old number: T29.
 
@@ -504,6 +550,8 @@ Affects [NR-77](../../fhevm-npm/rules/entries/NR-77.md), [NR-81](../../fhevm-npm
 
 > No rule says what `previous.packageVersion` must be when the previous event is a deploy with no `packageVersion`.
 
+Severity: medium.
+
 Old number: T30.
 
 #### Gap
@@ -525,6 +573,8 @@ Affects [NR-83](../../fhevm-npm/rules/entries/NR-83.md).
 ## I-69: The deployment check enforces three unstated requirements `[TODO]`
 
 > The deployment check enforces three things that no rule states.
+
+Severity: medium.
 
 Old number: T31.
 
@@ -548,6 +598,8 @@ Affects [NR-79](../../fhevm-npm/rules/entries/NR-79.md), [NR-80](../../fhevm-npm
 
 > The check of NR-03 lets a violation pass.
 
+Severity: medium.
+
 Old number: T33.
 
 #### Gap
@@ -569,6 +621,8 @@ Affects [NR-03](../../fhevm-npm/rules/entries/NR-03.md).
 ## I-72: The check of NR-04 `[TODO]`
 
 > The check of NR-04 lets a violation pass.
+
+Severity: medium.
 
 Old number: T34.
 
@@ -592,6 +646,8 @@ Affects [NR-04](../../fhevm-npm/rules/entries/NR-04.md).
 
 > The check of NR-06 lets a violation pass.
 
+Severity: medium.
+
 Old number: T35.
 
 #### Gap
@@ -613,6 +669,8 @@ Affects [NR-06](../../fhevm-npm/rules/entries/NR-06.md).
 ## I-74: The check of NR-07 `[TODO]`
 
 > The check of NR-07 lets a violation pass.
+
+Severity: medium.
 
 Old number: T36.
 
@@ -636,6 +694,8 @@ Affects [NR-07](../../fhevm-npm/rules/entries/NR-07.md).
 
 > The check of NR-10 lets a violation pass.
 
+Severity: medium.
+
 Old number: T38.
 
 #### Gap
@@ -657,6 +717,8 @@ Affects [NR-10](../../fhevm-npm/rules/entries/NR-10.md).
 ## I-77: The check of NR-14 `[TODO]`
 
 > The check of NR-14 lets a violation pass.
+
+Severity: medium.
 
 Old number: T39.
 
@@ -680,6 +742,8 @@ Affects [NR-14](../../fhevm-npm/rules/entries/NR-14.md).
 
 > The check of NR-15 lets a violation pass.
 
+Severity: medium.
+
 Old number: T40.
 
 #### Gap
@@ -701,6 +765,8 @@ Affects [NR-15](../../fhevm-npm/rules/entries/NR-15.md).
 ## I-79: The check of NR-16 `[TODO]`
 
 > The check of NR-16 lets a violation pass.
+
+Severity: medium.
 
 Old number: T41.
 
@@ -724,6 +790,8 @@ Affects [NR-16](../../fhevm-npm/rules/entries/NR-16.md).
 
 > The check of NR-17 lets a violation pass.
 
+Severity: medium.
+
 Old number: T42.
 
 #### Gap
@@ -745,6 +813,8 @@ Affects [NR-17](../../fhevm-npm/rules/entries/NR-17.md).
 ## I-81: The check of NR-19 `[TODO]`
 
 > No check enforces NR-19.
+
+Severity: medium.
 
 Old number: T43.
 
@@ -768,6 +838,8 @@ Affects [NR-19](../../fhevm-npm/rules/entries/NR-19.md).
 
 > The check of NR-20 lets a violation pass.
 
+Severity: medium.
+
 Old number: T44.
 
 #### Gap
@@ -789,6 +861,8 @@ Affects [NR-20](../../fhevm-npm/rules/entries/NR-20.md).
 ## I-83: The check of NR-21 `[TODO]`
 
 > No check enforces NR-21.
+
+Severity: medium.
 
 Old number: T45.
 
@@ -812,6 +886,8 @@ Affects [NR-21](../../fhevm-npm/rules/entries/NR-21.md).
 
 > The check of NR-22 lets a violation pass.
 
+Severity: medium.
+
 Old number: T46.
 
 #### Gap
@@ -833,6 +909,8 @@ Affects [NR-22](../../fhevm-npm/rules/entries/NR-22.md).
 ## I-86: The check of NR-28 `[TODO]`
 
 > The check of NR-28 lets a violation pass.
+
+Severity: medium.
 
 Old number: T48.
 
@@ -856,6 +934,8 @@ Affects [NR-28](../../fhevm-npm/rules/entries/NR-28.md).
 
 > The check of NR-29 lets a violation pass.
 
+Severity: medium.
+
 Old number: T49.
 
 #### Gap
@@ -877,6 +957,8 @@ Affects [NR-29](../../fhevm-npm/rules/entries/NR-29.md).
 ## I-88: The check of NR-30 `[TODO]`
 
 > The check of NR-30 judges a case wrongly.
+
+Severity: medium.
 
 Old number: T50.
 
@@ -900,6 +982,8 @@ Affects [NR-30](../../fhevm-npm/rules/entries/NR-30.md).
 
 > No check enforces NR-32.
 
+Severity: medium.
+
 Old number: T51.
 
 #### Gap
@@ -921,6 +1005,8 @@ Affects [NR-32](../../fhevm-npm/rules/entries/NR-32.md).
 ## I-90: The check of NR-35 `[TODO]`
 
 > No check enforces NR-35.
+
+Severity: medium.
 
 Old number: T52.
 
@@ -944,6 +1030,8 @@ Affects [NR-35](../../fhevm-npm/rules/entries/NR-35.md).
 
 > No check enforces NR-39.
 
+Severity: medium.
+
 Old number: T56.
 
 #### Gap
@@ -965,6 +1053,8 @@ Affects [NR-39](../../fhevm-npm/rules/entries/NR-39.md).
 ## I-95: The check of NR-43 `[TODO]`
 
 > The check of NR-43 lets a violation pass.
+
+Severity: medium.
 
 Old number: T57.
 
@@ -988,6 +1078,8 @@ Affects [NR-43](../../fhevm-npm/rules/entries/NR-43.md).
 
 > No check enforces NR-43a.
 
+Severity: medium.
+
 Old number: T58.
 
 #### Gap
@@ -1009,6 +1101,8 @@ Affects [NR-43a](../../fhevm-npm/rules/entries/NR-43a.md).
 ## I-97: The check of NR-43b `[TODO]`
 
 > The check of NR-43b judges a case wrongly.
+
+Severity: medium.
 
 Old number: T59.
 
@@ -1032,6 +1126,8 @@ Affects [NR-43b](../../fhevm-npm/rules/entries/NR-43b.md).
 
 > The check of NR-44 lets a violation pass.
 
+Severity: medium.
+
 Old number: T61.
 
 #### Gap
@@ -1053,6 +1149,8 @@ Affects [NR-44](../../fhevm-npm/rules/entries/NR-44.md).
 ## I-100: The check of NR-45 `[TODO]`
 
 > The check of NR-45 judges a case wrongly.
+
+Severity: medium.
 
 Old number: T62.
 
@@ -1076,6 +1174,8 @@ Affects [NR-45](../../fhevm-npm/rules/entries/NR-45.md).
 
 > The check of NR-47 lets a violation pass.
 
+Severity: medium.
+
 Old number: T63.
 
 #### Gap
@@ -1097,6 +1197,8 @@ Affects [NR-47](../../fhevm-npm/rules/entries/NR-47.md).
 ## I-102: The check of NR-49 `[TODO]`
 
 > No check enforces NR-49.
+
+Severity: medium.
 
 Old number: T64.
 
@@ -1120,6 +1222,8 @@ Affects [NR-49](../../fhevm-npm/rules/entries/NR-49.md).
 
 > No check enforces NR-50.
 
+Severity: medium.
+
 Old number: T65.
 
 #### Gap
@@ -1141,6 +1245,8 @@ Affects [NR-50](../../fhevm-npm/rules/entries/NR-50.md).
 ## I-104: The check of NR-51 `[TODO]`
 
 > No check enforces NR-51.
+
+Severity: medium.
 
 Old number: T66.
 
@@ -1164,6 +1270,8 @@ Affects [NR-51](../../fhevm-npm/rules/entries/NR-51.md).
 
 > The check of NR-52 judges a case wrongly.
 
+Severity: medium.
+
 Old number: T67.
 
 #### Gap
@@ -1185,6 +1293,8 @@ Affects [NR-52](../../fhevm-npm/rules/entries/NR-52.md).
 ## I-106: The check of NR-53 `[TODO]`
 
 > The check of NR-53 lets a violation pass.
+
+Severity: medium.
 
 Old number: T68.
 
@@ -1208,6 +1318,8 @@ Affects [NR-53](../../fhevm-npm/rules/entries/NR-53.md).
 
 > No check enforces NR-54.
 
+Severity: medium.
+
 Old number: T69.
 
 #### Gap
@@ -1229,6 +1341,8 @@ Affects [NR-54](../../fhevm-npm/rules/entries/NR-54.md).
 ## I-108: The check of NR-56 `[TODO]`
 
 > The check of NR-56 lets a violation pass.
+
+Severity: medium.
 
 Old number: T70.
 
@@ -1252,6 +1366,8 @@ Affects [NR-56](../../fhevm-npm/rules/entries/NR-56.md).
 
 > The check of NR-58 lets a violation pass.
 
+Severity: medium.
+
 Old number: T71.
 
 #### Gap
@@ -1273,6 +1389,8 @@ Affects [NR-58](../../fhevm-npm/rules/entries/NR-58.md).
 ## I-110: The check of NR-60 `[TODO]`
 
 > The check of NR-60 lets a violation pass.
+
+Severity: medium.
 
 Old number: T72.
 
@@ -1296,6 +1414,8 @@ Affects [NR-60](../../fhevm-npm/rules/entries/NR-60.md).
 
 > No check enforces NR-61.
 
+Severity: medium.
+
 Old number: T73.
 
 #### Gap
@@ -1317,6 +1437,8 @@ Affects [NR-61](../../fhevm-npm/rules/entries/NR-61.md).
 ## I-113: The check of NR-64 `[TODO]`
 
 > The check of NR-64 lets a violation pass.
+
+Severity: medium.
 
 Old number: T75.
 
@@ -1340,6 +1462,8 @@ Affects [NR-64](../../fhevm-npm/rules/entries/NR-64.md).
 
 > The check of NR-66 lets a violation pass.
 
+Severity: medium.
+
 Old number: T76.
 
 #### Gap
@@ -1361,6 +1485,8 @@ Affects [NR-66](../../fhevm-npm/rules/entries/NR-66.md).
 ## I-115: The check of NR-71 `[TODO]`
 
 > The check of NR-71 lets a violation pass.
+
+Severity: medium.
 
 Old number: T77.
 
@@ -1384,6 +1510,8 @@ Affects [NR-71](../../fhevm-npm/rules/entries/NR-71.md).
 
 > The check of NR-73 judges a case wrongly.
 
+Severity: medium.
+
 Old number: T78.
 
 #### Gap
@@ -1405,6 +1533,8 @@ Affects [NR-73](../../fhevm-npm/rules/entries/NR-73.md).
 ## I-117: The check of NR-74 `[TODO]`
 
 > The check of NR-74 lets a violation pass.
+
+Severity: medium.
 
 Old number: T79.
 
@@ -1428,6 +1558,8 @@ Affects [NR-74](../../fhevm-npm/rules/entries/NR-74.md).
 
 > The check of NR-78 lets a violation pass.
 
+Severity: medium.
+
 Old number: T80.
 
 #### Gap
@@ -1449,6 +1581,8 @@ Affects [NR-78](../../fhevm-npm/rules/entries/NR-78.md).
 ## I-119: The check of NR-79 `[TODO]`
 
 > The check of NR-79 lets a violation pass.
+
+Severity: medium.
 
 Old number: T81.
 
@@ -1472,6 +1606,8 @@ Affects [NR-79](../../fhevm-npm/rules/entries/NR-79.md).
 
 > The schema change that makes `previous` required is ready and not committed.
 
+Severity: medium.
+
 Old number: T82.
 
 #### Gap
@@ -1493,6 +1629,8 @@ Affects [NR-87](../../fhevm-npm/rules/entries/NR-87.md).
 ## I-121: Remove the validator branches for a missing `previous` `[TODO]`
 
 > The validator still handles a family with no previous generation, which the schema will forbid.
+
+Severity: low.
 
 Old number: T83.
 
@@ -1516,6 +1654,8 @@ Affects [NR-87](../../fhevm-npm/rules/entries/NR-87.md).
 
 > The draft `GENERATE.md` repeats FR-26, FR-27, and the generate chain of `BUILD.md`.
 
+Severity: low.
+
 Old number: T84.
 
 #### Gap
@@ -1538,6 +1678,8 @@ Affects [FR-26](../../forge-fhevm-std/rules/entries/FR-26.md), [FR-27](../../for
 
 > The change that renders every dependency range with a tilde is ready and not committed.
 
+Severity: medium.
+
 Old number: T85.
 
 #### Gap
@@ -1559,6 +1701,8 @@ Affects [VERSD-03](../../versioning/definitions/entries/VERSD-03.md).
 ## I-124: Public files of forge-fhevm-std cite rules `[TODO]`
 
 > Three comments in the public files of forge-fhevm-std cite `rules.md`, which R-01 forbids.
+
+Severity: high.
 
 #### Gap
 
@@ -1587,6 +1731,8 @@ Affects [R-01](../../global/rules/entries/R-01.md).
 ## I-125: Code comments cite rules by old number `[TODO]`
 
 > Comments in 49 files cite a rule by its old number, as "rules.md 2.11" or "§ 3.4.5", and the books that held those numbers are gone.
+
+Severity: low.
 
 #### Gap
 

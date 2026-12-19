@@ -3,6 +3,7 @@ id: LOCKI-04
 tag: TODO
 group: Code
 title: Nothing detects a write that LOCKR-01.3 forbids
+severity: high
 short: "Only test-consumer refuses a link node, at test time and for the consumer's own file: dependencies; nothing else detects a consumer lockfile that npm install rewrote."
 ---
 

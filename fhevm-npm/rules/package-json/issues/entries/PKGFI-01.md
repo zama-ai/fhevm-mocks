@@ -3,6 +3,7 @@ id: PKGFI-01
 tag: TODO
 group: Code
 title: A wildcard target whose folder is a file passes
+severity: high
 short: check package-json-paths accepts a file where PKGFR-01.2 needs a folder.
 ---
 

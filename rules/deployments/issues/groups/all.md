@@ -10,6 +10,8 @@ This page holds the full text of every live issue of [README.md](../README.md), 
 
 > `deployments.ts` checks `.git` only at the record root and forge scratch only directly under `outDir`.
 
+Severity: high.
+
 #### Gap
 
 `inspectFolder` in `fhevm-npm/base/checks/deployments.ts` checks for `.git` only at the record root and for forge
@@ -27,6 +29,8 @@ Affects DEPLR-02.1.
 ## DEPLI-02: Deploy records may omit event.json and packageVersion unconditionally `[TODO]`
 
 > The deployment check excuses missing `event.json` and `packageVersion` on any deploy instead of only pre-`toolCommit` records.
+
+Severity: high.
 
 #### Gap
 
@@ -46,6 +50,8 @@ Affects DEPLR-02.1, DEPLR-02.2, DEPLR-03.1.
 
 > The deployment check compares `config.admin` against `manifest.admin` only when `config.admin` is a string.
 
+Severity: critical.
+
 #### Gap
 
 When `config.admin` is missing or not a string, the deployment check skips comparing it against `manifest.admin` and
@@ -63,6 +69,8 @@ Affects DEPLR-02.2.
 ## DEPLI-04: Upgrade and hotfix defining transaction is not verified as ACLOwner.upgrade `[TODO]`
 
 > The deployment check accepts any journal transaction between `first` and `last` as `defining` for an upgrade or hotfix.
+
+Severity: critical.
 
 #### Gap
 
@@ -82,6 +90,8 @@ Affects DEPLR-02.3.
 
 > `deployments.ts` checks only that `event.json#first` is in `journal.jsonl`, not that it has the lowest block.
 
+Severity: high.
+
 #### Gap
 
 In `inspectEventFile`, `first` is only required to appear in `journal.jsonl` at its claimed block, not to be the
@@ -100,6 +110,8 @@ Affects DEPLR-02.3.
 
 > When a deploy omits `event.json`, `deployments.ts` skips checking that the next event's defining block is higher.
 
+Severity: high.
+
 #### Gap
 
 In `inspectStack`, consecutive defining-block ordering runs only when both events have `event.json`, even though a
@@ -117,6 +129,8 @@ Affects DEPLR-03.1.
 ## DEPLI-07: Attempt linking through a kept manifest copy fails before the copy allowance runs `[TODO]`
 
 > `deployments.ts` resolves an attempt target by exact manifest path, rejecting a byte-identical copy in the attempt folder.
+
+Severity: high.
 
 #### Gap
 

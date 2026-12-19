@@ -10,6 +10,8 @@ Open gaps in dependency checks. This page holds the full text of the live issues
 
 > DEPSR-01.3 has no offline check for non-candidate workspace payloads named by version in standalone consumers.
 
+Severity: high.
+
 #### Gap
 
 `test-consumer` checks only the link to the registered candidate; a second workspace payload named by registry version
@@ -22,6 +24,8 @@ Affects DEPSR-01.
 ## DEPSI-03: No check verifies foundry.toml#libs lists hoisted node_modules `[TODO]`
 
 > DEPSR-02.2 has no automated check ensuring `foundry.toml#libs` includes the installation root `node_modules`.
+
+Severity: high.
 
 #### Gap
 
@@ -36,6 +40,8 @@ Affects DEPSR-02.
 
 > DEPSR-02.3 has no automated source scan; only Prettier and ESLint configs are scanned by TOOLR-04.3.
 
+Severity: high.
+
 #### Gap
 
 No script scans source files under a TOPOD-06 published package for imports of `…-dev` packages. Until a script check
@@ -49,6 +55,8 @@ Affects DEPSR-02.
 
 > DEPSR-04.1 (`validatePrivateRootPins`) skips cluster roots and does not fail if a shared pin is deleted from the TOPOD-01 workspace root's `package.json`.
 
+Severity: high.
+
 #### Gap
 
 Deleting a shared dependency from the TOPOD-01 workspace root's `package.json` silences the root-pin comparison, and
@@ -61,6 +69,8 @@ Affects DEPSR-04.
 ## DEPSI-07: Shared helper script-only use of an exact root pin conflicts on placement `[TODO]`
 
 > DEPSR-04.1 (`validatePrivateRootPins`) asks a shared helper for `dependencies` even when only a script uses an exact root pin, conflicting with `DEPSR-02.1` (`devDependencies`).
+
+Severity: medium.
 
 #### Gap
 
@@ -76,6 +86,8 @@ Affects DEPSR-04.
 
 > DEPSR-04.3 (`DEPSR-04.3.cel`) checks declared `dependencies`/`peerDependencies` floors only, not whether a published package declares every exact root pin its sources import.
 
+Severity: high.
+
 #### Gap
 
 Removing an imported exact root pin from a TOPOD-06 published package's `peerDependencies` passes `DEPSR-04.3.cel`
@@ -89,6 +101,8 @@ Affects DEPSR-04.
 
 > DEPSR-05.1 (`validateDependencyGroupPlacement`) does not verify that distinct framework major groups use separate TOPOD-04 installation roots.
 
+Severity: medium.
+
 #### Gap
 
 Moving members of two distinct framework major groups into one TOPOD-04 installation root passes
@@ -101,6 +115,8 @@ Affects DEPSR-05.
 ## DEPSI-10: Sibling range check does not bound standalone consumers inside published peer ranges `[TODO]`
 
 > DEPSR-05.2 (`validateSiblingRanges`) compares TOPOD-13 private development packages only and does not check TOPOD-11 standalone consumers against published peer ranges.
+
+Severity: high.
 
 #### Gap
 

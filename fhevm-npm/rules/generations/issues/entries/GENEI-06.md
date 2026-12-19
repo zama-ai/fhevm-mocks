@@ -3,6 +3,7 @@ id: GENEI-06
 tag: TODO
 group: Code
 title: No check reads which generation the Makefile tests for the upgrade
+severity: high
 short: Nothing checks that the Makefile runs the upgrade scripts of the current dev package only.
 ---
 

@@ -10,6 +10,8 @@ Open gaps in public API checks. This page holds the full text of the live issues
 
 > PUBAPIR-01.1 currently checks `@fhevm/forge` only; `@fhevm/hardhat-plugin-v3` has no reference or parity check yet.
 
+Severity: high.
+
 #### Gap
 
 `hardhat/v3/plugin` publishes `@fhevm/hardhat-plugin-v3` with no PUBAPID-01 API reference and no source-parity check.
@@ -21,6 +23,8 @@ Affects PUBAPIR-01.
 ## PUBAPII-02: Example region check accepts non-test regions and string-literal matches `[TODO]`
 
 > The PUBAPIR-02.1 check does not require `function test…(` in a region or strip string literals when matching the item name.
+
+Severity: medium.
 
 #### Gap
 

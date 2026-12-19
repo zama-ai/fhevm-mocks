@@ -10,6 +10,8 @@ Each issue is a change to another rule book, made when that book moves to a new 
 
 > Both `LIVER-02.2` and `FR-45` forbid `devnet` entries in `StdFhevmChains.sol`.
 
+Severity: low.
+
 #### Gap
 
 `FR-45` in `rules/forge-fhevm-std/rules/` also requires `StdFhevmChains.sol` to hold no `devnet` entry. Until

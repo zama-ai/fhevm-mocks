@@ -3,6 +3,7 @@ id: DISTI-08
 tag: TODO
 group: Code
 title: No two-way push
+severity: critical
 short: no push of a two-way destination through mirror-<tag> and a pull request; no import has run here.
 ---
 

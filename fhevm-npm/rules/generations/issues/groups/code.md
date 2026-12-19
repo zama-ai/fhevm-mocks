@@ -10,6 +10,8 @@ Each issue is a change to the code repository, and a new or tighter check fails 
 
 > A dependency written as an npm alias of a family package is not resolved.
 
+Severity: high.
+
 #### Gap
 
 In `fhevm-npm/base/checks/generations.ts` `resolveTarget`, a dependency `"x": "npm:@fhevm/host-contracts-cleartext@<version>"` is looked up by its key `x`, which no family package is named, so the edge is never judged.
@@ -25,6 +27,8 @@ Affects GENER-02.1, GENER-02.3.
 ## GENEI-04: check generations does not judge a file: tarball `[TODO]`
 
 > A `file:` dependency on a `.tgz` into a family is not judged.
+
+Severity: high.
 
 #### Gap
 
@@ -42,6 +46,8 @@ Affects GENER-02.1.
 
 > Nothing checks that the Makefile runs the upgrade scripts of the current dev package only.
 
+Severity: high.
+
 #### Gap
 
 The `Makefile` targets that run `test:upgrade` and `test:upgrade:fast` use the current generation today, and no check reads them.
@@ -57,6 +63,8 @@ Affects GENER-02.6.
 ## GENEI-07: check cleartext-config does not see a face of a generation no longer listed `[TODO]`
 
 > A cleartext face left for a generation that `appliesTo.generations` no longer lists is not compared.
+
+Severity: high.
 
 #### Gap
 
@@ -74,6 +82,8 @@ Affects GENER-04.1.
 
 > A rotation is made by hand.
 
+Severity: medium.
+
 #### Gap
 
 No `./fhevm-npm-cli` command creates the folder of a new current generation, moves the `generations` entry and moves the dependencies; the steps are not written as a how-to either.
@@ -89,6 +99,8 @@ Affects GENER-05.1.
 ## GENEI-09: No test proves that the checks only read `[TODO]`
 
 > Nothing fails when a check writes the workspace.
+
+Severity: medium.
 
 #### Gap
 
@@ -106,6 +118,8 @@ Affects GENER-05.2.
 
 > Nothing checks that the script test of a family dev package leaves the upgrade suite out.
 
+Severity: medium.
+
 #### Gap
 
 `check generations` reads the `test:upgrade` scripts only. A `test` script that runs the upgrade suite passes, and the
@@ -122,6 +136,8 @@ Affects GENER-02.7.
 ## GENEI-12: The generation checks still handle a family with no previous generation `[TODO]`
 
 > Branches for a missing previous are dead now that the schema requires it.
+
+Severity: low.
 
 #### Gap
 
@@ -142,6 +158,8 @@ Affects GENER-01.1.
 
 > Nothing checks that a file listed in differs only lets the copy build and test in this workspace.
 
+Severity: high.
+
 #### Gap
 
 `check generation-parity` reads that a changed file is listed in `differs`, not why. The first case to settle:
@@ -159,6 +177,8 @@ Affects GENER-03.4.
 ## GENEI-14: No check reads a cleartext value outside the faces `[TODO]`
 
 > Nothing checks that a value of cleartext-config.json is written by hand in no other file.
+
+Severity: high.
 
 #### Gap
 

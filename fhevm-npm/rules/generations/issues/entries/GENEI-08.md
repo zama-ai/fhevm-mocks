@@ -3,6 +3,7 @@ id: GENEI-08
 tag: TODO
 group: Code
 title: No command makes a rotation
+severity: medium
 short: A rotation is made by hand.
 ---
 

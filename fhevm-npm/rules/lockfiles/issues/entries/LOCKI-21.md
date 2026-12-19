@@ -3,6 +3,7 @@ id: LOCKI-21
 tag: TODO
 group: Code
 title: Nothing decides LOCKR-02.4
+severity: medium
 short: a lockfile updated with --registry, then fixed by hand, looks like one updated through the .npmrc registry.
 ---
 

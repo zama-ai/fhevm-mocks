@@ -3,6 +3,7 @@ id: TOOLI-02
 tag: TODO
 group: Tooling
 title: inspectTscMode misses valued flags, extends inheritance, and non-package scripts
+severity: high
 short: TOOLR-01.2 (`inspectTscMode`) skips bare `tsc` with valued flags, ignores `extends` inheritance, and only reads inventoried `package.json` scripts.
 ---
 

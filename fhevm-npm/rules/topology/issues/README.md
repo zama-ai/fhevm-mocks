@@ -33,10 +33,10 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 ## Code
 
-| ID                                       | Issue                                             | Short issue                                                                                                                                                    | Old number |
-| ---------------------------------------- | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| [TOPOI-03](entries/TOPOI-03.md) `[TODO]` | Paths the inventory check does not resolve        | check manifest-coverage does not check the docs.products keys or generator.                                                                                    |            |
-| [TOPOI-23](entries/TOPOI-23.md) `[TODO]` | The below-root test is judged by its name         | The TOPOR-06.1 check passes when any one test is named `below the repository root`, whatever checks it runs.                                                   |            |
-| [TOPOI-24](entries/TOPOI-24.md) `[TODO]` | The gate check reads only the run-fhevm-npm lines | The TOPOR-06.2 check sees only the gate lines that call `run-fhevm-npm`, allows `check fhetest-consistency` first by its name, and no command prints the gate. |            |
+| ID                                       | Issue                                             | Severity | Short issue                                                                                                                                                    | Old number |
+| ---------------------------------------- | ------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| [TOPOI-03](entries/TOPOI-03.md) `[TODO]` | Paths the inventory check does not resolve        | medium   | check manifest-coverage does not check the docs.products keys or generator.                                                                                    |            |
+| [TOPOI-23](entries/TOPOI-23.md) `[TODO]` | The below-root test is judged by its name         | medium   | The TOPOR-06.1 check passes when any one test is named `below the repository root`, whatever checks it runs.                                                   |            |
+| [TOPOI-24](entries/TOPOI-24.md) `[TODO]` | The gate check reads only the run-fhevm-npm lines | low      | The TOPOR-06.2 check sees only the gate lines that call `run-fhevm-npm`, allows `check fhetest-consistency` first by its name, and no command prints the gate. |            |
 
 <!-- END GENERATED INDEX -->

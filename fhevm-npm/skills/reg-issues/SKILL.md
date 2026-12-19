@@ -10,7 +10,7 @@ Issues live in a registry folder of the kind `issues`, either repo-local (`rules
 
 This folder holds the settings of the kind:
 
-- `KIND.json`: the letter `I`, `"allowDeleteRetired": true`, and the fields `title`, `short`, and `old`
+- `KIND.json`: the letter `I`, `"allowDeleteRetired": true`, and the fields `title`, `severity`, `short`, and `old`
 - `TAGS.json`: the issue tags and their meanings
 
 Apply the `unslop` and `technical-writing` skills to every issue you write.
@@ -24,6 +24,7 @@ Open an issue for a problem in a rule or a definition that you cannot fix now: a
 id: I-12
 tag: QUESTION
 group: Decisions
+severity: medium
 title: Three ESLint layers or four parts
 short: The short rule of NR-46 says "three layers", and its text lists four parts.
 old: N4
@@ -35,6 +36,11 @@ Affects [NR-46](../../fhevm-npm/rules/entries/NR-46.md).
 ```
 
 - `title`: the name of the issue, short. Two live issues never share a title.
+- `severity`: required on every live (`TODO` / `QUESTION`) issue, omitted on `RETIRED` issues. One of:
+  - `critical`: silent publish/release corruption, security or credential leak, data loss, or broken consumer/mainnet deployment that passes checks undetected.
+  - `high`: a check misses a real violation in this repo, lets broken code/dependencies/frozen-generation edits slip through CI, or blocks a core workflow.
+  - `medium`: a real edge-case gap, portability bug (e.g. nested workspace root), misleading undecided/error reporting, or an open owner decision with meaningful impact.
+  - `low`: formalism hygiene, prose/test-citation cleanup, minor UX/message polish, or defense-in-depth where current repo state is already clean.
 - `short`: the problem, one sentence that ends with a period.
 - `old`: optional. The number the issue had in an earlier list, as in `T55` or `Q1`.
 - The tag is `QUESTION` when the owner must decide, with each answer and what it changes. It is `TODO` when the work is known, with what is left to do.

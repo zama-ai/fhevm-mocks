@@ -10,6 +10,8 @@ Each issue is a change to the code repository, and a new or tighter check fails 
 
 > check package-json-paths accepts a file where PKGFR-01.2 needs a folder.
 
+Severity: high.
+
 #### Gap
 
 `missingTarget` (`fhevm-npm/base/checks/package-json-paths.ts`) asks only whether the path before the wildcard exists.
@@ -27,6 +29,8 @@ Affects PKGFR-01.2.
 ## PKGFI-02: Some entry points are unread `[TODO]`
 
 > check package-json-paths reads no target of bin, package.json#browser or typesVersions, nor an imports string starting with /.
+
+Severity: high.
 
 #### Gap
 
@@ -47,6 +51,8 @@ Affects PKGFR-01.1, PKGFR-01.2.
 
 > No command decides PKGFR-01.3, and check package-json-paths reads a question mark as a wildcard.
 
+Severity: medium.
+
 #### Gap
 
 `check package-json-paths` only asks whether a target exists. `"../package.json"`, `"/etc/hosts"`, `"src/a.js"`, `""`
@@ -66,6 +72,8 @@ Affects PKGFR-01.3.
 ## PKGFI-04: The loader refuses a package.json with no rule ID `[TODO]`
 
 > A listed package.json the loader refuses stops every command that loads it, exit 2, and the message names no sub-rule.
+
+Severity: medium.
 
 #### Gap
 
@@ -88,6 +96,8 @@ Affects PKGFR-01.3, PKGFR-02.1, PKGFR-05.1.
 
 > Only the loader reads the value of package.json#type; no rule-level check decides PKGFR-02.1.
 
+Severity: medium.
+
 #### Gap
 
 `check package-json` reports an absent `type`; a wrong value never reaches it, since the loader refuses it first
@@ -106,6 +116,8 @@ Affects PKGFR-02.1.
 ## PKGFI-07: The consumer type is read from folder names `[TODO]`
 
 > check package-json decides PKGFR-02.2 by the folder name test-consumer/cjs or esm, not by consumerTests.
+
+Severity: medium.
 
 #### Gap
 
@@ -129,6 +141,8 @@ Affects PKGFR-02.2.
 
 > No command decides PKGFR-02.4; the declared module formats are read from the fields only.
 
+Severity: high.
+
 #### Gap
 
 `consumerModuleKinds` (`fhevm-npm/base/module-kind.ts`) reads the fields, never the extension of a target or the
@@ -148,6 +162,8 @@ Affects PKGFR-02.4.
 
 > No command prints a key's declared module formats, packages.<key>.type or packages.<key>.browser.
 
+Severity: low.
+
 #### Gap
 
 PKGFD-03's Test answers only for a key whose `packages.<key>.type` differs (an `NR-10` line). For the other keys, and
@@ -165,6 +181,8 @@ Affects PKGFR-02.5.
 ## PKGFI-12: The key-order fix writes the previous generation `[TODO]`
 
 > check package-json --sort, a writer under check, rewrites every listed package.json, those R-04 freezes included.
+
+Severity: critical.
 
 #### Gap
 

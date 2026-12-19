@@ -3,6 +3,7 @@ id: CONSI-05
 tag: TODO
 group: Code
 title: check scripts requires --test-concurrency=1 on every node --test consumer fixture
+severity: medium
 short: '`validateScripts` enforces `--test-concurrency=1` on all `node --test` consumer fixtures, even those sharing no external state.'
 ---
 

@@ -3,6 +3,7 @@ id: LOCKI-09
 tag: TODO
 group: Code
 title: 'A file: node passes whatever package its folder holds'
+severity: critical
 short: 'check consumer-lockfiles accepts a file: node whose folder holds any published package, whatever its name.'
 ---
 

@@ -3,6 +3,7 @@ id: GENEI-11
 tag: TODO
 group: Books
 title: R-04 and FR-03 state GENER-03 a second time
+severity: low
 short: Global R-04 and forge FR-03 repeat the duties of GENER-03 and cite the old NR-27.
 ---
 

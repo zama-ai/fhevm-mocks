@@ -3,6 +3,7 @@ id: CONSI-03
 tag: TODO
 group: Code
 title: test-consumer does not install a full release set together
+severity: high
 short: '`test-consumer` installs only directly and transitively linked dependencies, not every package in a release set.'
 ---
 

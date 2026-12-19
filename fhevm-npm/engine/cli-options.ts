@@ -1,4 +1,5 @@
 import type { RegCommandInput } from './commands/reg.ts';
+import { ISSUE_SEVERITIES, type IssueSeverity } from './base/reg.ts';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import { PUBLISH_DESTINATIONS, type PublishDestination } from './base/distribution-guard.ts';
 import { MIRROR_STEPS, type MirrorOptions, type MirrorStep } from './base/mirror.ts';
@@ -1279,6 +1280,10 @@ Why:
         'Exit 1 when <head> names no book and no area',
     )
     .option('--kind <kind>', 'with --list, keep only books of this kind, such as issues, rules, definitions, or howtos')
+    .option(
+      '--severity <levels>',
+      `with --list, keep only issues with one of these comma-separated severities: ${ISSUE_SEVERITIES.join(', ')}`,
+    )
     .action((id: string | undefined, options: RawRegOptions) => {
       regQuery = regCommandInput({
         id,
@@ -2189,6 +2194,7 @@ type RawRegOptions = {
   readonly sections: boolean;
   readonly list?: string | true | undefined;
   readonly kind?: string | undefined;
+  readonly severity?: string | undefined;
 };
 
 type RegCommandInputSource = {
@@ -2210,10 +2216,12 @@ function regCommandInput(input: RegCommandInputSource): RegCommandInput {
       mode: 'list',
       head: options.list === true ? undefined : options.list,
       kind: options.kind,
+      severity: options.severity === undefined ? undefined : parseIssueSeverities(options.severity),
     };
   }
 
   if (options.kind !== undefined) throw new Error('reg --kind requires --list.');
+  if (options.severity !== undefined) throw new Error('reg --severity requires --list.');
 
   if (id === undefined) throw new Error('reg needs an ID, such as TOPOD-02, or --list.');
 
@@ -2238,4 +2246,18 @@ function regCommandInput(input: RegCommandInputSource): RegCommandInput {
 function positiveInteger(value: string, flag: string): number {
   if (!/^\d+$/.test(value)) throw new Error(`${flag} expects a non-negative integer, got '${value}'`);
   return Number(value);
+}
+
+function parseIssueSeverities(value: string): readonly IssueSeverity[] {
+  const parts = value
+    .split(',')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0);
+  if (parts.length === 0) throw new Error(`--severity expects one of ${ISSUE_SEVERITIES.join(', ')}`);
+  for (const part of parts) {
+    if (!(ISSUE_SEVERITIES as readonly string[]).includes(part)) {
+      throw new Error(`--severity expects one of ${ISSUE_SEVERITIES.join(', ')}, got '${part}'`);
+    }
+  }
+  return parts as IssueSeverity[];
 }

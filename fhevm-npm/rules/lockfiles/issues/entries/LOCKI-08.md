@@ -3,6 +3,7 @@ id: LOCKI-08
 tag: TODO
 group: Code
 title: 'A payload node without a file: resolution is matched by name'
+severity: critical
 short: 'check consumer-lockfiles matches a payload node with no file: resolved to a published package by name, so a downloaded, git or bare-path node passes.'
 ---
 

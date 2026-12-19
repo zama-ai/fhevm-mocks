@@ -3,6 +3,7 @@ id: GENEI-12
 tag: TODO
 group: Code
 title: The generation checks still handle a family with no previous generation
+severity: low
 short: Branches for a missing previous are dead now that the schema requires it.
 ---
 

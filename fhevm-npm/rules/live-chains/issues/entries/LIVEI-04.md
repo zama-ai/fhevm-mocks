@@ -3,6 +3,7 @@ id: LIVEI-04
 tag: TODO
 group: Code
 title: FHETestFixtures.sol parity is not decided by check --rule LIVER-03
+severity: high
 short: '`make check-fhetest-fixtures` checks `FHETestFixtures.sol` against `fhetest-deployments.json`, outside `fhevm-npm`.'
 ---
 

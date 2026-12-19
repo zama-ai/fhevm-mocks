@@ -3,6 +3,7 @@ id: DOCSI-10
 tag: TODO
 group: Docs
 title: Reference check verifies non-emptiness only for doc strings
+severity: medium
 short: No automated check rejects MDX, JSX, callout syntax, or URLs to other reference items inside reference JSON prose.
 ---
 

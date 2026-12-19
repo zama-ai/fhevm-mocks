@@ -3,6 +3,7 @@ id: DEPLI-04
 tag: TODO
 group: Code
 title: Upgrade and hotfix defining transaction is not verified as ACLOwner.upgrade
+severity: critical
 short: The deployment check accepts any journal transaction between `first` and `last` as `defining` for an upgrade or hotfix.
 ---
 

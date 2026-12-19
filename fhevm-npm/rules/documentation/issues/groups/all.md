@@ -10,6 +10,8 @@ This page holds the full text of every live issue of [README.md](../README.md), 
 
 > The DOCSR-01.2 check does not reject stub pages or check page documentation modes, and `hardhat/v3/plugin/docs/` has no pages or `SUMMARY.md` yet.
 
+Severity: high.
+
 #### Gap
 
 `foundry/forge-fhevm-std/docs/SUMMARY.md` still lists stub pages, `hardhat/v3/plugin/docs/` holds only `skills/`, and
@@ -23,6 +25,8 @@ Affects DOCSR-01.
 
 > The DOCSR-01.3 check does not verify `outside` paths against `zama-ai/fhevm` or check that `outside` URLs return HTTP 200.
 
+Severity: medium.
+
 #### Gap
 
 The DOCSR-01.3 check validates only the syntax of `outside` keys and URLs; a missing file on the `zama-ai/fhevm`
@@ -35,6 +39,8 @@ Affects DOCSR-01.
 ## DOCSI-03: No installation page or runnable install test lane yet `[QUESTION]`
 
 > DOCSR-02.1 has no installation page or runnable install test lane yet, and needs an owner decision on prerequisites and verification steps.
+
+Severity: medium.
 
 #### Gap
 
@@ -50,6 +56,8 @@ Affects DOCSR-02.
 
 > DOCSR-02.2 and DOCSR-02.3 have no source list or script comparing quoted blocks with tested sources and test lanes.
 
+Severity: medium.
+
 #### Gap
 
 No product maintains a source list, and no script compares quoted source/config blocks in `docs/` pages against their
@@ -64,6 +72,8 @@ Affects DOCSR-02.
 
 > The DOCSR-03.1 check inspects only `<!-- generated: -->` blocks in `docs/`, missing hand-written versions and branches in READMEs and prose.
 
+Severity: medium.
+
 #### Gap
 
 `sync doc-versions` inspects only `<!-- generated: -->` blocks under `docs/`, letting stale versions and release
@@ -76,6 +86,8 @@ Affects DOCSR-03.
 ## DOCSI-06: No script verifies quoted revert messages against code builders `[TODO]`
 
 > DOCSR-03.2 has no automated check comparing revert messages quoted on troubleshooting pages against product code.
+
+Severity: medium.
 
 #### Gap
 
@@ -90,6 +102,8 @@ Affects DOCSR-03.
 
 > DOCSR-03.3 has no `sync readme` generator or `--check` gate yet.
 
+Severity: medium.
+
 #### Gap
 
 Published `pkg/README.md` files are still maintained by hand with no `sync readme --check` gate.
@@ -101,6 +115,8 @@ Affects DOCSR-03.
 ## DOCSI-08: No check verifies workspace builds and passes with doc sites deleted `[TODO]`
 
 > DOCSR-04.3 has no automated check proving the workspace builds, tests, and publishes with doc sites removed.
+
+Severity: medium.
 
 #### Gap
 
@@ -115,6 +131,8 @@ Affects DOCSR-04.
 
 > DOCSR-04.4 is not enforced on the npm publish path (`publish check` runs neither reference, page, nor JSON link checks).
 
+Severity: high.
+
 #### Gap
 
 `publish check` does not invoke the automated checks for PUBAPIR-01, DOCSR-01, DOCSR-03.1, DOCSR-03.4, or a JSON/URL
@@ -127,6 +145,8 @@ Affects DOCSR-04.
 ## DOCSI-10: Reference check verifies non-emptiness only for doc strings `[TODO]`
 
 > No automated check rejects MDX, JSX, callout syntax, or URLs to other reference items inside reference JSON prose.
+
+Severity: medium.
 
 #### Gap
 

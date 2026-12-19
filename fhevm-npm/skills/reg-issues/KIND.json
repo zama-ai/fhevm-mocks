@@ -7,6 +7,15 @@
 	"tagLabel": "Issue tag",
 	"fields": [
 		{ "key": "title", "label": "Issue", "type": "text", "title": true, "term": true },
+		{
+			"key": "severity",
+			"label": "Severity",
+			"type": "choice",
+			"values": ["critical", "high", "medium", "low"],
+			"optional": true,
+			"requiredWhen": { "tag": { "not": ["RETIRED"] } },
+			"allowedWhen": { "tag": { "not": ["RETIRED"] } }
+		},
 		{ "key": "short", "label": "Short issue", "type": "sentence", "summary": true },
 		{ "key": "old", "label": "Old number", "type": "text", "optional": true }
 	]

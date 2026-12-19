@@ -3,6 +3,7 @@ id: LOCKI-13
 tag: TODO
 group: Code
 title: An aliased node escapes check consumer-lockfiles
+severity: high
 short: check consumer-lockfiles reads a node's package from its key only, so an aliased payload node escapes it.
 ---
 

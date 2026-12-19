@@ -3,6 +3,7 @@ id: DEPLI-07
 tag: TODO
 group: Code
 title: Attempt linking through a kept manifest copy fails before the copy allowance runs
+severity: high
 short: '`deployments.ts` resolves an attempt target by exact manifest path, rejecting a byte-identical copy in the attempt folder.'
 ---
 

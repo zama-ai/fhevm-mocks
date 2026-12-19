@@ -3,6 +3,7 @@ id: DOCSI-03
 tag: QUESTION
 group: Docs
 title: No installation page or runnable install test lane yet
+severity: medium
 short: DOCSR-02.1 has no installation page or runnable install test lane yet, and needs an owner decision on prerequisites and verification steps.
 ---
 

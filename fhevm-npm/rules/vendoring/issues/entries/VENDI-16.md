@@ -3,6 +3,7 @@ id: VENDI-16
 tag: TODO
 group: Code
 title: A copy that no vendored element declares is invisible
+severity: high
 short: A file copied by hand into a package, with no `vendored` element, passes every vendoring check.
 ---
 

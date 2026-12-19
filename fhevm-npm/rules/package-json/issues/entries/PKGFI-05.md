@@ -3,6 +3,7 @@ id: PKGFI-05
 tag: TODO
 group: Code
 title: No CEL rule reads the type value
+severity: medium
 short: Only the loader reads the value of package.json#type; no rule-level check decides PKGFR-02.1.
 ---
 

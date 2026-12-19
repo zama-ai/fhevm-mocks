@@ -10,6 +10,8 @@ Each issue is a change to the code repository, and a new or tighter check fails 
 
 > check manifest-coverage does not check the docs.products keys or generator.
 
+Severity: medium.
+
 #### Gap
 
 `check manifest-coverage` resolves `inventory.exclude[]`, `publishedRelPath`, `tarballs.relPath` and `vendored[]`, but
@@ -30,6 +32,8 @@ Affects TOPOR-01.3, TOPOR-02.
 
 > The TOPOR-06.1 check passes when any one test is named `below the repository root`, whatever checks it runs.
 
+Severity: medium.
+
 #### Gap
 
 The check of TOPOR-06.1 looks in `fhevm-npm/test/` for one test, not skipped, whose name contains `below the
@@ -49,6 +53,8 @@ Affects TOPOR-06.1.
 ## TOPOI-24: The gate check reads only the run-fhevm-npm lines `[TODO]`
 
 > The TOPOR-06.2 check sees only the gate lines that call `run-fhevm-npm`, allows `check fhetest-consistency` first by its name, and no command prints the gate.
+
+Severity: low.
 
 #### Gap
 

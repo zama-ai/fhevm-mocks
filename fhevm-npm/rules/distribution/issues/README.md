@@ -33,9 +33,9 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 ## Code
 
-| ID                                       | Issue                                          | Short issue                                                                                                       | Old number |
-| ---------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ---------- |
-| [DISTI-07](entries/DISTI-07.md) `[TODO]` | No write has run through the mirror engine yet | forge-mirror.sh and forge-mirror-by-hand.sh call the mirror command, but no release has been mirrored through it. |            |
-| [DISTI-08](entries/DISTI-08.md) `[TODO]` | No two-way push                                | no push of a two-way destination through mirror-<tag> and a pull request; no import has run here.                 |            |
+| ID                                       | Issue                                          | Severity | Short issue                                                                                                       | Old number |
+| ---------------------------------------- | ---------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- | ---------- |
+| [DISTI-07](entries/DISTI-07.md) `[TODO]` | No write has run through the mirror engine yet | critical | forge-mirror.sh and forge-mirror-by-hand.sh call the mirror command, but no release has been mirrored through it. |            |
+| [DISTI-08](entries/DISTI-08.md) `[TODO]` | No two-way push                                | critical | no push of a two-way destination through mirror-<tag> and a pull request; no import has run here.                 |            |
 
 <!-- END GENERATED INDEX -->

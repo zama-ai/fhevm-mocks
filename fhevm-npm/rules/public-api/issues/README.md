@@ -28,9 +28,9 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 ## Public API
 
-| ID                                           | Issue                                                                    | Short issue                                                                                                                 | Old number |
-| -------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| [PUBAPII-01](entries/PUBAPII-01.md) `[TODO]` | @fhevm/hardhat-plugin-v3 has no API reference or parity check            | PUBAPIR-01.1 currently checks `@fhevm/forge` only; `@fhevm/hardhat-plugin-v3` has no reference or parity check yet.         |            |
-| [PUBAPII-02](entries/PUBAPII-02.md) `[TODO]` | Example region check accepts non-test regions and string-literal matches | The PUBAPIR-02.1 check does not require `function test…(` in a region or strip string literals when matching the item name. |            |
+| ID                                           | Issue                                                                    | Severity | Short issue                                                                                                                 | Old number |
+| -------------------------------------------- | ------------------------------------------------------------------------ | -------- | --------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| [PUBAPII-01](entries/PUBAPII-01.md) `[TODO]` | @fhevm/hardhat-plugin-v3 has no API reference or parity check            | high     | PUBAPIR-01.1 currently checks `@fhevm/forge` only; `@fhevm/hardhat-plugin-v3` has no reference or parity check yet.         |            |
+| [PUBAPII-02](entries/PUBAPII-02.md) `[TODO]` | Example region check accepts non-test regions and string-literal matches | medium   | The PUBAPIR-02.1 check does not require `function test…(` in a region or strip string literals when matching the item name. |            |
 
 <!-- END GENERATED INDEX -->

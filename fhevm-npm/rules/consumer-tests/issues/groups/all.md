@@ -10,6 +10,8 @@ This page holds the full text of every live issue of [README.md](../README.md), 
 
 > No check refuses a Makefile target or workflow step that invokes an internal `test:consumer:*` stage instead of `test:consumer`.
 
+Severity: medium.
+
 #### Gap
 
 A Makefile target or workflow step running `npm run test:consumer:dev` (or another `test:consumer:*` stage) instead
@@ -28,6 +30,8 @@ Affects CONSR-01.1.
 
 > `test-consumer` installs only directly and transitively linked dependencies, not every package in a release set.
 
+Severity: high.
+
 #### Gap
 
 `test-consumer` follows a consumer's direct and transitive runtime `file:` links, taking no release-set input, so
@@ -45,6 +49,8 @@ Affects CONSR-02.3.
 ## CONSI-05: check scripts requires --test-concurrency=1 on every node --test consumer fixture `[TODO]`
 
 > `validateScripts` enforces `--test-concurrency=1` on all `node --test` consumer fixtures, even those sharing no external state.
+
+Severity: medium.
 
 #### Gap
 
