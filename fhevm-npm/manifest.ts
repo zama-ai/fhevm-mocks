@@ -346,6 +346,13 @@ const toolingPolicySchema = z
   })
   .strict();
 
+const docsPolicySchema = z
+  .object({
+    externalTarget: z.string().min(1).optional(),
+    externalBaseUrl: z.string().min(1).optional(),
+  })
+  .strict();
+
 const pinnedSourceSchema = z
   .object({
     repository: z.string().regex(HTTPS_URL, 'must be an HTTPS repository URL'),
@@ -650,6 +657,7 @@ const npmManifestSchema = z
     consumerTests: consumerTestsPolicySchema.optional(),
     lockfiles: lockfilesPolicySchema.optional(),
     tooling: toolingPolicySchema.optional(),
+    documentation: docsPolicySchema.optional(),
     packages: z.record(
       z.string().regex(PACKAGE_KEY, 'must be a canonical package key, relative to the workspace root'),
       packageEntrySchema,

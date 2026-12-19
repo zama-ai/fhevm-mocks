@@ -238,7 +238,11 @@ function validateLoadedPackage(
   const violations: Violation[] = [];
   const spend = emptySpend();
 
-  for (const message of validateVendoredMetadata(published.packageJson, entries)) {
+  for (const message of validateVendoredMetadata(
+    published.packageJson,
+    entries,
+    manifest.vendoring?.packageJsonField,
+  )) {
     violation({ successes, violations, spend }, published.key, message, 'VENDR-01.4');
   }
 
@@ -266,31 +270,37 @@ function validateLoadedPackage(
 export function validateVendoredMetadata(
   packageJson: LoadedPackage['packageJson'],
   entries: readonly VendoredEntry[],
+  fieldPath: readonly string[] = ['fhevm', 'vendoredFrom'],
 ): readonly string[] {
   const pinnedEntries = entries.filter((entry): entry is PinnedVendoredEntry => typeof entry.source !== 'string');
-  const fhevm = packageJson.fhevm;
-  const declared =
-    typeof fhevm === 'object' && fhevm !== null && 'vendoredFrom' in fhevm
-      ? (fhevm as { readonly vendoredFrom?: unknown }).vendoredFrom
-      : undefined;
+  const fieldLabel = fieldPath.join('.');
+  let current: unknown = packageJson;
+  for (const segment of fieldPath) {
+    if (typeof current !== 'object' || current === null || !(segment in current)) {
+      current = undefined;
+      break;
+    }
+    current = (current as Readonly<Record<string, unknown>>)[segment];
+  }
+  const declared = current;
 
   if (pinnedEntries.length === 0) {
     return declared === undefined
       ? []
-      : ['package.json#fhevm.vendoredFrom is declared, but npm-manifest.json has no pinned vendored source'];
+      : [`package.json#${fieldLabel} is declared, but npm-manifest.json has no pinned vendored source`];
   }
   if (pinnedEntries.length > 1) {
     return [
-      `npm-manifest.json declares ${pinnedEntries.length} pinned vendored sources, which singular package.json#fhevm.vendoredFrom cannot represent`,
+      `npm-manifest.json declares ${pinnedEntries.length} pinned vendored sources, which singular package.json#${fieldLabel} cannot represent`,
     ];
   }
   if (declared === undefined) {
-    return ['package.json must define fhevm.vendoredFrom for its pinned vendored source'];
+    return [`package.json must define ${fieldLabel} for its pinned vendored source`];
   }
 
   const parsed = publishedVendoredFromSchema.safeParse(declared);
   if (!parsed.success) {
-    return [`package.json#fhevm.vendoredFrom is invalid: ${z.prettifyError(parsed.error)}`];
+    return [`package.json#${fieldLabel} is invalid: ${z.prettifyError(parsed.error)}`];
   }
 
   const entry = pinnedEntries[0]!;
@@ -309,7 +319,7 @@ export function validateVendoredMetadata(
     );
   return mismatches.length === 0
     ? []
-    : [`package.json#fhevm.vendoredFrom differs from npm-manifest.json: ${mismatches.join(', ')}`];
+    : [`package.json#${fieldLabel} differs from npm-manifest.json: ${mismatches.join(', ')}`];
 }
 
 function selectVendoredPackages(packages: readonly LoadedPackage[], selector: string): readonly LoadedPackage[] {

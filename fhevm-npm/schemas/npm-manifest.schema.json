@@ -288,6 +288,23 @@
         }
       }
     },
+    "documentation": {
+      "type": "object",
+      "description": "Repository-wide documentation export policy.",
+      "additionalProperties": false,
+      "properties": {
+        "externalTarget": {
+          "type": "string",
+          "description": "External documentation repository targeted by docs/export-map.json (e.g. zama-ai/fhevm).",
+          "minLength": 1
+        },
+        "externalBaseUrl": {
+          "type": "string",
+          "description": "Base public URL for outside entries in docs/export-map.json (e.g. https://docs.zama.org/).",
+          "minLength": 1
+        }
+      }
+    },
     "packages": {
       "type": "object",
       "description": "Every in-scope source package.json under the TOPOD-01 workspace root, keyed by its directory relative to that root \u2014 leading `./`, no trailing slash, and `.` for the workspace root itself. Nested installation roots use their normal `./\u2026` key.",

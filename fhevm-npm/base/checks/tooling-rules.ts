@@ -62,7 +62,7 @@ export function decideToolr02(
     }
   }
 
-  for (const v of validateScripts(loadPackages(workspaceRoot, manifest))) {
+  for (const v of validateScripts(loadPackages(workspaceRoot, manifest), undefined, undefined, manifest.tooling)) {
     if (v.rule === 'forge-scripts') {
       violations.push({ ...v, subRule: 'TOOLR-02.2' });
     }
@@ -79,7 +79,7 @@ export function decideToolr02(
 export function decideToolr03(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const violations: Violation[] = [];
 
-  for (const v of validateScripts(loadPackages(workspaceRoot, manifest))) {
+  for (const v of validateScripts(loadPackages(workspaceRoot, manifest), undefined, undefined, manifest.tooling)) {
     const { message } = v;
     if (message.startsWith("'fmt' does not reach ") || message.startsWith("'fmt:check' does not reach ")) {
       violations.push({ ...v, subRule: 'TOOLR-03.1' });
@@ -115,7 +115,7 @@ export function decideToolr04(
 
   const violations: Violation[] = [];
 
-  for (const v of validateScripts(packages)) {
+  for (const v of validateScripts(packages, undefined, undefined, manifest.tooling)) {
     if (v.message.includes('must not target Solidity')) {
       violations.push({ ...v, subRule: 'TOOLR-04.1' });
     }

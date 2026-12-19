@@ -328,6 +328,10 @@
       "staticGroups": ["shared", "foundry/forge-fhevm-std"]
     }
   },
+  "documentation": {
+    "externalTarget": "zama-ai/fhevm",
+    "externalBaseUrl": "https://docs.zama.org/"
+  },
   "packages": {
     ".": {
       "kind": "workspace-root",

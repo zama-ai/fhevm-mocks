@@ -20,7 +20,7 @@ export const checkScripts: CheckCommand = (context) => {
     command: 'check scripts',
     checkedPackageKeys: packages.map((pkg) => pkg.key),
     violations: [
-      ...validateScripts(packages),
+      ...validateScripts(packages, undefined, undefined, context.manifest.tooling),
       ...validatePrettierConfigs(context.workspaceRoot, packages),
       ...validateEslintConfigs(packages),
       ...validateEslintLayoutModules({

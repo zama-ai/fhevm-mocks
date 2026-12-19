@@ -23,8 +23,9 @@ export const DOCS_SUMMARY = 'SUMMARY.md';
 /** The map of each page to its page in zama-ai/fhevm, at the root of a docs folder (NR-106). */
 export const DOCS_EXPORT_MAP = 'export-map.json';
 
-/** The public site of the protocol docs: every page of the `outside` table of a map is on this site. */
-const PROTOCOL_DOCS_SITE = 'https://docs.zama.org/';
+/** Default external docs target and public base URL when not overridden by `npm-manifest.json#docs`. */
+const DEFAULT_EXTERNAL_TARGET = 'zama-ai/fhevm';
+const DEFAULT_PROTOCOL_DOCS_SITE = 'https://docs.zama.org/';
 
 const PROBE = join(import.meta.dirname, 'docs-tool-probe.ts');
 const SCAN_EXCLUSIONS = new Set(['.git', 'node_modules', 'dependencies', 'out', 'cache', 'broadcast', 'tarballs']);
@@ -82,7 +83,7 @@ export function inspectDocs(
     }
     const files = tools.listFiles(workspaceRoot, packageFolder, docsFolder);
     violations.push(...inspectPages(workspaceRoot, packageFolder, files, tools.readFile));
-    violations.push(...inspectExportMap(workspaceRoot, packageFolder, files, tools));
+    violations.push(...inspectExportMap(workspaceRoot, packageFolder, files, tools, manifest.documentation));
     if (files.length === 0) continue;
     for (const reads of tools.toolReads(join(workspaceRoot, packageFolder), files)) {
       if (reads.prettier)
@@ -197,7 +198,10 @@ function inspectExportMap(
   packageFolder: string,
   files: readonly string[],
   tools: DocsTools,
+  docsPolicy?: NpmManifest['documentation'],
 ): Violation[] {
+  const externalTarget = docsPolicy?.externalTarget ?? DEFAULT_EXTERNAL_TARGET;
+  const externalBaseUrl = docsPolicy?.externalBaseUrl ?? DEFAULT_PROTOCOL_DOCS_SITE;
   const violations: Violation[] = [];
   const fail = (path: string, message: string): void => {
     violations.push({ rule: 'NR-106', packageKey: `./${packageFolder}/${path}`, message });
@@ -219,7 +223,7 @@ function inspectExportMap(
   }
   const atMap = (message: string) => fail(mapFile, message);
   if (typeof map.target !== 'string' || map.target === '') {
-    atMap('target: the folder of the space in zama-ai/fhevm, as docs/solidity-guides, is missing');
+    atMap(`target: the folder of the space in ${externalTarget}, as docs/solidity-guides, is missing`);
   }
   const root = typeof map.root === 'string' && /^[a-z0-9-]+$/.test(map.root) ? map.root : undefined;
   if (root === undefined) {
@@ -231,7 +235,7 @@ function inspectExportMap(
   if (map.reference !== undefined && !isStringRecord(map.reference))
     atMap('reference: an object from each group to its target');
   const outside = isStringRecord(map.outside) ? map.outside : {};
-  if (!isStringRecord(map.outside)) atMap('outside: an object from each file of zama-ai/fhevm to its public URL');
+  if (!isStringRecord(map.outside)) atMap(`outside: an object from each file of ${externalTarget} to its public URL`);
 
   const sourceOf = new Map<string, string>();
   const claim = (field: string, source: string, target: string): void => {
@@ -256,7 +260,7 @@ function inspectExportMap(
   if (typeof map.referenceOverview === 'string') claim('referenceOverview', 'the overview', map.referenceOverview);
   for (const [file, url] of Object.entries(outside)) {
     if (!/^[a-z0-9-]+\/.+\.md$/.test(file)) atMap(`outside: ${file} is not <space>/<file>.md`);
-    if (!url.startsWith(PROTOCOL_DOCS_SITE)) atMap(`outside: ${url} is not a page of ${PROTOCOL_DOCS_SITE}`);
+    if (!url.startsWith(externalBaseUrl)) atMap(`outside: ${url} is not a page of ${externalBaseUrl}`);
   }
 
   for (const page of pages) {

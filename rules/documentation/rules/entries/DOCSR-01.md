@@ -31,4 +31,4 @@ concept, reference, troubleshooting, or migration).
 **DOCSR-01.3** When a DOCSD-01 docs folder contains `.md` pages outside `skills/`, its DOCSD-02 `docs/export-map.json`
 is valid JSON mapping every page (except `SUMMARY.md`) and every PUBAPID-01 reference group to a unique relative `.md`
 target under the export map's `root` subfolder, with `outside` entries of the form `<space>/<file>.md` pointing to live
-`https://docs.zama.org/` URLs.
+URLs under `npm-manifest.json#documentation.externalBaseUrl`.

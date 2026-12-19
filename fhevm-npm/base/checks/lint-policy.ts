@@ -5,7 +5,7 @@ import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
 import { DOCS_DIRECTORY, packageDirectory } from '../paths.ts';
 
-const BANNED_TOOL = 'solhint';
+const DEFAULT_BANNED_TOOL = 'solhint';
 const GENERATED_DIRECTORIES = new Set(['broadcast', 'cache', 'dependencies', 'node_modules', 'out', 'tarballs']);
 const WORKSPACE_SCAN_EXCLUSIONS = new Set(['.git', 'node_modules', 'tarballs']);
 
@@ -15,6 +15,7 @@ export type LintPolicyInspection = {
 };
 
 export function inspectLintPolicy(workspaceRoot: string, manifest: NpmManifest): LintPolicyInspection {
+  const bannedTools = manifest.tooling?.forbiddenTools ?? [DEFAULT_BANNED_TOOL];
   const vendoredRoots = vendoredSourceRoots(workspaceRoot, manifest);
   const checkedPaths: string[] = [];
   const violations: Violation[] = [];
@@ -22,7 +23,7 @@ export function inspectLintPolicy(workspaceRoot: string, manifest: NpmManifest):
   walkDirectory(workspaceRoot, (path, entry) => {
     if (entry.isDirectory()) {
       if (WORKSPACE_SCAN_EXCLUSIONS.has(entry.name)) return 'skip';
-      if (isForbiddenConfigName(entry.name)) {
+      if (isForbiddenConfigName(entry.name, bannedTools)) {
         violations.push(violation(workspaceRoot, path, 'forbidden Solidity-linter configuration path exists'));
       }
       return 'continue';
@@ -30,15 +31,21 @@ export function inspectLintPolicy(workspaceRoot: string, manifest: NpmManifest):
 
     if (entry.name === 'package.json') {
       checkedPaths.push(pathKey(workspaceRoot, path));
-      inspectTextForBannedTool(workspaceRoot, path, 'package.json contains the banned Solidity linter', violations);
+      inspectTextForBannedTools(
+        workspaceRoot,
+        path,
+        bannedTools,
+        'package.json contains the banned Solidity linter',
+        violations,
+      );
     }
-    if (isForbiddenConfigName(entry.name)) {
+    if (isForbiddenConfigName(entry.name, bannedTools)) {
       violations.push(violation(workspaceRoot, path, 'forbidden Solidity-linter configuration file exists'));
     }
     return 'continue';
   });
 
-  inspectInstalledBinaries(workspaceRoot, checkedPaths, violations);
+  inspectInstalledBinaries(workspaceRoot, bannedTools, checkedPaths, violations);
 
   for (const projectRoot of foundryProjectRoots(workspaceRoot, manifest)) {
     walkDirectory(projectRoot, (path, entry) => {
@@ -46,7 +53,13 @@ export function inspectLintPolicy(workspaceRoot: string, manifest: NpmManifest):
       if (entry.isDirectory()) return GENERATED_DIRECTORIES.has(entry.name) ? 'skip' : 'continue';
       if (!entry.name.endsWith('.sol')) return 'continue';
       checkedPaths.push(pathKey(workspaceRoot, path));
-      inspectTextForBannedTool(workspaceRoot, path, 'owned Solidity contains a banned linter directive', violations);
+      inspectTextForBannedTools(
+        workspaceRoot,
+        path,
+        bannedTools,
+        'owned Solidity contains a banned linter directive',
+        violations,
+      );
       return 'continue';
     });
   }
@@ -57,29 +70,43 @@ export function inspectLintPolicy(workspaceRoot: string, manifest: NpmManifest):
   };
 }
 
-// Strict on purpose: since the template went workspace-native (its render, not its workspace form,
-// carries solhint), NO workspace package declares the banned tool — an installed binary anywhere is
+// Strict on purpose: NO workspace package declares a banned tool — an installed binary anywhere is
 // therefore always a violation.
-function inspectInstalledBinaries(workspaceRoot: string, checkedPaths: string[], violations: Violation[]): void {
+function inspectInstalledBinaries(
+  workspaceRoot: string,
+  bannedTools: readonly string[],
+  checkedPaths: string[],
+  violations: Violation[],
+): void {
   walkDirectory(workspaceRoot, (path, entry) => {
     if (!entry.isDirectory()) return 'continue';
     if (entry.name === '.git' || entry.name === 'tarballs') return 'skip';
     if (entry.name !== 'node_modules') return 'continue';
 
-    const binary = join(path, '.bin', BANNED_TOOL);
     checkedPaths.push(pathKey(workspaceRoot, join(path, '.bin')));
-    if (existsSync(binary)) {
-      violations.push(violation(workspaceRoot, binary, 'installed banned Solidity-linter binary is runnable'));
+    for (const tool of bannedTools) {
+      const binary = join(path, '.bin', tool);
+      if (existsSync(binary)) {
+        violations.push(violation(workspaceRoot, binary, 'installed banned Solidity-linter binary is runnable'));
+      }
     }
     return 'continue';
   });
 }
 
-function inspectTextForBannedTool(workspaceRoot: string, file: string, message: string, violations: Violation[]): void {
+function inspectTextForBannedTools(
+  workspaceRoot: string,
+  file: string,
+  bannedTools: readonly string[],
+  message: string,
+  violations: Violation[],
+): void {
   const lines = readFileSync(file, 'utf8').split('\n');
   for (const [index, line] of lines.entries()) {
-    if (!line.includes(BANNED_TOOL)) continue;
-    violations.push(violation(workspaceRoot, file, `${message} '${BANNED_TOOL}' at line ${index + 1}`));
+    for (const tool of bannedTools) {
+      if (!line.includes(tool)) continue;
+      violations.push(violation(workspaceRoot, file, `${message} '${tool}' at line ${index + 1}`));
+    }
   }
 }
 
@@ -121,8 +148,8 @@ function walkDirectory(
   }
 }
 
-function isForbiddenConfigName(name: string): boolean {
-  return name.startsWith(`.${BANNED_TOOL}`) || name.startsWith(`${BANNED_TOOL}.config.`);
+function isForbiddenConfigName(name: string, bannedTools: readonly string[]): boolean {
+  return bannedTools.some((tool) => name.startsWith(`.${tool}`) || name.startsWith(`${tool}.config.`));
 }
 
 function isInsideAny(path: string, roots: readonly string[]): boolean {

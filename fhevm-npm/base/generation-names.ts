@@ -55,8 +55,11 @@ export function parseGenerationVersion(label: string): GenerationVersion | undef
   return match === null ? undefined : { major: Number(match[1]), minor: Number(match[2]) };
 }
 
-export function isNeverReleased(version: GenerationVersion): boolean {
-  return NEVER_RELEASED_GENERATIONS.includes(generationVersionLabel(version));
+export function isNeverReleased(
+  version: GenerationVersion,
+  neverReleased: readonly string[] = NEVER_RELEASED_GENERATIONS,
+): boolean {
+  return neverReleased.includes(generationVersionLabel(version));
 }
 
 /** Negative, zero or positive as `a` is older than, the same as or newer than `b`. */
@@ -84,9 +87,12 @@ export function nextGenerations(version: GenerationVersion): readonly Generation
 }
 
 /** `v13` → `release/0.13.x`, `v1.0` → `release/1.0.x`; undefined for a name that is not one, or never released. */
-export function releaseBranchOf(name: string): string | undefined {
+export function releaseBranchOf(
+  name: string,
+  neverReleased: readonly string[] = NEVER_RELEASED_GENERATIONS,
+): string | undefined {
   const version = parseGenerationName(name);
-  if (version === undefined || isNeverReleased(version)) return undefined;
+  if (version === undefined || isNeverReleased(version, neverReleased)) return undefined;
   return `release/${generationVersionLabel(version)}.x`;
 }
 

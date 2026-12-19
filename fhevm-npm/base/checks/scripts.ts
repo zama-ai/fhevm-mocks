@@ -1,7 +1,13 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-import { type ConsumerModuleKind, isGitOnly, isNpmPackage, registeredConsumerKeys } from '../../manifest.ts';
+import {
+  type ConsumerModuleKind,
+  type NpmManifest,
+  isGitOnly,
+  isNpmPackage,
+  registeredConsumerKeys,
+} from '../../manifest.ts';
 import type { SubRuleId, Violation, ViolationTag } from '../diagnostics.ts';
 import { packageJsonPath } from './package-names.ts';
 import { forgeArtifactDirectories, memoizedForgeConfigReader } from '../forge-config.ts';
@@ -26,8 +32,11 @@ export function validateScripts(
   packages: readonly LoadedPackage[],
   hasSolidityFiles?: (pkg: LoadedPackage) => boolean,
   isFile: (file: string) => boolean = existingFile,
+  toolingPolicy?: NpmManifest['tooling'],
 ): readonly Violation[] {
   const packagesByKey = new Map(packages.map((pkg) => [pkg.key, pkg]));
+  const generateGateExempt = new Set(toolingPolicy?.unaggregatedGenerators ?? GENERATE_GATE_EXEMPT);
+  const exportManifestFile = toolingPolicy?.exportManifestFile ?? 'export.manifest.json';
   const ownersByPublishedKey = new Map<string, LoadedPackage[]>();
   for (const pkg of packages) {
     if (pkg.inventory.kind !== 'dev' || pkg.inventory.publishedRelPath === undefined) continue;
@@ -189,7 +198,7 @@ export function validateScripts(
     if (scripts.generate !== undefined) {
       const reachable = reachableScriptNames(scripts, 'generate');
       for (const script of Object.keys(scripts)) {
-        if (!script.startsWith('generate:') || GENERATE_GATE_EXEMPT.has(script)) continue;
+        if (!script.startsWith('generate:') || generateGateExempt.has(script)) continue;
         if (reachable.has(script)) continue;
         violations.push({
           rule: 'NR-43b',
@@ -266,7 +275,7 @@ export function validateScripts(
     const cleanGenerated = scripts['clean:generated'];
     if (cleanGenerated !== undefined) {
       const expanded = expandNpmRunReferences(scripts, cleanGenerated, new Set(['clean:generated']));
-      for (const output of readExportManifestOutputs(pkg)) {
+      for (const output of readExportManifestOutputs(pkg, exportManifestFile)) {
         if (cleanRemoves(expanded, output.replace(/^\.\//, ''))) continue;
         violations.push({
           rule: 'NR-43b',
@@ -526,8 +535,8 @@ function reachableScriptNames(scripts: Readonly<Record<string, string>>, verb: s
 
 /** Every output path the package's export manifest declares; empty when there is no manifest. The
  * manifest's own validity is generate-exports' concern, so unreadable content reports nothing here. */
-function readExportManifestOutputs(pkg: LoadedPackage): readonly string[] {
-  const contents = existingTextFile(join(pkg.directory, 'export.manifest.json'));
+function readExportManifestOutputs(pkg: LoadedPackage, exportManifestFile: string): readonly string[] {
+  const contents = existingTextFile(join(pkg.directory, exportManifestFile));
   if (contents === undefined) return [];
   try {
     const outputs = (JSON.parse(contents) as { outputs?: unknown }).outputs;

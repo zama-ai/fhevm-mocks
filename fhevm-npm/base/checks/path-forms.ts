@@ -223,6 +223,8 @@ const NOT_PATHS: ReadonlySet<string> = new Set([
   '#/properties/tooling/properties/forbiddenTools/items',
   '#/properties/tooling/properties/testPorts/properties/configPath',
   '#/properties/tooling/properties/testPorts/properties/staticGroups/items',
+  '#/properties/documentation/properties/externalTarget',
+  '#/properties/documentation/properties/externalBaseUrl',
   // The globs of git.destinationOnly are not path fields (DISTR-01).
   '#/$defs/relativeGlob',
 ]);

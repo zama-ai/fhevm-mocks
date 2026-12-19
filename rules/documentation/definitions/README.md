@@ -31,9 +31,9 @@ To read the full text of every live definition on one page, open [groups/all.md]
 
 ## Docs
 
-| ID                                         | Name        | Aliases | Short definition                                                                                                                                       | Issues |
-| ------------------------------------------ | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| [DOCSD-01](entries/DOCSD-01.md) `[STABLE]` | Docs folder |         | A package's `<package>/docs/` directory holding product documentation and `skills/`.                                                                   |        |
-| [DOCSD-02](entries/DOCSD-02.md) `[STABLE]` | Export map  |         | The file `docs/export-map.json`, mapping product pages, PUBAPID-01 reference groups, and outside `zama-ai/fhevm` pages to their target paths and URLs. |        |
+| ID                                         | Name        | Aliases | Short definition                                                                                                                                    | Issues |
+| ------------------------------------------ | ----------- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| [DOCSD-01](entries/DOCSD-01.md) `[STABLE]` | Docs folder |         | A package's `<package>/docs/` directory holding product documentation and `skills/`.                                                                |        |
+| [DOCSD-02](entries/DOCSD-02.md) `[STABLE]` | Export map  |         | The file `docs/export-map.json`, mapping product pages, PUBAPID-01 reference groups, and outside external-doc pages to their target paths and URLs. |        |
 
 <!-- END GENERATED INDEX -->
