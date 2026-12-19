@@ -49,8 +49,8 @@ export function decidePaylr03(workspaceRoot: string, manifest: NpmManifest): Rul
   const violations: Violation[] = [];
   for (const v of validateScripts(packages)) {
     if (
-      v.message.includes("define 'check'") ||
-      v.message.includes("define 'check:publint'") ||
+      v.message.includes("non-empty 'check' script") ||
+      v.message.includes("non-empty 'check:publint' script") ||
       v.message.includes("not reachable from 'check'")
     ) {
       violations.push({ ...v, subRule: 'PAYLR-03.1' });
