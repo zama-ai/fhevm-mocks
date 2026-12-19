@@ -39,6 +39,14 @@ import { decideDeplr01, decideDeplr02, decideDeplr03, decideDeplr04 } from '../b
 import { decidePaylr01, decidePaylr03, decidePaylr04 } from '../base/checks/payload-contents-rules.ts';
 import { decideConsr01, decideConsr02, decideConsr03, decideConsr04 } from '../base/checks/consumer-tests-rules.ts';
 import {
+  decideToolr01,
+  decideToolr02,
+  decideToolr03,
+  decideToolr04,
+  decideToolr05,
+  decideToolr06,
+} from '../base/checks/tooling-rules.ts';
+import {
   type LiveChainsReaders,
   decideLiver01,
   decideLiver02,
@@ -257,6 +265,12 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'CONSR-02': () => decideConsr02(),
   'CONSR-03': (input: RuleChecksInput) => decideConsr03(input.workspaceRoot),
   'CONSR-04': (input: RuleChecksInput) => decideConsr04(input.workspaceRoot, input.manifest),
+  'TOOLR-01': (input: RuleChecksInput) => decideToolr01(input.workspaceRoot, input.manifest),
+  'TOOLR-02': (input: RuleChecksInput) => decideToolr02(input.workspaceRoot, input.manifest),
+  'TOOLR-03': (input: RuleChecksInput) => decideToolr03(input.workspaceRoot, input.manifest),
+  'TOOLR-04': (input: RuleChecksInput) => decideToolr04(input.workspaceRoot, input.manifest),
+  'TOOLR-05': (input: RuleChecksInput) => decideToolr05(input.workspaceRoot, input.manifest),
+  'TOOLR-06': (input: RuleChecksInput) => decideToolr06(input.workspaceRoot, input.manifest),
 };
 
 /**
