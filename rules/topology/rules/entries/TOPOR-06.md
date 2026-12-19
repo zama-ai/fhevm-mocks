@@ -19,5 +19,5 @@ Scope: the tests of `{param:root}/fhevm-npm`, and the gate.
 **TOPOR-06.1** A test runs each check whose code obtains a repository root with the workspace one directory below the
 repository root. Its name contains `below the repository root`.
 
-**TOPOR-06.2** In the gate, `check manifest-coverage` runs before every check that loads the workspace manifest. Before
-it, the gate runs only `check fhetest-consistency`, which does not. Every line of the gate runs, and a failure stops it.
+**TOPOR-06.2** In the gate, `check manifest-coverage` runs before every check that loads the workspace manifest. Only
+checks that do not load the workspace manifest may run before it. Every line of the gate runs, and a failure stops it.

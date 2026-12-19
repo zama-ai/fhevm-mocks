@@ -9,8 +9,7 @@ short: Only the loader reads the value of package.json#type; no rule-level check
 ## Gap
 
 `check package-json` reports an absent `type`; a wrong value never reaches it, since the loader refuses it first
-(PKGFI-04). `check cel` reads the files raw, past the loader, but no CEL rule reads `type`: on `"type": "esm"` it exits
-0.
+(PKGFI-04). `check cel` reads the files raw, past the loader, but no CEL rule reads `type`: on `"type": "esm"` it exits 0.
 
 ## Fix
 

@@ -8,7 +8,7 @@ Read these rules before you change a published payload's files, license, README,
 
 ## PAYLR-01 `[GAP]`
 
-> Every npm-distributed payload declares `files` covering every file in its folder (or excluding it with `!`), ships `README.md` and `LICENSE` in `files`, and every published package carries `"license": "BSD-3-Clause-Clear"` and a regular `LICENSE` file.
+> Every npm-distributed payload declares `files` covering every file in its folder (or excluding it with `!`), ships `README.md` and `LICENSE` in `files`, and every published package carries the configured SPDX `license` and a regular `LICENSE` file.
 
 Parameters:
 
@@ -27,8 +27,8 @@ Scope: every TOPOD-06 published package in `{param:root}` for `.2`, and every DI
 repository-visible file in its directory is either packed by `npm pack --dry-run` or matched by a `!` pattern in
 `files`.
 
-**PAYLR-01.2** Every published package sets `"license": "BSD-3-Clause-Clear"` in `package.json` and contains a regular
-file named exactly `LICENSE` beside `package.json`.
+**PAYLR-01.2** Every published package sets `"license"` in `package.json` to `npm-manifest.json#packageJson.published.license`
+and contains a regular file named exactly `LICENSE` beside `package.json`.
 
 **PAYLR-01.3** Every npm-distributed payload contains a file named exactly `README.md` beside `package.json` and lists
 both `LICENSE` and `README.md` in `files`.

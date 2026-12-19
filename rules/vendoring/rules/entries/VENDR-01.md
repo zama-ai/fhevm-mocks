@@ -31,8 +31,9 @@ list one file at one `relPath`, and no copy lies at or below a pinned copy's `re
 **VENDR-01.3** A pinned copy records a digest.
 
 **VENDR-01.4** Only the workspace manifest declares a copy. An entry holds at most one pinned copy, and the
-`fhevm.vendoredFrom` of its `package.json` restates it as `source.repository`, `source.tag` when present,
-`source.commit`, `source.from`, and `relPath` without `./` as `to`. No pinned copy, no `vendoredFrom`.
+`package.json` field named by `npm-manifest.json#vendoring.packageJsonField` restates it as `source.repository`,
+`source.tag` when present, `source.commit`, `source.from`, and `relPath` without `./` as `to`. No pinned copy, no
+provenance field.
 
 **VENDR-01.5** The pinned copies inside one live generation whose `source.repository` names the same GitHub
 repository share one `source.commit`, and one `source.tag` where both carry one.

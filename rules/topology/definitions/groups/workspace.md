@@ -194,14 +194,14 @@ No command prints the path patterns (TOPOI-20).
 
 ## TOPOD-18: Gate `[STABLE]`
 
-> The recipe of `make check-npm-cli-pre-build`: the `fhevm-npm` checks that need no generated output.
+> The workspace pre-build check gate: the validator checks that need no generated output.
 
 Issues: TOPOI-24.
 
 #### Definition
 
-The gate is the recipe of `make check-npm-cli-pre-build`, in the `Makefile` of the validator's repository: the
-`fhevm-npm` checks that need no generated output.
+The gate is the workspace pre-build check target in the repository's `Makefile`: the validator checks that need no
+generated output.
 
 #### Test
 

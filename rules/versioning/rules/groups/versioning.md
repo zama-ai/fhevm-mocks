@@ -39,7 +39,7 @@ VERSD-04 release whose central version is `0.0.0`.
 
 ## VERSR-02 `[HOLD]`
 
-> Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, a Hardhat 2 constant) equals its central version.
+> Each derived version of a published package (`package.json`, lockfiles, version files, consumer pins, and manifest-declared derived version spots) equals its central version.
 
 Parameters:
 
@@ -67,10 +67,8 @@ the version. An existing file the pattern does not match breaks VERSR-02.3.
 `./fhevm-npm-cli test-consumer --list` marks `lock: committed`), a node `node_modules/<name>` that resolves to its
 folder has `version` equal to its central version; when that node is a link, the node its `resolved` path names has it.
 
-**VERSR-02.5** The two spots of `FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE` in
-`hardhat/v2/plugin/pkg/src/internal/constants.ts`, the `// <name>@X` comment and the `version` field, hold the central
-version of the published package that the `file:` link of the plugin's dependency `@fhevm/host-contracts-cleartext`
-resolves to.
+**VERSR-02.5** Every source file listed in `npm-manifest.json#versioning.derivedVersionSpots` holds the central version
+of the published package that its declared `dependency`'s `file:` link resolves to, synced via its `syncCommand`.
 
 **VERSR-02.6** A derived version is written only by a `./fhevm-npm-cli` command: never by hand, never with
 `npm version`.

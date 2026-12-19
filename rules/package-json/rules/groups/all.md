@@ -118,7 +118,7 @@ a kind, which the manifest loader refuses (TOPOR-02.6).
 
 ## PKGFR-04 `[GAP]`
 
-> The top-level keys of each package.json listed by PKGFD-01 follow `packageJsonFieldOrder`, then the rest by `localeCompare`; `scripts` keys in code-unit order; no top-level `//` key.
+> The top-level keys of each package.json listed by PKGFD-01 follow `npm-manifest.json#packageJson.fieldOrder`, then the rest by `localeCompare`; `scripts` keys in code-unit order; no top-level `//` key.
 
 Parameters:
 
@@ -132,8 +132,8 @@ Terms: PKGFD-01 listed package.json.
 
 Scope: every PKGFD-01 listed package.json, `./fhevm-npm-cli list-packages --root {param:root}`.
 
-**PKGFR-04.1** The top-level keys come in the order of `packageJsonFieldOrder` in `fhevm-npm/package-json-order.ts`;
-the keys that list does not name come after them, in the order of JavaScript's `localeCompare`.
+**PKGFR-04.1** The top-level keys come in the order of `npm-manifest.json#packageJson.fieldOrder`; the keys that list
+does not name come after them, in the order of JavaScript's `localeCompare`.
 
 **PKGFR-04.2** The keys of `scripts` are in UTF-16 code-unit order, JavaScript's default `sort`: `check-x` before
 `check:x`, `Z` before `a`.

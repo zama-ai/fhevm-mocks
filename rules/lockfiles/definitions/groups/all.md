@@ -88,26 +88,25 @@ key, `package@version`, and its `resolved`.
 
 <a id="lockd-04"></a>
 
-## LOCKD-04: safe-chain refusal `[EVOLVING]`
+## LOCKD-04: Supply-chain guard refusal `[EVOLVING]`
 
-> A package version that safe-chain refuses to install: on Aikido's malware list, or published less than 48 hours ago unless `SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS` lists the package.
+> A package version that `npm-manifest.json#lockfiles.supplyChainGuard` refuses to install: on its malware list, or published more recently than `minAgeHours` unless `exclusionsEnvVar` lists the package.
 
 #### Definition
 
-safe-chain is Aikido's guard on npm, which the workflows install before `npm ci`. A safe-chain refusal is a package
-version, as LOCKD-03 reads it from a downloaded node, that safe-chain refuses to install:
+The supply-chain guard configured in `npm-manifest.json#lockfiles.supplyChainGuard` (`tool`, `minAgeHours`,
+`malwareListUrl`, `exclusionsEnvVar`, `checkCommand`) guards `npm ci` in CI workflows. A refusal is a package version,
+as LOCKD-03 reads it from a downloaded node, that the guard refuses to install:
 
-- one that Aikido's malware list (`https://malware-list.aikido.dev/malware_predictions.json`) names; or
-- one that registry.npmjs.org records as published less than 48 hours ago, safe-chain's minimum package age, unless
-  the environment variable `SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS`, a comma-separated list of package names,
-  lists the package. The list exempts from the age only, never from the malware list.
-
-The workflows give safe-chain no other minimum age.
+- one that `malwareListUrl` names; or
+- one that registry.npmjs.org records as published less than `minAgeHours` ago, unless the comma-separated environment
+  variable named by `exclusionsEnvVar` lists the package. The list exempts from the age only, never from the malware
+  list.
 
 #### Test
 
-`./fhevm-npm-cli check safechain` (`make check-safechain`) prints one line for each refusal, cause and lockfile among
-the LOCKD-01 committed lockfiles that it reads, with the exemption list of LOCKR-05.1.
+Running `checkCommand` from `npm-manifest.json#lockfiles.supplyChainGuard` prints one line for each refusal, cause, and
+lockfile among the LOCKD-01 committed lockfiles that it reads, with the exemption list of LOCKR-05.1.
 
 #### What can change
 
