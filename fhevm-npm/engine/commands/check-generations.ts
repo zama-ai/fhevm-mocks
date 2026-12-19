@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 import {
   generationFamilies,
   validateGenerationCleartextConfig,
@@ -8,8 +11,25 @@ import {
 } from '../base/checks/generations.ts';
 import { localVendoredManifest } from '../base/checks/vendored.ts';
 import type { CheckCommand } from '../base/command.ts';
-import { CLEARTEXT_CONFIG_FAMILY, cleartextConfigGenerations } from '../base/generate-cleartext-config.ts';
 import { loadPackages } from '../base/npm.ts';
+
+function optionalCleartextConfigGenerations(workspaceRoot: string): readonly string[] | undefined {
+  const file = join(workspaceRoot, 'cleartext-config.json');
+  if (!existsSync(file)) return undefined;
+  const parsed: unknown = JSON.parse(readFileSync(file, 'utf8'));
+  if (
+    typeof parsed !== 'object' ||
+    parsed === null ||
+    !('appliesTo' in parsed) ||
+    typeof parsed.appliesTo !== 'object' ||
+    parsed.appliesTo === null ||
+    !('generations' in parsed.appliesTo) ||
+    !Array.isArray(parsed.appliesTo.generations)
+  ) {
+    throw new Error(`Invalid cleartext-config.json: missing appliesTo.generations array`);
+  }
+  return parsed.appliesTo.generations.filter((g): g is string => typeof g === 'string');
+}
 
 /**
  * NR-22 to NR-26, the generation pair declared in npm-manifest.json#generations: <vN>'s published payload is
@@ -27,11 +47,12 @@ export const checkGenerations: CheckCommand = (context) => {
     ...validateGenerationUpgradeSuite(context.manifest, packages),
     ...validateGenerationDependencies(context.manifest, packages),
     ...validateGenerationVendoredDestinations(context.manifest, localVendoredManifest(context.manifest).destinations),
-    ...validateGenerationCleartextConfig(
-      context.manifest,
-      CLEARTEXT_CONFIG_FAMILY,
-      cleartextConfigGenerations(context.workspaceRoot),
-    ),
+    ...((): readonly ReturnType<typeof validateGenerationCleartextConfig>[number][] => {
+      const gens = optionalCleartextConfigGenerations(context.workspaceRoot);
+      return gens === undefined
+        ? []
+        : validateGenerationCleartextConfig(context.manifest, 'host-contracts-cleartext', gens);
+    })(),
   ];
   return {
     command: 'check generations',

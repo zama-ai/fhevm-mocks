@@ -29,7 +29,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { isGenerationName } from './generation-names.ts';
+import { isGenerationName } from '../../fhevm-npm/engine/base/generation-names.ts';
 
 export type GeneratedCleartextConfigStatus = {
   readonly path: string;

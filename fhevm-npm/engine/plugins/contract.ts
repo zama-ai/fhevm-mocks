@@ -1,10 +1,32 @@
 import type { NpmManifest } from '../manifest.ts';
 import type { UpstreamReaders } from '../base/bump-vendored.ts';
-import type { DeploymentsGit } from '../base/checks/deployments.ts';
+import type { CheckCommand } from '../base/command.ts';
 import type { LiveChainsReaders } from '../base/checks/live-chains-rules.ts';
 import type { RuleDecision } from '../base/checks/vendoring-rules.ts';
 import type { Packer } from '../base/publish-pack.ts';
 import type { GitSyncOptions } from '../base/two-way.ts';
+import type { Verbosity } from '../base/verbosity.ts';
+
+export type PluginGitDiffChange = {
+  readonly status: string;
+  readonly path: string;
+  readonly from?: string;
+};
+
+export type PluginGitDiffReader = {
+  readonly mergeBase: (base: string) => string;
+  readonly filesAt: (revision: string) => readonly string[];
+  readonly changesSince: (revision: string) => readonly PluginGitDiffChange[];
+};
+
+export type PluginCliCommandContext = {
+  readonly workspaceRoot: string;
+  readonly check?: boolean | undefined;
+  readonly base?: string | undefined;
+  readonly verbosity: Verbosity;
+};
+
+export type PluginCliCommand = (context: PluginCliCommandContext) => void | Promise<void>;
 
 /** A JSON-backed rule book registered for `check --rule <ID> --json`. */
 export type JsonRuleBook = {
@@ -21,7 +43,7 @@ export type PluginRuleChecksInput = {
   readonly gitSync?: Pick<GitSyncOptions, 'readers' | 'sources'> | undefined;
   readonly liveChains?: LiveChainsReaders | undefined;
   readonly base?: string | undefined;
-  readonly deploymentsGit?: DeploymentsGit | undefined;
+  readonly deploymentsGit?: PluginGitDiffReader | undefined;
 };
 
 export type PluginRuleDecider = (input: PluginRuleChecksInput) => RuleDecision | Promise<RuleDecision>;
@@ -43,6 +65,10 @@ export type RepoRulesPlugin = {
   readonly deciders?: Readonly<Record<string, PluginRuleDecider>>;
   /** Extra top-level keys merged into `celFacts` (e.g. `liveChains`, `fhetest`). */
   readonly celFacts?: (workspaceRoot: string, manifest: NpmManifest) => Readonly<Record<string, unknown>>;
+  /** Manifest-backed `check <name>` commands owned by this plugin. */
+  readonly checkCommands?: Readonly<Record<string, CheckCommand>>;
+  /** Standalone manifest-free CLI commands owned by this plugin (keyed by parsed command name). */
+  readonly cliCommands?: Readonly<Record<string, PluginCliCommand>>;
 };
 
 /** Root configuration exported by `<workspaceRoot>/fhevm-npm.config.ts` (Hardhat v3 style). */
@@ -97,4 +123,28 @@ export function mergePluginCelFacts(
     }
   }
   return merged;
+}
+
+/** Resolve a manifest-free CLI command contributed by an active plugin. */
+export function findPluginCliCommand(
+  commandName: string,
+  plugins: readonly RepoRulesPlugin[],
+): PluginCliCommand | undefined {
+  for (const plugin of plugins) {
+    const handler = plugin.cliCommands?.[commandName];
+    if (handler !== undefined) return handler;
+  }
+  return undefined;
+}
+
+/** Resolve a manifest-backed `check <name>` command contributed by an active plugin. */
+export function findPluginCheckCommand(
+  commandName: string,
+  plugins: readonly RepoRulesPlugin[],
+): CheckCommand | undefined {
+  for (const plugin of plugins) {
+    const handler = plugin.checkCommands?.[commandName];
+    if (handler !== undefined) return handler;
+  }
+  return undefined;
 }

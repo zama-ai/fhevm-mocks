@@ -1,7 +1,7 @@
 import { relative } from 'node:path';
 
-import type { CheckCommand } from '../base/command.ts';
-import { generateCleartextConfig } from '../base/generate-cleartext-config.ts';
+import type { CheckCommand } from '../../fhevm-npm/engine/base/command.ts';
+import { generateCleartextConfig } from './generate-cleartext-config.ts';
 
 // Read-only: every face of cleartext-config.json is re-rendered in memory and compared against the
 // committed file. The check-* spelling of `generate-cleartext-config --check`, so the audit surface is

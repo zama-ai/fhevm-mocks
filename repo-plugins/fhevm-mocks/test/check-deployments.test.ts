@@ -6,9 +6,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 
-import { inspectDeploymentRecords, recordFolderOf } from '../base/checks/deployments.ts';
-import { parseCliOptions } from '../cli-options.ts';
-import { checkDeployments } from '../commands/check-deployments.ts';
+import { inspectDeploymentRecords, recordFolderOf } from '../deployments.ts';
+import { parseCliOptions } from '../../../fhevm-npm/engine/cli-options.ts';
+import { checkDeployments } from '../check-deployments.ts';
 
 const STACK = 'cleartext-v13-sepolia-2026-10-05-1';
 const ADMIN = '0xD9F9298BbcD72843586e7E08DAe577E3a0aC8866';

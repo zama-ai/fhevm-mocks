@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { generateCleartextConfig, renderCleartextConfigFaces, tsFacePath } from '../base/generate-cleartext-config.ts';
+import { generateCleartextConfig, renderCleartextConfigFaces, tsFacePath } from '../generate-cleartext-config.ts';
 
 const LOCALHOST = {
   MNEMONIC: { value: 'adapt mosquito move limb' },

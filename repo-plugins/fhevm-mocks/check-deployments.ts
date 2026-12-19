@@ -3,8 +3,8 @@ import {
   inspectDeploymentRecords,
   inspectFrozenRecords,
   realDeploymentsGit,
-} from '../base/checks/deployments.ts';
-import type { CommandReport } from '../base/diagnostics.ts';
+} from './deployments.ts';
+import type { CommandReport } from '../../fhevm-npm/engine/base/diagnostics.ts';
 
 // Manifest-free: it reads deployments/, fhevm-chains.config.json and, with a base, git history.
 export function checkDeployments(options: {

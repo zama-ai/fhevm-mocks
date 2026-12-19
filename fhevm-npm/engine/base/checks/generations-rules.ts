@@ -3,7 +3,6 @@
 // GENER sub-rule that states it; the old tag stays. A finding that no sub-rule states throws: the rule is then not decided, never
 // silently held.
 
-import { checkCleartextConfig } from '../../commands/check-cleartext-config.ts';
 import { checkJsonSchemas } from '../../commands/check-json-schemas.ts';
 import type { NpmManifest } from '../../manifest.ts';
 import type { SubRuleId, Violation } from '../diagnostics.ts';
@@ -124,17 +123,6 @@ export function decideGener03(workspaceRoot: string, manifest: NpmManifest, git?
       ...inspection.notes.map((note) => `GENER-03 is not decided for ${note}`),
       'GENER-03.4 is not decided: no check reads why a file is listed in `differs` (GENEI-13)',
     ],
-  };
-}
-
-/** GENER-04: `check cleartext-config` decides .1, rendering every face and comparing it; nothing decides .2 (GENEI-14). */
-export function decideGener04(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
-  return {
-    violations: checkCleartextConfig({ workspaceRoot, manifest }).violations.map((violation) => ({
-      ...violation,
-      subRule: 'GENER-04.1' as const,
-    })),
-    undecided: ['GENER-04.2 is not decided: no check reads the files outside the cleartext faces (GENEI-14)'],
   };
 }
 

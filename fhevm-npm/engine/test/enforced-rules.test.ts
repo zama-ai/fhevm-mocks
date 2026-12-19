@@ -407,7 +407,6 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/safechain-exclusions.ts': ['check safechain-exclusions'],
   // `check --rule <ID>` prints the ID it was given: the rule is the argument, not a table entry.
   'commands/check-rule.ts': [],
-  'commands/check-cleartext-config.ts': ['check cleartext-config'],
   'base/checks/fhetest-consistency.ts': ['check fhetest-consistency'],
   'base/checks/fhetest-deployments.ts': ['check fhetest-deployments'],
   'commands/check-fhetest-deployments.ts': ['check fhetest-deployments'],

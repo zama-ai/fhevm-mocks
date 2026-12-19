@@ -23,7 +23,6 @@ import {
   decideLockr04,
   decideLockr05,
 } from '../base/checks/lockfiles-rules.ts';
-import type { DeploymentsGit } from '../base/checks/deployments.ts';
 import { decidePaylr01, decidePaylr03, decidePaylr04 } from '../base/checks/payload-contents-rules.ts';
 import { decideConsr01, decideConsr02, decideConsr03, decideConsr04 } from '../base/checks/consumer-tests-rules.ts';
 import {
@@ -49,7 +48,7 @@ import {
   decidePkgfr05,
 } from '../base/checks/package-json-rules.ts';
 import { getCachedWorkspacePlugins, loadWorkspacePlugins } from '../plugins/config.ts';
-import { mergePluginDeciders } from '../plugins/contract.ts';
+import { type PluginGitDiffReader, mergePluginDeciders } from '../plugins/contract.ts';
 import { type RegPrompt, type RulesRoot, regFixingHowtos, regLookup, regPrompts } from '../base/reg.ts';
 import { isJsonBookRuleId, jsonBooksExamples, jsonBooksPhrase } from '../base/json-rule-books.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
@@ -75,8 +74,8 @@ export type CheckRuleInput = {
   readonly liveChains?: LiveChainsReaders | undefined;
   /** DEPLR-04 only (`--base <ref>`): base git ref for frozen-record comparison. */
   readonly base?: string | undefined;
-  /** How DEPLR-04 reads git history; absent for realDeploymentsGit. */
-  readonly deploymentsGit?: DeploymentsGit | undefined;
+  /** How DEPLR-04 reads git history; absent for the real git reader. */
+  readonly deploymentsGit?: PluginGitDiffReader | undefined;
 };
 
 /** Where the rule books and the `reg-<kind>/KIND.json` files live. */
@@ -174,7 +173,7 @@ type RuleChecksInput = {
   readonly gitSync?: Pick<GitSyncOptions, 'readers' | 'sources'> | undefined;
   readonly liveChains?: LiveChainsReaders | undefined;
   readonly base?: string | undefined;
-  readonly deploymentsGit?: DeploymentsGit | undefined;
+  readonly deploymentsGit?: PluginGitDiffReader | undefined;
 };
 
 type RouteIssueInput = {

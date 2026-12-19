@@ -3,7 +3,6 @@ import { resolve } from 'node:path';
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
 import { packageJsonPath } from './package-names.ts';
-import { CLEARTEXT_CONFIG_FILE } from '../generate-cleartext-config.ts';
 import { GENERATION_NAME_SOURCE } from '../generation-names.ts';
 import {
   type DependencyDeclaration,
@@ -260,6 +259,7 @@ export function validateGenerationCleartextConfig(
   manifest: NpmManifest,
   family: string,
   generations: readonly string[],
+  configFile = 'cleartext-config.json',
 ): readonly Violation[] {
   const target = generationFamilies(manifest).find((candidate) => candidate.family === family);
   if (target === undefined) return [];
@@ -269,7 +269,7 @@ export function validateGenerationCleartextConfig(
     if (live.includes(gen)) continue;
     violations.push({
       rule: 'NR-24',
-      packageKey: `./${CLEARTEXT_CONFIG_FILE}`,
+      packageKey: `./${configFile}`,
       message: `appliesTo.generations lists '${gen}', which is not a live generation of ${family} (${live.join(', ')})`,
     });
   }
@@ -277,7 +277,7 @@ export function validateGenerationCleartextConfig(
     if (generations.includes(gen)) continue;
     violations.push({
       rule: 'NR-24',
-      packageKey: `./${CLEARTEXT_CONFIG_FILE}`,
+      packageKey: `./${configFile}`,
       message: `appliesTo.generations omits live generation '${gen}' of ${family}; ./${family}/${gen} would receive no generated face`,
     });
   }

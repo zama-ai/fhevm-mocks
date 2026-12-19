@@ -1,14 +1,14 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import {
-  decideDeplr01,
-  decideDeplr02,
-  decideDeplr03,
-  decideDeplr04,
-} from '../../fhevm-npm/engine/base/checks/deployments-rules.ts';
-import { decideGener04 } from '../../fhevm-npm/engine/base/checks/generations-rules.ts';
+import type { RuleDecision } from '../../fhevm-npm/engine/base/checks/vendoring-rules.ts';
+import { printReport } from '../../fhevm-npm/engine/base/diagnostics.ts';
+import type { NpmManifest } from '../../fhevm-npm/engine/manifest.ts';
 import type { RepoRulesPlugin } from '../../fhevm-npm/engine/plugins/contract.ts';
+import { checkCleartextConfig } from './check-cleartext-config.ts';
+import { checkDeployments } from './check-deployments.ts';
+import { decideDeplr01, decideDeplr02, decideDeplr03, decideDeplr04 } from './deployments-rules.ts';
+import { generateCleartextConfigCommand } from './generate-cleartext-config-command.ts';
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -30,6 +30,17 @@ function cleartextGenerationsFact(workspaceRoot: string): readonly string[] | un
   }
 }
 
+/** GENER-04: `check cleartext-config` decides .1, rendering every face and comparing it; nothing decides .2 (GENEI-14). */
+export function decideGener04(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
+  return {
+    violations: checkCleartextConfig({ workspaceRoot, manifest }).violations.map((violation) => ({
+      ...violation,
+      subRule: 'GENER-04.1' as const,
+    })),
+    undecided: ['GENER-04.2 is not decided: no check reads the files outside the cleartext faces (GENEI-14)'],
+  };
+}
+
 /** Repo-local plugin for `fhevm-mocks`: owns cleartext rules (`GENER-04`, `cleartext-config.json`) and `deployments/` (`DEPL`). */
 export const fhevmMocksPlugin: RepoRulesPlugin = {
   name: 'fhevm-mocks',
@@ -45,5 +56,18 @@ export const fhevmMocksPlugin: RepoRulesPlugin = {
   celFacts: (workspaceRoot) => {
     const cleartextGenerations = cleartextGenerationsFact(workspaceRoot);
     return cleartextGenerations === undefined ? {} : { cleartextGenerations };
+  },
+  checkCommands: {
+    'cleartext-config': checkCleartextConfig,
+  },
+  cliCommands: {
+    'check-deployments': ({ workspaceRoot, base, verbosity }) => {
+      const report = checkDeployments({ workspaceRoot, base });
+      printReport(report, verbosity);
+      if (report.violations.length > 0) process.exitCode = 1;
+    },
+    'generate-cleartext-config': ({ workspaceRoot, check }) => {
+      generateCleartextConfigCommand({ workspaceRoot, check: check ?? false });
+    },
   },
 };

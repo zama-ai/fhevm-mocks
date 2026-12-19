@@ -6,13 +6,7 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import {
-  decideGener01,
-  decideGener02,
-  decideGener03,
-  decideGener04,
-  decideGener05,
-} from '../base/checks/generations-rules.ts';
+import { decideGener01, decideGener02, decideGener03, decideGener05 } from '../base/checks/generations-rules.ts';
 import type { GitRunner } from '../base/checks/generation-parity.ts';
 import { checkRuleReply } from '../commands/check-rule.ts';
 import { type NpmManifest, loadNpmManifest } from '../manifest.ts';
@@ -91,7 +85,7 @@ async function replyLines(ruleId: string): Promise<string[]> {
 }
 
 test('the copy of the real tree breaks no offline GENER rule', async () => {
-  for (const decide of [decideGener01, decideGener02, decideGener04]) {
+  for (const decide of [decideGener01, decideGener02]) {
     assert.deepEqual(subRules(decide(tree.root, tree.manifest())), []);
   }
   for (const id of ['GENER-01']) {
@@ -377,15 +371,15 @@ test('GENER-04.1: a cleartext face edited by hand, or missing', async () => {
   const edited = await onMutant(
     [face],
     () => writeFileSync(join(tree.root, face), `${readFileSync(join(tree.root, face), 'utf8')}# edited\n`),
-    () => decideGener04(tree.root, tree.manifest()),
+    () => replyLines('GENER-04'),
   );
-  assert.deepEqual(subRules(edited), ['GENER-04.1']);
+  assert.ok(edited.includes('fix GENER-04.1'), `expected fix GENER-04.1, got ${JSON.stringify(edited)}`);
   const missing = await onMutant(
     [face],
     () => rmSync(join(tree.root, face)),
-    () => decideGener04(tree.root, tree.manifest()),
+    () => replyLines('GENER-04'),
   );
-  assert.deepEqual(subRules(missing), ['GENER-04.1']);
+  assert.ok(missing.includes('fix GENER-04.1'), `expected fix GENER-04.1, got ${JSON.stringify(missing)}`);
 });
 
 test('GENER-02: the reply reports .6 and .7, which no check reads', async () => {
@@ -399,11 +393,11 @@ test('GENER-02: the reply reports .6 and .7, which no check reads', async () => 
 });
 
 test('GENER-04: the reply reports .2, which no check reads', async () => {
-  const decision = decideGener04(tree.root, tree.manifest());
-  assert.deepEqual(subRules(decision), []);
-  assert.equal(decision.undecided.length, 1);
-  assert.match(decision.undecided[0] ?? '', /GENER-04\.2.*GENEI-14/);
+  const outcome = await checkRuleReply({ workspaceRoot: tree.root, ruleId: 'GENER-04' });
+  assert.ok('reply' in outcome);
+  assert.equal(outcome.reply.result, 'undecided');
   assert.deepEqual(await replyLines('GENER-04'), ['report']);
+  assert.match(outcome.reply.items[0]?.text ?? '', /GENER-04\.2.*GENEI-14/);
 });
 
 test('GENER-05: nothing decides it, and the reply says why', async () => {

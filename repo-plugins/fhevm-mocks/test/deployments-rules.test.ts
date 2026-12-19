@@ -6,9 +6,9 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import type { DeploymentsGit } from '../base/checks/deployments.ts';
-import { decideDeplr01, decideDeplr02, decideDeplr03, decideDeplr04 } from '../base/checks/deployments-rules.ts';
-import { checkRuleReply } from '../commands/check-rule.ts';
+import type { DeploymentsGit } from '../deployments.ts';
+import { decideDeplr01, decideDeplr02, decideDeplr03, decideDeplr04 } from '../deployments-rules.ts';
+import { checkRuleReply } from '../../../fhevm-npm/engine/commands/check-rule.ts';
 
 const SOURCE = fileURLToPath(new URL('../../../', import.meta.url));
 

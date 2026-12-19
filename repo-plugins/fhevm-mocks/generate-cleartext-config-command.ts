@@ -1,6 +1,6 @@
 import { relative } from 'node:path';
 
-import { generateCleartextConfig } from '../base/generate-cleartext-config.ts';
+import { generateCleartextConfig } from './generate-cleartext-config.ts';
 
 export function generateCleartextConfigCommand(options: {
   readonly workspaceRoot: string;

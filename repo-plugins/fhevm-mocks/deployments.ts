@@ -24,8 +24,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-import { CHAINS_CONFIG_FILE } from '../fhevm-chains.ts';
-import type { Violation } from '../diagnostics.ts';
+import { CHAINS_CONFIG_FILE } from '../../fhevm-npm/engine/base/fhevm-chains.ts';
+import type { Violation } from '../../fhevm-npm/engine/base/diagnostics.ts';
 import {
   type GenerationVersion,
   generationName,
@@ -33,7 +33,7 @@ import {
   nextGenerations,
   parseGenerationVersion,
   sameGeneration,
-} from '../generation-names.ts';
+} from '../../fhevm-npm/engine/base/generation-names.ts';
 
 export const DEPLOYMENTS_DIR = 'deployments';
 export const ABORTED_DIR = 'aborted';

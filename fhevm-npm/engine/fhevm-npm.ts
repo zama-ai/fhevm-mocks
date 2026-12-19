@@ -20,7 +20,6 @@ import { checkNames } from './commands/check-names.ts';
 import { checkPackageJsonPaths } from './commands/check-package-json-paths.ts';
 import { checkPackageJson } from './commands/check-package-json.ts';
 import { checkPinnedDependencies } from './commands/check-pinned-dependencies.ts';
-import { checkCleartextConfig } from './commands/check-cleartext-config.ts';
 import { checkCommitScope } from './commands/check-commit-scope.ts';
 import { checkExtraneous } from './commands/check-extraneous.ts';
 import { checkInstalledOptionals } from './commands/check-installed-optionals.ts';
@@ -39,7 +38,6 @@ import { checkFhetestDeployments } from './commands/check-fhetest-deployments.ts
 import { checkHostContractVersions } from './commands/check-host-contract-versions.ts';
 import { checkFhetestConsistency } from './commands/check-fhetest-consistency.ts';
 import { checkRuleCommand } from './commands/check-rule.ts';
-import { checkDeployments } from './commands/check-deployments.ts';
 import { checkMdLinks } from './commands/check-md-links.ts';
 import { checkVendoredOrigin } from './commands/check-vendored-origin.ts';
 import { syncFhevmChains } from './commands/sync-fhevm-chains.ts';
@@ -47,7 +45,6 @@ import { syncHhV2ConstantsCommand } from './commands/sync-hh-v2-constants.ts'; /
 import { checkWorkspaces } from './commands/check-workspaces.ts';
 import { checkGenerations } from './commands/check-generations.ts';
 import { generateChainConstantsCommand } from './commands/generate-chain-constants.ts';
-import { generateCleartextConfigCommand } from './commands/generate-cleartext-config.ts';
 import { generateExportsCommand } from './commands/generate-exports.ts';
 import { cleanForgeDependencies } from './commands/clean-forge-dependencies.ts';
 import { installForgeDependencies } from './commands/install-forge-dependencies.ts';
@@ -85,8 +82,10 @@ import { consumerTest } from './base/consumer-test.ts';
 import { runMirror } from './base/mirror.ts';
 import { canPublish } from './base/distribution-guard.ts';
 import { loadNpmManifest } from './manifest.ts';
+import { loadWorkspacePlugins } from './plugins/config.ts';
+import { findPluginCheckCommand, findPluginCliCommand } from './plugins/contract.ts';
 
-const commands: Readonly<Record<CommandName, CheckCommand>> = {
+const commands: Readonly<Partial<Record<CommandName, CheckCommand>>> = {
   names: checkNames,
   dependencies: checkDependencies,
   'pinned-dependencies': checkPinnedDependencies,
@@ -107,7 +106,6 @@ const commands: Readonly<Record<CommandName, CheckCommand>> = {
   'test-ports': checkTestPorts,
   'env-vars': checkEnvVars,
   'commit-scope': checkCommitScope,
-  'cleartext-config': checkCleartextConfig,
   generations: checkGenerations,
   'generation-parity': checkGenerationParity,
   'forge-fhevm-std-parity': checkForgeFhevmStdParity,
@@ -142,9 +140,14 @@ async function run(options: ParsedRun): Promise<void> {
     generateExportsCommand({ manifestFile: options.exportManifestFile, check: options.check });
     return;
   }
-  // Also manifest-free: it reads cleartext-config.json and writes the faces generated from it.
+  // Also manifest-free: dispatched to the active repo plugin (e.g. fhevm-mocks).
   if (options.command === 'generate-cleartext-config') {
-    generateCleartextConfigCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
+    const plugins = await loadWorkspacePlugins(options.workspaceRoot);
+    const handler = findPluginCliCommand('generate-cleartext-config', plugins);
+    if (handler === undefined) {
+      throw new Error("Command 'generate cleartext-config' requires a plugin providing 'generate-cleartext-config'");
+    }
+    await handler({ workspaceRoot: options.workspaceRoot, check: options.check, verbosity: options.verbosity });
     return;
   }
   if (options.command === 'generate-chain-constants') {
@@ -161,11 +164,14 @@ async function run(options: ParsedRun): Promise<void> {
     syncHhV2ConstantsCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
     return;
   }
-  // Manifest-free: deployment records, the chains config and, with --base, git history.
+  // Manifest-free: dispatched to the active repo plugin (e.g. fhevm-mocks).
   if (options.command === 'check-deployments') {
-    const report = checkDeployments({ workspaceRoot: options.workspaceRoot, base: options.base });
-    printReport(report, options.verbosity);
-    if (report.violations.length > 0) process.exitCode = 1;
+    const plugins = await loadWorkspacePlugins(options.workspaceRoot);
+    const handler = findPluginCliCommand('check-deployments', plugins);
+    if (handler === undefined) {
+      throw new Error("Command 'check deployments' requires a plugin providing 'check-deployments'");
+    }
+    await handler({ workspaceRoot: options.workspaceRoot, base: options.base, verbosity: options.verbosity });
     return;
   }
   // Manifest-free: every .md file git does not ignore, checked by the external mlc binary.
@@ -569,7 +575,13 @@ async function run(options: ParsedRun): Promise<void> {
     });
     return;
   }
-  const report = commands[options.command]({
+  const handler =
+    commands[options.command] ??
+    findPluginCheckCommand(options.command, await loadWorkspacePlugins(options.workspaceRoot));
+  if (handler === undefined) {
+    throw new Error(`Command 'check ${options.command}' requires a plugin providing '${options.command}'`);
+  }
+  const report = handler({
     workspaceRoot: options.workspaceRoot,
     manifest,
     sortPackageJson: options.sortPackageJson,

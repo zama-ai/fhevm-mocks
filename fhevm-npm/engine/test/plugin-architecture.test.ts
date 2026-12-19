@@ -44,6 +44,18 @@ test('boundary: no file inside fhevm-npm/engine/plugins/ contains any cleartext 
   }
 });
 
+test('boundary: fhevm-npm/engine/ ships zero deployments/ or cleartext-config modules', () => {
+  for (const file of collectTsFiles(join(TOOL_ROOT, 'engine'))) {
+    const base = file.split('/').at(-1) ?? '';
+    assert.ok(
+      !/^((check-)?deployments(-rules)?|(check-|generate-)cleartext-config)\.test\.ts$|^((check-)?deployments(-rules)?|(check-|generate-)cleartext-config)\.ts$/.test(
+        base,
+      ),
+      `${file} belongs in repo-plugins/`,
+    );
+  }
+});
+
 test('loadWorkspacePlugins loads fhevm-npm.config.ts dynamically from the workspace root', async () => {
   const plugins = await loadWorkspacePlugins(WORKSPACE_ROOT);
   const names = plugins.map((p) => p.name);

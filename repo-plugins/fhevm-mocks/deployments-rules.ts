@@ -1,12 +1,12 @@
-import type { SubRuleId, Violation } from '../diagnostics.ts';
-import { errorMessage } from '../test-engine/utils.ts';
+import type { SubRuleId, Violation } from '../../fhevm-npm/engine/base/diagnostics.ts';
+import { errorMessage } from '../../fhevm-npm/engine/base/test-engine/utils.ts';
 import {
   type DeploymentsGit,
   inspectDeploymentRecords,
   inspectFrozenRecords,
   realDeploymentsGit,
 } from './deployments.ts';
-import type { RuleDecision } from './vendoring-rules.ts';
+import type { RuleDecision } from '../../fhevm-npm/engine/base/checks/vendoring-rules.ts';
 
 /**
  * Classifies one violation of `inspectDeploymentRecords` into its `DEPLR-01`, `DEPLR-02`, or `DEPLR-03` sub-rule.

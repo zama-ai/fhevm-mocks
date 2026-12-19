@@ -4,9 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { generateCleartextConfig } from '../base/generate-cleartext-config.ts';
-import { checkCleartextConfig } from '../commands/check-cleartext-config.ts';
-import type { NpmManifest } from '../manifest.ts';
+import { generateCleartextConfig } from '../generate-cleartext-config.ts';
+import { checkCleartextConfig } from '../check-cleartext-config.ts';
+import type { NpmManifest } from '../../../fhevm-npm/engine/manifest.ts';
 
 // The command reads only workspaceRoot; the manifest is untouched by design.
 const UNUSED_MANIFEST = {} as NpmManifest;
