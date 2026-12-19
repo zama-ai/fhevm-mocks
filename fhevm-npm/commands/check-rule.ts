@@ -53,6 +53,8 @@ import {
   decideDepsr04,
   decideDepsr05,
 } from '../base/checks/dependencies-rules.ts';
+import { decidePubapir01, decidePubapir02 } from '../base/checks/public-api-rules.ts';
+import { decideDocsr01, decideDocsr02, decideDocsr03, decideDocsr04 } from '../base/checks/docs-rules.ts';
 import {
   type LiveChainsReaders,
   decideLiver01,
@@ -283,6 +285,12 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'DEPSR-03': (input: RuleChecksInput) => decideDepsr03(input.workspaceRoot, input.manifest),
   'DEPSR-04': (input: RuleChecksInput) => decideDepsr04(input.workspaceRoot, input.manifest),
   'DEPSR-05': (input: RuleChecksInput) => decideDepsr05(input.workspaceRoot, input.manifest),
+  'PUBAPIR-01': (input: RuleChecksInput) => decidePubapir01(input.workspaceRoot),
+  'PUBAPIR-02': (input: RuleChecksInput) => decidePubapir02(input.workspaceRoot),
+  'DOCSR-01': (input: RuleChecksInput) => decideDocsr01(input.workspaceRoot, input.manifest),
+  'DOCSR-02': () => decideDocsr02(),
+  'DOCSR-03': (input: RuleChecksInput) => decideDocsr03(input.workspaceRoot),
+  'DOCSR-04': () => decideDocsr04(),
 };
 
 /**

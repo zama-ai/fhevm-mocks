@@ -261,6 +261,10 @@ test('check --rule --json decides the rules of the books it covers that have a d
     'TOOLR-06',
     'DEPSR-01',
     'DEPSR-05',
+    'PUBAPIR-01',
+    'PUBAPIR-02',
+    'DOCSR-01',
+    'DOCSR-04',
   ])
     assert.equal(jsonDecidesRule(id), true, id);
   for (const id of [
@@ -276,6 +280,8 @@ test('check --rule --json decides the rules of the books it covers that have a d
     'CONSR-99',
     'TOOLR-99',
     'DEPSR-99',
+    'PUBAPIR-99',
+    'DOCSR-99',
     'R-01',
     'NR-07',
     'TOPOR-01.2',
