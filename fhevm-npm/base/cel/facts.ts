@@ -21,7 +21,7 @@ const DERIVED_FIELDS = [
 ] as const;
 
 /** The top-level fields the facts add to the document; a manifest that holds one throws, as for `DERIVED_FIELDS`. */
-const DERIVED_TOP_LEVEL_FIELDS = ['releaseLine', 'releaseLineNote', 'testPorts'] as const;
+const DERIVED_TOP_LEVEL_FIELDS = ['releaseLine', 'releaseLineNote', 'testPorts', 'liveChains'] as const;
 
 /**
  * The document CEL rules read as `self`: the workspace manifest, each entry with
@@ -96,11 +96,13 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
     }),
   );
   const testPorts = testPortsFacts(workspaceRoot, manifest);
+  const liveChains = liveChainsFacts(workspaceRoot);
   return JSON.parse(
     JSON.stringify({
       ...manifest,
       ...releaseLine(manifest),
       ...(testPorts === undefined ? {} : { testPorts }),
+      ...(liveChains === undefined ? {} : { liveChains }),
       packages,
     }),
   ) as Readonly<Record<string, unknown>>;
@@ -244,5 +246,90 @@ function testPortsFacts(workspaceRoot: string, manifest: NpmManifest): TestPorts
     expectedGroups: ['shared', 'foundry/forge-fhevm-std', ...currentGroups, ...previousGroups],
     currentGroups,
     groups,
+  };
+}
+
+type LiveChainHostFact = { readonly name: string; readonly chainId: number };
+type LiveChainGroupFact = { readonly group: string; readonly hosts: readonly LiveChainHostFact[] };
+type FhetestDeploymentFact = {
+  readonly key: string;
+  readonly group: string;
+  readonly host: string;
+  readonly chainId: number;
+  readonly deployedAtBlock: number;
+  readonly seededAtBlock: number;
+};
+type LiveChainsFacts = {
+  readonly chainGroups: readonly LiveChainGroupFact[];
+  readonly fhetestDeployments?: readonly FhetestDeploymentFact[];
+};
+
+/** Offline facts of `fhevm-chains.config.json` and `fhetest-deployments.json`, or undefined when absent/malformed. */
+function liveChainsFacts(workspaceRoot: string): LiveChainsFacts | undefined {
+  const chainsPath = join(workspaceRoot, 'fhevm-chains.config.json');
+  if (!existsSync(chainsPath)) return undefined;
+  let chainsRaw: unknown;
+  try {
+    chainsRaw = JSON.parse(readFileSync(chainsPath, 'utf8'));
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(chainsRaw) || !isRecord(chainsRaw.networks)) return undefined;
+
+  const chainGroups: LiveChainGroupFact[] = [];
+  for (const [group, network] of Object.entries(chainsRaw.networks)) {
+    if (!isRecord(network) || !isRecord(network.hosts)) return undefined;
+    const hosts: LiveChainHostFact[] = [];
+    for (const [name, host] of Object.entries(network.hosts)) {
+      if (!isRecord(host) || typeof host.id !== 'number' || !Number.isInteger(host.id)) return undefined;
+      hosts.push({ name, chainId: host.id });
+    }
+    chainGroups.push({ group, hosts });
+  }
+
+  const fhetestPath = join(workspaceRoot, 'fhetest-deployments.json');
+  let fhetestDeployments: FhetestDeploymentFact[] | undefined;
+  if (existsSync(fhetestPath)) {
+    try {
+      const fhetestRaw: unknown = JSON.parse(readFileSync(fhetestPath, 'utf8'));
+      if (isRecord(fhetestRaw) && isRecord(fhetestRaw.networks)) {
+        const entries: FhetestDeploymentFact[] = [];
+        let valid = true;
+        for (const [group, groupHosts] of Object.entries(fhetestRaw.networks)) {
+          if (!isRecord(groupHosts)) {
+            valid = false;
+            break;
+          }
+          for (const [host, entry] of Object.entries(groupHosts)) {
+            if (
+              !isRecord(entry) ||
+              typeof entry.chainId !== 'number' ||
+              typeof entry.deployedAtBlock !== 'number' ||
+              typeof entry.seededAtBlock !== 'number'
+            ) {
+              valid = false;
+              break;
+            }
+            entries.push({
+              key: `${group}.${host}`,
+              group,
+              host,
+              chainId: entry.chainId,
+              deployedAtBlock: entry.deployedAtBlock,
+              seededAtBlock: entry.seededAtBlock,
+            });
+          }
+          if (!valid) break;
+        }
+        if (valid) fhetestDeployments = entries;
+      }
+    } catch {
+      // Malformed fhetest-deployments.json is reported by TS.
+    }
+  }
+
+  return {
+    chainGroups,
+    ...(fhetestDeployments === undefined ? {} : { fhetestDeployments }),
   };
 }

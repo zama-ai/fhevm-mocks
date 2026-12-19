@@ -1,0 +1,11 @@
+// PAYLR-03.1: every dev owner of an npm-distributed published package defines non-empty check and check:publint scripts.
+self.packages.filter(k, self.packages[k].kind == 'dev'
+  && has(self.packages[k].publishedRelPath)
+  && (self.packages[k].publishedRelPath in self.packages)
+  && self.packages[self.packages[k].publishedRelPath].kind == 'published'
+  && self.packages[self.packages[k].publishedRelPath].npmDistributed
+  && (!has(self.packages[k].packageJson.scripts)
+      || !('check' in self.packages[k].packageJson.scripts)
+      || self.packages[k].packageJson.scripts['check'].trim() == ''
+      || !('check:publint' in self.packages[k].packageJson.scripts)
+      || self.packages[k].packageJson.scripts['check:publint'].trim() == ''))

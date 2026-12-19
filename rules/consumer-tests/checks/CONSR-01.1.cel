@@ -1,0 +1,9 @@
+// CONSR-01.1: every dev owner of an npm-distributed published package defines a non-empty test:consumer script.
+self.packages.filter(k, self.packages[k].kind == 'dev'
+  && has(self.packages[k].publishedRelPath)
+  && (self.packages[k].publishedRelPath in self.packages)
+  && self.packages[self.packages[k].publishedRelPath].kind == 'published'
+  && self.packages[self.packages[k].publishedRelPath].npmDistributed
+  && (!has(self.packages[k].packageJson.scripts)
+      || !('test:consumer' in self.packages[k].packageJson.scripts)
+      || self.packages[k].packageJson.scripts['test:consumer'].trim() == ''))

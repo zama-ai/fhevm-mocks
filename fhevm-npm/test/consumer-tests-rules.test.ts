@@ -80,23 +80,26 @@ test('CONSR-01: missing test:consumer breaks .1; missing registered format break
   const noScript = await onMutant(
     ['hardhat/v3/plugin/package.json'],
     () => editJson('hardhat/v3/plugin/package.json', (p) => delete p['scripts']['test:consumer']),
-    () => decideConsr01(tree.root, tree.manifest()),
+    () => checkRuleReply({ workspaceRoot: tree.root, ruleId: 'CONSR-01' }),
   );
-  assert.ok(noScript.violations.some((v) => v.subRule === 'CONSR-01.1'));
+  assert.ok('reply' in noScript);
+  assert.ok(noScript.reply.items.some((i) => i.action === 'fix' && i.subRule === 'CONSR-01.1'));
 
   const noFormat = await onMutant(
     ['npm-manifest.json'],
     () => editJson('npm-manifest.json', (m) => delete m['packages']['./hardhat/v3/plugin/pkg']['consumerTests']),
-    () => decideConsr01(tree.root, tree.manifest()),
+    () => checkRuleReply({ workspaceRoot: tree.root, ruleId: 'CONSR-01' }),
   );
-  assert.ok(noFormat.violations.some((v) => v.subRule === 'CONSR-01.2'));
+  assert.ok('reply' in noFormat);
+  assert.ok(noFormat.reply.items.some((i) => i.action === 'fix' && i.subRule === 'CONSR-01.2'));
 
   const noTest = await onMutant(
     ['hardhat/v3/plugin/test-consumer/esm/package.json'],
     () => editJson('hardhat/v3/plugin/test-consumer/esm/package.json', (p) => (p['scripts']['test'] = '')),
-    () => decideConsr01(tree.root, tree.manifest()),
+    () => checkRuleReply({ workspaceRoot: tree.root, ruleId: 'CONSR-01' }),
   );
-  assert.ok(noTest.violations.some((v) => v.subRule === 'CONSR-01.3'));
+  assert.ok('reply' in noTest);
+  assert.ok(noTest.reply.items.some((i) => i.action === 'fix' && i.subRule === 'CONSR-01.3'));
 });
 
 test('CONSR-03.3: deleting hardhat/v2/plugin/test/node10-cjs-resolution.test.ts breaks .3', async () => {

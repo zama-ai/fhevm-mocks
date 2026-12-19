@@ -125,6 +125,14 @@
       "message": "the central version is not on its generation's line, or on the branch release line"
     },
     {
+      "id": "PAYLR-01.2",
+      "message": "published package.json must declare license BSD-3-Clause-Clear"
+    },
+    {
+      "id": "PAYLR-01.3",
+      "message": "npm-distributed payload package.json#files must list LICENSE and README.md"
+    },
+    {
       "id": "PAYLR-02.1",
       "message": "an npm-distributed payload does not declare exports in package.json"
     },
@@ -133,12 +141,40 @@
       "message": "a consumer or Git-only package declares exports in package.json"
     },
     {
+      "id": "PAYLR-03.1",
+      "message": "dev owner of an npm-distributed payload must define non-empty check and check:publint scripts"
+    },
+    {
       "id": "PAYLR-03.2",
       "message": "check:publint does not run publint --strict ./pkg (and attw --pack ./pkg when the payload ships types)"
     },
     {
       "id": "PAYLR-03.3",
       "message": "a dev owner's compile script calls pack:tarball"
+    },
+    {
+      "id": "CONSR-01.1",
+      "message": "dev owner of an npm-distributed payload must define a non-empty test:consumer script"
+    },
+    {
+      "id": "CONSR-01.2",
+      "message": "registered consumer key in consumerTests is not a package in npm-manifest.json"
+    },
+    {
+      "id": "CONSR-01.3",
+      "message": "registered consumer breaks kind/member shape, privacy, test script, or direct directory file: link requirement"
+    },
+    {
+      "id": "LIVER-01.2",
+      "message": "fhevm-chains.config.json has duplicate host chain IDs in one network group"
+    },
+    {
+      "id": "LIVER-03.1",
+      "message": "fhetest-deployments.json entry has seededAtBlock before deployedAtBlock"
+    },
+    {
+      "id": "LIVER-03.2",
+      "message": "fhetest-deployments.json entry disagrees with fhevm-chains.config.json group, host, or chainId"
     },
     {
       "id": "TOOLR-02.1",

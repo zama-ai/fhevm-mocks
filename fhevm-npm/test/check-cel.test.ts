@@ -52,7 +52,10 @@ test('TOPOR-03.4: two published members with one name are both reported', () => 
   facts.packages['./hardhat/v3/plugin/pkg']!.packageJson.name = facts.packages['./hardhat/v2/plugin/pkg']!.packageJson
     .name as string;
 
-  assert.deepEqual(findings(facts), { 'TOPOR-03.4': ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg'] });
+  assert.deepEqual(findings(facts), {
+    'CONSR-01.3': ['./hardhat/v3/plugin/pkg'],
+    'TOPOR-03.4': ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg'],
+  });
 });
 
 test('TOPOR-03.1: a glob in the workspaces of a root, or of any other package, is reported', () => {
@@ -164,7 +167,10 @@ test('TOPOR-04.4: a published package whose name ends in -dev is reported, never
   const payload = facts.packages['./host-contracts-cleartext/v14/pkg']!.packageJson;
   payload.name = `${String(payload.name)}-dev`;
 
-  assert.deepEqual(findings(facts), { 'TOPOR-04.4': ['./host-contracts-cleartext/v14/pkg'] });
+  assert.deepEqual(findings(facts), {
+    'CONSR-01.3': ['./host-contracts-cleartext/v14/pkg'],
+    'TOPOR-04.4': ['./host-contracts-cleartext/v14/pkg'],
+  });
   assert.match(
     messages(facts, 'TOPOR-04.4')['./host-contracts-cleartext/v14/pkg'] ?? '',
     new RegExp(` \\(name ${String(payload.name).replace(/[./]/g, '\\$&')}\\)$`),
@@ -291,6 +297,8 @@ test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
   // pack:tarball: TOPOR-05.6, and missing TOOLR-03 scripts), and a payload that is not its own key followed by /pkg (TOPOR-05.1).
   const second = ['./hardhat/v2/second-owner'];
   assert.deepEqual(findings(factsOf(manifest)), {
+    'CONSR-01.1': second,
+    'PAYLR-03.1': second,
     'TOPOR-03.2': second,
     'TOPOR-04.1': second,
     'TOPOR-04.2': second,
@@ -584,7 +592,10 @@ test('DISTR-02.1: an entry inside the previous generation that carries a distrib
   const manifest = realManifest();
   distributionOf(manifest, './host-contracts-cleartext/v13/pkg')['npm'] = { release: 'here', since: '0.13.0' };
 
-  assert.deepEqual(findings(factsOf(manifest)), { 'DISTR-02.1': ['./host-contracts-cleartext/v13/pkg'] });
+  assert.deepEqual(findings(factsOf(manifest)), {
+    'CONSR-01.1': ['./host-contracts-cleartext/v13'],
+    'DISTR-02.1': ['./host-contracts-cleartext/v13/pkg'],
+  });
   assert.match(
     messages(factsOf(manifest), 'DISTR-02.1')['./host-contracts-cleartext/v13/pkg'] ?? '',
     / \(inside \.\/host-contracts-cleartext\/v13\)$/,
@@ -620,7 +631,10 @@ test('DISTR-03.3: a rendered entry whose file: link targets no npm-published ent
   link.target = './hardhat/v2/plugin/pkg';
   fileLinksOf(facts, TEMPLATE_PAYLOAD).push({ field: 'devDependencies', name: 'gone', spec: 'file:../gone' });
 
-  assert.deepEqual(findings(facts), { 'DISTR-03.3': [TEMPLATE_PAYLOAD] });
+  assert.deepEqual(findings(facts), {
+    'CONSR-01.3': ['./hardhat/v3/plugin/pkg'],
+    'DISTR-03.3': [TEMPLATE_PAYLOAD],
+  });
   assert.match(
     messages(facts, 'DISTR-03.3')[TEMPLATE_PAYLOAD] ?? '',
     / \(@fhevm\/hardhat-plugin-v3 \.\/hardhat\/v2\/plugin\/pkg, gone file:\.\.\/gone\)$/,
@@ -770,7 +784,7 @@ test('decision 48: with no central version, VERSR-01.4 alone is not decided; eve
   assert.match(result.undecided[0]?.reason ?? '', /^VERSR-01\.4: the CEL rule cannot be evaluated/);
   assert.deepEqual(
     result.violations.map((violation) => violation.packageKey),
-    ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg'],
+    ['./hardhat/v2/plugin/pkg', './hardhat/v3/plugin/pkg', './hardhat/v3/plugin/pkg'],
   );
   // celFindings, for the callers that decide one rule, still throws: after every rule ran.
   assert.throws(() => celFindings(RULES, facts), /^Error: VERSR-01\.4: the CEL rule cannot be evaluated/);

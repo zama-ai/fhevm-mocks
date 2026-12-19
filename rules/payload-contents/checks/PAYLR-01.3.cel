@@ -1,0 +1,6 @@
+// PAYLR-01.3: every npm-distributed published package lists LICENSE and README.md in package.json#files.
+self.packages.filter(k, self.packages[k].kind == 'published'
+  && self.packages[k].npmDistributed
+  && has(self.packages[k].packageJson.files)
+  && (!('LICENSE' in self.packages[k].packageJson.files)
+      || !('README.md' in self.packages[k].packageJson.files)))

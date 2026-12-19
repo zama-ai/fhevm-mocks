@@ -1,0 +1,5 @@
+// LIVER-01.2: host chain IDs are unique within each network group of fhevm-chains.config.json.
+!has(self.liveChains) ? [] :
+  self.liveChains.chainGroups
+    .filter(g, g.hosts.exists(h1, g.hosts.exists(h2, h1.name != h2.name && int(h1.chainId) == int(h2.chainId))))
+    .map(g, ['./fhevm-chains.config.json', 'duplicate host chain ID in group ' + g.group])

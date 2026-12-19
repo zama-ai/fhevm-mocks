@@ -20,19 +20,19 @@ export function decidePaylr01(workspaceRoot: string, manifest: NpmManifest): Rul
   const violations: Violation[] = [];
   const packages = loadPackages(workspaceRoot, manifest);
 
-  // .2: license field and regular LICENSE file on every published package (from validatePackageJson).
+  // .2: regular LICENSE file on disk (license field is decided by PAYLR-01.2.cel).
   for (const v of validatePackageJson(packages, manifest.packageJson)) {
-    if (v.rule === REQUIRED_FILES_RULE) {
+    if (v.rule === REQUIRED_FILES_RULE && !v.message.includes('license')) {
       violations.push({ ...v, subRule: 'PAYLR-01.2' });
     }
   }
 
-  // .1 (whitelist) and .3 (README.md + LICENSE/README.md in files) on npm-distributed payloads.
+  // .1 (whitelist) and .3 (README.md on disk; LICENSE/README.md in files is decided by PAYLR-01.3.cel).
   const pubFiles = inspectPublishedFiles(workspaceRoot, manifest);
   for (const v of pubFiles.violations) {
     if (v.rule === PUBLISHED_FILES_RULE) {
       violations.push({ ...v, subRule: 'PAYLR-01.1' });
-    } else if (v.rule === REQUIRED_FILES_RULE) {
+    } else if (v.rule === REQUIRED_FILES_RULE && !v.message.includes('must list')) {
       violations.push({ ...v, subRule: 'PAYLR-01.3' });
     }
   }
@@ -41,18 +41,14 @@ export function decidePaylr01(workspaceRoot: string, manifest: NpmManifest): Rul
 }
 
 /**
- * PAYLR-03: dev owner scripts `check` & `check:publint` and `check:*` reachability (.1).
- * PAYLR-03.2 and PAYLR-03.3 are decided by CEL rules.
+ * PAYLR-03: `check` and `check:publint` presence is decided by PAYLR-03.1.cel; this decides `check:*` reachability
+ * (.1). PAYLR-03.2 and PAYLR-03.3 are decided by CEL rules.
  */
 export function decidePaylr03(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const packages = loadPackages(workspaceRoot, manifest);
   const violations: Violation[] = [];
   for (const v of validateScripts(packages)) {
-    if (
-      v.message.includes("non-empty 'check' script") ||
-      v.message.includes("non-empty 'check:publint' script") ||
-      v.message.includes("not reachable from 'check'")
-    ) {
+    if (v.message.includes("not reachable from 'check'")) {
       violations.push({ ...v, subRule: 'PAYLR-03.1' });
     }
   }

@@ -1,0 +1,4 @@
+// PAYLR-01.2: every published package declares license "BSD-3-Clause-Clear" in package.json.
+self.packages.filter(k, self.packages[k].kind == 'published'
+  && (!has(self.packages[k].packageJson.license)
+      || self.packages[k].packageJson.license != 'BSD-3-Clause-Clear'))

@@ -11,7 +11,9 @@ import type { RuleDecision } from './vendoring-rules.ts';
 export const HH_V2_NODE10_TRACE_TEST = 'hardhat/v2/plugin/test/node10-cjs-resolution.test.ts';
 
 /**
- * CONSR-01: dev owner `test:consumer` (.1), `consumerTests` format coverage (.2), and registered consumer validity (.3).
+ * CONSR-01: `test:consumer` presence (.1), consumer key existence (.2), and consumer kind/privacy/test-script/file:-link
+ * (.3) are decided by CONSR-01.1..01.3.cel; this decides module-format coverage (.2), module-format execution (.3), and
+ * isolated consumer lockfile presence (.3).
  */
 export function decideConsr01(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const packages = loadPackages(workspaceRoot, manifest);
@@ -19,20 +21,9 @@ export function decideConsr01(workspaceRoot: string, manifest: NpmManifest): Rul
 
   for (const v of validateScripts(packages)) {
     const { message } = v;
-    if (message.includes("non-empty 'test:consumer' script")) {
-      violations.push({ ...v, subRule: 'CONSR-01.1' });
-    } else if (
-      message.includes('in npm-manifest.json#consumerTests') ||
-      message.includes('is not a package in npm-manifest.json')
-    ) {
+    if (message.includes('in npm-manifest.json#consumerTests')) {
       violations.push({ ...v, subRule: 'CONSR-01.2' });
-    } else if (
-      message.startsWith('consumer must be ') ||
-      message.startsWith('consumer fixture must ') ||
-      message.startsWith('consumer of ') ||
-      message.startsWith('consumer must directly link ') ||
-      message.startsWith('isolated consumer must contain ')
-    ) {
+    } else if (message.startsWith('consumer of ') || message.startsWith('isolated consumer must contain ')) {
       violations.push({ ...v, subRule: 'CONSR-01.3' });
     }
   }

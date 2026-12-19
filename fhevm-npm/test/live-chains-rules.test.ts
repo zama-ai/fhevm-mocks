@@ -121,9 +121,10 @@ test('LIVER-01: unreachable registry is undecided; duplicate chain ID in a group
         assert.ok(keys.length >= 2);
         hosts[keys[1]!]!['id'] = hosts[keys[0]!]!['id'];
       }),
-    () => decideLiver01(tree.root, { registry: failingRegistry }),
+    () => checkRuleReply({ workspaceRoot: tree.root, ruleId: 'LIVER-01', liveChains }),
   );
-  assert.ok(dup.violations.some((v) => v.subRule === 'LIVER-01.2'));
+  assert.ok('reply' in dup);
+  assert.ok(dup.reply.items.some((i) => i.action === 'fix' && i.subRule === 'LIVER-01.2'));
 });
 
 test('LIVER-02.1 and LIVER-02.2: drifted TS face, wrong Solidity address, devnet in public table; local group ignored', async () => {
@@ -164,9 +165,10 @@ test('LIVER-03.1, .2, .3: seededAtBlock < deployedAtBlock, bad host chainId, pin
         const entry = doc['networks'][firstGroup][firstHost];
         entry['seededAtBlock'] = entry['deployedAtBlock'] - 1;
       }),
-    () => decideLiver03(tree.root),
+    () => checkRuleReply({ workspaceRoot: tree.root, ruleId: 'LIVER-03' }),
   );
-  assert.ok(badOrder.violations.some((v) => v.subRule === 'LIVER-03.1'));
+  assert.ok('reply' in badOrder);
+  assert.ok(badOrder.reply.items.some((i) => i.action === 'fix' && i.subRule === 'LIVER-03.1'));
 
   const badChain = await onMutant(
     ['fhetest-deployments.json'],
@@ -176,9 +178,10 @@ test('LIVER-03.1, .2, .3: seededAtBlock < deployedAtBlock, bad host chainId, pin
         const firstHost = Object.keys(doc['networks'][firstGroup])[0]!;
         doc['networks'][firstGroup][firstHost]['chainId'] = 999999999;
       }),
-    () => decideLiver03(tree.root),
+    () => checkRuleReply({ workspaceRoot: tree.root, ruleId: 'LIVER-03' }),
   );
-  assert.ok(badChain.violations.some((v) => v.subRule === 'LIVER-03.2'));
+  assert.ok('reply' in badChain);
+  assert.ok(badChain.reply.items.some((i) => i.action === 'fix' && i.subRule === 'LIVER-03.2'));
 
   const badPin = await onMutant(
     ['ALL_TESTS.json'],

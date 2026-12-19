@@ -51,17 +51,19 @@ export async function decideLiver01(workspaceRoot: string, readers: LiveChainsRe
     return { violations, undecided };
   }
 
-  // LIVER-01.2: offline check for unique host chain IDs within each group (schema $comment).
+  // LIVER-01.2 (unique host chain IDs) is decided by LIVER-01.2.cel; parse here only for malformed config (.1).
   try {
     parseChainsConfig(readFileSync(configPath, 'utf8'));
   } catch (error) {
     const message = errorMessage(error);
-    violations.push({
-      rule: 'fhevm-chains-origin',
-      subRule: message.includes('already used by') ? 'LIVER-01.2' : 'LIVER-01.1',
-      packageKey: `./${CHAINS_CONFIG_FILE}`,
-      message,
-    });
+    if (!message.includes('already used by')) {
+      violations.push({
+        rule: 'fhevm-chains-origin',
+        subRule: 'LIVER-01.1',
+        packageKey: `./${CHAINS_CONFIG_FILE}`,
+        message,
+      });
+    }
   }
 
   // LIVER-01.1: online comparison against the protocol registry main head.
@@ -129,11 +131,10 @@ export function decideLiver03(workspaceRoot: string): RuleDecision {
     tests: inventory.tests,
   });
 
-  const violations: Violation[] = inspection.violations.map((v) => {
-    if (v.packageKey.startsWith('./ALL_TESTS.json#')) return { ...v, subRule: 'LIVER-03.3' };
-    if (v.message.includes('is before deployedAtBlock')) return { ...v, subRule: 'LIVER-03.1' };
-    return { ...v, subRule: 'LIVER-03.2' };
-  });
+  // LIVER-03.1 and LIVER-03.2 are decided by LIVER-03.1.cel and LIVER-03.2.cel; this decides LIVER-03.3 (ALL_TESTS.json).
+  const violations: Violation[] = inspection.violations
+    .filter((v) => v.packageKey.startsWith('./ALL_TESTS.json#'))
+    .map((v) => ({ ...v, subRule: 'LIVER-03.3' }));
 
   return {
     violations,

@@ -91,9 +91,10 @@ test('PAYLR-01: stray file breaks .1; wrong license breaks .2; omitting LICENSE 
   const badLic = await onMutant(
     ['foundry/forge-fhevm-std/pkg/package.json'],
     () => editJson('foundry/forge-fhevm-std/pkg/package.json', (p) => (p['license'] = 'MIT')),
-    () => decidePaylr01(tree.root, tree.manifest()),
+    () => checkRuleReply({ workspaceRoot: tree.root, ruleId: 'PAYLR-01' }),
   );
-  assert.ok(badLic.violations.some((v) => v.subRule === 'PAYLR-01.2'));
+  assert.ok('reply' in badLic);
+  assert.ok(badLic.reply.items.some((i) => i.action === 'fix' && i.subRule === 'PAYLR-01.2'));
 
   const noLicInFiles = await onMutant(
     ['foundry/forge-fhevm-std/pkg/package.json'],
@@ -101,9 +102,10 @@ test('PAYLR-01: stray file breaks .1; wrong license breaks .2; omitting LICENSE 
       editJson('foundry/forge-fhevm-std/pkg/package.json', (p) => {
         p['files'] = (p['files'] as string[]).filter((f) => f !== 'LICENSE');
       }),
-    () => decidePaylr01(tree.root, tree.manifest()),
+    () => checkRuleReply({ workspaceRoot: tree.root, ruleId: 'PAYLR-01' }),
   );
-  assert.ok(noLicInFiles.violations.some((v) => v.subRule === 'PAYLR-01.3'));
+  assert.ok('reply' in noLicInFiles);
+  assert.ok(noLicInFiles.reply.items.some((i) => i.action === 'fix' && i.subRule === 'PAYLR-01.3'));
 });
 
 test('PAYLR-02 (CEL): missing exports on npm payload breaks .1; exports on internal-consumer or Git-only template breaks .2', async () => {
