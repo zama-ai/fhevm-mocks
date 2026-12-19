@@ -1,0 +1,6 @@
+// PAYLR-03.3: a dev owner's `compile` script never runs `pack:tarball`.
+self.packages.filter(k, self.packages[k].kind == 'dev'
+  && has(self.packages[k].packageJson.scripts)
+  && ('compile' in self.packages[k].packageJson.scripts)
+  && self.packages[k].packageJson.scripts['compile'].contains('pack:tarball'))
+  .map(k, [k, self.packages[k].packageJson.scripts['compile']])

@@ -12,6 +12,7 @@ export const JSON_RULE_BOOKS = [
   { prefix: 'GENE', name: 'generations' },
   { prefix: 'LIVE', name: 'live chains' },
   { prefix: 'DEPL', name: 'deployments' },
+  { prefix: 'PAYL', name: 'payload contents' },
 ] as const;
 
 /** A rule ID of a covered book, such as TOPOR-01: its prefix, the rules letter R, a dash and two digits. Never a sub-rule ID. */

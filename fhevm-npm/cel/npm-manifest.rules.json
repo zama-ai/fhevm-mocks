@@ -123,6 +123,22 @@
     {
       "id": "VERSR-01.4",
       "message": "the central version is not on its generation's line, or on the branch release line"
+    },
+    {
+      "id": "PAYLR-02.1",
+      "message": "an npm-distributed payload does not declare exports in package.json"
+    },
+    {
+      "id": "PAYLR-02.2",
+      "message": "a consumer or Git-only package declares exports in package.json"
+    },
+    {
+      "id": "PAYLR-03.2",
+      "message": "check:publint does not run publint --strict ./pkg (and attw --pack ./pkg when the payload ships types)"
+    },
+    {
+      "id": "PAYLR-03.3",
+      "message": "a dev owner's compile script calls pack:tarball"
     }
   ]
 }

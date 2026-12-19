@@ -1,0 +1,7 @@
+// PAYLR-02.2: no internal-consumer and no Git-only published package declares `exports` in its package.json.
+self.packages.filter(k, (self.packages[k].kind == 'internal-consumer'
+  || (self.packages[k].kind == 'published'
+    && has(self.packages[k].distribution)
+    && has(self.packages[k].distribution.git)
+    && !self.packages[k].npmDistributed))
+  && has(self.packages[k].packageJson.exports))

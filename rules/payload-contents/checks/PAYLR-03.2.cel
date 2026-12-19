@@ -1,0 +1,13 @@
+// PAYLR-03.2: check:publint on a dev owner of an npm-distributed payload runs `publint --strict ./pkg`,
+// and `attw --pack ./pkg` too when the payload declares `types` or `typings`.
+self.packages.filter(k, self.packages[k].kind == 'dev'
+  && has(self.packages[k].publishedRelPath)
+  && (self.packages[k].publishedRelPath in self.packages)
+  && self.packages[self.packages[k].publishedRelPath].npmDistributed
+  && has(self.packages[k].packageJson.scripts)
+  && ('check:publint' in self.packages[k].packageJson.scripts)
+  && (!self.packages[k].packageJson.scripts['check:publint'].contains('publint --strict ./pkg')
+    || ((has(self.packages[self.packages[k].publishedRelPath].packageJson.types)
+        || has(self.packages[self.packages[k].publishedRelPath].packageJson.typings))
+      && !self.packages[k].packageJson.scripts['check:publint'].contains('attw --pack ./pkg'))))
+  .map(k, [k, self.packages[k].packageJson.scripts['check:publint']])

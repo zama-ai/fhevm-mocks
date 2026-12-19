@@ -1,0 +1,4 @@
+// PAYLR-02.1: every npm-distributed payload declares `exports` in its package.json.
+self.packages.filter(k, self.packages[k].kind == 'published'
+  && self.packages[k].npmDistributed
+  && !has(self.packages[k].packageJson.exports))

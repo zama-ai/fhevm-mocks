@@ -20,7 +20,7 @@ const SOURCE_WORKSPACE = fileURLToPath(new URL('../../', import.meta.url));
 test('the books that --json covers, in this order', () => {
   assert.deepEqual(
     JSON_RULE_BOOKS.map((book) => book.prefix),
-    ['TOPO', 'VEND', 'VERS', 'DIST', 'PKGF', 'LOCK', 'GENE', 'LIVE', 'DEPL'],
+    ['TOPO', 'VEND', 'VERS', 'DIST', 'PKGF', 'LOCK', 'GENE', 'LIVE', 'DEPL', 'PAYL'],
   );
 });
 
