@@ -447,6 +447,22 @@
           "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
         },
         {
+          "relPath": "./rules/consumer-tests/definitions/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/consumer-tests/howtos/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/consumer-tests/issues/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
+          "relPath": "./rules/consumer-tests/rules/groups",
+          "by": "node .claude/skills/reg/generate-index.mjs <book folder>"
+        },
+        {
           "relPath": "./deployments/ethereum_hoodi/cleartext-v14-hoodi-2026-12-15-1/00-deploy-v14.1-2026-12-15/out/addresses.sol",
           "by": "at deploy time, by the deployment's FhevmComputeCreate2Addresses.s.sol: a deployment record, never regenerated"
         },
