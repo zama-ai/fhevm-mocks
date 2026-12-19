@@ -47,7 +47,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: CONSI-02, CONSI-03.
+Issues: CONSI-03.
 
 #### Rule
 
@@ -73,8 +73,6 @@ a symlink) whose real path lies inside the temporary consumer directory.
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: CONSI-04.
 
 #### Rule
 

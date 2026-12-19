@@ -4,43 +4,6 @@
 
 This page holds the full text of every live issue of [README.md](../README.md), sorted by ID.
 
-<a id="payli-01"></a>
-
-## PAYLI-01: Non-ASCII and control-character filenames fail check published-files `[TODO]`
-
-> `gitVisibleFiles` uses git default `core.quotePath`, returning escaped paths that do not match npm pack output.
-
-#### Gap
-
-With git's default `core.quotePath`, `gitVisibleFiles` returns C-quoted paths for non-ASCII filenames (and line-based
-splitting breaks on tabs/newlines), while `npm pack --dry-run` returns raw UTF-8 paths, causing compliant whitelisted
-files to be reported as stray.
-
-#### Fix
-
-A test fails first on a whitelisted non-ASCII filename. Then pass `-z` (and `-c core.quotePath=false`) in
-`gitVisibleFiles` (`fhevm-npm/base/repository.ts`).
-
-Affects PAYLR-01.1.
-
-<a id="payli-02"></a>
-
-## PAYLI-02: Symlink or wrong-case LICENSE passes on Git-only payloads `[TODO]`
-
-> `check package-json` follows symlinks via `statSync` and accepts wrong-case `license` on case-insensitive disks.
-
-#### Gap
-
-On a Git-only published payload, replacing `LICENSE` with a symlink passes because `statSync` follows links, and a
-wrong-case `license` file passes on case-insensitive filesystems (only Linux CI catches it).
-
-#### Fix
-
-A test fails first on a symlinked `LICENSE` and a wrong-case `license`. Then use `lstatSync` and verify exact
-filename casing via directory entries in `fhevm-npm/base/checks/package-json.ts`.
-
-Affects PAYLR-01.2.
-
 <a id="payli-03"></a>
 
 ## PAYLI-03: Makefile compile targets calling pack:tarball are unchecked `[TODO]`

@@ -1,6 +1,7 @@
 ---
 kind: issues
 prefix: LIVE
+next-id: 7
 groups:
   Code: Each issue is a change to the code repository, and a new or tighter check fails first.
   Books: Each issue is a change to another rule book, made when that book moves to a new area.

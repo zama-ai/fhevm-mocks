@@ -101,25 +101,6 @@ of commits.
 
 Affects PKGFR-02.1.
 
-<a id="pkgfi-06"></a>
-
-## PKGFI-06: An absent consumer type reads as a wrong one `[TODO]`
-
-> For a consumer package, check package-json prints the same message for an absent type and a wrong one.
-
-#### Gap
-
-`validatePackageJson` (`fhevm-npm/base/checks/package-json.ts`) prints `<CJS|ESM> consumer package must define
-"type": "<type>"` for a `test-consumer/cjs` or `test-consumer/esm` key whether `type` is absent or wrong, so the line
-does not say whether PKGFR-02.1 or PKGFR-02.2 breaks.
-
-#### Fix
-
-Two messages; `check --rule PKGFR-02` reports an absent `type` under .1 as well. Shown failing first on a
-`test-consumer/cjs` mutant without `type`.
-
-Affects PKGFR-02.1, PKGFR-02.2.
-
 <a id="pkgfi-07"></a>
 
 ## PKGFI-07: The consumer type is read from folder names `[TODO]`
@@ -161,24 +142,6 @@ A post-build check that `check --rule PKGFR-02` runs, shown failing first on the
 
 Affects PKGFR-02.4.
 
-<a id="pkgfi-09"></a>
-
-## PKGFI-09: The schema accepts browser true `[TODO]`
-
-> The workspace manifest schema allows packages.<key>.browser true, which PKGFR-02.5 forbids.
-
-#### Gap
-
-`$defs/package/properties/browser` of `fhevm-npm/schemas/npm-manifest.schema.json` is a boolean. No check reads its
-value.
-
-#### Fix
-
-`const: false` with a `$comment` citing PKGFR-02.5, shown failing first with `./fhevm-npm-cli check json-schemas` on a
-`true`.
-
-Affects PKGFR-02.5.
-
 <a id="pkgfi-10"></a>
 
 ## PKGFI-10: No command prints the declared module formats `[TODO]`
@@ -196,24 +159,6 @@ for `packages.<key>.browser`, an agent must read the manifest.
 `packages.<key>.type` and its `packages.<key>.browser`. Shown failing first as an unknown option.
 
 Affects PKGFR-02.5.
-
-<a id="pkgfi-11"></a>
-
-## PKGFI-11: A kind may have no pair `[TODO]`
-
-> The schema lets npm-manifest.json#packageJson leave out a kind, which turns PKGFR-03 off for it.
-
-#### Gap
-
-`properties/packageJson` of `fhevm-npm/schemas/npm-manifest.schema.json` names no `required` kind, and
-`validatePackageJson` skips a kind with no pair: removing `packageJson.published` gives no finding.
-
-#### Fix
-
-`properties/packageJson` gets `required` with every kind the schema allows and a `$comment` citing PKGFR-03.3. Shown
-failing first with `./fhevm-npm-cli check json-schemas` on a manifest without `packageJson.published`.
-
-Affects PKGFR-03.3.
 
 <a id="pkgfi-12"></a>
 

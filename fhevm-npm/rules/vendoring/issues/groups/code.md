@@ -47,27 +47,6 @@ each; it fails first where a step leaves the workspace broken. Then the recipe g
 
 Affects VENDR-01.3, VENDR-01.6.
 
-<a id="vendi-18"></a>
-
-## VENDI-18: VENDR-02 and VENDR-03 hold on a pinned copy with no recorded digest `[TODO]`
-
-> `check --rule VENDR-02` and `VENDR-03` exit 0 on a pinned copy without `source.digest`, though VENDR-02.2 and VENDR-03.3 are not decided there.
-
-#### Gap
-
-A pinned copy without `source.digest` breaks VENDR-01.3. VENDR-02.2 and VENDR-03.3 compare a digest with the
-recorded digest, so neither can be decided on that copy. `check --rule VENDR-02` still exits 0: `sync vendored` and
-`check vendored-origin` return without a finding when the digest is missing (`base/sync-vendored.ts`,
-`base/checks/vendored.ts`, "A missing digest is the schema's finding"); `check --rule VENDR-03` too
-(`base/bump-vendored.ts`, `contentDecision`).
-
-#### Fix
-
-A test on a pinned copy without `source.digest` fails first; then `check --rule VENDR-02` and `VENDR-03` exit 2 and name the
-copy: VENDR-02.2 and VENDR-03.3 are not decided until VENDR-01.3 holds.
-
-Affects VENDR-02.2, VENDR-03.3.
-
 <a id="vendi-19"></a>
 
 ## VENDI-19: Copies of two entries can overlap unseen `[TODO]`
@@ -111,26 +90,6 @@ frozen, and `path-status` exits 1 on that source file and on the file it is gene
 `bump vendored` line on a frozen copy.
 
 Affects VENDR-02.4.
-
-<a id="vendi-21"></a>
-
-## VENDI-21: bump vendored compares repositories with case `[TODO]`
-
-> `bump vendored` takes two pins whose repositories differ only in ASCII case for two repositories, against VENDD-06.
-
-#### Gap
-
-VENDD-06 compares GitHub repositories without ASCII case, and VENDR-01.5's CEL check does (`lowerAscii()`).
-`normalizeRepository` in `base/bump-vendored.ts` strips a trailing `/` and `.git` and keeps the case, so `bump
-vendored` and `--repository` count `Zama-ai/fhevm` and `zama-ai/fhevm` as two repositories: the bump asks for
-`--repository`, moves one, and VENDR-01.5 then fails. VENDR-03.4 reads the tags of one repository twice. Today's data
-is all lower case.
-
-#### Fix
-
-A test with two pins that differ only in case fails first; then `normalizeRepository` folds ASCII case.
-
-Affects VENDR-02.
 
 <a id="vendi-22"></a>
 

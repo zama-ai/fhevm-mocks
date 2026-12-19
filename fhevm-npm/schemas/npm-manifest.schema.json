@@ -129,7 +129,17 @@
     "packageJson": {
       "type": "object",
       "description": "Required and excluded package.json fields, selected by manifest package kind, plus optional canonical top-level key order.",
+      "$comment": "PKGFR-03.3: every package kind the schema allows must declare its required/excluded pair so PKGFR-03 cannot be turned off by omission.",
       "additionalProperties": false,
+      "required": [
+        "published",
+        "dev",
+        "shared-helper",
+        "internal-consumer",
+        "standalone",
+        "non-package",
+        "workspace-root"
+      ],
       "properties": {
         "fieldOrder": {
           "type": "array",
@@ -735,7 +745,8 @@
           "enum": ["cjs", "esm", "dual"]
         },
         "browser": {
-          "type": "boolean",
+          "const": false,
+          "$comment": "PKGFR-02.5: no package of this workspace is declared for browser execution.",
           "description": "Whether this package is designed and supported to run in a browser environment."
         },
         "name": {

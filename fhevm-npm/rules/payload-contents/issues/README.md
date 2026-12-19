@@ -1,6 +1,7 @@
 ---
 kind: issues
 prefix: PAYL
+next-id: 5
 groups:
   Code: Each issue is a change to the code repository, and a new or tighter check fails first.
 ---
@@ -28,15 +29,13 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 4      | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 2      | [code.md](groups/code.md) |
 
 ## Code
 
-| ID                                       | Issue                                                                | Short issue                                                                                                                        | Old number |
-| ---------------------------------------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| [PAYLI-01](entries/PAYLI-01.md) `[TODO]` | Non-ASCII and control-character filenames fail check published-files | `gitVisibleFiles` uses git default `core.quotePath`, returning escaped paths that do not match npm pack output.                    |            |
-| [PAYLI-02](entries/PAYLI-02.md) `[TODO]` | Symlink or wrong-case LICENSE passes on Git-only payloads            | `check package-json` follows symlinks via `statSync` and accepts wrong-case `license` on case-insensitive disks.                   |            |
-| [PAYLI-03](entries/PAYLI-03.md) `[TODO]` | Makefile compile targets calling pack:tarball are unchecked          | `PAYLR-03.3.cel` checks dev owner `package.json#scripts.compile`, but no check inspects Makefile compile targets.                  |            |
-| [PAYLI-04](entries/PAYLI-04.md) `[TODO]` | Release workflow lists publish order by hand                         | `.github/workflows/sdk-cleartext-publish-release.yml` hardcodes job publish order instead of verifying it against `publish order`. |            |
+| ID                                       | Issue                                                       | Short issue                                                                                                                        | Old number |
+| ---------------------------------------- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| [PAYLI-03](entries/PAYLI-03.md) `[TODO]` | Makefile compile targets calling pack:tarball are unchecked | `PAYLR-03.3.cel` checks dev owner `package.json#scripts.compile`, but no check inspects Makefile compile targets.                  |            |
+| [PAYLI-04](entries/PAYLI-04.md) `[TODO]` | Release workflow lists publish order by hand                | `.github/workflows/sdk-cleartext-publish-release.yml` hardcodes job publish order instead of verifying it against `publish order`. |            |
 
 <!-- END GENERATED INDEX -->

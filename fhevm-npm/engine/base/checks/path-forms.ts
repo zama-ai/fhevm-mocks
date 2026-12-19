@@ -161,6 +161,7 @@ const FIELD_FORM: Readonly<Record<string, FormName>> = {
   'vendored[].renamed keys': 'filename',
   'vendored[].renamed values': 'filename',
   'vendored[].rewrites[].file': 'filename',
+  'generated[].relPath': 'prefixedRelativePath',
 };
 
 const PATH_DEFS: ReadonlySet<string> = new Set(Object.keys(FORM).map((name) => `#/$defs/${name}`));
@@ -570,6 +571,12 @@ function probedFields(manifest: unknown): readonly ProbedField[] {
       form: 'prefixedRelativePath',
       path: ['packages', key, 'consumerTests', 'esm', 0],
     })),
+    ...perKind(nonEmpty(['generated'])).map(([kind, key]): ProbedField => ({
+      field: 'generated[].relPath',
+      kind,
+      form: 'prefixedRelativePath',
+      path: ['packages', key, 'generated', 0, 'relPath'],
+    })),
     ...vendoredWith(() => true).flatMap(([kind, key]): readonly ProbedField[] => {
       const v: Path = ['packages', key, 'vendored', 0];
       const setup = pinned(v);
@@ -781,6 +788,9 @@ function manifestValues(manifest: unknown): readonly ManifestValue[] {
     }
     arrayOf(get(entry, ['vendored'])).forEach((element: unknown, index: number) =>
       addVendoredValues({ add, at: [...at, 'vendored', index], element }),
+    );
+    arrayOf(get(entry, ['generated'])).forEach((element: unknown, index: number) =>
+      add('generated[].relPath', [...at, 'generated', index, 'relPath'], get(element, ['relPath'])),
     );
   }
   return values;

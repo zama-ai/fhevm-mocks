@@ -50,7 +50,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: TOPOI-03, TOPOI-20, TOPOI-21.
+Issues: TOPOI-03, TOPOI-20.
 
 #### Rule
 

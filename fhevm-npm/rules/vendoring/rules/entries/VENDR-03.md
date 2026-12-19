@@ -6,7 +6,6 @@ short: 'A pinned copy agrees with its upstream at its pin: `source.from` and `so
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - VENDI-18
   - VENDI-25
 ---
 

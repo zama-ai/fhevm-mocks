@@ -1,6 +1,7 @@
 ---
 kind: issues
 prefix: PUBAPI
+next-id: 3
 groups:
   Public API: Open gaps in public API checks.
 ---

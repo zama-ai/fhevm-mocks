@@ -58,7 +58,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: VENDI-18, VENDI-20, VENDI-21.
+Issues: VENDI-20.
 
 #### Rule
 
@@ -87,7 +87,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: VENDI-18, VENDI-25.
+Issues: VENDI-25.
 
 #### Rule
 

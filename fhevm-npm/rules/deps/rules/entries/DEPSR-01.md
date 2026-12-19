@@ -6,7 +6,6 @@ short: 'Members link members by relative directory `file:` links (never `file:*.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - DEPSI-01
   - DEPSI-02
 ---
 

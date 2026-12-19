@@ -1,5 +1,5 @@
-import { readFileSync, statSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { lstatSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 import type { NpmManifest } from '../../manifest.ts';
 import { sortPackageJsonFields } from '../../package-json-order.ts';
@@ -41,12 +41,8 @@ export function validatePackageJson(
       violations.push({
         rule: 'NR-08',
         packageKey: packageJsonKey,
-        message:
-          expectedConsumerType === undefined
-            ? "package.json must define 'type' as 'module' or 'commonjs'"
-            : `${expectedConsumerType.label} consumer package must define "type": "${expectedConsumerType.type}"`,
-        // A consumer's absent type prints the message of a wrong one (PKGFI-06), so it goes under PKGFR-02.2.
-        ...subRuleField(expectedConsumerType === undefined ? 'PKGFR-02.1' : 'PKGFR-02.2'),
+        message: "package.json must define 'type' as 'module' or 'commonjs'",
+        ...subRuleField('PKGFR-02.1'),
       });
     } else if (expectedConsumerType !== undefined && pkg.packageJson.type !== expectedConsumerType.type) {
       violations.push({
@@ -185,7 +181,8 @@ function nodeTypesMajor(version: string): number | undefined {
 
 function existingFile(file: string): boolean {
   try {
-    return statSync(file).isFile();
+    // PAYLI-02: reject symlinks (lstatSync) and wrong-case filenames on case-insensitive disks (readdirSync).
+    return readdirSync(dirname(file)).includes(basename(file)) && lstatSync(file).isFile();
   } catch {
     return false;
   }

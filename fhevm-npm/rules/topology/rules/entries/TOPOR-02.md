@@ -8,7 +8,6 @@ params:
 issues:
   - TOPOI-03
   - TOPOI-20
-  - TOPOI-21
 ---
 
 ## Rule

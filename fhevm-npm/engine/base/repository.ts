@@ -15,6 +15,8 @@ export function gitVisibleFiles(path: string): readonly string[] {
   const args: readonly string[] = [
     '-C',
     path,
+    '-c',
+    'core.quotePath=false',
     'ls-files',
     '-z',
     '--cached',

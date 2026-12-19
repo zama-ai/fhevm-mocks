@@ -4,19 +4,6 @@
 
 This page holds the full text of every live issue of [README.md](../README.md), sorted by ID.
 
-<a id="depsi-01"></a>
-
-## DEPSI-01: DEPSR-01.1 does not catch an npm alias naming a workspace member `[TODO]`
-
-> DEPSR-01.1 (`DEPSR-01.1.cel`) checks declared dependency keys only, letting `"alias": "npm:<member>@..."` pass.
-
-#### Gap
-
-A member declaring `"<alias>": "npm:<member-name>@^..."` bypasses the member-name key check in `DEPSR-01.1.cel` and
-fetches a workspace member from the registry instead of linking it by `file:`.
-
-Affects DEPSR-01.
-
 <a id="depsi-02"></a>
 
 ## DEPSI-02: Outside consumer link check covers only the registered candidate `[TODO]`

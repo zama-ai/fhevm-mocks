@@ -6,7 +6,6 @@ short: Every place that names the generations of a family names exactly its two 
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - GENEI-02
   - GENEI-12
 ---
 

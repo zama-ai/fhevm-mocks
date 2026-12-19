@@ -22,24 +22,6 @@ for direct `test:consumer:*` calls in `fhevm-npm/base/checks/consumer-tests-rule
 
 Affects CONSR-01.1.
 
-<a id="consi-02"></a>
-
-## CONSI-02: test-consumer allows --output or TMPDIR inside the workspace checkout `[TODO]`
-
-> `test-consumer` refuses only the filesystem root as an output directory, allowing an install inside the workspace root.
-
-#### Gap
-
-`test-consumer` accepts an explicit `--output` path or a `TMPDIR` below the workspace root, where Node can walk up
-to the root's `node_modules` and satisfy undeclared dependencies.
-
-#### Fix
-
-A test fails first when `--output` or `TMPDIR` resolves inside the workspace root. Then refuse any destination at or
-under the workspace root in `fhevm-npm/base/test-consumer.ts`.
-
-Affects CONSR-02.1.
-
 <a id="consi-03"></a>
 
 ## CONSI-03: test-consumer does not install a full release set together `[TODO]`
@@ -57,25 +39,6 @@ A test fails first when a release set has a payload omitted from combined consum
 verification into `test-consumer` or `publish rehearse`.
 
 Affects CONSR-02.3.
-
-<a id="consi-04"></a>
-
-## CONSI-04: test-consumer skips name resolution and declaration probe for bare main paths without ./ `[TODO]`
-
-> A payload whose `main` is a bare path (`index.js` without `./`) is treated as having no root entry point and skipped.
-
-#### Gap
-
-`declaredEntryPoints` filters to paths starting with `./`, so a payload with a valid bare `main` path (such as
-`"index.js"`) and no other `./`-prefixed entry is treated as having no root entry point and skips both name resolution
-and the declaration probe.
-
-#### Fix
-
-A test fails first on a payload with `"main": "index.js"`. Then normalize bare relative entry-point paths in
-`fhevm-npm/base/publish-check.ts` and `fhevm-npm/base/test-consumer.ts`.
-
-Affects CONSR-03.1, CONSR-03.2.
 
 <a id="consi-05"></a>
 

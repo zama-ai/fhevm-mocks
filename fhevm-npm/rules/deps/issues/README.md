@@ -24,13 +24,12 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group                         | Description                     | Issues | Full text                                 |
 | ----------------------------- | ------------------------------- | ------ | ----------------------------------------- |
-| [Dependencies](#dependencies) | Open gaps in dependency checks. | 9      | [dependencies.md](groups/dependencies.md) |
+| [Dependencies](#dependencies) | Open gaps in dependency checks. | 8      | [dependencies.md](groups/dependencies.md) |
 
 ## Dependencies
 
 | ID                                       | Issue                                                                                    | Short issue                                                                                                                                                                       | Old number |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| [DEPSI-01](entries/DEPSI-01.md) `[TODO]` | DEPSR-01.1 does not catch an npm alias naming a workspace member                         | DEPSR-01.1 (`DEPSR-01.1.cel`) checks declared dependency keys only, letting `"alias": "npm:<member>@..."` pass.                                                                   |            |
 | [DEPSI-02](entries/DEPSI-02.md) `[TODO]` | Outside consumer link check covers only the registered candidate                         | DEPSR-01.3 has no offline check for non-candidate workspace payloads named by version in standalone consumers.                                                                    |            |
 | [DEPSI-03](entries/DEPSI-03.md) `[TODO]` | No check verifies foundry.toml#libs lists hoisted node_modules                           | DEPSR-02.2 has no automated check ensuring `foundry.toml#libs` includes the installation root `node_modules`.                                                                     |            |
 | [DEPSI-04](entries/DEPSI-04.md) `[TODO]` | No script scans published package sources for -dev package imports                       | DEPSR-02.3 has no automated source scan; only Prettier and ESLint configs are scanned by TOOLR-04.3.                                                                              |            |

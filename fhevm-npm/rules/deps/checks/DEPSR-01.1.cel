@@ -15,4 +15,5 @@ self.packages.filter(k, self.packages[k].member && (
             !self.packages[k].packageJson[f][d].startsWith('file:')
             && self.packages.exists(m, self.packages[m].member
                  && has(self.packages[m].packageJson.name)
-                 && self.packages[m].packageJson.name == d)))))
+                 && (self.packages[m].packageJson.name == d
+                     || self.packages[k].packageJson[f][d].startsWith('npm:' + self.packages[m].packageJson.name + '@')))))))

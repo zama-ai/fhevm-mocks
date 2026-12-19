@@ -14,8 +14,6 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: PAYLI-01, PAYLI-02.
-
 #### Rule
 
 Terms: TOPOD-06 published package, DISTD-04 npm-distributed payload, PAYLD-01 payload whitelist.

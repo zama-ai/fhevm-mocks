@@ -6,7 +6,6 @@ short: Consumer tests install linked payloads physically with `--install-links` 
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - CONSI-02
   - CONSI-03
 ---
 

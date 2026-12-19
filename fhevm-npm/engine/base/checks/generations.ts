@@ -232,7 +232,8 @@ function parseFamilyDestination(family: GenerationFamily, to: string): FamilyDes
   if (generation === undefined) return undefined;
   const prefix = `./${family.family}/`;
   const [directory, ...rest] = key.slice(prefix.length).split('/');
-  if (directory === undefined || rest.length === 0) return undefined;
+  // GENEI-02: a copy at the root of the generation folder (`./<family>/<gen>`) has rest.length === 0 and face === ''.
+  if (directory === undefined || directory === '') return undefined;
   return { to, generation, generationKey: `${prefix}${directory}`, face: rest.join('/') };
 }
 

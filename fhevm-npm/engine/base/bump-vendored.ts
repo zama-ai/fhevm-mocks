@@ -516,7 +516,10 @@ function gitLsRemote(repository: string, tag: string): string {
 
 /** `https://github.com/o/r`, `…/r.git` and `…/r/` are one repository; the manifest may spell any of them. */
 export function normalizeRepository(url: string): string {
-  return url.replace(/\/+$/, '').replace(/\.git$/, '');
+  return url
+    .replace(/\/+$/, '')
+    .replace(/\.git$/i, '')
+    .toLowerCase();
 }
 
 /**

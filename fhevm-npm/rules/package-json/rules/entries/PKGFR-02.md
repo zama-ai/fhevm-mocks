@@ -8,10 +8,8 @@ params:
 issues:
   - PKGFI-04
   - PKGFI-05
-  - PKGFI-06
   - PKGFI-07
   - PKGFI-08
-  - PKGFI-09
   - PKGFI-10
 ---
 

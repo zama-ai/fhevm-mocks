@@ -77,6 +77,12 @@ function createSecondRepo(): { readonly root: string; readonly cleanup: () => vo
             required: ['name', 'version', 'license'],
             excluded: ['private', 'devDependencies', 'scripts'],
           },
+          dev: { required: [], excluded: [] },
+          'shared-helper': { required: [], excluded: [] },
+          'internal-consumer': { required: [], excluded: [] },
+          standalone: { required: [], excluded: [] },
+          'non-package': { required: [], excluded: [] },
+          'workspace-root': { required: [], excluded: [] },
         },
         packages: {
           '.': {

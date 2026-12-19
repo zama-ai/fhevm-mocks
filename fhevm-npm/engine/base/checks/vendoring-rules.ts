@@ -38,6 +38,21 @@ const DECLARATION_ERRORS: readonly RegExp[] = [
   /^must have property deployed when property deployedFromOlder is present$/,
 ];
 
+/** VENDI-18: VENDR-02.2 and VENDR-03.3 cannot be decided on a pinned copy that lacks `source.digest` (VENDR-01.3). */
+export function missingDigestUndecided(manifest: NpmManifest, subRule: 'VENDR-02.2' | 'VENDR-03.3'): readonly string[] {
+  const undecided: string[] = [];
+  for (const [key, entry] of Object.entries(manifest.packages)) {
+    for (const copy of entry.vendored ?? []) {
+      if (typeof copy.source !== 'string' && (copy.source.digest === undefined || copy.source.digest === '')) {
+        undecided.push(
+          `${subRule} is not decided for ${key} (${copy.relPath}): source.digest is missing (VENDR-01.3 must hold first)`,
+        );
+      }
+    }
+  }
+  return undecided;
+}
+
 /**
  * The findings of `check vendored-origin` over every package that declares a copy: VENDR-02, and parts of VENDR-01.1
  * and VENDR-01.4. A package reached by two selectors, as a dev key and its payload, is graded once.

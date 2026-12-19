@@ -5,8 +5,6 @@ group: Consumer tests
 short: Consumer tests resolve each linked payload by package name in every exposed module format, trace declarations under `nodenext`, and keep every manifest-declared legacy declaration trace probe.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - CONSI-04
 ---
 
 ## Rule

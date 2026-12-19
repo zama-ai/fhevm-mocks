@@ -14,7 +14,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: DEPSI-01, DEPSI-02.
+Issues: DEPSI-02.
 
 #### Rule
 

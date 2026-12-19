@@ -5,8 +5,6 @@ group: package.json fields
 short: 'Each package.json listed by PKGFD-01 has every top-level field that `npm-manifest.json#packageJson.<kind>.required` names for the `kind` of its key, and none that `….excluded` names (`license` of a published package: NR-53); every kind has its pair.'
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - PKGFI-11
 ---
 
 ## Rule

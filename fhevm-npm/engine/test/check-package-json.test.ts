@@ -195,8 +195,8 @@ test("requires an explicit package type and enforces each test-consumer director
     {
       rule: 'NR-08',
       packageKey: './missing/test-consumer/esm/package.json',
-      message: 'ESM consumer package must define "type": "module"',
-      subRule: 'PKGFR-02.2',
+      message: "package.json must define 'type' as 'module' or 'commonjs'",
+      subRule: 'PKGFR-02.1',
     },
   ]);
 });

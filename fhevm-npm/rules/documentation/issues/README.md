@@ -1,6 +1,7 @@
 ---
 kind: issues
 prefix: DOCS
+next-id: 11
 groups:
   Docs: Open gaps in documentation checks.
 ---

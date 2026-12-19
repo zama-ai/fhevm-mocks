@@ -187,7 +187,7 @@ export function prepareTestConsumer(options: PrepareTestConsumerOptions): void {
     let succeeded = false;
     try {
       printConsumerStartBanner(target, destination, testFileLabel, install, serialIndex, planned.length, options.run);
-      prepareDestination(destination, options.force, managed);
+      prepareDestination(destination, options.force, managed, options.workspaceRoot);
       copyFixture(target.source.directory, destination);
       writeFileSync(
         join(destination, outputMarker),
@@ -979,7 +979,8 @@ function prepareManagedRoot(): void {
   writeFileSync(join(managedOutputRoot, managedRootMarker), `${JSON.stringify({ managedBy: 'fhevm-npm' }, null, 2)}\n`);
 }
 
-function prepareDestination(destination: string, force: boolean, managed: boolean): void {
+function prepareDestination(destination: string, force: boolean, managed: boolean, workspaceRoot: string): void {
+  assertSafeOutput(destination, workspaceRoot);
   if (!existsSync(destination)) {
     mkdirSync(destination, { recursive: true });
     if (managed) assertManagedDestination(destination);
@@ -993,7 +994,7 @@ function prepareDestination(destination: string, force: boolean, managed: boolea
   }
   if (!managed && !force)
     throw new Error(`Output directory already exists: ${destination}. Pass '--force' to replace it.`);
-  assertSafeOutput(destination);
+  assertSafeOutput(destination, workspaceRoot);
   if (!existsSync(join(destination, outputMarker))) {
     throw new Error(`Refusing to replace an unmarked directory: ${destination}`);
   }
@@ -1002,9 +1003,16 @@ function prepareDestination(destination: string, force: boolean, managed: boolea
   writeFileSync(join(destination, outputMarker), `${JSON.stringify({ managedBy: 'fhevm-npm' }, null, 2)}\n`);
 }
 
-function assertSafeOutput(destination: string): void {
+function assertSafeOutput(destination: string, workspaceRoot?: string): void {
   const parsed = resolve(destination);
   if (parsed === dirname(parsed)) throw new Error(`Refusing to replace filesystem root: ${destination}`);
+  if (workspaceRoot !== undefined) {
+    const resolvedRoot = resolve(workspaceRoot);
+    const rel = relative(resolvedRoot, parsed);
+    if (rel === '' || (!rel.startsWith('..') && !isAbsolute(rel))) {
+      throw new Error(`Refusing consumer output directory inside workspace root (${resolvedRoot}): ${destination}`);
+    }
+  }
 }
 
 function removeOwnedDestination(destination: string): void {

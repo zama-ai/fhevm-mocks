@@ -133,8 +133,11 @@ export function declaredEntryPoints(shipped: PackageJson): readonly string[] {
   const record = shipped as unknown as Record<string, unknown>;
   const fields = ['main', 'module', 'types', 'typings', 'browser'].map((field) => record[field]);
   const paths = [...fields, ...leafStrings(record['bin']), ...leafStrings(record['exports'])]
-    .filter((value): value is string => typeof value === 'string' && value.startsWith('./'))
-    .map((value) => value.slice('./'.length));
+    .filter(
+      (value): value is string =>
+        typeof value === 'string' && value.length > 0 && !value.startsWith('/') && !value.startsWith('../'),
+    )
+    .map((value) => (value.startsWith('./') ? value.slice('./'.length) : value));
   return [...new Set(paths)].sort();
 }
 

@@ -5,9 +5,6 @@ group: Payload contents
 short: Every npm-distributed payload declares `files` covering every file in its folder (or excluding it with `!`), ships `README.md` and `LICENSE` in `files`, and every published package carries the configured SPDX `license` and a regular `LICENSE` file.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - PAYLI-01
-  - PAYLI-02
 ---
 
 ## Rule

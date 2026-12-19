@@ -30,14 +30,13 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group           | Description                                                                            | Issues | Full text                   |
 | --------------- | -------------------------------------------------------------------------------------- | ------ | --------------------------- |
-| [Code](#code)   | Each issue is a change to the code repository, and a new or tighter check fails first. | 11     | [code.md](groups/code.md)   |
+| [Code](#code)   | Each issue is a change to the code repository, and a new or tighter check fails first. | 10     | [code.md](groups/code.md)   |
 | [Books](#books) | Each issue is a change to another rule book, made when that book moves to a new area.  | 1      | [books.md](groups/books.md) |
 
 ## Code
 
 | ID                                       | Issue                                                                                  | Short issue                                                                                          | Old number |
 | ---------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ---------- |
-| [GENEI-02](entries/GENEI-02.md) `[TODO]` | check generations skips a copy written at the generation folder itself                 | A local copy whose path is the generation folder, with nothing below it, is not checked.             |            |
 | [GENEI-03](entries/GENEI-03.md) `[TODO]` | check generations does not see an npm alias                                            | A dependency written as an npm alias of a family package is not resolved.                            |            |
 | [GENEI-04](entries/GENEI-04.md) `[TODO]` | check generations does not judge a file: tarball                                       | A `file:` dependency on a `.tgz` into a family is not judged.                                        |            |
 | [GENEI-06](entries/GENEI-06.md) `[TODO]` | No check reads which generation the Makefile tests for the upgrade                     | Nothing checks that the Makefile runs the upgrade scripts of the current dev package only.           |            |

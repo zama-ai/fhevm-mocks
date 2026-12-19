@@ -47,7 +47,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: PKGFI-04, PKGFI-05, PKGFI-06, PKGFI-07, PKGFI-08, PKGFI-09, PKGFI-10.
+Issues: PKGFI-04, PKGFI-05, PKGFI-07, PKGFI-08, PKGFI-10.
 
 #### Rule
 
@@ -90,8 +90,6 @@ and that a consumer declares its registered format, NR-54.
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: PKGFI-11.
 
 #### Rule
 

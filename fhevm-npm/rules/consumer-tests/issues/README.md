@@ -1,6 +1,7 @@
 ---
 kind: issues
 prefix: CONS
+next-id: 6
 groups:
   Code: Each issue is a change to the code repository, and a new or tighter check fails first.
 ---
@@ -28,16 +29,14 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 5      | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 3      | [code.md](groups/code.md) |
 
 ## Code
 
-| ID                                       | Issue                                                                                    | Short issue                                                                                                                      | Old number |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| [CONSI-01](entries/CONSI-01.md) `[TODO]` | Callers invoking internal test:consumer:* stages pass check scripts                      | No check refuses a Makefile target or workflow step that invokes an internal `test:consumer:*` stage instead of `test:consumer`. |            |
-| [CONSI-02](entries/CONSI-02.md) `[TODO]` | test-consumer allows --output or TMPDIR inside the workspace checkout                    | `test-consumer` refuses only the filesystem root as an output directory, allowing an install inside the workspace root.          |            |
-| [CONSI-03](entries/CONSI-03.md) `[TODO]` | test-consumer does not install a full release set together                               | `test-consumer` installs only directly and transitively linked dependencies, not every package in a release set.                 |            |
-| [CONSI-04](entries/CONSI-04.md) `[TODO]` | test-consumer skips name resolution and declaration probe for bare main paths without ./ | A payload whose `main` is a bare path (`index.js` without `./`) is treated as having no root entry point and skipped.            |            |
-| [CONSI-05](entries/CONSI-05.md) `[TODO]` | check scripts requires --test-concurrency=1 on every node --test consumer fixture        | `validateScripts` enforces `--test-concurrency=1` on all `node --test` consumer fixtures, even those sharing no external state.  |            |
+| ID                                       | Issue                                                                             | Short issue                                                                                                                      | Old number |
+| ---------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| [CONSI-01](entries/CONSI-01.md) `[TODO]` | Callers invoking internal test:consumer:* stages pass check scripts               | No check refuses a Makefile target or workflow step that invokes an internal `test:consumer:*` stage instead of `test:consumer`. |            |
+| [CONSI-03](entries/CONSI-03.md) `[TODO]` | test-consumer does not install a full release set together                        | `test-consumer` installs only directly and transitively linked dependencies, not every package in a release set.                 |            |
+| [CONSI-05](entries/CONSI-05.md) `[TODO]` | check scripts requires --test-concurrency=1 on every node --test consumer fixture | `validateScripts` enforces `--test-concurrency=1` on all `node --test` consumer fixtures, even those sharing no external state.  |            |
 
 <!-- END GENERATED INDEX -->

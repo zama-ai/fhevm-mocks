@@ -1295,9 +1295,12 @@ function docViolations(input: DocViolationsInput): readonly Violation[] {
   return violations;
 }
 
-/** Solidity without its comments, so that an example only mentioning a function in a comment fails. */
+/** Solidity without comments or string literals, so mentions inside comments or strings never count. */
 function withoutComments(code: string): string {
-  return code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  return code
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/\/\/.*$/gm, '')
+    .replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""');
 }
 
 /**
