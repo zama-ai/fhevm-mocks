@@ -1,0 +1,8 @@
+// TOOLR-06.1: test-ports.config.json groups match shared, foundry/forge-fhevm-std, and live generations.
+!has(self.testPorts) ? [] :
+  self.testPorts.expectedGroups
+    .filter(name, !self.testPorts.groups.exists(g, g.name == name))
+    .map(name, ['./test-ports.config.json', 'missing group ' + name])
+  + self.testPorts.groups
+    .filter(g, !(g.name in self.testPorts.expectedGroups))
+    .map(g, ['./test-ports.config.json', 'unowned group ' + g.name])

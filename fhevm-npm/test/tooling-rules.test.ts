@@ -141,7 +141,7 @@ test('decideToolr02: tags workflow foundry-toolchain version mismatch as TOOLR-0
   });
 });
 
-test('decideToolr03: tags hygiene (.1), compile/build (.2), generate round-trip (.3), and clean (.4)', () => {
+test('decideToolr03: tags fmt reachability (.1), build sweep (.2), generate reachability (.3), and clean artifacts (.4)', () => {
   withTempWorkspace((root) => {
     writeJson(root, 'package.json', { name: 'root', private: true, workspaces: ['pkg-dev'] });
     writeJson(root, 'pkg-dev/package.json', {
@@ -149,8 +149,16 @@ test('decideToolr03: tags hygiene (.1), compile/build (.2), generate round-trip 
       private: true,
       scripts: {
         build: 'npm run lint',
+        clean: 'rm -rf dist',
+        'clean:generated': 'rm -rf out',
+        compile: 'echo compile',
+        fmt: 'echo done',
+        'fmt:check': 'echo done',
+        generate: 'echo nothing',
         'generate:exports': 'echo gen',
         lint: 'tsc --noEmit',
+        'prettier:check': 'prettier --check .',
+        'prettier:write': 'prettier --write .',
       },
     });
 
@@ -322,7 +330,7 @@ test('decideToolr05: tags Solhint config (.1), package.json (.2), binary (.3), a
   });
 });
 
-test('decideToolr06: tags groups (.1), ranges (.2), shared/forge-std (.3), current (.4), and previous (.5)', () => {
+test('decideToolr06: tags shared/forge-std (.3), current (.4), and previous (.5) (groups .1 and ranges .2 are CEL)', () => {
   withTempWorkspace((root) => {
     writeFile(root, 'common/src/constants.ts', 'export const ANVIL_PORT = 8545;\n');
     writeJson(root, 'foundry/forge-fhevm-std/package.json', {
@@ -353,8 +361,8 @@ test('decideToolr06: tags groups (.1), ranges (.2), shared/forge-std (.3), curre
 
     const result = decideToolr06(root, manifest);
     assert.deepEqual(result.undecided, []);
-    assert.ok(result.violations.some((v) => v.subRule === 'TOOLR-06.1'));
-    assert.ok(result.violations.some((v) => v.subRule === 'TOOLR-06.2'));
+    assert.ok(!result.violations.some((v) => v.subRule === 'TOOLR-06.1'));
+    assert.ok(!result.violations.some((v) => v.subRule === 'TOOLR-06.2'));
     assert.ok(result.violations.some((v) => v.subRule === 'TOOLR-06.3'));
     assert.ok(result.violations.some((v) => v.subRule === 'TOOLR-06.4'));
     assert.ok(result.violations.some((v) => v.subRule === 'TOOLR-06.5'));

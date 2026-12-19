@@ -1,0 +1,17 @@
+// TOOLR-06.2: test-ports.config.json ranges are non-empty, strictly increasing and non-overlapping, ports are ordered and in-range, and current generations are contiguous.
+!has(self.testPorts) ? [] :
+  self.testPorts.groups
+    .filter(g, g.first > g.last)
+    .map(g, ['./test-ports.config.json', g.name + ': empty range'])
+  + self.testPorts.groups
+    .filter(g, int(g.index) > 0 && g.first <= self.testPorts.groups[int(g.index) - 1].last)
+    .map(g, ['./test-ports.config.json', g.name + ': range overlaps or is not above previous group'])
+  + self.testPorts.groups
+    .filter(g, g.ports.exists(p, p.port < g.first || p.port > g.last))
+    .map(g, ['./test-ports.config.json', g.name + ': port outside range'])
+  + self.testPorts.groups
+    .filter(g, g.ports.exists(p, int(p.index) > 0 && p.port <= g.ports[int(p.index) - 1].port))
+    .map(g, ['./test-ports.config.json', g.name + ': ports not strictly increasing'])
+  + self.testPorts.groups
+    .filter(g, (g.name in self.testPorts.currentGroups) && g.ports.exists(p, int(p.port) != int(g.first) + int(p.index)))
+    .map(g, ['./test-ports.config.json', g.name + ': current generation ports not contiguous from range start'])

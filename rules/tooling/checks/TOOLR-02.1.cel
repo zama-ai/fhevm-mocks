@@ -1,0 +1,2 @@
+// TOOLR-02.1: npm-manifest.json#foundry.version declares a non-empty Foundry version pin.
+(has(self.foundry) && has(self.foundry.version) && self.foundry.version.trim() != '') ? [] : ['./npm-manifest.json']

@@ -47,6 +47,8 @@ export function decideToolr02(
 
   for (const v of inspectFoundry(workspaceRoot, manifest, readForgeVersion, readForgeConfig).violations) {
     const { message } = v;
+    // Presence of `foundry.version` is decided by TOOLR-02.1.cel.
+    if (message.includes("must declare the repository Foundry version in 'foundry.version'")) continue;
     if (
       message.includes('foundry.version') ||
       message.includes('installed forge') ||
@@ -70,35 +72,25 @@ export function decideToolr02(
 }
 
 /**
- * TOOLR-03: common hygiene scripts (.1), `compile` and `build` sweep (.2), `generate`/`clean:generated` round trip
- * (.3), and `clean` artifact deletion (.4).
+ * TOOLR-03: script presence is decided by TOOLR-03.1..03.4.cel; this decides `fmt`/`fmt:check` reachability (.1),
+ * `build` sweep reachability (.2), `generate` reachability and `export.manifest.json` deletion (.3), and `clean`
+ * artifact deletion (.4).
  */
 export function decideToolr03(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const violations: Violation[] = [];
 
   for (const v of validateScripts(loadPackages(workspaceRoot, manifest))) {
     const { message } = v;
-    if (
-      message.includes("non-empty 'fmt' script") ||
-      message.includes("non-empty 'fmt:check' script") ||
-      message.includes("non-empty 'lint' script") ||
-      message.includes("non-empty 'prettier:check' script") ||
-      message.includes("non-empty 'prettier:write' script") ||
-      message.startsWith("'fmt' does not reach ") ||
-      message.startsWith("'fmt:check' does not reach ")
-    ) {
+    if (message.startsWith("'fmt' does not reach ") || message.startsWith("'fmt:check' does not reach ")) {
       violations.push({ ...v, subRule: 'TOOLR-03.1' });
-    } else if (message.includes("non-empty 'compile' script") || message.startsWith("'build' is the fmt:check")) {
+    } else if (message.startsWith("'build' is the fmt:check")) {
       violations.push({ ...v, subRule: 'TOOLR-03.2' });
     } else if (
-      message.includes("non-empty 'generate' script") ||
-      message.includes("non-empty 'clean:generated' script") ||
-      message.includes('an aggregate over nothing is dead wiring') ||
       message.includes("is not reachable from 'generate'") ||
       message.includes('does not delete export-manifest output')
     ) {
       violations.push({ ...v, subRule: 'TOOLR-03.3' });
-    } else if (message.includes("non-empty 'clean' script") || message.startsWith("'clean' must delete ")) {
+    } else if (message.startsWith("'clean' must delete ")) {
       violations.push({ ...v, subRule: 'TOOLR-03.4' });
     }
   }
@@ -178,7 +170,8 @@ export function decideToolr05(workspaceRoot: string, manifest: NpmManifest): Rul
 }
 
 /**
- * TOOLR-06: test-ports.config.json groups (.1), ranges and ordering (.2), `shared` and `foundry/forge-fhevm-std`
+ * TOOLR-06: group set (.1) and range/ordering/contiguity (.2) on a valid `test-ports.config.json` are decided by
+ * TOOLR-06.1.cel and TOOLR-06.2.cel; this decides missing/malformed file (.1), `shared` and `foundry/forge-fhevm-std`
  * bindings (.3), current-generation `testPort()` usage (.4), and frozen previous-generation parity (.5).
  */
 export function decideToolr06(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
@@ -190,21 +183,22 @@ export function decideToolr06(workspaceRoot: string, manifest: NpmManifest): Rul
   for (const v of inspectTestPorts(workspaceRoot, manifest).violations) {
     const { message } = v;
     if (
-      message.includes('the file does not exist') ||
-      message.includes('not valid JSON') ||
-      message.includes('the file must hold') ||
       message.includes('is missing: its tests have no port') ||
-      message.includes('has no owner:')
-    ) {
-      violations.push({ ...v, subRule: 'TOOLR-06.1' });
-    } else if (
+      message.includes('has no owner:') ||
       message.includes('has an empty range') ||
       message.includes('ranges never overlap') ||
       message.includes('outside the range') ||
       message.includes('not above') ||
       message.includes('fills its range from the first port')
     ) {
-      violations.push({ ...v, subRule: 'TOOLR-06.2' });
+      continue;
+    }
+    if (
+      message.includes('the file does not exist') ||
+      message.includes('not valid JSON') ||
+      message.includes('the file must hold')
+    ) {
+      violations.push({ ...v, subRule: 'TOOLR-06.1' });
     } else if (
       message.includes('ANVIL_PORT') ||
       message.includes("group 'shared'") ||

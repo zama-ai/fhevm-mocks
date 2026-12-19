@@ -139,6 +139,34 @@
     {
       "id": "PAYLR-03.3",
       "message": "a dev owner's compile script calls pack:tarball"
+    },
+    {
+      "id": "TOOLR-02.1",
+      "message": "npm-manifest.json#foundry.version must declare a non-empty Foundry version pin"
+    },
+    {
+      "id": "TOOLR-03.1",
+      "message": "private development package is missing required hygiene scripts (lint, prettier:check, prettier:write, fmt, fmt:check)"
+    },
+    {
+      "id": "TOOLR-03.2",
+      "message": "dev package must define a non-empty compile script"
+    },
+    {
+      "id": "TOOLR-03.3",
+      "message": "generate:* scripts must pair with non-empty generate and clean:generated scripts (and not vice versa)"
+    },
+    {
+      "id": "TOOLR-03.4",
+      "message": "private development package must define a non-empty clean script"
+    },
+    {
+      "id": "TOOLR-06.1",
+      "message": "test-ports.config.json groups must match shared, foundry/forge-fhevm-std, and live generations"
+    },
+    {
+      "id": "TOOLR-06.2",
+      "message": "test-ports.config.json ranges and ports must be valid, non-overlapping, ordered, and contiguous for current generations"
     }
   ]
 }

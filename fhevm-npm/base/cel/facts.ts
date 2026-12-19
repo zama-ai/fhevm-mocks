@@ -21,7 +21,7 @@ const DERIVED_FIELDS = [
 ] as const;
 
 /** The top-level fields the facts add to the document; a manifest that holds one throws, as for `DERIVED_FIELDS`. */
-const DERIVED_TOP_LEVEL_FIELDS = ['releaseLine', 'releaseLineNote'] as const;
+const DERIVED_TOP_LEVEL_FIELDS = ['releaseLine', 'releaseLineNote', 'testPorts'] as const;
 
 /**
  * The document CEL rules read as `self`: the workspace manifest, each entry with
@@ -95,9 +95,15 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
       ];
     }),
   );
-  return JSON.parse(JSON.stringify({ ...manifest, ...releaseLine(manifest), packages })) as Readonly<
-    Record<string, unknown>
-  >;
+  const testPorts = testPortsFacts(workspaceRoot, manifest);
+  return JSON.parse(
+    JSON.stringify({
+      ...manifest,
+      ...releaseLine(manifest),
+      ...(testPorts === undefined ? {} : { testPorts }),
+      packages,
+    }),
+  ) as Readonly<Record<string, unknown>>;
 }
 
 /** The central versions by key; undefined when `versions.json` is missing or cannot be read. */
@@ -187,4 +193,56 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 
 function readPackageJson(path: string): unknown {
   return existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as unknown) : {};
+}
+
+type TestPortFact = { readonly index: number; readonly name: string; readonly port: number };
+type TestPortGroupFact = {
+  readonly index: number;
+  readonly name: string;
+  readonly first: number;
+  readonly last: number;
+  readonly ports: readonly TestPortFact[];
+};
+type TestPortsFacts = {
+  readonly expectedGroups: readonly string[];
+  readonly currentGroups: readonly string[];
+  readonly groups: readonly TestPortGroupFact[];
+};
+
+/** Ordered facts of `test-ports.config.json`, or undefined when missing/malformed (reported by TS). */
+function testPortsFacts(workspaceRoot: string, manifest: NpmManifest): TestPortsFacts | undefined {
+  const filePath = join(workspaceRoot, 'test-ports.config.json');
+  if (!existsSync(filePath)) return undefined;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(filePath, 'utf8'));
+  } catch {
+    return undefined;
+  }
+  if (!isRecord(parsed) || !isRecord(parsed.groups)) return undefined;
+
+  const groups: TestPortGroupFact[] = [];
+  for (const [index, [name, group]] of Object.entries(parsed.groups).entries()) {
+    if (!isRecord(group) || !Array.isArray(group.range) || !isRecord(group.ports)) return undefined;
+    const [first, last] = group.range as readonly unknown[];
+    if (group.range.length !== 2 || typeof first !== 'number' || !Number.isInteger(first)) return undefined;
+    if (typeof last !== 'number' || !Number.isInteger(last)) return undefined;
+    const ports: TestPortFact[] = [];
+    for (const [portIndex, [portName, port]] of Object.entries(group.ports).entries()) {
+      if (typeof port !== 'number' || !Number.isInteger(port)) return undefined;
+      ports.push({ index: portIndex, name: portName, port });
+    }
+    groups.push({ index, name, first, last, ports });
+  }
+
+  const generations = Object.values(manifest.generations ?? {});
+  const currentGroups = generations.map((g) => g.current.replace(/^\.\//, ''));
+  const previousGroups = generations.flatMap((g) =>
+    g.previous === undefined ? [] : [g.previous.path.replace(/^\.\//, '')],
+  );
+  return {
+    expectedGroups: ['shared', 'foundry/forge-fhevm-std', ...currentGroups, ...previousGroups],
+    currentGroups,
+    groups,
+  };
 }

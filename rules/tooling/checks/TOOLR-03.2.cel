@@ -1,0 +1,5 @@
+// TOOLR-03.2: every dev package defines a non-empty `compile` script.
+self.packages.filter(k, self.packages[k].kind == 'dev'
+  && (!has(self.packages[k].packageJson.scripts)
+      || !('compile' in self.packages[k].packageJson.scripts)
+      || self.packages[k].packageJson.scripts['compile'].trim() == ''))

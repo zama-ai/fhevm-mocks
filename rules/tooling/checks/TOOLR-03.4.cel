@@ -1,0 +1,5 @@
+// TOOLR-03.4: every private development package defines a non-empty `clean` script.
+self.packages.filter(k, self.packages[k].kind in ['dev', 'shared-helper', 'internal-consumer']
+  && (!has(self.packages[k].packageJson.scripts)
+      || !('clean' in self.packages[k].packageJson.scripts)
+      || self.packages[k].packageJson.scripts['clean'].trim() == ''))

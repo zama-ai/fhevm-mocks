@@ -287,8 +287,8 @@ test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
     publishedRelPath: './hardhat/v2/plugin/pkg',
   };
 
-  // The new entry is a member its root does not list (TOPOR-03.2), with no package.json (TOPOR-04.1 to 04.3, and no
-  // pack:tarball: TOPOR-05.6), and a payload that is not its own key followed by /pkg (TOPOR-05.1).
+  // The new entry is a member its root does not list (TOPOR-03.2), with no package.json (TOPOR-04.1 to 04.3, no
+  // pack:tarball: TOPOR-05.6, and missing TOOLR-03 scripts), and a payload that is not its own key followed by /pkg (TOPOR-05.1).
   const second = ['./hardhat/v2/second-owner'];
   assert.deepEqual(findings(factsOf(manifest)), {
     'TOPOR-03.2': second,
@@ -298,6 +298,9 @@ test('TOPOR-05.3: a published entry with two dev owners is reported', () => {
     'TOPOR-05.1': second,
     'TOPOR-05.3': ['./hardhat/v2/plugin/pkg'],
     'TOPOR-05.6': second,
+    'TOOLR-03.1': second,
+    'TOOLR-03.2': second,
+    'TOOLR-03.4': second,
   });
 });
 
@@ -798,4 +801,52 @@ test('the tag of every CEL rule names a live rule: a finding never reports under
   );
 
   assert.deepEqual(stale, []);
+});
+
+test('TOOLR-02.1: missing foundry.version in manifest is reported in CEL', () => {
+  const manifest = realManifest();
+  delete (manifest as { foundry?: unknown }).foundry;
+  assert.deepEqual(findings(factsOf(manifest)), { 'TOOLR-02.1': ['./npm-manifest.json'] });
+});
+
+test('TOOLR-03.1..03.4: missing hygiene, compile, generate round-trip, and clean scripts are reported in CEL', () => {
+  const facts = factsOf(realManifest());
+  const pkgScripts = facts.packages['./hardhat/v2/plugin']!.packageJson.scripts as Record<string, string>;
+  delete pkgScripts.lint;
+  delete pkgScripts.compile;
+  delete pkgScripts.clean;
+  pkgScripts['generate:extra'] = 'echo gen';
+
+  const result = findings(facts);
+  assert.deepEqual(result['TOOLR-03.1'], ['./hardhat/v2/plugin']);
+  assert.deepEqual(result['TOOLR-03.2'], ['./hardhat/v2/plugin']);
+  assert.deepEqual(result['TOOLR-03.3'], ['./hardhat/v2/plugin']);
+  assert.deepEqual(result['TOOLR-03.4'], ['./hardhat/v2/plugin']);
+});
+
+test('TOOLR-06.1 and TOOLR-06.2: test-ports.config.json group set, range, ordering, and contiguity are reported in CEL', () => {
+  const facts = factsOf(realManifest()) as Facts & {
+    testPorts: {
+      expectedGroups: string[];
+      currentGroups: string[];
+      groups: Array<{
+        index: number;
+        name: string;
+        first: number;
+        last: number;
+        ports: Array<{ index: number; name: string; port: number }>;
+      }>;
+    };
+  };
+  facts.testPorts.groups.push({
+    index: facts.testPorts.groups.length,
+    name: 'stray-group',
+    first: 8700,
+    last: 8710,
+    ports: [{ index: 0, name: 'a', port: 9999 }],
+  });
+
+  const result = findings(facts);
+  assert.deepEqual(result['TOOLR-06.1'], ['./test-ports.config.json']);
+  assert.deepEqual(result['TOOLR-06.2'], ['./test-ports.config.json', './test-ports.config.json']);
 });

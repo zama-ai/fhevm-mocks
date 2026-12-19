@@ -1,0 +1,11 @@
+// TOOLR-03.3: packages with `generate:*` scripts define non-empty `generate` and `clean:generated`, and not vice versa.
+self.packages.filter(k, has(self.packages[k].packageJson.scripts) && (
+  (self.packages[k].packageJson.scripts.exists(s, s.startsWith('generate:'))
+    && (!('generate' in self.packages[k].packageJson.scripts)
+        || self.packages[k].packageJson.scripts['generate'].trim() == ''
+        || !('clean:generated' in self.packages[k].packageJson.scripts)
+        || self.packages[k].packageJson.scripts['clean:generated'].trim() == ''))
+  || (!self.packages[k].packageJson.scripts.exists(s, s.startsWith('generate:'))
+      && (('generate' in self.packages[k].packageJson.scripts)
+          || ('clean:generated' in self.packages[k].packageJson.scripts)))
+))

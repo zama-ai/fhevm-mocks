@@ -1,0 +1,17 @@
+// TOOLR-03.1: private development packages define non-empty lint, prettier:check, prettier:write, and fmt/fmt:check (or parent -dev owner defines fmt/fmt:check for <owner>/pkg).
+self.packages.filter(k, self.packages[k].kind in ['dev', 'shared-helper', 'internal-consumer']
+  && (!has(self.packages[k].packageJson.scripts)
+      || !('lint' in self.packages[k].packageJson.scripts) || self.packages[k].packageJson.scripts['lint'].trim() == ''
+      || !('prettier:check' in self.packages[k].packageJson.scripts) || self.packages[k].packageJson.scripts['prettier:check'].trim() == ''
+      || !('prettier:write' in self.packages[k].packageJson.scripts) || self.packages[k].packageJson.scripts['prettier:write'].trim() == ''
+      || (k.endsWith('/pkg')
+          && (k.substring(0, size(k) - 4) in self.packages)
+          && has(self.packages[k.substring(0, size(k) - 4)].packageJson.name)
+          && self.packages[k.substring(0, size(k) - 4)].packageJson.name.endsWith('-dev')
+            ? (!has(self.packages[k.substring(0, size(k) - 4)].packageJson.scripts)
+                || !('fmt' in self.packages[k.substring(0, size(k) - 4)].packageJson.scripts)
+                || self.packages[k.substring(0, size(k) - 4)].packageJson.scripts['fmt'].trim() == ''
+                || !('fmt:check' in self.packages[k.substring(0, size(k) - 4)].packageJson.scripts)
+                || self.packages[k.substring(0, size(k) - 4)].packageJson.scripts['fmt:check'].trim() == '')
+            : (!('fmt' in self.packages[k].packageJson.scripts) || self.packages[k].packageJson.scripts['fmt'].trim() == ''
+                || !('fmt:check' in self.packages[k].packageJson.scripts) || self.packages[k].packageJson.scripts['fmt:check'].trim() == ''))))
