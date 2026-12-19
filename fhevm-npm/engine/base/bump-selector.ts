@@ -5,6 +5,19 @@ export function isUnder(key: string, path: string): boolean {
   return key === '.' || path === key || path.startsWith(`${key}/`);
 }
 
+/** The frozen previous generation (`family` + `path`) that holds `path`, or undefined. */
+export function previousGenerationOf(
+  manifest: NpmManifest,
+  path: string,
+): { readonly family: string; readonly path: string } | undefined {
+  for (const [family, { previous }] of Object.entries(manifest.generations ?? {})) {
+    if (previous !== undefined && isUnder(previous.path, path)) {
+      return { family, path: previous.path };
+    }
+  }
+  return undefined;
+}
+
 /** The dev entry whose `publishedRelPath` is `publishedKey`. */
 export function devOwnerOf(manifest: NpmManifest, publishedKey: string): string | undefined {
   return Object.entries(manifest.packages).find(

@@ -114,15 +114,13 @@ a kind, which the manifest loader refuses (TOPOR-02.6).
 
 <a id="pkgfr-04"></a>
 
-## PKGFR-04 `[GAP]`
+## PKGFR-04 `[HOLD]`
 
 > The top-level keys of each package.json listed by PKGFD-01 follow `npm-manifest.json#packageJson.fieldOrder`, then the rest by `localeCompare`; `scripts` keys in code-unit order; no top-level `//` key.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: PKGFI-12.
 
 #### Rule
 

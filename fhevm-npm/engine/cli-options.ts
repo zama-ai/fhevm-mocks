@@ -95,6 +95,7 @@ export type CliOptions = {
     | 'sync-forge-std-doc'
     | 'sync-doc-versions'
     | 'sync-error-pages'
+    | 'sync-package-json'
     | 'sync-pinned'
     | 'bump-vendored'
     | 'test-consumer'
@@ -248,6 +249,7 @@ export type CliOptions = {
   | { readonly command: 'sync-forge-std-doc'; readonly check: boolean; readonly accept: readonly string[] }
   | { readonly command: 'sync-doc-versions'; readonly check: boolean }
   | { readonly command: 'sync-error-pages'; readonly check: boolean }
+  | { readonly command: 'sync-package-json'; readonly check: boolean }
   | { readonly command: 'sync-pinned'; readonly check: boolean }
   | {
       readonly command: 'bump-vendored';
@@ -494,6 +496,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let syncForgeStdDoc: { readonly check: boolean; readonly accept: readonly string[] } | undefined;
   let syncDocVersions: { readonly check: boolean } | undefined;
   let syncErrorPages: { readonly check: boolean } | undefined;
+  let syncPackageJson: { readonly check: boolean } | undefined;
   let syncPinned: { readonly check: boolean } | undefined;
   let bumpVendored:
     | {
@@ -586,14 +589,8 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   check
     .command('package-json')
     .description('Check package.json required fields, ordering and formatting.')
-    .option(
-      '--sort',
-      "sort top-level entries and each package.json 'scripts' field; 'workspaces' order is left alone",
-      false,
-    )
-    .action((options: { readonly sort: boolean }) => {
+    .action(() => {
       selected = 'package-json';
-      sortPackageJson = options.sort;
     });
   check
     .command('package-json-paths')
@@ -1057,6 +1054,15 @@ Why:
     .option('--check', 'compare instead of writing, and fail on any difference', false)
     .action((options: { readonly check: boolean }) => {
       syncHhV2Constants = { check: options.check };
+    });
+  sync
+    .command('package-json')
+    .description(
+      "Sort top-level entries and 'scripts' in each listed package.json ('workspaces' order is left alone); refuses frozen previous-generation files.",
+    )
+    .option('--check', 'compare instead of writing, printing the expected order on any difference', false)
+    .action((options: { readonly check: boolean }) => {
+      syncPackageJson = { check: options.check };
     });
   check
     .command('deployments')
@@ -1652,6 +1658,7 @@ Why:
     syncForgeStdDoc === undefined &&
     syncDocVersions === undefined &&
     syncErrorPages === undefined &&
+    syncPackageJson === undefined &&
     syncPinned === undefined &&
     bumpVendored === undefined &&
     generateExports === undefined &&
@@ -1694,6 +1701,16 @@ Why:
       verbosity: options.verbose,
       sortPackageJson: false,
       query: regQuery,
+    };
+  }
+  if (syncPackageJson !== undefined) {
+    return {
+      command: 'sync-package-json',
+      workspaceRoot,
+      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+      verbosity: options.verbose,
+      sortPackageJson: false,
+      ...syncPackageJson,
     };
   }
   if (syncPinned !== undefined) {

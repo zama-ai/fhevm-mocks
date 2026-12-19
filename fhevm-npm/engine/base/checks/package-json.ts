@@ -3,6 +3,7 @@ import { basename, dirname, join } from 'node:path';
 
 import type { NpmManifest } from '../../manifest.ts';
 import { sortPackageJsonFields } from '../../package-json-order.ts';
+import { previousGenerationOf } from '../bump-selector.ts';
 import { type Violation, subRuleField } from '../diagnostics.ts';
 import { consumerModuleKinds } from '../module-kind.ts';
 import { type LoadedPackage, dependencyDeclarations } from '../npm.ts';
@@ -196,18 +197,66 @@ function consumerPackageType(
   return undefined;
 }
 
-export function sortPackageJson(packages: readonly LoadedPackage[]): readonly string[] {
-  const sortedFiles: string[] = [];
+export type SyncPackageJsonOptions = {
+  readonly manifest?: NpmManifest | undefined;
+  readonly check?: boolean | undefined;
+};
+
+export type SyncPackageJsonResult = {
+  readonly sorted: readonly string[];
+  readonly violations: readonly Violation[];
+};
+
+export function syncPackageJson(
+  packages: readonly LoadedPackage[],
+  options: SyncPackageJsonOptions = {},
+): SyncPackageJsonResult {
+  const sorted: string[] = [];
+  const violations: Violation[] = [];
+  const fieldOrder = options.manifest?.packageJson?.fieldOrder;
+  const checkOnly = options.check === true;
 
   for (const pkg of packages) {
+    const packageJsonKey = pkg.key === '.' ? './package.json' : `${pkg.key}/package.json`;
     const actualFields = Object.keys(pkg.packageJson);
-    const sortedFields = sortPackageJsonFields(actualFields);
+    const sortedFields = sortPackageJsonFields(actualFields, fieldOrder);
     const scripts = pkg.packageJson.scripts;
     const actualScripts = Object.keys(scripts ?? {});
     const sortedScripts = [...actualScripts].sort();
     const scriptsChanged = actualScripts.some((script, index) => script !== sortedScripts[index]);
     const fieldsChanged = actualFields.some((field, index) => field !== sortedFields[index]);
     if (!fieldsChanged && !scriptsChanged) continue;
+
+    if (checkOnly) {
+      if (fieldsChanged) {
+        violations.push({
+          rule: 'NR-11',
+          packageKey: packageJsonKey,
+          message: `top-level entries must follow package-json-order.ts; expected: ${sortedFields.join(', ')}`,
+          ...subRuleField('PKGFR-04.1'),
+        });
+      }
+      if (scriptsChanged) {
+        violations.push({
+          rule: 'scripts-order',
+          packageKey: packageJsonKey,
+          message: `'scripts' entries must be alphabetically ordered; expected: ${sortedScripts.join(', ')}`,
+          ...subRuleField('PKGFR-04.2'),
+        });
+      }
+      continue;
+    }
+
+    const frozen = options.manifest === undefined ? undefined : previousGenerationOf(options.manifest, pkg.key);
+    if (frozen !== undefined) {
+      violations.push({
+        rule: fieldsChanged ? 'NR-11' : 'scripts-order',
+        packageKey: packageJsonKey,
+        message: `refusing to rewrite ${packageJsonKey}: ${frozen.path} is the frozen previous generation of ${frozen.family} (R-04, GENER-03)`,
+        ...subRuleField(fieldsChanged ? 'PKGFR-04.1' : 'PKGFR-04.2'),
+      });
+      continue;
+    }
 
     const packageJsonFile = join(pkg.directory, 'package.json');
     const packageJson = JSON.parse(readFileSync(packageJsonFile, 'utf8')) as Record<string, unknown>;
@@ -217,8 +266,15 @@ export function sortPackageJson(packages: readonly LoadedPackage[]): readonly st
     // `workspaces` is left exactly as written — it encodes build order. See the check above.
     const sortedPackageJson = Object.fromEntries(sortedFields.map((field) => [field, packageJson[field]]));
     writeFileSync(packageJsonFile, `${JSON.stringify(sortedPackageJson, null, 2)}\n`);
-    sortedFiles.push(pkg.key === '.' ? './package.json' : `${pkg.key}/package.json`);
+    sorted.push(packageJsonKey);
   }
 
-  return sortedFiles;
+  return { sorted, violations };
+}
+
+export function sortPackageJson(
+  packages: readonly LoadedPackage[],
+  manifest?: NpmManifest,
+): readonly string[] {
+  return syncPackageJson(packages, { manifest }).sorted;
 }

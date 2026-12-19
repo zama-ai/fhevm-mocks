@@ -1,12 +1,10 @@
 ---
 id: PKGFR-04
-tag: GAP
+tag: HOLD
 group: package.json fields
 short: The top-level keys of each package.json listed by PKGFD-01 follow `npm-manifest.json#packageJson.fieldOrder`, then the rest by `localeCompare`; `scripts` keys in code-unit order; no top-level `//` key.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - PKGFI-12
 ---
 
 ## Rule

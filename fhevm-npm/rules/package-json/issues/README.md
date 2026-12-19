@@ -29,7 +29,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 9      | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 8      | [code.md](groups/code.md) |
 
 ## Code
 
@@ -43,6 +43,5 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | [PKGFI-07](entries/PKGFI-07.md) `[TODO]` | The consumer type is read from folder names       | medium   | check package-json decides PKGFR-02.2 by the folder name test-consumer/cjs or esm, not by consumerTests.                       |            |
 | [PKGFI-08](entries/PKGFI-08.md) `[TODO]` | No check reads the format Node loads a target in  | high     | No command decides PKGFR-02.4; the declared module formats are read from the fields only.                                      |            |
 | [PKGFI-10](entries/PKGFI-10.md) `[TODO]` | No command prints the declared module formats     | low      | No command prints a key's declared module formats, packages.<key>.type or packages.<key>.browser.                              |            |
-| [PKGFI-12](entries/PKGFI-12.md) `[TODO]` | The key-order fix writes the previous generation  | critical | check package-json --sort, a writer under check, rewrites every listed package.json, those R-04 freezes included.              |            |
 
 <!-- END GENERATED INDEX -->

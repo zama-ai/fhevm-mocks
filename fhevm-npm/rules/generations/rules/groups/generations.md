@@ -160,5 +160,5 @@ Scope: a rotation of a family, and every `./fhevm-npm-cli check` command, in `{p
 **GENER-05.1** An agent makes a rotation only when the user asks for it, and, until GENEI-08 closes, asks the user for
 its steps.
 
-**GENER-05.2** A change to a `./fhevm-npm-cli check` command never makes it write a file of the workspace, unless the
-user asks for the write with an option of the command, such as `check package-json --sort`.
+**GENER-05.2** A change to a `./fhevm-npm-cli check` command never makes it write a file of the workspace; writers live
+under `./fhevm-npm-cli sync`, `generate`, or `bump`.

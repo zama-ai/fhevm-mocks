@@ -79,6 +79,7 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check distribution git': ['DISTR-11'],
   'check distribution git-sync': ['DISTR-12'],
   'sync vendored': ['NR-42a', 'NR-42d', 'VENDR-01'],
+  'sync package-json': ['PKGFR-04'],
   'sync pinned': ['NR-21'],
   'sync hh-v2-constants': ['NR-88'], // hh-v2-constants
   'sync forge-std-doc': ['NR-94', 'NR-109', 'FR-44'],
@@ -107,6 +108,7 @@ export const REQUIRED_OPTIONS: Readonly<Record<string, Readonly<Partial<Record<R
     // VENDR-01.2: --digest reads only the pinned copies.
     'VENDR-01': { given: [], absent: ['digest'] },
   },
+  'sync package-json': { 'PKGFR-04': { given: ['check'] } },
   'sync pinned': { 'NR-21': { given: ['check'] } },
   'generate cleartext-config': { 'NR-90': { given: ['check'] } },
   'generate chain-constants': { 'NR-91': { given: ['check'] } },
@@ -137,7 +139,8 @@ export type RuleId =
   | `DISTR-${string}`
   | `VERSR-${string}`
   | `VENDR-${string}`
-  | `LOCKR-${string}`;
+  | `LOCKR-${string}`
+  | `PKGFR-${string}`;
 
 /** Commands outside the `check` group that only read, and so are checks too. */
 const READ_ONLY_CHECKS = new Set(['version check', 'publish check']);
@@ -172,6 +175,7 @@ export function ruleFile(id: RuleId): string {
   if (id.startsWith('VENDR-')) return `fhevm-npm/rules/vendoring/rules/entries/${id}.md`;
   if (id.startsWith('VERSR-')) return `fhevm-npm/rules/versioning/rules/entries/${id}.md`;
   if (id.startsWith('LOCKR-')) return `fhevm-npm/rules/lockfiles/rules/entries/${id}.md`;
+  if (id.startsWith('PKGFR-')) return `fhevm-npm/rules/package-json/rules/entries/${id}.md`;
   if (id.startsWith('FR-')) return `rules/forge-fhevm-std/rules/entries/${id}.md`;
   return `rules/global/rules/entries/${id}.md`;
 }

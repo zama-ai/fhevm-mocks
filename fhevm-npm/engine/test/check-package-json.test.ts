@@ -4,7 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 
-import { sortPackageJson, validatePackageJson } from '../base/checks/package-json.ts';
+import { sortPackageJson, syncPackageJson, validatePackageJson } from '../base/checks/package-json.ts';
+import { parseCli } from '../cli-options.ts';
+import type { NpmManifest } from '../manifest.ts';
 import { loadedPackage } from './helpers.ts';
 
 const inventory = { kind: 'shared-helper', name: '@scope/feature-dev', private: true, member: true } as const;
@@ -321,4 +323,52 @@ test("requires the manifest's cjs, esm or dual type to match package.json entry 
       subRule: 'PKGFR-02.3',
     },
   ]);
+});
+
+test('PKGFI-12: syncPackageJson refuses a frozen previous-generation package.json and supports --check', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'fhevm-npm-sync-pkgjson-'));
+  try {
+    const packageJsonFile = join(directory, 'package.json');
+    const raw = JSON.stringify({ type: 'module', name: '@scope/prev-dev', scripts: { z: 'echo z', a: 'echo a' } }, null, 2) + '\n';
+    writeFileSync(packageJsonFile, raw);
+    const pkg = {
+      ...loadedPackage('./family/v13/pkg', inventory, JSON.parse(raw)),
+      directory,
+    };
+    const manifest = {
+      packages: {},
+      generations: {
+        family: {
+          current: './family/v14',
+          previous: {
+            path: './family/v13',
+            origin: { branch: 'main', commit: '0'.repeat(40), differs: [] },
+          },
+        },
+      },
+    } as unknown as NpmManifest;
+
+    // --check writes nothing and reports expected field & script order.
+    const checked = syncPackageJson([pkg], { manifest, check: true });
+    assert.deepEqual(checked.sorted, []);
+    assert.equal(checked.violations.length, 2);
+    assert.match(checked.violations[0]!.message, /expected: name, type, scripts/);
+    assert.match(checked.violations[1]!.message, /expected: a, z/);
+    assert.equal(readFileSync(packageJsonFile, 'utf8'), raw);
+
+    // Without --check, a frozen previous-generation file is refused and left untouched on disk.
+    const refused = syncPackageJson([pkg], { manifest, check: false });
+    assert.deepEqual(refused.sorted, []);
+    assert.equal(refused.violations.length, 1);
+    assert.match(refused.violations[0]!.message, /refusing to rewrite .*frozen previous generation/);
+    assert.equal(readFileSync(packageJsonFile, 'utf8'), raw);
+
+    // CLI parses `sync package-json` and `sync package-json --check`.
+    assert.equal(parseCli(['sync', 'package-json']).command, 'sync-package-json');
+    const parsedCheck = parseCli(['sync', 'package-json', '--check']);
+    assert.equal(parsedCheck.command, 'sync-package-json');
+    if (parsedCheck.command === 'sync-package-json') assert.equal(parsedCheck.check, true);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

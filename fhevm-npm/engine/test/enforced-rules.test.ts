@@ -298,7 +298,8 @@ test('every rule of the table is a live rule checked by a script', () => {
         id.startsWith('DISTR-') ||
         id.startsWith('VENDR-') ||
         id.startsWith('VERSR-') ||
-        id.startsWith('LOCKR-')
+        id.startsWith('LOCKR-') ||
+        id.startsWith('PKGFR-')
       ) {
         assertBookRuleNamesCommand(id, command);
         continue;

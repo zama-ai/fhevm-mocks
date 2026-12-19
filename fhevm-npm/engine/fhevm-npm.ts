@@ -64,6 +64,7 @@ import { syncDocVersionsCommand } from './commands/sync-doc-versions.ts';
 import { syncErrorPagesCommand } from './commands/sync-error-pages.ts';
 import { syncForgeStdDocCommand } from './commands/sync-forge-std-doc.ts';
 import { syncVendoredCommand } from './commands/sync-vendored.ts';
+import { syncPackageJsonCommand } from './commands/sync-package-json.ts';
 import { syncPinnedCommand } from './commands/sync-pinned.ts';
 import { bumpVendoredCommand } from './commands/bump-vendored.ts';
 import { TEST_ENGINE_COMMAND, testEngineCommand } from './commands/test-engine.ts';
@@ -237,6 +238,12 @@ async function run(options: ParsedRun): Promise<void> {
     return;
   }
   const manifest = loadNpmManifest(options.manifestFile);
+  if (options.command === 'sync-package-json') {
+    const report = syncPackageJsonCommand({ workspaceRoot: options.workspaceRoot, manifest, check: options.check });
+    printReport(report, options.verbosity);
+    if (report.violations.length > 0) process.exitCode = 1;
+    return;
+  }
   if (options.command === 'sync-pinned') {
     const report = syncPinnedCommand({ workspaceRoot: options.workspaceRoot, manifest, check: options.check });
     printReport(report, options.verbosity);
@@ -590,7 +597,6 @@ async function run(options: ParsedRun): Promise<void> {
   const report = handler({
     workspaceRoot: options.workspaceRoot,
     manifest,
-    sortPackageJson: options.sortPackageJson,
   });
   printReport(report, options.verbosity);
   if (report.violations.length > 0) process.exitCode = 1;

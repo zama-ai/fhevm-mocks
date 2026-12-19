@@ -86,10 +86,9 @@ Fixes: PKGFR-03.1, PKGFR-03.2.
 
 Fixes: PKGFR-04.1, PKGFR-04.2.
 
-1. Run `./fhevm-npm-cli check package-json --sort`. It writes every listed package.json, those of the previous
-   generation included (PKGFI-12).
-2. For each file that step 1 prints as sorted, run `./fhevm-npm-cli path-status <file> --json`. When its `status` is
-   `frozen`, restore it with `git restore <file>` and report it: R-04 governs that file.
+1. Run `./fhevm-npm-cli sync package-json`. It sorts every editable listed package.json and refuses any file under a
+   frozen previous generation (R-04, GENER-03).
+2. If it reports a frozen previous-generation file, report it instead of editing it in place: R-04 governs that file.
 
 <a id="pkgfh-08"></a>
 
