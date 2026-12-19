@@ -107,8 +107,8 @@ test('GENER-01.1: a family with no previous generation, from the schema', async 
     () => editJson('npm-manifest.json', (manifest) => delete manifest['generations'][FAMILY]['previous']),
     () => decideGener01(tree.root, tree.manifest()),
   );
-  // With no previous generation, v13 is retired: its copies are findings in TS (GENER-01.3 is in CEL).
-  assert.deepEqual(subRules(decision).sort(), ['GENER-01.1', 'GENER-01.4', 'GENER-01.4']);
+  // With no previous generation, v13 is retired (GENER-01.3 and GENER-01.4 are in CEL).
+  assert.deepEqual(subRules(decision).sort(), ['GENER-01.1']);
 });
 
 test('GENER-01.1: a family with no previous generation is a stop item, since only the user names one', async () => {
@@ -178,12 +178,17 @@ test('GENER-01.3: appliesTo.generations names a retired generation and omits a l
   assert.deepEqual(reordered, []);
 });
 
-test('GENER-01.4: a vendored destination under a retired generation', () => {
-  const manifest = mutantManifest((value) => {
-    value['packages'][`./${FAMILY}/v12/pkg`] = structuredClone(value['packages'][`${CURRENT}/pkg`]);
-  });
-  // The copy of v14's payload also carries the file named for v14, which then lands in v12.
-  assert.deepEqual(subRules(decideGener01(tree.root, manifest)).sort(), ['GENER-01.4', 'GENER-01.4', 'GENER-01.6']);
+test('GENER-01.4 (CEL): a vendored destination under a retired generation', async () => {
+  const lines = await onMutant(
+    ['npm-manifest.json'],
+    () =>
+      editJson('npm-manifest.json', (value) => {
+        value['packages'][`./${FAMILY}/v12/pkg`] = structuredClone(value['packages'][`${CURRENT}/pkg`]);
+      }),
+    () => replyLines('GENER-01'),
+  );
+  assert.ok(lines.includes('fix GENER-01.4'), lines.join(', '));
+  assert.ok(lines.includes('fix GENER-01.6'), lines.join(', '));
 });
 
 test('GENER-01.5: a live generation receives no copy, or one entry writes two destination paths', () => {
@@ -208,65 +213,70 @@ test('GENER-01.6: a file named for a generation lands in another one too', () =>
   assert.deepEqual(subRules(decideGener01(tree.root, manifest)), ['GENER-01.6']);
 });
 
-test('GENER-02.1: a consumer depends on the previous generation, or a generation depends on a retired one', async () => {
+test('GENER-02.1 (CEL): a consumer depends on the previous generation, or a generation depends on a retired one', async () => {
   const consumer = await onMutant(
     ['hardhat/v3/plugin/pkg/package.json'],
     () =>
       editJson('hardhat/v3/plugin/pkg/package.json', (pkg) => {
         pkg['dependencies'][`@fhevm/${FAMILY}`] = `file:../../../../${FAMILY}/v13/pkg`;
       }),
-    () => decideGener02(tree.root, tree.manifest()),
+    () => replyLines('GENER-02'),
   );
-  assert.deepEqual(subRules(consumer), ['GENER-02.1']);
-  const retired = mutantManifest((value) => {
-    value['generations'][FAMILY]['previous']['path'] = `./${FAMILY}/v99`;
-  });
-  assert.deepEqual(subRules(decideGener02(tree.root, retired)), ['GENER-02.1']);
+  assert.ok(consumer.includes('fix GENER-02.1'), consumer.join(', '));
+  const retired = await onMutant(
+    ['npm-manifest.json'],
+    () =>
+      editJson('npm-manifest.json', (value) => {
+        value['generations'][FAMILY]['previous']['path'] = `./${FAMILY}/v99`;
+      }),
+    () => replyLines('GENER-02'),
+  );
+  assert.ok(retired.includes('fix GENER-02.1'), retired.join(', '));
 });
 
-test('GENER-02.1: a generation may depend on itself', async () => {
+test('GENER-02.1 (CEL): a generation may depend on itself', async () => {
   const self = await onMutant(
     [`${FAMILY}/v13/package.json`],
     () =>
       editJson(`${FAMILY}/v13/package.json`, (pkg) => {
         pkg['devDependencies'] = { ...pkg['devDependencies'], [`@fhevm/${FAMILY}`]: 'file:./pkg' };
       }),
-    () => decideGener02(tree.root, tree.manifest()),
+    () => replyLines('GENER-02'),
   );
-  assert.deepEqual(subRules(self), []);
+  assert.ok(!self.includes('fix GENER-02.1'), self.join(', '));
 });
 
-test('GENER-02.2: the current dev package on the previous one from a runtime field, or on its payload', async () => {
+test('GENER-02.2 (CEL): the current dev package on the previous one from a runtime field, or on its payload', async () => {
   const runtime = await onMutant(
     [`${FAMILY}/v14/package.json`],
     () =>
       editJson(`${FAMILY}/v14/package.json`, (pkg) => {
         pkg['dependencies'] = { ...pkg['dependencies'], [`@fhevm/${FAMILY}-v13-dev`]: 'file:../v13' };
       }),
-    () => decideGener02(tree.root, tree.manifest()),
+    () => replyLines('GENER-02'),
   );
-  assert.deepEqual(subRules(runtime), ['GENER-02.2']);
+  assert.ok(runtime.includes('fix GENER-02.2'), runtime.join(', '));
   const payload = await onMutant(
     [`${FAMILY}/v14/package.json`],
     () =>
       editJson(`${FAMILY}/v14/package.json`, (pkg) => {
         pkg['devDependencies'] = { ...pkg['devDependencies'], 'hcc-v13-payload': 'file:../v13/pkg' };
       }),
-    () => decideGener02(tree.root, tree.manifest()),
+    () => replyLines('GENER-02'),
   );
-  assert.deepEqual(subRules(payload), ['GENER-02.2']);
+  assert.ok(payload.includes('fix GENER-02.2'), payload.join(', '));
 });
 
-test('GENER-02.3: a range over the name the generations share', async () => {
-  const decision = await onMutant(
+test('GENER-02.3 (CEL): a range over the name the generations share', async () => {
+  const lines = await onMutant(
     ['hardhat/v3/plugin/pkg/package.json'],
     () =>
       editJson('hardhat/v3/plugin/pkg/package.json', (pkg) => {
         pkg['dependencies'][`@fhevm/${FAMILY}`] = '^0.14.0';
       }),
-    () => decideGener02(tree.root, tree.manifest()),
+    () => replyLines('GENER-02'),
   );
-  assert.deepEqual(subRules(decision), ['GENER-02.3']);
+  assert.ok(lines.includes('fix GENER-02.3'), lines.join(', '));
 });
 
 test('GENER-02.4 (CEL): the previous payload is a member, or a dev package names no manifest package as its payload', async () => {
@@ -379,7 +389,7 @@ test('GENER-04.1: a cleartext face edited by hand, or missing', async () => {
 });
 
 test('GENER-02: the reply reports .6 and .7, which no check reads', async () => {
-  const decision = decideGener02(tree.root, tree.manifest());
+  const decision = decideGener02();
   assert.equal(decision.undecided.length, 1);
   assert.match(decision.undecided[0] ?? '', /GENER-02\.6.*GENER-02\.7.*GENEI-06.*GENEI-10/);
   const outcome = await checkRuleReply({ workspaceRoot: tree.root, ruleId: 'GENER-02' });
@@ -404,7 +414,6 @@ test('GENER-05: nothing decides it, and the reply says why', async () => {
 });
 
 test('a finding of a generation check that no GENER sub-rule states is never dropped', () => {
-  const manifest = mutantManifest((value) => void (value['packages'][`${PREVIOUS}/pkg`]['member'] = true));
-  const decision = decideGener02(tree.root, manifest);
+  const decision = decideGener02();
   assert.ok(decision.violations.every((violation) => violation.subRule?.startsWith('GENER-02.') === true));
 });

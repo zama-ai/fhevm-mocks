@@ -1,3 +1,23 @@
-// VENDR-01.4: no pinned copy, no `fhevm.vendoredFrom`. Every entry's package.json is read, with or without `vendored`.
-self.packages.filter(k, self.packages[k].pins.size() == 0
-  && has(self.packages[k].packageJson.fhevm) && has(self.packages[k].packageJson.fhevm.vendoredFrom))
+// VENDR-01.4: package.json#fhevm.vendoredFrom is absent with 0 pinned copies, forbidden with >1, and matches the sole pinned copy verbatim with 1.
+self.packages.filter(k,
+  (self.packages[k].pins.size() == 0
+    && has(self.packages[k].packageJson.fhevm)
+    && has(self.packages[k].packageJson.fhevm.vendoredFrom))
+  || self.packages[k].pins.size() > 1
+  || (self.packages[k].pins.size() == 1
+      && (!(has(self.packages[k].packageJson.fhevm) && has(self.packages[k].packageJson.fhevm.vendoredFrom))
+          || !self.packages[k].packageJson.fhevm.vendoredFrom.all(key, key in ['repository', 'tag', 'commit', 'from', 'to'])
+          || self.packages[k].vendored.exists(v,
+               type(v.source) != string
+               && (!has(self.packages[k].packageJson.fhevm.vendoredFrom.repository)
+                   || self.packages[k].packageJson.fhevm.vendoredFrom.repository != v.source.repository
+                   || !has(self.packages[k].packageJson.fhevm.vendoredFrom.commit)
+                   || self.packages[k].packageJson.fhevm.vendoredFrom.commit != v.source.commit
+                   || !has(self.packages[k].packageJson.fhevm.vendoredFrom.from)
+                   || self.packages[k].packageJson.fhevm.vendoredFrom.from != v.source.from
+                   || !has(self.packages[k].packageJson.fhevm.vendoredFrom.to)
+                   || self.packages[k].packageJson.fhevm.vendoredFrom.to != v.relPath.substring(2)
+                   || (has(v.source.tag)
+                       ? (!has(self.packages[k].packageJson.fhevm.vendoredFrom.tag)
+                          || self.packages[k].packageJson.fhevm.vendoredFrom.tag != v.source.tag)
+                       : has(self.packages[k].packageJson.fhevm.vendoredFrom.tag)))))))

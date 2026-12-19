@@ -11,19 +11,15 @@ import type { RuleDecision } from './vendoring-rules.ts';
 export const HH_V2_NODE10_TRACE_TEST = 'hardhat/v2/plugin/test/node10-cjs-resolution.test.ts';
 
 /**
- * CONSR-01: `test:consumer` presence (.1), consumer key existence (.2), and consumer kind/privacy/test-script/file:-link
- * (.3) are decided by CONSR-01.1..01.3.cel; this decides module-format coverage (.2), module-format execution (.3), and
- * isolated consumer lockfile presence (.3).
+ * CONSR-01: `test:consumer` presence (.1), module-format coverage & key existence (.2), and consumer shape/format/link
+ * (.3) are decided by CONSR-01.1..01.3.cel; this decides isolated consumer lockfile presence (.3).
  */
 export function decideConsr01(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const packages = loadPackages(workspaceRoot, manifest);
   const violations: Violation[] = [];
 
   for (const v of validateScripts(packages)) {
-    const { message } = v;
-    if (message.includes('in npm-manifest.json#consumerTests')) {
-      violations.push({ ...v, subRule: 'CONSR-01.2' });
-    } else if (message.startsWith('consumer of ') || message.startsWith('isolated consumer must contain ')) {
+    if (v.message.startsWith('isolated consumer must contain ')) {
       violations.push({ ...v, subRule: 'CONSR-01.3' });
     }
   }

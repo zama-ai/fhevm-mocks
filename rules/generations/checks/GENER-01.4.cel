@@ -1,0 +1,13 @@
+// GENER-01.4: every local vendored destination under a generation family sits under a live generation (current or previous).
+!has(self.generations) ? [] :
+  self.packages.filter(k,
+    has(self.packages[k].vendored)
+    && self.packages[k].vendored.exists(v,
+         type(v.source) == string
+         && self.generations.exists(fam,
+              (k == '.' ? v.relPath : k + '/' + v.relPath.substring(2)).startsWith('./' + fam + '/')
+              && !((k == '.' ? v.relPath : k + '/' + v.relPath.substring(2)) == self.generations[fam].current
+                   || (k == '.' ? v.relPath : k + '/' + v.relPath.substring(2)).startsWith(self.generations[fam].current + '/')
+                   || (has(self.generations[fam].previous)
+                       && ((k == '.' ? v.relPath : k + '/' + v.relPath.substring(2)) == self.generations[fam].previous.path
+                           || (k == '.' ? v.relPath : k + '/' + v.relPath.substring(2)).startsWith(self.generations[fam].previous.path + '/')))))))

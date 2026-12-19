@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 
 import type { NpmManifest } from '../../manifest.ts';
 import { checkFhevmChainsOrigin } from '../../commands/check-fhevm-chains-origin.ts';
@@ -7,10 +7,8 @@ import type { Violation } from '../diagnostics.ts';
 import { CHAINS_CONFIG_FILE, type RegistryReader, chainsConfigPath } from '../fhevm-chains.ts';
 import { CHAIN_CONSTANTS_FACE_PATH, generateChainConstants, parseChainsConfig } from '../generate-chain-constants.ts';
 import { type JsonRpc, environmentWithEnvFile, fetchJsonRpc, rpcUrlOf } from '../json-rpc.ts';
-import { loadInventory } from '../test-engine/inventory.ts';
 import { rpcVariableOfChainId } from '../test-engine/live-chains.ts';
 import { errorMessage } from '../test-engine/utils.ts';
-import { inspectFhetestConsistency } from './fhetest-consistency.ts';
 import { inspectFhetestDeployments, readFhetestDeployments } from './fhetest-deployments.ts';
 import { inspectForgeStdChains } from './forge-std-chains.ts';
 import {
@@ -117,27 +115,12 @@ export function decideLiver02(workspaceRoot: string): RuleDecision {
 }
 
 /**
- * LIVER-03: fhetest-deployments.json offline consistency: block order (.1), chains config match (.2), and pinned
- * forge-fhevm-std fork blocks in ALL_TESTS.json (.3). LIVER-03.4 (FHETestFixtures.sol) is undecided (LIVEI-06).
+ * LIVER-03: fhetest-deployments.json offline consistency (.1, .2) and pinned forge-fhevm-std fork blocks in
+ * ALL_TESTS.json (.3) are decided by LIVER-03.1..03.3.cel. LIVER-03.4 (FHETestFixtures.sol) is undecided (LIVEI-04).
  */
-export function decideLiver03(workspaceRoot: string): RuleDecision {
-  const inventory = loadInventory({
-    inventoryFile: join(workspaceRoot, 'ALL_TESTS.json'),
-    schemaFile: undefined,
-  });
-  const inspection = inspectFhetestConsistency({
-    deployments: readFhetestDeployments(workspaceRoot),
-    chainsConfig: JSON.parse(readFileSync(chainsConfigPath(workspaceRoot), 'utf8')) as unknown,
-    tests: inventory.tests,
-  });
-
-  // LIVER-03.1 and LIVER-03.2 are decided by LIVER-03.1.cel and LIVER-03.2.cel; this decides LIVER-03.3 (ALL_TESTS.json).
-  const violations: Violation[] = inspection.violations
-    .filter((v) => v.packageKey.startsWith('./ALL_TESTS.json#'))
-    .map((v) => ({ ...v, subRule: 'LIVER-03.3' }));
-
+export function decideLiver03(): RuleDecision {
   return {
-    violations,
+    violations: [],
     undecided: ['LIVER-03.4 is not decided by a script yet (LIVEI-04)'],
   };
 }

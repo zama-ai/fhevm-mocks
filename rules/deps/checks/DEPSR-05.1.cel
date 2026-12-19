@@ -1,0 +1,21 @@
+// DEPSR-05.1: a dependency declared with different specs across dependency groups must not be declared in root (".").
+!('.' in self.packages) ? [] :
+  ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(rf,
+    (rf in self.packages['.'].packageJson)
+    && self.packages['.'].packageJson[rf].exists(d,
+         self.packages.exists(k1,
+           self.packages[k1].kind in ['dev', 'shared-helper', 'internal-consumer']
+           && has(self.packages[k1].dependencyGroup)
+           && ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f1,
+                (f1 in self.packages[k1].packageJson)
+                && (d in self.packages[k1].packageJson[f1])
+                && self.packages.exists(k2,
+                     self.packages[k2].kind in ['dev', 'shared-helper', 'internal-consumer']
+                     && has(self.packages[k2].dependencyGroup)
+                     && self.packages[k2].dependencyGroup != self.packages[k1].dependencyGroup
+                     && ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f2,
+                          (f2 in self.packages[k2].packageJson)
+                          && (d in self.packages[k2].packageJson[f2])
+                          && self.packages[k2].packageJson[f2][d] != self.packages[k1].packageJson[f1][d]))))))
+    ? [['./package.json', 'declares a dependency whose spec varies across dependency groups']]
+    : []

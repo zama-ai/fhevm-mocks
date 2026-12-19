@@ -1,0 +1,11 @@
+// PKGFR-05.2: every @types/node version spec matches the minimum Node major in engines.node.
+self.packages.filter(k,
+  has(self.packages[k].packageJson.engines)
+  && has(self.packages[k].packageJson.engines.node)
+  && self.packages[k].packageJson.engines.node.matches('^>=\\s*[0-9]+(\\.[0-9]+){0,2}$')
+  && ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+       (f in self.packages[k].packageJson)
+       && ('@types/node' in self.packages[k].packageJson[f])
+       && (!self.packages[k].packageJson[f]['@types/node'].matches('^[~^]?[0-9]+(\\.[0-9]+){0,2}$')
+           || self.packages[k].packageJson[f]['@types/node'].replace('^', '').replace('~', '').split('.')[0]
+              != self.packages[k].packageJson.engines.node.replace('>=', '').trim().split('.')[0])))

@@ -7,9 +7,8 @@ import { checkCleartextConfig } from '../../commands/check-cleartext-config.ts';
 import { checkJsonSchemas } from '../../commands/check-json-schemas.ts';
 import type { NpmManifest } from '../../manifest.ts';
 import type { SubRuleId, Violation } from '../diagnostics.ts';
-import { loadPackages } from '../npm.ts';
 import { type GitRunner, inspectGenerationParity } from './generation-parity.ts';
-import { validateGenerationDependencies, validateGenerationVendoredDestinations } from './generations.ts';
+import { validateGenerationVendoredDestinations } from './generations.ts';
 import { localVendoredManifest } from './vendored.ts';
 import type { RuleDecision } from './vendoring-rules.ts';
 
@@ -30,20 +29,6 @@ const GENER_01_ROUTES: Route = [
   [/^one vendored entry mixes faces named for a generation/, 'GENER-01.6'],
   [/ is named for .+ but lands in /, 'GENER-01.6'],
   [/, the face named for it; /, 'GENER-01.6'],
-];
-
-const GENER_02_ROUTES: Route = [
-  [/ that is neither V\(N\) nor V\(N-1\); /, 'GENER-02.1'],
-  [/; only the V\(N\) dev package '.+' itself may depend on V\(N-1\)/, 'GENER-02.1'],
-  [/; V\(N\) may depend on the V\(N-1\) dev package '.+' only, not on a package below it$/, 'GENER-02.2'],
-  [
-    /; V\(N-1\) exists only to be tested against, so V\(N\) may depend on it from 'devDependencies' only$/,
-    'GENER-02.2',
-  ],
-  [/, a name shared by \d+ generations of /, 'GENER-02.3'],
-  [/ must set 'member': /, 'GENER-02.4'],
-  [/^declares payload '.+', which is not a manifest package$/, 'GENER-02.4'],
-  [/ 'test:upgrade'/, 'GENER-02.5'],
 ];
 
 /** A family with no previous generation: a person names one (GENEI-15). */
@@ -101,21 +86,20 @@ export function decideGener01(workspaceRoot: string, manifest: NpmManifest): Rul
   return {
     violations: [
       ...fromSchema,
-      // GENER-01.3 is decided by GENER-01.3.cel.
+      // GENER-01.3 and GENER-01.4 are decided by GENER-01.3.cel and GENER-01.4.cel.
       ...routed(
         validateGenerationVendoredDestinations(manifest, localVendoredManifest(manifest).destinations),
         GENER_01_ROUTES,
-      ),
+      ).filter((violation) => violation.subRule !== 'GENER-01.4'),
     ],
     undecided,
   };
 }
 
-/** GENER-02: `check generations` decides .1 to .3; GENER-02.4 and .5 are CEL; nothing decides .6 (GENEI-06) or .7 (GENEI-10). */
-export function decideGener02(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
-  const packages = loadPackages(workspaceRoot, manifest);
+/** GENER-02: GENER-02.1 to .5 are CEL; nothing decides .6 (GENEI-06) or .7 (GENEI-10). */
+export function decideGener02(): RuleDecision {
   return {
-    violations: routed(validateGenerationDependencies(manifest, packages), GENER_02_ROUTES),
+    violations: [],
     undecided: [
       'GENER-02.6 and GENER-02.7 are not decided: no check reads the Makefile or the `test` scripts (GENEI-06, GENEI-10)',
     ],

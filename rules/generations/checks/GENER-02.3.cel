@@ -1,0 +1,19 @@
+// GENER-02.3: a non-file: dependency naming a package shared across multiple generations of a family must be an exact version matching exactly one generation.
+!has(self.generations) ? [] :
+  self.packages.filter(k,
+    self.generations.exists(fam,
+      ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+        (f in self.packages[k].packageJson)
+        && self.packages[k].packageJson[f].exists(d,
+             !self.packages[k].packageJson[f][d].startsWith('file:')
+             && self.packages.filter(t,
+                  t.startsWith('./' + fam + '/')
+                  && has(self.packages[t].packageJson.name)
+                  && self.packages[t].packageJson.name == d).size() > 1
+             && (!self.packages[k].packageJson[f][d].matches('^[0-9]+\\.[0-9]+\\.[0-9]+(-[0-9A-Za-z.-]+)?(\\+[0-9A-Za-z.-]+)?$')
+                 || self.packages.filter(t,
+                      t.startsWith('./' + fam + '/')
+                      && has(self.packages[t].packageJson.name)
+                      && self.packages[t].packageJson.name == d
+                      && has(self.packages[t].packageJson.version)
+                      && self.packages[t].packageJson.version == self.packages[k].packageJson[f][d]).size() != 1)))))

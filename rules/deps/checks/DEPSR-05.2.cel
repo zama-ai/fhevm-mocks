@@ -1,0 +1,21 @@
+// DEPSR-05.2: siblings in the same dependencyGroup declare the same spec for any shared dependency (comparing file: links by resolved target).
+self.packages.filter(k1,
+  self.packages[k1].kind in ['dev', 'shared-helper', 'internal-consumer']
+  && has(self.packages[k1].dependencyGroup)
+  && ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f1,
+       (f1 in self.packages[k1].packageJson)
+       && self.packages[k1].packageJson[f1].exists(d,
+            self.packages.exists(k2,
+              k2 != k1
+              && self.packages[k2].kind in ['dev', 'shared-helper', 'internal-consumer']
+              && has(self.packages[k2].dependencyGroup)
+              && self.packages[k2].dependencyGroup == self.packages[k1].dependencyGroup
+              && ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f2,
+                   (f2 in self.packages[k2].packageJson)
+                   && (d in self.packages[k2].packageJson[f2])
+                   && (self.packages[k1].packageJson[f1][d].startsWith('file:') && self.packages[k2].packageJson[f2][d].startsWith('file:')
+                       ? !self.packages[k1].fileLinks.exists(l1,
+                            l1.field == f1 && l1.name == d && has(l1.target)
+                            && self.packages[k2].fileLinks.exists(l2,
+                                 l2.field == f2 && l2.name == d && has(l2.target) && l2.target == l1.target))
+                       : self.packages[k1].packageJson[f1][d] != self.packages[k2].packageJson[f2][d]))))))

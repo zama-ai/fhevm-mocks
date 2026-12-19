@@ -1,0 +1,7 @@
+// PAYLR-01.1: every npm-distributed published package declares "files" as a list of strings in package.json.
+self.packages.filter(k,
+  self.packages[k].kind == 'published'
+  && self.packages[k].npmDistributed
+  && (!('files' in self.packages[k].packageJson)
+      || type(self.packages[k].packageJson.files) != list
+      || self.packages[k].packageJson.files.exists(entry, type(entry) != string)))

@@ -1,0 +1,8 @@
+// LIVER-03.3: every numeric forge-fork block pinned for forge-fhevm-std in ALL_TESTS.json is at or after seededAtBlock of that deployment.
+(!has(self.liveChains) || !has(self.liveChains.fhetestDeployments) || !has(self.liveChains.forgeStdForkPins)) ? [] :
+  self.liveChains.forgeStdForkPins.filter(pin,
+    self.liveChains.fhetestDeployments.exists(dep,
+      dep.group == pin.group
+      && dep.chainId == pin.chainId
+      && pin.block < dep.seededAtBlock))
+    .map(pin, ['./ALL_TESTS.json#' + pin.id, 'pins block before seededAtBlock'])

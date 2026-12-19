@@ -118,28 +118,17 @@ test('decideDepsr04: tags private root-pin divergence as DEPSR-04.1 (.2, .3, .4 
   });
 });
 
-test('decideDepsr05: tags group placement (.1), sibling range mismatch (.2), and dependency order (.3)', () => {
+test('decideDepsr05: tags dependency order (.3); group placement (.1) and sibling ranges (.2) are CEL', () => {
   withTempWorkspace((root) => {
     writeJson(root, 'package.json', {
       name: 'root',
       private: true,
-      workspaces: ['a', 'b', 'c'],
-      devDependencies: { hardhat: '^2.29.1' },
+      workspaces: ['a'],
     });
     writeJson(root, 'a/package.json', {
       name: '@zama/a',
       private: true,
-      devDependencies: { z: '^1.0.0', hardhat: '^2.29.1' },
-    });
-    writeJson(root, 'b/package.json', {
-      name: '@zama/b',
-      private: true,
-      devDependencies: { hardhat: '^2.28.0' },
-    });
-    writeJson(root, 'c/package.json', {
-      name: '@zama/c',
-      private: true,
-      devDependencies: { hardhat: '^3.0.0' },
+      devDependencies: { z: '^1.0.0', a: '^2.29.1' },
     });
 
     const manifest: NpmManifest = {
@@ -147,15 +136,14 @@ test('decideDepsr05: tags group placement (.1), sibling range mismatch (.2), and
       packages: {
         '.': { kind: 'workspace-root', type: 'esm', browser: false, member: false },
         './a': { kind: 'internal-consumer', type: 'esm', browser: false, member: true, dependencyGroup: 'hh2' },
-        './b': { kind: 'internal-consumer', type: 'esm', browser: false, member: true, dependencyGroup: 'hh2' },
-        './c': { kind: 'internal-consumer', type: 'esm', browser: false, member: true, dependencyGroup: 'hh3' },
       },
     };
 
     const result = decideDepsr05(root, manifest);
     assert.deepEqual(result.undecided, []);
-    assert.ok(result.violations.some((v) => v.subRule === 'DEPSR-05.1'));
-    assert.ok(result.violations.some((v) => v.subRule === 'DEPSR-05.2'));
-    assert.ok(result.violations.some((v) => v.subRule === 'DEPSR-05.3'));
+    assert.deepEqual(
+      result.violations.map((v) => v.subRule),
+      ['DEPSR-05.3'],
+    );
   });
 });

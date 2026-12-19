@@ -1,0 +1,7 @@
+// PKGFR-05.1: every package declaring @types/node defines engines.node as `>= <major>[.<minor>[.<patch>]]`.
+self.packages.filter(k,
+  ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+    (f in self.packages[k].packageJson) && ('@types/node' in self.packages[k].packageJson[f]))
+  && !(has(self.packages[k].packageJson.engines)
+       && has(self.packages[k].packageJson.engines.node)
+       && self.packages[k].packageJson.engines.node.matches('^>=\\s*[0-9]+(\\.[0-9]+){0,2}$')))

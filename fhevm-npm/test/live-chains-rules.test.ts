@@ -78,7 +78,7 @@ function encodeBool(value: boolean): string {
 test('offline LIVER-02 and LIVER-03 have no findings on the real tree, and report their prompts/open holes', async () => {
   const d2 = decideLiver02(tree.root);
   assert.deepEqual(d2.violations, []);
-  const d3 = decideLiver03(tree.root);
+  const d3 = decideLiver03();
   assert.deepEqual(d3.violations, []);
   assert.ok(
     d3.undecided.some((line) => line.includes('LIVEI-04')),

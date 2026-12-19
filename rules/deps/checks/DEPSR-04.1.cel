@@ -1,0 +1,14 @@
+// DEPSR-04.1: every private package declaring a dependency that root (".") also declares repeats root's spec verbatim.
+!('.' in self.packages) ? [] :
+  self.packages.filter(k,
+    (self.packages[k].kind in ['dev', 'shared-helper', 'internal-consumer']
+     || (self.packages[k].kind == 'standalone'
+         && has(self.packages[k].packageJson.private)
+         && self.packages[k].packageJson.private == true))
+    && ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(f,
+         (f in self.packages[k].packageJson)
+         && self.packages[k].packageJson[f].exists(d,
+              ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].exists(rf,
+                (rf in self.packages['.'].packageJson)
+                && (d in self.packages['.'].packageJson[rf])
+                && self.packages[k].packageJson[f][d] != self.packages['.'].packageJson[rf][d]))))

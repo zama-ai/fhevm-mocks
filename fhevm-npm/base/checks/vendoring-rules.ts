@@ -12,7 +12,7 @@ import type { SubRuleId, Violation } from '../diagnostics.ts';
 import { loadPackages } from '../npm.ts';
 import { validateScripts } from './scripts.ts';
 import { shipperOf } from '../list-vendored.ts';
-import { localVendoredManifest, validateVendoredPackages, vendoredPackageKeys } from './vendored.ts';
+import { validateVendoredPackages, vendoredPackageKeys } from './vendored.ts';
 
 /** The findings of the checks behind one rule, and why a part of it is not decided. */
 export type RuleDecision = {
@@ -52,8 +52,8 @@ export function vendoredOriginViolations(workspaceRoot: string, manifest: NpmMan
 }
 
 /**
- * VENDR-01 but its CEL rules, which `check --rule` runs itself: the schema (.1, .3), `check vendored-origin` (.1, .4),
- * the local sources (.2), the CEL rule VENDR-01.5 (.5), and reasons (.7). VENDR-01.6 is a CEL rule.
+ * VENDR-01 but its CEL rules, which `check --rule` runs itself: the schema (.1, .3), `check vendored-origin` (.1),
+ * and the CEL rule VENDR-01.5 (.5). VENDR-01.2, .4, .6, and .7 are CEL rules.
  */
 export function decideVendoringDeclaration(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const schema = schemaDecision(workspaceRoot, manifest);
@@ -62,10 +62,8 @@ export function decideVendoringDeclaration(workspaceRoot: string, manifest: NpmM
   return {
     violations: [
       ...schema.violations,
-      ...vendoredOriginViolations(workspaceRoot, manifest),
-      ...oneLocalSource(manifest),
+      ...vendoredOriginViolations(workspaceRoot, manifest).filter((violation) => violation.subRule !== 'VENDR-01.4'),
       ...samePin.violations,
-      ...vendoredReasonViolations(manifest),
     ],
     undecided: [...schema.undecided, ...samePin.undecided],
   };
@@ -104,21 +102,6 @@ function schemaDecision(workspaceRoot: string, manifest: NpmManifest): RuleDecis
   });
 
   return { violations, undecided: [] };
-}
-
-/** VENDR-01.2: every local copy names one `source`. */
-function oneLocalSource(manifest: NpmManifest): readonly Violation[] {
-  const { sources } = localVendoredManifest(manifest);
-  if (sources.length <= 1) return [];
-
-  return [
-    {
-      rule: 'vendored-sync',
-      subRule: 'VENDR-01.2',
-      packageKey: MANIFEST,
-      message: `the local copies name ${String(sources.length)} sources, not one: ${sources.join(', ')}`,
-    },
-  ];
 }
 
 /** VENDR-01.5, decided by its CEL rule: missing, it is not decided. */

@@ -1,0 +1,15 @@
+// VENDR-01.7: vendored[].reason holds (source-commit requires a pinned copy; dev-package requires a local copy on a published package shipped by a private dev package).
+self.packages.filter(k,
+  has(self.packages[k].vendored)
+  && self.packages[k].vendored.exists(v,
+       (v.reason == 'source-commit' && type(v.source) == string)
+       || (v.reason == 'dev-package'
+           && (type(v.source) != string
+               || self.packages[k].kind != 'published'
+               || !self.packages.exists(s,
+                    self.packages[s].kind in ['dev', 'shared-helper', 'internal-consumer']
+                    && (v.source == s || v.source.startsWith(s + '/'))
+                    && !self.packages.exists(s2,
+                         !(self.packages[s2].kind in ['workspace-root', 'non-package'])
+                         && (v.source == s2 || v.source.startsWith(s2 + '/'))
+                         && s2.size() > s.size()))))))

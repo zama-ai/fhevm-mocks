@@ -4,6 +4,8 @@ import { type NpmManifest, isNpmPackage } from '../../manifest.ts';
 import { normalizeRepository } from '../bump-vendored.ts';
 import { isUnder } from '../bump-selector.ts';
 import { NEVER_RELEASED_GENERATIONS, parseGenerationName } from '../generation-names.ts';
+import { consumerModuleKinds } from '../module-kind.ts';
+import type { PackageJson } from '../npm.ts';
 import { loadVersions } from '../versions.ts';
 
 /** The fields the facts add to each entry. A manifest entry that holds one throws, so none is silently shadowed. */
@@ -18,6 +20,7 @@ const DERIVED_FIELDS = [
   'fileLinks',
   'central',
   'generationLine',
+  'moduleKinds',
 ] as const;
 
 /** The top-level fields the facts add to the document; a manifest that holds one throws, as for `DERIVED_FIELDS`. */
@@ -97,6 +100,7 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
           fileLinks: fileLinks(key, packageJson, manifest),
           ...(entry.kind === 'published' && central?.[key] !== undefined ? { central: central[key] } : {}),
           ...lineOf(generation),
+          moduleKinds: isRecord(packageJson) ? consumerModuleKinds(packageJson as PackageJson) : [],
         },
       ];
     }),
@@ -267,9 +271,16 @@ type FhetestDeploymentFact = {
   readonly deployedAtBlock: number;
   readonly seededAtBlock: number;
 };
+type ForgeStdForkPinFact = {
+  readonly id: string;
+  readonly group: string;
+  readonly chainId: number;
+  readonly block: number;
+};
 type LiveChainsFacts = {
   readonly chainGroups: readonly LiveChainGroupFact[];
   readonly fhetestDeployments?: readonly FhetestDeploymentFact[];
+  readonly forgeStdForkPins?: readonly ForgeStdForkPinFact[];
 };
 
 /** Offline facts of `fhevm-chains.config.json` and `fhetest-deployments.json`, or undefined when absent/malformed. */
@@ -336,10 +347,36 @@ function liveChainsFacts(workspaceRoot: string): LiveChainsFacts | undefined {
     }
   }
 
+  const forgeStdForkPins = forgeStdForkPinsFact(workspaceRoot);
+
   return {
     chainGroups,
     ...(fhetestDeployments === undefined ? {} : { fhetestDeployments }),
+    ...(forgeStdForkPins === undefined ? {} : { forgeStdForkPins }),
   };
+}
+
+/** Numeric `forge-fork` block pins for `forge-fhevm-std` in `ALL_TESTS.json`, or undefined when absent/malformed. */
+function forgeStdForkPinsFact(workspaceRoot: string): readonly ForgeStdForkPinFact[] | undefined {
+  const testsPath = join(workspaceRoot, 'ALL_TESTS.json');
+  if (!existsSync(testsPath)) return undefined;
+  try {
+    const raw: unknown = JSON.parse(readFileSync(testsPath, 'utf8'));
+    if (!isRecord(raw)) return undefined;
+    const pins: ForgeStdForkPinFact[] = [];
+    for (const [id, test] of Object.entries(raw)) {
+      if (id === '$schema' || !isRecord(test)) continue;
+      if (test.package !== 'forge-fhevm-std' || !Array.isArray(test.chains)) continue;
+      for (const chain of test.chains) {
+        if (!isRecord(chain) || chain.runtime !== 'forge-fork' || typeof chain.block !== 'number') continue;
+        if (typeof chain.fhevm !== 'string' || typeof chain.chainid !== 'number') continue;
+        pins.push({ id, group: chain.fhevm, chainId: chain.chainid, block: chain.block });
+      }
+    }
+    return pins;
+  } catch {
+    return undefined;
+  }
 }
 
 /** `cleartext-config.json#appliesTo.generations`, or undefined when absent/malformed. */

@@ -1,0 +1,11 @@
+// VENDR-01.2: every local vendored copy across npm-manifest.json names the same source directory.
+self.packages.exists(k1,
+  has(self.packages[k1].vendored)
+  && self.packages[k1].vendored.exists(v1,
+       type(v1.source) == string
+       && self.packages.exists(k2,
+            has(self.packages[k2].vendored)
+            && self.packages[k2].vendored.exists(v2,
+                 type(v2.source) == string && v2.source != v1.source))))
+  ? [['./npm-manifest.json', 'local vendored copies name more than one source']]
+  : []

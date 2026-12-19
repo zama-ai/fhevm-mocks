@@ -5,11 +5,9 @@ import { loadPackages } from '../npm.ts';
 import { listOwnedSourceFiles } from '../paths.ts';
 import { type ScriptPackageUses, collectScriptPackageUses, rootDependencyBinaryIndex } from '../script-dependencies.ts';
 import {
-  validateDependencyGroupPlacement,
   validateDependencyOrder,
   validatePrivateRootPins,
   validateScriptDependencyDeclarations,
-  validateSiblingRanges,
   validateSourceImportDeclarations,
 } from './dependencies.ts';
 import { validatePinnedDependencies } from './pinned-dependencies.ts';
@@ -122,15 +120,14 @@ export function decideDepsr04(workspaceRoot: string, manifest: NpmManifest): Rul
 }
 
 /**
- * DEPSR-05: per-group dependencies stay in members (.1), sibling range parity (.2), and alphabetical dependency
- * ordering (.3).
+ * DEPSR-05: group placement (.1) and sibling range parity (.2) are decided by DEPSR-05.1.cel and DEPSR-05.2.cel;
+ * this decides alphabetical dependency ordering (.3).
  */
 export function decideDepsr05(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const packages = loadPackages(workspaceRoot, manifest);
-  const violations: Violation[] = [
-    ...validateDependencyGroupPlacement(packages).map((v): Violation => ({ ...v, subRule: 'DEPSR-05.1' })),
-    ...validateSiblingRanges(packages).map((v): Violation => ({ ...v, subRule: 'DEPSR-05.2' })),
-    ...validateDependencyOrder(packages).map((v): Violation => ({ ...v, subRule: 'DEPSR-05.3' })),
-  ];
+  const violations: Violation[] = validateDependencyOrder(packages).map((v): Violation => ({
+    ...v,
+    subRule: 'DEPSR-05.3',
+  }));
   return { violations, undecided: [] };
 }

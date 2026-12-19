@@ -1,0 +1,4 @@
+// PKGFR-02.3: npm-manifest.json#packages.<key>.type matches the module formats exported by package.json.
+self.packages.filter(k,
+  has(self.packages[k].type)
+  && self.packages[k].type != (self.packages[k].moduleKinds.size() == 2 ? 'dual' : self.packages[k].moduleKinds[0]))

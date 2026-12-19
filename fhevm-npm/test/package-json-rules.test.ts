@@ -173,9 +173,9 @@ test('PKGFR-02: an absent type is .1, a wrong consumer type .2, a wrong manifest
     'PKGFR-02.1 ./common',
     'PKGFR-02.2 ./host-contracts-cleartext/v14/test-consumer/cjs',
     // A changed type also changes the declared module formats.
-    'PKGFR-02.3 ./common/package.json',
-    'PKGFR-02.3 ./hardhat/v3/e2e/package.json',
-    'PKGFR-02.3 ./host-contracts-cleartext/v14/test-consumer/cjs/package.json',
+    'PKGFR-02.3 ./common',
+    'PKGFR-02.3 ./hardhat/v3/e2e',
+    'PKGFR-02.3 ./host-contracts-cleartext/v14/test-consumer/cjs',
   ]);
 });
 
@@ -237,8 +237,8 @@ test('PKGFR-04: key order is .1, scripts order .2, a // key .3', async () => {
   ]);
 });
 
-test('PKGFR-05: an engines.node out of form is .1, a @types/node of another major .2', () => {
-  const decision = onMutant(
+test('PKGFR-05: an engines.node out of form is .1, a @types/node of another major .2', async () => {
+  const result = await onMutantAsync(
     ['package.json', 'common/package.json'],
     () => {
       editJson(tree.root, 'package.json', (pkg) => void (pkg['engines']['node'] = '^22.0.0'));
@@ -246,9 +246,9 @@ test('PKGFR-05: an engines.node out of form is .1, a @types/node of another majo
         pkg['devDependencies']['@types/node'] = '^20.0.0';
       });
     },
-    () => decidePkgfr05(tree.root, tree.manifest()),
+    () => checkRule({ ruleId: 'PKGFR-05', workspaceRoot: tree.root }),
   );
-  assert.deepEqual(lines(decision).sort(), ['PKGFR-05.1 ./package.json', 'PKGFR-05.2 ./common/package.json']);
+  assert.deepEqual(result.findings.map((line) => line.split(':')[0]).sort(), ['PKGFR-05.1 .', 'PKGFR-05.2 ./common']);
 });
 
 test('PKGFR-05: an engines.node the loader refuses is not decided under .1', () => {

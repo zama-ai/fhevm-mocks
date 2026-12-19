@@ -1,10 +1,11 @@
-// CONSR-01.3: every registered consumer satisfies kind/member shape, privacy, non-empty test script, and direct directory file: link to the tested payload.
+// CONSR-01.3: every registered consumer satisfies kind/member shape, module-format match, privacy, non-empty test script, and direct directory file: link to the tested payload.
 self.packages.filter(k, self.packages[k].kind == 'published'
   && self.packages[k].npmDistributed
   && has(self.packages[k].consumerTests)
   && self.packages[k].consumerTests.exists(fmt,
        self.packages[k].consumerTests[fmt].exists(c, (c in self.packages) && (
-         !((!self.packages[c].member && self.packages[c].kind == 'standalone')
+         !(fmt in self.packages[c].moduleKinds)
+         || !((!self.packages[c].member && self.packages[c].kind == 'standalone')
            || (self.packages[c].member && (self.packages[c].kind == 'internal-consumer'
                || (self.packages[c].kind == 'published' && !self.packages[c].npmDistributed))))
          || (self.packages[c].kind != 'published'

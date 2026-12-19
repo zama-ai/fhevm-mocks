@@ -279,6 +279,62 @@
     {
       "id": "DEPSR-04.4",
       "message": "non-package must declare no dependencies"
+    },
+    {
+      "id": "VENDR-01.2",
+      "message": "every local vendored copy across npm-manifest.json must name the same source directory"
+    },
+    {
+      "id": "VENDR-01.7",
+      "message": "vendored[].reason does not match the copy kind or shipper package kind"
+    },
+    {
+      "id": "PKGFR-02.3",
+      "message": "npm-manifest.json#packages.<key>.type disagrees with the module formats exported by package.json"
+    },
+    {
+      "id": "PKGFR-05.1",
+      "message": "package declaring @types/node must define engines.node as `>= <major>[.<minor>[.<patch>]]`"
+    },
+    {
+      "id": "PKGFR-05.2",
+      "message": "@types/node version spec must match the minimum Node major in engines.node"
+    },
+    {
+      "id": "GENER-01.4",
+      "message": "local vendored destination under a generation family must sit under a live generation (current or previous)"
+    },
+    {
+      "id": "GENER-02.1",
+      "message": "package depends on a retired generation, or a package other than current depends on previous"
+    },
+    {
+      "id": "GENER-02.2",
+      "message": "current generation dev package may depend only on previous generation dev package itself, from devDependencies only"
+    },
+    {
+      "id": "GENER-02.3",
+      "message": "non-file: dependency naming a package shared across multiple generations of a family must be an exact version matching one generation"
+    },
+    {
+      "id": "PAYLR-01.1",
+      "message": "npm-distributed published package.json must declare \"files\" as a list of strings"
+    },
+    {
+      "id": "DEPSR-04.1",
+      "message": "private package declaring a root-declared dependency must repeat root's spec verbatim"
+    },
+    {
+      "id": "DEPSR-05.1",
+      "message": "dependency declared with different specs across dependency groups must not be declared in root"
+    },
+    {
+      "id": "DEPSR-05.2",
+      "message": "siblings in the same dependencyGroup must declare the same spec for any shared dependency"
+    },
+    {
+      "id": "LIVER-03.3",
+      "message": "forge-fhevm-std forge-fork block in ALL_TESTS.json is before seededAtBlock in fhetest-deployments.json"
     }
   ]
 }

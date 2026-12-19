@@ -1,6 +1,9 @@
-// CONSR-01.2: every registered consumer key in consumerTests exists in npm-manifest.json#packages.
+// CONSR-01.2: every npm-distributed published package declares at least one consumer per exported module format, and every consumer key exists in npm-manifest.json#packages.
 self.packages.filter(k, self.packages[k].kind == 'published'
   && self.packages[k].npmDistributed
-  && has(self.packages[k].consumerTests)
-  && self.packages[k].consumerTests.exists(fmt,
-       self.packages[k].consumerTests[fmt].exists(c, !(c in self.packages))))
+  && (!has(self.packages[k].consumerTests)
+      || self.packages[k].moduleKinds.exists(fmt,
+           !(fmt in self.packages[k].consumerTests)
+           || self.packages[k].consumerTests[fmt].size() == 0)
+      || self.packages[k].consumerTests.exists(fmt,
+           self.packages[k].consumerTests[fmt].exists(c, !(c in self.packages)))))

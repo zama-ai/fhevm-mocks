@@ -27,10 +27,10 @@ export function decidePaylr01(workspaceRoot: string, manifest: NpmManifest): Rul
     }
   }
 
-  // .1 (whitelist) and .3 (README.md on disk; LICENSE/README.md in files is decided by PAYLR-01.3.cel).
+  // .1 (whitelist; "files" presence/type is decided by PAYLR-01.1.cel) and .3 (README.md on disk; LICENSE/README.md in files is decided by PAYLR-01.3.cel).
   const pubFiles = inspectPublishedFiles(workspaceRoot, manifest);
   for (const v of pubFiles.violations) {
-    if (v.rule === PUBLISHED_FILES_RULE) {
+    if (v.rule === PUBLISHED_FILES_RULE && !v.message.includes('must declare "files"')) {
       violations.push({ ...v, subRule: 'PAYLR-01.1' });
     } else if (v.rule === REQUIRED_FILES_RULE && !v.message.includes('must list')) {
       violations.push({ ...v, subRule: 'PAYLR-01.3' });
