@@ -215,6 +215,36 @@ export function validateScripts(
       }
     }
 
+    // `fmt` and `fmt:check` are the formatting entry points: `fmt` must reach `prettier:write` (plus
+    // `forge:fmt` when defined), and `fmt:check` must reach `prettier:check` (plus `forge:fmt:check` when
+    // defined).
+    if (['dev', 'shared-helper', 'internal-consumer'].includes(pkg.inventory.kind)) {
+      if (scripts.fmt !== undefined && scripts.fmt.trim() !== '') {
+        const reachable = reachableScriptNames(scripts, 'fmt');
+        const expected = ['prettier:write', ...(scripts['forge:fmt'] !== undefined ? ['forge:fmt'] : [])];
+        for (const member of expected) {
+          if (reachable.has(member)) continue;
+          violations.push({
+            rule: 'NR-43',
+            packageKey: packageJsonPath(pkg.key),
+            message: `'fmt' does not reach '${member}'`,
+          });
+        }
+      }
+      if (scripts['fmt:check'] !== undefined && scripts['fmt:check'].trim() !== '') {
+        const reachable = reachableScriptNames(scripts, 'fmt:check');
+        const expected = ['prettier:check', ...(scripts['forge:fmt:check'] !== undefined ? ['forge:fmt:check'] : [])];
+        for (const member of expected) {
+          if (reachable.has(member)) continue;
+          violations.push({
+            rule: 'NR-43',
+            packageKey: packageJsonPath(pkg.key),
+            message: `'fmt:check' does not reach '${member}'`,
+          });
+        }
+      }
+    }
+
     // `build` is the optional everyday sweep, and its meaning is fixed: formatting gate, lint, then
     // compile, in lifecycle order. Only in-contract source-owning kinds: a published payload carries
     // no scripts of its own (NR-03), and the workspace root delegates to make.
@@ -290,9 +320,12 @@ export function validateScripts(
   }
 
   for (const pkg of packages) {
+    const scripts = pkg.packageJson.scripts ?? {};
     for (const script of ['prettier:check', 'prettier:write'] as const) {
-      const command = pkg.packageJson.scripts?.[script];
-      if (command === undefined || !prettierTargetsSolidity(command)) continue;
+      const command = scripts[script];
+      if (command === undefined) continue;
+      const expanded = expandNpmRunReferences(scripts, command, new Set([script]));
+      if (!prettierTargetsSolidity(expanded)) continue;
       violations.push({
         rule: 'NR-44',
         packageKey: packageJsonPath(pkg.key),
@@ -637,6 +670,16 @@ export function validatePrettierConfigs(
             packageKey: packageJsonPath(pkg.key),
             message: "workspace root must contain 'prettier.base.mjs'",
           });
+        } else {
+          const baseContents = readTextFile(join(pkg.directory, 'prettier.base.mjs'));
+          if (baseContents !== undefined && prettierConfigLoadsSolidityPlugin(baseContents)) {
+            violations.push({
+              rule: 'NR-44',
+              packageKey: packageJsonPath(pkg.key),
+              message:
+                "'prettier.base.mjs' must not load a Solidity Prettier plugin; Solidity formatting belongs to 'forge fmt'",
+            });
+          }
         }
         violations.push(...rootPrettierConfigViolations(pkg, configFiles, readTextFile));
       }
@@ -1057,13 +1100,47 @@ function isPrettierConfigFileName(fileName: string): boolean {
   );
 }
 
-/** Whole-line `//` comments and block comments: prose about a config is not a second source of truth. */
+/** Line (`//`) and block (`/* ... *\/`) comments removed, preserving string literals so `'http://...'` is untouched. */
 function withoutComments(contents: string): string {
-  return contents
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .split('\n')
-    .filter((line) => !/^\s*\/\//.test(line))
-    .join('\n');
+  let result = '';
+  let quote: "'" | '"' | '`' | undefined;
+  for (let i = 0; i < contents.length; i += 1) {
+    const ch = contents[i]!;
+    const next = contents[i + 1];
+    if (quote !== undefined) {
+      result += ch;
+      if (ch === '\\' && next !== undefined) {
+        result += next;
+        i += 1;
+      } else if (ch === quote) {
+        quote = undefined;
+      }
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      result += ch;
+      continue;
+    }
+    if (ch === '/' && next === '/') {
+      i += 2;
+      while (i < contents.length && contents[i] !== '\n') i += 1;
+      if (i < contents.length) result += '\n';
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      i += 2;
+      while (i < contents.length && !(contents[i] === '*' && contents[i + 1] === '/')) i += 1;
+      i += 1;
+      continue;
+    }
+    result += ch;
+  }
+  return result;
+}
+
+function prettierConfigLoadsSolidityPlugin(rawContents: string): boolean {
+  return /prettier-plugin-solidity\b/i.test(withoutComments(rawContents));
 }
 
 function isPrettierBaseReference(rawContents: string, expectedImport: string, commonjs: boolean): boolean {

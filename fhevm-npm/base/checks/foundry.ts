@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
 import { fileInPackage, packageJsonPath } from './package-names.ts';
 import { type ForgeConfigReader, forgeFmtSettings, memoizedForgeConfigReader } from '../forge-config.ts';
 import { packageDirectory } from '../paths.ts';
+import { type YamlValue, parseWorkflowYaml } from '../workflow-yaml.ts';
 
 export type FoundryInspection = {
   readonly actualVersion?: string;
@@ -65,6 +66,10 @@ export function inspectFoundry(
       packageKey: fileInPackage(key, '.foundry-version'),
       message: 'remove this file; the central pin is npm-manifest.json#foundry.version',
     });
+  }
+
+  if (expectedVersion !== undefined) {
+    validateWorkflowFoundryPins(workspaceRoot, expectedVersion, violations);
   }
 
   let actualVersion: string | undefined;
@@ -213,6 +218,86 @@ export function parseForgeVersion(output: string): string {
 
 function installedForgeVersion(): string {
   return execFileSync('forge', ['--version'], { encoding: 'utf8' });
+}
+
+function validateWorkflowFoundryPins(workspaceRoot: string, expectedVersion: string, violations: Violation[]): void {
+  const workflowsDir = workflowsDirectory(workspaceRoot);
+  if (workflowsDir === undefined) return;
+
+  const files = readdirSync(workflowsDir)
+    .filter((name) => name.endsWith('.yml') || name.endsWith('.yaml'))
+    .sort();
+
+  for (const name of files) {
+    const filePath = join(workflowsDir, name);
+    const rel = relative(workspaceRoot, filePath).split(sep).join(posix.sep);
+    const packageKey = rel.startsWith('..') ? `.github/workflows/${name}` : `./${rel}`;
+    let document: YamlValue;
+    try {
+      document = parseWorkflowYaml(readFileSync(filePath, 'utf8'));
+    } catch (error) {
+      violations.push({
+        rule: 'NR-29',
+        packageKey,
+        message: `unable to parse workflow while checking foundry.version: ${errorMessage(error)}`,
+      });
+      continue;
+    }
+
+    if (!isYamlRecord(document) || !isYamlRecord(document.jobs)) continue;
+    for (const [jobName, jobValue] of Object.entries(document.jobs)) {
+      if (!isYamlRecord(jobValue) || !Array.isArray(jobValue.steps)) continue;
+      for (const step of jobValue.steps) {
+        if (!isYamlRecord(step) || typeof step.uses !== 'string') continue;
+        if (!/^foundry-rs\/foundry-toolchain(?:@|$)/.test(step.uses)) continue;
+        const withBlock = isYamlRecord(step.with) ? step.with : undefined;
+        const version = typeof withBlock?.version === 'string' ? withBlock.version.trim() : undefined;
+        if (version === undefined || version.length === 0) {
+          violations.push({
+            rule: 'NR-29',
+            packageKey,
+            message: `job '${jobName}' uses foundry-toolchain without a 'version' pin; npm-manifest.json#foundry.version requires '${expectedVersion}'`,
+          });
+        } else if (!workflowFoundryVersionMatches(version, expectedVersion)) {
+          violations.push({
+            rule: 'NR-29',
+            packageKey,
+            message: `job '${jobName}' pins foundry-toolchain version '${version}'; npm-manifest.json#foundry.version requires '${expectedVersion}'`,
+          });
+        }
+      }
+    }
+  }
+}
+
+function workflowsDirectory(workspaceRoot: string): string | undefined {
+  const underWorkspace = join(workspaceRoot, '.github', 'workflows');
+  if (existsSync(underWorkspace)) return underWorkspace;
+  try {
+    const gitRoot = execFileSync('git', ['-C', workspaceRoot, 'rev-parse', '--show-toplevel'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    if (gitRoot.length > 0) {
+      const underGitRoot = join(gitRoot, '.github', 'workflows');
+      if (existsSync(underGitRoot)) return underGitRoot;
+    }
+  } catch {
+    // Not a git repository (e.g. temp-dir unit tests).
+  }
+  return undefined;
+}
+
+function workflowFoundryVersionMatches(workflowVersion: string, expectedVersion: string): boolean {
+  if (workflowVersion === expectedVersion) return true;
+  const normalizedWorkflow = workflowVersion.replace(/^v/, '');
+  if (!/^\d+\.\d+\.\d+$/.test(normalizedWorkflow)) return false;
+  const normalizedExpected = expectedVersion.replace(/^v/, '');
+  return normalizedExpected === normalizedWorkflow || normalizedExpected.startsWith(`${normalizedWorkflow}-`);
+}
+
+function isYamlRecord(value: YamlValue | undefined): value is Readonly<Record<string, YamlValue>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function errorMessage(error: unknown): string {

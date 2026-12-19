@@ -1037,6 +1037,137 @@ test('rejects Solidity targets in Prettier scripts', () => {
   );
 });
 
+test("requires 'fmt' and 'fmt:check' to reach Prettier and Forge formatting scripts", () => {
+  const noopFmt = loadedPackage(
+    './common',
+    { kind: 'shared-helper', name: '@scope/common-dev', private: true, member: true },
+    {
+      name: '@scope/common-dev',
+      private: true,
+      scripts: {
+        clean: 'rm -rf dist',
+        lint: 'eslint .',
+        'prettier:check': 'prettier --check .',
+        'prettier:write': 'prettier --write .',
+        fmt: 'echo done',
+        'fmt:check': 'echo done',
+      },
+    },
+  );
+  assert.deepEqual(
+    validateScripts([noopFmt], () => false),
+    [
+      {
+        rule: 'NR-43',
+        packageKey: './common/package.json',
+        message: "'fmt' does not reach 'prettier:write'",
+      },
+      {
+        rule: 'NR-43',
+        packageKey: './common/package.json',
+        message: "'fmt:check' does not reach 'prettier:check'",
+      },
+    ],
+  );
+
+  const missingForge = loadedPackage(
+    './sol',
+    { kind: 'internal-consumer', name: '@scope/sol-dev', private: true, member: true },
+    {
+      name: '@scope/sol-dev',
+      private: true,
+      scripts: {
+        clean: 'rm -rf out',
+        lint: 'eslint .',
+        'prettier:check': 'prettier --check .',
+        'prettier:write': 'prettier --write .',
+        'forge:fmt': 'forge fmt',
+        'forge:fmt:check': 'forge fmt --check',
+        'forge:lint': 'forge lint',
+        fmt: 'npm run prettier:write',
+        'fmt:check': 'npm run prettier:check',
+      },
+    },
+  );
+  assert.deepEqual(
+    validateScripts([missingForge], () => true),
+    [
+      {
+        rule: 'NR-43',
+        packageKey: './sol/package.json',
+        message: "'fmt' does not reach 'forge:fmt'",
+      },
+      {
+        rule: 'NR-43',
+        packageKey: './sol/package.json',
+        message: "'fmt:check' does not reach 'forge:fmt:check'",
+      },
+    ],
+  );
+
+  const wiredIndirectly = loadedPackage(
+    './sol',
+    { kind: 'internal-consumer', name: '@scope/sol-dev', private: true, member: true },
+    {
+      name: '@scope/sol-dev',
+      private: true,
+      scripts: {
+        clean: 'rm -rf out',
+        lint: 'eslint .',
+        'prettier:check': 'prettier --check .',
+        'prettier:write': 'prettier --write .',
+        'forge:fmt': 'forge fmt',
+        'forge:fmt:check': 'forge fmt --check',
+        'forge:lint': 'forge lint',
+        'fmt:js': 'npm run prettier:write',
+        fmt: 'npm run fmt:js && npm run forge:fmt',
+        'fmt:check': 'npm run prettier:check && npm run forge:fmt:check',
+      },
+    },
+  );
+  assert.deepEqual(
+    validateScripts([wiredIndirectly], () => true),
+    [],
+  );
+});
+
+test("follows same-package 'npm run' references when rejecting Solidity targets in Prettier scripts", () => {
+  const indirect = loadedPackage(
+    './e2e',
+    { kind: 'internal-consumer', name: '@scope/e2e-dev', private: true, member: true },
+    {
+      name: '@scope/e2e-dev',
+      private: true,
+      scripts: {
+        clean: 'rm -rf dist',
+        lint: 'eslint .',
+        'prettier:check': 'npm run prettier:check:sol',
+        'prettier:check:sol': 'prettier --check "contracts/**/*.sol"',
+        'prettier:write': 'npm run prettier:write:sol',
+        'prettier:write:sol': 'prettier --write "**/*.{ts,sol}"',
+        fmt: 'npm run prettier:write',
+        'fmt:check': 'npm run prettier:check',
+      },
+    },
+  );
+
+  assert.deepEqual(
+    validateScripts([indirect], () => false),
+    [
+      {
+        rule: 'NR-44',
+        packageKey: './e2e/package.json',
+        message: "'prettier:check' must not target Solidity; use 'forge:fmt:check'",
+      },
+      {
+        rule: 'NR-44',
+        packageKey: './e2e/package.json',
+        message: "'prettier:write' must not target Solidity; use 'forge:fmt'",
+      },
+    ],
+  );
+});
+
 test('recognizes Solidity extensions without matching unrelated text', () => {
   assert.equal(prettierTargetsSolidity('prettier --check "**/*.{js,sol,ts}"'), true);
   assert.equal(prettierTargetsSolidity('prettier --check contracts/FHE.sol'), true);
@@ -1244,6 +1375,95 @@ test("reserves 'prettier.base.mjs' for the workspace root, beside its own 'prett
         message: "'prettier.config.js' must contain: export { default } from './prettier.base.mjs';",
       },
     ],
+  );
+});
+
+test("accepts trailing inline '//' comments on prettier.config.js re-exports while preserving strings", () => {
+  const esm = loadedPackage(
+    './common',
+    { kind: 'shared-helper', name: '@scope/common-dev', private: true, member: true },
+    { type: 'module', scripts: { 'prettier:check': 'prettier --check .' } },
+  );
+  const cjs = loadedPackage(
+    './hardhat/v2/e2e',
+    { kind: 'internal-consumer', name: '@scope/e2e-dev', private: true, member: true },
+    { type: 'commonjs', scripts: { 'prettier:check': 'prettier --check .' } },
+  );
+  const badUrl = loadedPackage(
+    './bad',
+    { kind: 'shared-helper', name: '@scope/bad-dev', private: true, member: true },
+    { type: 'module', scripts: { 'prettier:check': 'prettier --check .' } },
+  );
+  const contentsByFile = new Map([
+    ['/workspace/common/prettier.config.js', "export { default } from '../prettier.base.mjs'; // shared\n"],
+    [
+      '/workspace/hardhat/v2/e2e/prettier.config.js',
+      "module.exports = import('../../../prettier.base.mjs').then((module) => module.default); // shared\n",
+    ],
+    ['/workspace/bad/prettier.config.js', "export { default } from 'http://example.com/prettier.base.mjs';\n"],
+  ]);
+
+  assert.deepEqual(
+    validatePrettierConfigs(
+      '/workspace',
+      [esm, cjs, badUrl],
+      (file) => contentsByFile.get(file),
+      () => ['prettier.config.js'],
+    ),
+    [
+      {
+        rule: 'NR-45',
+        packageKey: './bad/package.json',
+        message: "'prettier.config.js' must contain: export { default } from '../prettier.base.mjs';",
+      },
+    ],
+  );
+});
+
+test("rejects a Solidity Prettier plugin in workspace root 'prettier.base.mjs'", () => {
+  const root = loadedPackage(
+    '.',
+    { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+    { name: 'workspace', private: true },
+  );
+  const rootConfig = "export { default } from './prettier.base.mjs';\n";
+
+  const withPlugin = new Map([
+    ['/workspace/prettier.base.mjs', "export default { plugins: ['prettier-plugin-solidity'] };\n"],
+    ['/workspace/prettier.config.js', rootConfig],
+  ]);
+  assert.deepEqual(
+    validatePrettierConfigs(
+      '/workspace',
+      [root],
+      (file) => withPlugin.get(file),
+      () => ['prettier.base.mjs', 'prettier.config.js'],
+    ),
+    [
+      {
+        rule: 'NR-44',
+        packageKey: './package.json',
+        message:
+          "'prettier.base.mjs' must not load a Solidity Prettier plugin; Solidity formatting belongs to 'forge fmt'",
+      },
+    ],
+  );
+
+  const commentOnly = new Map([
+    [
+      '/workspace/prettier.base.mjs',
+      '// Never load prettier-plugin-solidity here.\nexport default { singleQuote: true };\n',
+    ],
+    ['/workspace/prettier.config.js', rootConfig],
+  ]);
+  assert.deepEqual(
+    validatePrettierConfigs(
+      '/workspace',
+      [root],
+      (file) => commentOnly.get(file),
+      () => ['prettier.base.mjs', 'prettier.config.js'],
+    ),
+    [],
   );
 });
 

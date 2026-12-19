@@ -212,6 +212,66 @@ test('ignores foundry.toml in a published package: it ships outside the workspac
   }
 });
 
+test('checks foundry-toolchain version pins in .github/workflows against npm-manifest.json', () => {
+  const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-foundry-'));
+  try {
+    mkdirSync(join(workspace, '.github', 'workflows'), { recursive: true });
+    writeFileSync(
+      join(workspace, '.github', 'workflows', 'ok.yml'),
+      [
+        'name: ok',
+        'jobs:',
+        '  build:',
+        '    steps:',
+        '      - name: Install Foundry',
+        '        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09',
+        '        with:',
+        '          version: v1.5.1',
+        '',
+      ].join('\n'),
+    );
+
+    const matching = inspectFoundry(workspace, manifest('1.5.1-v1.5.1'), () => 'forge Version: 1.5.1-v1.5.1\n');
+    assert.deepEqual(matching.violations, []);
+
+    writeFileSync(
+      join(workspace, '.github', 'workflows', 'release.yml'),
+      [
+        'name: release',
+        'jobs:',
+        '  release:',
+        '    steps:',
+        '      - name: Install Foundry',
+        '        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09',
+        '        with:',
+        '          version: v1.4.0',
+        '  unpinned:',
+        '    steps:',
+        '      - uses: foundry-rs/foundry-toolchain@v1',
+        '',
+      ].join('\n'),
+    );
+
+    const mismatched = inspectFoundry(workspace, manifest('1.5.1-v1.5.1'), () => 'forge Version: 1.5.1-v1.5.1\n');
+    assert.deepEqual(mismatched.violations, [
+      {
+        rule: 'NR-29',
+        packageKey: './.github/workflows/release.yml',
+        message:
+          "job 'release' pins foundry-toolchain version 'v1.4.0'; npm-manifest.json#foundry.version requires '1.5.1-v1.5.1'",
+      },
+      {
+        rule: 'NR-29',
+        packageKey: './.github/workflows/release.yml',
+        message:
+          "job 'unpinned' uses foundry-toolchain without a 'version' pin; npm-manifest.json#foundry.version requires '1.5.1-v1.5.1'",
+      },
+    ]);
+  } finally {
+    rmSync(workspace, { recursive: true, force: true });
+  }
+});
+
 function manifest(version: string, memberKind: 'shared-helper' | 'published' | 'standalone' = 'shared-helper') {
   return parseTestNpmManifest({
     foundry: { version },

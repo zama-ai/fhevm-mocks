@@ -4,7 +4,7 @@ import { flattenDiagnosticMessageText, parseConfigFileTextToJson } from 'typescr
 
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
-import { packageDirectory } from '../paths.ts';
+import { DOCS_DIRECTORY, packageDirectory } from '../paths.ts';
 
 const INTENTIONAL_MISSING = new Set([
   'node_modules',
@@ -17,7 +17,18 @@ const INTENTIONAL_MISSING = new Set([
   'tarballs',
 ]);
 
-const SKIP_DIRECTORIES = new Set(['node_modules', '_cjs', '_esm', '_types', '.next', 'out', 'cache', 'dependencies']);
+const SKIP_DIRECTORIES = new Set([
+  '.git',
+  DOCS_DIRECTORY,
+  'node_modules',
+  '_cjs',
+  '_esm',
+  '_types',
+  '.next',
+  'out',
+  'cache',
+  'dependencies',
+]);
 
 type TsConfig = {
   readonly extends?: unknown;
@@ -111,24 +122,24 @@ export function collectClaims(baseDirectory: string, config: TsConfig): readonly
 }
 
 function ownedTsconfigs(workspaceRoot: string, manifest: NpmManifest): readonly string[] {
-  const found = tsconfigsUnder(workspaceRoot, [], false);
-  for (const [key, entry] of Object.entries(manifest.packages)) {
-    if (key === '.' || (!entry.member && entry.kind !== 'non-package')) continue;
-    const directory = packageDirectory(workspaceRoot, key);
-    if (existsSync(directory)) tsconfigsUnder(directory, found, true);
-  }
+  const excludedDirectories = new Set(
+    (manifest.inventory?.exclude ?? []).map((key) => resolve(packageDirectory(workspaceRoot, key))),
+  );
+  const found: string[] = [];
+  tsconfigsUnder(resolve(workspaceRoot), found, excludedDirectories);
   return [...new Set(found)].sort();
 }
 
-function tsconfigsUnder(directory: string, found: string[], recurse: boolean): string[] {
+function tsconfigsUnder(directory: string, found: string[], excludedDirectories: ReadonlySet<string>): void {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const fullPath = join(directory, entry.name);
     if (entry.isDirectory()) {
-      if (recurse && !SKIP_DIRECTORIES.has(entry.name)) tsconfigsUnder(join(directory, entry.name), found, true);
+      if (SKIP_DIRECTORIES.has(entry.name) || excludedDirectories.has(fullPath)) continue;
+      tsconfigsUnder(fullPath, found, excludedDirectories);
     } else if (/^tsconfig.*\.json$/.test(entry.name)) {
-      found.push(join(directory, entry.name));
+      found.push(fullPath);
     }
   }
-  return found;
 }
 
 function referenceExists(target: string): boolean {
