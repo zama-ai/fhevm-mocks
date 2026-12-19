@@ -45,6 +45,16 @@ export type RepoRulesPlugin = {
   readonly celFacts?: (workspaceRoot: string, manifest: NpmManifest) => Readonly<Record<string, unknown>>;
 };
 
+/** Root configuration exported by `<workspaceRoot>/fhevm-npm.config.ts` (Hardhat v3 style). */
+export type FhevmNpmConfig = {
+  readonly plugins?: readonly RepoRulesPlugin[];
+};
+
+/** Identity helper giving `<workspaceRoot>/fhevm-npm.config.ts` full TypeScript type checking. */
+export function defineConfig(config: FhevmNpmConfig): FhevmNpmConfig {
+  return config;
+}
+
 /** Plugins active for a given manifest. */
 export function activePlugins(plugins: readonly RepoRulesPlugin[], manifest: NpmManifest): readonly RepoRulesPlugin[] {
   return plugins.filter((plugin) => plugin.enabled?.(manifest) ?? true);

@@ -1,15 +1,20 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { decideDeplr01, decideDeplr02, decideDeplr03, decideDeplr04 } from '../../base/checks/deployments-rules.ts';
+import {
+  decideDeplr01,
+  decideDeplr02,
+  decideDeplr03,
+  decideDeplr04,
+} from '../../fhevm-npm/base/checks/deployments-rules.ts';
 import {
   decideLiver01,
   decideLiver02,
   decideLiver03,
   decideLiver04,
   decideLiver05,
-} from '../../base/checks/live-chains-rules.ts';
-import type { RepoRulesPlugin } from '../../plugins/contract.ts';
+} from '../../fhevm-npm/base/checks/live-chains-rules.ts';
+import type { RepoRulesPlugin } from '../../fhevm-npm/plugins/contract.ts';
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

@@ -48,8 +48,8 @@ import {
   decidePkgfr04,
   decidePkgfr05,
 } from '../base/checks/package-json-rules.ts';
+import { getCachedWorkspacePlugins, loadWorkspacePlugins } from '../plugins/config.ts';
 import { mergePluginDeciders } from '../plugins/contract.ts';
-import { ALL_PLUGINS } from '../repo-plugins/index.ts';
 import { type RegPrompt, regFixingHowtos, regLookup, regPrompts } from '../base/reg.ts';
 import { isJsonBookRuleId, jsonBooksExamples, jsonBooksPhrase } from '../base/json-rule-books.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
@@ -247,7 +247,10 @@ const CORE_RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => Rule
   'DEPSR-05': (input: RuleChecksInput) => decideDepsr05(input.workspaceRoot, input.manifest),
 };
 
-const RULE_CHECKS = mergePluginDeciders(CORE_RULE_CHECKS, ALL_PLUGINS);
+/** The repository of this validator, which holds the rule books, whatever the root it checks. */
+const VALIDATOR_REPOSITORY = join(import.meta.dirname, '..', '..');
+
+const RULE_CHECKS = mergePluginDeciders(CORE_RULE_CHECKS, getCachedWorkspacePlugins(VALIDATOR_REPOSITORY));
 
 /**
  * Whether `check --rule <ID> --json` decides the rule: its book is one `--json` covers, and a decider exists for it, a
@@ -264,9 +267,6 @@ export function jsonDecidesRule(ruleId: string): boolean {
 function decided(violations: readonly Violation[]): RuleDecision {
   return { violations, undecided: [] };
 }
-
-/** The repository of this validator, which holds the rule books, whatever the root it checks. */
-const VALIDATOR_REPOSITORY = join(import.meta.dirname, '..', '..');
 
 /** The rule books and their kinds, in the validator's repository: they say which IDs are rules. */
 const BOOKS: RuleBooks = {
@@ -372,7 +372,9 @@ async function decideChecks(input: CheckRuleInput): Promise<RuleOutcome> {
   } catch (error) {
     return undecided(`the CEL rules cannot be read, so ${ruleId} is not decided: ${errorMessage(error)}`);
   }
-  const checks = RULE_CHECKS[ruleId] ?? (celRules.length > 0 ? () => decided([]) : undefined);
+  const plugins = await loadWorkspacePlugins(input.workspaceRoot);
+  const ruleChecks = mergePluginDeciders(CORE_RULE_CHECKS, plugins);
+  const checks = ruleChecks[ruleId] ?? (celRules.length > 0 ? () => decided([]) : undefined);
   if (checks === undefined) return undecided(noCheckReason(ruleId, entry.text));
 
   let raw: unknown;
@@ -407,7 +409,7 @@ async function decideChecks(input: CheckRuleInput): Promise<RuleOutcome> {
   let cel: readonly Violation[] = [];
   if (celRules.length > 0) {
     try {
-      const evaluated = celEvaluation(celRules, celFacts(input.workspaceRoot, manifest));
+      const evaluated = celEvaluation(celRules, celFacts(input.workspaceRoot, manifest, plugins));
       cel = evaluated.violations;
       for (const each of evaluated.undecided) {
         reasons.push(`the CEL rule ${each.id} could not run${where}: ${each.reason}`);

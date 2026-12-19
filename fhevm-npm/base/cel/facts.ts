@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 import { type NpmManifest, isNpmPackage } from '../../manifest.ts';
+import { getCachedWorkspacePlugins } from '../../plugins/config.ts';
 import { type RepoRulesPlugin, mergePluginCelFacts } from '../../plugins/contract.ts';
-import { ALL_PLUGINS } from '../../repo-plugins/index.ts';
 import { normalizeRepository } from '../bump-vendored.ts';
 import { isUnder } from '../bump-selector.ts';
 import { NEVER_RELEASED_GENERATIONS, parseGenerationName } from '../generation-names.ts';
@@ -54,7 +54,7 @@ const DERIVED_TOP_LEVEL_FIELDS = ['releaseLine', 'releaseLineNote', 'testPorts']
 export function celFacts(
   workspaceRoot: string,
   manifest: NpmManifest,
-  plugins: readonly RepoRulesPlugin[] = ALL_PLUGINS,
+  plugins: readonly RepoRulesPlugin[] = getCachedWorkspacePlugins(workspaceRoot),
 ): Readonly<Record<string, unknown>> {
   for (const field of DERIVED_TOP_LEVEL_FIELDS) {
     if (field in manifest) throw new Error(`the manifest holds '${field}', a field the CEL facts derive`);

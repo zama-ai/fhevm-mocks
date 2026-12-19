@@ -6,6 +6,7 @@ import test from 'node:test';
 import { celFacts } from '../base/cel/facts.ts';
 import { celEvaluation, readCelRules } from '../base/cel/rules.ts';
 import { loadNpmManifest, type NpmManifest } from '../manifest.ts';
+import { loadWorkspacePlugins } from '../plugins/config.ts';
 import {
   BUILTIN_PLUGINS,
   activePlugins,
@@ -13,7 +14,6 @@ import {
   mergePluginDeciders,
   type RepoRulesPlugin,
 } from '../plugins/index.ts';
-import { ALL_PLUGINS, REPO_PLUGINS } from '../repo-plugins/index.ts';
 
 const WORKSPACE_ROOT = join(import.meta.dirname, '..', '..');
 const TOOL_ROOT = join(WORKSPACE_ROOT, 'fhevm-npm');
@@ -30,20 +30,21 @@ function collectTsFiles(dir: string): string[] {
 
 const REPO_PLUGIN_IMPORT = /\bfrom\s+['"][^'"]*repo-plugins\//;
 
-test('boundary: built-in plugins never import from repo-plugins/', () => {
-  for (const file of collectTsFiles(join(TOOL_ROOT, 'plugins'))) {
+test('boundary: no file anywhere inside fhevm-npm/ statically imports from repo-plugins/', () => {
+  for (const file of collectTsFiles(TOOL_ROOT)) {
     const source = readFileSync(file, 'utf8');
-    assert.ok(!REPO_PLUGIN_IMPORT.test(source), `${file} must not import from repo-plugins/`);
+    assert.ok(!REPO_PLUGIN_IMPORT.test(source), `${file} must not statically import from repo-plugins/`);
   }
 });
 
-test('boundary: base/ never imports from repo-plugins/ except the celFacts plugin registry entry point', () => {
-  const allowed = join(TOOL_ROOT, 'base', 'cel', 'facts.ts');
-  for (const file of collectTsFiles(join(TOOL_ROOT, 'base'))) {
-    if (file === allowed) continue;
-    const source = readFileSync(file, 'utf8');
-    assert.ok(!REPO_PLUGIN_IMPORT.test(source), `${file} must not import from repo-plugins/`);
-  }
+test('loadWorkspacePlugins loads fhevm-npm.config.ts dynamically from the workspace root', async () => {
+  const plugins = await loadWorkspacePlugins(WORKSPACE_ROOT);
+  const names = plugins.map((p) => p.name);
+  assert.ok(names.includes('foundry'));
+  assert.ok(names.includes('generations'));
+  assert.ok(names.includes('vendoring'));
+  assert.ok(names.includes('documentation'));
+  assert.ok(names.includes('fhevm-mocks'));
 });
 
 test('activePlugins disables manifest-gated built-in plugins when their manifest section is absent', () => {
@@ -78,9 +79,10 @@ test('mergePluginDeciders and mergePluginCelFacts reject duplicate rule IDs and 
   );
 });
 
-test('celFacts with zero plugins omits repo-specific facts while all CEL rules still evaluate cleanly', () => {
+test('celFacts with zero plugins omits repo-specific facts while all CEL rules still evaluate cleanly', async () => {
   const manifest = loadNpmManifest(join(WORKSPACE_ROOT, 'npm-manifest.json'));
-  const withPlugins = celFacts(WORKSPACE_ROOT, manifest, ALL_PLUGINS);
+  const loaded = await loadWorkspacePlugins(WORKSPACE_ROOT);
+  const withPlugins = celFacts(WORKSPACE_ROOT, manifest, loaded);
   assert.ok('liveChains' in withPlugins);
   assert.ok('cleartextGenerations' in withPlugins);
 
@@ -93,5 +95,4 @@ test('celFacts with zero plugins omits repo-specific facts while all CEL rules s
   const result = celEvaluation(rules, withoutPlugins);
   assert.deepEqual(result.undecided, []);
   assert.deepEqual(result.violations, []);
-  assert.equal(REPO_PLUGINS.length, 1);
 });
