@@ -107,8 +107,18 @@ test('GENER-01.1: a family with no previous generation, from the schema', async 
     () => editJson('npm-manifest.json', (manifest) => delete manifest['generations'][FAMILY]['previous']),
     () => decideGener01(tree.root, tree.manifest()),
   );
-  // With no previous generation, v13 is retired: its appliesTo entry and its copies are findings too.
-  assert.deepEqual(subRules(decision).sort(), ['GENER-01.1', 'GENER-01.3', 'GENER-01.4', 'GENER-01.4']);
+  // With no previous generation, v13 is retired: its copies are findings in TS (GENER-01.3 is in CEL).
+  assert.deepEqual(subRules(decision).sort(), ['GENER-01.1', 'GENER-01.4', 'GENER-01.4']);
+});
+
+test('GENER-01.1: a family with no previous generation is a stop item, since only the user names one', async () => {
+  const lines = await onMutant(
+    ['npm-manifest.json'],
+    () => editJson('npm-manifest.json', (manifest) => delete manifest['generations'][FAMILY]['previous']),
+    () => replyLines('GENER-01'),
+  );
+  assert.ok(lines.includes('stop GENER-01.1'), lines.join(', '));
+  assert.ok(!lines.includes('fix GENER-01.1'), lines.join(', '));
 });
 
 test('GENER-01.1: a third generation, from the schema', async () => {
@@ -157,15 +167,15 @@ test('GENER-01.3: appliesTo.generations names a retired generation and omits a l
   const wrong = await onMutant(
     ['cleartext-config.json'],
     () => editJson('cleartext-config.json', (config) => void (config['appliesTo']['generations'] = ['v12', 'v14'])),
-    () => decideGener01(tree.root, tree.manifest()),
+    () => replyLines('GENER-01'),
   );
-  assert.deepEqual(subRules(wrong), ['GENER-01.3', 'GENER-01.3']);
+  assert.ok(wrong.includes('fix GENER-01.3'), wrong.join(', '));
   const reordered = await onMutant(
     ['cleartext-config.json'],
     () => editJson('cleartext-config.json', (config) => void (config['appliesTo']['generations'] = ['v14', 'v13'])),
-    () => decideGener01(tree.root, tree.manifest()),
+    () => replyLines('GENER-01'),
   );
-  assert.deepEqual(subRules(reordered), []);
+  assert.deepEqual(reordered, []);
 });
 
 test('GENER-01.4: a vendored destination under a retired generation', () => {
@@ -259,38 +269,41 @@ test('GENER-02.3: a range over the name the generations share', async () => {
   assert.deepEqual(subRules(decision), ['GENER-02.3']);
 });
 
-test('GENER-02.4: the previous payload is a member, or a dev package names no manifest package as its payload', () => {
-  const member = mutantManifest((value) => void (value['packages'][`${PREVIOUS}/pkg`]['member'] = true));
-  assert.deepEqual(subRules(decideGener02(tree.root, member)), ['GENER-02.4']);
-  const nowhere = mutantManifest(
-    (value) => void (value['packages'][PREVIOUS]['publishedRelPath'] = `${PREVIOUS}/nope`),
+test('GENER-02.4 (CEL): the previous payload is a member, or a dev package names no manifest package as its payload', async () => {
+  const member = await onMutant(
+    ['npm-manifest.json'],
+    () => editJson('npm-manifest.json', (m) => void (m['packages'][`${PREVIOUS}/pkg`]['member'] = true)),
+    () => replyLines('GENER-02'),
   );
-  assert.deepEqual(subRules(decideGener02(tree.root, nowhere)), ['GENER-02.4']);
+  assert.ok(member.includes('fix GENER-02.4'), member.join(', '));
+  const nowhere = await onMutant(
+    ['npm-manifest.json'],
+    () => editJson('npm-manifest.json', (m) => void (m['packages'][PREVIOUS]['publishedRelPath'] = `${PREVIOUS}/nope`)),
+    () => replyLines('GENER-02'),
+  );
+  assert.ok(nowhere.includes('fix GENER-02.4'), nowhere.join(', '));
 });
 
-test('GENER-02.5: the current generation has no test:upgrade, or the previous one has one', async () => {
+test('GENER-02.5 (CEL): the current generation has no test:upgrade, or the previous one has test:upgrade or test:upgrade:*', async () => {
   const none = await onMutant(
     [`${FAMILY}/v14/package.json`],
     () => editJson(`${FAMILY}/v14/package.json`, (pkg) => void delete pkg['scripts']['test:upgrade']),
-    () => decideGener02(tree.root, tree.manifest()),
+    () => replyLines('GENER-02'),
   );
-  assert.deepEqual(subRules(none), ['GENER-02.5']);
+  assert.ok(none.includes('fix GENER-02.5'), none.join(', '));
   const left = await onMutant(
     [`${FAMILY}/v13/package.json`],
     () => editJson(`${FAMILY}/v13/package.json`, (pkg) => void (pkg['scripts']['test:upgrade'] = 'node upgrade.ts')),
-    () => decideGener02(tree.root, tree.manifest()),
+    () => replyLines('GENER-02'),
   );
-  assert.deepEqual(subRules(left), ['GENER-02.5']);
-});
-
-test('GENER-02.5: a test:upgrade:* script left on the previous generation passes today (GENEI-05)', async () => {
-  const decision = await onMutant(
+  assert.ok(left.includes('fix GENER-02.5'), left.join(', '));
+  const prefixed = await onMutant(
     [`${FAMILY}/v13/package.json`],
     () =>
       editJson(`${FAMILY}/v13/package.json`, (pkg) => void (pkg['scripts']['test:upgrade:fast'] = 'node upgrade.ts')),
-    () => decideGener02(tree.root, tree.manifest()),
+    () => replyLines('GENER-02'),
   );
-  assert.deepEqual(subRules(decision), []);
+  assert.ok(prefixed.includes('fix GENER-02.5'), prefixed.join(', '));
 });
 
 /** A git that answers the parity check: every ref resolves, and `diff` prints `changed`. */
@@ -333,8 +346,13 @@ function parityManifest(differs: readonly string[]): NpmManifest {
 test('GENER-03: a changed file not in differs is .1, a listed file equal to the pin .2, a missing pin .3', () => {
   assert.deepEqual(subRules(decideGener03('/repo', parityManifest([]), fakeGit(['a.ts']))), ['GENER-03.1']);
   assert.deepEqual(subRules(decideGener03('/repo', parityManifest(['b.ts']), fakeGit([]))), ['GENER-03.2']);
-  assert.deepEqual(subRules(decideGener03('/repo', parityManifest([]), fakeGit([], true))), ['GENER-03.3']);
   assert.deepEqual(subRules(decideGener03('/repo', parityManifest(['a.ts']), fakeGit(['a.ts']))), []);
+});
+
+test('GENER-03.3: a pin the clone lacks is reported, not a fix item', () => {
+  const decision = decideGener03('/repo', parityManifest([]), fakeGit([], true));
+  assert.deepEqual(subRules(decision), []);
+  assert.ok(decision.undecided.some((line) => /^GENER-03\.3: pin\.commit .+ is not in this clone/.test(line)));
 });
 
 test('GENER-03: the reply reports .4, which no check reads, even when .1 to .3 hold', () => {

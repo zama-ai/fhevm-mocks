@@ -8,7 +8,6 @@ params:
 issues:
   - GENEI-03
   - GENEI-04
-  - GENEI-05
   - GENEI-06
   - GENEI-10
 ---

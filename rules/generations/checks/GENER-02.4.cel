@@ -1,0 +1,15 @@
+// GENER-02.4: each family dev package names a manifest payload; current payload has member=true, previous has member=false.
+!has(self.generations) ? [] :
+  self.generations.filter(f,
+    (self.generations[f].current in self.packages)
+    && (!has(self.packages[self.generations[f].current].publishedRelPath)
+        || !(self.packages[self.generations[f].current].publishedRelPath in self.packages)
+        || self.packages[self.packages[self.generations[f].current].publishedRelPath].member != true))
+    .map(f, [self.generations[f].current, 'current payload must exist and have member=true'])
+  + self.generations.filter(f,
+    has(self.generations[f].previous)
+    && (self.generations[f].previous.path in self.packages)
+    && (!has(self.packages[self.generations[f].previous.path].publishedRelPath)
+        || !(self.packages[self.generations[f].previous.path].publishedRelPath in self.packages)
+        || self.packages[self.packages[self.generations[f].previous.path].publishedRelPath].member != false))
+    .map(f, [self.generations[f].previous.path, 'previous payload must exist and have member=false'])

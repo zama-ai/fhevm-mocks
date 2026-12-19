@@ -4,22 +4,6 @@
 
 Each issue is a change to the code repository, and a new or tighter check fails first. This page holds the full text of the live issues of the group, from [README.md](../README.md).
 
-<a id="genei-01"></a>
-
-## GENEI-01: check generations lets a previous generation nested in the current one pass `[TODO]`
-
-> The loader accepts a `previous.path` below the `current` folder.
-
-#### Gap
-
-The loader of `npm-manifest.json` checks that `current` and `previous.path` differ and lie below the family folder, not that each is its own folder: `./host-contracts-cleartext/v14/old` as `previous.path` passes.
-
-#### Fix
-
-A test fails first on that manifest. Then the loader refuses a generation folder at or below the other one.
-
-Affects GENER-01.2.
-
 <a id="genei-02"></a>
 
 ## GENEI-02: check generations skips a copy written at the generation folder itself `[TODO]`
@@ -67,22 +51,6 @@ In `fhevm-npm/base/checks/generations.ts` `resolveTarget`, a `file:` spec ending
 A test fails first on a `file:` tarball of the previous payload. Then the check reads the package the tarball holds.
 
 Affects GENER-02.1.
-
-<a id="genei-05"></a>
-
-## GENEI-05: check generations reads only test:upgrade `[TODO]`
-
-> A `test:upgrade:<name>` script on the previous dev package passes.
-
-#### Gap
-
-`fhevm-npm/base/checks/generations.ts` `hasUpgradeSuite` reads the script `test:upgrade` only, so a `test:upgrade:fast` left on the previous dev package passes.
-
-#### Fix
-
-A test fails first on that script. Then `rules/generations/checks/GENER-02.5.cel` refuses every script of the previous dev package whose name is `test:upgrade` or starts with `test:upgrade:`, and the TypeScript check it replaces leaves in the same commit pair.
-
-Affects GENER-02.5.
 
 <a id="genei-06"></a>
 
@@ -217,39 +185,3 @@ Affects GENER-03.4.
 A test fails first on a hand-written copy of a value. Then `check --rule GENER-04` reads the files that hold one.
 
 Affects GENER-04.2.
-
-<a id="genei-15"></a>
-
-## GENEI-15: A family with no previous generation is a fix item `[TODO]`
-
-> The reply asks an agent to fix a missing previous, which only the user can choose.
-
-#### Gap
-
-`check --rule GENER-01` gives a family with no `previous` as a "fix" item. Naming a previous generation is part of a
-rotation, which an agent makes only when the user asks (GENER-05.1), so the agent cannot fix it.
-
-#### Fix
-
-A test fails first on a family with no `previous`. Then the decider gives that finding as a "stop" item; an unknown
-key stays a "fix" item.
-
-Affects GENER-01.1.
-
-<a id="genei-16"></a>
-
-## GENEI-16: A pin missing from the clone is a fix item `[TODO]`
-
-> The reply asks to fix the repository when the clone lacks the pinned commit.
-
-#### Gap
-
-`check --rule GENER-03` gives a pinned commit, tag or branch that the clone lacks as a "fix" item. The repository is
-right; the clone is short of history, and editing the pin would hide it.
-
-#### Fix
-
-A test fails first on a clone that lacks `pin.commit`. Then the decider gives that finding as a "report" item that
-says to fetch the branch.
-
-Affects GENER-03.3.

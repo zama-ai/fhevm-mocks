@@ -33,4 +33,4 @@ one entry: `./fhevm-npm-cli reg <ID>` prints it.
 ## Verify
 
 - `./fhevm-npm-cli check --rule GENER-<NN> --root . --json` for each rule. GENER-03 reads the git history: a clone
-  that lacks the pinned commit or branch gives a finding.
+  that lacks the pinned commit or branch is reported as undecided.

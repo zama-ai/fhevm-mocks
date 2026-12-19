@@ -1,0 +1,15 @@
+// GENER-02.5: current dev package defines non-empty test:upgrade; previous dev package defines no test:upgrade or test:upgrade:* script.
+!has(self.generations) ? [] :
+  self.generations.filter(f,
+    (self.generations[f].current in self.packages)
+    && (!has(self.packages[self.generations[f].current].packageJson.scripts)
+        || !('test:upgrade' in self.packages[self.generations[f].current].packageJson.scripts)
+        || self.packages[self.generations[f].current].packageJson.scripts['test:upgrade'].trim() == ''))
+    .map(f, [self.generations[f].current, 'missing non-empty test:upgrade script'])
+  + self.generations.filter(f,
+    has(self.generations[f].previous)
+    && (self.generations[f].previous.path in self.packages)
+    && has(self.packages[self.generations[f].previous.path].packageJson.scripts)
+    && self.packages[self.generations[f].previous.path].packageJson.scripts.exists(s,
+         s == 'test:upgrade' || s.startsWith('test:upgrade:')))
+    .map(f, [self.generations[f].previous.path, 'previous generation must not define test:upgrade or test:upgrade:*'])

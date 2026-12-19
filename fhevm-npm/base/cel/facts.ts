@@ -21,7 +21,13 @@ const DERIVED_FIELDS = [
 ] as const;
 
 /** The top-level fields the facts add to the document; a manifest that holds one throws, as for `DERIVED_FIELDS`. */
-const DERIVED_TOP_LEVEL_FIELDS = ['releaseLine', 'releaseLineNote', 'testPorts', 'liveChains'] as const;
+const DERIVED_TOP_LEVEL_FIELDS = [
+  'releaseLine',
+  'releaseLineNote',
+  'testPorts',
+  'liveChains',
+  'cleartextGenerations',
+] as const;
 
 /**
  * The document CEL rules read as `self`: the workspace manifest, each entry with
@@ -97,12 +103,14 @@ export function celFacts(workspaceRoot: string, manifest: NpmManifest): Readonly
   );
   const testPorts = testPortsFacts(workspaceRoot, manifest);
   const liveChains = liveChainsFacts(workspaceRoot);
+  const cleartextGenerations = cleartextGenerationsFact(workspaceRoot);
   return JSON.parse(
     JSON.stringify({
       ...manifest,
       ...releaseLine(manifest),
       ...(testPorts === undefined ? {} : { testPorts }),
       ...(liveChains === undefined ? {} : { liveChains }),
+      ...(cleartextGenerations === undefined ? {} : { cleartextGenerations }),
       packages,
     }),
   ) as Readonly<Record<string, unknown>>;
@@ -332,4 +340,21 @@ function liveChainsFacts(workspaceRoot: string): LiveChainsFacts | undefined {
     chainGroups,
     ...(fhetestDeployments === undefined ? {} : { fhetestDeployments }),
   };
+}
+
+/** `cleartext-config.json#appliesTo.generations`, or undefined when absent/malformed. */
+function cleartextGenerationsFact(workspaceRoot: string): readonly string[] | undefined {
+  const filePath = join(workspaceRoot, 'cleartext-config.json');
+  if (!existsSync(filePath)) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'));
+    if (!isRecord(parsed) || !isRecord(parsed.appliesTo) || !Array.isArray(parsed.appliesTo.generations)) {
+      return undefined;
+    }
+    const gens = parsed.appliesTo.generations;
+    if (!gens.every((item): item is string => typeof item === 'string')) return undefined;
+    return gens;
+  } catch {
+    return undefined;
+  }
 }

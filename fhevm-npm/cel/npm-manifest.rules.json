@@ -125,6 +125,22 @@
       "message": "the central version is not on its generation's line, or on the branch release line"
     },
     {
+      "id": "GENER-01.2",
+      "message": "current and previous.path must be two distinct non-nested dev packages under their family folder"
+    },
+    {
+      "id": "GENER-01.3",
+      "message": "cleartext-config.json#appliesTo.generations must equal the two live generation folder names"
+    },
+    {
+      "id": "GENER-02.4",
+      "message": "current family payload must be a manifest member and previous family payload must be a manifest non-member"
+    },
+    {
+      "id": "GENER-02.5",
+      "message": "current dev package must define non-empty test:upgrade and previous dev package must define no test:upgrade or test:upgrade:*"
+    },
+    {
       "id": "PAYLR-01.2",
       "message": "published package.json must declare license BSD-3-Clause-Clear"
     },

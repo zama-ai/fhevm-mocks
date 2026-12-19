@@ -1,0 +1,8 @@
+// GENER-01.3: cleartext-config.json#appliesTo.generations equals the two live generation folder names of host-contracts-cleartext.
+(!has(self.cleartextGenerations) || !has(self.generations) || !('host-contracts-cleartext' in self.generations)) ? [] :
+  ((has(self.generations['host-contracts-cleartext'].previous)
+    && size(self.cleartextGenerations) == 2
+    && (self.generations['host-contracts-cleartext'].current.substring(size('./host-contracts-cleartext/')) in self.cleartextGenerations)
+    && (self.generations['host-contracts-cleartext'].previous.path.substring(size('./host-contracts-cleartext/')) in self.cleartextGenerations))
+    ? []
+    : ['./cleartext-config.json'])

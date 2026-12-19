@@ -1,0 +1,14 @@
+// GENER-01.2: current and previous.path are two distinct non-nested dev packages under their family folder.
+!has(self.generations) ? [] :
+  self.generations.filter(f,
+    !(self.generations[f].current in self.packages)
+    || self.packages[self.generations[f].current].kind != 'dev'
+    || !self.generations[f].current.startsWith('./' + f + '/')
+    || (has(self.generations[f].previous) && (
+         !(self.generations[f].previous.path in self.packages)
+         || self.packages[self.generations[f].previous.path].kind != 'dev'
+         || !self.generations[f].previous.path.startsWith('./' + f + '/')
+         || self.generations[f].previous.path == self.generations[f].current
+         || self.generations[f].previous.path.startsWith(self.generations[f].current + '/')
+         || self.generations[f].current.startsWith(self.generations[f].previous.path + '/'))))
+    .map(f, ['./npm-manifest.json', 'family ' + f])

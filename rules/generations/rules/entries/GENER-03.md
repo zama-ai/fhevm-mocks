@@ -8,7 +8,6 @@ params:
 issues:
   - GENEI-11
   - GENEI-13
-  - GENEI-16
 ---
 
 ## Rule

@@ -7,16 +7,9 @@ import { checkCleartextConfig } from '../../commands/check-cleartext-config.ts';
 import { checkJsonSchemas } from '../../commands/check-json-schemas.ts';
 import type { NpmManifest } from '../../manifest.ts';
 import type { SubRuleId, Violation } from '../diagnostics.ts';
-import { CLEARTEXT_CONFIG_FAMILY, cleartextConfigGenerations } from '../generate-cleartext-config.ts';
 import { loadPackages } from '../npm.ts';
 import { type GitRunner, inspectGenerationParity } from './generation-parity.ts';
-import {
-  validateGenerationCleartextConfig,
-  validateGenerationDependencies,
-  validateGenerationMemberFlags,
-  validateGenerationUpgradeSuite,
-  validateGenerationVendoredDestinations,
-} from './generations.ts';
+import { validateGenerationDependencies, validateGenerationVendoredDestinations } from './generations.ts';
 import { localVendoredManifest } from './vendored.ts';
 import type { RuleDecision } from './vendoring-rules.ts';
 
@@ -52,6 +45,13 @@ const GENER_02_ROUTES: Route = [
   [/^declares payload '.+', which is not a manifest package$/, 'GENER-02.4'],
   [/ 'test:upgrade'/, 'GENER-02.5'],
 ];
+
+/** A family with no previous generation: a person names one (GENEI-15). */
+const MISSING_PREVIOUS = /: missing required property 'previous'$/;
+
+/** A pinned commit, tag or branch that the clone lacks: the clone is short of history, not the repository wrong. */
+const CLONE_LACKS =
+  /^(pin\.commit .+ is not in this clone|pin\.tag .+ does not resolve in this clone|branch .+ resolves neither as )/;
 
 const GENER_03_ROUTES: Route = [
   [/, and is not listed in differs: /, 'GENER-03.1'],
@@ -91,20 +91,19 @@ export function decideGener01(workspaceRoot: string, manifest: NpmManifest): Rul
         ];
   const fromSchema: Violation[] = schema
     .filter((violation) => FAMILY_SCHEMA_ERROR.test(violation.message))
-    .map((violation) => ({ ...violation, subRule: 'GENER-01.1' as const }));
+    .map((violation) => ({
+      ...violation,
+      subRule: 'GENER-01.1' as const,
+      // Naming a previous generation is part of a rotation, which only the user asks for (GENER-05.1).
+      ...(MISSING_PREVIOUS.test(violation.message) ? { personDecides: true as const } : {}),
+    }));
 
   return {
     violations: [
       ...fromSchema,
+      // GENER-01.3 is decided by GENER-01.3.cel.
       ...routed(
-        [
-          ...validateGenerationCleartextConfig(
-            manifest,
-            CLEARTEXT_CONFIG_FAMILY,
-            cleartextConfigGenerations(workspaceRoot),
-          ),
-          ...validateGenerationVendoredDestinations(manifest, localVendoredManifest(manifest).destinations),
-        ],
+        validateGenerationVendoredDestinations(manifest, localVendoredManifest(manifest).destinations),
         GENER_01_ROUTES,
       ),
     ],
@@ -112,18 +111,11 @@ export function decideGener01(workspaceRoot: string, manifest: NpmManifest): Rul
   };
 }
 
-/** GENER-02: `check generations` decides .1 to .5; nothing decides .6 (GENEI-06) or .7 (GENEI-10). */
+/** GENER-02: `check generations` decides .1 to .3; GENER-02.4 and .5 are CEL; nothing decides .6 (GENEI-06) or .7 (GENEI-10). */
 export function decideGener02(workspaceRoot: string, manifest: NpmManifest): RuleDecision {
   const packages = loadPackages(workspaceRoot, manifest);
   return {
-    violations: routed(
-      [
-        ...validateGenerationDependencies(manifest, packages),
-        ...validateGenerationMemberFlags(manifest),
-        ...validateGenerationUpgradeSuite(manifest, packages),
-      ],
-      GENER_02_ROUTES,
-    ),
+    violations: routed(validateGenerationDependencies(manifest, packages), GENER_02_ROUTES),
     undecided: [
       'GENER-02.6 and GENER-02.7 are not decided: no check reads the Makefile or the `test` scripts (GENEI-06, GENEI-10)',
     ],
@@ -137,8 +129,14 @@ export function decideGener02(workspaceRoot: string, manifest: NpmManifest): Rul
 export function decideGener03(workspaceRoot: string, manifest: NpmManifest, git?: GitRunner): RuleDecision {
   const inspection = inspectGenerationParity(workspaceRoot, manifest, git);
   return {
-    violations: routed(inspection.violations, GENER_03_ROUTES),
+    violations: routed(
+      inspection.violations.filter((violation) => !CLONE_LACKS.test(violation.message)),
+      GENER_03_ROUTES,
+    ),
     undecided: [
+      ...inspection.violations
+        .filter((violation) => CLONE_LACKS.test(violation.message))
+        .map((violation) => `GENER-03.3: ${violation.message}`),
       ...inspection.notes.map((note) => `GENER-03 is not decided for ${note}`),
       'GENER-03.4 is not decided: no check reads why a file is listed in `differs` (GENEI-13)',
     ],

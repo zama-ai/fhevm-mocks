@@ -38,12 +38,12 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Generations
 
-| ID                                      | Short rule                                                                                                                         | Old number | Issues                                           |
-| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------- | ------------------------------------------------ |
-| [GENER-01](entries/GENER-01.md) `[GAP]` | Every place that names the generations of a family names exactly its two live ones.                                                |            | GENEI-01, GENEI-02, GENEI-12, GENEI-15           |
-| [GENER-02](entries/GENER-02.md) `[GAP]` | Only the current generation is used; the previous one serves the upgrade suite of the current one alone.                           |            | GENEI-03, GENEI-04, GENEI-05, GENEI-06, GENEI-10 |
-| [GENER-03](entries/GENER-03.md) `[GAP]` | The previous generation equals the commit its origin pins, except the files `differs` lists.                                       |            | GENEI-11, GENEI-13, GENEI-16                     |
-| [GENER-04](entries/GENER-04.md) `[GAP]` | `cleartext-config.json` is the only source of the cleartext values, and every face equals what `generate cleartext-config` writes. |            | GENEI-07, GENEI-14                               |
-| [GENER-05](entries/GENER-05.md) `[GAP]` | An agent makes a rotation only when the user asks, and a check command writes the workspace only through an option.                |            | GENEI-08, GENEI-09                               |
+| ID                                      | Short rule                                                                                                                         | Old number | Issues                                 |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------- | -------------------------------------- |
+| [GENER-01](entries/GENER-01.md) `[GAP]` | Every place that names the generations of a family names exactly its two live ones.                                                |            | GENEI-02, GENEI-12                     |
+| [GENER-02](entries/GENER-02.md) `[GAP]` | Only the current generation is used; the previous one serves the upgrade suite of the current one alone.                           |            | GENEI-03, GENEI-04, GENEI-06, GENEI-10 |
+| [GENER-03](entries/GENER-03.md) `[GAP]` | The previous generation equals the commit its origin pins, except the files `differs` lists.                                       |            | GENEI-11, GENEI-13                     |
+| [GENER-04](entries/GENER-04.md) `[GAP]` | `cleartext-config.json` is the only source of the cleartext values, and every face equals what `generate cleartext-config` writes. |            | GENEI-07, GENEI-14                     |
+| [GENER-05](entries/GENER-05.md) `[GAP]` | An agent makes a rotation only when the user asks, and a check command writes the workspace only through an option.                |            | GENEI-08, GENEI-09                     |
 
 <!-- END GENERATED INDEX -->
