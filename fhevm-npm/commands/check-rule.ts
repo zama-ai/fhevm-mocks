@@ -2,7 +2,7 @@ import type { NpmManifest, NpmManifestIssue } from '../manifest.ts';
 import type { SubRuleId, Violation } from '../base/diagnostics.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type UpstreamReaders, decideUpstream } from '../base/bump-vendored.ts';
+import type { UpstreamReaders } from '../base/bump-vendored.ts';
 import { celFacts } from '../base/cel/facts.ts';
 import { celEvaluation, readCelRules } from '../base/cel/rules.ts';
 import { inspectDistributionGuards } from '../base/checks/distribution-guards.ts';
@@ -12,11 +12,7 @@ import { type GitSyncOptions, inspectGitSync } from '../base/two-way.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
 import { inspectPathFormsInWorkspace } from '../base/checks/path-forms.ts';
 import { validateRepositoryRootUse } from '../base/checks/repository-root-use.ts';
-import {
-  type RuleDecision,
-  decideVendoringDeclaration,
-  vendoredOriginViolations,
-} from '../base/checks/vendoring-rules.ts';
+import type { RuleDecision } from '../base/checks/vendoring-rules.ts';
 import { isJsonObject } from '../base/json.ts';
 import type { Packer } from '../base/publish-pack.ts';
 import { decideVersr01, decideVersr02, decideVersr03, decideVersr04 } from '../base/checks/versioning-rules.ts';
@@ -27,20 +23,11 @@ import {
   decideLockr04,
   decideLockr05,
 } from '../base/checks/lockfiles-rules.ts';
-import {
-  decideGener01,
-  decideGener02,
-  decideGener03,
-  decideGener04,
-  decideGener05,
-} from '../base/checks/generations-rules.ts';
 import type { DeploymentsGit } from '../base/checks/deployments.ts';
-import { decideDeplr01, decideDeplr02, decideDeplr03, decideDeplr04 } from '../base/checks/deployments-rules.ts';
 import { decidePaylr01, decidePaylr03, decidePaylr04 } from '../base/checks/payload-contents-rules.ts';
 import { decideConsr01, decideConsr02, decideConsr03, decideConsr04 } from '../base/checks/consumer-tests-rules.ts';
 import {
   decideToolr01,
-  decideToolr02,
   decideToolr03,
   decideToolr04,
   decideToolr05,
@@ -53,16 +40,7 @@ import {
   decideDepsr04,
   decideDepsr05,
 } from '../base/checks/dependencies-rules.ts';
-import { decidePubapir01, decidePubapir02 } from '../base/checks/public-api-rules.ts';
-import { decideDocsr01, decideDocsr02, decideDocsr03, decideDocsr04 } from '../base/checks/docs-rules.ts';
-import {
-  type LiveChainsReaders,
-  decideLiver01,
-  decideLiver02,
-  decideLiver03,
-  decideLiver04,
-  decideLiver05,
-} from '../base/checks/live-chains-rules.ts';
+import type { LiveChainsReaders } from '../base/checks/live-chains-rules.ts';
 import {
   decidePkgfr01,
   decidePkgfr02,
@@ -70,6 +48,8 @@ import {
   decidePkgfr04,
   decidePkgfr05,
 } from '../base/checks/package-json-rules.ts';
+import { mergePluginDeciders } from '../plugins/contract.ts';
+import { ALL_PLUGINS } from '../repo-plugins/index.ts';
 import { type RegPrompt, regFixingHowtos, regLookup, regPrompts } from '../base/reg.ts';
 import { isJsonBookRuleId, jsonBooksExamples, jsonBooksPhrase } from '../base/json-rule-books.ts';
 import { errorMessage } from '../base/test-engine/utils.ts';
@@ -215,15 +195,12 @@ const RESULT_OF_EXIT_CODE: Readonly<Record<0 | 1 | 2, CheckResult['result']>> = 
 const RULE_ID = /^[A-Z]*R-\d{2,3}[a-z]?$/;
 
 /**
- * The validators of each rule that the CLI checks. Each tags the violations it emits with their sub-rule, and says
- * why a part of the rule is not decided.
+ * Core validators for rules owned by the core engine. Built-in sibling plugins (`fhevm-npm/plugins/*`) and
+ * repo-local plugins (`fhevm-npm/repo-plugins/*`) register their deciders via `mergePluginDeciders`.
  */
-const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecision | Promise<RuleDecision>>> = {
+const CORE_RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecision | Promise<RuleDecision>>> = {
   'TOPOR-01': (input: RuleChecksInput) => decided(inspectInventory(input.workspaceRoot, input.manifest).violations),
   'TOPOR-06': (input: RuleChecksInput) => decided(validateRepositoryRootUse({ workspaceRoot: input.workspaceRoot })),
-  'VENDR-01': (input: RuleChecksInput) => decideVendoringDeclaration(input.workspaceRoot, input.manifest),
-  'VENDR-02': (input: RuleChecksInput) => decided(vendoredOriginViolations(input.workspaceRoot, input.manifest)),
-  'VENDR-03': (input: RuleChecksInput) => decideUpstream(input.workspaceRoot, input.manifest, input.upstream),
   // The schema's findings on its fields are the loader's rejections, routed by loaderIssueSubRule (A4); the loader and
   // the schema reject the same values (TOPOR-02.5).
   'DISTR-01': () => decided([]),
@@ -251,22 +228,6 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'PKGFR-03': (input: RuleChecksInput) => decidePkgfr03(input.workspaceRoot, input.manifest),
   'PKGFR-04': (input: RuleChecksInput) => decidePkgfr04(input.workspaceRoot, input.manifest),
   'PKGFR-05': (input: RuleChecksInput) => decidePkgfr05(input.workspaceRoot, input.manifest),
-  'GENER-01': (input: RuleChecksInput) => decideGener01(input.workspaceRoot, input.manifest),
-  'GENER-02': () => decideGener02(),
-  // GENER-03 reads git history, read-only: a clone that lacks a commit, a tag or a branch the origin names is a finding.
-  'GENER-03': (input: RuleChecksInput) => decideGener03(input.workspaceRoot, input.manifest),
-  'GENER-04': (input: RuleChecksInput) => decideGener04(input.workspaceRoot, input.manifest),
-  'GENER-05': () => decideGener05(),
-  'LIVER-01': (input: RuleChecksInput) => decideLiver01(input.workspaceRoot, input.liveChains),
-  'LIVER-02': (input: RuleChecksInput) => decideLiver02(input.workspaceRoot),
-  'LIVER-03': () => decideLiver03(),
-  'LIVER-04': (input: RuleChecksInput) => decideLiver04(input.workspaceRoot, input.liveChains),
-  'LIVER-05': (input: RuleChecksInput) => decideLiver05(input.workspaceRoot, input.manifest, input.liveChains),
-  'DEPLR-01': (input: RuleChecksInput) => decideDeplr01(input.workspaceRoot),
-  'DEPLR-02': (input: RuleChecksInput) => decideDeplr02(input.workspaceRoot),
-  'DEPLR-03': (input: RuleChecksInput) => decideDeplr03(input.workspaceRoot),
-  'DEPLR-04': (input: RuleChecksInput) =>
-    decideDeplr04(input.workspaceRoot, { base: input.base, git: input.deploymentsGit }),
   'PAYLR-01': (input: RuleChecksInput) => decidePaylr01(input.workspaceRoot, input.manifest),
   'PAYLR-03': (input: RuleChecksInput) => decidePaylr03(input.workspaceRoot, input.manifest),
   'PAYLR-04': (input: RuleChecksInput) => decidePaylr04(input.workspaceRoot, input.manifest),
@@ -275,7 +236,6 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'CONSR-03': (input: RuleChecksInput) => decideConsr03(input.workspaceRoot, input.manifest),
   'CONSR-04': (input: RuleChecksInput) => decideConsr04(input.workspaceRoot, input.manifest),
   'TOOLR-01': (input: RuleChecksInput) => decideToolr01(input.workspaceRoot, input.manifest),
-  'TOOLR-02': (input: RuleChecksInput) => decideToolr02(input.workspaceRoot, input.manifest),
   'TOOLR-03': (input: RuleChecksInput) => decideToolr03(input.workspaceRoot, input.manifest),
   'TOOLR-04': (input: RuleChecksInput) => decideToolr04(input.workspaceRoot, input.manifest),
   'TOOLR-05': (input: RuleChecksInput) => decideToolr05(input.workspaceRoot, input.manifest),
@@ -285,13 +245,9 @@ const RULE_CHECKS: Readonly<Record<string, (input: RuleChecksInput) => RuleDecis
   'DEPSR-03': (input: RuleChecksInput) => decideDepsr03(input.workspaceRoot, input.manifest),
   'DEPSR-04': (input: RuleChecksInput) => decideDepsr04(input.workspaceRoot, input.manifest),
   'DEPSR-05': (input: RuleChecksInput) => decideDepsr05(input.workspaceRoot, input.manifest),
-  'PUBAPIR-01': (input: RuleChecksInput) => decidePubapir01(input.workspaceRoot),
-  'PUBAPIR-02': (input: RuleChecksInput) => decidePubapir02(input.workspaceRoot),
-  'DOCSR-01': (input: RuleChecksInput) => decideDocsr01(input.workspaceRoot, input.manifest),
-  'DOCSR-02': () => decideDocsr02(),
-  'DOCSR-03': (input: RuleChecksInput) => decideDocsr03(input.workspaceRoot),
-  'DOCSR-04': () => decideDocsr04(),
 };
+
+const RULE_CHECKS = mergePluginDeciders(CORE_RULE_CHECKS, ALL_PLUGINS);
 
 /**
  * Whether `check --rule <ID> --json` decides the rule: its book is one `--json` covers, and a decider exists for it, a
