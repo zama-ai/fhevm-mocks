@@ -6,11 +6,11 @@ disable-model-invocation: true
 
 # Track an issue
 
-Issues live in a registry folder of the kind `issues`, `rules/__issues__/`. The `reg` skill, in `.claude/skills/reg/SKILL.md`, gives the layout of the folder, the script, the checks, groups, IDs, and the steps to add, change, and retire an entry. This skill gives what only issues have. Read both.
+Issues live in a registry folder of the kind `issues`, either repo-local (`rules/__issues__/`, `rules/<book>/issues/`) or inside the core rule-books folder (`fhevm-npm/rules/<book>/issues/`). The `reg` skill, in `fhevm-npm/skills/reg/SKILL.md` (symlinked at `.claude/skills/reg/SKILL.md`), gives the layout of the folder, the script, the checks, groups, IDs, and the steps to add, change, and retire an entry. This skill gives what only issues have. Read both.
 
 This folder holds the settings of the kind:
 
-- `KIND.json`: the letter `I`, and the fields `title`, `short`, and `old`
+- `KIND.json`: the letter `I`, `"allowDeleteRetired": true`, and the fields `title`, `short`, and `old`
 - `TAGS.json`: the issue tags and their meanings
 
 Apply the `unslop` and `technical-writing` skills to every issue you write.
@@ -54,9 +54,14 @@ The field and the "Affects" line of the issue must name the same entries. The sc
 
 An issue that affects no entry, such as a question about the skills, has no "Affects" line.
 
-## Close an issue
+## Close and prune an issue
 
 1. Apply the decision or do the work.
 2. Remove the ID of the issue from the `issues` field of every entry it affects. Delete the field when it becomes empty.
 3. Retire the issue, as the `reg` skill says: the tag `RETIRED`, the short "No longer used.", or "Merged into <ID>." when another issue replaces it, and the same line as the only text, as a quote: `> No longer used.`
 4. Run the script on the folder of the issues and on the folder of every entry you changed.
+5. **Optional — delete retired issues from disk**: because `reg-issues/KIND.json` sets `"allowDeleteRetired": true`, you can prune retired issue files with:
+   ```sh
+   node fhevm-npm/skills/reg/generate-index.mjs --prune-retired <issues folder>
+   ```
+   This deletes all `tag: RETIRED` files under `entries/`, records or advances `next-id: <N>` in `README.md` front matter so deleted IDs can never be reused, and regenerates `README.md` and `groups/*`. When adding a new issue to a folder that declares `next-id: <N>`, assign ID `<PREFIX>I-<N>` and bump `next-id` to `<N + 1>`.

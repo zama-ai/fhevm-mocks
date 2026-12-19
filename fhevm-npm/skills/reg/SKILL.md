@@ -45,7 +45,7 @@ Before you merge, also add `--base <branch>`, with the branch that the change ta
 node .claude/skills/reg/generate-index.mjs --check --base main <registry folder>
 ```
 
-The script then reads `README.md` on that branch. Every ID indexed there must still have a file, and every ID retired there must stay retired. Without `--base`, an entry deleted together with its index row passes, because the files alone cannot show it.
+The script then reads `README.md` on that branch. Every ID indexed there must still have a file, and every ID retired there must stay retired — except for kinds whose `KIND.json` sets `"allowDeleteRetired": true` (currently `issues`), where `RETIRED` entries may be deleted with `--prune-retired` once `next-id: <N>` is recorded in `README.md` front matter (`next-id` never decreases and deleted IDs below it can never be reused). Without `--base`, an entry deleted together with its index row passes, because the files alone cannot show it.
 
 This script generates the index and the group pages, so rules R-02 and R-03 of `rules/global/rules/` apply to the index and to `groups/`. If the repository has `make generate`, add one run per registry folder to that target.
 
