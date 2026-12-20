@@ -99,6 +99,7 @@ Older books without `params` require `title`, `check` (`script | missing | impos
 - **Size to what the reader needs**: a few crisp sentences for simple rules, or structured `## Rule` paragraphs for multi-sub-rule entries.
 - **Keep defects out of rule prose**: track missing/loose checks in `<book>/issues/` (or legacy `evidence:`), never inline in the rule text.
 - **Make ❌ examples targeted**: show the exact mistake *this* rule prevents, not a nearby rule's mistake.
+- **Spell out intentional-failure rules**: when a check fails on purpose, say what stays red, what fixes it, and what must never be added to make it pass, with the reason.
 - **Review non-trivial rewrites**: use `blind-grading` (`../blind-grading/SKILL.md`) to verify prose meaning (M1–M11) and check fidelity (C1–C4) with fresh graders.
 
 ## Retire a rule
