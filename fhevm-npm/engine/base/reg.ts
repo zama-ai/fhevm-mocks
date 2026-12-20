@@ -65,13 +65,27 @@ type Book = {
   readonly head: string;
   readonly prefix: string;
   readonly kind: string;
+  readonly excludeFromAreaList: boolean;
+};
+
+/** One discovered registry kind from `reg-<kind>/KIND.json`. */
+export type RegKindInfo = {
+  readonly kind: string;
+  readonly letter: string;
+  readonly excludeFromAreaList: boolean;
 };
 
 /**
- * The kinds that an area prefix lists, in this order: the terms before the rules that use them, and the how-tos
- * that reach the rules last. Issues are listed by their own head: a rule's header lists its open ones.
+ * Preferred display order when listing an area prefix (e.g. `TOPO`): definitions first, any additional
+ * kinds (such as `facts`) next in alphabetical order, then rules, then how-tos. Kinds whose `KIND.json`
+ * sets `"excludeFromAreaList": true` (such as `issues`) are omitted from bare area listings.
  */
-const AREA_KINDS: readonly string[] = ['definitions', 'rules', 'howtos'];
+function areaKindRank(kind: string): number {
+  if (kind === 'definitions') return 0;
+  if (kind === 'rules') return 2;
+  if (kind === 'howtos') return 3;
+  return 1;
+}
 
 const README = 'README.md';
 const ENTRIES = 'entries';
@@ -234,6 +248,21 @@ export function regHasKind(input: RegListInput & { readonly kind: string }): boo
   return loadBooks(input).some((book: Book) => book.kind === input.kind);
 }
 
+/** Every registry kind discovered from `reg-<kind>/KIND.json` under `kindsRoot`, sorted by kind name. */
+export function regKinds(input: { readonly kindsRoot: string }): readonly RegKindInfo[] {
+  if (!existsSync(input.kindsRoot)) return [];
+  const kinds: RegKindInfo[] = [];
+  for (const entry of readdirSync(input.kindsRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory() || !entry.name.startsWith('reg-')) continue;
+    const kind = entry.name.slice('reg-'.length);
+    const kindFile = join(input.kindsRoot, entry.name, 'KIND.json');
+    if (!existsSync(kindFile)) continue;
+    const info = readKindInfo({ kindsRoot: input.kindsRoot, kind });
+    kinds.push(info);
+  }
+  return kinds.sort((a, b) => a.kind.localeCompare(b.kind));
+}
+
 function selectBooks(input: RegListInput): Book[] {
   const all = loadBooks(input);
   const books = input.kind === undefined ? all : all.filter((book: Book) => book.kind === input.kind);
@@ -248,8 +277,8 @@ function selectBooks(input: RegListInput): Book[] {
   }
 
   return books
-    .filter((book: Book) => head !== '' && book.prefix === head && AREA_KINDS.includes(book.kind))
-    .sort((a: Book, b: Book) => AREA_KINDS.indexOf(a.kind) - AREA_KINDS.indexOf(b.kind));
+    .filter((book: Book) => head !== '' && book.prefix === head && !book.excludeFromAreaList)
+    .sort((a: Book, b: Book) => areaKindRank(a.kind) - areaKindRank(b.kind) || a.kind.localeCompare(b.kind));
 }
 
 /** The IDs of one book, in number order: TOPOR-02 before TOPOR-10. */
@@ -372,14 +401,16 @@ function loadBooks(input: RegListInput): Book[] {
       const prefix = front.get('prefix');
       if (prefix === undefined) throw new Error(`${readme} names the kind '${kind}' but no prefix.`);
 
+      const kindInfo = readKindInfo({
+        kindsRoot: input.kindsRoot,
+        kind,
+      });
       books.push({
         entries: join(folder, ENTRIES),
         prefix,
         kind,
-        head: `${prefix}${kindLetter({
-          kindsRoot: input.kindsRoot,
-          kind,
-        })}`,
+        head: `${prefix}${kindInfo.letter}`,
+        excludeFromAreaList: kindInfo.excludeFromAreaList,
       });
     }
   }
@@ -407,16 +438,21 @@ type KindLetterInput = {
 };
 
 /**
- * The ID letter of a kind, from `reg-<kind>/KIND.json`: the one file the registry scripts read it from too.
+ * The ID letter and area-list flag of a kind, from `reg-<kind>/KIND.json`: the one file the registry scripts read it from too.
  */
-function kindLetter(input: KindLetterInput): string {
+function readKindInfo(input: KindLetterInput): RegKindInfo {
   const path = join(input.kindsRoot, `reg-${input.kind}`, 'KIND.json');
   if (!existsSync(path)) throw new Error(`The kind '${input.kind}' has no ${path}.`);
 
-  const letter: unknown = (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>).letter;
+  const parsed = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+  const letter: unknown = parsed.letter;
   if (typeof letter !== 'string' || !/^[A-Z]$/.test(letter)) throw new Error(`${path} has no one-letter "letter".`);
 
-  return letter;
+  return {
+    kind: input.kind,
+    letter,
+    excludeFromAreaList: parsed.excludeFromAreaList === true,
+  };
 }
 
 /**

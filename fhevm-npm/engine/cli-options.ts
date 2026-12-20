@@ -1285,6 +1285,7 @@ Why:
         'its sub-rule IDs. ' +
         'Exit 1 when <head> names no book and no area',
     )
+    .option('--kinds', 'print every discovered registry kind (from reg-<kind>/KIND.json), one per line', false)
     .option('--kind <kind>', 'with --list, keep only books of this kind, such as issues, rules, definitions, or howtos')
     .option(
       '--severity <levels>',
@@ -2209,6 +2210,7 @@ type RawRegOptions = {
   readonly section?: string | undefined;
   readonly exists: boolean;
   readonly sections: boolean;
+  readonly kinds: boolean;
   readonly list?: string | true | undefined;
   readonly kind?: string | undefined;
   readonly severity?: string | undefined;
@@ -2224,6 +2226,21 @@ type RegCommandInputSource = {
  */
 function regCommandInput(input: RegCommandInputSource): RegCommandInput {
   const { id, options } = input;
+
+  if (options.kinds) {
+    if (
+      id !== undefined ||
+      options.section !== undefined ||
+      options.exists ||
+      options.sections ||
+      options.list !== undefined ||
+      options.kind !== undefined ||
+      options.severity !== undefined
+    ) {
+      throw new Error('reg --kinds takes no ID and no other options.');
+    }
+    return { mode: 'kinds' };
+  }
 
   if (options.list !== undefined) {
     if (id !== undefined || options.section !== undefined || options.exists || options.sections) {

@@ -130,6 +130,7 @@ const KIND_KEYS = [
   "plural",
   "suffixes",
   "allowDeleteRetired",
+  "excludeFromAreaList",
   "tagLabel",
   "fields",
   "note",
@@ -654,6 +655,15 @@ function checkKindSettings(settings) {
   ) {
     problems.push(
       'gives "allowDeleteRetired" a value other than true or false',
+    );
+  }
+
+  if (
+    settings.excludeFromAreaList !== undefined &&
+    typeof settings.excludeFromAreaList !== "boolean"
+  ) {
+    problems.push(
+      'gives "excludeFromAreaList" a value other than true or false',
     );
   }
 

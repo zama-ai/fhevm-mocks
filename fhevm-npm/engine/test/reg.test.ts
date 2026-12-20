@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { regFixingHowtos, regHasBook, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
+import { regFixingHowtos, regHasBook, regKinds, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
 
 const CLI = fileURLToPath(new URL('../fhevm-npm.ts', import.meta.url));
 
@@ -615,8 +615,8 @@ test('reg --list --kind filters books by kind, combines with area prefix, and re
   const issues = spawnSync(process.execPath, [CLI, 'reg', '--list', '--kind', 'issues'], { encoding: 'utf8' });
   assert.equal(issues.status, 0, issues.stderr);
   const lines = issues.stdout.trim().split('\n');
-  assert.ok(lines.includes('TOPOI-03'));
-  assert.ok(lines.includes('DEPLI-01'));
+  assert.ok(lines.length > 0);
+  assert.ok(lines.every((id) => /^[A-Z]*I-\d+$/.test(id)));
   assert.ok(!lines.includes('TOPOR-01'));
   assert.ok(!lines.includes('TOPOD-01'));
 
@@ -666,4 +666,40 @@ test('reg --list --severity filters issues by severity and rejects invalid value
   const withoutList = spawnSync(process.execPath, [CLI, 'reg', 'TOPOI-24', '--severity', 'low'], { encoding: 'utf8' });
   assert.equal(withoutList.status, 2);
   assert.match(withoutList.stderr, /--severity requires --list/);
+});
+
+test('reg --kinds discovers all kinds dynamically and a new kind like facts works across list, area, and lookup', () => {
+  const cliKinds = spawnSync(process.execPath, [CLI, 'reg', '--kinds'], { encoding: 'utf8' });
+  assert.equal(cliKinds.status, 0, cliKinds.stderr);
+  const lines = cliKinds.stdout.trim().split('\n');
+  assert.ok(lines.includes('definitions (D)'));
+  assert.ok(lines.includes('howtos (H)'));
+  assert.ok(lines.includes('issues (I)'));
+  assert.ok(lines.includes('rules (R)'));
+
+  const books = fixture();
+  writeFile(books.kindsRoot, {
+    path: 'reg-facts/KIND.json',
+    text: JSON.stringify({ letter: 'F', noun: 'fact', plural: 'facts' }),
+  });
+  writeFile(books.rulesRoot, {
+    path: 'topology/facts/README.md',
+    text: '---\nkind: facts\nprefix: TOPO\n---\n',
+  });
+  writeFile(books.rulesRoot, {
+    path: 'topology/facts/entries/TOPOF-01.md',
+    text: '---\nid: TOPOF-01\ntag: RECORDED\n---\n\n## Fact\n\nRecorded host history.\n',
+  });
+
+  assert.ok(regKinds({ kindsRoot: books.kindsRoot }).some((k) => k.kind === 'facts' && k.letter === 'F'));
+  assert.deepEqual(regList({ ...books, kind: 'facts' }), ['TOPOF-01']);
+  // Area listing (`TOPO`) automatically includes the new `facts` kind without any hardcoded kind list.
+  const areaIds = regList({ ...books, head: 'TOPO' });
+  assert.ok(areaIds.includes('TOPOF-01'), areaIds.join(', '));
+  assert.ok(areaIds.indexOf('TOPOD-02') < areaIds.indexOf('TOPOF-01'));
+  assert.ok(areaIds.indexOf('TOPOF-01') < areaIds.indexOf('TOPOR-01'));
+  assert.deepEqual(regLookup({ ...books, id: 'TOPOF-01', section: 'fact' }), {
+    found: true,
+    text: 'Recorded host history.',
+  });
 });

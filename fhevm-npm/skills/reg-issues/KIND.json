@@ -4,6 +4,7 @@
 	"plural": "issues",
 	"suffixes": false,
 	"allowDeleteRetired": true,
+	"excludeFromAreaList": true,
 	"tagLabel": "Issue tag",
 	"fields": [
 		{ "key": "title", "label": "Issue", "type": "text", "title": true, "term": true },

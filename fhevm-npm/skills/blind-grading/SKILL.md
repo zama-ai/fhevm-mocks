@@ -43,6 +43,7 @@ Check every entry against **`M1`–`M10`** (map real data + schema `$comment`s f
 - **M8 Broken citation chain**: an ID cited for a meaning it does not actually define.
 - **M9 Lossy minimize cut**: a removed clause or example that a cold reader needs to act (refuse any minimize cut that fails the cold-reader test).
 - **M10 Circular or empty definition**: defines a term using itself or an equally undefined term.
+- **M11 Hollowed-out or self-canceling rule**: over-generalization or broad exceptions contradict or swallow the rule's core goal, turning it into a tautology or leaving the invariant effectively empty (e.g. *"all numbers must be positive, except negative numbers are accepted"*).
 
 Also check **Repo-Agnosticism** *(for books under `fhevm-npm/rules/`)*: no hardcoded host-repo package names or paths — cite manifest sections (`npm-manifest.json#<section>`) and defined kinds (`TOPOD-*`).
 
@@ -54,8 +55,8 @@ Check every sub-rule against its `.cel`, `.prompt.md`, TS validator, and tests:
 
 - **C1 Rule ↔ Check drift**: the check silently misses cases the rule forbids (false negative) or rejects cases the rule allows (false positive).
 - **C2 Dishonest exit 0**: an unchecked or partially checked sub-rule silently returns `holds` (exit 0) instead of `undecided` (exit 2) with a `"prompt"` or `"report"` item, or a human-only decision fails to emit `action: "stop"` (`personDecides: true`).
-- **C3 Unguarded optional CEL facts**: a `.cel` rule reads optional plugin/feature fields (`self.foundry`, `self.generations`, `self.liveChains`, `self.fhetest`, `self.cleartextGenerations`) without `has(...)` guards, breaking minimal/2nd-repo workspaces.
-- **C4 Missing mutant test or broken how-to link**: a sub-rule has no failing mutant test proving the oracle catches it, or a `"fix"` item links no/wrong how-to (`<PREFIX>H-<NN>`). Also check `R-01`: zero rule IDs leaked into public-facing `README.md`, `docs/`, or published `pkg/` files.
+- **C3 Unguarded optional CEL facts**: a `.cel` rule reads optional manifest or plugin fields (see `<core>/engine/base/checks/cel-facts.ts`) without `has(...)` guards, breaking minimal/2nd-repo workspaces.
+- **C4 Missing mutant test or broken how-to link**: a sub-rule has no failing mutant test proving the oracle catches it, or a `"fix"` item links no/wrong how-to (`<PREFIX>H-<NN>`). Also check public-text hygiene: zero rule IDs leaked into public-facing `README.md`, `docs/`, or published `pkg/` files.
 
 ---
 
@@ -63,7 +64,7 @@ Check every sub-rule against its `.cel`, `.prompt.md`, TS validator, and tests:
 
 Every finding **must** include:
 1. Severity (`FAIL` = wrong action or silent false negative/positive; `MINOR` = clarity/polish),
-2. Entry ID + defect class (`M1`–`M10` or `C1`–`C4`),
+2. Entry ID + defect class (`M1`–`M11` or `C1`–`C4`),
 3. Quoted offending text or code,
 4. Concrete evidence (`file:line`, real data value, or counterexample),
 5. Proposed replacement text or concrete fix (citing by ID, never restating).

@@ -1,7 +1,16 @@
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import type { IssueSeverity, RegLookup } from '../base/reg.ts';
-import { isEntryId, regHasBook, regHasKind, regList, regLookup, regSections, regSubRules } from '../base/reg.ts';
+import {
+  isEntryId,
+  regHasBook,
+  regHasKind,
+  regKinds,
+  regList,
+  regLookup,
+  regSections,
+  regSubRules,
+} from '../base/reg.ts';
 
 /** The books and their kinds, in the repository that holds this tool (repo-local first, then vendored core). */
 const RULES_ROOT: readonly string[] = [
@@ -26,6 +35,9 @@ export type RegCommandInput =
       readonly id: string;
     }
   | {
+      readonly mode: 'kinds';
+    }
+  | {
       readonly mode: 'list';
       readonly head?: string | undefined;
       readonly kind?: string | undefined;
@@ -39,6 +51,14 @@ export type RegCommandInput =
  * exits 2.
  */
 export function regCommand(input: RegCommandInput): number {
+  if (input.mode === 'kinds') {
+    const kinds = regKinds({ kindsRoot: KINDS_ROOT });
+    if (kinds.length > 0) {
+      console.log(kinds.map((k) => `${k.kind} (${k.letter})`).join('\n'));
+    }
+    return 0;
+  }
+
   if (input.mode === 'list' && input.head !== undefined && isEntryId(input.head)) {
     return print(
       regSubRules({
