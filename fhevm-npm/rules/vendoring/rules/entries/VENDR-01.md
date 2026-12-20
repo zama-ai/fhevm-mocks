@@ -8,7 +8,6 @@ params:
 issues:
   - VENDI-16
   - VENDI-17
-  - VENDI-19
 ---
 
 ## Rule
@@ -23,8 +22,8 @@ Scope: every vendored copy, as `./fhevm-npm-cli list-vendored --root {param:root
 **VENDR-01.1** A local copy lists `files`; a pinned copy lists none of `files`, `renamed`, `rewrites`; only a pinned
 copy lists `deployed`, and `deployedFromOlder` needs `deployed`. Each `renamed` key and `rewrites` file is in `files`;
 `renamed` maps no key to itself and no two keys to one name; no rewrite's `to` contains its `from`; no file is in two
-`deployedFromOlder` elements. No file under a copy's `relPath` belongs to two copies of an entry: no two local copies
-list one file at one `relPath`, and no copy lies at or below a pinned copy's `relPath`.
+`deployedFromOlder` elements. No file under a copy's `relPath` belongs to two copies (of one entry or of two): no two
+local copies list one file at one workspace path, and no copy lies at or below a pinned copy's workspace path.
 
 **VENDR-01.2** All the local copies of the workspace share one `source`.
 

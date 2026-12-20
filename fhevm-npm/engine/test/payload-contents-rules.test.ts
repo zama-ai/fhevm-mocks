@@ -7,6 +7,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import {
+  checkMakefileCompileTargets,
   checkReleaseWorkflowPublishOrder,
   decidePaylr01,
   decidePaylr03,
@@ -178,4 +179,13 @@ test('PAYLI-04: checkReleaseWorkflowPublishOrder passes on the real workflow and
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.subRule, 'PAYLR-04.3');
   assert.match(violations[0]?.message ?? '', /hardhat-plugin-v3.*does not depend via 'needs' on 'host-contracts-cleartext'/);
+});
+
+test('PAYLI-03: checkMakefileCompileTargets passes on real Makefile and catches pack:tarball in compile targets', () => {
+  assert.deepEqual(checkMakefileCompileTargets(SOURCE), []);
+  const bad = 'compile-hh-v3-plugin:\n\tnpm run pack:tarball\n';
+  const violations = checkMakefileCompileTargets(SOURCE, bad);
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0]?.subRule, 'PAYLR-03.3');
+  assert.match(violations[0]?.message ?? '', /compile-hh-v3-plugin.*pack:tarball/);
 });

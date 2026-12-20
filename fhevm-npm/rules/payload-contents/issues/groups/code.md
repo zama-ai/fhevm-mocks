@@ -4,21 +4,4 @@
 
 Each issue is a change to the code repository, and a new or tighter check fails first. This page holds the full text of the live issues of the group, from [README.md](../README.md).
 
-<a id="payli-03"></a>
-
-## PAYLI-03: Makefile compile targets calling pack:tarball are unchecked `[TODO]`
-
-> `PAYLR-03.3.cel` checks dev owner `package.json#scripts.compile`, but no check inspects Makefile compile targets.
-
-Severity: high.
-
-#### Gap
-
-A Makefile compile target adding `pack:tarball` as a prerequisite or recipe step passes every check today.
-
-#### Fix
-
-A test fails first on a Makefile compile target invoking `pack:tarball`. Then check Makefile compile targets in
-`fhevm-npm/base/checks/payload-contents-rules.ts`.
-
-Affects PAYLR-03.3.
+No live issue is in this group yet.

@@ -4,47 +4,6 @@
 
 This page holds the full text of every live issue of [README.md](../README.md), sorted by ID.
 
-<a id="pkgfi-01"></a>
-
-## PKGFI-01: A wildcard target whose folder is a file passes `[TODO]`
-
-> check package-json-paths accepts a file where PKGFR-01.2 needs a folder.
-
-Severity: high.
-
-#### Gap
-
-`missingTarget` (`fhevm-npm/base/checks/package-json-paths.ts`) asks only whether the path before the wildcard exists.
-An `exports` target `./package.json/x*` passes, though `./package.json` is a file. Was I-74.
-
-#### Fix
-
-The wildcard folder must be a folder. Shown failing first on `exports: { "./x": "./package.json/x*" }` in a copy of
-the real tree.
-
-Affects PKGFR-01.2.
-
-<a id="pkgfi-02"></a>
-
-## PKGFI-02: Some entry points are unread `[TODO]`
-
-> check package-json-paths reads no target of bin, package.json#browser or typesVersions, nor an imports string starting with /.
-
-Severity: high.
-
-#### Gap
-
-`collectPackageJsonPathClaims` (`fhevm-npm/base/checks/package-json-paths.ts`) reads `main`, `module`, `types`,
-`typings`, `exports`, and the `imports` strings that start with `.`. PKGFD-02 also counts `bin`, `package.json#browser`,
-`typesVersions` and an `imports` string starting with `/`: a missing target there passes.
-
-#### Fix
-
-Read every PKGFD-02 entry point. Shown failing first on a missing `bin` target, a missing `typesVersions` target, a
-missing `package.json#browser` string target and an `imports` value `"/etc/missing"`.
-
-Affects PKGFR-01.1, PKGFR-01.2.
-
 <a id="pkgfi-03"></a>
 
 ## PKGFI-03: No check decides the form of a target `[TODO]`

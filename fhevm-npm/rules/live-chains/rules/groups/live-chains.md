@@ -115,15 +115,13 @@ when `seededAtBlock - 1 >= deployedAtBlock`, it is false for at least one of the
 
 <a id="liver-05"></a>
 
-## LIVER-05 `[GAP]`
+## LIVER-05 `[HOLD]`
 
 > On each live host chain, every host contract in `fhevm-chains.config.json` answers `getVersion()` with the exact version its vendored source declares in the current generation of `host-contracts-cleartext`.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: LIVEI-05.
 
 #### Rule
 

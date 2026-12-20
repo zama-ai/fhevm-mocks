@@ -909,3 +909,38 @@ test('TOOLR-06.1 and TOOLR-06.2: test-ports.config.json group set, range, orderi
   assert.deepEqual(result['TOOLR-06.1'], ['./test-ports.config.json']);
   assert.deepEqual(result['TOOLR-06.2'], ['./test-ports.config.json', './test-ports.config.json']);
 });
+
+test('VENDI-19: VENDR-01.1.cel catches overlapping local or pinned vendored copies across two entries', () => {
+  // Two entries writing the same file at the same workspace path:
+  // ./host-contracts-cleartext/v14/pkg already copies ./ts/cleartext-config.ts;
+  // adding ./pkg/ts/cleartext-config.ts on ./host-contracts-cleartext/v14 must fail VENDR-01.1.
+  const manifest = realManifest();
+  const devEntry = manifest.packages['./host-contracts-cleartext/v14']!;
+  devEntry.vendored = [
+    ...(devEntry.vendored ?? []),
+    {
+      relPath: './pkg/ts',
+      files: ['cleartext-config.ts'],
+      source: './common-vendored/src',
+      reason: 'dev-package',
+    },
+  ];
+  const localOverlap = findings(factsOf(manifest));
+  assert.ok(localOverlap['VENDR-01.1']?.includes('./host-contracts-cleartext/v14'));
+  assert.ok(localOverlap['VENDR-01.1']?.includes('./host-contracts-cleartext/v14/pkg'));
+
+  // A local copy on dev entry sitting under its published entry's pinned copy:
+  const manifest2 = realManifest();
+  const devEntry2 = manifest2.packages['./host-contracts-cleartext/v14']!;
+  devEntry2.vendored = [
+    ...(devEntry2.vendored ?? []),
+    {
+      relPath: './pkg/src/contracts/extra',
+      files: ['a.sol'],
+      source: './common-vendored/src',
+      reason: 'dev-package',
+    },
+  ];
+  const pinOverlap = findings(factsOf(manifest2));
+  assert.ok(pinOverlap['VENDR-01.1']?.includes('./host-contracts-cleartext/v14/pkg'));
+});

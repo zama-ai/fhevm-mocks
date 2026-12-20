@@ -15,13 +15,35 @@ export const VENDORED_CONTRACTS_DIRECTORY = join('pkg', 'src', 'contracts');
 /** `cast sig "getVersion()"`. */
 const GET_VERSION_SELECTOR = '0x0d8e6e2c';
 
-/** The live host chains whose contracts are checked, as `<group>.<host>` of fhevm-chains.config.json. */
+/** Fallback list of live host chains when no chains config is supplied; prefer `liveHostsFromConfig(workspaceRoot)`. */
 export const LIVE_HOSTS: readonly string[] = [
   'mainnet.ethereum',
   'mainnet.bsc',
   'testnet.ethereum_sepolia',
   'testnet.bsc_testnet',
 ];
+
+/**
+ * Derives every `<group>.<host>` entry under `networks.mainnet.hosts` and `networks.testnet.hosts`
+ * from `fhevm-chains.config.json` (LIVER-05, LIVEI-05).
+ */
+export function liveHostsFromConfig(workspaceRoot: string): readonly string[] {
+  const path = join(workspaceRoot, 'fhevm-chains.config.json');
+  const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
+  if (!isPlainObject(parsed) || !isPlainObject(parsed['networks'])) {
+    throw new Error('fhevm-chains.config.json has no networks object');
+  }
+  const networks = parsed['networks'];
+  const hosts: string[] = [];
+  for (const group of ['mainnet', 'testnet'] as const) {
+    const net = networks[group];
+    if (!isPlainObject(net) || !isPlainObject(net['hosts'])) continue;
+    for (const host of Object.keys(net['hosts']).sort()) {
+      hosts.push(`${group}.${host}`);
+    }
+  }
+  return hosts;
+}
 
 /** The version a vendored contract declares, and the file that declares it. */
 export type VendoredVersion = {

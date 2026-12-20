@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 import { type Violation, subRuleField } from '../diagnostics.ts';
@@ -64,6 +64,10 @@ export function collectPackageJsonPathClaims(packageJson: PackageJson): readonly
     const target = packageJson[field];
     if (target !== undefined) claims.push({ field, target });
   }
+  const raw = packageJson as Record<string, unknown>;
+  collectTargetClaims(raw['bin'], 'bin', false, claims);
+  collectTargetClaims(raw['browser'], 'browser', false, claims);
+  collectTargetClaims(raw['typesVersions'], 'typesVersions', false, claims);
   collectTargetClaims(packageJson.exports, 'exports', false, claims);
   collectTargetClaims(packageJson.imports, 'imports', true, claims);
   return claims;
@@ -71,7 +75,7 @@ export function collectPackageJsonPathClaims(packageJson: PackageJson): readonly
 
 function collectTargetClaims(value: unknown, field: string, allowExternal: boolean, claims: PathClaim[]): void {
   if (typeof value === 'string') {
-    if (!allowExternal || value.startsWith('.')) claims.push({ field, target: value });
+    if (!allowExternal || value.startsWith('.') || value.startsWith('/')) claims.push({ field, target: value });
     return;
   }
   if (Array.isArray(value)) {
@@ -104,9 +108,17 @@ function missingTarget(packageDirectory: string, target: string): string | undef
   }
 
   const directory = neededPath(target);
-  return existsSync(resolve(packageDirectory, directory))
+  return isExistingDirectory(resolve(packageDirectory, directory))
     ? undefined
     : `has a missing wildcard directory '${directory}'`;
+}
+
+function isExistingDirectory(path: string): boolean {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

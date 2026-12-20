@@ -14,7 +14,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: PKGFI-01, PKGFI-02, PKGFI-03, PKGFI-04.
+Issues: PKGFI-03, PKGFI-04.
 
 #### Rule
 

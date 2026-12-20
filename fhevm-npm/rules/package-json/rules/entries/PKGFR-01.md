@@ -6,8 +6,6 @@ short: After `make compile`, the target of every entry point of each package.jso
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - PKGFI-01
-  - PKGFI-02
   - PKGFI-03
   - PKGFI-04
 ---

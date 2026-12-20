@@ -305,4 +305,22 @@ test('LIVER-05: missing RPC is undecided; getVersion() mismatch emits stop (pers
     rpc,
   });
   assert.ok(d5.violations.some((v) => v.subRule === 'LIVER-05.2' && v.personDecides === true));
+
+  // LIVEI-05: a newly added host in fhevm-chains.config.json is automatically checked.
+  const withExtraHost = await onMutant(
+    ['fhevm-chains.config.json'],
+    () =>
+      editJson('fhevm-chains.config.json', (config) => {
+        config['networks']['testnet']['hosts']['extra_chain'] = {
+          id: 999999,
+          contracts: { acl: { address: '0x' + '9'.repeat(40) } },
+        };
+      }),
+    () =>
+      decideLiver05(tree.root, tree.manifest(), {
+        rpcUrlOf: (chainId) => `https://rpc.example/${String(chainId)}`,
+        rpc,
+      }),
+  );
+  assert.ok(withExtraHost.violations.some((v) => v.packageKey.includes('testnet.extra_chain')));
 });

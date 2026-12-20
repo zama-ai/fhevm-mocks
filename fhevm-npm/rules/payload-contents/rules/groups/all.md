@@ -57,15 +57,13 @@ points.
 
 <a id="paylr-03"></a>
 
-## PAYLR-03 `[GAP]`
+## PAYLR-03 `[HOLD]`
 
 > Every dev owner of an npm-distributed payload defines `check` and `check:publint` (`publint --strict ./pkg`, plus `attw --pack ./pkg` when shipping types), and never calls `pack:tarball` from `compile`.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: PAYLI-03.
 
 #### Rule
 

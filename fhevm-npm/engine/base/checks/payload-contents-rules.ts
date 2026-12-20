@@ -53,7 +53,55 @@ export function decidePaylr03(workspaceRoot: string, manifest: NpmManifest): Rul
       violations.push({ ...v, subRule: 'PAYLR-03.1' });
     }
   }
+  violations.push(...checkMakefileCompileTargets(workspaceRoot));
   return { violations, undecided: [] };
+}
+
+/**
+ * PAYLR-03.3 (PAYLI-03): checks that no `compile` / `compile-*` Makefile target invokes `pack:tarball`
+ * in its prerequisites or recipe lines.
+ */
+export function checkMakefileCompileTargets(workspaceRoot: string, makefileText?: string): readonly Violation[] {
+  const makefilePath = join(workspaceRoot, 'Makefile');
+  const text = makefileText ?? (existsSync(makefilePath) ? readFileSync(makefilePath, 'utf8') : undefined);
+  if (text === undefined) return [];
+
+  const violations: Violation[] = [];
+  let activeTarget: string | undefined;
+
+  for (const rawLine of text.split('\n')) {
+    const line = rawLine.replace(/#.*$/, '');
+    const targetMatch = /^(compile(?:-[A-Za-z0-9_.-]+)?)\s*:(?!=)(.*)$/.exec(line);
+    if (targetMatch?.[1] !== undefined) {
+      activeTarget = targetMatch[1];
+      const prereqs = targetMatch[2] ?? '';
+      if (/\bpack:tarball\b/.test(prereqs)) {
+        violations.push({
+          rule: 'NR-63',
+          subRule: 'PAYLR-03.3',
+          packageKey: './Makefile',
+          message: `Makefile target '${activeTarget}' must not list 'pack:tarball' as a prerequisite`,
+        });
+      }
+      continue;
+    }
+    if (activeTarget !== undefined) {
+      if (rawLine.startsWith('\t')) {
+        if (/\bpack:tarball\b/.test(line)) {
+          violations.push({
+            rule: 'NR-63',
+            subRule: 'PAYLR-03.3',
+            packageKey: './Makefile',
+            message: `Makefile target '${activeTarget}' must not invoke 'pack:tarball' in its recipe`,
+          });
+        }
+      } else if (rawLine.trim().length > 0 && !rawLine.trimStart().startsWith('#')) {
+        activeTarget = undefined;
+      }
+    }
+  }
+
+  return violations;
 }
 
 /**

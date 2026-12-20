@@ -1,12 +1,10 @@
 ---
 id: LIVER-05
-tag: GAP
+tag: HOLD
 group: Live chains
 short: On each live host chain, every host contract in `fhevm-chains.config.json` answers `getVersion()` with the exact version its vendored source declares in the current generation of `host-contracts-cleartext`.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - LIVEI-05
 ---
 
 ## Rule

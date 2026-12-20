@@ -4,9 +4,9 @@ import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   HOST_CONTRACTS_FAMILY,
-  LIVE_HOSTS,
   VENDORED_CONTRACTS_DIRECTORY,
   inspectHostContractVersions,
+  liveHostsFromConfig,
   readVendoredVersions,
 } from '../base/checks/host-contract-versions.ts';
 import { chainsConfigPath } from '../base/fhevm-chains.ts';
@@ -33,7 +33,8 @@ export type CheckHostContractVersionsInput = {
  */
 export async function checkHostContractVersions(input: CheckHostContractVersionsInput): Promise<CommandReport> {
   const environment = input.environment ?? environmentWithEnvFile(input.workspaceRoot);
-  const hosts = (input.hosts ?? LIVE_HOSTS).filter(
+  const allHosts = input.hosts ?? liveHostsFromConfig(input.workspaceRoot);
+  const hosts = allHosts.filter(
     (key: string) => input.chain === undefined || key === input.chain || key.endsWith(`.${input.chain}`),
   );
 
@@ -46,7 +47,7 @@ export async function checkHostContractVersions(input: CheckHostContractVersions
         {
           rule: 'NR-114',
           packageKey: './fhevm-chains.config.json',
-          message: `no live host matches --chain ${input.chain ?? ''}: the hosts are ${LIVE_HOSTS.join(', ')}`,
+          message: `no live host matches --chain ${input.chain ?? ''}: the hosts are ${allHosts.join(', ')}`,
         },
       ],
     };

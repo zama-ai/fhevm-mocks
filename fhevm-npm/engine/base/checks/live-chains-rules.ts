@@ -13,9 +13,9 @@ import { inspectFhetestDeployments, readFhetestDeployments } from './fhetest-dep
 import { inspectForgeStdChains } from './forge-std-chains.ts';
 import {
   HOST_CONTRACTS_FAMILY,
-  LIVE_HOSTS,
   VENDORED_CONTRACTS_DIRECTORY,
   inspectHostContractVersions,
+  liveHostsFromConfig,
   readVendoredVersions,
 } from './host-contract-versions.ts';
 import type { RuleDecision } from './vendoring-rules.ts';
@@ -287,7 +287,7 @@ export async function decideLiver05(
       rpcUrlOf({ environment: environment ?? {}, variableOf: rpcVariableOfChainId, chainId }));
 
   const inspection = await inspectHostContractVersions({
-    hosts: LIVE_HOSTS,
+    hosts: liveHostsFromConfig(workspaceRoot),
     chainsConfig: JSON.parse(readFileSync(chainsConfigPath(workspaceRoot), 'utf8')) as unknown,
     vendored: readVendoredVersions({
       workspaceRoot,
