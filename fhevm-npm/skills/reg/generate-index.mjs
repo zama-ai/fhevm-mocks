@@ -85,7 +85,8 @@ const TEXT = "text";
 const SENTENCE = "sentence";
 const LIST = "list";
 const CHOICE = "choice";
-const FIELD_TYPES = [TEXT, SENTENCE, LIST, CHOICE];
+const DATE = "date";
+const FIELD_TYPES = [TEXT, SENTENCE, LIST, CHOICE, DATE];
 // "index": false keeps a field out of the index table. "lines": true shows a
 // list field as one bullet per item on the group pages.
 const FIELD_FLAGS = [
@@ -132,6 +133,7 @@ const KIND_KEYS = [
   "allowDeleteRetired",
   "excludeFromAreaList",
   "tagLabel",
+  "maxLines",
   "fields",
   "note",
 ];
@@ -140,6 +142,7 @@ const FIELD_KEYS = [
   "label",
   "type",
   "values",
+  "maxWords",
   ...CONDITIONS,
   REQUIRED_WITHOUT,
   ...FIELD_FLAGS,
@@ -668,6 +671,13 @@ function checkKindSettings(settings) {
   }
 
   if (
+    settings.maxLines !== undefined &&
+    (!Number.isInteger(settings.maxLines) || settings.maxLines <= 0)
+  ) {
+    problems.push('gives "maxLines" a value other than a positive integer');
+  }
+
+  if (
     settings.note !== undefined &&
     (!isObject(settings.note) ||
       unknownKeys(settings.note, NOTE_KEYS).length > 0 ||
@@ -752,6 +762,15 @@ function checkOneField(field, keys) {
   if (!FIELD_TYPES.includes(field.type)) {
     problems.push(
       `gives the field "${name}" a type other than ${FIELD_TYPES.join(", ")}`,
+    );
+  }
+
+  if (
+    field.maxWords !== undefined &&
+    (!Number.isInteger(field.maxWords) || field.maxWords <= 0)
+  ) {
+    problems.push(
+      `gives the field "${name}" a "maxWords" other than a positive integer`,
     );
   }
 
@@ -1321,6 +1340,17 @@ function checkEntryValues(path, values, idMatch, body) {
 
   checkFieldRules(path, values);
 
+  if (
+    values.tag !== RETIRED &&
+    KIND.maxLines !== undefined &&
+    body.trim() !== "" &&
+    body.trim().split("\n").length > KIND.maxLines
+  ) {
+    errors.push(
+      `${path}: the text has ${body.trim().split("\n").length} lines, above the maximum of ${KIND.maxLines}`,
+    );
+  }
+
   if (repeatsTag(body)) {
     errors.push(
       `${path}: the text repeats a tag. The tag lives in the front matter only. To quote a tag of another kind, put it in backticks, as in \`[STALE]\``,
@@ -1364,6 +1394,24 @@ function checkFieldRules(path, values) {
     if (field.type === CHOICE && present && !field.values.includes(value)) {
       errors.push(
         `${path}: the field "${field.key}" must be one of ${field.values.join(", ")}`,
+      );
+    }
+
+    if (field.type === DATE && present && !isValidIsoDate(value)) {
+      errors.push(
+        `${path}: the field "${field.key}" must be a valid YYYY-MM-DD date, found "${value}"`,
+      );
+    }
+
+    if (
+      !retired &&
+      field.maxWords !== undefined &&
+      present &&
+      typeof value === "string" &&
+      value.trim().split(/\s+/).length > field.maxWords
+    ) {
+      errors.push(
+        `${path}: the field "${field.key}" has ${value.trim().split(/\s+/).length} words, above the maximum of ${field.maxWords}`,
       );
     }
 
@@ -3069,4 +3117,19 @@ function scalar(value) {
   return value.includes("\\") || singles > doubles
     ? JSON.stringify(value)
     : `'${value.replaceAll("'", "''")}'`;
+}
+
+/** True when `value` is a real calendar date in YYYY-MM-DD format. */
+function isValidIsoDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match === null) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
 }
