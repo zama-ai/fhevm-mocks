@@ -162,6 +162,32 @@ jobs:
         run: make build-ci
 
       # -----------------------------------------------------------------------
+      # 7b. Check vendored upstream pins (VENDR-03)
+      #    Compares each pinned vendored copy against its upstream repository
+      #    (`source.from`, `source.exclude`, deployed files, recorded digest,
+      #    and tags). Needs network access (`gh` + `git ls-remote`) and `forge`
+      #    at `foundry.version`, which step 4 installed.
+      #
+      #    Exit codes of `check --rule`: 0 = holds, 1 = finding (pin disagrees
+      #    with upstream), 2 = undecided (e.g. transient GitHub API outage).
+      #    Fail the job on exit 1; warn on exit 2 so upstream outages do not
+      #    block unrelated runs.
+      # -----------------------------------------------------------------------
+      - name: Check vendored upstream pins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          ./fhevm-npm-cli check --rule VENDR-03
+          rc=$?
+          set -e
+          if [ "$rc" -eq 1 ]; then
+            exit 1
+          elif [ "$rc" -ne 0 ]; then
+            echo "::warning::check --rule VENDR-03 exited $rc (undecided); upstream may be unreachable"
+          fi
+
+      # -----------------------------------------------------------------------
       # 8. Test everything
       #    Every package's unit, forge and harness tests, in dependency order.
       #    The suites that need a local node are NOT here: they are their own tier,

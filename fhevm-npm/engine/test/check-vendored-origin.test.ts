@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import test from 'node:test';
 
 import {
@@ -463,4 +463,30 @@ test('each finding of check vendored-origin carries the sub-rule it breaks (VEND
   } finally {
     rmSync(workspaceRoot, { recursive: true, force: true });
   }
+});
+
+test('at least one CI workflow installs Foundry and runs check --rule VENDR-03 (VENDI-25)', () => {
+  const repoRoot = resolve(import.meta.dirname, '..', '..', '..');
+  const workflowsDir = join(repoRoot, '.github', 'workflows');
+  const manifestPath = join(repoRoot, 'npm-manifest.json');
+  if (!existsSync(workflowsDir) || !existsSync(manifestPath)) return;
+
+  const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+    packages?: Record<string, { vendored?: ReadonlyArray<{ source?: { repository?: string } }> }>;
+  };
+  const hasPinnedCopy = Object.values(manifest.packages ?? {}).some((entry) =>
+    (entry.vendored ?? []).some((copy) => typeof copy.source?.repository === 'string'),
+  );
+  if (!hasPinnedCopy) return;
+
+  const workflowFiles = readdirSync(workflowsDir).filter((file) => file.endsWith('.yml') || file.endsWith('.yaml'));
+  const matching = workflowFiles.filter((file) => {
+    const content = readFileSync(join(workflowsDir, file), 'utf8');
+    return content.includes('foundry-rs/foundry-toolchain') && /check\s+--rule\s+VENDR-03\b/.test(content);
+  });
+
+  assert.ok(
+    matching.length > 0,
+    'expected at least one workflow in .github/workflows/ with foundry-toolchain to run check --rule VENDR-03 (VENDI-25)',
+  );
 });
