@@ -42,7 +42,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: DEPLI-01, DEPLI-02, DEPLI-03, DEPLI-04, DEPLI-05.
+Issues: DEPLI-01, DEPLI-02, DEPLI-05.
 
 #### Rule
 

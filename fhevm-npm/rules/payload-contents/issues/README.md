@@ -29,13 +29,12 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 2      | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 1      | [code.md](groups/code.md) |
 
 ## Code
 
-| ID                                       | Issue                                                       | Severity | Short issue                                                                                                                        | Old number |
-| ---------------------------------------- | ----------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| [PAYLI-03](entries/PAYLI-03.md) `[TODO]` | Makefile compile targets calling pack:tarball are unchecked | high     | `PAYLR-03.3.cel` checks dev owner `package.json#scripts.compile`, but no check inspects Makefile compile targets.                  |            |
-| [PAYLI-04](entries/PAYLI-04.md) `[TODO]` | Release workflow lists publish order by hand                | critical | `.github/workflows/sdk-cleartext-publish-release.yml` hardcodes job publish order instead of verifying it against `publish order`. |            |
+| ID                                       | Issue                                                       | Severity | Short issue                                                                                                       | Old number |
+| ---------------------------------------- | ----------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- | ---------- |
+| [PAYLI-03](entries/PAYLI-03.md) `[TODO]` | Makefile compile targets calling pack:tarball are unchecked | high     | `PAYLR-03.3.cel` checks dev owner `package.json#scripts.compile`, but no check inspects Makefile compile targets. |            |
 
 <!-- END GENERATED INDEX -->

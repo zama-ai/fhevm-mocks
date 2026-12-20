@@ -44,46 +44,6 @@ the exemption in `fhevm-npm/base/checks/deployments.ts`.
 
 Affects DEPLR-02.1, DEPLR-02.2, DEPLR-03.1.
 
-<a id="depli-03"></a>
-
-## DEPLI-03: Missing or non-string admin in record config skips admin comparison `[TODO]`
-
-> The deployment check compares `config.admin` against `manifest.admin` only when `config.admin` is a string.
-
-Severity: critical.
-
-#### Gap
-
-When `config.admin` is missing or not a string, the deployment check skips comparing it against `manifest.admin` and
-passes.
-
-#### Fix
-
-A test fails first on a missing or non-string `config.admin`. Then require `config.admin` to be a string matching
-`manifest.admin` in `fhevm-npm/base/checks/deployments.ts`.
-
-Affects DEPLR-02.2.
-
-<a id="depli-04"></a>
-
-## DEPLI-04: Upgrade and hotfix defining transaction is not verified as ACLOwner.upgrade `[TODO]`
-
-> The deployment check accepts any journal transaction between `first` and `last` as `defining` for an upgrade or hotfix.
-
-Severity: critical.
-
-#### Gap
-
-The deployment check verifies `first.block <= defining.block <= last.block` but never verifies that `defining` is the
-journal's `ACLOwner.upgrade` transaction.
-
-#### Fix
-
-A test fails first when an upgrade or hotfix `event.json` names a non-`ACLOwner.upgrade` journal transaction as
-`defining`. Then verify the transaction in `fhevm-npm/base/checks/deployments.ts`.
-
-Affects DEPLR-02.3.
-
 <a id="depli-05"></a>
 
 ## DEPLI-05: Attempt first transaction is not checked to be the journal's lowest block `[TODO]`

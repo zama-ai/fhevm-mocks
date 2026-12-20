@@ -81,12 +81,13 @@ export async function decideLiver01(workspaceRoot: string, readers: LiveChainsRe
 }
 
 /**
- * LIVER-02: deployed-address copies equal fhevm-chains.config.json: TypeScript face (.1) and Solidity tables (.2).
- * LIVER-02.3 (other hand-written copies) is undecided (LIVEI-02); LIVER-02.4 is decided by its prompt file.
+ * LIVER-02: deployed-address copies equal fhevm-chains.config.json: TypeScript face (.1), Solidity tables (.2),
+ * and hand-written deployed-address copies (.3: DebugZamaConfig.sol, hardhat/v2/e2e/test/sepolia/addresses.ts).
+ * LIVER-02.4 is decided by its prompt file.
  */
 export function decideLiver02(workspaceRoot: string): RuleDecision {
   const violations: Violation[] = [];
-  const undecided: string[] = ['LIVER-02.3 is not decided by a script yet (LIVEI-01)'];
+  const undecided: string[] = [];
   const faceKey = `./${CHAIN_CONSTANTS_FACE_PATH.join('/')}`;
 
   try {
@@ -111,7 +112,101 @@ export function decideLiver02(workspaceRoot: string): RuleDecision {
     violations.push({ ...v, subRule: 'LIVER-02.2' });
   }
 
+  violations.push(...inspectHandWrittenAddressCopies(workspaceRoot));
+
   return { violations, undecided };
+}
+
+const DEBUG_ZAMA_CONFIG_REL = 'foundry/forge-fhevm-std/pkg/src/config/DebugZamaConfig.sol';
+const HH_V2_SEPOLIA_ADDRESSES_REL = 'hardhat/v2/e2e/test/sepolia/addresses.ts';
+
+/**
+ * LIVER-02.3 (LIVEI-01): compares hand-written deployed FHEVM addresses in `DebugZamaConfig.sol` and
+ * `hardhat/v2/e2e/test/sepolia/addresses.ts` (when present) against `fhevm-chains.config.json`.
+ */
+function inspectHandWrittenAddressCopies(workspaceRoot: string): readonly Violation[] {
+  const configPath = chainsConfigPath(workspaceRoot);
+  if (!existsSync(configPath)) return [];
+
+  type RawHost = { readonly id?: number; readonly contracts?: Readonly<Record<string, { readonly address?: string }>> };
+  type RawChains = { readonly networks?: Readonly<Record<string, { readonly hosts?: Readonly<Record<string, RawHost>> }>> };
+  let raw: RawChains;
+  try {
+    raw = JSON.parse(readFileSync(configPath, 'utf8')) as RawChains;
+  } catch {
+    return [];
+  }
+
+  const hostByChainId = new Map<
+    number,
+    { readonly group: string; readonly host: string; readonly contracts: Readonly<Record<string, { readonly address?: string }>> }
+  >();
+  for (const group of ['mainnet', 'testnet'] as const) {
+    const hosts = raw.networks?.[group]?.hosts;
+    if (hosts === undefined) continue;
+    for (const [hostName, host] of Object.entries(hosts)) {
+      if (typeof host.id === 'number' && host.contracts !== undefined) {
+        hostByChainId.set(host.id, { group, host: hostName, contracts: host.contracts });
+      }
+    }
+  }
+
+  const violations: Violation[] = [];
+
+  const debugConfigPath = resolve(workspaceRoot, DEBUG_ZAMA_CONFIG_REL);
+  if (existsSync(debugConfigPath)) {
+    const text = readFileSync(debugConfigPath, 'utf8');
+    const blockRe =
+      /\/\/\/\s*@dev\s+chainid\s*==\s*(\d+)\s+function\s+(_get\w+Config)\b[\s\S]*?ACLAddress:\s*(0x[0-9a-fA-F]{40})[\s\S]*?CoprocessorAddress:\s*(0x[0-9a-fA-F]{40})[\s\S]*?KMSVerifierAddress:\s*(0x[0-9a-fA-F]{40})/g;
+    for (const match of text.matchAll(blockRe)) {
+      const chainId = Number(match[1]);
+      const fnName = match[2] ?? '';
+      const entry = hostByChainId.get(chainId);
+      if (entry === undefined) continue;
+
+      const checks: readonly [string, string, string | undefined][] = [
+        ['ACLAddress', match[3] ?? '', entry.contracts['acl']?.address],
+        ['CoprocessorAddress', match[4] ?? '', entry.contracts['fhevmExecutor']?.address],
+        ['KMSVerifierAddress', match[5] ?? '', entry.contracts['kmsVerifier']?.address],
+      ];
+      for (const [field, actual, expected] of checks) {
+        if (expected === undefined) continue;
+        if (actual.toLowerCase() !== expected.toLowerCase()) {
+          violations.push({
+            rule: 'fhevm-chains-origin',
+            subRule: 'LIVER-02.3',
+            packageKey: `./${DEBUG_ZAMA_CONFIG_REL}`,
+            message: `${fnName} (chain ${chainId}, ${entry.group}.${entry.host}): ${field} is ${actual}, but fhevm-chains.config.json has ${expected}`,
+          });
+        }
+      }
+    }
+  }
+
+  const hhV2Path = resolve(workspaceRoot, HH_V2_SEPOLIA_ADDRESSES_REL);
+  if (existsSync(hhV2Path)) {
+    const text = readFileSync(hhV2Path, 'utf8');
+    const tsChecks: readonly [string, number][] = [
+      ['MainnetACLAddress', 1],
+      ['TestnetACLAddress', 11155111],
+    ];
+    for (const [constName, chainId] of tsChecks) {
+      const match = new RegExp(`export\\s+const\\s+${constName}\\s*=\\s*['"](0x[0-9a-fA-F]{40})['"]`).exec(text);
+      const actual = match?.[1];
+      const expected = hostByChainId.get(chainId)?.contracts['acl']?.address;
+      if (actual === undefined || expected === undefined) continue;
+      if (actual.toLowerCase() !== expected.toLowerCase()) {
+        violations.push({
+          rule: 'fhevm-chains-origin',
+          subRule: 'LIVER-02.3',
+          packageKey: `./${HH_V2_SEPOLIA_ADDRESSES_REL}`,
+          message: `${constName} (chain ${chainId}) is ${actual}, but fhevm-chains.config.json has ${expected}`,
+        });
+      }
+    }
+  }
+
+  return violations;
 }
 
 /**

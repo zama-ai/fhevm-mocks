@@ -1,6 +1,7 @@
 ---
 kind: issues
 prefix: DEPL
+next-id: 8
 groups:
   Code: Each issue is a change to the code repository, and a new or tighter check fails first.
 ---
@@ -28,7 +29,7 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group         | Description                                                                            | Issues | Full text                 |
 | ------------- | -------------------------------------------------------------------------------------- | ------ | ------------------------- |
-| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 7      | [code.md](groups/code.md) |
+| [Code](#code) | Each issue is a change to the code repository, and a new or tighter check fails first. | 5      | [code.md](groups/code.md) |
 
 ## Code
 
@@ -36,8 +37,6 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 | ---------------------------------------- | --------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------- |
 | [DEPLI-01](entries/DEPLI-01.md) `[TODO]` | Nested .git and off-root forge scratch pass check deployments                     | high     | `deployments.ts` checks `.git` only at the record root and forge scratch only directly under `outDir`.                         |            |
 | [DEPLI-02](entries/DEPLI-02.md) `[TODO]` | Deploy records may omit event.json and packageVersion unconditionally             | high     | The deployment check excuses missing `event.json` and `packageVersion` on any deploy instead of only pre-`toolCommit` records. |            |
-| [DEPLI-03](entries/DEPLI-03.md) `[TODO]` | Missing or non-string admin in record config skips admin comparison               | critical | The deployment check compares `config.admin` against `manifest.admin` only when `config.admin` is a string.                    |            |
-| [DEPLI-04](entries/DEPLI-04.md) `[TODO]` | Upgrade and hotfix defining transaction is not verified as ACLOwner.upgrade       | critical | The deployment check accepts any journal transaction between `first` and `last` as `defining` for an upgrade or hotfix.        |            |
 | [DEPLI-05](entries/DEPLI-05.md) `[TODO]` | Attempt first transaction is not checked to be the journal's lowest block         | high     | `deployments.ts` checks only that `event.json#first` is in `journal.jsonl`, not that it has the lowest block.                  |            |
 | [DEPLI-06](entries/DEPLI-06.md) `[TODO]` | Deploy without event.json skips defining-block order check                        | high     | When a deploy omits `event.json`, `deployments.ts` skips checking that the next event's defining block is higher.              |            |
 | [DEPLI-07](entries/DEPLI-07.md) `[TODO]` | Attempt linking through a kept manifest copy fails before the copy allowance runs | high     | `deployments.ts` resolves an attempt target by exact manifest path, rejecting a byte-identical copy in the attempt folder.     |            |

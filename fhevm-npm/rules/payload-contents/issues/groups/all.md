@@ -22,23 +22,3 @@ A test fails first on a Makefile compile target invoking `pack:tarball`. Then ch
 `fhevm-npm/base/checks/payload-contents-rules.ts`.
 
 Affects PAYLR-03.3.
-
-<a id="payli-04"></a>
-
-## PAYLI-04: Release workflow lists publish order by hand `[TODO]`
-
-> `.github/workflows/sdk-cleartext-publish-release.yml` hardcodes job publish order instead of verifying it against `publish order`.
-
-Severity: critical.
-
-#### Gap
-
-The release workflow writes one job per payload in a hand-maintained dependency order; no offline check verifies that
-the workflow job graph matches `./fhevm-npm-cli publish order`.
-
-#### Fix
-
-A test fails first when the workflow job dependencies disagree with `publish order`. Then check the release workflow
-against `publish order` in `fhevm-npm/base/checks/payload-contents-rules.ts`.
-
-Affects PAYLR-04.3.

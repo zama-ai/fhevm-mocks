@@ -8,8 +8,6 @@ params:
 issues:
   - DEPLI-01
   - DEPLI-02
-  - DEPLI-03
-  - DEPLI-04
   - DEPLI-05
 ---
 

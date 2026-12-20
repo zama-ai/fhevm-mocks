@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { type NpmManifest, isNpmPackage } from '../../manifest.ts';
@@ -6,6 +6,7 @@ import type { Violation } from '../diagnostics.ts';
 import { loadPackages } from '../npm.ts';
 import { tarballsOutDir } from '../pack-tarball.ts';
 import { inspectPublishedTarball, tarballFilename } from '../publish-check.ts';
+import { payloadGraph } from '../publish-render.ts';
 import { errorMessage } from '../test-engine/utils.ts';
 import { loadVersions } from '../versions.ts';
 import { validatePackageJson } from './package-json.ts';
@@ -102,5 +103,179 @@ export async function decidePaylr04(workspaceRoot: string, manifest: NpmManifest
     }
   }
 
+  // PAYLR-04.3 (PAYLI-04): verify the release workflow job graph matches `publish order`.
+  violations.push(...checkReleaseWorkflowPublishOrder(workspaceRoot, manifest));
+
   return { violations, undecided };
+}
+
+type WorkflowJob = {
+  readonly id: string;
+  readonly needs: readonly string[];
+  readonly uses?: string;
+  readonly buildTarget?: string;
+};
+
+const RELEASE_WORKFLOW_REL = '.github/workflows/sdk-cleartext-publish-release.yml';
+
+/**
+ * Checks that `.github/workflows/sdk-cleartext-publish-release.yml` publishes every `distribution.npm.release === 'here'`
+ * payload and orders its job `needs:` edges consistently with `publish order` (PAYLR-04.3, PAYLI-04).
+ */
+export function checkReleaseWorkflowPublishOrder(
+  workspaceRoot: string,
+  manifest: NpmManifest,
+  workflowText?: string,
+): readonly Violation[] {
+  const workflowPath = join(workspaceRoot, RELEASE_WORKFLOW_REL);
+  const text = workflowText ?? (existsSync(workflowPath) ? readFileSync(workflowPath, 'utf8') : undefined);
+  if (text === undefined) return [];
+
+  const jobs = parseReleaseWorkflowJobs(text);
+  const jobsById = new Map(jobs.map((job) => [job.id, job]));
+  const packages = loadPackages(workspaceRoot, manifest);
+  const graph = payloadGraph(packages);
+
+  const buildTargetToPayload = new Map<string, string>();
+  const currentCleartext = manifest.generations?.['host-contracts-cleartext']?.current;
+  if (currentCleartext !== undefined) buildTargetToPayload.set('compile-cleartext-v-cur', `${currentCleartext}/pkg`);
+  buildTargetToPayload.set('compile-hh-v3-plugin', './hardhat/v3/plugin/pkg');
+  buildTargetToPayload.set('compile-forge-std', './foundry/forge-fhevm-std/pkg');
+
+  const violations: Violation[] = [];
+  const payloadToJob = new Map<string, WorkflowJob>();
+
+  for (const job of jobs) {
+    if (job.uses !== './.github/workflows/sdk-cleartext-publish-package.yml') continue;
+    const payload = job.buildTarget === undefined ? undefined : buildTargetToPayload.get(job.buildTarget);
+    if (payload === undefined) {
+      violations.push({
+        rule: 'NR-63',
+        subRule: 'PAYLR-04.3',
+        packageKey: RELEASE_WORKFLOW_REL,
+        message: `job '${job.id}' uses unknown build_target '${String(job.buildTarget)}'`,
+      });
+      continue;
+    }
+    payloadToJob.set(payload, job);
+  }
+
+  // Every payload released from this branch must have a job in the release workflow.
+  for (const pkg of packages) {
+    if (pkg.inventory.kind !== 'published' || pkg.inventory.distribution?.npm?.release !== 'here') continue;
+    if (!payloadToJob.has(pkg.key)) {
+      violations.push({
+        rule: 'NR-63',
+        subRule: 'PAYLR-04.3',
+        packageKey: RELEASE_WORKFLOW_REL,
+        message: `missing publish job for npm-released payload ${pkg.key}`,
+      });
+    }
+  }
+
+  const ancestors = (jobId: string, seen = new Set<string>()): ReadonlySet<string> => {
+    const job = jobsById.get(jobId);
+    if (job === undefined) return seen;
+    for (const dep of job.needs) {
+      if (seen.has(dep)) continue;
+      seen.add(dep);
+      ancestors(dep, seen);
+    }
+    return seen;
+  };
+
+  // Every dependency edge P -> D in `publish order` must be respected by job(P) needing job(D).
+  for (const [payload, deps] of graph.edges) {
+    const job = payloadToJob.get(payload);
+    if (job === undefined) continue;
+    const requiredAncestors = ancestors(job.id);
+    for (const dep of deps) {
+      const depJob = payloadToJob.get(dep);
+      if (depJob === undefined) continue;
+      if (!requiredAncestors.has(depJob.id)) {
+        violations.push({
+          rule: 'NR-63',
+          subRule: 'PAYLR-04.3',
+          packageKey: RELEASE_WORKFLOW_REL,
+          message: `job '${job.id}' (${payload}) does not depend via 'needs' on '${depJob.id}' (${dep}), violating \`publish order\``,
+        });
+      }
+    }
+  }
+
+  return violations;
+}
+
+function parseReleaseWorkflowJobs(text: string): readonly WorkflowJob[] {
+  const lines = text.split('\n');
+  const jobsStart = lines.findIndex((line) => /^jobs:\s*$/.test(line));
+  if (jobsStart === -1) return [];
+
+  const jobs: WorkflowJob[] = [];
+  let current: { id: string; needs: string[]; uses?: string; buildTarget?: string } | undefined;
+  let inNeedsList = false;
+  let inWith = false;
+
+  for (const rawLine of lines.slice(jobsStart + 1)) {
+    const line = rawLine.replace(/\s+#.*$/, '');
+    if (/^\S/.test(line) && line.trim().length > 0) break;
+
+    const jobMatch = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line);
+    if (jobMatch?.[1] !== undefined) {
+      if (current !== undefined) jobs.push(current);
+      current = { id: jobMatch[1], needs: [] };
+      inNeedsList = false;
+      inWith = false;
+      continue;
+    }
+    if (current === undefined) continue;
+
+    if (inNeedsList) {
+      const item = /^ {6}-\s*([A-Za-z0-9_-]+)\s*$/.exec(line);
+      if (item?.[1] !== undefined) {
+        current.needs.push(item[1]);
+        continue;
+      }
+      if (line.trim().length > 0) inNeedsList = false;
+    }
+
+    if (inWith) {
+      const bt = /^ {6}build_target:\s*['"]?([^'"\s]+)['"]?\s*$/.exec(line);
+      if (bt?.[1] !== undefined) {
+        current.buildTarget = bt[1];
+        continue;
+      }
+      if (/^ {4}\S/.test(line)) inWith = false;
+    }
+
+    const needsInline = /^ {4}needs:\s*\[([^\]]*)\]\s*$/.exec(line);
+    if (needsInline?.[1] !== undefined) {
+      current.needs.push(
+        ...needsInline[1]
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean),
+      );
+      continue;
+    }
+    const needsScalar = /^ {4}needs:\s*([A-Za-z0-9_-]+)\s*$/.exec(line);
+    if (needsScalar?.[1] !== undefined) {
+      current.needs.push(needsScalar[1]);
+      continue;
+    }
+    if (/^ {4}needs:\s*$/.test(line)) {
+      inNeedsList = true;
+      continue;
+    }
+    const usesMatch = /^ {4}uses:\s*['"]?([^'"\s]+)['"]?\s*$/.exec(line);
+    if (usesMatch?.[1] !== undefined) {
+      current.uses = usesMatch[1];
+      continue;
+    }
+    if (/^ {4}with:\s*$/.test(line)) {
+      inWith = true;
+    }
+  }
+  if (current !== undefined) jobs.push(current);
+  return jobs;
 }

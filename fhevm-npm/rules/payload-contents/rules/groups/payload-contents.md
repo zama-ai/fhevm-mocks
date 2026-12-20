@@ -84,15 +84,13 @@ declares `types` or `typings` (`--profile esm-only` when the payload ships ESM o
 
 <a id="paylr-04"></a>
 
-## PAYLR-04 `[GAP]`
+## PAYLR-04 `[HOLD]`
 
 > Every shipped tarball carries no `file:` dependency specs, carries the central version and every declared entry point, passes registry and audit checks before publication, and is published only from `publish pack` in `publish order`.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: PAYLI-04.
 
 #### Rule
 

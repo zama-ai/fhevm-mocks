@@ -69,7 +69,15 @@ function eventFiles(base: string, spec: EventSpec, eventJson = true): { files: F
     };
   }
   const manifest = JSON.stringify(manifestObject);
-  const journal = [first, defining, last].map((block) => JSON.stringify({ hash: hash(block), block })).join('\n');
+  const journal = [first, defining, last]
+    .map((block) =>
+      JSON.stringify({
+        hash: hash(block),
+        block,
+        ...(spec.kind !== 'deploy' && block === defining ? { note: 'ACLOwner.upgrade' } : {}),
+      }),
+    )
+    .join('\n');
   const files: Files = {
     [`${base}/${spec.kind}.config.json`]: JSON.stringify({ deploymentId: STACK, admin: ADMIN, outDir: 'record' }),
     [`${base}/tool-commit.txt`]: `${COMMIT}\n`,
@@ -759,4 +767,26 @@ test("'check deployments' parses with and without --base", () => {
   const based = parseCliOptions(['check', 'deployments', '--base', 'origin/release/0.13.x']);
   if (based.command !== 'check-deployments') throw new Error(`unexpected command ${based.command}`);
   assert.equal(based.base, 'origin/release/0.13.x');
+});
+
+test('DEPLI-03: missing or non-string config.admin (without adminAccount) fails instead of skipping admin comparison', () => {
+  expectOne(
+    { ...history(), [`${S}/${DEPLOY}/deploy.config.json`]: JSON.stringify({ deploymentId: STACK, outDir: 'record' }) },
+    /missing 'admin'/,
+  );
+  expectOne(
+    {
+      ...history(),
+      [`${S}/${DEPLOY}/deploy.config.json`]: JSON.stringify({ deploymentId: STACK, admin: 123, outDir: 'record' }),
+    },
+    /'admin' must be a non-empty address string/,
+  );
+});
+
+test('DEPLI-04: upgrade/hotfix defining tx must be an ACLOwner.upgrade transaction in journal.jsonl', () => {
+  const plainJournal = [300, 310, 320].map((block) => JSON.stringify({ hash: hash(block), block })).join('\n') + '\n';
+  expectOne(
+    { ...history(), [`${S}/${HOTFIX}/record/journal.jsonl`]: plainJournal },
+    /must be an ACLOwner\.upgrade transaction/,
+  );
 });

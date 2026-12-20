@@ -4,27 +4,6 @@
 
 Each issue is a change to the code repository, and a new or tighter check fails first. This page holds the full text of the live issues of the group, from [README.md](../README.md).
 
-<a id="livei-01"></a>
-
-## LIVEI-01: Hand-written deployed-address copies are unchecked `[TODO]`
-
-> `DebugZamaConfig.sol` and `hardhat/v2/e2e/test/sepolia/addresses.ts` hold deployed addresses that no check compares with `fhevm-chains.config.json`.
-
-Severity: critical.
-
-#### Gap
-
-`foundry/forge-fhevm-std/pkg/src/config/DebugZamaConfig.sol` and `hardhat/v2/e2e/test/sepolia/addresses.ts` carry
-hand-written deployed FHEVM addresses that neither read `fhevm-chains.config.json` at runtime nor are compared with
-it by any check.
-
-#### Fix
-
-A test fails first on a drifted address in each file. Then either make each file read `fhevm-chains.config.json` or
-compare it in `decideLiver02`.
-
-Affects LIVER-02.3.
-
 <a id="livei-03"></a>
 
 ## LIVEI-03: check forge-std-chains omits FhevmPrivateGroups.sol, reference tables, and defaultFhevmGroup `[TODO]`

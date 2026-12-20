@@ -6,7 +6,6 @@ short: Every deployed-address copy equals `fhevm-chains.config.json`, keeps `dev
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
 issues:
-  - LIVEI-01
   - LIVEI-02
   - LIVEI-03
   - LIVEI-06

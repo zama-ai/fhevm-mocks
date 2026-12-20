@@ -38,7 +38,7 @@ Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
 
-Issues: LIVEI-01, LIVEI-02, LIVEI-03, LIVEI-06.
+Issues: LIVEI-02, LIVEI-03, LIVEI-06.
 
 #### Rule
 

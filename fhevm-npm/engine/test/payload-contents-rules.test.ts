@@ -6,7 +6,12 @@ import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { decidePaylr01, decidePaylr03, decidePaylr04 } from '../base/checks/payload-contents-rules.ts';
+import {
+  checkReleaseWorkflowPublishOrder,
+  decidePaylr01,
+  decidePaylr03,
+  decidePaylr04,
+} from '../base/checks/payload-contents-rules.ts';
 import { checkRuleReply } from '../commands/check-rule.ts';
 import { type NpmManifest, loadNpmManifest } from '../manifest.ts';
 
@@ -162,4 +167,15 @@ test('PAYLR-04: without tarballs is undecided + prompt .3', async () => {
   assert.ok('reply' in r4);
   assert.equal(r4.reply.result, 'undecided');
   assert.ok(r4.reply.items.some((i) => i.action === 'prompt' && i.subRule === 'PAYLR-04.3'));
+});
+
+test('PAYLI-04: checkReleaseWorkflowPublishOrder passes on the real workflow and fails when job needs disagree with publish order', () => {
+  assert.deepEqual(checkReleaseWorkflowPublishOrder(SOURCE, tree.manifest()), []);
+
+  const realWorkflow = readFileSync(join(SOURCE, '.github/workflows/sdk-cleartext-publish-release.yml'), 'utf8');
+  const reversed = realWorkflow.replace('needs: host-contracts-cleartext', 'needs: [rehearse, soldeer-check]');
+  const violations = checkReleaseWorkflowPublishOrder(SOURCE, tree.manifest(), reversed);
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0]?.subRule, 'PAYLR-04.3');
+  assert.match(violations[0]?.message ?? '', /hardhat-plugin-v3.*does not depend via 'needs' on 'host-contracts-cleartext'/);
 });

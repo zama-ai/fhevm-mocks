@@ -149,20 +149,42 @@ const sha256Of = (path: string): string => createHash('sha256').update(readFileS
 export const utcDay = (seconds: number): string => new Date(seconds * 1000).toISOString().slice(0, 10);
 
 /** Every transaction the journal records with a hash and a block: hash (lower case) -> block. */
-function journalBlocks(path: string): ReadonlyMap<string, number> {
-  const blocks = new Map<string, number>();
-  if (!existsSync(path)) return blocks;
+type JournalEntry = {
+  readonly block: number;
+  readonly isAclOwnerUpgrade: boolean;
+};
+
+function isAclOwnerUpgradeRow(row: JsonObject): boolean {
+  if (
+    row['contract'] === 'ACLOwner' &&
+    typeof row['function'] === 'string' &&
+    row['function'].startsWith('upgrade')
+  ) {
+    return true;
+  }
+  return typeof row['note'] === 'string' && row['note'].includes('ACLOwner.upgrade');
+}
+
+function journalEntries(path: string): ReadonlyMap<string, JournalEntry> {
+  const entries = new Map<string, JournalEntry>();
+  if (!existsSync(path)) return entries;
   for (const line of readFileSync(path, 'utf8').split('\n')) {
     if (line.trim() === '') continue;
     try {
       const row = asObject(JSON.parse(line));
-      if (typeof row?.['hash'] === 'string' && typeof row['block'] === 'number')
-        blocks.set(row['hash'].toLowerCase(), row['block']);
+      if (typeof row?.['hash'] === 'string' && typeof row['block'] === 'number') {
+        const key = row['hash'].toLowerCase();
+        const prev = entries.get(key);
+        entries.set(key, {
+          block: row['block'],
+          isAclOwnerUpgrade: (prev?.isAclOwnerUpgrade ?? false) || isAclOwnerUpgradeRow(row),
+        });
+      }
     } catch {
       // A torn line is the tool's business (it appends as it goes); the transactions that matter are checked below.
     }
   }
-  return blocks;
+  return entries;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -278,11 +300,17 @@ function inspectFolder(
     fail(`${RECORD_TOOL_COMMIT_FILE} names ${toolCommit}, the seal was made by ${manifest['toolCommit']}`);
   }
   const admin = config['admin'];
-  if (
-    typeof admin === 'string' &&
-    (typeof manifest['admin'] !== 'string' || manifest['admin'].toLowerCase() !== admin.toLowerCase())
-  ) {
-    fail(`${configFile}: admin ${admin} differs from the sealed admin ${String(manifest['admin'])}`);
+  const adminAccount = config['adminAccount'];
+  if (admin !== undefined) {
+    if (typeof admin !== 'string' || admin.length === 0) {
+      fail(`${configFile}: 'admin' must be a non-empty address string matching sealed admin ${String(manifest['admin'])}`);
+    } else if (typeof manifest['admin'] !== 'string' || manifest['admin'].toLowerCase() !== admin.toLowerCase()) {
+      fail(`${configFile}: admin ${admin} differs from the sealed admin ${String(manifest['admin'])}`);
+    }
+  } else if (typeof adminAccount !== 'string' || adminAccount.length === 0) {
+    fail(
+      `${configFile}: missing 'admin' (or non-empty 'adminAccount') to match the sealed admin ${String(manifest['admin'])}`,
+    );
   }
   if (chainId !== undefined && manifest['chainId'] !== chainId) {
     fail(`manifest.json: chainId is ${String(manifest['chainId'])}, but the chain folder is chain ${chainId}`);
@@ -317,7 +345,7 @@ function inspectEventFile(
   const expectedKind = role.type === 'attempt' ? 'aborted' : role.type === 'event' ? role.kind : 'deploy';
   if (event['kind'] !== expectedKind) fail(`${shown}: kind is '${String(event['kind'])}', expected '${expectedKind}'`);
 
-  const journal = journalBlocks(journalPath);
+  const journal = journalEntries(journalPath);
   const txs: Record<string, { hash: string; block: number; blockTimestamp: number }> = {};
   for (const name of ['defining', 'first', 'last'] as const) {
     const tx = asObject(event[name]);
@@ -336,8 +364,8 @@ function inspectEventFile(
     txs[name] = { hash, block: block as number, blockTimestamp: blockTimestamp as number };
     const recorded = journal.get(hash.toLowerCase());
     if (recorded === undefined) fail(`${shown}: the '${name}' transaction ${hash} is not in journal.jsonl`);
-    else if (recorded !== block)
-      fail(`${shown}: '${name}' says block ${String(block)}, journal.jsonl says ${recorded}`);
+    else if (recorded.block !== block)
+      fail(`${shown}: '${name}' says block ${String(block)}, journal.jsonl says ${recorded.block}`);
   }
   const { defining, first, last } = txs as Record<
     'defining' | 'first' | 'last',
@@ -353,6 +381,13 @@ function inspectEventFile(
   }
   if (role.type === 'event' && role.kind === 'deploy' && defining.hash.toLowerCase() !== last.hash.toLowerCase()) {
     fail(`${shown}: a deploy is dated by its last transaction, so 'defining' must be 'last'`);
+  }
+  if (
+    role.type === 'event' &&
+    (role.kind === 'upgrade' || role.kind === 'hotfix') &&
+    journal.get(defining.hash.toLowerCase())?.isAclOwnerUpgrade !== true
+  ) {
+    fail(`${shown}: an ${role.kind}'s 'defining' transaction ${defining.hash} must be an ACLOwner.upgrade transaction`);
   }
   return { block: defining.block, day: utcDay(defining.blockTimestamp) };
 }

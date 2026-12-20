@@ -4,27 +4,6 @@
 
 This page holds the full text of every live issue of [README.md](../README.md), sorted by ID.
 
-<a id="livei-01"></a>
-
-## LIVEI-01: Hand-written deployed-address copies are unchecked `[TODO]`
-
-> `DebugZamaConfig.sol` and `hardhat/v2/e2e/test/sepolia/addresses.ts` hold deployed addresses that no check compares with `fhevm-chains.config.json`.
-
-Severity: critical.
-
-#### Gap
-
-`foundry/forge-fhevm-std/pkg/src/config/DebugZamaConfig.sol` and `hardhat/v2/e2e/test/sepolia/addresses.ts` carry
-hand-written deployed FHEVM addresses that neither read `fhevm-chains.config.json` at runtime nor are compared with
-it by any check.
-
-#### Fix
-
-A test fails first on a drifted address in each file. Then either make each file read `fhevm-chains.config.json` or
-compare it in `decideLiver02`.
-
-Affects LIVER-02.3.
-
 <a id="livei-02"></a>
 
 ## LIVEI-02: Keeping devnet out of the published table overlaps with FR-45 `[TODO]`

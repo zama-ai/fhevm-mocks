@@ -1,12 +1,10 @@
 ---
 id: PAYLR-04
-tag: GAP
+tag: HOLD
 group: Payload contents
 short: 'Every shipped tarball carries no `file:` dependency specs, carries the central version and every declared entry point, passes registry and audit checks before publication, and is published only from `publish pack` in `publish order`.'
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - PAYLI-04
 ---
 
 ## Rule

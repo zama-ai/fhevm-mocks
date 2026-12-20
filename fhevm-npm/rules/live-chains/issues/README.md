@@ -30,18 +30,17 @@ To read the full text of every live issue on one page, open [groups/all.md](grou
 
 | Group           | Description                                                                            | Issues | Full text                   |
 | --------------- | -------------------------------------------------------------------------------------- | ------ | --------------------------- |
-| [Code](#code)   | Each issue is a change to the code repository, and a new or tighter check fails first. | 5      | [code.md](groups/code.md)   |
+| [Code](#code)   | Each issue is a change to the code repository, and a new or tighter check fails first. | 4      | [code.md](groups/code.md)   |
 | [Books](#books) | Each issue is a change to another rule book, made when that book moves to a new area.  | 1      | [books.md](groups/books.md) |
 
 ## Code
 
-| ID                                       | Issue                                                                                        | Severity | Short issue                                                                                                                                          | Old number |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| [LIVEI-01](entries/LIVEI-01.md) `[TODO]` | Hand-written deployed-address copies are unchecked                                           | critical | `DebugZamaConfig.sol` and `hardhat/v2/e2e/test/sepolia/addresses.ts` hold deployed addresses that no check compares with `fhevm-chains.config.json`. |            |
-| [LIVEI-03](entries/LIVEI-03.md) `[TODO]` | check forge-std-chains omits FhevmPrivateGroups.sol, reference tables, and defaultFhevmGroup | high     | `Makefile` `check-std-fhevm-chains` checks extra generated Solidity/doc faces that `fhevm-npm` does not check.                                       |            |
-| [LIVEI-04](entries/LIVEI-04.md) `[TODO]` | FHETestFixtures.sol parity is not decided by check --rule LIVER-03                           | high     | `make check-fhetest-fixtures` checks `FHETestFixtures.sol` against `fhetest-deployments.json`, outside `fhevm-npm`.                                  |            |
-| [LIVEI-05](entries/LIVEI-05.md) `[TODO]` | host-contract-versions checks a hardcoded host list instead of fhevm-chains.config.json      | high     | `LIVE_HOSTS` in `host-contract-versions.ts` is hardcoded, so a newly added mainnet or testnet host is skipped.                                       |            |
-| [LIVEI-06](entries/LIVEI-06.md) `[TODO]` | Regenerating Solidity chain tables has no fhevm-npm-cli command                              | medium   | `LIVEH-02` invokes `make generate` because `fhevm-npm` has no command to regenerate the Solidity chain tables.                                       |            |
+| ID                                       | Issue                                                                                        | Severity | Short issue                                                                                                         | Old number |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------- | ---------- |
+| [LIVEI-03](entries/LIVEI-03.md) `[TODO]` | check forge-std-chains omits FhevmPrivateGroups.sol, reference tables, and defaultFhevmGroup | high     | `Makefile` `check-std-fhevm-chains` checks extra generated Solidity/doc faces that `fhevm-npm` does not check.      |            |
+| [LIVEI-04](entries/LIVEI-04.md) `[TODO]` | FHETestFixtures.sol parity is not decided by check --rule LIVER-03                           | high     | `make check-fhetest-fixtures` checks `FHETestFixtures.sol` against `fhetest-deployments.json`, outside `fhevm-npm`. |            |
+| [LIVEI-05](entries/LIVEI-05.md) `[TODO]` | host-contract-versions checks a hardcoded host list instead of fhevm-chains.config.json      | high     | `LIVE_HOSTS` in `host-contract-versions.ts` is hardcoded, so a newly added mainnet or testnet host is skipped.      |            |
+| [LIVEI-06](entries/LIVEI-06.md) `[TODO]` | Regenerating Solidity chain tables has no fhevm-npm-cli command                              | medium   | `LIVEH-02` invokes `make generate` because `fhevm-npm` has no command to regenerate the Solidity chain tables.      |            |
 
 ## Books
 

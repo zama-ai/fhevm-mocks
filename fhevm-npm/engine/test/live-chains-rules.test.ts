@@ -96,6 +96,30 @@ test('offline LIVER-02 and LIVER-03 have no findings on the real tree, and repor
   assert.ok(r3.reply.items.some((item) => item.action === 'report' && item.text.includes('LIVEI-04')));
 });
 
+test('LIVEI-01: drifted address in DebugZamaConfig.sol or hardhat/v2 addresses.ts fails LIVER-02.3', async () => {
+  const debugFile = 'foundry/forge-fhevm-std/pkg/src/config/DebugZamaConfig.sol';
+  const badDebug = await onMutant(
+    [debugFile],
+    () => {
+      const p = join(tree.root, debugFile);
+      writeFileSync(p, readFileSync(p, 'utf8').replace('0xcA2E8f1F656CD25C01F05d0b243Ab1ecd4a8ffb6', '0x' + '1'.repeat(40)));
+    },
+    () => decideLiver02(tree.root),
+  );
+  assert.ok(badDebug.violations.some((v) => v.subRule === 'LIVER-02.3' && v.packageKey.includes('DebugZamaConfig.sol')));
+
+  const tsFile = 'hardhat/v2/e2e/test/sepolia/addresses.ts';
+  const badTs = await onMutant(
+    [tsFile],
+    () => {
+      const p = join(tree.root, tsFile);
+      writeFileSync(p, readFileSync(p, 'utf8').replace('0xf0Ffdc93b7E186bC2f8CB3dAA75D86d1930A433D', '0x' + '2'.repeat(40)));
+    },
+    () => decideLiver02(tree.root),
+  );
+  assert.ok(badTs.violations.some((v) => v.subRule === 'LIVER-02.3' && v.packageKey.includes('addresses.ts')));
+});
+
 test('LIVER-01: unreachable registry is undecided; duplicate chain ID in a group breaks LIVER-01.2; LIVER-01.3 prompts', async () => {
   const failingRegistry: RegistryReader = {
     resolveHead: () => {
