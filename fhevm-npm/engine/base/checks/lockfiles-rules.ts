@@ -147,7 +147,9 @@ export function decideLockr03(workspaceRoot: string, manifest: NpmManifest): Rul
     violations: violations.flatMap((violation) => {
       if (/not a lockfileVersion 2 or 3 file/.test(violation.message)) return [];
       if (/: pins .+, but versions\.json says /.test(violation.message)) return [];
-      if (/which is not a published payload/.test(violation.message)) return [under('LOCKR-03.1', violation)];
+      if (violation.subRule === 'LOCKR-03.1' || /which is not a published payload/.test(violation.message)) {
+        return [under('LOCKR-03.1', violation)];
+      }
       return [under('LOCKR-03.2', violation)];
     }),
     undecided: [],

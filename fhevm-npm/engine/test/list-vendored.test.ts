@@ -169,3 +169,20 @@ test('list-vendored --reasons prints one line per vendored copy of the workspace
     ),
   );
 });
+
+test('VENDI-20: list-vendored prints no writer for copies under a previous generation, and bump vendored refuses it', () => {
+  const run = cli([]);
+  const v13Lines = run.lines.filter((line) => line.startsWith('./host-contracts-cleartext/v13/'));
+  assert.ok(v13Lines.length > 0);
+  for (const line of v13Lines) {
+    assert.ok(!line.includes('; writer '), `frozen previous-generation copy must have no writer: ${line}`);
+  }
+
+  const bump = spawnSync(
+    process.execPath,
+    [CLI, '--root', WORKSPACE, 'bump', 'vendored', './host-contracts-cleartext/v13', '--tag', 'v0.13.0'],
+    { encoding: 'utf8' },
+  );
+  assert.notEqual(bump.status, 0);
+  assert.match(bump.stderr, /frozen previous generation/);
+});

@@ -67,15 +67,13 @@ Scope: every LOCKD-01 committed lockfile under `{param:root}`, as its Test lists
 
 <a id="lockr-03"></a>
 
-## LOCKR-03 `[GAP]`
+## LOCKR-03 `[HOLD]`
 
 > In a consumer lockfile, each node of a published package of the workspace resolves by `file:` to that package's folder, the one the `package.json` depending on it names, never to a registry.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: LOCKI-08, LOCKI-09, LOCKI-10, LOCKI-11, LOCKI-12, LOCKI-13.
 
 #### Rule
 

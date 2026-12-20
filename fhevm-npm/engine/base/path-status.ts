@@ -1,7 +1,7 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path';
 
 import type { NpmManifest, NpmManifestEntry } from '../manifest.ts';
-import { bumpSelector, devOwnerOf, isUnder } from './bump-selector.ts';
+import { bumpSelector, devOwnerOf, isUnder, previousGenerationOf } from './bump-selector.ts';
 import { bannerLine, coveringPath, generatedPaths, isLockfile, vendoredPaths } from './checks/generated.ts';
 
 /**
@@ -149,7 +149,20 @@ export function pathStatus(input: PathStatusInput): PathStatus {
 
   const packageKey = holdingPackage(input.manifest, path);
   const entry = input.manifest.packages[packageKey];
-  const frozen = frozenReasons(input.manifest, path);
+  const copies = copiesOf(input.manifest, path);
+  const frozen: readonly PathReason[] = [
+    ...frozenReasons(input.manifest, path),
+    ...(copies.reachesFrozen && frozenReasons(input.manifest, path).length === 0
+      ? [
+          {
+            kind: 'frozen' as const,
+            path,
+            rules: ['R-04', 'VENDR-02'],
+            text: `${path} feeds a local copy in a frozen previous generation: never change that generation here (R-04, VENDR-02)`,
+          },
+        ]
+      : []),
+  ];
   const vendored = vendoredReasons(input.manifest, input.files, path);
   const generated = generatedReason(input.manifest, path);
   const status: PathStatusValue =
@@ -182,7 +195,7 @@ export function pathStatus(input: PathStatusInput): PathStatus {
       ...(generated === undefined && vendored.length === 0 ? doNotEdit : []),
     ],
     source: vendoredSource(input.manifest, path),
-    copiedTo: copiesOf(input.manifest, path),
+    copiedTo: copies.lines,
     contains: [
       ...publishedBelow(input.manifest, path),
       ...readOnlyBelow(input.manifest, input.files, path),
@@ -331,7 +344,14 @@ function readOnlyBelow(manifest: NpmManifest, files: PathStatusFiles, path: stri
           .map(({ at, file }) => ({
             at,
             kind: 'vendored' as const,
-            reason: vendoredReason(files, bumpSelector(manifest, key), element, destination, file).text,
+            reason: vendoredReason(
+              files,
+              bumpSelector(manifest, key),
+              element,
+              destination,
+              file,
+              previousGenerationOf(manifest, key) !== undefined,
+            ).text,
           }));
       }),
     ),
@@ -413,7 +433,16 @@ function vendoredReasons(manifest: NpmManifest, files: PathStatusFiles, path: st
       const destination = join(key, element.relPath);
       const file = vendoredFile(element, destination, path);
       if (file === undefined) continue;
-      reasons.push(vendoredReason(files, bumpSelector(manifest, key), element, destination, file));
+      reasons.push(
+        vendoredReason(
+          files,
+          bumpSelector(manifest, key),
+          element,
+          destination,
+          file,
+          previousGenerationOf(manifest, key) !== undefined,
+        ),
+      );
     }
   }
   return reasons;
@@ -434,20 +463,23 @@ function vendoredReason(
   element: VendoredElement,
   destination: string,
   file: string,
+  frozen: boolean,
 ): PathReason {
   if (typeof element.source === 'string') {
     const source = file === '' ? element.source : `${element.source}/${element.renamed?.[file] ?? file}`;
     const copy = file === '' ? destination : `${destination}/${file}`;
     const sourceMarker = file === '' ? undefined : markerLine(files, source);
-    const command = './fhevm-npm-cli sync vendored --local';
-    const action = `edit the source, then run ${command} (VENDR-02)`;
+    const command = frozen ? undefined : './fhevm-npm-cli sync vendored --local';
+    const action = frozen
+      ? 'frozen in a previous generation, never refresh it here (R-04, VENDR-02)'
+      : `edit the source, then run ${command} (VENDR-02)`;
     return {
       kind: 'local-copy',
       path: copy,
       source,
       sourceMarker,
-      command,
-      rules: ['VENDR-02'],
+      ...(command === undefined ? {} : { command }),
+      rules: frozen ? ['R-04', 'VENDR-02'] : ['VENDR-02'],
       text:
         sourceMarker === undefined
           ? `${copy} is a copy of ${source}: ${action}`
@@ -457,6 +489,17 @@ function vendoredReason(
   }
   const { repository, tag, from } = element.source;
   const at = tag === undefined ? `${element.source.commit}` : tag;
+  if (frozen) {
+    return {
+      kind: 'pinned-copy',
+      path: destination,
+      repository,
+      at,
+      from,
+      rules: ['R-04', 'VENDR-02'],
+      text: `${destination} is vendored from ${repository} ${at} ${from}: frozen in a previous generation, never move it here (R-04, VENDR-02)`,
+    };
+  }
   const writer = tag === undefined ? '--commit <sha>' : '--tag <tag>';
   const command = `./fhevm-npm-cli bump vendored ${owner} ${writer}`;
   return {
@@ -488,22 +531,50 @@ function vendoredSource(manifest: NpmManifest, path: string): string | undefined
   return undefined;
 }
 
-/** Each file of a local copy whose source file is the path, with the command that refreshes it. */
-function copiesOf(manifest: NpmManifest, path: string): readonly string[] {
-  const copies: string[] = [];
-  for (const [key, entry] of Object.entries(manifest.packages)) {
-    for (const element of entry.vendored ?? []) {
-      const source = element.source;
-      if (typeof source !== 'string') continue;
+/** Each file of a local copy whose source file is `path` (directly or via a generated file), and whether any copy is frozen. */
+function copiesOf(manifest: NpmManifest, path: string): { readonly lines: readonly string[]; readonly reachesFrozen: boolean } {
+  const lines: string[] = [];
+  let reachesFrozen = false;
 
-      const destination = join(key, element.relPath);
-      for (const file of element.files ?? []) {
-        if (`${source}/${element.renamed?.[file] ?? file}` !== path) continue;
-        copies.push(`${destination}/${file}: after an edit, run ./fhevm-npm-cli sync vendored --local (VENDR-02)`);
+  const collectForSource = (sourcePath: string, via?: string): void => {
+    for (const [key, entry] of Object.entries(manifest.packages)) {
+      for (const element of entry.vendored ?? []) {
+        const source = element.source;
+        if (typeof source !== 'string') continue;
+
+        const destination = join(key, element.relPath);
+        const frozen = previousGenerationOf(manifest, key);
+        for (const file of element.files ?? []) {
+          if (`${source}/${element.renamed?.[file] ?? file}` !== sourcePath) continue;
+          if (frozen !== undefined) {
+            reachesFrozen = true;
+            const viaText = via === undefined ? '' : ` via ${via}`;
+            lines.push(
+              `${destination}/${file}: frozen${viaText} (${frozen.path} is the previous generation of ${frozen.family}, R-04, VENDR-02)`,
+            );
+          } else if (via === undefined) {
+            lines.push(`${destination}/${file}: after an edit, run ./fhevm-npm-cli sync vendored --local (VENDR-02)`);
+          }
+        }
+      }
+    }
+  };
+
+  collectForSource(path);
+
+  // Also follow generated files whose generator command names this config file (e.g. ./cleartext-config.json →
+  // `generate cleartext-config` → ./common-vendored/src/cleartext-config-v13.ts → frozen local copy, VENDI-20).
+  const stem = /^\.\/([a-z0-9-]+)(?:\.config)?\.json$/.exec(path)?.[1];
+  if (stem !== undefined) {
+    const token = `generate ${stem}`;
+    for (const gen of generatedPaths(manifest)) {
+      if (gen.by?.includes(token) === true) {
+        collectForSource(`./${gen.path}`, `./${gen.path}`);
       }
     }
   }
-  return copies;
+
+  return { lines, reachesFrozen };
 }
 
 /** Joins a package key and a `./` path relative to it into a key. */

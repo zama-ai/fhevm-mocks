@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 
 import { registeredConsumers } from '../../manifest.ts';
-import type { Violation } from '../diagnostics.ts';
+import { type Violation, subRuleField } from '../diagnostics.ts';
 import type { LoadedPackage } from '../npm.ts';
 import type { VersionsFile } from '../versions.ts';
 
@@ -21,6 +21,7 @@ export const RULE = 'NR-66';
 export type FileReader = (file: string) => string | undefined;
 
 export type LockNode = {
+  readonly name?: string;
   readonly version?: string;
   readonly resolved?: string;
   readonly link?: boolean;
@@ -70,8 +71,11 @@ export function validateConsumerLockfiles(
         rule: RULE,
         packageKey: lockKey,
         message:
-          `${node.nodeKey}: resolves ${node.name} to '${String(node.resolved)}', which is not a published payload ` +
-          `of this workspace — ${fix}`,
+          node.reason !== undefined
+            ? `${node.nodeKey}: ${node.reason} — ${fix}`
+            : `${node.nodeKey}: resolves ${node.name} to '${String(node.resolved)}', which is not a published payload ` +
+              `of this workspace — ${fix}`,
+        ...subRuleField('LOCKR-03.1'),
       });
     }
     for (const pin of pins) {
@@ -87,42 +91,49 @@ export function validateConsumerLockfiles(
     const resolvedPayloadOf = new Map(pins.map((pin) => [pin.nodeKey, pin.payload])); // lock node key → payload
 
     // Pass 2: every `file:` dependency on a payload — the consumer's own, and those of each payload the
-    // lock reached — must resolve in the lock to the directory the depender names.
+    // lock reached — must resolve in the lock to the directory the depender names, via the nearest
+    // `node_modules/<package>` walking up from the depender's own node key (LOCKR-03.2).
     const dependers: readonly {
       readonly label: string;
+      readonly nodeKey: string;
       readonly directory: string;
       readonly text: string | undefined;
     }[] = [
       {
         label: `${consumerKey}/package.json`,
+        nodeKey: '',
         directory: consumer.directory,
         text: readFile(join(consumer.directory, 'package.json')),
       },
-      ...[...new Set(resolvedPayloadOf.values())].map((payload) => ({
-        label: `${payload.key}/package.json`,
-        directory: payload.directory,
-        text: readFile(join(payload.directory, 'package.json')),
+      ...pins.map((pin) => ({
+        label: `${pin.payload.key}/package.json`,
+        nodeKey: pin.nodeKey,
+        directory: pin.payload.directory,
+        text: readFile(join(pin.payload.directory, 'package.json')),
       })),
     ];
     for (const depender of dependers) {
-      for (const [name, target] of filePayloadDependencies(depender.text, depender.directory, payloadByDirectory)) {
-        const candidates = [...nodes].filter(([nodeKey]) => nodeName(nodeKey) === name);
-        if (candidates.length === 0) {
+      for (const [depName, target] of filePayloadDependencies(depender.text, depender.directory, payloadByDirectory)) {
+        const resolvedKey = nearestNodeKey(nodes, depender.nodeKey, depName);
+        if (resolvedKey === undefined) {
           violations.push({
             rule: RULE,
             packageKey: lockKey,
-            message: `has no node for ${name}, which ${depender.label} depends on (${target.key}) — ${fix}`,
+            message: `has no node for ${depName}, which ${depender.label} depends on (${target.key}) — ${fix}`,
+            ...subRuleField('LOCKR-03.2'),
           });
           continue;
         }
-        if (candidates.some(([nodeKey]) => resolvedPayloadOf.get(nodeKey)?.key === target.key)) continue;
-        const found = candidates.map(([nodeKey, node]) => `${nodeKey} → '${String(node.resolved)}'`).join(', ');
+        if (resolvedPayloadOf.get(resolvedKey)?.key === target.key) continue;
+        const resolvedNode = nodes.get(resolvedKey);
+        const found = `${resolvedKey} → '${String(resolvedNode?.resolved)}'`;
         violations.push({
           rule: RULE,
           packageKey: lockKey,
           message:
-            `resolves ${name} to ${found}, but ${depender.label} depends on ${target.key} ` +
+            `resolves ${depName} to ${found}, but ${depender.label} depends on ${target.key} ` +
             `('${relative(depender.directory, target.directory)}') — ${fix}`,
+          ...subRuleField('LOCKR-03.2'),
         });
       }
     }
@@ -145,14 +156,15 @@ export type PayloadPin = {
   readonly payload: Payload;
 };
 
-/** A node named like a payload whose resolution matches none of them. */
+/** A node named like a payload whose resolution violates LOCKR-03.1. */
 export type UnresolvedPayloadNode = {
   readonly nodeKey: string;
   readonly name: string;
   readonly resolved: string | undefined;
+  readonly reason?: string | undefined;
 };
 
-/** Every lock node named like a published payload, attributed to the payload its `resolved` path names. */
+/** Every lock node whose LOCKD-03 package is a published payload, attributed to the payload its `file:` path names. */
 export function pinnedPayloads(
   consumerDirectory: string,
   nodes: ReadonlyMap<string, LockNode>,
@@ -163,28 +175,21 @@ export function pinnedPayloads(
   const pins: PayloadPin[] = [];
   const unresolved: UnresolvedPayloadNode[] = [];
   for (const [nodeKey, node] of nodes) {
-    const name = nodeName(nodeKey);
+    const name = nodePackageName(nodeKey, node);
     if (name === undefined || !payloadNames.has(name)) continue;
 
-    // A workspace link carries no version of its own: `resolved` is a bare path to the node that does.
+    // LOCKR-03.1 (LOCKI-10): a consumer lockfile must not resolve a published payload through a `link: true` node.
     if (node.link === true) {
-      const target =
-        node.resolved === undefined ? undefined : payloadByDirectory.get(resolve(consumerDirectory, node.resolved));
-      if (target === undefined) continue;
-      const linked = node.resolved === undefined ? undefined : nodes.get(node.resolved);
-      pins.push({
+      unresolved.push({
         nodeKey,
-        label: `${nodeKey} → ${String(node.resolved)}`,
         name,
-        versionNodeKey: String(node.resolved),
-        version: linked?.version,
-        link: true,
-        payload: target,
+        resolved: node.resolved,
+        reason: `links ${name} to '${String(node.resolved)}' with link: true, which is not a file: payload node`,
       });
       continue;
     }
 
-    const payload = payloadFor(node, name, consumerDirectory, payloads, payloadByDirectory);
+    const payload = payloadFor(node, name, consumerDirectory, payloadByDirectory);
     if (payload === undefined) {
       unresolved.push({ nodeKey, name, resolved: node.resolved });
       continue;
@@ -264,27 +269,48 @@ function nodeName(nodeKey: string): string | undefined {
   return match?.[1];
 }
 
+/** LOCKD-03 package of a lock node: its `name` field first (catches aliases, LOCKI-13), else its key. */
+function nodePackageName(nodeKey: string, node: LockNode): string | undefined {
+  if (typeof node.name === 'string' && node.name.length > 0) return node.name;
+  return nodeName(nodeKey);
+}
+
 /**
- * The payload a lock node stands for. A `file:` resolution names it outright; a registry resolution is
- * matched by name, and when several payloads share the name (host-contracts-cleartext across generations)
- * by the version that agrees — an ambiguity only a `file:` link can settle, and every consumer here uses one.
+ * The nearest `node_modules/<depName>` node npm resolves for a depender at `fromNodeKey` (LOCKR-03.2, LOCKI-12):
+ * starts at `<fromNodeKey>/node_modules/<depName>` and walks up parent `node_modules` segments to the lockfile root.
+ */
+function nearestNodeKey(
+  nodes: ReadonlyMap<string, LockNode>,
+  fromNodeKey: string,
+  depName: string,
+): string | undefined {
+  let cursor = fromNodeKey;
+  while (true) {
+    const candidate = cursor === '' ? `node_modules/${depName}` : `${cursor}/node_modules/${depName}`;
+    if (nodes.has(candidate)) return candidate;
+    if (cursor === '') return undefined;
+    const idx = cursor.lastIndexOf('/node_modules/');
+    cursor = idx === -1 ? '' : cursor.slice(0, idx);
+  }
+}
+
+/**
+ * The payload a lock node stands for (LOCKR-03.1): `resolved` must start with `file:` (LOCKI-08) and name the
+ * folder of a published package whose `name` equals the node's LOCKD-03 package (LOCKI-09).
  */
 function payloadFor(
   node: LockNode,
   name: string,
   consumerDirectory: string,
-  payloads: readonly Payload[],
   byDirectory: ReadonlyMap<string, Payload>,
 ): Payload | undefined {
-  if (node.resolved?.startsWith('file:') === true) {
-    return byDirectory.get(resolve(consumerDirectory, node.resolved.slice('file:'.length)));
-  }
-  const named = payloads.filter((payload) => payload.name === name);
-  if (named.length === 1) return named[0];
-  return named.find((payload) => payload.version === node.version) ?? named[0];
+  if (node.resolved?.startsWith('file:') !== true) return undefined;
+  const payload = byDirectory.get(resolve(consumerDirectory, node.resolved.slice('file:'.length)));
+  if (payload === undefined || payload.name !== name) return undefined;
+  return payload;
 }
 
-/** `file:` dependencies of a package.json that point at a published payload: name → payload. */
+/** `file:` dependencies of a package.json that point at a published payload: name → payload (LOCKI-11). */
 function filePayloadDependencies(
   text: string | undefined,
   directory: string,
@@ -292,13 +318,24 @@ function filePayloadDependencies(
 ): ReadonlyMap<string, Payload> {
   const out = new Map<string, Payload>();
   if (text === undefined) return out;
-  let parsed: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+  let parsed: {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+    peerDependencies?: Record<string, string>;
+    optionalDependencies?: Record<string, string>;
+  };
   try {
     parsed = JSON.parse(text) as typeof parsed;
   } catch {
     return out;
   }
-  for (const [name, spec] of Object.entries({ ...parsed.dependencies, ...parsed.devDependencies })) {
+  const allDeps = {
+    ...parsed.dependencies,
+    ...parsed.devDependencies,
+    ...parsed.peerDependencies,
+    ...parsed.optionalDependencies,
+  };
+  for (const [name, spec] of Object.entries(allDeps)) {
     if (!spec.startsWith('file:')) continue;
     const payload = byDirectory.get(resolve(directory, spec.slice('file:'.length)));
     if (payload !== undefined) out.set(name, payload);

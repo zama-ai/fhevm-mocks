@@ -15,7 +15,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { type NpmManifest, parseNpmManifest } from '../manifest.ts';
-import { bumpInstruction } from './bump-selector.ts';
+import { bumpInstruction, isUnder } from './bump-selector.ts';
 import { parseForgeVersion } from './checks/foundry.ts';
 import { type PinnedVendoredTarget, pinnedAt, pinnedVendoredTargets } from './checks/vendored.ts';
 import type { RuleDecision } from './checks/vendoring-rules.ts';
@@ -103,7 +103,27 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
 async function bumpWith(options: BumpVendoredOptions): Promise<BumpVendoredResult> {
   const text = readFileSync(options.manifestFile, 'utf8');
   const json = JSON.parse(text) as ManifestJson;
+  const frozenPrevious = Object.entries(json.generations ?? {}).find(
+    ([, gen]) => gen.previous !== undefined && isUnder(gen.previous.path, options.selector),
+  );
+  if (frozenPrevious !== undefined) {
+    const [family, gen] = frozenPrevious;
+    throw new Error(
+      `bump vendored refuses '${options.selector}': ${gen.previous!.path} is the frozen previous generation of ${family} (R-04, VENDR-02.4)`,
+    );
+  }
   const selected = selectPinned(json, options.selector);
+  for (const { packageKey } of selected) {
+    const frozenEntry = Object.entries(json.generations ?? {}).find(
+      ([, gen]) => gen.previous !== undefined && isUnder(gen.previous.path, packageKey),
+    );
+    if (frozenEntry !== undefined) {
+      const [family, gen] = frozenEntry;
+      throw new Error(
+        `bump vendored refuses '${options.selector}': selected '${packageKey}' lies under frozen previous generation ${gen.previous!.path} of ${family} (R-04, VENDR-02.4)`,
+      );
+    }
+  }
   const repository = chooseRepository(selected, options);
   const remoteRefs = options.remoteRefs ?? gitLsRemote;
   const commit = pinnedCommit(repository, options, remoteRefs);
@@ -662,4 +682,5 @@ type PinnedElement = {
 };
 type ManifestJson = {
   packages: Record<string, { vendored?: Array<{ relPath: string; source: string } | PinnedElement> }>;
+  generations?: Record<string, { current: string; previous?: { path: string } }>;
 };

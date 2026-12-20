@@ -50,15 +50,13 @@ package that ships `source` instead.
 
 <a id="vendr-02"></a>
 
-## VENDR-02 `[GAP]`
+## VENDR-02 `[HOLD]`
 
 > Each file of a local copy equals its expected content, the folder digest of a pinned copy equals its recorded digest; no copy is edited by hand, and a pin in a previous generation does not move.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: VENDI-20.
 
 #### Rule
 

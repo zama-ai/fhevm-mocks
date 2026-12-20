@@ -1,17 +1,10 @@
 ---
 id: LOCKR-03
-tag: GAP
+tag: HOLD
 group: Lockfiles
 short: "In a consumer lockfile, each node of a published package of the workspace resolves by `file:` to that package's folder, the one the `package.json` depending on it names, never to a registry."
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - LOCKI-08
-  - LOCKI-09
-  - LOCKI-10
-  - LOCKI-11
-  - LOCKI-12
-  - LOCKI-13
 ---
 
 ## Rule

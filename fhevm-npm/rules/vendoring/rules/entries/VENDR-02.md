@@ -1,12 +1,10 @@
 ---
 id: VENDR-02
-tag: GAP
+tag: HOLD
 group: Vendoring
 short: Each file of a local copy equals its expected content, the folder digest of a pinned copy equals its recorded digest; no copy is edited by hand, and a pin in a previous generation does not move.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - VENDI-20
 ---
 
 ## Rule

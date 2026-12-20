@@ -99,7 +99,7 @@ test('a same-named payload resolved to the generation the depender no longer nam
   );
 });
 
-test('a lock resolving a published name outside the workspace payloads, or missing a declared payload, is reported', () => {
+test('LOCKI-08: a payload node without a file: resolved (registry, git+, bare path, or missing) is reported under LOCKR-03.1', () => {
   const foreign = JSON.stringify({
     lockfileVersion: 3,
     packages: {
@@ -112,14 +112,33 @@ test('a lock resolving a published name outside the workspace payloads, or missi
     },
   });
   const violations = run(files(foreign));
-  const messages = violations.map((v) => v.message);
-  // The registry-resolved plugin is matched by name (unique) and its version is right: no complaint about it.
-  assert.equal(messages.filter((m) => m.includes('@scope/plugin')).length, 0);
+  assert.ok(violations.some((v) => v.subRule === 'LOCKR-03.1' && v.message.includes('@scope/plugin')));
   assert.ok(
-    messages.some((m) =>
-      /resolves @scope\/host to 'file:\.\.\/\.\.\/\.\.\/elsewhere\/pkg', which is not a published payload/.test(m),
+    violations.some(
+      (v) =>
+        v.subRule === 'LOCKR-03.1' &&
+        /resolves @scope\/host to 'file:\.\.\/\.\.\/\.\.\/elsewhere\/pkg', which is not a published payload/.test(
+          v.message,
+        ),
     ),
   );
+
+  for (const badResolved of [undefined, 'git+ssh://git@github.com/org/repo.git', '../../../host/v13/pkg']) {
+    const mutated = JSON.stringify({
+      lockfileVersion: 3,
+      packages: {
+        '': {},
+        'node_modules/@scope/plugin': { version: '0.14.0-0', resolved: 'file:../../pkg' },
+        'node_modules/@scope/host':
+          badResolved === undefined ? { version: '0.14.0-0' } : { version: '0.14.0-0', resolved: badResolved },
+      },
+    });
+    const findings = run(files(mutated));
+    assert.ok(
+      findings.some((v) => v.subRule === 'LOCKR-03.1' && v.message.includes('@scope/host')),
+      `expected LOCKR-03.1 for resolved=${String(badResolved)}`,
+    );
+  }
 
   const missing = JSON.stringify({
     lockfileVersion: 3,
@@ -127,31 +146,41 @@ test('a lock resolving a published name outside the workspace payloads, or missi
   });
   const gone = run(files(missing));
   assert.equal(gone.length, 1);
+  assert.equal(gone[0]?.subRule, 'LOCKR-03.2');
   assert.match(gone[0]?.message ?? '', /has no node for @scope\/host, which \.\/plugin\/pkg\/package\.json depends on/);
 });
 
-test('a member consumer, a missing lock, and workspace links are left to other rules', () => {
+test('LOCKI-09: a file: node pointing at a published package with a different name is reported under LOCKR-03.1', () => {
+  const wrongPackage = JSON.stringify({
+    lockfileVersion: 3,
+    packages: {
+      '': {},
+      'node_modules/@scope/plugin': { version: '0.14.0-0', resolved: 'file:../../../host/v14/pkg' },
+      'node_modules/@scope/host': { version: '0.14.0-0', resolved: 'file:../../../host/v14/pkg' },
+    },
+  });
+  const violations = run(files(wrongPackage));
+  assert.ok(violations.some((v) => v.subRule === 'LOCKR-03.1' && v.message.includes('@scope/plugin')));
+});
+
+test('LOCKI-10: a payload node with link: true is reported under LOCKR-03.1; member consumers and missing locks stay ignored', () => {
   const fs = files(lock('v14', '0.14.0-0', '0.14.0-0'));
   fs.delete(join(WORKSPACE, 'plugin/test-consumer/esm/package-lock.json'));
   assert.deepEqual(run(fs), [], 'a missing lock is rule NR-64, not this one');
 
-  // A workspace-link node carries no version: the linked target does, and is graded through the link.
-  const linked = (targetVersion: string): string =>
-    JSON.stringify({
-      lockfileVersion: 3,
-      packages: {
-        '': {},
-        'node_modules/@scope/plugin': { resolved: '../../pkg', link: true },
-        '../../pkg': { version: targetVersion },
-        'node_modules/@scope/host': { version: '0.14.0-0', resolved: 'file:../../../host/v14/pkg' },
-      },
-    });
-  assert.deepEqual(run(files(linked('0.14.0-0'))), [], 'a link to a payload at the right version is clean');
-  const stale = run(files(linked('0.0.1')));
-  assert.equal(stale.length, 1);
-  assert.match(
-    stale[0]?.message ?? '',
-    /node_modules\/@scope\/plugin → \.\.\/\.\.\/pkg: pins @scope\/plugin@0\.0\.1, but versions\.json says/,
+  const linked = JSON.stringify({
+    lockfileVersion: 3,
+    packages: {
+      '': {},
+      'node_modules/@scope/plugin': { resolved: '../../pkg', link: true },
+      '../../pkg': { version: '0.14.0-0' },
+      'node_modules/@scope/host': { version: '0.14.0-0', resolved: 'file:../../../host/v14/pkg' },
+    },
+  });
+  const linkViolations = run(files(linked));
+  assert.ok(
+    linkViolations.some((v) => v.subRule === 'LOCKR-03.1' && /link: true/.test(v.message)),
+    'LOCKR-03.1 forbids link: true payload nodes',
   );
 
   const member = packages().map((pkg) =>
@@ -162,4 +191,57 @@ test('a member consumer, a missing lock, and workspace links are left to other r
     [],
     'a member consumer is covered by its installation root',
   );
+});
+
+test('LOCKI-11: file: dependencies in peerDependencies and optionalDependencies are checked under LOCKR-03.2', () => {
+  for (const field of ['peerDependencies', 'optionalDependencies'] as const) {
+    const fs = files(lock('v13', '0.14.0-0', '0.13.0'), 'v14');
+    fs.set(
+      join(WORKSPACE, 'plugin/pkg/package.json'),
+      JSON.stringify({ name: '@scope/plugin', [field]: { '@scope/host': 'file:../../host/v14/pkg' } }),
+    );
+    const violations = run(fs);
+    assert.equal(violations.length, 1, `expected violation for ${field}`);
+    assert.equal(violations[0]?.subRule, 'LOCKR-03.2');
+    assert.match(violations[0]?.message ?? '', /depends on \.\/host\/v14\/pkg/);
+  }
+});
+
+test('LOCKI-12: a nested node shadowing the root node with the wrong generation fails LOCKR-03.2', () => {
+  const shadowed = JSON.stringify({
+    lockfileVersion: 3,
+    packages: {
+      '': {},
+      'node_modules/@scope/plugin': { version: '0.14.0-0', resolved: 'file:../../pkg' },
+      'node_modules/@scope/host': { version: '0.14.0-0', resolved: 'file:../../../host/v14/pkg' },
+      'node_modules/@scope/plugin/node_modules/@scope/host': {
+        version: '0.13.0',
+        resolved: 'file:../../../host/v13/pkg',
+      },
+    },
+  });
+  const violations = run(files(shadowed, 'v14'));
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0]?.subRule, 'LOCKR-03.2');
+  assert.match(violations[0]?.message ?? '', /node_modules\/@scope\/plugin\/node_modules\/@scope\/host/);
+});
+
+test('LOCKI-13: an aliased payload node (via node.name) resolved to npmjs.com fails LOCKR-03.1', () => {
+  const aliased = JSON.stringify({
+    lockfileVersion: 3,
+    packages: {
+      '': {},
+      'node_modules/@scope/plugin': { version: '0.14.0-0', resolved: 'file:../../pkg' },
+      'node_modules/@scope/host': { version: '0.14.0-0', resolved: 'file:../../../host/v14/pkg' },
+      'node_modules/host-alias': {
+        name: '@scope/host',
+        version: '0.14.0-0',
+        resolved: 'https://registry.npmjs.org/@scope/host/-/host-0.14.0-0.tgz',
+      },
+    },
+  });
+  const violations = run(files(aliased));
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0]?.subRule, 'LOCKR-03.1');
+  assert.match(violations[0]?.message ?? '', /node_modules\/host-alias: resolves @scope\/host/);
 });

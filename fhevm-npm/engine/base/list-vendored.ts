@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import type { NpmManifest, NpmManifestEntry } from '../manifest.ts';
-import { bumpSelector, devOwnerOf, isUnder } from './bump-selector.ts';
+import { bumpSelector, devOwnerOf, isUnder, previousGenerationOf } from './bump-selector.ts';
 import { vendoredDigest } from './vendored-digest.ts';
 
 /** Which vendored copies `list-vendored` prints, and how. */
@@ -55,6 +55,7 @@ function vendoredCopies(manifest: NpmManifest): readonly Copy[] {
 
 function copyLine(manifest: NpmManifest, { key, element, destination }: Copy): string {
   const owner = copyOwner(manifest, key);
+  const frozen = previousGenerationOf(manifest, key) !== undefined;
   const source = element.source;
   if (typeof source === 'string') {
     const files = (element.files ?? []).map((file) => {
@@ -66,7 +67,7 @@ function copyLine(manifest: NpmManifest, { key, element, destination }: Copy): s
       `source ${source}`,
       `files ${files.join(', ')}`,
       `owner ${owner}`,
-      'writer ./fhevm-npm-cli sync vendored --local',
+      ...(frozen ? [] : ['writer ./fhevm-npm-cli sync vendored --local']),
     ].join('; ');
   }
 
@@ -75,7 +76,11 @@ function copyLine(manifest: NpmManifest, { key, element, destination }: Copy): s
     `source ${pinText(source)} ${source.from}`,
     ...deployedParts(element),
     `owner ${owner}`,
-    `writer ./fhevm-npm-cli bump vendored ${bumpSelector(manifest, key)} ${source.tag === undefined ? '--commit <sha>' : '--tag <tag>'}`,
+    ...(frozen
+      ? []
+      : [
+          `writer ./fhevm-npm-cli bump vendored ${bumpSelector(manifest, key)} ${source.tag === undefined ? '--commit <sha>' : '--tag <tag>'}`,
+        ]),
   ].join('; ');
 }
 

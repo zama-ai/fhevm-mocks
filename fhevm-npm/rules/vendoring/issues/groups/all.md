@@ -72,33 +72,6 @@ its check compares the files of every copy of the workspace.
 
 Affects VENDR-01.1.
 
-<a id="vendi-20"></a>
-
-## VENDI-20: The writers do not stop at a previous generation `[TODO]`
-
-> `bump vendored` moves a pin under a previous generation, and `path-status` marks no `copied to:` line that reaches one.
-
-Severity: critical.
-
-#### Gap
-
-A copy inside a previous GENED-02 live generation is frozen (R-04, NR-27). `list-vendored --pinned` prints `bump vendored
-<previous generation>` as its `writer`, and `bump vendored` moves it. The `path-status` `copied to:` lines of a source
-file name a copy in a previous generation like any other, with exit 0, and `sync vendored --local` rewrites it. A frozen
-copy is also reached through a generated source: `path-status cleartext-config.json` prints no `copied to:` line, yet
-`make generate` turns it into `common-vendored/src/cleartext-config-v13.ts`, which a frozen copy takes. The second
-`reason:` line of `path-status` on a frozen pinned copy names `bump vendored <previous generation>`. No `check --rule
-VENDR-0N` sees a write to a frozen copy; `check generation-parity` sees it once committed.
-
-#### Fix
-
-Tests fail first, then: `bump vendored` refuses a `<prefix>` at or under `generations.<family>.previous.path`;
-`list-vendored` prints no `writer` for such a copy; the `path-status` `copied to:` line of such a copy says it is
-frozen, and `path-status` exits 1 on that source file and on the file it is generated from; `path-status` prints no
-`bump vendored` line on a frozen copy.
-
-Affects VENDR-02.4.
-
 <a id="vendi-22"></a>
 
 ## VENDI-22: No command says which files a deployed tree gives `[TODO]`
