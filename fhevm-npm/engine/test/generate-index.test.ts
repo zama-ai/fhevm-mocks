@@ -337,3 +337,51 @@ test('issues require a valid severity on live entries and forbid it on RETIRED e
     book.cleanup();
   }
 });
+
+test('reg-facts kind validates certainty, date, maxWords, and maxLines', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-facts-'));
+  try {
+    const folder = join(root, 'facts');
+    mkdirSync(join(folder, 'entries'), { recursive: true });
+    writeFileSync(
+      join(folder, 'README.md'),
+      '---\nkind: facts\nprefix: ZZ\ngroups:\n  History: Recorded historical facts.\n---\n\n# ZZ facts\n\n' +
+        '<!-- BEGIN GENERATED INDEX. Edit the entry files, then run generate-index.mjs. -->\n<!-- END GENERATED INDEX -->\n',
+    );
+    writeFileSync(
+      join(folder, 'entries', 'ZZF-01.md'),
+      '---\nid: ZZF-01\ntag: CURRENT\ngroup: History\ntitle: Contract upgrade history\nshort: Records observed contract upgrades.\ncertainty: verifiable\nsource: On-chain bisection\ndata: reference/history.json\nverify: npm view @acme/app@2.1.0 version\nexpect: 2.1.0\nverified: \'2026-12-20\'\n---\n\nObserved data.\n',
+    );
+    writeFileSync(
+      join(folder, 'entries', 'ZZF-02.md'),
+      '---\nid: ZZF-02\ntag: RETIRED\ngroup: History\ntitle: Old fact\nshort: No longer used.\ncertainty: certain\nsource: Old decision\nverified: \'2026-01-01\'\n---\n\n> No longer used.\n',
+    );
+    const ok = runScript([folder]);
+    assert.equal(ok.status, 0, ok.output);
+    assert.equal(runScript(['--check', folder]).status, 0);
+
+    // Invalid calendar date fails.
+    edit(join(folder, 'entries', 'ZZF-01.md'), (t) => t.replace('2026-12-20', '2026-02-30'));
+    const badDate = runScript(['--check', folder]);
+    assert.equal(badDate.status, 1);
+    assert.match(badDate.output, /valid YYYY-MM-DD date/);
+    edit(join(folder, 'entries', 'ZZF-01.md'), (t) => t.replace('2026-02-30', '2026-12-20'));
+
+    // Exceeding maxWords (30) on short fails.
+    const thirtyOneWords = `${Array.from({ length: 31 }, (_, i) => `word${i}`).join(' ')}.`;
+    edit(join(folder, 'entries', 'ZZF-01.md'), (t) => t.replace('Records observed contract upgrades.', thirtyOneWords));
+    const tooManyWords = runScript(['--check', folder]);
+    assert.equal(tooManyWords.status, 1);
+    assert.match(tooManyWords.output, /above the maximum of 30/);
+    edit(join(folder, 'entries', 'ZZF-01.md'), (t) => t.replace(thirtyOneWords, 'Records observed contract upgrades.'));
+
+    // Exceeding maxLines (20) on body fails.
+    const twentyOneLines = Array.from({ length: 21 }, (_, i) => `Line ${i}`).join('\n');
+    edit(join(folder, 'entries', 'ZZF-01.md'), (t) => t.replace('Observed data.', twentyOneLines));
+    const tooManyLines = runScript(['--check', folder]);
+    assert.equal(tooManyLines.status, 1);
+    assert.match(tooManyLines.output, /above the maximum of 20/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -673,6 +673,7 @@ test('reg --kinds discovers all kinds dynamically and a new kind like facts work
   assert.equal(cliKinds.status, 0, cliKinds.stderr);
   const lines = cliKinds.stdout.trim().split('\n');
   assert.ok(lines.includes('definitions (D)'));
+  assert.ok(lines.includes('facts (F)'));
   assert.ok(lines.includes('howtos (H)'));
   assert.ok(lines.includes('issues (I)'));
   assert.ok(lines.includes('rules (R)'));

@@ -1,0 +1,5 @@
+{
+	"CURRENT": "The statement matched its source on the date in its field `verified`, and an `uncertain` fact has not passed its field `review-by`.",
+	"STALE": "The source no longer matches the statement, or an `uncertain` fact passed its field `review-by`. The evidence says what changed. Fix the statement, or the entries that rely on it.",
+	"RETIRED": "The fact is withdrawn: nothing relies on it any more, or another fact replaces it. Keep the ID, and never give it to another fact."
+}

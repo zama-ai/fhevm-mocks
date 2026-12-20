@@ -1,0 +1,139 @@
+{
+	"letter": "F",
+	"noun": "fact",
+	"plural": "facts",
+	"suffixes": false,
+	"tagLabel": "Fact tag",
+	"maxLines": 20,
+	"fields": [
+		{
+			"key": "title",
+			"label": "Fact",
+			"type": "text",
+			"title": true,
+			"term": true
+		},
+		{
+			"key": "short",
+			"label": "Statement",
+			"type": "sentence",
+			"summary": true,
+			"maxWords": 30
+		},
+		{
+			"key": "certainty",
+			"label": "Certainty",
+			"type": "choice",
+			"values": [
+				"verifiable",
+				"certain",
+				"uncertain"
+			]
+		},
+		{
+			"key": "source",
+			"label": "Source",
+			"type": "text"
+		},
+		{
+			"key": "data",
+			"label": "Data file",
+			"type": "text",
+			"optional": true,
+			"index": false
+		},
+		{
+			"key": "verify",
+			"label": "Verify with",
+			"type": "text",
+			"optional": true,
+			"requiredWhen": {
+				"certainty": [
+					"verifiable"
+				]
+			},
+			"allowedWhen": {
+				"certainty": [
+					"verifiable"
+				]
+			},
+			"index": false
+		},
+		{
+			"key": "expect",
+			"label": "Expected output",
+			"type": "text",
+			"optional": true,
+			"requiredWhen": {
+				"certainty": [
+					"verifiable"
+				]
+			},
+			"allowedWhen": {
+				"certainty": [
+					"verifiable"
+				]
+			},
+			"index": false
+		},
+		{
+			"key": "approved-by",
+			"label": "Approved by",
+			"type": "list",
+			"optional": true,
+			"requiredWhen": {
+				"certainty": [
+					"certain"
+				]
+			},
+			"allowedWhen": {
+				"certainty": [
+					"certain"
+				]
+			}
+		},
+		{
+			"key": "review-by",
+			"label": "Review by",
+			"type": "date",
+			"optional": true,
+			"requiredWhen": {
+				"certainty": [
+					"uncertain"
+				]
+			},
+			"allowedWhen": {
+				"certainty": [
+					"uncertain"
+				]
+			}
+		},
+		{
+			"key": "verified",
+			"label": "Verified on",
+			"type": "date"
+		},
+		{
+			"key": "evidence",
+			"label": "Evidence",
+			"type": "list",
+			"optional": true,
+			"requiredWhen": {
+				"tag": [
+					"STALE"
+				]
+			},
+			"allowedWhen": {
+				"tag": [
+					"STALE"
+				]
+			},
+			"index": false,
+			"lines": true
+		}
+	],
+	"note": {
+		"tag": "STALE",
+		"text": "A `[STALE]` fact no longer matches its source, or passed its review date. Read its evidence, and never rely on its statement."
+	}
+}
