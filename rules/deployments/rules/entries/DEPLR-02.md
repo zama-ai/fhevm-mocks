@@ -1,14 +1,10 @@
 ---
 id: DEPLR-02
-tag: GAP
+tag: HOLD
 group: Deployments
 short: Each record holds its config, tool commit, and required out-dir files with no scratch, `.git`, or `simulation`, matches its folder identity, and is dated by its defining transaction's UTC block day.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - DEPLI-01
-  - DEPLI-02
-  - DEPLI-05
 ---
 
 ## Rule

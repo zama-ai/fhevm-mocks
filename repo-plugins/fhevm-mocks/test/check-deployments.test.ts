@@ -790,3 +790,84 @@ test('DEPLI-04: upgrade/hotfix defining tx must be an ACLOwner.upgrade transacti
     /must be an ACLOwner\.upgrade transaction/,
   );
 });
+
+test('DEPLI-01: nested .git and off-root forge scratch are caught', () => {
+  expectOne({ ...history(), [`${S}/${DEPLOY}/sub/.git/HEAD`]: 'ref: refs/heads/main\n' }, /nested \.git entry/);
+  expectOne({ ...history(), [`${S}/${DEPLOY}/cache/solidity-files-cache.json`]: '{}' }, /cache is forge scratch/);
+  expectOne(
+    { ...history(), [`${S}/${DEPLOY}/record/sub/broadcast/run.json`]: '{}' },
+    /record\/sub\/broadcast is forge scratch/,
+  );
+});
+
+test('DEPLI-02: a deploy with manifest.toolCommit may not omit event.json or packageVersion', () => {
+  const base = history();
+  const manifest = JSON.parse(base[`${S}/${DEPLOY}/record/manifest.json`]!) as Record<string, unknown>;
+  manifest['toolCommit'] = COMMIT;
+  // Omitting both event.json and packageVersion on a toolCommit deploy must report both.
+  withTree({ ...base, [`${S}/${DEPLOY}/record/manifest.json`]: JSON.stringify(manifest) }, (root) => {
+    const msgs = found(root);
+    assert.ok(msgs.some((m) => m.includes('missing record/event.json')), msgs.join('\n'));
+    assert.ok(msgs.some((m) => m.includes('packageVersion is missing')), msgs.join('\n'));
+  });
+});
+
+test('DEPLI-05: event.json#first must be the journal lowest block', () => {
+  const base = history();
+  const extraLow = `${JSON.stringify({ hash: hash(250), block: 250 })}\n${base[`${S}/${HOTFIX}/record/journal.jsonl`]}`;
+  expectOne({ ...base, [`${S}/${HOTFIX}/record/journal.jsonl`]: extraLow }, /not the journal's lowest block \(250\)/);
+});
+
+test('DEPLI-06: deploy without event.json still enforces defining-block ordering via journal max block', () => {
+  const base = history();
+  // Deploy has max journal block 200; set hotfix blocks to [150, 180, 190] so defining <= 200.
+  const deployManifest = base[`${S}/${DEPLOY}/record/manifest.json`]!;
+  const badHotfix = eventFiles(`${S}/${HOTFIX}`, {
+    name: HOTFIX,
+    kind: 'hotfix',
+    version: '0.13',
+    packageVersion: '0.13.1',
+    blocks: [150, 180, 190],
+    previous: { name: DEPLOY, manifest: deployManifest },
+  });
+  const badUpgrade = eventFiles(`${S}/${UPGRADE}`, {
+    name: UPGRADE,
+    kind: 'upgrade',
+    version: '0.14',
+    packageVersion: '0.14.1',
+    blocks: [400, 410, 420],
+    previous: { name: HOTFIX, manifest: badHotfix.manifest },
+  });
+  expectOne(
+    { ...base, ...badHotfix.files, ...badUpgrade.files },
+    /its defining transaction \(block 180\) is not after '00-deploy-v13\.0-2026-10-05''s \(block 200\)/,
+  );
+});
+
+test('DEPLI-07: an aborted attempt linking through a kept byte-identical manifest copy inside its folder passes', () => {
+  const base = history();
+  const deployManifest = base[`${S}/${DEPLOY}/record/manifest.json`]!;
+  const attemptDir = `${S}/aborted/2026-10-15-hotfix-v13.1-1`;
+  const attempt = eventFiles(attemptDir, {
+    name: '2026-10-15-hotfix-v13.1-1',
+    kind: 'hotfix',
+    version: '0.13',
+    packageVersion: '0.13.1',
+    blocks: [250, 250, 260],
+    previous: { name: DEPLOY, manifest: deployManifest },
+  });
+  const manifestObj = JSON.parse(attempt.manifest) as Record<string, unknown>;
+  (manifestObj['previous'] as Record<string, unknown>)['path'] = '../kept-previous-manifest.json';
+  const eventObj = JSON.parse(attempt.files[`${attemptDir}/record/event.json`]!) as Record<string, unknown>;
+  eventObj['kind'] = 'aborted';
+  const attemptFiles: Files = {
+    ...attempt.files,
+    [`${attemptDir}/kept-previous-manifest.json`]: deployManifest,
+    [`${attemptDir}/record/manifest.json`]: JSON.stringify(manifestObj),
+    [`${attemptDir}/record/event.json`]: JSON.stringify(eventObj),
+    [`${attemptDir}/record/verify-report.json`]: null,
+  };
+  withTree({ ...base, ...attemptFiles }, (root) => {
+    assert.deepEqual(found(root), []);
+  });
+});

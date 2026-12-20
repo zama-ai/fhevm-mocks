@@ -151,6 +151,7 @@ export const utcDay = (seconds: number): string => new Date(seconds * 1000).toIS
 /** Every transaction the journal records with a hash and a block: hash (lower case) -> block. */
 type JournalEntry = {
   readonly block: number;
+  readonly ok: boolean;
   readonly isAclOwnerUpgrade: boolean;
 };
 
@@ -175,8 +176,10 @@ function journalEntries(path: string): ReadonlyMap<string, JournalEntry> {
       if (typeof row?.['hash'] === 'string' && typeof row['block'] === 'number') {
         const key = row['hash'].toLowerCase();
         const prev = entries.get(key);
+        const ok = row['status'] !== 'REVERTED';
         entries.set(key, {
           block: row['block'],
+          ok: prev === undefined ? ok : prev.ok && ok,
           isAclOwnerUpgrade: (prev?.isAclOwnerUpgrade ?? false) || isAclOwnerUpgradeRow(row),
         });
       }
@@ -205,7 +208,36 @@ type FolderReading = {
   readonly config: Record<string, unknown>;
   /** `event.json#defining`, when the folder has a valid one. */
   readonly defining?: { readonly block: number; readonly day: string };
+  /** Fallback defining block (highest block in journal.jsonl) for a pre-toolCommit deploy without event.json (DEPLI-06). */
+  readonly fallbackDefiningBlock?: number;
 };
+
+const RECORD_SCRATCH_SET = new Set<string>(RECORD_SCRATCH);
+
+/** Walks the full record folder to catch nested `.git` and off-root forge scratch (DEPLI-01). */
+function checkNestedGitAndScratch(recordDir: string, currentDir: string, fail: Report): void {
+  for (const name of readdirSync(currentDir).sort()) {
+    const full = join(currentDir, name);
+    const rel = toPosix(relative(recordDir, full));
+    if (name === '.git') {
+      fail(
+        rel === '.git'
+          ? 'holds a .git folder: a nested repository is committed as a bare pointer, without its files'
+          : `holds a nested .git entry at ${rel}: a nested repository is committed as a bare pointer, without its files`,
+      );
+      continue;
+    }
+    if (RECORD_SCRATCH_SET.has(name)) {
+      fail(
+        `${rel} is forge scratch: a tool was run inside the record. ` +
+          'Delete it, and run the tool from a copy of the folder instead',
+      );
+    }
+    if (isDirectory(full)) {
+      checkNestedGitAndScratch(recordDir, full, fail);
+    }
+  }
+}
 
 type Report = (message: string) => void;
 
@@ -221,9 +253,7 @@ function inspectFolder(
   chainId: number | undefined,
   fail: Report,
 ): FolderReading | undefined {
-  if (existsSync(join(dir, '.git'))) {
-    fail('holds a .git folder: a nested repository is committed as a bare pointer, without its files');
-  }
+  checkNestedGitAndScratch(dir, dir, fail);
 
   // The tool commit: the first line, a full sha. Comment lines below it are allowed.
   const toolCommitPath = join(dir, RECORD_TOOL_COMMIT_FILE);
@@ -271,14 +301,6 @@ function inspectFolder(
   if (role.type === 'attempt' && existsSync(join(out, 'verify-report.json'))) {
     fail(`${shown}/verify-report.json in an aborted attempt: an attempt that verified is an event, not an attempt`);
   }
-  for (const scratch of RECORD_SCRATCH) {
-    if (existsSync(join(out, scratch))) {
-      fail(
-        `${shown}/${scratch} is forge scratch: a tool was run inside the record. ` +
-          'Delete it, and run the tool from a copy of the folder instead',
-      );
-    }
-  }
 
   const manifestPath = join(out, 'manifest.json');
   if (!existsSync(manifestPath)) return undefined;
@@ -316,16 +338,27 @@ function inspectFolder(
     fail(`manifest.json: chainId is ${String(manifest['chainId'])}, but the chain folder is chain ${chainId}`);
   }
 
-  // event.json: the legacy flat record predates it, and so does a deploy relocated from one (§ legacy tolerance).
+  // event.json: exempt only on legacy flat records and pre-toolCommit deploys (DEPLI-02).
   const eventPath = join(out, RECORD_EVENT_FILE);
+  const journalPath = join(out, 'journal.jsonl');
   if (!existsSync(eventPath)) {
-    if (role.type === 'legacy' || (role.type === 'event' && role.kind === 'deploy')) {
-      return { dir, manifestPath, manifest, config };
+    const preToolCommitDeploy =
+      role.type === 'event' && role.kind === 'deploy' && typeof manifest['toolCommit'] !== 'string';
+    if (role.type === 'legacy' || preToolCommitDeploy) {
+      const blocks = [...journalEntries(journalPath).values()].map((entry) => entry.block);
+      const fallbackDefiningBlock = blocks.length > 0 ? Math.max(...blocks) : undefined;
+      return {
+        dir,
+        manifestPath,
+        manifest,
+        config,
+        ...(fallbackDefiningBlock === undefined ? {} : { fallbackDefiningBlock }),
+      };
     }
     fail(`missing ${shown}/${RECORD_EVENT_FILE} (the transactions that date the record, written by the tool)`);
     return { dir, manifestPath, manifest, config };
   }
-  const defining = inspectEventFile(eventPath, join(out, 'journal.jsonl'), role, `${shown}/${RECORD_EVENT_FILE}`, fail);
+  const defining = inspectEventFile(eventPath, journalPath, role, `${shown}/${RECORD_EVENT_FILE}`, fail);
   return { dir, manifestPath, manifest, config, ...(defining === undefined ? {} : { defining }) };
 }
 
@@ -376,6 +409,13 @@ function inspectEventFile(
       `${shown}: blocks must satisfy first (${first.block}) <= defining (${defining.block}) <= last (${last.block})`,
     );
   }
+  const okBlocks = [...journal.values()].filter((entry) => entry.ok).map((entry) => entry.block);
+  if (okBlocks.length > 0) {
+    const minBlock = Math.min(...okBlocks);
+    if (first.block !== minBlock) {
+      fail(`${shown}: 'first' transaction (block ${first.block}) is not the journal's lowest block (${minBlock})`);
+    }
+  }
   if (role.type === 'attempt' && defining.hash.toLowerCase() !== first.hash.toLowerCase()) {
     fail(`${shown}: an attempt is dated by its first transaction, so 'defining' must be 'first'`);
   }
@@ -424,7 +464,9 @@ function checkVersions(manifest: Record<string, unknown>, event: ParsedEvent, fa
   }
   const packageVersion = manifest['packageVersion'];
   if (packageVersion === undefined) {
-    if (event.kind !== 'deploy') fail('manifest.json: packageVersion is missing');
+    if (event.kind !== 'deploy' || typeof manifest['toolCommit'] === 'string') {
+      fail('manifest.json: packageVersion is missing');
+    }
     return;
   }
   const parsed = PACKAGE_VERSION.exec(String(packageVersion));
@@ -637,13 +679,10 @@ function inspectStack(
       return;
     }
     checkPrevious(reading, { reading: beforeReading, event: before }, stack, fail);
-    if (
-      reading.defining !== undefined &&
-      beforeReading.defining !== undefined &&
-      reading.defining.block <= beforeReading.defining.block
-    ) {
+    const beforeBlock = beforeReading.defining?.block ?? beforeReading.fallbackDefiningBlock;
+    if (reading.defining !== undefined && beforeBlock !== undefined && reading.defining.block <= beforeBlock) {
       fail(
-        `its defining transaction (block ${reading.defining.block}) is not after '${before.name}''s (block ${beforeReading.defining.block})`,
+        `its defining transaction (block ${reading.defining.block}) is not after '${before.name}''s (block ${beforeBlock})`,
       );
     }
   });
@@ -677,10 +716,22 @@ function inspectStack(
       continue;
     }
     const path = asObject(reading.manifest['previous'])?.['path'];
-    const target =
-      typeof path === 'string'
-        ? events.findIndex((_, i) => readings[i]?.manifestPath === resolve(dirname(reading.manifestPath), path))
-        : -1;
+    let target = -1;
+    if (typeof path === 'string') {
+      const resolvedPrev = resolve(dirname(reading.manifestPath), path);
+      target = events.findIndex((_, i) => readings[i]?.manifestPath === resolvedPrev);
+      // DEPLI-07: if previous.path points to a byte-identical copy kept inside the attempt folder, resolve the target by sha256.
+      if (target < 0 && existsSync(resolvedPrev)) {
+        const copyRel = relative(reading.dir, resolvedPrev);
+        if (copyRel !== '' && !copyRel.startsWith('..') && !isAbsolute(copyRel)) {
+          const copyHash = sha256Of(resolvedPrev);
+          target = events.findIndex((_, i) => {
+            const candidate = readings[i]?.manifestPath;
+            return candidate !== undefined && sha256Of(candidate) === copyHash;
+          });
+        }
+      }
+    }
     const targetReading = target < 0 ? undefined : readings[target];
     if (targetReading === undefined) {
       fail(`manifest.json: previous.path ${JSON.stringify(path)} does not resolve to an event of this stack`);

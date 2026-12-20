@@ -1,14 +1,10 @@
 ---
 id: DEPLR-03
-tag: GAP
+tag: HOLD
 group: Deployments
 short: Across a stack's events, generations, patches, dates, and defining blocks move forward, and every non-deploy event or attempt links to its predecessor's manifest by path and sha256.
 params:
   - 'root (dir, default .): The TOPOD-01 workspace root.'
-issues:
-  - DEPLI-02
-  - DEPLI-06
-  - DEPLI-07
 ---
 
 ## Rule

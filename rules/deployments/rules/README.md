@@ -38,11 +38,11 @@ To read the full text of every live rule on one page, open [groups/all.md](group
 
 ## Deployments
 
-| ID                                       | Short rule                                                                                                                                                                                             | Old number | Issues                       |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ---------------------------- |
-| [DEPLR-01](entries/DEPLR-01.md) `[HOLD]` | Each stack lives at `deployments/<chain>/<stack>/` with contiguous numbered event folders from `00-deploy` and any unfinished attempts under `aborted/`.                                               |            |                              |
-| [DEPLR-02](entries/DEPLR-02.md) `[GAP]`  | Each record holds its config, tool commit, and required out-dir files with no scratch, `.git`, or `simulation`, matches its folder identity, and is dated by its defining transaction's UTC block day. |            | DEPLI-01, DEPLI-02, DEPLI-05 |
-| [DEPLR-03](entries/DEPLR-03.md) `[GAP]`  | Across a stack's events, generations, patches, dates, and defining blocks move forward, and every non-deploy event or attempt links to its predecessor's manifest by path and sha256.                  |            | DEPLI-02, DEPLI-06, DEPLI-07 |
-| [DEPLR-04](entries/DEPLR-04.md) `[HOLD]` | Landed records never change against the base ref, a legacy flat record may relocate once as a pure move, and no tool runs inside or hand-writes an archived record.                                    |            |                              |
+| ID                                       | Short rule                                                                                                                                                                                             | Old number | Issues |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- | ------ |
+| [DEPLR-01](entries/DEPLR-01.md) `[HOLD]` | Each stack lives at `deployments/<chain>/<stack>/` with contiguous numbered event folders from `00-deploy` and any unfinished attempts under `aborted/`.                                               |            |        |
+| [DEPLR-02](entries/DEPLR-02.md) `[HOLD]` | Each record holds its config, tool commit, and required out-dir files with no scratch, `.git`, or `simulation`, matches its folder identity, and is dated by its defining transaction's UTC block day. |            |        |
+| [DEPLR-03](entries/DEPLR-03.md) `[HOLD]` | Across a stack's events, generations, patches, dates, and defining blocks move forward, and every non-deploy event or attempt links to its predecessor's manifest by path and sha256.                  |            |        |
+| [DEPLR-04](entries/DEPLR-04.md) `[HOLD]` | Landed records never change against the base ref, a legacy flat record may relocate once as a pure move, and no tool runs inside or hand-writes an archived record.                                    |            |        |
 
 <!-- END GENERATED INDEX -->

@@ -34,15 +34,13 @@ DEPLR-03.3).
 
 <a id="deplr-02"></a>
 
-## DEPLR-02 `[GAP]`
+## DEPLR-02 `[HOLD]`
 
 > Each record holds its config, tool commit, and required out-dir files with no scratch, `.git`, or `simulation`, matches its folder identity, and is dated by its defining transaction's UTC block day.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DEPLI-01, DEPLI-02, DEPLI-05.
 
 #### Rule
 
@@ -71,15 +69,13 @@ event record or DEPLD-03 aborted attempt, the folder date equals `defining`'s UT
 
 <a id="deplr-03"></a>
 
-## DEPLR-03 `[GAP]`
+## DEPLR-03 `[HOLD]`
 
 > Across a stack's events, generations, patches, dates, and defining blocks move forward, and every non-deploy event or attempt links to its predecessor's manifest by path and sha256.
 
 Parameters:
 
 - root (dir, default .): The TOPOD-01 workspace root.
-
-Issues: DEPLI-02, DEPLI-06, DEPLI-07.
 
 #### Rule
 
