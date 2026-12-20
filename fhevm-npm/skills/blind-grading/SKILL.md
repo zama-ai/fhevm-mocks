@@ -1,6 +1,6 @@
 ---
 name: blind-grading
-description: Independent blind-grading protocol for new or revised rule books (rules, definitions, how-tos, prompts, and CEL/TS checks). Runs two complementary, fresh read-only subagents — a Cold-Reader Meaning Auditor (M1-M10) and an Oracle/Check-Fidelity Auditor (C1-C4) — with zero author leakage and a 2-round cap.
+description: Independent blind-grading protocol for new or revised rule books (rules, definitions, how-tos, prompts, and CEL/TS checks). Runs two complementary, fresh read-only subagents — a Cold-Reader Meaning Auditor (M1-M11) and an Oracle/Check-Fidelity Auditor (C1-C4) — with zero author leakage and a 2-round cap.
 disable-model-invocation: true
 ---
 
@@ -18,8 +18,8 @@ Use **two fresh, independent, read-only subagents** in parallel. Neither grader 
 ## 1. Zero-Leakage Grader Brief
 
 Give each grader **only**:
-- Target rule book path (`fhevm-npm/rules/<book>/` or `rules/<book>/`),
-- `fhevm-npm/rules/RULE-BOOKS-PREAMBLE.md`,
+- Target rule book path (`<core>/rules/<book>/` or `rules/<book>/`),
+- `<core>/rules/RULE-BOOKS-PREAMBLE.md`,
 - Its role-specific rubric below (Section 2A or 2B),
 - Read-only constraint: **edit nothing; run no writing commands** (`generate`, `sync`, `bump`, `version apply`, `npm install`).
 
@@ -27,11 +27,11 @@ Do **not** include drafts, commit messages, "why we wrote it this way", or hints
 
 ---
 
-## 2A. Grader A Rubric — Cold-Reader & Meaning Audit (`M1`–`M10`)
+## 2A. Grader A Rubric — Cold-Reader & Meaning Audit (`M1`–`M11`)
 
 Apply the **Cold-Reader Test** to every definition, rule, sub-rule, and how-to: a reader given *only* `./fhevm-npm-cli reg <ID>`, the cited IDs, and the real workspace data must be able to **(1)** decide whether any concrete instance holds or breaks, **(2)** know what action to take when it breaks, and **(3)** never confuse a term with another thing of the same name.
 
-Check every entry against **`M1`–`M10`** (map real data + schema `$comment`s first, before concluding):
+Check every entry against **`M1`–`M11`** (map real data + schema `$comment`s first, before concluding):
 
 - **M1 Undefined special word**: a word used with a special meaning without a defining ID (test: could two careful readers take it two ways that change an action?).
 - **M2 One word, two meanings**: same word names two things in one book or across books (e.g. manifest field vs CLI output line vs flag).
@@ -45,7 +45,7 @@ Check every entry against **`M1`–`M10`** (map real data + schema `$comment`s f
 - **M10 Circular or empty definition**: defines a term using itself or an equally undefined term.
 - **M11 Hollowed-out or self-canceling rule**: over-generalization or broad exceptions contradict or swallow the rule's core goal, turning it into a tautology or leaving the invariant effectively empty (e.g. *"all numbers must be positive, except negative numbers are accepted"*).
 
-Also check **Repo-Agnosticism** *(for books under `fhevm-npm/rules/`)*: no hardcoded host-repo package names or paths — cite manifest sections (`npm-manifest.json#<section>`) and defined kinds (`TOPOD-*`).
+Also check **Repo-Agnosticism** *(for books under `<core>/rules/`)*: no hardcoded host-repo package names or paths — cite manifest sections (`npm-manifest.json#<section>`) and defined kinds (`TOPOD-*`).
 
 ---
 
@@ -81,9 +81,9 @@ End with: overall verdict (`PASS` / `NEEDS FIXES`) and counts by severity and cl
    - Turn genuine out-of-scope check gaps into honest `TODO` issues in `<book>/issues/` (with `Gap` / `Fix` / `Affects`) rather than weakening the rule prose.
 2. **Regenerate & verify**:
    ```sh
-   node fhevm-npm/skills/reg/generate-index.mjs <book>/<kind>
-   make check-rules
+   node <core>/skills/reg/generate-index.mjs <book>/<kind>
    ./fhevm-npm-cli check --rule <RULE-ID> --root . --json
    ./fhevm-npm-cli check cel --root .
+   # Also run `make check-rules` if the host repository defines it.
    ```
 3. **Cap at 2 rounds**: if Round 1 had any `FAIL`, run one targeted Round 2 confirmation on the changed entries only, then stop. Do not iterate endlessly on `MINOR` wording preferences.
