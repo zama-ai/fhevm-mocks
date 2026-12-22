@@ -17,7 +17,10 @@ export type DocumentedCommand = {
 
 type CommandWithAction = Command & { readonly _actionHandler?: unknown };
 
-/** True when a command has its own action handler (covers runnable groups such as `check --rule`). */
+/**
+ * True when a command has its own action handler (covers runnable groups such as `check --rule`).
+ * Relies on Commander 14's internal `_actionHandler` property (guarded by the live `paths.has('check')` test).
+ */
 function hasOwnAction(command: Command): boolean {
   return (
     (command as CommandWithAction)._actionHandler !== null &&
@@ -53,19 +56,17 @@ export function collectDocumentedCommands(root: Command, prefix: readonly string
 export type ExitCodes = Readonly<Record<number, string>>;
 
 /** Global convention note rendered in `fhevm-npm` help/catalog output. */
-export const GLOBAL_USAGE_EXIT_NOTE =
-  'Commander CLI usage errors (unknown command/option, missing required arg) exit 1.';
+export const GLOBAL_USAGE_EXIT_NOTE = 'Usage errors (unknown command or option, missing argument) exit 1.';
 
 /** Usage-error convention note for `test-engine` (which uses exitOverride and returns 2). */
-export const TEST_ENGINE_USAGE_EXIT_NOTE =
-  'Commander CLI usage errors (unknown command/option, missing required arg) exit 2.';
+export const TEST_ENGINE_USAGE_EXIT_NOTE = 'Usage errors (unknown command or option, missing argument) exit 2.';
 
 /** Formats a command's `exitCodes` map plus usage note for `--help` output. */
 export function formatExitCodesHelp(exitCodes: ExitCodes, usageNote: string = GLOBAL_USAGE_EXIT_NOTE): string {
   const lines = Object.entries(exitCodes)
     .sort(([a], [b]) => Number(a) - Number(b))
     .map(([code, meaning]) => `  ${code}: ${meaning}`);
-  return `\nExit codes:\n${lines.join('\n')}\n  (${usageNote})\n`;
+  return `\nExit codes:\n${lines.join('\n')}\n  ${usageNote}\n`;
 }
 
 /** Attaches formatted `Exit codes:` help text to every documented command present in `metadata`. */
@@ -157,8 +158,8 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
     owner: 'core',
     effects: {
       writes: 'none',
-      network: false,
-      notes: 'Some rules (DISTR-08..12, LOCKR-05, VENDR-03, LIVER-*) read the network, read-only.',
+      network: true,
+      notes: 'Offline for most rules; DISTR-08..12, LOCKR-05, VENDR-03, and LIVER-* read the network, read-only.',
     },
     exitCodes: EXIT_DECIDABLE_CHECK,
   },
@@ -408,9 +409,9 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
     owner: 'core',
     effects: {
       writes: 'local',
-      network: false,
+      network: true,
       notes:
-        'Runs test commands (live-chain tests use network) and writes report and per-test logs; --dry-run skips running test commands while still writing the report locally.',
+        'Runs test commands (live-chain tests use network; local tests are offline) and writes report and per-test logs; --dry-run skips running test commands while still writing the report locally.',
     },
     exitCodes: { 0: 'all selected tests passed', 1: 'one or more tests failed', 2: 'invalid setup or engine error' },
   },
@@ -435,7 +436,11 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
   },
   'test-engine kill': {
     owner: 'core',
-    effects: { writes: 'local', network: false, notes: 'Sends termination signals to matching test-engine nodes.' },
+    effects: {
+      writes: 'none',
+      network: false,
+      notes: 'Writes no files; sends termination signals to matching test-engine node processes.',
+    },
     exitCodes: { 0: 'matching nodes stopped', 2: 'invalid arguments or engine error' },
   },
 };

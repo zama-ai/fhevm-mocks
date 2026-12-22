@@ -717,7 +717,10 @@ Prerequisite:
         'check distribution git-sync ./hardhat/v3/fhevm-hardhat-template/pkg. Exit 0: holds; 1: findings; 2: not ' +
         'decided (a destination that cannot be read).',
     )
-    .argument('[key]', "npm-manifest.json#packages key ('./...') of a two-way Git entry (from 'version list')")
+    .argument(
+      '[key]',
+      "npm-manifest.json#packages key ('./...') whose git.sync.mode is 'two-way' (listed with 'version list'; see 'reg DISTD-11')",
+    )
     .action((key: string | undefined) => {
       gitSyncRequest = key === undefined ? {} : { key };
     });

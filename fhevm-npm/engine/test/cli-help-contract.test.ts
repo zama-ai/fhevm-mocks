@@ -11,6 +11,7 @@ import {
   EXIT_CHECK,
   MAX_SUMMARY_LENGTH,
   collectDocumentedCommands,
+  commandRules,
   metadataViolations,
 } from '../command-metadata.ts';
 import { buildTestEngineProgram, TEST_ENGINE_COMMAND } from '../commands/test-engine.ts';
@@ -229,5 +230,14 @@ describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
       const rendered = chunks.join('');
       assert.ok(rendered.includes('Exit codes:'), `${path}: --help output is missing "Exit codes:" section`);
     }
+  });
+
+  it('commandRules returns enforced rules and REQUIRED_OPTIONS conditions', () => {
+    assert.deepEqual(commandRules('check distribution exists'), [{ ruleId: 'DISTR-08' }]);
+    const syncVendoredRules = commandRules('sync vendored');
+    const nr42a = syncVendoredRules.find((entry) => entry.ruleId === 'NR-42a');
+    assert.ok(nr42a !== undefined, 'expected NR-42a on sync vendored');
+    assert.deepEqual(nr42a.requiredOptions, { given: ['check'], absent: ['digest'] });
+    assert.deepEqual(commandRules('list-packages'), []);
   });
 });
