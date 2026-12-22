@@ -235,21 +235,17 @@ test('VERSR-02.2: a lock entry of a payload folder with no version is reported, 
   }
 });
 
-test('VERSR-02.4: a link pin whose target records no version is reported, in the real tree', () => {
+test('VERSR-02.4: a consumer lockfile payload pin that records no version is reported, in the real tree', () => {
   const workspace = copyRealVersionTree();
   try {
     editLock(join(workspace, 'hardhat', 'v3', 'plugin', 'test-consumer', 'esm', 'package-lock.json'), (lock) => {
       const node = 'node_modules/@fhevm/hardhat-plugin-v3';
-      const { version: _version, resolved: _resolved, ...target } = lock.packages[node] ?? {};
-      lock.packages[node] = { resolved: '../../pkg', link: true };
-      lock.packages['../../pkg'] = target;
+      const { version: _version, ...rest } = lock.packages[node] ?? {};
+      lock.packages[node] = rest;
     });
     const messages = inspectVersions(workspace, SOURCE_MANIFEST).violations.map((violation) => violation.message);
     assert.equal(messages.length, 1);
-    assert.match(
-      messages[0] ?? '',
-      /^records no version for 'node_modules\/@fhevm\/hardhat-plugin-v3 → \.\.\/\.\.\/pkg'/,
-    );
+    assert.match(messages[0] ?? '', /^records no version for 'node_modules\/@fhevm\/hardhat-plugin-v3'/);
   } finally {
     rmSync(workspace, { recursive: true, force: true });
   }

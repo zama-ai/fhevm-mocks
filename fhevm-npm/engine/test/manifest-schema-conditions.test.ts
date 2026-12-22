@@ -63,6 +63,12 @@ function base(): Manifest {
         required: ['name'],
         excluded: ['private'],
       },
+      dev: { required: [], excluded: [] },
+      'shared-helper': { required: [], excluded: [] },
+      'internal-consumer': { required: [], excluded: [] },
+      standalone: { required: [], excluded: [] },
+      'non-package': { required: [], excluded: [] },
+      'workspace-root': { required: [], excluded: [] },
     },
     packages: {
       '.': {
