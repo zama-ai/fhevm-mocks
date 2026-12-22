@@ -342,6 +342,10 @@ setTimeout(() => {
     .createServer((request, response) => {
       request.resume();
       request.on('end', () => {
+        if (request.url === '/die') {
+          response.end('bye', () => process.exit(9));
+          return;
+        }
         response.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: '0x' + chainId.toString(16) }));
         if (!lifetimeStarted && process.env.FAKE_NODE_LIFETIME_MILLISECONDS !== undefined) {
           lifetimeStarted = true;

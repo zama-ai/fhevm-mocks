@@ -368,10 +368,13 @@ test('a node that answers with another chain id makes its test failed, and is st
 test('a node that dies during its test fails the test, even when the command succeeds', async (context) => {
   const repository = nodeRepository({
     context,
-    inventory: { 'test-outlives-node': fixtureTest({ command: 'sleep 2', chains: [ANVIL_CHAIN] }) },
+    inventory: {
+      'test-outlives-node': fixtureTest({
+        command: `node -e "fetch(process.env.ANVIL_RPC_URL + '/die').catch(() => {}).then(() => setTimeout(() => {}, 300))"`,
+        chains: [ANVIL_CHAIN],
+      }),
+    },
   });
-
-  withEnvironment({ context, variables: { FAKE_NODE_LIFETIME_MILLISECONDS: '500' } });
 
   const run = await runEngine({ context, repository });
   const log = readLog({ repository, id: 'test-outlives-node' });
