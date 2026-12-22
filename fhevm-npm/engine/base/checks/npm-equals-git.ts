@@ -10,6 +10,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { publishPack } from '../publish-pack.ts';
+import { normalizeManifestKey } from '../manifest-key.ts';
 
 const RULE = 'DISTR-07';
 const SUB_RULE = 'DISTR-07.1';
@@ -125,9 +126,7 @@ export function inspectNpmEqualsGit(
   const undecided: string[] = [];
   const compared: string[] = [];
   // A key with or without its leading ./, as publish pack takes it.
-  for (const key of (keys ?? npmEqualsGitKeys(manifest)).map((given) =>
-    given.startsWith('./') ? given : `./${given.replace(/^\/+/, '')}`,
-  )) {
+  for (const key of (keys ?? npmEqualsGitKeys(manifest)).map(normalizeManifestKey)) {
     if (!inNpmEqualsGitScope(manifest, key)) {
       undecided.push(
         `${key} is not in DISTR-07's scope: not npm-published, or no tree Git copy and no Soldeer copy (in scope: ${npmEqualsGitKeys(manifest).join(', ') || 'none'})`,

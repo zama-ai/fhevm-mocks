@@ -5,6 +5,7 @@
 import type { NpmManifest } from '../manifest.ts';
 import { posix } from 'node:path';
 import { releaseBranchOf } from './generation-names.ts';
+import { normalizeManifestKey } from './manifest-key.ts';
 
 export const PUBLISH_DESTINATIONS = ['npm', 'git', 'soldeer'] as const;
 export type PublishDestination = (typeof PUBLISH_DESTINATIONS)[number];
@@ -45,7 +46,8 @@ export function releaseBranch(manifest: NpmManifest): ReleaseBranch {
  * Given a ref, the ref must also be the VERSD-05 release branch (DISTR-06.2).
  */
 export function canPublish(input: CanPublishInput): readonly string[] {
-  const { manifest, key, ref, to } = input;
+  const { manifest, ref, to } = input;
+  const key = normalizeManifestKey(input.key);
   const entry = manifest.packages[key];
   if (entry === undefined) return [`'${key}' is not an entry of npm-manifest.json`];
 

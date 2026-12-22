@@ -8,6 +8,7 @@ import { resolve } from 'node:path';
 
 import { type NpmManifest, isNpmPackage } from '../manifest.ts';
 import { npmPackedFiles } from './checks/published-files.ts';
+import { normalizeManifestKey } from './manifest-key.ts';
 import { type DependencyDeclaration, type LoadedPackage, dependencyDeclarations, loadPackages } from './npm.ts';
 import { dependencyRange, parseVersion } from './semver.ts';
 import { type VersionsFile, loadVersions } from './versions.ts';
@@ -97,7 +98,7 @@ export function formatPackedFiles(files: readonly string[]): string {
 
 /** A payload by its manifest key, its owner's key, or either without the leading './'. */
 export function resolvePayload(packages: readonly LoadedPackage[], selector: string): LoadedPackage {
-  const key = selector.startsWith('./') ? selector : `./${selector.replace(/^\/+/, '')}`;
+  const key = normalizeManifestKey(selector);
   const byPayload = packages.find((pkg) => pkg.key === key);
   const byOwner = packages.find((pkg) => pkg.key === key && pkg.inventory.kind === 'dev')?.inventory.publishedRelPath;
   const pkg = byPayload?.inventory.kind === 'published' ? byPayload : packages.find((p) => p.key === byOwner);

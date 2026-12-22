@@ -4,6 +4,7 @@ import { z } from 'zod';
 
 import type { NpmManifest, NpmManifestEntry } from '../../manifest.ts';
 import { type SubRuleId, type Violation, type ViolationTag, subRuleField } from '../diagnostics.ts';
+import { normalizeManifestKey } from '../manifest-key.ts';
 import { vendoredDigest } from '../vendored-digest.ts';
 import { type LoadedPackage, loadPackages } from '../npm.ts';
 
@@ -323,7 +324,7 @@ export function validateVendoredMetadata(
 }
 
 function selectVendoredPackages(packages: readonly LoadedPackage[], selector: string): readonly LoadedPackage[] {
-  const normalized = selector === '.' || selector.startsWith('./') ? selector : `./${selector.replace(/^\//, '')}`;
+  const normalized = normalizeManifestKey(selector);
   const direct = packages.find((pkg) => pkg.key === normalized);
   const candidates = direct === undefined ? packages.filter((pkg) => pkg.packageJson.name === selector) : [direct];
   if (candidates.length > 1) {

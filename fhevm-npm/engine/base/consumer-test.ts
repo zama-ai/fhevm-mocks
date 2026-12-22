@@ -12,6 +12,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { NpmManifest } from '../manifest.ts';
+import { normalizeManifestKey } from './manifest-key.ts';
 
 export type ConsumerTestInput = {
   readonly workspaceRoot: string;
@@ -79,15 +80,11 @@ export function cloneSource(from: string): string {
   return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(from) && !from.startsWith('.') ? `https://github.com/${from}` : from;
 }
 
-function normalizeKey(key: string): string {
-  return key.startsWith('./') ? key : `./${key.replace(/^\/+/, '')}`;
-}
-
 export function consumerTest(
   input: ConsumerTestInput,
   runner: ConsumerTestRunner = PROCESS_RUNNER,
 ): ConsumerTestResult {
-  const key = normalizeKey(input.key);
+  const key = normalizeManifestKey(input.key);
   const git = input.manifest.packages[key]?.distribution?.git;
   if (git === undefined) {
     return { exitCode: 2, lines: [`${key} has no git destination: consumer-test tests a commit of one`] };

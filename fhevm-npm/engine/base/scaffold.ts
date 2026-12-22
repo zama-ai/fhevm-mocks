@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 
 import type { NpmManifest } from '../manifest.ts';
 import { type LoadedPackage, loadPackages } from './npm.ts';
+import { normalizeManifestKey } from './manifest-key.ts';
 import { renderPackageJson } from './publish-render.ts';
 import { loadVersions } from './versions.ts';
 
@@ -84,7 +85,7 @@ function gitTrackedFiles(directory: string): readonly string[] {
 
 /** Any manifest package that owns a directory — not just the npm-distributed payloads `publish` accepts. */
 export function resolveScaffoldPackage(packages: readonly LoadedPackage[], selector: string): LoadedPackage {
-  const key = selector.startsWith('./') ? selector : `./${selector.replace(/^\/+/, '')}`;
+  const key = normalizeManifestKey(selector);
   const byKey = packages.find((pkg) => pkg.key === key);
   // A dev owner names its payload, so `./hardhat/v2/fhevm-hardhat-template` reaches the pkg beneath it.
   const published = byKey?.inventory.publishedRelPath;

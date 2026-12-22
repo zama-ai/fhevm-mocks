@@ -21,6 +21,7 @@ import { inspectNpm, type DestinationInspection } from './checks/destinations.ts
 import { consumerTest, type ConsumerTestResult } from './consumer-test.ts';
 import { parseLsRemote, repositoryPath } from './destinations.ts';
 import { releaseBranch } from './distribution-guard.ts';
+import { normalizeManifestKey } from './manifest-key.ts';
 import { releaseRecords } from './releases.ts';
 import { compareVersions, parseVersion } from './semver.ts';
 
@@ -134,17 +135,13 @@ export function githubSlug(url: string): string | undefined {
   return match?.[1];
 }
 
-function normalizeKey(key: string): string {
-  return key.startsWith('./') ? key : `./${key.replace(/^\/+/, '')}`;
-}
-
 function versionOrder(left: string, right: string): number {
   return compareVersions(parseVersion(left)!, parseVersion(right)!);
 }
 
 /** Runs the step for one tag, or for every release from `since`. 0: done; 1: a step failed. */
 export async function runMirror(input: MirrorInput, io?: MirrorIo): Promise<0 | 1> {
-  const key = normalizeKey(input.key);
+  const key = normalizeManifestKey(input.key);
   const effectiveIo = io ?? processIo(input.workspaceRoot, input.manifest, key);
   try {
     // The publish guard (DISTD-15) before any step: the manifest must name a git destination (DISTI-10).

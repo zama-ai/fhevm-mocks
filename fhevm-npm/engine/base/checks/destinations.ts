@@ -20,6 +20,7 @@ import {
   unpackZip,
 } from '../destinations.ts';
 import { releaseBranch } from '../distribution-guard.ts';
+import { normalizeManifestKey } from '../manifest-key.ts';
 import { inspectPublishVerification } from './distribution-guards.ts';
 import { releaseRecords, runGit } from '../releases.ts';
 import { type ParsedVersion, compareVersions, parseVersion } from '../semver.ts';
@@ -100,10 +101,6 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function normalizeKey(key: string): string {
-  return key.startsWith('./') ? key : `./${key.replace(/^\/+/, '')}`;
-}
-
 /** The entries to judge: the given keys (each must declare the destination), or every entry that declares it. */
 function entriesWith(
   manifest: NpmManifest,
@@ -117,7 +114,7 @@ function entriesWith(
     .map(([key, entry]) => [key, entry.distribution as Distribution] as [string, Distribution])
     .sort(([a], [b]) => a.localeCompare(b));
   if (keys === undefined) return all;
-  return keys.map(normalizeKey).flatMap((key): [string, Distribution][] => {
+  return keys.map(normalizeManifestKey).flatMap((key): [string, Distribution][] => {
     const found = all.find(([candidate]) => candidate === key);
     if (found === undefined) report.undecided.push(`${key} declares no ${what} destination`);
     return found === undefined ? [] : [found];

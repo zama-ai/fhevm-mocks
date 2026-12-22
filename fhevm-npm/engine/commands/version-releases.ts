@@ -1,3 +1,4 @@
+import { normalizeManifestKey } from '../base/manifest-key.ts';
 import { type GitRunner, type Release, releaseRecords, runGit, tagsNotFetched } from '../base/releases.ts';
 import { VERSIONS_FILE, loadVersions } from '../base/versions.ts';
 
@@ -11,12 +12,13 @@ export type VersionReleasesResult =
  * its tag, its release commit, and whether `HEAD` reaches it.
  */
 export function versionReleases(workspaceRoot: string, key: string, git: GitRunner = runGit): VersionReleasesResult {
-  if (loadVersions(workspaceRoot).packages[key] === undefined) {
-    throw new Error(`version releases: '${key}' has no central version in ${VERSIONS_FILE}`);
+  const normalizedKey = normalizeManifestKey(key);
+  if (loadVersions(workspaceRoot).packages[normalizedKey] === undefined) {
+    throw new Error(`version releases: '${normalizedKey}' has no central version in ${VERSIONS_FILE}`);
   }
   const reason = tagsNotFetched(workspaceRoot, git);
-  if (reason !== undefined) return { kind: 'not-known', key, reason };
-  return { kind: 'releases', key, releases: releaseRecords(workspaceRoot, key, git) };
+  if (reason !== undefined) return { kind: 'not-known', key: normalizedKey, reason };
+  return { kind: 'releases', key: normalizedKey, releases: releaseRecords(workspaceRoot, normalizedKey, git) };
 }
 
 export function formatVersionReleases(result: VersionReleasesResult): string {

@@ -12,6 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, matchesGlob } from 'node:path';
 
 import { type NpmManifest, loadNpmManifest } from '../manifest.ts';
+import { normalizeManifestKey } from './manifest-key.ts';
 import type { SubRuleId, Violation } from './diagnostics.ts';
 import {
   type DestinationReaders,
@@ -281,11 +282,12 @@ function succeeds(repository: FetchedRepository, args: readonly string[]): boole
 
 /** The two-way entries of the manifest, or those of `keys`. */
 export function twoWayEntries(manifest: NpmManifest, keys?: readonly string[]): readonly TwoWayEntry[] {
+  const normalizedKeys = keys?.map(normalizeManifestKey);
   const entries: TwoWayEntry[] = [];
   for (const [key, entry] of Object.entries(manifest.packages)) {
     const git = entry.distribution?.git;
     if (git === undefined || git.sync.mode !== 'two-way') continue;
-    if (keys !== undefined && !keys.includes(key)) continue;
+    if (normalizedKeys !== undefined && !normalizedKeys.includes(key)) continue;
     entries.push({
       key,
       repository: git.repository,
@@ -522,11 +524,12 @@ function importCommit(
 
 /** npm-manifest.json with the entry's `git.sync.base` and `git.sync.baseSource` set; the rest of the text unchanged. */
 export function recordBase(manifestText: string, key: string, base: string, baseSource: string): string {
-  const start = manifestText.indexOf(`"${key}": {`);
-  if (start < 0) throw new Error(`${key} is not in npm-manifest.json`);
+  const normalizedKey = normalizeManifestKey(key);
+  const start = manifestText.indexOf(`"${normalizedKey}": {`);
+  if (start < 0) throw new Error(`${normalizedKey} is not in npm-manifest.json`);
   const sync = manifestText.indexOf('"sync": {', start);
   const end = manifestText.indexOf('}', sync);
-  if (sync < 0 || end < 0) throw new Error(`${key} has no git.sync in npm-manifest.json`);
+  if (sync < 0 || end < 0) throw new Error(`${normalizedKey} has no git.sync in npm-manifest.json`);
   const block = manifestText
     .slice(sync, end)
     .replace(/"base": (null|"[0-9a-f]{40}")/, `"base": "${base}"`)
@@ -547,9 +550,10 @@ export async function importInto(
   options: ImportOptions,
 ): Promise<ImportResult> {
   const print = options.print ?? ((line: string) => console.log(line));
-  const entry = twoWayEntries(manifest, [key])[0];
+  const normalizedKey = normalizeManifestKey(key);
+  const entry = twoWayEntries(manifest, [normalizedKey])[0];
   if (entry === undefined) {
-    print(`mirror import: ${key} has no two-way git destination`);
+    print(`mirror import: ${normalizedKey} has no two-way git destination`);
     return 1;
   }
   const sources = options.sources ?? repositorySources(workspaceRoot);
@@ -562,7 +566,7 @@ export async function importInto(
   }
   try {
     const reading = readSync(entry, repository, sources);
-    print(`${key}: ${reading.state} (theirs ${short(reading.theirsCommit)}, ours ${short(reading.oursCommit)})`);
+    print(`${entry.key}: ${reading.state} (theirs ${short(reading.theirsCommit)}, ours ${short(reading.oursCommit)})`);
     if (reading.state === 'rewritten') {
       print('mirror import: theirs does not descend from base: a person decides (DISTR-12.1)');
       return 1;
@@ -589,9 +593,9 @@ export async function importInto(
     if (skipped.length > 0) print(`  skipped (generated or destination-only): ${skipped.sort().join(', ')}`);
     let imported = importTheirs(reading.theirs, reading.ours, entry.destinationOnly);
     if (reading.baseFiles === undefined && owned.length > 0) imported = keepOwned(imported, reading.ours);
-    const path = repositoryPath(workspaceRoot, key);
+    const path = repositoryPath(workspaceRoot, entry.key);
     const parent = entry.baseSource ?? reading.oursCommit;
-    const oursFiles = new Map(trackedFiles(workspaceRoot, key, reading.oursCommit));
+    const oursFiles = new Map(trackedFiles(workspaceRoot, entry.key, reading.oursCommit));
     const changed = differingPaths(oursFiles, imported);
     print(`  ${String(changed.length)} file(s) of ${path} change: ${changed.join(', ') || 'none'}`);
     print(
@@ -615,7 +619,10 @@ export async function importInto(
       encoding: 'utf8',
     });
     const manifestPath = join(workspaceRoot, 'npm-manifest.json');
-    writeFileSync(manifestPath, recordBase(readFileSync(manifestPath, 'utf8'), key, reading.theirsCommit, source));
+    writeFileSync(
+      manifestPath,
+      recordBase(readFileSync(manifestPath, 'utf8'), entry.key, reading.theirsCommit, source),
+    );
     git(workspaceRoot, ['add', 'npm-manifest.json']);
     if (merged.status !== 0) {
       print(`${merged.stdout}${merged.stderr}`.trim());

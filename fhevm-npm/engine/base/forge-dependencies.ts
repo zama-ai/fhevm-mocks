@@ -6,6 +6,7 @@ import { basename, join, relative, resolve, isAbsolute } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 
 import type { NpmManifest } from '../manifest.ts';
+import { normalizeManifestKey } from './manifest-key.ts';
 import { loadPackages, type LoadedPackage } from './npm.ts';
 
 export type ForgeDependencyProject = {
@@ -162,7 +163,7 @@ export function selectForgeDependencyProjects(
   selector?: string,
 ): readonly ForgeDependencyProject[] {
   if (selector === undefined) return projects;
-  const normalized = selector === '.' || selector.startsWith('./') ? selector : `./${selector.replace(/^\//, '')}`;
+  const normalized = normalizeManifestKey(selector);
   const matches = projects.filter((project) => project.packageKey === normalized || project.packageName === selector);
   if (matches.length === 0) {
     throw new Error(`No manifest package with Forge dependencies matches '${selector}'`);
