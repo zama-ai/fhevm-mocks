@@ -435,6 +435,8 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/lockfiles.ts': ['check lockfiles'],
   'base/checks/package-json-paths.ts': ['check package-json-paths'],
   'base/checks/package-json.ts': ['check package-json'],
+  // Invoked only by `check --rule PAYLR-*` (no dedicated ENFORCED_RULES subcommand).
+  'base/checks/payload-contents-rules.ts': [],
   'base/checks/pinned-dependencies.ts': ['check pinned-dependencies'],
   'base/checks/published-files.ts': ['check published-files'],
   'base/checks/scripts.ts': ['check scripts'],
