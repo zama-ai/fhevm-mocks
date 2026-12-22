@@ -276,6 +276,31 @@ test('a workflow the reader cannot read leaves DISTR-06 not decided, never passe
   assert.match(result.undecided[0] ?? '', /anchors\.yml cannot be read/);
 });
 
+test('DISTR-06.1: literal guard and publish pack payloads match after manifest-key normalization (S2)', () => {
+  const workflow = [
+    'jobs:',
+    '  guard:',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: Guard',
+    '        run: ./fhevm-npm-cli distribution can-publish foundry/forge-fhevm-std/pkg --to npm --ref "$GITHUB_REF"',
+    '  pack:',
+    '    needs: [guard]',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: Pack',
+    '        run: ./fhevm-npm-cli publish pack ./foundry/forge-fhevm-std/pkg',
+    '  publish:',
+    '    needs: [guard, pack]',
+    '    runs-on: ubuntu-latest',
+    '    steps:',
+    '      - name: Publish',
+    '        run: npm publish ./tarball.tgz',
+    '',
+  ].join('\n');
+  assert.deepEqual(lines(inspectCopy({ 'norm.yml': () => workflow })), []);
+});
+
 // DISTR-09.3: every job that writes to npmjs.com is needed by a job with no credential that compares npm's copy with
 // the tarball its build packed.
 

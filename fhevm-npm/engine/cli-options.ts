@@ -10,7 +10,7 @@ import { resolve } from 'node:path';
 import { defaultWorkspaceRoot } from './base/paths.ts';
 import { jsonBooksPhrase } from './base/json-rule-books.ts';
 import { ENFORCED_RULES, REQUIRED_OPTIONS, type RuleId } from './enforced-rules.ts';
-import { type CommandsQuery } from './commands/commands.ts';
+import type { CommandsQuery } from './commands/commands.ts';
 import type { CommandOwner } from './command-metadata.ts';
 import { attachExitCodesHelp } from './command-metadata.ts';
 import { type AuditLevel, auditLevels, isAuditLevel } from './base/publish-audit.ts';
@@ -560,8 +560,7 @@ export function buildCliProgram(ran: { commandPath?: string } = {}): BuiltCliPro
     .description('Check the workspace against the project rules. Only reads files, never changes them.')
     .option(
       '--rule <id>',
-      'print the findings of one rule of any book, such as TOPOR-05 or R-01, each under its sub-rule ID; exit 0 holds, ' +
-        '1 findings, 2 not decided',
+      'print the findings of one rule of any book, such as TOPOR-05 or R-01, each under its sub-rule ID',
     )
     .option(
       '--pack',
@@ -679,8 +678,7 @@ Prerequisite:
     .description(
       'Check that every workflow job that writes to npmjs.com needs a job of its own, with no credential, that runs ' +
         'distribution can-publish --to npm --ref on the payload its job chain packs, and that no workflow that ' +
-        'publishes writes the release branch as a literal (DISTR-06). Exit 0: holds; 1: findings; 2: a workflow it ' +
-        'cannot read.',
+        'publishes writes the release branch as a literal (DISTR-06).',
     )
     .action(() => {
       distributionGuardsSelected = true;
@@ -691,12 +689,11 @@ Prerequisite:
     .description(
       'Check that the tarball publish pack makes for an npm-published entry with a tree Git copy or a Soldeer copy ' +
         'holds exactly its tracked files at HEAD, path by path and byte by byte (DISTR-07). With no key, every such ' +
-        'entry. Example: check distribution npm-equals-git ./foundry/forge-fhevm-std/pkg. Exit 0: holds; 1: ' +
-        'findings, each naming the file; 2: not decided (a key out of scope, no Git history, a pack that failed).',
+        'entry. Example: check distribution npm-equals-git ./foundry/forge-fhevm-std/pkg.',
     )
     .argument(
       '[key]',
-      "npm-manifest.json#packages key ('./...') of an npm-published entry with tree Git or Soldeer (from 'version list')",
+      "npm-manifest.json#packages key ('./...', leading './' optional) of an npm-published entry with tree Git or Soldeer (from 'version list')",
     )
     .action((key: string | undefined) => {
       npmEqualsGitRequest = key === undefined ? {} : { key };
@@ -707,10 +704,12 @@ Prerequisite:
     .description(
       'Read every destination of each distribution entry over the network, read-only and without credentials, and ' +
         'check that it exists: the GitHub repository, the npm name, the Soldeer project (DISTR-08). With no key, every ' +
-        'entry. Example: check distribution exists ./foundry/forge-fhevm-std/pkg. Exit 0: holds; 1: findings; 2: a ' +
-        'destination that cannot be read.',
+        'entry. Example: check distribution exists ./foundry/forge-fhevm-std/pkg.',
     )
-    .argument('[key]', "npm-manifest.json#packages key ('./...') of a distribution entry (from 'version list')")
+    .argument(
+      '[key]',
+      "npm-manifest.json#packages key ('./...', leading './' optional) of a distribution entry (from 'version list')",
+    )
     .action((key: string | undefined) => {
       destinationRequest = { destination: 'exists', ...(key === undefined ? {} : { key }) };
     });
@@ -722,12 +721,11 @@ Prerequisite:
         'state (no base, rewritten, in sync, ahead, behind, diverged), and check the base invariant at ' +
         'git.sync.baseSource, that the render of the import of theirs is theirs, and the destination-only files ' +
         '(DISTR-12). An owned value theirs changed since base is reported. With no key, every two-way entry. Example: ' +
-        'check distribution git-sync ./hardhat/v3/fhevm-hardhat-template/pkg. Exit 0: holds; 1: findings; 2: not ' +
-        'decided (a destination that cannot be read).',
+        'check distribution git-sync ./hardhat/v3/fhevm-hardhat-template/pkg.',
     )
     .argument(
       '[key]',
-      "npm-manifest.json#packages key ('./...') whose git.sync.mode is 'two-way' (listed with 'version list'; see 'reg DISTD-11')",
+      "npm-manifest.json#packages key ('./...', leading './' optional) whose git.sync.mode is 'two-way' (listed with 'version list'; see 'reg DISTD-11')",
     )
     .action((key: string | undefined) => {
       gitSyncRequest = key === undefined ? {} : { key };
@@ -760,12 +758,11 @@ Prerequisite:
       .description(
         `Check, over the network and read-only, that ${info.what}. The releases: those of this branch's line from since ` +
           '(--all), or one (--release). With no key, every entry with the destination. Example: check distribution ' +
-          `${destination} ./foundry/forge-fhevm-std/pkg --release 0.14.2. Exit 0: holds; 1: findings; 2: not decided ` +
-          '(a destination that cannot be read, a release that cannot be rendered).',
+          `${destination} ./foundry/forge-fhevm-std/pkg --release 0.14.2.`,
       )
       .argument(
         '[key]',
-        `npm-manifest.json#packages key ('./...') of an entry with a ${destination} destination (from 'version list')`,
+        `npm-manifest.json#packages key ('./...', leading './' optional) of an entry with a ${destination} destination (from 'version list')`,
       )
       .option('--all', 'every release of this branch line from since')
       .option('--release <X.Y.Z>', 'one release of this branch line from since')
@@ -1414,28 +1411,13 @@ Why:
           readonly json: boolean;
         },
       ) => {
-        if (options.rule) {
-          if (path.length === 1 && path[0] === 'check') {
-            commandsQuery = {
-              path: ['check', '--rule'],
-              group: options.group,
-              owner: options.owner,
-              search: options.search,
-              ruleCheck: options.ruleCheck,
-              json: options.json,
-            };
-            return;
-          }
-          throw new Error(
-            'commands: use "commands check --rule" to inspect check --rule, or "commands --rule-check <ID>" to look up a rule.',
-          );
-        }
         commandsQuery = {
           path,
           group: options.group,
           owner: options.owner,
           search: options.search,
           ruleCheck: options.ruleCheck,
+          ...(options.rule ? { rule: true } : {}),
           json: options.json,
         };
       },
@@ -1443,10 +1425,7 @@ Why:
   program
     .command('reg')
     .summary('Query rule-book definitions, rules, how-tos, issues, and kinds.')
-    .description(
-      'Print one entry of the rule books, such as TOPOD-02, or with --section one of its sections only. ' +
-        'Exit 1 when the ID or the section does not exist.',
-    )
+    .description('Print one entry of the rule books, such as TOPOD-02, or with --section one of its sections only.')
     .argument('[id]', "rule-book entry or sub-rule ID such as TOPOD-02 or TOPOR-01.2 (from 'reg --list')")
     .option('--section <name>', 'print only the text under this ## heading, in any case, such as definition')
     .option('--sections', 'print the ## section names of the entry, one per line, as --section takes them', false)
@@ -1523,11 +1502,12 @@ Why:
     .summary('List VERSD-04 releases and tags of one published package.')
     .description(
       'List the releases of a package (VERSD-04), lowest first: version, tag, release commit, and whether HEAD ' +
-        'reaches it. Exit 2 when the key has no central version, or the tags cannot be read (no git, a shallow ' +
-        'clone, no v* tag). Example: version ' +
-        'releases ./hardhat/v3/plugin/pkg',
+        'reaches it. Example: version releases ./hardhat/v3/plugin/pkg.',
     )
-    .argument('<key>', "npm-manifest.json#packages key ('./...') with a central version (from 'version list')")
+    .argument(
+      '<key>',
+      "npm-manifest.json#packages key ('./...', leading './' optional) with a central version (from 'version list')",
+    )
     .option('--json', 'print the releases as JSON instead of lines', false)
     .action((key: string, options: { readonly json: boolean }) => {
       versionReleases = { key, json: options.json };
@@ -1574,10 +1554,12 @@ Why:
         '(MODEL 10.4). By git.content.kind: tree, Foundry installs it and runs the README quickstart ' +
         '(scripts/forge-consumer-test.sh); rendered, the commit is cloned, then safe-chain npm install, npx hardhat ' +
         'compile, npx hardhat test. Read-only: nothing is pushed. Example: consumer-test ' +
-        './foundry/forge-fhevm-std/pkg --from zama-ai/fhevm-forge --commit <40-hex sha>. Exit 0: passed; 1: failed; ' +
-        '2: not decided (no git destination, no safe-chain or forge on PATH, a clone that failed).',
+        './foundry/forge-fhevm-std/pkg --from zama-ai/fhevm-forge --commit <40-hex sha>.',
     )
-    .argument('<key>', "npm-manifest.json#packages key ('./...') with a git destination (from 'version list')")
+    .argument(
+      '<key>',
+      "npm-manifest.json#packages key ('./...', leading './' optional) with a git destination (from 'version list')",
+    )
     .requiredOption(
       '--from <repository>',
       'owner/name on GitHub, a git URL, or a local folder holding a git repository',
@@ -1603,10 +1585,9 @@ Why:
         '. Each step reads the destination first and skips what is done. verify rebuilds the local preview and the ' +
         "release commit the destination's line holds, and compares. main moves the destination's main forward to its " +
         'highest published release. Only publish creates a tag. Example: mirror verify ./foundry/forge-fhevm-std/pkg ' +
-        '--all --dry-run. Exit 0: done; 1: a step failed. Two-way (DISTD-11): mirror import <key> [--dry-run] merges ' +
+        '--all --dry-run. Two-way (DISTD-11): mirror import <key> [--dry-run] merges ' +
         "the destination's main into the payload of this repository and records git.sync.base; it stops on a " +
-        'rewritten destination, on an owned value changed since base, and on a conflict, for a person. Exit 0: ' +
-        'imported or nothing to import; 1: stopped; 2: not decided.',
+        'rewritten destination, on an owned value changed since base, and on a conflict, for a person.',
     )
     .addArgument(
       new Argument('<step>', `one-way mirror step, or 'import' for two-way import`).choices([
@@ -1614,7 +1595,10 @@ Why:
         'import',
       ]),
     )
-    .argument('<key>', "npm-manifest.json#packages key ('./...') with a git destination (from 'version list')")
+    .argument(
+      '<key>',
+      "npm-manifest.json#packages key ('./...', leading './' optional) with a git destination (from 'version list'; two-way for 'import')",
+    )
     .argument('[tag]', "release tag 'vX.Y.Z' (from 'version releases <key>'); omit with --all or step 'import'")
     .option(
       '--all',
@@ -1668,13 +1652,16 @@ Why:
     .command('can-publish')
     .summary('Publish guard: check if a payload may ship to a destination.')
     .description(
-      'The publish guard (DISTD-15): exit 0 when npm-manifest.json lets the payload go to the destination (--to npm: ' +
-        'npm-published, npm.release here; --to git or --to soldeer: its distribution names that destination) and, ' +
-        'with --ref, the ref is the release branch of the current generation; exit 1 with the reason otherwise, exit ' +
-        '2 when the manifest cannot be read. Each workflow job that publishes to npmjs.com runs it first (DISTR-06). ' +
-        'Example: distribution can-publish ./foundry/forge-fhevm-std/pkg --to npm --ref "$GITHUB_REF"',
+      'The publish guard (DISTD-15): allows the payload to go to the destination when npm-manifest.json permits it ' +
+        '(--to npm: npm-published, npm.release here; --to git or --to soldeer: its distribution names that ' +
+        'destination) and, with --ref, the ref is the release branch of the current generation. Each workflow job ' +
+        'that publishes to npmjs.com runs it first (DISTR-06). Example: distribution can-publish ' +
+        './foundry/forge-fhevm-std/pkg --to npm --ref "$GITHUB_REF".',
     )
-    .argument('<key>', "npm-manifest.json#packages key ('./...') of a distribution entry (from 'version list')")
+    .argument(
+      '<key>',
+      "npm-manifest.json#packages key ('./...', leading './' optional) of a distribution entry (from 'version list')",
+    )
     .requiredOption('--to <destination>', `the destination: ${PUBLISH_DESTINATIONS.join(', ')}`)
     .option('--ref <ref>', 'the ref of the run, such as refs/heads/release/0.14.x; refused unless the release branch')
     .action((key: string, options: { readonly to: string; readonly ref?: string }) => {

@@ -9,6 +9,7 @@ import type { Violation } from '../diagnostics.ts';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { releaseBranch } from '../distribution-guard.ts';
+import { normalizeManifestKey } from '../manifest-key.ts';
 import { type YamlValue, parseWorkflowYaml } from '../workflow-yaml.ts';
 
 export const WORKFLOWS_DIR = join('.github', 'workflows');
@@ -181,6 +182,13 @@ function readJobs(workflow: YamlValue): ReadonlyMap<string, Job> {
   return jobs;
 }
 
+/** Normalizes literal manifest-key payload arguments while leaving workflow expressions (`${{ ... }}`, `$VAR`) as-is. */
+function normalizePayloadExpression(expression: string | undefined): string | undefined {
+  if (expression === undefined) return undefined;
+  if (expression.includes('$')) return expression;
+  return normalizeManifestKey(expression);
+}
+
 /** Judges every workflow under the workspace root against DISTR-06. */
 export function inspectDistributionGuards(workspaceRoot: string, manifest: NpmManifest): GuardsInspection {
   const directory = join(workspaceRoot, WORKFLOWS_DIR);
@@ -237,7 +245,7 @@ export function inspectDistributionGuards(workspaceRoot: string, manifest: NpmMa
           undecided.push(
             `${file}: ${where}, but no publish pack in its job chain names the payload to compare the guard with`,
           );
-        } else if (checked !== packed) {
+        } else if (normalizePayloadExpression(checked) !== normalizePayloadExpression(packed)) {
           add(
             'DISTR-06.1',
             file,

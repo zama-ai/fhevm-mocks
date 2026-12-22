@@ -1,8 +1,13 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { parseCliOptions } from '../cli-options.ts';
 import { type CommandDescriptor, allCommandDescriptors, commandsResult } from '../commands/commands.ts';
+
+const CLI_ENTRY = join(import.meta.dirname, '..', '..', 'fhevm-npm.ts');
 
 describe('commands introspection CLI', () => {
   it('lists all documented commands in Tier 1 catalog sorted by path', () => {
@@ -11,6 +16,7 @@ describe('commands introspection CLI', () => {
     assert.equal(res.stderr, '');
     const lines = res.stdout.split('\n');
     assert.ok(lines.length >= 90, `expected >= 90 commands, got ${lines.length}`);
+    assert.ok(lines.some((line) => line.startsWith('check --rule <id>')));
     assert.ok(lines.some((line) => line.startsWith('check distribution exists [key]')));
     assert.ok(lines.some((line) => line.startsWith('commands [path...]')));
     assert.ok(lines.some((line) => line.startsWith('test-engine run [ids...]')));
@@ -79,6 +85,9 @@ describe('commands introspection CLI', () => {
     const retired = commandsResult({ path: [], ruleCheck: 'NR-38', json: false });
     assert.equal(retired.exitCode, 1);
     assert.ok(retired.stderr.includes('retired'));
+    const definitionId = commandsResult({ path: [], ruleCheck: 'DISTD-15', json: false });
+    assert.equal(definitionId.exitCode, 1);
+    assert.ok(definitionId.stderr.includes("use 'reg DISTD-15'"));
   });
 
   it('Tier 2 lookup prints detailed contract for a leaf, runnable group, pure group, and exits 1 on unknown path', () => {
@@ -101,7 +110,7 @@ describe('commands introspection CLI', () => {
     // Runnable group: `check` prints its own contract plus subcommands.
     const runnableGroup = commandsResult({ path: ['check'], json: false });
     assert.equal(runnableGroup.exitCode, 0);
-    assert.ok(runnableGroup.stdout.includes('Command: check'));
+    assert.ok(runnableGroup.stdout.includes('Command: check --rule <id>'));
     assert.ok(runnableGroup.stdout.includes('Subcommands ('));
     assert.ok(runnableGroup.stdout.includes('check names'));
 
@@ -121,24 +130,50 @@ describe('commands introspection CLI', () => {
     assert.equal(commandsResult({ path: ['check'], ruleCheck: 'TOPOR-01', json: false }).exitCode, 1);
     assert.equal(commandsResult({ path: [], group: 'check', ruleCheck: 'TOPOR-01', json: false }).exitCode, 1);
 
-    // Live CLI parsing of `commands check --rule` succeeds and targets `check`.
+    // Live CLI parsing of `commands check --rule` succeeds and targets `check`; misuse exits 1 (not 2).
     const parsedCheckRule = parseCliOptions(['commands', 'check', '--rule']);
     assert.equal(parsedCheckRule.command, 'commands');
-    assert.deepEqual(parsedCheckRule.query.path, ['check', '--rule']);
     assert.equal(commandsResult(parsedCheckRule.query).exitCode, 0);
+
+    const parsedCheckRuleWithId = parseCliOptions(['commands', 'check', '--rule', 'TOPOR-01']);
+    assert.equal(parsedCheckRuleWithId.command, 'commands');
+    const badCheckRule = commandsResult(parsedCheckRuleWithId.query);
+    assert.equal(badCheckRule.exitCode, 1);
+    assert.ok(badCheckRule.stderr.includes('commands --rule-check TOPOR-01'));
+
+    const parsedBareRule = parseCliOptions(['commands', '--rule']);
+    assert.equal(parsedBareRule.command, 'commands');
+    assert.equal(commandsResult(parsedBareRule.query).exitCode, 1);
   });
 
-  it('--json output is deterministic and strips machine-specific --root default paths', () => {
+  it('--json output is byte-identical across different cwds and leaks no machine paths (T5)', () => {
     const descriptors = allCommandDescriptors();
+    const forbidden = [process.cwd(), tmpdir(), homedir()].filter((p) => p.length > 1);
     for (const d of descriptors) {
       for (const opt of d.options) {
         if (opt.flags.includes('--root')) {
           assert.equal(opt.defaultValue, undefined, `${d.path}: --root defaultValue must be stripped for determinism`);
         }
+        if (typeof opt.defaultValue === 'string') {
+          for (const pathFragment of forbidden) {
+            assert.ok(
+              !opt.defaultValue.includes(pathFragment),
+              `${d.path} ${opt.flags}: defaultValue '${opt.defaultValue}' leaks machine path '${pathFragment}'`,
+            );
+          }
+        }
       }
     }
-    const json1 = commandsResult({ path: [], json: true }).stdout;
-    const json2 = commandsResult({ path: [], json: true }).stdout;
-    assert.equal(json1, json2);
+    const run1 = spawnSync(process.execPath, [CLI_ENTRY, 'commands', '--json'], {
+      cwd: join(import.meta.dirname, '..', '..', '..'),
+      encoding: 'utf8',
+    });
+    const run2 = spawnSync(process.execPath, [CLI_ENTRY, 'commands', '--json'], {
+      cwd: tmpdir(),
+      encoding: 'utf8',
+    });
+    assert.equal(run1.status, 0, run1.stderr);
+    assert.equal(run2.status, 0, run2.stderr);
+    assert.equal(run1.stdout, run2.stdout);
   });
 });

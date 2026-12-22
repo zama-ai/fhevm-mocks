@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import type { Command } from 'commander';
 
-import { regLookup } from '../base/reg.ts';
+import { isEntryId, regLookup } from '../base/reg.ts';
 import { buildCliProgram } from '../cli-options.ts';
 import {
   COMMAND_METADATA,
@@ -35,6 +35,7 @@ export type CommandsQuery = {
   readonly owner?: CommandOwner | undefined;
   readonly search?: string | undefined;
   readonly ruleCheck?: string | undefined;
+  readonly rule?: boolean | undefined;
   readonly json: boolean;
 };
 
@@ -119,7 +120,8 @@ function describeCommand(entry: DocumentedCommand): IndexedCommand {
     };
   });
 
-  const usage = args.length === 0 ? path : `${path} ${args.map((a) => a.usage).join(' ')}`;
+  const usage =
+    path === 'check' ? 'check --rule <id>' : args.length === 0 ? path : `${path} ${args.map((a) => a.usage).join(' ')}`;
   const usageExitNote = path.startsWith(`${TEST_ENGINE_COMMAND} `)
     ? TEST_ENGINE_USAGE_EXIT_NOTE
     : GLOBAL_USAGE_EXIT_NOTE;
@@ -227,7 +229,8 @@ function handleRuleCheck(ruleId: string, index: readonly IndexedCommand[], json:
     };
   }
   if (!RULE_ID_PATTERN.test(ruleId)) {
-    return { exitCode: 1, stdout: '', stderr: `commands --rule-check: '${ruleId}' is not a valid rule ID` };
+    const hint = isEntryId(ruleId) ? `; use 'reg ${ruleId}'` : '';
+    return { exitCode: 1, stdout: '', stderr: `commands --rule-check: '${ruleId}' is not a valid rule ID${hint}` };
   }
   const lookup = regLookup({ rulesRoot: RULES_ROOT, kindsRoot: KINDS_ROOT, id: ruleId });
   if (!lookup.found) {
@@ -274,6 +277,25 @@ function handleRuleCheck(ruleId: string, index: readonly IndexedCommand[], json:
 
 /** Pure implementation of `./fhevm-npm-cli commands`: returns exit code, stdout, and stderr. */
 export function commandsResult(query: CommandsQuery): CommandsResult {
+  if (query.rule === true) {
+    if (query.path.length === 1 && query.path[0] === 'check') {
+      return commandsResult({ ...query, path: ['check', '--rule'], rule: false });
+    }
+    if (query.path.length === 2 && query.path[0] === 'check') {
+      return {
+        exitCode: 1,
+        stdout: '',
+        stderr: `commands: did you mean 'commands --rule-check ${query.path[1]}'?`,
+      };
+    }
+    return {
+      exitCode: 1,
+      stdout: '',
+      stderr:
+        'commands: use "commands check --rule" to inspect check --rule, or "commands --rule-check <ID>" to look up a rule.',
+    };
+  }
+
   const hasFilters = query.group !== undefined || query.owner !== undefined || query.search !== undefined;
   if (query.ruleCheck !== undefined && (query.path.length > 0 || hasFilters)) {
     return {
