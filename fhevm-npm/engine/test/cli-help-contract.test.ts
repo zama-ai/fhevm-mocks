@@ -1,0 +1,204 @@
+import assert from 'node:assert/strict';
+import { describe, it } from 'node:test';
+
+import { Command } from 'commander';
+
+import { buildCliProgram } from '../cli-options.ts';
+import { buildTestEngineProgram, TEST_ENGINE_COMMAND } from '../commands/test-engine.ts';
+
+export const MAX_SUMMARY_LENGTH = 120;
+
+export type DocumentedCommand = {
+  readonly path: string;
+  readonly command: Command;
+};
+
+type CommandWithAction = Command & { readonly _actionHandler?: unknown };
+
+/** True when a command has its own action handler (covers runnable groups such as `check --rule`). */
+function hasOwnAction(command: Command): boolean {
+  return (
+    (command as CommandWithAction)._actionHandler !== null &&
+    (command as CommandWithAction)._actionHandler !== undefined
+  );
+}
+
+/**
+ * Walks one Commander tree and collects every documented command: every leaf command and every non-leaf group
+ * that registers its own `.action()` (such as `check` with `--rule <id>`).
+ */
+export function collectDocumentedCommands(root: Command, prefix: readonly string[] = []): readonly DocumentedCommand[] {
+  const collected: DocumentedCommand[] = [];
+
+  const visit = (group: Command, path: readonly string[]): void => {
+    for (const child of group.commands) {
+      if (child.name() === 'help') continue;
+      const childPath = [...path, child.name()];
+      const isLeaf = child.commands.length === 0;
+      if (isLeaf || hasOwnAction(child)) {
+        collected.push({ path: childPath.join(' '), command: child });
+      }
+      if (!isLeaf) {
+        visit(child, childPath);
+      }
+    }
+  };
+
+  visit(root, prefix);
+  return collected;
+}
+
+/** Returns all `--help` contract violations across the given documented commands. */
+export function helpContractViolations(commands: readonly DocumentedCommand[]): readonly string[] {
+  const violations: string[] = [];
+
+  for (const { path, command } of commands) {
+    const summary = command.summary().trim();
+    if (summary.length === 0) {
+      violations.push(`${path}: missing .summary()`);
+    } else if (summary.length > MAX_SUMMARY_LENGTH) {
+      violations.push(`${path}: .summary() exceeds ${MAX_SUMMARY_LENGTH} chars (${summary.length})`);
+    }
+
+    if (command.description().trim().length === 0) {
+      violations.push(`${path}: missing .description()`);
+    }
+
+    for (const arg of command.registeredArguments) {
+      if (arg.description.trim().length === 0) {
+        violations.push(`${path}: positional argument '${arg.name()}' has no description`);
+      }
+    }
+
+    for (const option of command.options) {
+      if (option.description.trim().length === 0) {
+        violations.push(`${path}: option '${option.flags}' has no description`);
+      }
+    }
+  }
+
+  return violations;
+}
+
+export function assertHelpContract(commands: readonly DocumentedCommand[]): void {
+  const violations = helpContractViolations(commands);
+  assert.equal(
+    violations.length,
+    0,
+    `CLI --help contract violations (${violations.length}):\n${violations.map((v) => `  - ${v}`).join('\n')}`,
+  );
+}
+
+describe('CLI --help contract (synthetic mutants)', () => {
+  function validProgram(): Command {
+    const root = new Command('tool');
+    root
+      .command('ping')
+      .summary('Check whether a target responds.')
+      .description('Send a single probe to the target and print its status.')
+      .argument('<target>', 'target identifier from list-targets')
+      .option('--timeout <ms>', 'timeout in milliseconds', '1000')
+      .action(() => {});
+    return root;
+  }
+
+  it('passes on a fully documented synthetic command tree', () => {
+    const commands = collectDocumentedCommands(validProgram());
+    assert.deepEqual(helpContractViolations(commands), []);
+  });
+
+  it('catches a missing .summary()', () => {
+    const root = new Command('tool');
+    root
+      .command('ping')
+      .description('Send a probe.')
+      .action(() => {});
+    const violations = helpContractViolations(collectDocumentedCommands(root));
+    assert.ok(violations.some((v) => v.includes('ping: missing .summary()')));
+  });
+
+  it('catches a .summary() exceeding MAX_SUMMARY_LENGTH', () => {
+    const root = new Command('tool');
+    root
+      .command('ping')
+      .summary('x'.repeat(MAX_SUMMARY_LENGTH + 1))
+      .description('Send a probe.')
+      .action(() => {});
+    const violations = helpContractViolations(collectDocumentedCommands(root));
+    assert.ok(violations.some((v) => v.includes(`exceeds ${MAX_SUMMARY_LENGTH} chars`)));
+  });
+
+  it('catches a missing .description()', () => {
+    const root = new Command('tool');
+    root
+      .command('ping')
+      .summary('Send a probe.')
+      .action(() => {});
+    const violations = helpContractViolations(collectDocumentedCommands(root));
+    assert.ok(violations.some((v) => v.includes('ping: missing .description()')));
+  });
+
+  it('catches an undescribed positional argument', () => {
+    const root = new Command('tool');
+    root
+      .command('ping <target>')
+      .summary('Send a probe.')
+      .description('Send a probe.')
+      .action(() => {});
+    const commands = collectDocumentedCommands(root);
+    const violations = helpContractViolations(commands);
+    assert.ok(violations.some((v) => v.includes("positional argument 'target' has no description")));
+    assert.throws(() => assertHelpContract(commands), /CLI --help contract violations/);
+  });
+
+  it('catches an undescribed option', () => {
+    const root = new Command('tool');
+    root
+      .command('ping')
+      .summary('Send a probe.')
+      .description('Send a probe.')
+      .option('--fast')
+      .action(() => {});
+    const violations = helpContractViolations(collectDocumentedCommands(root));
+    assert.ok(violations.some((v) => v.includes("option '--fast' has no description")));
+  });
+
+  it('includes runnable groups (such as check --rule) alongside their leaf subcommands', () => {
+    const root = new Command('tool');
+    const check = root
+      .command('check')
+      .summary('Run one rule by ID.')
+      .description('Run one rule by ID.')
+      .option('--rule <id>', 'rule ID to check')
+      .action(() => {});
+    check
+      .command('names')
+      .summary('Check package names.')
+      .description('Check package names.')
+      .action(() => {});
+
+    const paths = collectDocumentedCommands(root).map((entry) => entry.path);
+    assert.deepEqual(paths, ['check', 'check names']);
+  });
+});
+
+describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
+  const allCommands = [
+    ...collectDocumentedCommands(buildCliProgram().program),
+    ...collectDocumentedCommands(buildTestEngineProgram(), [TEST_ENGINE_COMMAND]),
+  ];
+
+  it('collects check --rule and all test-engine subcommands', () => {
+    const paths = new Set(allCommands.map((entry) => entry.path));
+    assert.ok(paths.has('check'), 'expected runnable group "check" (check --rule)');
+    assert.ok(paths.has('check distribution exists'), 'expected leaf "check distribution exists"');
+    for (const sub of ['validate', 'list', 'lanes', 'shards', 'run', 'duplicates', 'check-report', 'ps', 'kill']) {
+      assert.ok(paths.has(`test-engine ${sub}`), `expected "test-engine ${sub}"`);
+    }
+    assert.ok(!paths.has('test-engine help'), 'implicit help command must not be collected');
+  });
+
+  it('every documented command satisfies the --help contract', () => {
+    assertHelpContract(allCommands);
+  });
+});

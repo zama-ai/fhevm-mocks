@@ -405,7 +405,17 @@ function parseContainedKinds(value: string): readonly ContainedKind[] {
   return kinds as ContainedKind[];
 }
 
-export function parseCliOptions(argv: readonly string[], ran: { commandPath?: string } = {}): CliOptions {
+export type BuiltCliProgram = {
+  readonly program: Command;
+  readonly result: () => CliOptions;
+};
+
+/**
+ * Builds the `fhevm-npm` Commander tree (with `--rule-id` hooks applied) without parsing argv.
+ * Each built program is single-use for parsing: call `program.parse([...argv], { from: 'user' })` once and then
+ * `result()` to obtain `CliOptions`.
+ */
+export function buildCliProgram(ran: { commandPath?: string } = {}): BuiltCliProgram {
   const program = new Command()
     .name('fhevm-npm')
     .description('Validate the npm workspace policy from npm-manifest.json.')
@@ -1619,591 +1629,601 @@ Why:
   addRuleIdOption(program, ENFORCED_RULES, (commandPath) => {
     ran.commandPath = commandPath;
   });
-  program.parse([...argv], { from: 'user' });
-  if (
-    selected === undefined &&
-    !checkAllVendored &&
-    vendoredPackageSelector === undefined &&
-    !installAllForgeDependencies &&
-    forgeDependencyPackageSelector === undefined &&
-    cleanForgeDependencies === undefined &&
-    !listForgeStdApiSelected &&
-    !listPathFieldsSelected &&
-    !listPackagesSelected &&
-    listLockfilesSelected === undefined &&
-    listVendored === undefined &&
-    pathStatusPath === undefined &&
-    regQuery === undefined &&
-    checkRuleId === undefined &&
-    scaffoldOptions === undefined &&
-    listVersions === undefined &&
-    versionReleases === undefined &&
-    !versionCheckSelected &&
-    versionApply === undefined &&
-    !publishOrderSelected &&
-    publishRender === undefined &&
-    publishPack === undefined &&
-    canPublishRequest === undefined &&
-    !distributionGuardsSelected &&
-    npmEqualsGitRequest === undefined &&
-    destinationRequest === undefined &&
-    consumerTestRequest === undefined &&
-    mirrorRequest === undefined &&
-    gitSyncRequest === undefined &&
-    importRequest === undefined &&
-    publishCheck === undefined &&
-    publishRehearse === undefined &&
-    !regenerateConsumerPackageLocks &&
-    testConsumer === undefined &&
-    syncVendored === undefined &&
-    syncForgeStdDoc === undefined &&
-    syncDocVersions === undefined &&
-    syncErrorPages === undefined &&
-    syncPackageJson === undefined &&
-    syncPinned === undefined &&
-    bumpVendored === undefined &&
-    generateExports === undefined &&
-    generateCleartextConfig === undefined &&
-    generateChainConstants === undefined &&
-    syncFhevmChains === undefined &&
-    syncHhV2Constants === undefined && // hh-v2-constants
-    !checkFhevmChainsOrigin &&
-    !checkFhetestConsistency &&
-    checkFhetestDeployments === undefined &&
-    checkHostContractVersions === undefined &&
-    checkDeployments === undefined &&
-    checkMdLinks === undefined &&
-    checkSafechain === undefined &&
-    updateDependencies === undefined
-  ) {
-    program.help({ error: true });
-    throw new Error('unreachable');
-  }
-  const options = program.opts<RawOptions>();
-  const workspaceRoot = resolve(options.root);
-  if (checkRuleId !== undefined) {
+
+  const result = (): CliOptions => {
+    if (
+      selected === undefined &&
+      !checkAllVendored &&
+      vendoredPackageSelector === undefined &&
+      !installAllForgeDependencies &&
+      forgeDependencyPackageSelector === undefined &&
+      cleanForgeDependencies === undefined &&
+      !listForgeStdApiSelected &&
+      !listPathFieldsSelected &&
+      !listPackagesSelected &&
+      listLockfilesSelected === undefined &&
+      listVendored === undefined &&
+      pathStatusPath === undefined &&
+      regQuery === undefined &&
+      checkRuleId === undefined &&
+      scaffoldOptions === undefined &&
+      listVersions === undefined &&
+      versionReleases === undefined &&
+      !versionCheckSelected &&
+      versionApply === undefined &&
+      !publishOrderSelected &&
+      publishRender === undefined &&
+      publishPack === undefined &&
+      canPublishRequest === undefined &&
+      !distributionGuardsSelected &&
+      npmEqualsGitRequest === undefined &&
+      destinationRequest === undefined &&
+      consumerTestRequest === undefined &&
+      mirrorRequest === undefined &&
+      gitSyncRequest === undefined &&
+      importRequest === undefined &&
+      publishCheck === undefined &&
+      publishRehearse === undefined &&
+      !regenerateConsumerPackageLocks &&
+      testConsumer === undefined &&
+      syncVendored === undefined &&
+      syncForgeStdDoc === undefined &&
+      syncDocVersions === undefined &&
+      syncErrorPages === undefined &&
+      syncPackageJson === undefined &&
+      syncPinned === undefined &&
+      bumpVendored === undefined &&
+      generateExports === undefined &&
+      generateCleartextConfig === undefined &&
+      generateChainConstants === undefined &&
+      syncFhevmChains === undefined &&
+      syncHhV2Constants === undefined && // hh-v2-constants
+      !checkFhevmChainsOrigin &&
+      !checkFhetestConsistency &&
+      checkFhetestDeployments === undefined &&
+      checkHostContractVersions === undefined &&
+      checkDeployments === undefined &&
+      checkMdLinks === undefined &&
+      checkSafechain === undefined &&
+      updateDependencies === undefined
+    ) {
+      program.help({ error: true });
+      throw new Error('unreachable');
+    }
+    const options = program.opts<RawOptions>();
+    const workspaceRoot = resolve(options.root);
+    if (checkRuleId !== undefined) {
+      return {
+        command: 'check-rule',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ruleId: checkRuleId,
+        pack: checkRulePack,
+        ...(checkRuleBase === undefined ? {} : { base: checkRuleBase }),
+        json: checkRuleJson,
+      };
+    }
+    if (regQuery !== undefined) {
+      return {
+        command: 'reg',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        query: regQuery,
+      };
+    }
+    if (syncPackageJson !== undefined) {
+      return {
+        command: 'sync-package-json',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...syncPackageJson,
+      };
+    }
+    if (syncPinned !== undefined) {
+      return {
+        command: 'sync-pinned',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...syncPinned,
+      };
+    }
+    if (syncErrorPages !== undefined) {
+      return {
+        command: 'sync-error-pages',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...syncErrorPages,
+      };
+    }
+    if (syncDocVersions !== undefined) {
+      return {
+        command: 'sync-doc-versions',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...syncDocVersions,
+      };
+    }
+    if (syncForgeStdDoc !== undefined) {
+      return {
+        command: 'sync-forge-std-doc',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...syncForgeStdDoc,
+      };
+    }
+    if (syncVendored !== undefined) {
+      return {
+        command: 'sync-vendored',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...syncVendored,
+      };
+    }
+    if (bumpVendored !== undefined) {
+      return {
+        command: 'bump-vendored',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...bumpVendored,
+      };
+    }
+    if (syncFhevmChains !== undefined) {
+      return {
+        command: 'sync-fhevm-chains',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...syncFhevmChains,
+      };
+    }
+    // hh-v2-constants: Hardhat 2 only, delete with hardhat/v2.
+    if (syncHhV2Constants !== undefined) {
+      return {
+        command: 'sync-hh-v2-constants',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...syncHhV2Constants,
+      };
+    }
+    if (checkDeployments !== undefined) {
+      return {
+        command: 'check-deployments',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...checkDeployments,
+      };
+    }
+    if (checkMdLinks !== undefined) {
+      return {
+        command: 'check-md-links',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...checkMdLinks,
+      };
+    }
+    if (checkSafechain !== undefined) {
+      return {
+        command: 'check-safechain',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...checkSafechain,
+      };
+    }
+    if (updateDependencies !== undefined) {
+      return {
+        command: 'update-dependencies',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...updateDependencies,
+      };
+    }
+    if (checkFhetestConsistency) {
+      return {
+        command: 'check-fhetest-consistency',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (checkFhetestDeployments !== undefined) {
+      return {
+        command: 'check-fhetest-deployments',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...checkFhetestDeployments,
+      };
+    }
+    if (checkHostContractVersions !== undefined) {
+      return {
+        command: 'check-host-contract-versions',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...checkHostContractVersions,
+      };
+    }
+    if (checkFhevmChainsOrigin) {
+      return {
+        command: 'check-fhevm-chains-origin',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (generateCleartextConfig !== undefined) {
+      return {
+        command: 'generate-cleartext-config',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...generateCleartextConfig,
+      };
+    }
+    if (generateChainConstants !== undefined) {
+      return {
+        command: 'generate-chain-constants',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...generateChainConstants,
+      };
+    }
+    if (generateExports !== undefined) {
+      return {
+        command: 'generate-exports',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...generateExports,
+      };
+    }
+    if (regenerateConsumerPackageLocks) {
+      return {
+        command: 'test-consumer-regenerate-package-lock',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        packageSelector: regenerateConsumerPackageLockSelector,
+        fresh: regenerateConsumerPackageLocksFresh,
+      };
+    }
+    if (checkAllVendored || vendoredPackageSelector !== undefined) {
+      return {
+        command: 'check-vendored-origin',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        packageSelector: vendoredPackageSelector,
+      };
+    }
+    if (cleanForgeDependencies !== undefined) {
+      return {
+        command: 'clean-forge-dependencies',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...cleanForgeDependencies,
+      };
+    }
+    if (installAllForgeDependencies || forgeDependencyPackageSelector !== undefined) {
+      return {
+        command: 'install-forge-dependencies',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        packageSelector: forgeDependencyPackageSelector,
+      };
+    }
+    if (testConsumer !== undefined) {
+      return {
+        command: 'test-consumer',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...testConsumer,
+      };
+    }
+    if (listForgeStdApiSelected) {
+      return {
+        command: 'list-forge-std-api',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (pathStatusPath !== undefined) {
+      return {
+        command: 'path-status',
+        path: pathStatusPath,
+        show: pathStatusShow,
+        json: pathStatusJson,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (listVendored !== undefined) {
+      return {
+        command: 'list-vendored',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...listVendored,
+      };
+    }
+    if (listPathFieldsSelected) {
+      return {
+        command: 'list-path-fields',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (listLockfilesSelected !== undefined) {
+      return {
+        command: 'list-lockfiles',
+        downloaded: listLockfilesSelected.downloaded,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (listPackagesSelected) {
+      return {
+        command: 'list-packages',
+        discovered: listDiscoveredPackages,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (scaffoldOptions !== undefined) {
+      return {
+        command: 'scaffold',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        ...scaffoldOptions,
+      };
+    }
+    if (publishOrderSelected) {
+      return {
+        command: 'publish-order',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (publishRehearse !== undefined) {
+      return {
+        command: 'publish-rehearse',
+        ...publishRehearse,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (publishCheck !== undefined) {
+      return {
+        command: 'publish-check',
+        ...publishCheck,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (distributionGuardsSelected) {
+      return {
+        command: 'check-distribution-guards',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (destinationRequest !== undefined) {
+      return {
+        command: 'check-distribution-destination',
+        ...destinationRequest,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (gitSyncRequest !== undefined) {
+      return {
+        command: 'check-distribution-git-sync',
+        ...gitSyncRequest,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (importRequest !== undefined) {
+      return {
+        command: 'mirror-import',
+        ...importRequest,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (mirrorRequest !== undefined) {
+      return {
+        command: 'mirror',
+        ...mirrorRequest,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (consumerTestRequest !== undefined) {
+      return {
+        command: 'consumer-test',
+        ...consumerTestRequest,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (npmEqualsGitRequest !== undefined) {
+      return {
+        command: 'check-distribution-npm-equals-git',
+        ...npmEqualsGitRequest,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (canPublishRequest !== undefined) {
+      return {
+        command: 'distribution-can-publish',
+        ...canPublishRequest,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (publishPack !== undefined) {
+      return {
+        command: 'publish-pack',
+        ...publishPack,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (publishRender !== undefined) {
+      return {
+        command: 'publish-render',
+        ...publishRender,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (versionApply !== undefined) {
+      return {
+        command: 'version-apply',
+        dryRun: versionApply.dryRun,
+        checkNpmjs: versionApply.checkNpmjs,
+        allowDowngrade: versionApply.allowDowngrade,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (versionCheckSelected) {
+      return {
+        command: 'version-check',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (listVersions !== undefined) {
+      return {
+        command: 'version-list',
+        checkNpmjs: listVersions.checkNpmjs,
+        json: listVersions.json,
+        places: listVersions.places,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (versionReleases !== undefined) {
+      return {
+        command: 'version-releases',
+        key: versionReleases.key,
+        json: versionReleases.json,
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+      };
+    }
+    if (selected === undefined) throw new Error('unreachable');
     return {
-      command: 'check-rule',
+      command: selected,
       workspaceRoot,
       manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
       verbosity: options.verbose,
-      sortPackageJson: false,
-      ruleId: checkRuleId,
-      pack: checkRulePack,
-      ...(checkRuleBase === undefined ? {} : { base: checkRuleBase }),
-      json: checkRuleJson,
+      sortPackageJson,
     };
-  }
-  if (regQuery !== undefined) {
-    return {
-      command: 'reg',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      query: regQuery,
-    };
-  }
-  if (syncPackageJson !== undefined) {
-    return {
-      command: 'sync-package-json',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...syncPackageJson,
-    };
-  }
-  if (syncPinned !== undefined) {
-    return {
-      command: 'sync-pinned',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...syncPinned,
-    };
-  }
-  if (syncErrorPages !== undefined) {
-    return {
-      command: 'sync-error-pages',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...syncErrorPages,
-    };
-  }
-  if (syncDocVersions !== undefined) {
-    return {
-      command: 'sync-doc-versions',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...syncDocVersions,
-    };
-  }
-  if (syncForgeStdDoc !== undefined) {
-    return {
-      command: 'sync-forge-std-doc',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...syncForgeStdDoc,
-    };
-  }
-  if (syncVendored !== undefined) {
-    return {
-      command: 'sync-vendored',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...syncVendored,
-    };
-  }
-  if (bumpVendored !== undefined) {
-    return {
-      command: 'bump-vendored',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...bumpVendored,
-    };
-  }
-  if (syncFhevmChains !== undefined) {
-    return {
-      command: 'sync-fhevm-chains',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...syncFhevmChains,
-    };
-  }
-  // hh-v2-constants: Hardhat 2 only, delete with hardhat/v2.
-  if (syncHhV2Constants !== undefined) {
-    return {
-      command: 'sync-hh-v2-constants',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...syncHhV2Constants,
-    };
-  }
-  if (checkDeployments !== undefined) {
-    return {
-      command: 'check-deployments',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...checkDeployments,
-    };
-  }
-  if (checkMdLinks !== undefined) {
-    return {
-      command: 'check-md-links',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...checkMdLinks,
-    };
-  }
-  if (checkSafechain !== undefined) {
-    return {
-      command: 'check-safechain',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...checkSafechain,
-    };
-  }
-  if (updateDependencies !== undefined) {
-    return {
-      command: 'update-dependencies',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...updateDependencies,
-    };
-  }
-  if (checkFhetestConsistency) {
-    return {
-      command: 'check-fhetest-consistency',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (checkFhetestDeployments !== undefined) {
-    return {
-      command: 'check-fhetest-deployments',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...checkFhetestDeployments,
-    };
-  }
-  if (checkHostContractVersions !== undefined) {
-    return {
-      command: 'check-host-contract-versions',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...checkHostContractVersions,
-    };
-  }
-  if (checkFhevmChainsOrigin) {
-    return {
-      command: 'check-fhevm-chains-origin',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (generateCleartextConfig !== undefined) {
-    return {
-      command: 'generate-cleartext-config',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...generateCleartextConfig,
-    };
-  }
-  if (generateChainConstants !== undefined) {
-    return {
-      command: 'generate-chain-constants',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...generateChainConstants,
-    };
-  }
-  if (generateExports !== undefined) {
-    return {
-      command: 'generate-exports',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...generateExports,
-    };
-  }
-  if (regenerateConsumerPackageLocks) {
-    return {
-      command: 'test-consumer-regenerate-package-lock',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      packageSelector: regenerateConsumerPackageLockSelector,
-      fresh: regenerateConsumerPackageLocksFresh,
-    };
-  }
-  if (checkAllVendored || vendoredPackageSelector !== undefined) {
-    return {
-      command: 'check-vendored-origin',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      packageSelector: vendoredPackageSelector,
-    };
-  }
-  if (cleanForgeDependencies !== undefined) {
-    return {
-      command: 'clean-forge-dependencies',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...cleanForgeDependencies,
-    };
-  }
-  if (installAllForgeDependencies || forgeDependencyPackageSelector !== undefined) {
-    return {
-      command: 'install-forge-dependencies',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      packageSelector: forgeDependencyPackageSelector,
-    };
-  }
-  if (testConsumer !== undefined) {
-    return {
-      command: 'test-consumer',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...testConsumer,
-    };
-  }
-  if (listForgeStdApiSelected) {
-    return {
-      command: 'list-forge-std-api',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (pathStatusPath !== undefined) {
-    return {
-      command: 'path-status',
-      path: pathStatusPath,
-      show: pathStatusShow,
-      json: pathStatusJson,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (listVendored !== undefined) {
-    return {
-      command: 'list-vendored',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...listVendored,
-    };
-  }
-  if (listPathFieldsSelected) {
-    return {
-      command: 'list-path-fields',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (listLockfilesSelected !== undefined) {
-    return {
-      command: 'list-lockfiles',
-      downloaded: listLockfilesSelected.downloaded,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (listPackagesSelected) {
-    return {
-      command: 'list-packages',
-      discovered: listDiscoveredPackages,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (scaffoldOptions !== undefined) {
-    return {
-      command: 'scaffold',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-      ...scaffoldOptions,
-    };
-  }
-  if (publishOrderSelected) {
-    return {
-      command: 'publish-order',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (publishRehearse !== undefined) {
-    return {
-      command: 'publish-rehearse',
-      ...publishRehearse,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (publishCheck !== undefined) {
-    return {
-      command: 'publish-check',
-      ...publishCheck,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (distributionGuardsSelected) {
-    return {
-      command: 'check-distribution-guards',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (destinationRequest !== undefined) {
-    return {
-      command: 'check-distribution-destination',
-      ...destinationRequest,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (gitSyncRequest !== undefined) {
-    return {
-      command: 'check-distribution-git-sync',
-      ...gitSyncRequest,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (importRequest !== undefined) {
-    return {
-      command: 'mirror-import',
-      ...importRequest,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (mirrorRequest !== undefined) {
-    return {
-      command: 'mirror',
-      ...mirrorRequest,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (consumerTestRequest !== undefined) {
-    return {
-      command: 'consumer-test',
-      ...consumerTestRequest,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (npmEqualsGitRequest !== undefined) {
-    return {
-      command: 'check-distribution-npm-equals-git',
-      ...npmEqualsGitRequest,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (canPublishRequest !== undefined) {
-    return {
-      command: 'distribution-can-publish',
-      ...canPublishRequest,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (publishPack !== undefined) {
-    return {
-      command: 'publish-pack',
-      ...publishPack,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (publishRender !== undefined) {
-    return {
-      command: 'publish-render',
-      ...publishRender,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (versionApply !== undefined) {
-    return {
-      command: 'version-apply',
-      dryRun: versionApply.dryRun,
-      checkNpmjs: versionApply.checkNpmjs,
-      allowDowngrade: versionApply.allowDowngrade,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (versionCheckSelected) {
-    return {
-      command: 'version-check',
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (listVersions !== undefined) {
-    return {
-      command: 'version-list',
-      checkNpmjs: listVersions.checkNpmjs,
-      json: listVersions.json,
-      places: listVersions.places,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (versionReleases !== undefined) {
-    return {
-      command: 'version-releases',
-      key: versionReleases.key,
-      json: versionReleases.json,
-      workspaceRoot,
-      manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-      verbosity: options.verbose,
-      sortPackageJson: false,
-    };
-  }
-  if (selected === undefined) throw new Error('unreachable');
-  return {
-    command: selected,
-    workspaceRoot,
-    manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-    verbosity: options.verbose,
-    sortPackageJson,
   };
+
+  return { program, result };
+}
+
+export function parseCliOptions(argv: readonly string[], ran: { commandPath?: string } = {}): CliOptions {
+  const { program, result } = buildCliProgram(ran);
+  program.parse([...argv], { from: 'user' });
+  return result();
 }
 
 type RawRegOptions = {

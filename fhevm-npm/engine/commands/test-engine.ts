@@ -150,6 +150,11 @@ type ActionWrapper = <Arguments extends readonly unknown[]>(
   handler: Handler<Arguments>,
 ) => (...parsed: Arguments) => Promise<void>;
 
+/** Builds the `test-engine` Commander tree for CLI introspection and help-contract tests without running actions. */
+export function buildTestEngineProgram(): Command {
+  return testEngineProgram(() => async () => {});
+}
+
 function testEngineProgram(reportingStatus: ActionWrapper): Command {
   // exitOverride comes first: the commands created below inherit it, so no parse error exits the process.
   const program = new Command(`fhevm-npm ${TEST_ENGINE_COMMAND}`)
