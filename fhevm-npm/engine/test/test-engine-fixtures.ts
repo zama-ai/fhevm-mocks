@@ -333,9 +333,7 @@ if (process.env.FAKE_NODE_FAILS !== undefined) {
   process.exit(7);
 }
 
-if (process.env.FAKE_NODE_LIFETIME_MILLISECONDS !== undefined) {
-  setTimeout(() => process.exit(9), Number(process.env.FAKE_NODE_LIFETIME_MILLISECONDS));
-}
+let lifetimeStarted = false;
 
 setTimeout(() => {
   fs.writeFileSync('node-' + port + '.json', JSON.stringify({ pid: process.pid, guid: process.env.FHEVM_GUID }));
@@ -343,7 +341,13 @@ setTimeout(() => {
   http
     .createServer((request, response) => {
       request.resume();
-      request.on('end', () => response.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: '0x' + chainId.toString(16) })));
+      request.on('end', () => {
+        response.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: '0x' + chainId.toString(16) }));
+        if (!lifetimeStarted && process.env.FAKE_NODE_LIFETIME_MILLISECONDS !== undefined) {
+          lifetimeStarted = true;
+          setTimeout(() => process.exit(9), Number(process.env.FAKE_NODE_LIFETIME_MILLISECONDS));
+        }
+      });
     })
     .listen(port, '127.0.0.1');
 }, Number(process.env.FAKE_NODE_START_DELAY_MILLISECONDS ?? 0));
