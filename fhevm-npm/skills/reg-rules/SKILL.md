@@ -23,6 +23,7 @@ Before adding any new rule, sub-rule, or check script, **run `rule-preflight`** 
 2. **Could its check reuse or generalize an existing core built-in check** (JSON Schema, `check cel` facts, or an existing `fhevm-npm-cli` validator/helper)? Keep repo-local rules thin and declarative on top of core primitives.
 
 Companion gates when finishing:
+
 - **Touching `<core>/`**: run `core-portability-check` (`../core-portability-check/SKILL.md`) to verify zero host-repo leaks and that standalone + second-repo smoke tests pass.
 - **Promoting a rule to `HOLD` or landing a non-trivial rule change**: run `blind-grading` (`../blind-grading/SKILL.md`) for an independent prose (M1–M11) and check-strength (C1–C4) review.
 
@@ -83,7 +84,7 @@ Older books without `params` require `title`, `check` (`script | missing | impos
    - Schema: `<core>/schemas/*.schema.json` (or plugin schema).
    - CEL: `<book>/checks/<ID>.<N>.cel` (guard optional sections in `<core>/engine/base/checks/cel-facts.ts` with `has(...)`).
    - Script-backed prompt: `<book>/checks/<ID>.<N>.prompt.md` with `freshSubagent: true | false`.
-   - TS decider: `<core>/engine/base/checks/` wired into `check-rule.ts` (or repo plugin `ruleDeciders`).
+   - TS decider: `<core>/engine/base/checks/` wired into `check-rule.ts` (or repo plugin `ruleDeciders`). If you also expose a dedicated CLI command used outside `check --rule`, ensure it passes `cli-help-contract.test.ts` and reference it in `<book>/README.md` (`## Look up` or `## Verify`).
 3. **Regenerate indexes and verify**:
    ```sh
    node <core>/skills/reg/generate-index.mjs <book>/rules
@@ -94,11 +95,11 @@ Older books without `params` require `title`, `check` (`script | missing | impos
 
 ## Write the text of a rule
 
-- **Preserve a strong, falsifiable core goal (never hollow out or tautologize a rule)**: every rule must enforce a significant, concrete invariant that stays faithful to its original core principle and admits a failing mutant. Never dilute a rule into a tautology (e.g. *"every configured file matches its configuration"*) and never add exceptions that contradict or swallow the core goal (e.g. *"all numbers must be positive, except negative numbers are accepted"* leaves no rule at all). If a proposed exception or generalization undermines the core goal, **stop and ask the owner** rather than hollowing out the rule.
+- **Preserve a strong, falsifiable core goal (never hollow out or tautologize a rule)**: every rule must enforce a significant, concrete invariant that stays faithful to its original core principle and admits a failing mutant. Never dilute a rule into a tautology (e.g. _"every configured file matches its configuration"_) and never add exceptions that contradict or swallow the core goal (e.g. _"all numbers must be positive, except negative numbers are accepted"_ leaves no rule at all). If a proposed exception or generalization undermines the core goal, **stop and ask the owner** rather than hollowing out the rule.
 - **Keep the obligation exact**: state what must hold, its exact scope, every narrow justified exception, and the reason behind any "never". Cite defined terms by ID (never restate a definition).
 - **Size to what the reader needs**: a few crisp sentences for simple rules, or structured `## Rule` paragraphs for multi-sub-rule entries.
 - **Keep defects out of rule prose**: track missing/loose checks in `<book>/issues/` (or legacy `evidence:`), never inline in the rule text.
-- **Make ❌ examples targeted**: show the exact mistake *this* rule prevents, not a nearby rule's mistake.
+- **Make ❌ examples targeted**: show the exact mistake _this_ rule prevents, not a nearby rule's mistake.
 - **Spell out intentional-failure rules**: when a check fails on purpose, say what stays red, what fixes it, and what must never be added to make it pass, with the reason.
 - **Review non-trivial rewrites**: use `blind-grading` (`../blind-grading/SKILL.md`) to verify prose meaning (M1–M11) and check fidelity (C1–C4) with fresh graders.
 

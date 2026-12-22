@@ -38,84 +38,20 @@ export default defineConfig({
 Repos that only need the built-in plugins omit the config file entirely. Declarative policy data and machine-verifiable
 invariants always stay in `npm-manifest.json`, JSON Schemas, and `.cel` rules.
 
-## Common Commands
+## Discovering Commands
+
+The live Commander tree is the single source of truth for all CLI commands (core, repo-plugin, and `test-engine`):
 
 ```sh
 npm install
-npm run check                           # typecheck + unit tests
-node ./fhevm-npm.ts check --rule TOPOR-01 --json
-node ./fhevm-npm.ts check cel
-node ./fhevm-npm.ts check json-schemas
-node ./fhevm-npm.ts reg TOPOR-01
-node ./fhevm-npm.ts check names
-node ./fhevm-npm.ts check dependencies
-node ./fhevm-npm.ts check pinned-dependencies
-node ./fhevm-npm.ts check package-json
-node ./fhevm-npm.ts check package-json-paths
-node ./fhevm-npm.ts check workspaces
-node ./fhevm-npm.ts check scripts
-node ./fhevm-npm.ts check lockfiles
-node ./fhevm-npm.ts check consumer-lockfiles
-node ./fhevm-npm.ts check forge-std-chains
-node ./fhevm-npm.ts check foundry
-node ./fhevm-npm.ts check json-schemas
-node ./fhevm-npm.ts check manifest-coverage
-node ./fhevm-npm.ts check published-files
-node ./fhevm-npm.ts check tsconfig-paths
-node ./fhevm-npm.ts check tsc-mode
-node ./fhevm-npm.ts check test-ports
-node ./fhevm-npm.ts check env-vars
-node ./fhevm-npm.ts check commit-scope
-node ./fhevm-npm.ts check cleartext-config
-node ./fhevm-npm.ts check generations
-node ./fhevm-npm.ts check safechain
-node ./fhevm-npm.ts check safechain --min-age-hours 72
-node ./fhevm-npm.ts sync vendored
-node ./fhevm-npm.ts sync vendored --check
-node ./fhevm-npm.ts sync vendored --ci
-node ./fhevm-npm.ts sync pinned
-node ./fhevm-npm.ts sync pinned --check
-node ./fhevm-npm.ts update dependencies --dry-run
-node ./fhevm-npm.ts update dependencies
-node ./fhevm-npm.ts update dependencies --min-age-hours 48
-node ./fhevm-npm.ts bump vendored ./host-contracts-cleartext/v13 --tag v0.13.6
-node ./fhevm-npm.ts bump vendored ./host-contracts-cleartext/v13 --tag v0.13.6 --check
-node ./fhevm-npm.ts sync fhevm-chains --latest
-node ./fhevm-npm.ts check fhevm-chains-origin
-node ./fhevm-npm.ts check fhetest-consistency
-node ./fhevm-npm.ts check fhetest-deployments --chain bsc_testnet
-node ./fhevm-npm.ts check host-contract-versions
-node ./fhevm-npm.ts check host-contract-versions --chain bsc_testnet
-node ./fhevm-npm.ts check deployments
-node ./fhevm-npm.ts check deployments --base origin/release/0.13.x
-node ./fhevm-npm.ts check md-links
-node ./fhevm-npm.ts check md-links --offline
-node ./fhevm-npm.ts sync hh-v2-constants          # hh-v2-constants: Hardhat 2 only, delete with hardhat/v2
-node ./fhevm-npm.ts sync hh-v2-constants --check  # hh-v2-constants
-node ./fhevm-npm.ts generate chain-constants
-node ./fhevm-npm.ts generate chain-constants --check
-node ./fhevm-npm.ts version check
-node ./fhevm-npm.ts version apply --dry-run
-node ./fhevm-npm.ts version apply --check-npmjs
-node ./fhevm-npm.ts version list
-node ./fhevm-npm.ts version list --check-npmjs
-node ./fhevm-npm.ts version list --check-npmjs --json
-node ./fhevm-npm.ts publish order
-node ./fhevm-npm.ts publish render ./hardhat/v3/plugin/pkg
-node ./fhevm-npm.ts publish render ./hardhat/v3/plugin/pkg --json
-node ./fhevm-npm.ts publish pack ./hardhat/v3/plugin/pkg
-node ./fhevm-npm.ts publish check ./hardhat/v3/plugin/pkg
-node ./fhevm-npm.ts publish check ./hardhat/v3/plugin/pkg --check-npmjs
-node ./fhevm-npm.ts publish check ./hardhat/v3/plugin/pkg --check-npmjs --audit
-node ./fhevm-npm.ts publish check ./hardhat/v3/plugin/pkg --audit --audit-level moderate
-node ./fhevm-npm.ts publish rehearse
-node ./fhevm-npm.ts scaffold ./hardhat/v3/fhevm-hardhat-template --out ~/try-template
-node ./fhevm-npm.ts scaffold ./hardhat/v3/fhevm-hardhat-template --out ~/try-template --registry https://registry.npmjs.org
-node ./fhevm-npm.ts test-consumer --list
-node ./fhevm-npm.ts test-consumer ./host-contracts-cleartext/v12
-node ./fhevm-npm.ts test-consumer ./host-contracts-cleartext/v12 --build-linked-dependencies --run
-node ./fhevm-npm.ts test-consumer ./hardhat/v2/fhevm-hardhat-template/pkg --build-linked-dependencies --run --ci
-node ./fhevm-npm.ts test-consumer --all --build-linked-dependencies --run --ci
+npm run check                                       # typecheck + unit tests (including CLI --help contract)
+node ./fhevm-npm.ts commands                        # compact 1-line catalog of every documented command
+node ./fhevm-npm.ts commands --group check          # filter by command prefix
+node ./fhevm-npm.ts commands --search <term>        # search across paths, summaries, descriptions, args, and options
+node ./fhevm-npm.ts commands --rule-check TOPOR-01  # commands checking a rule ID (always includes check --rule)
+node ./fhevm-npm.ts commands <path...>              # full contract: owner, effects, rules, args, options, exit codes
+node ./fhevm-npm.ts commands --json                 # deterministic machine-readable catalog
+node ./fhevm-npm.ts <command> --help                # Commander help + Exit codes block for any command
 ```
 
 The package exposes the same entry point as the `fhevm-npm` bin, so an installed or linked copy uses:
@@ -134,7 +70,7 @@ Verbosity is global and cumulative:
 
 Captured npm output is always printed when a silent subprocess fails.
 
-Check commands have no command-specific options, except `check safechain --min-age-hours`. `test-consumer` accepts a package selector plus options for listing,
+Most `check` subcommands take no command-specific options; those that do (such as `check --rule`, `check distribution npm|soldeer|git`, `check deployments --base`, `check md-links --offline`, `check safechain --min-age-hours`, and live-chain `--chain` checks) document them in `<command> --help` and `commands <path>`. `test-consumer` accepts a package selector plus options for listing,
 building linked dependencies, running and choosing or replacing its persistent output directory. Each consumer is
 installed in isolation the way its own state dictates: `npm ci --install-links` when it carries a committed lockfile,
 `npm install --install-links` when it is a workspace member (its installation root locks it, so it has none by policy)
@@ -178,5 +114,4 @@ none` is listed as not rehearsed. Since nothing is published yet, a dependency o
 satisfied by that payload's fresh tarball: the registry is not asked about it, and the audit installs it beside the
 audited tarball. `make publish-rehearse` compiles first.
 
-Exit code `0` means the check passed, `1` means policy violations were found, and `2` means the CLI, manifest or
-workspace could not be loaded.
+Every command renders its exact `Exit codes:` block in `<command> --help` and `commands <path>` (typically `0` = passed/succeeded, `1` = findings/refused, `2` = undecided or error; Commander usage errors exit `1`, or `2` under `test-engine`).

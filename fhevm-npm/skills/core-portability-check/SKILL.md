@@ -14,8 +14,8 @@ Run this skill whenever you add or edit a rule, CEL expression, JSON Schema, ski
 # 1. Standalone type-check (core must compile with zero host-repo imports)
 npm --prefix <core> exec tsc -- --noEmit -p <core>/tsconfig.json
 
-# 2. Plugin architecture & synthetic second-repo extraction smoke tests
-node --test <core>/engine/test/plugin-architecture.test.ts <core>/engine/test/second-repo-smoke.test.ts
+# 2. Plugin architecture, CLI help contract, & synthetic second-repo extraction smoke tests
+node --test <core>/engine/test/plugin-architecture.test.ts <core>/engine/test/cli-help-contract.test.ts <core>/engine/test/second-repo-smoke.test.ts
 
 # 3. CEL + registry integrity (run `make check-rules` too if the host defines it)
 ./fhevm-npm-cli check cel
@@ -25,7 +25,7 @@ node --test <core>/engine/test/plugin-architecture.test.ts <core>/engine/test/se
 
 Inspect your diff under `<core>/` (`engine/`, `schemas/`, `rules/`, **and `skills/`**) and verify every item:
 
-1. **No host-specific concepts in core**: no host repository names, host-only package names or paths, deployment directories, or host-plugin concepts inside `<core>/engine/`, `<core>/schemas/`, `<core>/rules/`, or `<core>/skills/`. (Host-specific config, rules, and checks belong in `rules/` and `repo-plugins/<repo>/`.)
+1. **No host-specific concepts in core**: no host repository names, host-only package names or paths, deployment directories, or host-plugin concepts inside `<core>/engine/` (including new core CLI command descriptions/examples), `<core>/schemas/`, `<core>/rules/`, or `<core>/skills/`. (Host-specific config, rules, and checks belong in `rules/` and `repo-plugins/<repo>/`.)
 2. **Optional manifest sections guarded in CEL**: every `.cel` expression reading optional manifest or plugin fields (see `<core>/engine/base/checks/cel-facts.ts` for the source of truth) guards with `has(...)` so a minimal repository without those sections evaluates cleanly.
 3. **Mount-path agnostic**: engine code derives the core folder name from `toolRoot` (`basename`), never hardcoding a host mount path.
 4. **Kind-agnostic**: registry code and skills never hardcode a closed list of kinds where a new kind (such as `facts`) should be discovered dynamically from `reg-<kind>/KIND.json` via `./fhevm-npm-cli reg --kinds`.

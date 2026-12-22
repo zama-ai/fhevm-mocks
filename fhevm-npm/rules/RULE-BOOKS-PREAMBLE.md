@@ -40,6 +40,15 @@ Reach the rules only through these steps. Do not search or list `rules/` to find
 4. Do what the rule says, in the order it says. When a how-to covers your task, follow its steps.
 5. Run the check of each rule you read again, and handle its reply (see [The check](#the-check)).
 
+## Discovering CLI commands
+
+Never read `cli-options.ts` to learn how to invoke a command. Discover commands through `./fhevm-npm-cli commands`:
+
+- `commands`: compact 1-line catalog of every documented command (core, repo-plugin, and `test-engine`), with owner, write/network profile, enforced rules, and summary;
+- `commands --group <prefix>`, `commands --owner <core|repo-plugin>`, `commands --search <term>`: filter the catalog;
+- `commands --rule-check <rule ID>`: commands that check `<rule ID>` (always includes `check --rule <rule ID>`, plus dedicated commands and required options);
+- `commands <path...>` or `<command> --help`: full contract for one command — arguments (and how to list valid values), options, side effects, and exit codes. Pass `--json` for deterministic machine-readable output.
+
 ## The check
 
 Run `./fhevm-npm-cli check --rule <rule ID> --root . --json`. Pass a rule ID, never a sub-rule ID. The check never

@@ -36,12 +36,15 @@ a Git destination. Each ID below is one entry: `./fhevm-npm-cli reg <ID>` prints
 
 ## Look up
 
-The data changes: read it from the CLI, never from memory.
+The data changes: read it from the CLI, never from memory. Every `<key>` below is a `npm-manifest.json#packages` key
+(`./…`, leading `./` optional), listed by `./fhevm-npm-cli version list`.
 
 - `./fhevm-npm-cli version list`: each published package with its central version and where it ships.
 - `./fhevm-npm-cli publish order`: the npm-published payloads in dependency order.
 - `./fhevm-npm-cli distribution can-publish <key> --to <npm|git|soldeer>`: ask the publish guard whether `<key>` may
   ship to that destination (`--help` for `--ref` and exit codes).
+- `./fhevm-npm-cli commands --group "check distribution"` and `./fhevm-npm-cli commands mirror`: targeted destination
+  checks (`exists`, `npm`, `soldeer`, `git`, `git-sync`, `guards`, `npm-equals-git`) and mirror commands.
 - `./fhevm-npm-cli reg --list DIST`: the IDs of the definitions, rules, and how-tos; `reg --list DISTI`: the issues.
 - `./fhevm-npm-cli reg <ID>`: one entry.
 
