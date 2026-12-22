@@ -4,9 +4,15 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
+import { inspectNpmEqualsGit } from '../base/checks/npm-equals-git.ts';
+import { consumerTest } from '../base/consumer-test.ts';
 import { canPublish } from '../base/distribution-guard.ts';
+import { selectForgeDependencyProjects } from '../base/forge-dependencies.ts';
 import { normalizeManifestKey } from '../base/manifest-key.ts';
-import { recordBase, twoWayEntries } from '../base/two-way.ts';
+import type { LoadedPackage } from '../base/npm.ts';
+import { resolvePayload } from '../base/publish-render.ts';
+import { resolveScaffoldPackage } from '../base/scaffold.ts';
+import { inspectGitSync, recordBase, twoWayEntries } from '../base/two-way.ts';
 import { versionReleases } from '../commands/version-releases.ts';
 import type { NpmManifest } from '../manifest.ts';
 
@@ -62,6 +68,8 @@ describe('normalizeManifestKey', () => {
     assert.equal(normalizeManifestKey('.'), '.');
     assert.equal(normalizeManifestKey('./'), '.');
     assert.equal(normalizeManifestKey(''), '');
+    assert.equal(normalizeManifestKey('/'), '');
+    assert.equal(normalizeManifestKey('///'), '');
   });
 
   it('canPublish treats a/pkg and ./a/pkg identically', () => {
@@ -89,6 +97,63 @@ describe('normalizeManifestKey', () => {
     const sha = 'a'.repeat(40);
     const src = 'b'.repeat(40);
     assert.equal(recordBase(text, 'b/pkg', sha, src), recordBase(text, './b/pkg', sha, src));
+  });
+
+  it('inspectGitSync reports unknown and one-way keys as undecided instead of silently passing (S1)', async () => {
+    const manifest = sampleManifest();
+    const unknown = await inspectGitSync('/unused', manifest, { keys: ['nosuch/pkg'] });
+    assert.equal(unknown.checked.length, 0);
+    assert.ok(
+      unknown.undecided.some((u) => u.includes('./nosuch/pkg') && u.includes('has no two-way git destination')),
+    );
+
+    const oneWay = await inspectGitSync('/unused', manifest, { keys: ['a/pkg'] });
+    assert.equal(oneWay.checked.length, 0);
+    assert.ok(oneWay.undecided.some((u) => u.includes('./a/pkg') && u.includes('has no two-way git destination')));
+  });
+
+  it('all selector and check helpers treat a/pkg, ./a/pkg, and a/pkg/ identically (S5)', () => {
+    const manifest = sampleManifest();
+    const variants = ['a/pkg', './a/pkg', 'a/pkg/'] as const;
+
+    const emptyFiles = new Map<string, Buffer>([['package.json', Buffer.from('{}')]]);
+    for (const variant of variants) {
+      const result = inspectNpmEqualsGit('/unused', manifest, [variant], {
+        git: () => emptyFiles,
+        npm: () => emptyFiles,
+      });
+      assert.equal(result.violations.length, 0);
+      assert.equal(result.undecided.length, 0);
+      assert.equal(result.compared.length, 1);
+      assert.ok(result.compared[0]?.startsWith('./a/pkg:'));
+    }
+
+    const consumerResults = variants.map((variant) =>
+      consumerTest({ workspaceRoot: '/unused', manifest, key: variant, from: 'org/a', commit: 'bad', keep: false }),
+    );
+    assert.deepEqual(consumerResults[0], consumerResults[1]);
+    assert.deepEqual(consumerResults[1], consumerResults[2]);
+
+    const pkgEntry = manifest.packages['./a/pkg']!;
+    const loaded: readonly LoadedPackage[] = [
+      {
+        key: './a/pkg',
+        directory: '/unused/a/pkg',
+        packageJson: { name: '@scope/a', version: '0.1.0' },
+        inventory: pkgEntry,
+      },
+    ];
+    for (const variant of variants) {
+      assert.equal(resolvePayload(loaded, variant).key, './a/pkg');
+      assert.equal(resolveScaffoldPackage(loaded, variant).key, './a/pkg');
+    }
+
+    const forgeProjects = [
+      { packageKey: './a/pkg', packageName: '@scope/a', directory: '/unused/a/pkg', dependencies: {} },
+    ];
+    for (const variant of variants) {
+      assert.equal(selectForgeDependencyProjects(forgeProjects, variant)[0]?.packageKey, './a/pkg');
+    }
   });
 
   it('versionReleases treats a/pkg and ./a/pkg identically', () => {

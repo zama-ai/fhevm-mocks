@@ -5,7 +5,7 @@
  */
 export function normalizeManifestKey(key: string): string {
   const trimmed = key.replace(/\/+$/, '');
-  if (trimmed === '' || trimmed === '.') return trimmed === '.' ? '.' : key;
+  if (trimmed === '' || trimmed === '.') return trimmed;
   if (trimmed.startsWith('./')) return trimmed;
   return `./${trimmed.replace(/^\/+/, '')}`;
 }

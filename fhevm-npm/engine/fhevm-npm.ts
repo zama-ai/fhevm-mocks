@@ -82,6 +82,7 @@ import { DESTINATION_CHECKS } from './base/checks/destinations.ts';
 import { consumerTest } from './base/consumer-test.ts';
 import { runMirror } from './base/mirror.ts';
 import { canPublish } from './base/distribution-guard.ts';
+import { normalizeManifestKey } from './base/manifest-key.ts';
 import { loadNpmManifest } from './manifest.ts';
 import { listPathFields } from './base/checks/path-forms.ts';
 import { loadWorkspacePlugins } from './plugins/config.ts';
@@ -474,7 +475,7 @@ async function run(options: ParsedRun): Promise<void> {
       return;
     }
     const from = options.ref === undefined ? '' : ` from ${options.ref}`;
-    console.log(`✅ ${options.key} may be published to ${options.to}${from}`);
+    console.log(`✅ ${normalizeManifestKey(options.key)} may be published to ${options.to}${from}`);
     return;
   }
   if (options.command === 'publish-order') {

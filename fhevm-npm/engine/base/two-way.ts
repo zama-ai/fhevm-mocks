@@ -369,7 +369,16 @@ export async function inspectGitSync(
       ...(personDecides ? { personDecides: true } : {}),
     });
   };
-  for (const entry of twoWayEntries(manifest, options.keys)) {
+  const matched = twoWayEntries(manifest, options.keys);
+  if (options.keys !== undefined) {
+    const matchedKeys = new Set(matched.map((entry) => entry.key));
+    for (const requested of options.keys.map(normalizeManifestKey)) {
+      if (!matchedKeys.has(requested)) {
+        undecided.push(`${requested} has no two-way git destination`);
+      }
+    }
+  }
+  for (const entry of matched) {
     let repository: FetchedRepository;
     try {
       repository = await readers.fetchRepository(entry.repository);
