@@ -278,6 +278,15 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
   },
 
   // Listing & inspection
+  commands: {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: {
+      0: 'printed one or more commands',
+      1: 'unknown command/rule or zero matches',
+      2: 'error',
+    },
+  },
   'list-forge-std-api': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
   'list-path-fields': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
   'list-lockfiles': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },

@@ -10,6 +10,8 @@ import { resolve } from 'node:path';
 import { defaultWorkspaceRoot } from './base/paths.ts';
 import { jsonBooksPhrase } from './base/json-rule-books.ts';
 import { ENFORCED_RULES, REQUIRED_OPTIONS, type RuleId } from './enforced-rules.ts';
+import { type CommandsQuery } from './commands/commands.ts';
+import type { CommandOwner } from './command-metadata.ts';
 import { attachExitCodesHelp } from './command-metadata.ts';
 import { type AuditLevel, auditLevels, isAuditLevel } from './base/publish-audit.ts';
 import { type Verbosity, increaseVerbosity } from './base/verbosity.ts';
@@ -69,6 +71,7 @@ export type CliOptions = {
     | 'list-packages'
     | 'list-path-fields'
     | 'list-vendored'
+    | 'commands'
     | 'path-status'
     | 'reg'
     | 'check-rule'
@@ -144,6 +147,10 @@ export type CliOptions = {
       readonly show: readonly ContainedKind[] | undefined;
       /** Print one JSON object instead of the lines. */
       readonly json: boolean;
+    }
+  | {
+      readonly command: 'commands';
+      readonly query: CommandsQuery;
     }
   | {
       readonly command: 'reg';
@@ -453,6 +460,7 @@ export function buildCliProgram(ran: { commandPath?: string } = {}): BuiltCliPro
   let pathStatusShow: readonly ContainedKind[] | undefined;
   let pathStatusJson = false;
   let regQuery: RegCommandInput | undefined;
+  let commandsQuery: CommandsQuery | undefined;
   let checkRuleId: string | undefined;
   let checkRulePack = false;
   let checkRuleBase: string | undefined;
@@ -1377,6 +1385,62 @@ Why:
       pathStatusJson = options.json;
     });
   program
+    .command('commands')
+    .summary('List, search, or inspect every CLI command, its args, and metadata.')
+    .description(
+      'Discover CLI commands (core, repo-plugin, and test-engine) without reading source code. ' +
+        'With no arguments, prints a compact 1-line catalog of every documented command. ' +
+        'With <path...> (e.g. "commands check distribution exists"), prints the full contract and help for that command or group.',
+    )
+    .argument('[path...]', 'optional command or group path to inspect (e.g. check distribution exists)')
+    .option('--group <prefix>', 'filter catalog to commands under this path prefix (e.g. "check distribution")')
+    .addOption(new Option('--owner <owner>', 'filter catalog by command ownership').choices(['core', 'repo-plugin']))
+    .option('--search <term>', 'case-insensitive search across path, summary, description, args, and options')
+    .option(
+      '--rule-check <id>',
+      'list commands that check rule <id> (always includes check --rule <id>, plus ENFORCED_RULES)',
+    )
+    .option('--rule', 'with "commands check --rule": inspect the runnable "check --rule" command', false)
+    .option('--json', 'print deterministic JSON descriptors instead of text', false)
+    .action(
+      (
+        path: readonly string[],
+        options: {
+          readonly group?: string;
+          readonly owner?: CommandOwner;
+          readonly search?: string;
+          readonly ruleCheck?: string;
+          readonly rule: boolean;
+          readonly json: boolean;
+        },
+      ) => {
+        if (options.rule) {
+          if (path.length === 1 && path[0] === 'check') {
+            commandsQuery = {
+              path: ['check', '--rule'],
+              group: options.group,
+              owner: options.owner,
+              search: options.search,
+              ruleCheck: options.ruleCheck,
+              json: options.json,
+            };
+            return;
+          }
+          throw new Error(
+            'commands: use "commands check --rule" to inspect check --rule, or "commands --rule-check <ID>" to look up a rule.',
+          );
+        }
+        commandsQuery = {
+          path,
+          group: options.group,
+          owner: options.owner,
+          search: options.search,
+          ruleCheck: options.ruleCheck,
+          json: options.json,
+        };
+      },
+    );
+  program
     .command('reg')
     .summary('Query rule-book definitions, rules, how-tos, issues, and kinds.')
     .description(
@@ -1776,6 +1840,7 @@ Why:
       listLockfilesSelected === undefined &&
       listVendored === undefined &&
       pathStatusPath === undefined &&
+      commandsQuery === undefined &&
       regQuery === undefined &&
       checkRuleId === undefined &&
       scaffoldOptions === undefined &&
@@ -1835,6 +1900,16 @@ Why:
         pack: checkRulePack,
         ...(checkRuleBase === undefined ? {} : { base: checkRuleBase }),
         json: checkRuleJson,
+      };
+    }
+    if (commandsQuery !== undefined) {
+      return {
+        command: 'commands',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
+        query: commandsQuery,
       };
     }
     if (regQuery !== undefined) {

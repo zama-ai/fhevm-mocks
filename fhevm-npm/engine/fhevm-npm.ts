@@ -55,6 +55,7 @@ import { listVendoredCommand } from './commands/list-vendored.ts';
 import { pathStatusCommand } from './commands/path-status.ts';
 import { scaffoldCommand } from './commands/scaffold.ts';
 import { publishCheck } from './commands/publish-check.ts';
+import { commandsCommand } from './commands/commands.ts';
 import { regCommand } from './commands/reg.ts';
 import { publishOrder } from './commands/publish-order.ts';
 import { publishPack } from './commands/publish-pack.ts';
@@ -121,6 +122,11 @@ const commands: Readonly<Partial<Record<CommandName, CheckCommand>>> = {
 };
 
 async function run(options: ParsedRun): Promise<void> {
+  // Manifest-free: introspects the live CLI Commander trees and command metadata.
+  if (options.command === 'commands') {
+    process.exitCode = commandsCommand(options.query);
+    return;
+  }
   // Manifest-free: it reads the rule books of the repository that holds this tool.
   if (options.command === 'reg') {
     process.exitCode = regCommand(options.query);

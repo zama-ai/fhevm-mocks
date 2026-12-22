@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { Command } from 'commander';
 
-import { buildCliProgram } from '../cli-options.ts';
+import { buildCliProgram, commandNames } from '../cli-options.ts';
 import {
   COMMAND_METADATA,
   type CommandMetadata,
@@ -14,7 +14,9 @@ import {
   commandRules,
   metadataViolations,
 } from '../command-metadata.ts';
+import { allCommandDescriptors } from '../commands/commands.ts';
 import { buildTestEngineProgram, TEST_ENGINE_COMMAND } from '../commands/test-engine.ts';
+import { ENFORCED_RULES } from '../enforced-rules.ts';
 
 /** Returns all `--help` contract violations across the given documented commands. */
 export function helpContractViolations(commands: readonly DocumentedCommand[]): readonly string[] {
@@ -239,5 +241,21 @@ describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
     assert.ok(nr42a !== undefined, 'expected NR-42a on sync vendored');
     assert.deepEqual(nr42a.requiredOptions, { given: ['check'], absent: ['digest'] });
     assert.deepEqual(commandRules('list-packages'), []);
+  });
+
+  it('commands catalog independently covers all ENFORCED_RULES keys, commandNames, and test-engine subcommands', () => {
+    const catalogPaths = new Set(allCommandDescriptors().map((d) => d.path));
+    for (const key of Object.keys(ENFORCED_RULES)) {
+      assert.ok(catalogPaths.has(key), `ENFORCED_RULES key '${key}' is missing from commands catalog`);
+    }
+    for (const name of commandNames) {
+      assert.ok(
+        catalogPaths.has(`check ${name}`),
+        `commandNames entry 'check ${name}' is missing from commands catalog`,
+      );
+    }
+    for (const sub of ['validate', 'list', 'lanes', 'shards', 'run', 'duplicates', 'check-report', 'ps', 'kill']) {
+      assert.ok(catalogPaths.has(`test-engine ${sub}`), `'test-engine ${sub}' is missing from commands catalog`);
+    }
   });
 });

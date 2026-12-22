@@ -221,6 +221,16 @@ test('standalone submodule: copying fhevm-npm/ alone as fhevm-repo-rules-core/ t
     });
     assert.equal(reg.status, 0, `standalone reg TOPOR-01 failed:\n${reg.stdout}${reg.stderr}`);
     assert.match(reg.stdout, /TOPOR-01/);
+
+    const cmds = spawnSync(process.execPath, [join(standalone, 'fhevm-npm.ts'), 'commands', '--json'], {
+      cwd: standalone,
+      encoding: 'utf8',
+    });
+    assert.equal(cmds.status, 0, `standalone commands --json failed:\n${cmds.stdout}${cmds.stderr}`);
+    const parsedCmds = JSON.parse(cmds.stdout) as { path: string }[];
+    assert.ok(parsedCmds.some((c) => c.path === 'commands'));
+    assert.ok(parsedCmds.some((c) => c.path === 'check distribution exists'));
+    assert.ok(parsedCmds.some((c) => c.path === 'test-engine run'));
   } finally {
     rmSync(sandbox, { recursive: true, force: true });
   }
