@@ -1,6 +1,6 @@
 import type { RegCommandInput } from './commands/reg.ts';
 import { ISSUE_SEVERITIES, type IssueSeverity } from './base/reg.ts';
-import { Command, InvalidArgumentError, Option } from 'commander';
+import { Argument, Command, InvalidArgumentError, Option } from 'commander';
 import { PUBLISH_DESTINATIONS, type PublishDestination } from './base/distribution-guard.ts';
 import { MIRROR_STEPS, type MirrorOptions, type MirrorStep } from './base/mirror.ts';
 import { BANNER_LINES, HEAD_BYTES } from './base/checks/generated.ts';
@@ -10,6 +10,7 @@ import { resolve } from 'node:path';
 import { defaultWorkspaceRoot } from './base/paths.ts';
 import { jsonBooksPhrase } from './base/json-rule-books.ts';
 import { ENFORCED_RULES, REQUIRED_OPTIONS, type RuleId } from './enforced-rules.ts';
+import { attachExitCodesHelp } from './command-metadata.ts';
 import { type AuditLevel, auditLevels, isAuditLevel } from './base/publish-audit.ts';
 import { type Verbosity, increaseVerbosity } from './base/verbosity.ts';
 
@@ -547,6 +548,7 @@ export function buildCliProgram(ran: { commandPath?: string } = {}): BuiltCliPro
   // instead of the top level carrying nineteen check-* siblings.
   const check = program
     .command('check')
+    .summary('Check one rule by ID (--rule), or run a check subcommand.')
     .description('Check the workspace against the project rules. Only reads files, never changes them.')
     .option(
       '--rule <id>',
@@ -580,30 +582,35 @@ export function buildCliProgram(ran: { commandPath?: string } = {}): BuiltCliPro
     );
   check
     .command('names')
+    .summary('Check package names, -dev suffixes, and private flags.')
     .description('Check every package name, its -dev suffix and its private flag.')
     .action(() => {
       selected = 'names';
     });
   check
     .command('dependencies')
+    .summary('Check that packages declare all dependencies they use.')
     .description('Check that each package declares the dependencies it actually uses.')
     .action(() => {
       selected = 'dependencies';
     });
   check
     .command('pinned-dependencies')
+    .summary('Check that shared dependencies match manifest pins.')
     .description('Check that shared dependencies all use the one version pinned in the manifest.')
     .action(() => {
       selected = 'pinned-dependencies';
     });
   check
     .command('package-json')
+    .summary('Check package.json required fields, ordering, and formatting.')
     .description('Check package.json required fields, ordering and formatting.')
     .action(() => {
       selected = 'package-json';
     });
   check
     .command('package-json-paths')
+    .summary('Check that entry-point paths in package.json exist on disk.')
     .description('Check that paths written in package.json really exist. Build the packages first.')
     .addHelpText(
       'after',
@@ -617,36 +624,42 @@ Prerequisite:
     });
   check
     .command('workspaces')
+    .summary('Check workspace member lists and unique package names.')
     .description('Check the workspace member list, and that no two packages claim the same name.')
     .action(() => {
       selected = 'workspaces';
     });
   check
     .command('generations')
+    .summary('Check that packages depend on the current generation.')
     .description('Check that packages depend on the current generation, not an older one.')
     .action(() => {
       selected = 'generations';
     });
   check
     .command('extraneous')
+    .summary('Check that no package-lock.json holds an extraneous node.')
     .description('Check that no package-lock.json carries an extraneous node.')
     .action(() => {
       selected = 'extraneous';
     });
   check
     .command('installed-optionals')
+    .summary('Check that platform optional packages from lockfiles are installed.')
     .description('Check that every optional package the lockfile gives this platform is installed.')
     .action(() => {
       selected = 'installed-optionals';
     });
   check
     .command('docs')
+    .summary('Check docs folder placement, skills/, and tool isolation.')
     .description('Check that each docs folder sits next to a published pkg/, holds skills/, and that no tool reads it.')
     .action(() => {
       selected = 'docs';
     });
   check
     .command('forge-std-chains')
+    .summary('Check that StdFhevmChains.sol matches fhevm-chains.config.json.')
     .description("Check that forge-fhevm-std's StdFhevmChains.sol carries the addresses of fhevm-chains.config.json.")
     .action(() => {
       selected = 'forge-std-chains';
@@ -654,6 +667,7 @@ Prerequisite:
   const checkDistribution = check.command('distribution').description('Check where the payloads go (DISTD-01).');
   checkDistribution
     .command('guards')
+    .summary('Check that publish workflow jobs depend on credential-free guards.')
     .description(
       'Check that every workflow job that writes to npmjs.com needs a job of its own, with no credential, that runs ' +
         'distribution can-publish --to npm --ref on the payload its job chain packs, and that no workflow that ' +
@@ -664,29 +678,37 @@ Prerequisite:
       distributionGuardsSelected = true;
     });
   checkDistribution
-    .command('npm-equals-git [key]')
+    .command('npm-equals-git')
+    .summary('Check that publish pack output equals tracked Git files.')
     .description(
       'Check that the tarball publish pack makes for an npm-published entry with a tree Git copy or a Soldeer copy ' +
         'holds exactly its tracked files at HEAD, path by path and byte by byte (DISTR-07). With no key, every such ' +
         'entry. Example: check distribution npm-equals-git ./foundry/forge-fhevm-std/pkg. Exit 0: holds; 1: ' +
         'findings, each naming the file; 2: not decided (a key out of scope, no Git history, a pack that failed).',
     )
+    .argument(
+      '[key]',
+      "npm-manifest.json#packages key ('./...') of an npm-published entry with tree Git or Soldeer (from 'version list')",
+    )
     .action((key: string | undefined) => {
       npmEqualsGitRequest = key === undefined ? {} : { key };
     });
   checkDistribution
-    .command('exists [key]')
+    .command('exists')
+    .summary('Check over the network that declared destinations exist.')
     .description(
       'Read every destination of each distribution entry over the network, read-only and without credentials, and ' +
         'check that it exists: the GitHub repository, the npm name, the Soldeer project (DISTR-08). With no key, every ' +
         'entry. Example: check distribution exists ./foundry/forge-fhevm-std/pkg. Exit 0: holds; 1: findings; 2: a ' +
         'destination that cannot be read.',
     )
+    .argument('[key]', "npm-manifest.json#packages key ('./...') of a distribution entry (from 'version list')")
     .action((key: string | undefined) => {
       destinationRequest = { destination: 'exists', ...(key === undefined ? {} : { key }) };
     });
   checkDistribution
-    .command('git-sync [key]')
+    .command('git-sync')
+    .summary('Check two-way Git destination sync state and base invariant.')
     .description(
       'Read the two-way Git destination of each entry over the network, read-only and without credentials, print its ' +
         'state (no base, rewritten, in sync, ahead, behind, diverged), and check the base invariant at ' +
@@ -695,26 +717,44 @@ Prerequisite:
         'check distribution git-sync ./hardhat/v3/fhevm-hardhat-template/pkg. Exit 0: holds; 1: findings; 2: not ' +
         'decided (a destination that cannot be read).',
     )
+    .argument('[key]', "npm-manifest.json#packages key ('./...') of a two-way Git entry (from 'version list')")
     .action((key: string | undefined) => {
       gitSyncRequest = key === undefined ? {} : { key };
     });
   const releasedDestinations = {
-    npm: 'npmjs.com serves each release from npm.since, its tarball matches its integrity and holds the files of its render (DISTR-09)',
-    soldeer:
-      'soldeer.xyz serves each release from soldeer.since and no prerelease, each zip holds the files of its render, ' +
-      'and npmjs.com serves each release Soldeer serves (DISTR-10)',
-    git:
-      'the GitHub repository holds the tag of each release from git.history.since on its layout, with the files of its ' +
-      'render, main at the highest release under lines, and only mirror commits on the refs the mirror owns (DISTR-11)',
+    npm: {
+      summary: 'Check published npm releases from npm.since against renders.',
+      what: 'npmjs.com serves each release from npm.since, its tarball matches its integrity and holds the files of its render (DISTR-09)',
+    },
+    soldeer: {
+      summary: 'Check published Soldeer releases from soldeer.since against renders.',
+      what:
+        'soldeer.xyz serves each release from soldeer.since and no prerelease, each zip holds the files of its render, ' +
+        'and npmjs.com serves each release Soldeer serves (DISTR-10)',
+    },
+    git: {
+      summary: 'Check one-way Git mirror releases and refs against renders.',
+      what:
+        'the GitHub repository holds the tag of each release from git.history.since on its layout, with the files of its ' +
+        'render, main at the highest release under lines, and only mirror commits on the refs the mirror owns (DISTR-11)',
+    },
   } as const;
-  for (const [destination, what] of Object.entries(releasedDestinations) as ['npm' | 'soldeer' | 'git', string][]) {
+  for (const [destination, info] of Object.entries(releasedDestinations) as [
+    'npm' | 'soldeer' | 'git',
+    { readonly summary: string; readonly what: string },
+  ][]) {
     checkDistribution
-      .command(`${destination} [key]`)
+      .command(destination)
+      .summary(info.summary)
       .description(
-        `Check, over the network and read-only, that ${what}. The releases: those of this branch's line from since ` +
+        `Check, over the network and read-only, that ${info.what}. The releases: those of this branch's line from since ` +
           '(--all), or one (--release). With no key, every entry with the destination. Example: check distribution ' +
           `${destination} ./foundry/forge-fhevm-std/pkg --release 0.14.2. Exit 0: holds; 1: findings; 2: not decided ` +
           '(a destination that cannot be read, a release that cannot be rendered).',
+      )
+      .argument(
+        '[key]',
+        `npm-manifest.json#packages key ('./...') of an entry with a ${destination} destination (from 'version list')`,
       )
       .option('--all', 'every release of this branch line from since')
       .option('--release <X.Y.Z>', 'one release of this branch line from since')
@@ -748,18 +788,21 @@ Prerequisite:
   }
   check
     .command('generation-parity')
+    .summary('Check that the previous generation matches its release branch.')
     .description('Check that the previous generation is byte-identical to its own release branch.')
     .action(() => {
       selected = 'generation-parity';
     });
   check
     .command('forge-fhevm-std-parity')
+    .summary('Check that forge-fhevm-std payload matches across generations.')
     .description("Check that forge-fhevm-std's published package is identical across generations.")
     .action(() => {
       selected = 'forge-fhevm-std-parity';
     });
   check
     .command('scripts')
+    .summary('Check that every package defines its required npm scripts.')
     .description('Check that every package defines the standard scripts it is expected to have.')
     .addHelpText(
       'after',
@@ -793,12 +836,14 @@ Checked scripts:
     });
   check
     .command('lockfiles')
+    .summary('Check that every package-lock.json sits only where allowed.')
     .description('Check that each package-lock.json sits where it belongs, and nowhere else.')
     .action(() => {
       selected = 'lockfiles';
     });
   check
     .command('makefile-installs')
+    .summary('Check that Makefile install targets run installed-optionals.')
     .description(
       'Check that each Makefile target that installs an installation root runs check installed-optionals after it.',
     )
@@ -807,12 +852,14 @@ Checked scripts:
     });
   check
     .command('safechain-exclusions')
+    .summary('Check that Makefile and workflow safe-chain exemptions match.')
     .description("Check that the Makefile's safe-chain exemption list equals the value of every workflow that sets it.")
     .action(() => {
       selected = 'safechain-exclusions';
     });
   check
     .command('consumer-lockfiles')
+    .summary('Check that isolated consumer lockfiles pin current versions.')
     .description(
       'Check that every isolated consumer lockfile pins the published payloads at the versions.json versions.',
     )
@@ -821,67 +868,79 @@ Checked scripts:
     });
   check
     .command('foundry')
+    .summary('Check installed forge version against the manifest pin.')
     .description('Check the installed forge version against the one pinned in the manifest.')
     .action(() => {
       selected = 'foundry';
     });
   check
     .command('lint-policy')
+    .summary('Check that Forge is the only Solidity linter configured.')
     .description('Check that Forge is the only Solidity linter in use.')
     .action(() => {
       selected = 'lint-policy';
     });
   check
     .command('cel')
+    .summary('Evaluate all CEL rules against the workspace manifest.')
     .description('Evaluate the CEL rules of the workspace manifest: the rules its JSON Schema cannot express.')
     .action(() => {
       selected = 'cel';
     });
   check
     .command('json-schemas')
+    .summary('Validate every committed JSON config file against its schema.')
     .description('Check every committed JSON config file against its schema.')
     .action(() => {
       selected = 'json-schemas';
     });
   check
     .command('manifest-coverage')
+    .summary('Check that npm-manifest.json covers every package on disk.')
     .description('Check that the manifest lists every package on disk, and nothing that is not.')
     .action(() => {
       selected = 'manifest-coverage';
     });
   check
     .command('published-files')
+    .summary('Check that published payloads whitelist the right files.')
     .description('Check that a published package ships exactly the files it is meant to.')
     .action(() => {
       selected = 'published-files';
     });
   check
-    .command('vendored-origin [package]')
+    .command('vendored-origin')
+    .summary('Check that vendored folders match their recorded origin.')
     .description('Check that copied-in folders still match the commit they were taken from.')
+    .argument('[package]', "optional package key or selector with vendored copies (from 'list-vendored')")
     .action((packageSelector: string | undefined) => {
       vendoredPackageSelector = packageSelector;
       checkAllVendored = packageSelector === undefined;
     });
   check
     .command('tsconfig-paths')
+    .summary('Check that paths referenced in tsconfig files exist.')
     .description('Check that paths written in tsconfig files really exist.')
     .action(() => {
       selected = 'tsconfig-paths';
     });
   check
     .command('commit-scope')
+    .summary('Check that staged changes stay inside the SDK folder.')
     .description('Check that nothing outside the sdk folder is about to be committed.')
     .action(() => {
       selected = 'commit-scope';
     });
   check
     .command('cleartext-config')
+    .summary('Check that files generated from cleartext-config.json are current.')
     .description('Check that the files built from cleartext-config.json are up to date.')
     .action(() => {
       selected = 'cleartext-config';
     });
   check
     .command('tsc-mode')
+    .summary('Check that solution-style tsconfigs use tsc -b build mode.')
     .description('Check that no script runs tsc against a tsconfig that only lists references.')
     .addHelpText(
       'after',
@@ -897,6 +956,7 @@ Why:
     });
   check
     .command('test-ports')
+    .summary('Check test-ports.config.json ranges and suite port ownership.')
     .description('Check test-ports.config.json: one range per group, and tests that use exactly their ports.')
     .addHelpText(
       'after',
@@ -912,6 +972,7 @@ Why:
     });
   check
     .command('env-vars')
+    .summary('Check that every workspace env var is declared in npm-manifest.json.')
     .description('Check that npm-manifest.json lists every environment variable that the workspace reads or sets.')
     .addHelpText(
       'after',
@@ -930,14 +991,17 @@ Why:
     .command('generate')
     .description('Rebuild a committed file from the config file it is derived from.');
   generate
-    .command('exports <manifest>')
+    .command('exports')
+    .summary('Generate package index and export tests from export.manifest.json.')
     .description("Write a package's index and export tests from its export manifest.")
+    .argument('<manifest>', 'path to the package export.manifest.json file')
     .option('--check', 'compare the outputs against the manifest instead of writing them', false)
     .action((manifest: string, options: { readonly check: boolean }) => {
       generateExports = { exportManifestFile: resolve(manifest), check: options.check };
     });
   generate
     .command('cleartext-config')
+    .summary('Generate all files derived from cleartext-config.json.')
     .description('Write every file that is built from cleartext-config.json.')
     .option('--check', 'compare the outputs against the JSON instead of writing them', false)
     .action((options: { readonly check: boolean }) => {
@@ -945,6 +1009,7 @@ Why:
     });
   generate
     .command('chain-constants')
+    .summary('Generate TypeScript chain constants from fhevm-chains.config.json.')
     .description('Write the TypeScript chain address list from fhevm-chains.config.json.')
     .option('--check', 'compare the face against the JSON instead of writing it', false)
     .action((options: { readonly check: boolean }) => {
@@ -956,6 +1021,7 @@ Why:
     .description('Copy a tracked file back into line with the original it came from.');
   sync
     .command('vendored')
+    .summary('Sync vendored local and pinned copies from their sources.')
     .description('Copy every vendored file from the package that owns the original.')
     .option('--check', 'compare instead of writing, and fail on any difference', false)
     .option('--digest', 'download the pinned trees and print the digest each one implies, writing nothing', false)
@@ -981,6 +1047,7 @@ Why:
     );
   sync
     .command('forge-std-doc')
+    .summary('Sync and scaffold forge-fhevm-std API reference docs.')
     .description(
       'Check the forge-fhevm-std reference against the functions tagged @custom:api, both ways, and scaffold ' +
         'the file of a new one. Fails on an untagged API function, an api that does not match the source, a ' +
@@ -993,6 +1060,7 @@ Why:
     });
   sync
     .command('doc-versions')
+    .summary('Sync generated version code blocks in product documentation.')
     .description(
       'Write each generated code block of the pages of a product from the template of its hidden marker, ' +
         "`<!-- generated: ... -->`: {{version}} is the version of the product's pkg/package.json, {{solidity}} the " +
@@ -1004,6 +1072,7 @@ Why:
     });
   sync
     .command('error-pages')
+    .summary('Sync @fhevm/forge error reference pages from Solidity NatSpec.')
     .description(
       'Write the error pages of @fhevm/forge from the NatSpec of the sources: the errors of the package, its ' +
         'tagged setup failures, and the errors of the host contracts that its stack deploys (NR-107).',
@@ -1014,6 +1083,7 @@ Why:
     });
   sync
     .command('pinned')
+    .summary('Sync pinned dependency specs from npm-manifest.json into packages.')
     .description(
       "Raise any pin a lockfile resolves newer than, then copy npm-manifest.json's pinned specs into every package.json that declares them.",
     )
@@ -1024,11 +1094,13 @@ Why:
   // Distinct from `sync`: this MOVES a pin, then syncs what follows from it.
   const bump = program.command('bump').description('Move a recorded pin, and everything derived from it.');
   bump
-    .command('vendored <package>')
+    .command('vendored')
+    .summary('Bump pinned vendored sources under a package to a tag or commit.')
     .description(
       'Move every pinned vendored source under a package (key or key prefix) to a tag or a commit: manifest, digests, ' +
         'copies, package.json.',
     )
+    .argument('<package>', "manifest key or key prefix owning pinned vendored copies (from 'list-vendored --pinned')")
     .option('--tag <tag>', 'the upstream tag to pin; with --commit, recorded only when it names that commit')
     .option('--repository <url>', 'which upstream, when the selection pins more than one')
     .option('--commit <sha>', 'pin this commit, recorded without a tag unless --tag names it (full 40-hex sha)')
@@ -1051,6 +1123,7 @@ Why:
     );
   sync
     .command('fhevm-chains')
+    .summary('Fetch and pin chain addresses from the protocol registry.')
     .description('Fetch the latest chain addresses from the protocol registry.')
     .option('--latest', "pin to the registry's current HEAD", false)
     .option('--commit <sha>', 'pin to an explicit registry commit (full 40-hex sha)')
@@ -1060,6 +1133,7 @@ Why:
   // hh-v2-constants: Hardhat 2 only, delete with hardhat/v2.
   sync
     .command('hh-v2-constants')
+    .summary('Sync Hardhat 2 plugin constants.ts version from versions.json.')
     .description("Set the Hardhat 2 plugin's host-contracts-cleartext version in constants.ts from versions.json.")
     .option('--check', 'compare instead of writing, and fail on any difference', false)
     .action((options: { readonly check: boolean }) => {
@@ -1067,6 +1141,7 @@ Why:
     });
   sync
     .command('package-json')
+    .summary('Sort package.json top-level keys and scripts in manifest order.')
     .description(
       "Sort top-level entries and 'scripts' in each listed package.json ('workspaces' order is left alone); refuses frozen previous-generation files.",
     )
@@ -1076,6 +1151,7 @@ Why:
     });
   check
     .command('deployments')
+    .summary('Check archived deployment records under deployments/.')
     .description('Check every deployment record under deployments/; with --base, also that none of them changed.')
     .option('--base <ref>', 'fail if a record folder that exists at the merge base with this ref changed in any way')
     .action((options: { readonly base?: string }) => {
@@ -1083,6 +1159,7 @@ Why:
     });
   check
     .command('md-links')
+    .summary('Check Markdown links across all tracked .md files via mlc.')
     .description(
       'Check the links of every .md file git does not ignore, with mlc. Skipped with a warning when mlc is not on PATH.',
     )
@@ -1093,6 +1170,7 @@ Why:
   // Network- and clock-dependent, so it is run by hand before a push and never from `make check`.
   check
     .command('safechain')
+    .summary('Check committed lockfiles against safe-chain age and malware lists.')
     .description(
       "Check that safe-chain would let every committed lockfile install: no version younger than the minimum age, none on Aikido's malware list.",
     )
@@ -1102,12 +1180,14 @@ Why:
     });
   check
     .command('fhevm-chains-origin')
+    .summary('Check that chain addresses match the protocol registry HEAD.')
     .description("Check that the chain addresses match the protocol registry's latest commit.")
     .action(() => {
       checkFhevmChainsOrigin = true;
     });
   check
     .command('fhetest-consistency')
+    .summary('Check fhetest-deployments.json consistency with chains and tests.')
     .description(
       'Check that each entry of fhetest-deployments.json is seeded at or after its deployment block and names a host of fhevm-chains.config.json with its chain id, and that every block ALL_TESTS.json pins for a forge-fhevm-std fork test is at or after its seededAtBlock.',
     )
@@ -1117,6 +1197,7 @@ Why:
   // Network-dependent: it needs the RPC of each chain, with archive state. Run by hand, never from `make ci`.
   check
     .command('fhetest-deployments')
+    .summary('Verify fhetest deployedAtBlock and seededAtBlock on live chains.')
     .description(
       'Prove on the live chains that deployedAtBlock and seededAtBlock of fhetest-deployments.json are exact: absent at the block before, present at the block.',
     )
@@ -1132,6 +1213,7 @@ Why:
   // Network-dependent: it reads every host contract on its live chain. Run by hand, never from `make ci`.
   check
     .command('host-contract-versions')
+    .summary('Verify live host contract getVersion() against vendored sources.')
     .description(
       'Check on mainnet, BNB mainnet, Sepolia and BNB testnet that every host contract answers getVersion() with exactly the version its vendored source declares, in the current generation of host-contracts-cleartext.',
     )
@@ -1148,6 +1230,7 @@ Why:
   const update = program.command('update').description('Move dependency ranges to newer published versions.');
   update
     .command('dependencies')
+    .summary('Raise ^/~ dependency floors to newer aged versions and relock.')
     .description(
       'Raise every ^/~ floor to the newest in-range version older than the minimum age, then relock to exactly that. Published packages: devDependencies only; peers and pins never.',
     )
@@ -1160,15 +1243,19 @@ Why:
       };
     });
   program
-    .command('install-forge-dependencies [package]')
+    .command('install-forge-dependencies')
+    .summary('Install Foundry Solidity dependencies for one or all packages.')
     .description('Install Solidity dependencies for one package, or for all of them.')
+    .argument('[package]', "optional Foundry package key or name (from 'list-packages')")
     .action((packageSelector: string | undefined) => {
       forgeDependencyPackageSelector = packageSelector;
       installAllForgeDependencies = packageSelector === undefined;
     });
   program
-    .command('clean-forge-dependencies [package]')
+    .command('clean-forge-dependencies')
+    .summary('Delete installed Foundry Solidity dependency folders.')
     .description('Delete installed Solidity dependency folders, after asking you to confirm.')
+    .argument('[package]', "optional Foundry package key or name (from 'list-packages')")
     .option('--dry-run', 'list what would go, delete nothing', false)
     .option('-f, --force', 'skip the confirmation prompt; required when stdin is not a terminal', false)
     .action((packageSelector: string | undefined, options: { readonly dryRun: boolean; readonly force: boolean }) => {
@@ -1176,6 +1263,7 @@ Why:
     });
   program
     .command('list-forge-std-api')
+    .summary('Print public forge-fhevm-std functions grouped by contract as JSON.')
     .description(
       'Print, as JSON, the functions of forge-fhevm-std that a test can call, grouped by contract. ' +
         'Fails when one is named with the "_" prefix, which is for private functions only.',
@@ -1185,6 +1273,7 @@ Why:
     });
   program
     .command('list-path-fields')
+    .summary('List manifest schema string fields with their TOPOD-17 path pattern.')
     .description(
       'List every workspace-manifest schema string field known to TOPOR-02 with its TOPOD-17 path pattern or "not a path".',
     )
@@ -1193,6 +1282,7 @@ Why:
     });
   program
     .command('list-lockfiles')
+    .summary('List committed package-lock.json files or their downloaded nodes.')
     .description(
       "List each committed package-lock.json, one line each: path, holder, the holder's kind (no entry when no " +
         'manifest entry has that key), and consumer for a consumer lockfile.',
@@ -1206,6 +1296,7 @@ Why:
     });
   program
     .command('list-packages')
+    .summary('List packages declared in npm-manifest.json or discovered on disk.')
     .description('List every package the manifest knows about, with its kind.')
     .option(
       '--discovered',
@@ -1218,6 +1309,7 @@ Why:
     });
   program
     .command('list-vendored')
+    .summary('List vendored copies, their sources, pins, digests, and reasons.')
     .description(
       'List the vendored copies of npm-manifest.json, one line each: folder, local or pinned, source, the files ' +
         'of a local copy, the deployed tree of a pinned one, the copy owner, and the command that writes it.',
@@ -1250,7 +1342,8 @@ Why:
       },
     );
   program
-    .command('path-status <path>')
+    .command('path-status')
+    .summary('Inspect a workspace path: package, editability, and ownership.')
     .description(
       'Tell where a path sits: its package, kind, where to install it, its dev owner, whether it may leave the ' +
         'workspace (sensitive), and whether you may edit it in place. Exit 0: editable or outside-manifest (no ' +
@@ -1263,6 +1356,7 @@ Why:
         'installs the package on its own; sensitive: the path may leave the workspace. source: where a vendored ' +
         'path takes its content from; copied to: each local copy of a source file, with the command to run after an edit.',
     )
+    .argument('<path>', 'file or folder path inside the workspace root')
     .option(
       '--show <kinds>',
       `list the contains items of these kinds, comma-separated: ${CONTAINED_KINDS.join(', ')}`,
@@ -1280,11 +1374,13 @@ Why:
       pathStatusJson = options.json;
     });
   program
-    .command('reg [id]')
+    .command('reg')
+    .summary('Query rule-book definitions, rules, how-tos, issues, and kinds.')
     .description(
       'Print one entry of the rule books, such as TOPOD-02, or with --section one of its sections only. ' +
         'Exit 1 when the ID or the section does not exist.',
     )
+    .argument('[id]', "rule-book entry or sub-rule ID such as TOPOD-02 or TOPOR-01.2 (from 'reg --list')")
     .option('--section <name>', 'print only the text under this ## heading, in any case, such as definition')
     .option('--sections', 'print the ## section names of the entry, one per line, as --section takes them', false)
     .option('--exists', 'print nothing; exit 0 if the ID (and the --section) exists, 1 if not', false)
@@ -1308,8 +1404,10 @@ Why:
       });
     });
   program
-    .command('scaffold <package>')
+    .command('scaffold')
+    .summary('Copy a package out as a standalone registry-installable project.')
     .description('Copy a package out as a standalone project a user could install from a registry.')
+    .argument('<package>', "manifest key, package name, or payload selector to scaffold (from 'list-packages')")
     .requiredOption('-o, --out <path>', 'directory to write the project into')
     // Defaulted, because scaffolding exists to rehearse a user install against locally built packages,
     // and npmjs cannot serve those. Pass the flag to point somewhere else.
@@ -1340,6 +1438,7 @@ Why:
     .description('Read or update versions.json, the one file holding every published version.');
   version
     .command('list')
+    .summary('List published packages with central versions and destinations.')
     .description('List every published package with its version and where it ships.')
     .option('--check-npmjs', 'ask registry.npmjs.org whether each npm-distributed version is published', false)
     .option('--json', 'print the entries as JSON instead of a table', false)
@@ -1353,25 +1452,29 @@ Why:
       listVersions = { checkNpmjs: options.checkNpmjs, json: options.json, places: options.places };
     });
   version
-    .command('releases <key>')
+    .command('releases')
+    .summary('List VERSD-04 releases and tags of one published package.')
     .description(
       'List the releases of a package (VERSD-04), lowest first: version, tag, release commit, and whether HEAD ' +
         'reaches it. Exit 2 when the key has no central version, or the tags cannot be read (no git, a shallow ' +
         'clone, no v* tag). Example: version ' +
         'releases ./hardhat/v3/plugin/pkg',
     )
+    .argument('<key>', "npm-manifest.json#packages key ('./...') with a central version (from 'version list')")
     .option('--json', 'print the releases as JSON instead of lines', false)
     .action((key: string, options: { readonly json: boolean }) => {
       versionReleases = { key, json: options.json };
     });
   version
     .command('check')
+    .summary('Check versions.json and all derived versions against it.')
     .description('Check VERSR-01.1 to .3 and VERSR-02.1 to .4: versions.json, and every derived version against it.')
     .action(() => {
       versionCheckSelected = true;
     });
   version
     .command('apply')
+    .summary('Propagate central versions from versions.json to derived places.')
     .description(
       'Set each derived version (VERSD-02) to its central version in versions.json, then the generated version ' +
         'blocks of the doc pages; not the Hardhat 2 constants: run `sync hh-v2-constants` after it. Runs, --dry-run ' +
@@ -1397,7 +1500,8 @@ Why:
       };
     });
   program
-    .command('consumer-test <key>')
+    .command('consumer-test')
+    .summary('Install and test one commit of a Git destination as a user.')
     .description(
       'Install one commit of a Git destination as its README tells a user, in an empty temporary folder, and use it ' +
         '(MODEL 10.4). By git.content.kind: tree, Foundry installs it and runs the README quickstart ' +
@@ -1406,6 +1510,7 @@ Why:
         './foundry/forge-fhevm-std/pkg --from zama-ai/fhevm-forge --commit <40-hex sha>. Exit 0: passed; 1: failed; ' +
         '2: not decided (no git destination, no safe-chain or forge on PATH, a clone that failed).',
     )
+    .argument('<key>', "npm-manifest.json#packages key ('./...') with a git destination (from 'version list')")
     .requiredOption(
       '--from <repository>',
       'owner/name on GitHub, a git URL, or a local folder holding a git repository',
@@ -1422,7 +1527,8 @@ Why:
       },
     );
   program
-    .command('mirror <step> <key> [tag]')
+    .command('mirror')
+    .summary('Run one step of the one-way Git mirror engine, or two-way import.')
     .description(
       'The mirroring engine, one-way (MODEL 10): run one step for one release tag vX.Y.Z, or with --all for every ' +
         "release of this branch's line from git.history.since (DISTD-08). Steps, in order: " +
@@ -1435,6 +1541,14 @@ Why:
         'rewritten destination, on an owned value changed since base, and on a conflict, for a person. Exit 0: ' +
         'imported or nothing to import; 1: stopped; 2: not decided.',
     )
+    .addArgument(
+      new Argument('<step>', `one-way mirror step, or 'import' for two-way import`).choices([
+        ...MIRROR_STEPS,
+        'import',
+      ]),
+    )
+    .argument('<key>', "npm-manifest.json#packages key ('./...') with a git destination (from 'version list')")
+    .argument('[tag]', "release tag 'vX.Y.Z' (from 'version releases <key>'); omit with --all or step 'import'")
     .option(
       '--all',
       "every release of this branch's line from git.history.since (DISTD-08); stops at the first failure",
@@ -1484,7 +1598,8 @@ Why:
     .command('distribution')
     .description('Ask the manifest where a payload may go. Only reads files, never changes them.');
   distribution
-    .command('can-publish <key>')
+    .command('can-publish')
+    .summary('Publish guard: check if a payload may ship to a destination.')
     .description(
       'The publish guard (DISTD-15): exit 0 when npm-manifest.json lets the payload go to the destination (--to npm: ' +
         'npm-published, npm.release here; --to git or --to soldeer: its distribution names that destination) and, ' +
@@ -1492,6 +1607,7 @@ Why:
         '2 when the manifest cannot be read. Each workflow job that publishes to npmjs.com runs it first (DISTR-06). ' +
         'Example: distribution can-publish ./foundry/forge-fhevm-std/pkg --to npm --ref "$GITHUB_REF"',
     )
+    .argument('<key>', "npm-manifest.json#packages key ('./...') of a distribution entry (from 'version list')")
     .requiredOption('--to <destination>', `the destination: ${PUBLISH_DESTINATIONS.join(', ')}`)
     .option('--ref <ref>', 'the ref of the run, such as refs/heads/release/0.14.x; refused unless the release branch')
     .action((key: string, options: { readonly to: string; readonly ref?: string }) => {
@@ -1505,30 +1621,37 @@ Why:
     .description('Preview and test what npm would publish. Never actually publishes anything.');
   publish
     .command('order')
+    .summary('Print npm-published payloads in topological publish order.')
     .description('Print the order the packages have to be published in.')
     .action(() => {
       publishOrderSelected = true;
     });
   publish
-    .command('render <payload>')
+    .command('render')
+    .summary('Preview a payload package.json as npmjs.com would see it.')
     .description("Show a package's package.json exactly as npmjs.com would see it.")
+    .argument('<payload>', "published payload key or package name (from 'publish order' or 'version list')")
     .option('--json', 'print the full rendered package.json instead of a diff', false)
     .action((payload: string, options: { readonly json: boolean }) => {
       publishRender = { payload, json: options.json };
     });
   publish
-    .command('pack <payload>')
+    .command('pack')
+    .summary('Build the npm publish tarball for one payload.')
     .description('Build the tarball npm would publish, and print where it was saved.')
+    .argument('<payload>', "published payload key or package name (from 'publish order' or 'version list')")
     .option('-o, --out-dir <dir>', 'override npm-manifest.json#tarballs.relPath')
     .action((payload: string, options: { readonly outDir?: string }) => {
       publishPack = { payload, outDir: options.outDir };
     });
   publish
-    .command('check <payload>')
+    .command('check')
+    .summary('Verify a packed tarball is safe to publish to npmjs.com.')
     .description(
       'Check that the tarball `publish pack` built is safe to publish. It builds none: run `publish pack <payload>` first, ' +
         'else it exits 2.',
     )
+    .argument('<payload>', "published payload key or package name (from 'publish order' or 'version list')")
     .option(
       '-o, --out-dir <dir>',
       'where `publish pack` put the tarball; defaults to npm-manifest.json#tarballs.relPath',
@@ -1569,6 +1692,7 @@ Why:
     );
   publish
     .command('rehearse')
+    .summary('Pack, check, query npm, and audit every release payload.')
     .description(
       'Pack, check, ask the registry and audit every payload a release publishes, before any is on npm. The set: every payload with distribution.npm.release here.',
     )
@@ -1581,8 +1705,10 @@ Why:
       publishRehearse = { auditLevel: options.auditLevel, outDir: options.outDir };
     });
   program
-    .command('test-consumer [package]')
+    .command('test-consumer')
+    .summary('Install and run isolated consumer test projects for payloads.')
     .description('Install a test project that uses a package the way a real user would.')
+    .argument('[package]', "optional consumer key, package name, payload, or dev owner (from 'test-consumer --list')")
     .option('-l, --list', 'list every registered consumer with its payload, owner, format and lockfile', false)
     .option('-a, --all', 'run every registered consumer, serially, in source order', false)
     .option('-o, --output <path>', 'persistent installation directory')
@@ -1613,8 +1739,10 @@ Why:
       };
     });
   program
-    .command('test-consumer-regenerate-package-lock [package]')
+    .command('test-consumer-regenerate-package-lock')
+    .summary('Regenerate package-lock.json for standalone consumer tests.')
     .description('Rebuild the package-lock.json of the standalone test projects.')
+    .argument('[package]', "optional consumer fixture or dev-owner selector (from 'test-consumer --list')")
     .option(
       '--fresh',
       'resolve every dependency again from no lock, instead of updating the committed one; moves every in-range version',
@@ -1629,6 +1757,7 @@ Why:
   addRuleIdOption(program, ENFORCED_RULES, (commandPath) => {
     ran.commandPath = commandPath;
   });
+  attachExitCodesHelp(program);
 
   const result = (): CliOptions => {
     if (

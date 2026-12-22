@@ -4,49 +4,16 @@ import { describe, it } from 'node:test';
 import { Command } from 'commander';
 
 import { buildCliProgram } from '../cli-options.ts';
+import {
+  COMMAND_METADATA,
+  type CommandMetadata,
+  type DocumentedCommand,
+  EXIT_CHECK,
+  MAX_SUMMARY_LENGTH,
+  collectDocumentedCommands,
+  metadataViolations,
+} from '../command-metadata.ts';
 import { buildTestEngineProgram, TEST_ENGINE_COMMAND } from '../commands/test-engine.ts';
-
-export const MAX_SUMMARY_LENGTH = 120;
-
-export type DocumentedCommand = {
-  readonly path: string;
-  readonly command: Command;
-};
-
-type CommandWithAction = Command & { readonly _actionHandler?: unknown };
-
-/** True when a command has its own action handler (covers runnable groups such as `check --rule`). */
-function hasOwnAction(command: Command): boolean {
-  return (
-    (command as CommandWithAction)._actionHandler !== null &&
-    (command as CommandWithAction)._actionHandler !== undefined
-  );
-}
-
-/**
- * Walks one Commander tree and collects every documented command: every leaf command and every non-leaf group
- * that registers its own `.action()` (such as `check` with `--rule <id>`).
- */
-export function collectDocumentedCommands(root: Command, prefix: readonly string[] = []): readonly DocumentedCommand[] {
-  const collected: DocumentedCommand[] = [];
-
-  const visit = (group: Command, path: readonly string[]): void => {
-    for (const child of group.commands) {
-      if (child.name() === 'help') continue;
-      const childPath = [...path, child.name()];
-      const isLeaf = child.commands.length === 0;
-      if (isLeaf || hasOwnAction(child)) {
-        collected.push({ path: childPath.join(' '), command: child });
-      }
-      if (!isLeaf) {
-        visit(child, childPath);
-      }
-    }
-  };
-
-  visit(root, prefix);
-  return collected;
-}
 
 /** Returns all `--help` contract violations across the given documented commands. */
 export function helpContractViolations(commands: readonly DocumentedCommand[]): readonly string[] {
@@ -182,6 +149,49 @@ describe('CLI --help contract (synthetic mutants)', () => {
   });
 });
 
+describe('CLI command metadata contract (synthetic mutants)', () => {
+  const sampleCommand = (): readonly DocumentedCommand[] => {
+    const root = new Command('tool');
+    const check = root.command('check');
+    check
+      .command('names')
+      .summary('Check names.')
+      .description('Check names.')
+      .action(() => {});
+    return collectDocumentedCommands(root);
+  };
+
+  it('catches a missing metadata entry', () => {
+    const violations = metadataViolations(sampleCommand(), {});
+    assert.ok(violations.some((v) => v.includes('check names: missing entry in COMMAND_METADATA')));
+  });
+
+  it('catches a stale metadata key naming no documented command', () => {
+    const metadata: Record<string, CommandMetadata> = {
+      'check names': { owner: 'core', effects: { writes: 'none', network: false }, exitCodes: EXIT_CHECK },
+      'check ghost': { owner: 'core', effects: { writes: 'none', network: false }, exitCodes: EXIT_CHECK },
+    };
+    const violations = metadataViolations(sampleCommand(), metadata);
+    assert.ok(violations.some((v) => v.includes("COMMAND_METADATA['check ghost']: names no documented command")));
+  });
+
+  it('catches a check command declaring writes !== none', () => {
+    const metadata: Record<string, CommandMetadata> = {
+      'check names': { owner: 'core', effects: { writes: 'local', network: false }, exitCodes: EXIT_CHECK },
+    };
+    const violations = metadataViolations(sampleCommand(), metadata);
+    assert.ok(violations.some((v) => v.includes("must declare effects.writes === 'none'")));
+  });
+
+  it('catches a repo-plugin command without pluginHandler', () => {
+    const metadata: Record<string, CommandMetadata> = {
+      'check names': { owner: 'repo-plugin', effects: { writes: 'none', network: false }, exitCodes: EXIT_CHECK },
+    };
+    const violations = metadataViolations(sampleCommand(), metadata);
+    assert.ok(violations.some((v) => v.includes("owner 'repo-plugin' requires a non-empty pluginHandler")));
+  });
+});
+
 describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
   const allCommands = [
     ...collectDocumentedCommands(buildCliProgram().program),
@@ -200,5 +210,24 @@ describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
 
   it('every documented command satisfies the --help contract', () => {
     assertHelpContract(allCommands);
+  });
+
+  it('every documented command has valid, bidirectionally matched metadata', () => {
+    const violations = metadataViolations(allCommands, COMMAND_METADATA);
+    assert.equal(
+      violations.length,
+      0,
+      `CLI metadata contract violations (${violations.length}):\n${violations.map((v) => `  - ${v}`).join('\n')}`,
+    );
+  });
+
+  it('every documented command renders its Exit codes block in --help output', () => {
+    for (const { path, command } of allCommands) {
+      const chunks: string[] = [];
+      command.configureOutput({ writeOut: (s) => chunks.push(s), writeErr: () => {} });
+      command.outputHelp();
+      const rendered = chunks.join('');
+      assert.ok(rendered.includes('Exit codes:'), `${path}: --help output is missing "Exit codes:" section`);
+    }
   });
 });

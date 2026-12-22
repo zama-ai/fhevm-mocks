@@ -5,6 +5,7 @@ import test from 'node:test';
 
 import { celFacts } from '../base/cel/facts.ts';
 import { celEvaluation, readCelRules } from '../base/cel/rules.ts';
+import { COMMAND_METADATA } from '../command-metadata.ts';
 import { loadNpmManifest, type NpmManifest } from '../manifest.ts';
 import { loadWorkspacePlugins } from '../plugins/config.ts';
 import {
@@ -121,4 +122,31 @@ test('celFacts with zero plugins omits repo-specific facts while all CEL rules s
   const result = celEvaluation(rules, withoutPlugins);
   assert.deepEqual(result.undecided, []);
   assert.deepEqual(result.violations, []);
+});
+
+test('COMMAND_METADATA repo-plugin handlers match dynamically loaded workspace plugin registrations', async () => {
+  const loaded = await loadWorkspacePlugins(WORKSPACE_ROOT);
+  const registeredHandlers = new Set<string>();
+  for (const plugin of loaded) {
+    for (const key of Object.keys(plugin.checkCommands ?? {})) registeredHandlers.add(key);
+    for (const key of Object.keys(plugin.cliCommands ?? {})) registeredHandlers.add(key);
+  }
+
+  const declaredHandlers = new Set<string>();
+  for (const [path, entry] of Object.entries(COMMAND_METADATA)) {
+    if (entry.owner !== 'repo-plugin') continue;
+    assert.ok(entry.pluginHandler !== undefined, `${path}: missing pluginHandler`);
+    declaredHandlers.add(entry.pluginHandler);
+    assert.ok(
+      registeredHandlers.has(entry.pluginHandler),
+      `${path}: pluginHandler '${entry.pluginHandler}' is not registered by any loaded workspace plugin`,
+    );
+  }
+
+  for (const handler of registeredHandlers) {
+    assert.ok(
+      declaredHandlers.has(handler),
+      `loaded workspace plugin handler '${handler}' has no repo-plugin entry in COMMAND_METADATA`,
+    );
+  }
 });

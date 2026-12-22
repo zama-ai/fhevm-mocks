@@ -2,6 +2,8 @@ import { resolve } from 'node:path';
 
 import { Command, CommanderError, InvalidArgumentError, Option } from 'commander';
 
+import { TEST_ENGINE_USAGE_EXIT_NOTE, attachExitCodesHelp } from '../command-metadata.ts';
+
 import { listEngineNodes, stopEngineNodes } from '../base/test-engine/engine-processes.ts';
 import { ENV_FILE_OPTION_DEFAULT, applyEnvFile, envFileLines } from '../base/test-engine/env-file.ts';
 import { TestEngineError } from '../base/test-engine/errors.ts';
@@ -162,31 +164,41 @@ function testEngineProgram(reportingStatus: ActionWrapper): Command {
     .exitOverride();
 
   addLocationOptions(program.command('validate'))
+    .summary('Check the test inventory against its JSON Schema.')
     .description('Check the inventory against its schema.')
     .action(reportingStatus(validateInventory));
 
-  addSelectionOptions(addLocationOptions(program.command('list [ids...]')))
+  addSelectionOptions(addLocationOptions(program.command('list')))
+    .summary('List selected tests with their selection state and chains.')
     .description('Print each test that the selection holds, with its selection state and its chains. Runs nothing.')
+    .argument('[ids...]', 'optional test IDs from the inventory to select instead of every test')
     .action(reportingStatus(listSelection));
 
-  addSelectionOptions(addLocationOptions(program.command('lanes [ids...]')))
+  addSelectionOptions(addLocationOptions(program.command('lanes')))
+    .summary('Print parallel execution lanes for the selected tests.')
     .description(
       'Print the lanes of the selected tests. Tests that state the same port share a lane, and run one after the other.',
     )
+    .argument('[ids...]', 'optional test IDs from the inventory to select')
     .requiredOption(...MAX_LANES_OPTION)
     .option(...LIVE_CHAIN_LANES_OPTION)
     .option(...SHARD_OPTION)
     .option('--json', 'print the lanes as JSON', false)
     .action(reportingStatus(printLanes));
 
-  addSelectionOptions(addLocationOptions(program.command('shards <n> [ids...]')))
+  addSelectionOptions(addLocationOptions(program.command('shards')))
+    .summary('Partition selected tests into shards across machines.')
     .description('Print the shards of the selected tests, for n machines: which tests each machine runs. Runs nothing.')
+    .argument('<n>', 'total number of shards (positive integer)')
+    .argument('[ids...]', 'optional test IDs from the inventory to select')
     .option(...LIVE_CHAIN_LANES_OPTION)
     .option('--json', 'print the shards as JSON', false)
     .action(reportingStatus(printShards));
 
-  addSelectionOptions(addLocationOptions(program.command('run [ids...]')))
+  addSelectionOptions(addLocationOptions(program.command('run')))
+    .summary('Run the selected tests in parallel and write the report.')
     .description('Run the selected tests in parallel, and write the final report.')
+    .argument('[ids...]', 'optional test IDs from the inventory to run')
     .option(
       '--report <file>',
       `where the final report goes (default: the variable ${REPORT_VARIABLE}, then ${REPORT_OPTION_DEFAULT})`,
@@ -225,18 +237,22 @@ function testEngineProgram(reportingStatus: ActionWrapper): Command {
     )
     .action(reportingStatus(runTestsOfSelection));
 
-  addSelectionOptions(addLocationOptions(program.command('duplicates [ids...]')))
+  addSelectionOptions(addLocationOptions(program.command('duplicates')))
+    .summary('Detect duplicate test cases selected by multiple tests.')
     .description(
       'Run the list command of each selected test, and report each test case that two tests select. Runs no test.',
     )
+    .argument('[ids...]', 'optional test IDs from the inventory to inspect')
     .action(reportingStatus(checkDuplicates));
 
   program
-    .command('check-report <reports...>')
+    .command('check-report')
+    .summary('Verify test-engine report completeness and shard coverage.')
     .description(
       'Check that a final report gives every test one state, and every test that ran a duration. ' +
         'Given the reports of all the shards of a selection, also check that together they ran every selected test once.',
     )
+    .argument('<reports...>', 'paths to one or more test-engine JSON report files')
     .option('--inventory <file>', "also check the report against this inventory: its tests, and their 'skipped' values")
     .option('--schema <file>', "with --inventory: its schema (default: the file its '$schema' key names)")
     .option('--ci', 'with --inventory: also check that the run was a CI run, of the tests with "ci": true only', false)
@@ -244,14 +260,19 @@ function testEngineProgram(reportingStatus: ActionWrapper): Command {
 
   program
     .command('ps')
+    .summary('List running node processes started by test-engine.')
     .description('List the running processes of the nodes that the engine started, found by their FHEVM_GUID.')
     .action(reportingStatus(listNodes));
 
   program
-    .command('kill [guids...]')
+    .command('kill')
+    .summary('Stop running test-engine node processes by GUID.')
     .description('Stop the nodes with the given GUIDs, as ps lists them. Stops no other process.')
+    .argument('[guids...]', 'FHEVM_GUID values listed by test-engine ps')
     .option('--all', 'stop every node of the engine that ps lists, on the whole machine', false)
     .action(reportingStatus(killNodes));
+
+  attachExitCodesHelp(program, [TEST_ENGINE_COMMAND], TEST_ENGINE_USAGE_EXIT_NOTE);
 
   return program;
 }

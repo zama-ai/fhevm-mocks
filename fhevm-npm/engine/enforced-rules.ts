@@ -143,7 +143,7 @@ export type RuleId =
   | `PKGFR-${string}`;
 
 /** Commands outside the `check` group that only read, and so are checks too. */
-const READ_ONLY_CHECKS = new Set(['version check', 'publish check']);
+export const READ_ONLY_CHECKS: ReadonlySet<string> = new Set(['version check', 'publish check']);
 
 /**
  * Says why a run must fail when it is a check that no rule names, or undefined. A run is a check when
