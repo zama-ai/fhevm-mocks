@@ -717,7 +717,7 @@ Prerequisite:
     .description(
       'Check that the tarball publish pack makes for an npm-published entry with a tree Git copy or a Soldeer copy ' +
         'holds exactly its tracked files at HEAD, path by path and byte by byte (DISTR-07). With no key, every such ' +
-        'entry. Example: check distribution npm-equals-git ./foundry/forge-fhevm-std/pkg.',
+        'entry. Example: check distribution npm-equals-git ./path/to/pkg.',
     )
     .argument(
       '[key]',
@@ -732,7 +732,7 @@ Prerequisite:
     .description(
       'Read every destination of each distribution entry over the network, read-only and without credentials, and ' +
         'check that it exists: the GitHub repository, the npm name, the Soldeer project (DISTR-08). With no key, every ' +
-        'entry. Example: check distribution exists ./foundry/forge-fhevm-std/pkg.',
+        'entry. Example: check distribution exists ./path/to/pkg.',
     )
     .argument(
       '[key]',
@@ -749,7 +749,7 @@ Prerequisite:
         'state (no base, rewritten, in sync, ahead, behind, diverged), and check the base invariant at ' +
         'git.sync.baseSource, that the render of the import of theirs is theirs, and the destination-only files ' +
         '(DISTR-12). An owned value theirs changed since base is reported. With no key, every two-way entry. Example: ' +
-        'check distribution git-sync ./hardhat/v3/fhevm-hardhat-template/pkg.',
+        'check distribution git-sync ./path/to/pkg.',
     )
     .argument(
       '[key]',
@@ -786,7 +786,7 @@ Prerequisite:
       .description(
         `Check, over the network and read-only, that ${info.what}. The releases: those of this branch's line from since ` +
           '(--all), or one (--release). With no key, every entry with the destination. Example: check distribution ' +
-          `${destination} ./foundry/forge-fhevm-std/pkg --release 0.14.2.`,
+          `${destination} ./path/to/pkg --release 0.14.2.`,
       )
       .argument(
         '[key]',
@@ -1507,7 +1507,7 @@ Why:
     .summary('List VERSD-04 releases and tags of one published package.')
     .description(
       'List the releases of a package (VERSD-04), lowest first: version, tag, release commit, and whether HEAD ' +
-        'reaches it. Example: version releases ./hardhat/v3/plugin/pkg.',
+        'reaches it. Example: version releases ./path/to/pkg.',
     )
     .argument(
       '<key>',
@@ -1559,7 +1559,7 @@ Why:
         '(MODEL 10.4). By git.content.kind: tree, Foundry installs it and runs the README quickstart ' +
         '(scripts/forge-consumer-test.sh); rendered, the commit is cloned, then safe-chain npm install, npx hardhat ' +
         'compile, npx hardhat test. Read-only: nothing is pushed. Example: consumer-test ' +
-        './foundry/forge-fhevm-std/pkg --from zama-ai/fhevm-forge --commit <40-hex sha>.',
+        './path/to/pkg --from <github-org>/<mirror-repo> --commit <40-hex sha>.',
     )
     .argument(
       '<key>',
@@ -1589,7 +1589,7 @@ Why:
         MIRROR_STEPS.join(', ') +
         '. Each step reads the destination first and skips what is done. verify rebuilds the local preview and the ' +
         "release commit the destination's line holds, and compares. main moves the destination's main forward to its " +
-        'highest published release. Only publish creates a tag. Example: mirror verify ./foundry/forge-fhevm-std/pkg ' +
+        'highest published release. Only publish creates a tag. Example: mirror verify ./path/to/pkg ' +
         '--all --dry-run. Two-way (DISTD-11): mirror import <key> [--dry-run] merges ' +
         "the destination's main into the payload of this repository and records git.sync.base; it stops on a " +
         'rewritten destination, on an owned value changed since base, and on a conflict, for a person.',
@@ -1661,7 +1661,7 @@ Why:
         '(--to npm: npm-published, npm.release here; --to git or --to soldeer: its distribution names that ' +
         'destination) and, with --ref, the ref is the release branch of the current generation. Each workflow job ' +
         'that publishes to npmjs.com runs it first (DISTR-06). Example: distribution can-publish ' +
-        './foundry/forge-fhevm-std/pkg --to npm --ref "$GITHUB_REF".',
+        './path/to/pkg --to npm --ref "$GITHUB_REF".',
     )
     .argument(
       '<key>',

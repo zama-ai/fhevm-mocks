@@ -242,6 +242,20 @@ describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
     for (const hostPath of ['check cleartext-config', 'generate cleartext-config', 'check deployments']) {
       assert.ok(!corePaths.has(hostPath), `core CLI tree must not contain host command '${hostPath}'`);
     }
+    const hostExampleLeak = /\.\/(?:foundry|hardhat)\/|zama-ai\/|cleartext-config\.json|\bfhevm-mocks\b/;
+    for (const { path, command } of coreCommands) {
+      const chunks: string[] = [];
+      command.configureOutput({ writeOut: (s) => chunks.push(s), writeErr: () => {} });
+      command.outputHelp();
+      const rendered = chunks.join('').replaceAll(WORKSPACE_ROOT, '<workspace-root>');
+      for (const text of [command.summary(), rendered]) {
+        assert.doesNotMatch(
+          text,
+          hostExampleLeak,
+          `core command '${path}' help text must not leak host-repo examples: ${text}`,
+        );
+      }
+    }
   });
 
   it('every documented command renders its Exit codes block in --help output', () => {
@@ -249,7 +263,7 @@ describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
       const chunks: string[] = [];
       command.configureOutput({ writeOut: (s) => chunks.push(s), writeErr: () => {} });
       command.outputHelp();
-      const rendered = chunks.join('');
+      const rendered = chunks.join('').replaceAll(WORKSPACE_ROOT, '<workspace-root>');
       assert.ok(rendered.includes('Exit codes:'), `${path}: --help output is missing "Exit codes:" section`);
     }
   });
