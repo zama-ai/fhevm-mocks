@@ -5,8 +5,11 @@ import type { NpmManifestEntry } from '../manifest.ts';
 import type { LoadedPackage } from './npm.ts';
 import type { VersionsFile } from './versions.ts';
 
-/** `npm`: npm-published (`release: here`); `npm:none`: an npm package this branch does not release (DISTD-04). */
-type DistributionChannel = 'npm' | 'npm:none' | 'git' | 'soldeer';
+/**
+ * `npm`: npm-published (`release: here`); `npm:none`: an npm package this branch does not release (DISTD-04);
+ * `git:one-way` / `git:two-way`: Git destination with its DISTD-10 sync mode.
+ */
+type DistributionChannel = 'npm' | 'npm:none' | 'git:one-way' | 'git:two-way' | 'soldeer';
 
 export type PackageVersionEntry = {
   readonly key: string;
@@ -20,6 +23,10 @@ export type PackageVersionEntry = {
   readonly repository?: string;
   /** The repository of its `git` destination. */
   readonly gitRepository?: string;
+  /** Sync mode of its `git` destination (`one-way` or `two-way`, DISTD-10). */
+  readonly gitSyncMode?: 'one-way' | 'two-way';
+  /** Content kind of its `git` destination (`tree` or `rendered`, DISTD-06). */
+  readonly gitContentKind?: 'tree' | 'rendered';
 };
 
 /** The destinations `distribution` names, none when it is absent: no default is implied (DISTR-01). */
@@ -27,7 +34,7 @@ export function distributionChannels(entry: NpmManifestEntry): readonly Distribu
   const { npm, git, soldeer } = entry.distribution ?? {};
   return [
     ...(npm === undefined ? [] : [npm.release === 'here' ? ('npm' as const) : ('npm:none' as const)]),
-    ...(git === undefined ? [] : ['git' as const]),
+    ...(git === undefined ? [] : [git.sync.mode === 'two-way' ? ('git:two-way' as const) : ('git:one-way' as const)]),
     ...(soldeer === undefined ? [] : ['soldeer' as const]),
   ];
 }
@@ -37,7 +44,7 @@ export function packageVersionEntries(packages: readonly LoadedPackage[]): reado
     .flatMap((pkg): PackageVersionEntry[] => {
       const entry = pkg.inventory;
       if (entry.kind !== 'published') return [];
-      const gitRepository = entry.distribution?.git?.repository;
+      const git = entry.distribution?.git;
       const repository = repositoryUrl(pkg.packageJson.repository);
       return [
         {
@@ -46,7 +53,13 @@ export function packageVersionEntries(packages: readonly LoadedPackage[]): reado
           name: pkg.packageJson.name ?? entry.name ?? pkg.key,
           version: pkg.packageJson.version ?? '(no version)',
           channels: distributionChannels(entry),
-          ...(gitRepository === undefined ? {} : { gitRepository }),
+          ...(git === undefined
+            ? {}
+            : {
+                gitRepository: git.repository,
+                gitSyncMode: git.sync.mode,
+                gitContentKind: git.content.kind,
+              }),
         },
       ];
     })

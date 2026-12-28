@@ -13,7 +13,8 @@ npm-published.
 
 ## Test
 
-`./fhevm-npm-cli version list` prints, in the `distribution` column of its key, `git` with no `npm`, or `npm:none+git`.
+`./fhevm-npm-cli version list` prints, in the `distribution` column of its key, `git:one-way` or `git:two-way` with no
+`npm`, or `npm:none+git:one-way` / `npm:none+git:two-way`.
 
 ## Examples
 

@@ -48,11 +48,19 @@ const packages = [
 test('only published payloads are listed, sorted by key, with their channels', () => {
   const entries = packageVersionEntries(packages);
   assert.deepEqual(
-    entries.map((e) => [e.key, e.name, e.version, e.channels.join('+'), e.gitRepository]),
+    entries.map((e) => [
+      e.key,
+      e.name,
+      e.version,
+      e.channels.join('+'),
+      e.gitRepository,
+      e.gitSyncMode,
+      e.gitContentKind,
+    ]),
     [
-      ['./a/pkg', 'template', '0.0.0', 'git', 'https://github.com/example/template'],
-      ['./b/pkg', '@fhevm/b', '1.2.3', 'npm', undefined],
-      ['./c/pkg', '@fhevm/c', '0.13.0', 'npm+git', 'https://github.com/zama-ai/c'],
+      ['./a/pkg', 'template', '0.0.0', 'git:two-way', 'https://github.com/example/template', 'two-way', 'rendered'],
+      ['./b/pkg', '@fhevm/b', '1.2.3', 'npm', undefined, undefined, undefined],
+      ['./c/pkg', '@fhevm/c', '0.13.0', 'npm+git:one-way', 'https://github.com/zama-ai/c', 'one-way', 'tree'],
     ],
   );
 });
@@ -79,7 +87,15 @@ test('the table is aligned and carries a header', () => {
   const lines = formatPackageVersions(packageVersionEntries(packages)).split('\n');
   assert.equal(lines.length, 4);
   assert.match(lines[0] ?? '', /^package\s+name\s+version\s+distribution\s+git$/);
+  assert.match(
+    lines[1] ?? '',
+    /^\.\/a\/pkg\s+template\s+0\.0\.0\s+git:two-way\s+https:\/\/github\.com\/example\/template$/,
+  );
   assert.match(lines[2] ?? '', /^\.\/b\/pkg\s+@fhevm\/b\s+1\.2\.3\s+npm$/);
+  assert.match(
+    lines[3] ?? '',
+    /^\.\/c\/pkg\s+@fhevm\/c\s+0\.13\.0\s+npm\+git:one-way\s+https:\/\/github\.com\/zama-ai\/c$/,
+  );
 });
 
 test('the central column appears beside the derived version once sdk/versions.json is loaded', () => {
