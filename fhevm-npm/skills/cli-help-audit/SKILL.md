@@ -19,7 +19,12 @@ Let `<cli>` be the repository's launcher (for example `./fhevm-npm-cli`, or `nod
 ## Procedure
 
 1. Run `<cli> commands --json` to obtain the command list (with `path` and `owner`).
-2. For each command in scope, run `<cli> <path> --help` and verify it exits `0`.
+2. For each command in scope, run `<cli> <path> --help` and verify both:
+   - it exits `0`;
+   - the `Usage:` line of the output holds the full `<path>` right after the program name (for `check cel`: `Usage: fhevm-npm check cel ...`).
+
+   Pass each word of `<path>` as its own argument: `<cli> check cel --help`, never `<cli> "check cel" --help`. A path passed as one argument is an unknown command: the CLI prints the root help and still exits `0`, so the exit code alone proves nothing. In zsh, an unquoted `$path` variable is not split into words: use `${=path}` or an array. When the `Usage:` line does not hold the path, the help of that command was not read: fix the call and run it again before step 3.
+
 3. Evaluate every command's rendered `--help` against this 6-point checklist:
    - **C1 — Resolvable references**: Every rule or definition ID cited in `--help` (for example `VERSD-01`, `DISTD-06`) must exist in `<cli> reg --exists <ID>`. Flag any dead or non-`reg` document references (for example `MODEL 10`).
    - **C2 — No unexplained jargon**: Every domain-specific term (for example `central`, `face`, `render`, `generation`, `two-way`, `owned value`, `pinned copy`, `installation root`, `holder`, or external tool acronyms) must either be explained inline in ≤ 10 words **or** cite a valid `reg` definition ID.
@@ -30,7 +35,7 @@ Let `<cli>` be the repository's launcher (for example `./fhevm-npm-cli`, or `nod
 
 ## Output Format
 
-1. **Summary counts**: `Total audited`, `CLEAR`, `NEEDS_CLARIFICATION`, `Non-zero --help exits`.
+1. **Summary counts**: `Total audited`, `CLEAR`, `NEEDS_CLARIFICATION`, `Non-zero --help exits`, `Usage-line mismatches` (must be `0` in a final report).
 2. **Findings table** (one row per `NEEDS_CLARIFICATION` command):
    `| Command | Owner | Failed checks (C1–C6) | Concrete gap | Suggested 1-line fix |`
 3. **Clear commands list**: compact list of commands that passed all 6 checks.
