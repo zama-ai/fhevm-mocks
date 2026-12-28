@@ -19,7 +19,7 @@ import {
 } from './enforced-rules.ts';
 import type { CommandsQuery } from './commands/commands.ts';
 import type { CommandOwner } from './command-metadata.ts';
-import { attachExitCodesHelp, mergePluginCommandMetadata } from './command-metadata.ts';
+import { GLOSSARY_HINT, attachExitCodesHelp, mergePluginCommandMetadata } from './command-metadata.ts';
 import { getCachedWorkspacePlugins } from './plugins/config.ts';
 import { type PluginCliCommandDefinition, type RepoRulesPlugin, collectPluginCommands } from './plugins/contract.ts';
 import { type AuditLevel, auditLevels, isAuditLevel } from './base/publish-audit.ts';
@@ -456,7 +456,8 @@ export function buildCliProgram(
       'increase verbosity; repeat up to -vvvv (-vv preserves the previous verbose behavior)',
       increaseVerbosity,
       0,
-    );
+    )
+    .addHelpText('after', GLOSSARY_HINT);
 
   let selected: CommandName | undefined;
   let pluginCommandSelection:
@@ -1413,7 +1414,7 @@ Catalog format:
     writes  none (read-only), local (modifies local files), or remote (pushes/publishes externally)
     net     yes (performs network I/O) or no (offline); run "commands <path>" to see flag overrides (e.g. --check -> writes:none)
     rules   comma-separated rule IDs enforced by this command (omitted when none)
-`,
+${GLOSSARY_HINT}`,
     )
     .action(
       (
@@ -1570,7 +1571,7 @@ Catalog format:
     .summary('Install and test one commit of a Git destination as a user.')
     .description(
       'Install one commit of a Git destination as its README tells a user, in an empty temporary folder, and use it ' +
-        '(MODEL 10.4). By git.content.kind: tree, Foundry installs it and runs the README quickstart ' +
+        '(DISTD-16). By git.content.kind: tree, Foundry installs it and runs the README quickstart ' +
         '(scripts/forge-consumer-test.sh); rendered, the commit is cloned, then safe-chain npm install, npx hardhat ' +
         'compile, npx hardhat test. Read-only: nothing is pushed. Example: consumer-test ' +
         './path/to/pkg --from <github-org>/<mirror-repo> --commit <40-hex sha>.',
@@ -1598,7 +1599,7 @@ Catalog format:
     .command('mirror')
     .summary('Run one step of the one-way Git mirror engine, or two-way import.')
     .description(
-      'The mirroring engine, one-way (MODEL 10): run one step for one release tag vX.Y.Z, or with --all for every ' +
+      'The mirroring engine, one-way (DISTD-16, DISTR-11): run one step for one release tag vX.Y.Z, or with --all for every ' +
         "release of this branch's line from git.history.since (DISTD-08). Steps, in order: " +
         MIRROR_STEPS.join(', ') +
         '. Each step reads the destination first and skips what is done. verify rebuilds the local preview and the ' +

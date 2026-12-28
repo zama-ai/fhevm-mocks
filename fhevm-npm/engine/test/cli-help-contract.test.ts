@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { Command } from 'commander';
+
+import { regKinds, regLookup } from '../base/reg.ts';
 
 import { buildCliProgram, commandNames } from '../cli-options.ts';
 import {
@@ -22,6 +26,71 @@ import { ENFORCED_RULES, mergePluginEnforcedRules } from '../enforced-rules.ts';
 import { getCachedWorkspacePlugins } from '../plugins/config.ts';
 
 const WORKSPACE_ROOT = join(import.meta.dirname, '..', '..', '..');
+const CORE_RULES_ROOT = fileURLToPath(new URL('../../rules', import.meta.url));
+const RULES_ROOTS: readonly string[] = [
+  fileURLToPath(new URL('../../../rules', import.meta.url)),
+  CORE_RULES_ROOT,
+].filter((root) => existsSync(root));
+const KINDS_ROOT = fileURLToPath(new URL('../../skills', import.meta.url));
+
+/** Kind-agnostic regex built dynamically from discovered `reg-<kind>/KIND.json` letters (e.g. VERSD-01, NR-42a.1). */
+const KIND_LETTERS = regKinds({ kindsRoot: KINDS_ROOT })
+  .map((info) => info.letter)
+  .join('');
+const REG_ID_IN_HELP = new RegExp(`\\b(?:[A-Z]+)?[${KIND_LETTERS}]-\\d{2,}[a-z]?(?:\\.\\d+)?\\b`, 'g');
+/** Matches unresolvable external document references that do not exist in `reg`. */
+const DEAD_DOC_REF_IN_HELP = /\bMODEL\s+\d+(?:\.\d+)?\b/g;
+
+/** Collects root, pure groups, runnable groups, and leaf commands so root/group `--help` is scanned too. */
+function collectAllHelpNodes(root: Command, prefix: readonly string[] = []): readonly DocumentedCommand[] {
+  const nodes: DocumentedCommand[] = [{ path: prefix.length === 0 ? root.name() : prefix.join(' '), command: root }];
+  const visit = (group: Command, path: readonly string[]): void => {
+    for (const child of group.commands) {
+      if (child.name() === 'help') continue;
+      const childPath = [...path, child.name()];
+      nodes.push({ path: childPath.join(' '), command: child });
+      if (child.commands.length > 0) visit(child, childPath);
+    }
+  };
+  visit(root, prefix);
+  return nodes;
+}
+
+/** Returns violations for any dead `reg` ID or unresolvable doc reference in rendered `--help` or `metadata.terms`. */
+export function helpReferenceViolations(
+  commands: readonly DocumentedCommand[],
+  metadata: Readonly<Record<string, CommandMetadata>>,
+  exists: (id: string) => boolean,
+): readonly string[] {
+  const violations: string[] = [];
+  for (const { path, command } of commands) {
+    const chunks: string[] = [];
+    command.configureOutput({ writeOut: (s) => chunks.push(s), writeErr: () => {} });
+    command.outputHelp();
+    const rendered = `${command.summary()}\n${chunks.join('')}`;
+
+    for (const match of rendered.matchAll(DEAD_DOC_REF_IN_HELP)) {
+      violations.push(`${path}: unresolvable doc reference '${match[0]}' in --help`);
+    }
+
+    const seen = new Set<string>();
+    for (const match of rendered.matchAll(REG_ID_IN_HELP)) {
+      const id = match[0];
+      if (seen.has(id)) continue;
+      seen.add(id);
+      if (!exists(id)) {
+        violations.push(`${path}: cited reg ID '${id}' in --help does not exist`);
+      }
+    }
+
+    for (const term of metadata[path]?.terms ?? []) {
+      if (!exists(term)) {
+        violations.push(`${path}: COMMAND_METADATA.terms ID '${term}' does not exist`);
+      }
+    }
+  }
+  return violations;
+}
 
 /** Returns all `--help` contract violations across the given documented commands. */
 export function helpContractViolations(commands: readonly DocumentedCommand[]): readonly string[] {
@@ -198,6 +267,28 @@ describe('CLI command metadata contract (synthetic mutants)', () => {
     const violations = metadataViolations(sampleCommand(), metadata);
     assert.ok(violations.some((v) => v.includes("owner 'repo-plugin' requires a non-empty pluginHandler")));
   });
+
+  it('catches dead reg IDs, dead letter-suffixed sub-rules, and unresolvable MODEL references in --help and metadata.terms', () => {
+    const root = new Command('tool');
+    root
+      .command('bad')
+      .summary('Uses ZZZD-99 and NR-42a.99.')
+      .description('See MODEL 10.4 for details (UTF-8 is ignored).')
+      .action(() => {});
+    const cmds = collectDocumentedCommands(root);
+    const meta: Record<string, CommandMetadata> = {
+      bad: { owner: 'core', effects: { writes: 'none', network: false }, exitCodes: EXIT_CHECK, terms: ['NOPE-01'] },
+    };
+    const violations = helpReferenceViolations(cmds, meta, (id) => id === 'NR-42a');
+    assert.ok(violations.some((v) => v.includes("unresolvable doc reference 'MODEL 10.4'")));
+    assert.ok(violations.some((v) => v.includes("cited reg ID 'ZZZD-99'")));
+    assert.ok(violations.some((v) => v.includes("cited reg ID 'NR-42a.99'")));
+    assert.ok(violations.some((v) => v.includes("COMMAND_METADATA.terms ID 'NOPE-01'")));
+    assert.ok(
+      !violations.some((v) => v.includes('UTF-8')),
+      '1-digit non-reg tokens like UTF-8 must not false-positive',
+    );
+  });
 });
 
 describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
@@ -256,6 +347,14 @@ describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
         );
       }
     }
+    for (const [path, entry] of Object.entries(COMMAND_METADATA)) {
+      for (const term of entry.terms ?? []) {
+        assert.ok(
+          regLookup({ id: term, rulesRoot: [CORE_RULES_ROOT], kindsRoot: KINDS_ROOT }).found,
+          `core COMMAND_METADATA['${path}'].terms ID '${term}' must resolve inside core fhevm-npm/rules/`,
+        );
+      }
+    }
   });
 
   it('every documented command renders its Exit codes block in --help output', () => {
@@ -266,6 +365,24 @@ describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
       const rendered = chunks.join('').replaceAll(WORKSPACE_ROOT, '<workspace-root>');
       assert.ok(rendered.includes('Exit codes:'), `${path}: --help output is missing "Exit codes:" section`);
     }
+  });
+
+  it('every reg ID cited in root/group/leaf --help or COMMAND_METADATA.terms exists, and zero dead MODEL refs appear', () => {
+    const mergedMetadata = mergePluginCommandMetadata(plugins);
+    const allNodes = [
+      ...collectAllHelpNodes(buildCliProgram({}, plugins).program),
+      ...collectAllHelpNodes(buildTestEngineProgram(), [TEST_ENGINE_COMMAND]),
+    ];
+    const violations = helpReferenceViolations(
+      allNodes,
+      mergedMetadata,
+      (id) => regLookup({ id, rulesRoot: RULES_ROOTS, kindsRoot: KINDS_ROOT }).found,
+    );
+    assert.equal(
+      violations.length,
+      0,
+      `CLI --help reference violations (${violations.length}):\n${violations.map((v) => `  - ${v}`).join('\n')}`,
+    );
   });
 
   it('commandRules returns enforced rules and REQUIRED_OPTIONS conditions', () => {

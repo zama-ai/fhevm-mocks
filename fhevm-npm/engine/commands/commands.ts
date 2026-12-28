@@ -17,6 +17,7 @@ import {
   collectDocumentedCommands,
   commandRules,
   formatExitCodesHelp,
+  formatTermsHelp,
   mergePluginCommandMetadata,
 } from '../command-metadata.ts';
 import {
@@ -73,6 +74,7 @@ export type CommandDescriptor = {
   readonly owner: CommandOwner;
   readonly pluginHandler?: string | undefined;
   readonly effects: CommandEffects;
+  readonly terms?: readonly string[] | undefined;
   readonly rules: readonly CommandRuleEntry[];
   readonly exitCodes: ExitCodes;
   readonly usageExitNote: string;
@@ -148,6 +150,7 @@ function describeCommand(
     owner: meta.owner,
     ...(meta.pluginHandler === undefined ? {} : { pluginHandler: meta.pluginHandler }),
     effects: meta.effects,
+    ...(meta.terms === undefined || meta.terms.length === 0 ? {} : { terms: meta.terms }),
     rules: commandRules(path, enforcedRules, requiredOptions),
     exitCodes: meta.exitCodes,
     usageExitNote,
@@ -215,6 +218,9 @@ function formatDetail(entry: IndexedCommand): string {
     `Effects: ${formatEffects(d.effects)}`,
   ];
   if (d.effects.notes !== undefined) header.push(`Notes: ${d.effects.notes}`);
+  if (d.terms !== undefined && d.terms.length > 0) {
+    header.push(formatTermsHelp(d.terms).trim());
+  }
   if (d.rules.length > 0) header.push(`Enforces: ${d.rules.map(formatRuleEntry).join(', ')}`);
   const exitBlock = formatExitCodesHelp(d.exitCodes, d.usageExitNote).trimEnd();
   return `${header.join('\n')}\n\n${command.helpInformation().trimEnd()}\n${exitBlock}`;

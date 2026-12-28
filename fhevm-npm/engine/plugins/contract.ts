@@ -54,6 +54,8 @@ export type PluginCliCommandDefinition = {
   readonly needsManifest?: boolean;
   readonly effects: CommandEffects;
   readonly exitCodes: ExitCodes;
+  /** Optional `reg` definition IDs for domain terms used in `--help` (rendered as a `Terms:` footer). */
+  readonly terms?: readonly string[];
   readonly enforcedRules?: readonly RuleId[];
   readonly requiredOptions?: Readonly<Partial<Record<RuleId, RequiredOptions>>>;
   readonly run: (context: PluginCliCommandRunContext) => void | Promise<void>;

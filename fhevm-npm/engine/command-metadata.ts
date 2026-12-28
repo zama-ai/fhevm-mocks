@@ -62,6 +62,15 @@ export const GLOBAL_USAGE_EXIT_NOTE = 'Usage errors (unknown command or option, 
 /** Usage-error convention note for `test-engine` (which uses exitOverride and returns 2). */
 export const TEST_ENGINE_USAGE_EXIT_NOTE = 'Usage errors (unknown command or option, missing argument) exit 2.';
 
+/** Global glossary hint explaining how to resolve ALL-CAPS rule and definition IDs. */
+export const GLOSSARY_HINT =
+  '\nGlossary: look up any ALL-CAPS rule or definition ID (e.g. VERSD-01, DISTD-06) with "fhevm-npm reg <ID>".\n';
+
+/** Formats a command's `terms` definition IDs for `--help` output. */
+export function formatTermsHelp(terms: readonly string[]): string {
+  return `\nTerms: ${terms.join(', ')} (look up with: fhevm-npm reg <ID>)`;
+}
+
 /** Formats a command's `exitCodes` map plus usage note for `--help` output. */
 export function formatExitCodesHelp(exitCodes: ExitCodes, usageNote: string = GLOBAL_USAGE_EXIT_NOTE): string {
   const lines = Object.entries(exitCodes)
@@ -70,7 +79,7 @@ export function formatExitCodesHelp(exitCodes: ExitCodes, usageNote: string = GL
   return `\nExit codes:\n${lines.join('\n')}\n  ${usageNote}\n`;
 }
 
-/** Attaches formatted `Exit codes:` help text to every documented command present in `metadata`. */
+/** Attaches formatted `Terms:` (when declared) and `Exit codes:` help text to every documented command in `metadata`. */
 export function attachExitCodesHelp(
   root: Command,
   prefix: readonly string[] = [],
@@ -80,6 +89,9 @@ export function attachExitCodesHelp(
   for (const { path, command } of collectDocumentedCommands(root, prefix)) {
     const entry = metadata[path];
     if (entry === undefined) continue;
+    if (entry.terms !== undefined && entry.terms.length > 0) {
+      command.addHelpText('after', formatTermsHelp(entry.terms));
+    }
     command.addHelpText('after', formatExitCodesHelp(entry.exitCodes, usageNote));
   }
 }
@@ -134,6 +146,8 @@ export type CommandMetadata = {
   readonly pluginHandler?: string;
   readonly effects: CommandEffects;
   readonly exitCodes: ExitCodes;
+  /** Optional `reg` definition IDs for domain terms used in `--help` (rendered as a `Terms:` footer). */
+  readonly terms?: readonly string[];
 };
 
 const READ_ONLY_OFFLINE: CommandEffects = { writes: 'none', network: false };
@@ -172,25 +186,105 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
   'check package-json': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
   'check package-json-paths': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
   'check workspaces': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check generations': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
+  'check generations': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['GENED-01', 'GENED-02'],
+  },
   'check extraneous': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
   'check installed-optionals': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
   'check docs': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check forge-std-chains': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check distribution guards': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_DECIDABLE_CHECK },
-  'check distribution npm-equals-git': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_DECIDABLE_CHECK },
-  'check distribution exists': { owner: 'core', effects: READ_ONLY_NETWORK, exitCodes: EXIT_DECIDABLE_CHECK },
-  'check distribution git-sync': { owner: 'core', effects: READ_ONLY_NETWORK, exitCodes: EXIT_DECIDABLE_CHECK },
-  'check distribution npm': { owner: 'core', effects: READ_ONLY_NETWORK, exitCodes: EXIT_DECIDABLE_CHECK },
-  'check distribution soldeer': { owner: 'core', effects: READ_ONLY_NETWORK, exitCodes: EXIT_DECIDABLE_CHECK },
-  'check distribution git': { owner: 'core', effects: READ_ONLY_NETWORK, exitCodes: EXIT_DECIDABLE_CHECK },
-  'check generation-parity': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check forge-fhevm-std-parity': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check scripts': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check lockfiles': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check makefile-installs': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check safechain-exclusions': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check consumer-lockfiles': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
+  'check forge-std-chains': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['LIVED-01', 'LIVED-02'],
+  },
+  'check distribution guards': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_DECIDABLE_CHECK,
+    terms: ['DISTD-01', 'DISTD-15'],
+  },
+  'check distribution npm-equals-git': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_DECIDABLE_CHECK,
+    terms: ['DISTD-04', 'DISTD-06', 'DISTD-09'],
+  },
+  'check distribution exists': {
+    owner: 'core',
+    effects: READ_ONLY_NETWORK,
+    exitCodes: EXIT_DECIDABLE_CHECK,
+    terms: ['DISTD-01'],
+  },
+  'check distribution git-sync': {
+    owner: 'core',
+    effects: READ_ONLY_NETWORK,
+    exitCodes: EXIT_DECIDABLE_CHECK,
+    terms: ['DISTD-06', 'DISTD-10', 'DISTD-11', 'DISTD-12', 'DISTD-13'],
+  },
+  'check distribution npm': {
+    owner: 'core',
+    effects: READ_ONLY_NETWORK,
+    exitCodes: EXIT_DECIDABLE_CHECK,
+    terms: ['DISTD-04', 'DISTD-06', 'VERSD-05'],
+  },
+  'check distribution soldeer': {
+    owner: 'core',
+    effects: READ_ONLY_NETWORK,
+    exitCodes: EXIT_DECIDABLE_CHECK,
+    terms: ['DISTD-06', 'VERSD-05'],
+  },
+  'check distribution git': {
+    owner: 'core',
+    effects: READ_ONLY_NETWORK,
+    exitCodes: EXIT_DECIDABLE_CHECK,
+    terms: ['DISTD-06', 'DISTD-09', 'DISTD-16', 'VERSD-05'],
+  },
+  'check generation-parity': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['GENED-01', 'GENED-02'],
+  },
+  'check forge-fhevm-std-parity': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['GENED-01'],
+  },
+  'check scripts': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['TOPOD-06', 'TOPOD-08', 'TOPOD-09', 'TOPOD-10'],
+  },
+  'check lockfiles': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['LOCKD-01', 'LOCKD-02'],
+  },
+  'check makefile-installs': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['TOPOD-04'],
+  },
+  'check safechain-exclusions': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['LOCKD-04'],
+  },
+  'check consumer-lockfiles': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['LOCKD-02', 'CONSD-02'],
+  },
   'check foundry': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
   'check lint-policy': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
   'check cel': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
@@ -208,11 +302,36 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
     effects: { writes: 'none', network: true, flagOverrides: { '--offline': { network: false } } },
     exitCodes: EXIT_CHECK,
   },
-  'check safechain': { owner: 'core', effects: READ_ONLY_NETWORK, exitCodes: EXIT_CHECK },
-  'check fhevm-chains-origin': { owner: 'core', effects: READ_ONLY_NETWORK, exitCodes: EXIT_CHECK },
-  'check fhetest-consistency': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check fhetest-deployments': { owner: 'core', effects: READ_ONLY_NETWORK, exitCodes: EXIT_CHECK },
-  'check host-contract-versions': { owner: 'core', effects: READ_ONLY_NETWORK, exitCodes: EXIT_CHECK },
+  'check safechain': {
+    owner: 'core',
+    effects: READ_ONLY_NETWORK,
+    exitCodes: EXIT_CHECK,
+    terms: ['LOCKD-04'],
+  },
+  'check fhevm-chains-origin': {
+    owner: 'core',
+    effects: READ_ONLY_NETWORK,
+    exitCodes: EXIT_CHECK,
+    terms: ['LIVED-01'],
+  },
+  'check fhetest-consistency': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['LIVED-01', 'LIVED-03'],
+  },
+  'check fhetest-deployments': {
+    owner: 'core',
+    effects: READ_ONLY_NETWORK,
+    exitCodes: EXIT_CHECK,
+    terms: ['LIVED-01', 'LIVED-03'],
+  },
+  'check host-contract-versions': {
+    owner: 'core',
+    effects: READ_ONLY_NETWORK,
+    exitCodes: EXIT_CHECK,
+    terms: ['LIVED-01', 'LIVED-04'],
+  },
 
   // `generate *`
   'generate exports': { owner: 'core', effects: LOCAL_WRITE_WITH_CHECK, exitCodes: EXIT_ACTION },
@@ -231,6 +350,7 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
       },
     },
     exitCodes: EXIT_ACTION,
+    terms: ['VENDD-02', 'VENDD-03', 'VENDD-04'],
   },
   'sync forge-std-doc': { owner: 'core', effects: LOCAL_WRITE_WITH_CHECK, exitCodes: EXIT_ACTION },
   'sync doc-versions': { owner: 'core', effects: LOCAL_WRITE_WITH_CHECK, exitCodes: EXIT_ACTION },
@@ -239,7 +359,12 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
   'sync fhevm-chains': { owner: 'core', effects: { writes: 'local', network: true }, exitCodes: EXIT_ACTION },
   'sync hh-v2-constants': { owner: 'core', effects: LOCAL_WRITE_WITH_CHECK, exitCodes: EXIT_ACTION },
   'sync package-json': { owner: 'core', effects: LOCAL_WRITE_WITH_CHECK, exitCodes: EXIT_ACTION },
-  'bump vendored': { owner: 'core', effects: LOCAL_WRITE_NETWORK_WITH_CHECK, exitCodes: EXIT_ACTION },
+  'bump vendored': {
+    owner: 'core',
+    effects: LOCAL_WRITE_NETWORK_WITH_CHECK,
+    exitCodes: EXIT_ACTION,
+    terms: ['VENDD-03', 'VENDD-04'],
+  },
   'update dependencies': {
     owner: 'core',
     effects: { writes: 'local', network: true, flagOverrides: { '--dry-run': { writes: 'none' } } },
@@ -272,9 +397,24 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
   },
   'list-forge-std-api': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
   'list-path-fields': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
-  'list-lockfiles': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
-  'list-packages': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
-  'list-vendored': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
+  'list-lockfiles': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_ACTION,
+    terms: ['LOCKD-01', 'LOCKD-02', 'LOCKD-03'],
+  },
+  'list-packages': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_ACTION,
+    terms: ['TOPOD-06', 'TOPOD-08', 'TOPOD-09', 'TOPOD-10', 'TOPOD-11', 'TOPOD-12', 'TOPOD-13'],
+  },
+  'list-vendored': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_ACTION,
+    terms: ['VENDD-02', 'VENDD-03', 'VENDD-04', 'VENDD-05'],
+  },
   'path-status': {
     owner: 'core',
     effects: READ_ONLY_OFFLINE,
@@ -300,6 +440,7 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
     owner: 'core',
     effects: { writes: 'none', network: false, flagOverrides: { '--check-npmjs': { network: true } } },
     exitCodes: EXIT_ACTION,
+    terms: ['VERSD-01', 'VERSD-02', 'DISTD-04', 'DISTD-10'],
   },
   'version releases': {
     owner: 'core',
@@ -308,8 +449,14 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
       0: 'releases printed',
       2: 'key has no central version, or git tags cannot be read',
     },
+    terms: ['VERSD-01', 'VERSD-04'],
   },
-  'version check': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
+  'version check': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_CHECK,
+    terms: ['VERSD-01', 'VERSD-02'],
+  },
   'version apply': {
     owner: 'core',
     effects: {
@@ -318,10 +465,16 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
       flagOverrides: { '--dry-run': { writes: 'none' }, '--check-npmjs': { network: true } },
     },
     exitCodes: EXIT_ACTION,
+    terms: ['VERSD-01', 'VERSD-02'],
   },
 
   // Distribution, mirror, and publish
-  'consumer-test': { owner: 'core', effects: READ_ONLY_NETWORK, exitCodes: EXIT_DECIDABLE_CHECK },
+  'consumer-test': {
+    owner: 'core',
+    effects: READ_ONLY_NETWORK,
+    exitCodes: EXIT_DECIDABLE_CHECK,
+    terms: ['DISTD-06', 'DISTD-16'],
+  },
   mirror: {
     owner: 'core',
     effects: {
@@ -336,6 +489,7 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
       1: 'step failed (or import stopped on conflict / owned value / rewritten destination)',
       2: 'not decided (mirror import) or error',
     },
+    terms: ['DISTD-08', 'DISTD-10', 'DISTD-11', 'DISTD-12', 'DISTD-16', 'VERSD-05'],
   },
   'distribution can-publish': {
     owner: 'core',
@@ -345,6 +499,7 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
       1: 'refused by manifest or release-branch check',
       2: 'manifest cannot be read or error',
     },
+    terms: ['DISTD-04', 'DISTD-15', 'GENED-02', 'VERSD-05'],
   },
   'publish order': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
   'publish render': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
@@ -358,7 +513,12 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
     },
     exitCodes: EXIT_CHECK,
   },
-  'publish rehearse': { owner: 'core', effects: { writes: 'local', network: true }, exitCodes: EXIT_ACTION },
+  'publish rehearse': {
+    owner: 'core',
+    effects: { writes: 'local', network: true },
+    exitCodes: EXIT_ACTION,
+    terms: ['DISTD-04', 'VERSD-05'],
+  },
 
   // Consumer tests
   'test-consumer': {
@@ -369,11 +529,13 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
       flagOverrides: { '--list': { writes: 'none', network: false } },
     },
     exitCodes: EXIT_ACTION,
+    terms: ['CONSD-01', 'TOPOD-05', 'TOPOD-08'],
   },
   'test-consumer-regenerate-package-lock': {
     owner: 'core',
     effects: { writes: 'local', network: true },
     exitCodes: EXIT_ACTION,
+    terms: ['CONSD-01', 'LOCKD-02'],
   },
 
   // `test-engine *`
@@ -456,6 +618,7 @@ export function mergePluginCommandMetadata(
       ...(tier === 'repo' ? { pluginHandler: pluginName } : {}),
       effects: definition.effects,
       exitCodes: definition.exitCodes,
+      ...(definition.terms === undefined || definition.terms.length === 0 ? {} : { terms: definition.terms }),
     };
   }
   return merged;
