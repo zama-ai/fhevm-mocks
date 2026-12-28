@@ -1501,7 +1501,10 @@ Catalog format:
   version
     .command('list')
     .summary('List published packages with central versions and destinations.')
-    .description('List every published package with its version and where it ships.')
+    .description(
+      'List every published package with its authoritative central version from versions.json (VERSD-01), its derived ' +
+        'package.json version (VERSD-02), and its distribution channels (npm, npm:none, git:one-way, git:two-way, soldeer).',
+    )
     .option('--check-npmjs', 'ask registry.npmjs.org whether each npm-distributed version is published', false)
     .option('--json', 'print the entries as JSON instead of a table', false)
     .option(
