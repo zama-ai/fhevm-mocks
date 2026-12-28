@@ -79,7 +79,49 @@ export function formatExitCodesHelp(exitCodes: ExitCodes, usageNote: string = GL
   return `\nExit codes:\n${lines.join('\n')}\n  ${usageNote}\n`;
 }
 
-/** Attaches formatted `Terms:` (when declared) and `Exit codes:` help text to every documented command in `metadata`. */
+export type MaxCommandEffects = {
+  readonly writes: WriteScope;
+  readonly network: boolean;
+};
+
+const WRITE_RANK: Readonly<Record<WriteScope, number>> = {
+  none: 0,
+  local: 1,
+  remote: 2,
+};
+
+/** Computes the worst-case `{ writes, network }` profile across base effects and all `flagOverrides`. */
+export function maxEffects(effects: CommandEffects): MaxCommandEffects {
+  let writes: WriteScope = effects.writes;
+  let network = effects.network;
+  for (const override of Object.values(effects.flagOverrides ?? {})) {
+    if (override.writes !== undefined && WRITE_RANK[override.writes] > WRITE_RANK[writes]) {
+      writes = override.writes;
+    }
+    if (override.network === true) {
+      network = true;
+    }
+  }
+  return { writes, network };
+}
+
+/** Formats a command's `Effects:` block (multi-line when `flagOverrides` exist) for `--help` and `commands <path>`. */
+export function formatEffectsHelp(effects: CommandEffects): string {
+  const base = [`writes:${effects.writes}`, `network:${effects.network ? 'yes' : 'no'}`];
+  if (effects.interactive === true) base.push('interactive:yes');
+  const lines = [`Effects: ${base.join(' | ')}`];
+  for (const [flag, over] of Object.entries(effects.flagOverrides ?? {})) {
+    const parts: string[] = [];
+    if (over.writes !== undefined) parts.push(`writes:${over.writes}`);
+    if (over.network !== undefined) parts.push(`network:${over.network ? 'yes' : 'no'}`);
+    if (parts.length > 0) {
+      lines.push(`  with ${flag}: ${parts.join(', ')}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+/** Attaches formatted `Effects:`, `Terms:` (when declared), and `Exit codes:` help text to every documented command. */
 export function attachExitCodesHelp(
   root: Command,
   prefix: readonly string[] = [],
@@ -89,6 +131,7 @@ export function attachExitCodesHelp(
   for (const { path, command } of collectDocumentedCommands(root, prefix)) {
     const entry = metadata[path];
     if (entry === undefined) continue;
+    command.addHelpText('after', `\n${formatEffectsHelp(entry.effects)}`);
     if (entry.terms !== undefined && entry.terms.length > 0) {
       command.addHelpText('after', formatTermsHelp(entry.terms));
     }
@@ -648,7 +691,7 @@ export function metadataViolations(
   const violations: string[] = [];
   const documentedPaths = new Set(commands.map((entry) => entry.path));
 
-  for (const { path } of commands) {
+  for (const { path, command } of commands) {
     const entry = metadata[path];
     if (entry === undefined) {
       violations.push(`${path}: missing entry in COMMAND_METADATA`);
@@ -665,6 +708,13 @@ export function metadataViolations(
     const isReadOnlyCheck = path === 'check' || path.startsWith('check ') || READ_ONLY_CHECKS.has(path);
     if (isReadOnlyCheck && entry.effects.writes !== 'none') {
       violations.push(`${path}: check command must declare effects.writes === 'none' (got '${entry.effects.writes}')`);
+    }
+
+    for (const flag of Object.keys(entry.effects.flagOverrides ?? {})) {
+      const hasOption = command.options.some((opt) => opt.long === flag || opt.short === flag);
+      if (!hasOption) {
+        violations.push(`${path}: effects.flagOverrides['${flag}'] names no option on this command`);
+      }
     }
 
     const codes = Object.entries(entry.exitCodes);

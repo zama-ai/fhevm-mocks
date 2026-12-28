@@ -12,12 +12,15 @@ import {
   type CommandRuleEntry,
   type DocumentedCommand,
   type ExitCodes,
+  type MaxCommandEffects,
   GLOBAL_USAGE_EXIT_NOTE,
   TEST_ENGINE_USAGE_EXIT_NOTE,
   collectDocumentedCommands,
   commandRules,
+  formatEffectsHelp,
   formatExitCodesHelp,
   formatTermsHelp,
+  maxEffects,
   mergePluginCommandMetadata,
 } from '../command-metadata.ts';
 import {
@@ -73,7 +76,7 @@ export type CommandDescriptor = {
   readonly description: string;
   readonly owner: CommandOwner;
   readonly pluginHandler?: string | undefined;
-  readonly effects: CommandEffects;
+  readonly effects: CommandEffects & { readonly max: MaxCommandEffects };
   readonly terms?: readonly string[] | undefined;
   readonly rules: readonly CommandRuleEntry[];
   readonly exitCodes: ExitCodes;
@@ -149,7 +152,7 @@ function describeCommand(
     description: command.description(),
     owner: meta.owner,
     ...(meta.pluginHandler === undefined ? {} : { pluginHandler: meta.pluginHandler }),
-    effects: meta.effects,
+    effects: { ...meta.effects, max: maxEffects(meta.effects) },
     ...(meta.terms === undefined || meta.terms.length === 0 ? {} : { terms: meta.terms }),
     rules: commandRules(path, enforcedRules, requiredOptions),
     exitCodes: meta.exitCodes,
@@ -195,27 +198,12 @@ function formatRuleEntry(rule: CommandRuleEntry): string {
   return conditions.length === 0 ? rule.ruleId : `${rule.ruleId} (${conditions.join(', ')})`;
 }
 
-function formatEffects(effects: CommandEffects): string {
-  const parts = [`writes:${effects.writes}`, `network:${effects.network ? 'yes' : 'no'}`];
-  if (effects.interactive === true) parts.push('interactive:yes');
-  if (effects.flagOverrides !== undefined) {
-    const overrides = Object.entries(effects.flagOverrides).map(([flag, over]) => {
-      const sub: string[] = [];
-      if (over.writes !== undefined) sub.push(`writes:${over.writes}`);
-      if (over.network !== undefined) sub.push(`network:${over.network ? 'yes' : 'no'}`);
-      return `${flag} -> ${sub.join(', ')}`;
-    });
-    if (overrides.length > 0) parts.push(`overrides: ${overrides.join('; ')}`);
-  }
-  return parts.join(' | ');
-}
-
 function formatDetail(entry: IndexedCommand): string {
   const { descriptor: d, command } = entry;
   const header: string[] = [
     `Command: ${d.usage}`,
     `Owner: ${d.pluginHandler === undefined ? d.owner : `${d.owner} (handler: ${d.pluginHandler})`}`,
-    `Effects: ${formatEffects(d.effects)}`,
+    formatEffectsHelp(d.effects),
   ];
   if (d.effects.notes !== undefined) header.push(`Notes: ${d.effects.notes}`);
   if (d.terms !== undefined && d.terms.length > 0) {

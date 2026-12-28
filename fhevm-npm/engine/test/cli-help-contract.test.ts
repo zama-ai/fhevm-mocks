@@ -17,6 +17,7 @@ import {
   MAX_SUMMARY_LENGTH,
   collectDocumentedCommands,
   commandRules,
+  maxEffects,
   mergePluginCommandMetadata,
   metadataViolations,
 } from '../command-metadata.ts';
@@ -268,6 +269,37 @@ describe('CLI command metadata contract (synthetic mutants)', () => {
     assert.ok(violations.some((v) => v.includes("owner 'repo-plugin' requires a non-empty pluginHandler")));
   });
 
+  it('catches a flagOverrides key naming no option on the command', () => {
+    const metadata: Record<string, CommandMetadata> = {
+      'check names': {
+        owner: 'core',
+        effects: { writes: 'none', network: false, flagOverrides: { '--ghost': { network: true } } },
+        exitCodes: EXIT_CHECK,
+      },
+    };
+    const violations = metadataViolations(sampleCommand(), metadata);
+    assert.ok(violations.some((v) => v.includes("effects.flagOverrides['--ghost'] names no option on this command")));
+  });
+
+  it('maxEffects computes worst-case writes and network across base and flagOverrides', () => {
+    assert.deepEqual(
+      maxEffects({ writes: 'none', network: false, flagOverrides: { '--check-npmjs': { network: true } } }),
+      { writes: 'none', network: true },
+    );
+    assert.deepEqual(
+      maxEffects({
+        writes: 'local',
+        network: true,
+        flagOverrides: { '--check': { writes: 'none' }, '--local': { network: false } },
+      }),
+      { writes: 'local', network: true },
+    );
+    assert.deepEqual(
+      maxEffects({ writes: 'local', network: false, flagOverrides: { '--push': { writes: 'remote' } } }),
+      { writes: 'remote', network: false },
+    );
+  });
+
   it('catches dead reg IDs, dead letter-suffixed sub-rules, and unresolvable MODEL references in --help and metadata.terms', () => {
     const root = new Command('tool');
     root
@@ -357,12 +389,17 @@ describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
     }
   });
 
-  it('every documented command renders its Exit codes block in --help output', () => {
+  it('every documented command renders its Effects and Exit codes blocks in --help output', () => {
     for (const { path, command } of allCommands) {
       const chunks: string[] = [];
       command.configureOutput({ writeOut: (s) => chunks.push(s), writeErr: () => {} });
       command.outputHelp();
       const rendered = chunks.join('').replaceAll(WORKSPACE_ROOT, '<workspace-root>');
+      assert.equal(
+        (rendered.match(/^Effects:/gm) ?? []).length,
+        1,
+        `${path}: --help output must render "Effects:" exactly once`,
+      );
       assert.ok(rendered.includes('Exit codes:'), `${path}: --help output is missing "Exit codes:" section`);
     }
   });
