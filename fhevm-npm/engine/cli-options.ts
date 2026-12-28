@@ -1404,6 +1404,17 @@ Why:
     )
     .option('--rule', 'with "commands check --rule": inspect the runnable "check --rule" command', false)
     .option('--json', 'print deterministic JSON descriptors instead of text', false)
+    .addHelpText(
+      'after',
+      `
+Catalog format:
+  <usage>  [<owner> | writes:<scope> | net:<yes|no> | <rules>]  <summary>
+    owner   core (ships with the core engine) or repo-plugin (provided by the host repository)
+    writes  none (read-only), local (modifies local files), or remote (pushes/publishes externally)
+    net     yes (performs network I/O) or no (offline); run "commands <path>" to see flag overrides (e.g. --check -> writes:none)
+    rules   comma-separated rule IDs enforced by this command (omitted when none)
+`,
+    )
     .action(
       (
         path: readonly string[],
