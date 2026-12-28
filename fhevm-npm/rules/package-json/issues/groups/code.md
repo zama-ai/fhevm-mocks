@@ -81,7 +81,7 @@ Severity: medium.
 #### Gap
 
 `consumerPackageType` (`fhevm-npm/base/checks/package-json.ts`) reads the key's folder name. The registered consumers
-outside a `test-consumer/` folder (`./fhevm-npm-cli test-consumer --list`: the `[CJS]` Hardhat 2 template, the `[ESM]`
+outside a `test-consumer/` folder (`./fhevm-npm-cli list-consumers`: the `[CJS]` Hardhat 2 template, the `[ESM]`
 Hardhat 3 template) are outside the check. PKGFR-02.3, NR-54 and the manifest loader's `consumerTests` check catch a
 consumer that declares no format of its registration, but one that declares a `require` or `import` key can set the
 other `package.json#type` and pass.

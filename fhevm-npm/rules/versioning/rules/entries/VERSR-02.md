@@ -26,7 +26,7 @@ file is a `generated` element of the package with a `versionPattern`
 the version. An existing file the pattern does not match breaks VERSR-02.3.
 
 **VERSR-02.4** In the lockfile of each isolated consumer (a standalone project that
-`./fhevm-npm-cli test-consumer --list` marks `lock: committed`), a node `node_modules/<name>` that resolves to its
+`./fhevm-npm-cli list-consumers` marks `lock: committed`), a node `node_modules/<name>` that resolves to its
 folder has `version` equal to its central version; when that node is a link, the node its `resolved` path names has it.
 
 **VERSR-02.5** Every source file listed in `npm-manifest.json#versioning.derivedVersionSpots` holds the central version

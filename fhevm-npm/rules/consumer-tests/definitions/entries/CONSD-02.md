@@ -15,4 +15,4 @@ An isolated consumer run is the installation and execution of a CONSD-01 registe
 ## Test
 
 `./fhevm-npm-cli test-consumer <selector> --run --ci -vv` (with `<selector>` from
-`./fhevm-npm-cli test-consumer --list`) prints the temporary directory, install step, and test execution.
+`./fhevm-npm-cli list-consumers`) prints the temporary directory, install step, and test execution.

@@ -20,7 +20,7 @@ consumers.
 
 ## Look up
 
-- `./fhevm-npm-cli test-consumer --list`: every registered consumer and the payloads it tests.
+- `./fhevm-npm-cli list-consumers`: every registered consumer and the payloads it tests.
 
 ## Verify
 

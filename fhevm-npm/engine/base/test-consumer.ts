@@ -93,9 +93,13 @@ export type PrepareTestConsumerOptions = {
   readonly force: boolean;
   readonly buildLinkedDependencies: boolean;
   readonly run: boolean;
-  readonly list: boolean;
   readonly ci: boolean;
   readonly verbosity: Verbosity;
+};
+
+export type ListTestConsumersOptions = {
+  readonly workspaceRoot: string;
+  readonly manifest: NpmManifest;
 };
 
 export type RegenerateTestConsumerPackageLocksOptions = {
@@ -115,13 +119,15 @@ const outputMarker = '.fhevm-npm-test-consumer.json';
 const managedRootMarker = '.fhevm-npm-test-consumer-root.json';
 const managedOutputRoot = join(tmpdir(), 'fhevm-npm-test-consumer');
 
+export function listTestConsumers(options: ListTestConsumersOptions): void {
+  const packages = loadPackages(options.workspaceRoot, options.manifest);
+  const targets = resolveTestConsumerTargets(options.workspaceRoot, packages);
+  printTargets(targets);
+}
+
 export function prepareTestConsumer(options: PrepareTestConsumerOptions): void {
   const packages = loadPackages(options.workspaceRoot, options.manifest);
   const targets = resolveTestConsumerTargets(options.workspaceRoot, packages);
-  if (options.list) {
-    printTargets(targets);
-    return;
-  }
   const selected = selectTargetsToRun(targets, options.packageSelector, options.all, packages);
   for (const target of selected) {
     const testScript = target.source.packageJson.scripts?.test;
@@ -738,7 +744,9 @@ export function selectTargetsToRun(
     return targets;
   }
   if (selector === undefined) {
-    throw new Error("test-consumer requires a package selector or '--all'; use '--list' to see available consumers");
+    throw new Error(
+      "test-consumer requires a package selector or '--all'; run 'list-consumers' to see available consumers",
+    );
   }
   return selectTestConsumerTargets(targets, selector, packages);
 }
@@ -762,10 +770,10 @@ export function selectTestConsumerTargets(
       throw new Error(
         `'${unregistered.key}' is a manifest package but no payload registers it as a consumer test; add it to ` +
           `the 'cjs' or 'esm' array of 'consumerTests' on the published package it tests, or use one of the ` +
-          `registered consumers listed by 'test-consumer --list'`,
+          `registered consumers listed by 'list-consumers'`,
       );
     }
-    throw new Error(`No test consumer matches '${selector}'. Use 'test-consumer --list' to see available consumers.`);
+    throw new Error(`No test consumer matches '${selector}'. Run 'list-consumers' to see available consumers.`);
   }
   // Ambiguity is a property of what the selector HIT, not of everything a matched target is registered
   // by: a consumer named directly is one suite however many payloads share it, while a name that reaches

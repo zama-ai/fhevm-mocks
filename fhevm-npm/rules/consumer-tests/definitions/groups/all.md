@@ -17,7 +17,7 @@ payload. `consumerTests` is the sole registry: an unlisted folder or `file:` dep
 
 #### Test
 
-`./fhevm-npm-cli test-consumer --list` prints every registered consumer.
+`./fhevm-npm-cli list-consumers` prints every registered consumer.
 
 <a id="consd-02"></a>
 
@@ -33,7 +33,7 @@ An isolated consumer run is the installation and execution of a CONSD-01 registe
 #### Test
 
 `./fhevm-npm-cli test-consumer <selector> --run --ci -vv` (with `<selector>` from
-`./fhevm-npm-cli test-consumer --list`) prints the temporary directory, install step, and test execution.
+`./fhevm-npm-cli list-consumers`) prints the temporary directory, install step, and test execution.
 
 <a id="consd-03"></a>
 
@@ -49,4 +49,4 @@ CJS, `.mts` for ESM) on a one-line import of an installed DISTD-04 npm-distribut
 #### Test
 
 `./fhevm-npm-cli test-consumer <selector> --run --ci -vv` (with `<selector>` from
-`./fhevm-npm-cli test-consumer --list`) logs each declaration probe it runs.
+`./fhevm-npm-cli list-consumers`) logs each declaration probe it runs.

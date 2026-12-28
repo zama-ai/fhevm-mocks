@@ -15,4 +15,4 @@ CJS, `.mts` for ESM) on a one-line import of an installed DISTD-04 npm-distribut
 ## Test
 
 `./fhevm-npm-cli test-consumer <selector> --run --ci -vv` (with `<selector>` from
-`./fhevm-npm-cli test-consumer --list`) logs each declaration probe it runs.
+`./fhevm-npm-cli list-consumers`) logs each declaration probe it runs.

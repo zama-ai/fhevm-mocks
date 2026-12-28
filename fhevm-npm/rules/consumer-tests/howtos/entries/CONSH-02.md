@@ -9,5 +9,5 @@ fixes:
 ---
 
 1. Run `./fhevm-npm-cli test-consumer-regenerate-package-lock <selector>`, where `<selector>` (from
-   `./fhevm-npm-cli test-consumer --list`) is the standalone consumer key, npm-distributed payload key, or dev owner
+   `./fhevm-npm-cli list-consumers`) is the standalone consumer key, npm-distributed payload key, or dev owner
    key.

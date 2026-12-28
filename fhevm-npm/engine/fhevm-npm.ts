@@ -48,6 +48,7 @@ import { generateChainConstantsCommand } from './commands/generate-chain-constan
 import { generateExportsCommand } from './commands/generate-exports.ts';
 import { cleanForgeDependencies } from './commands/clean-forge-dependencies.ts';
 import { installForgeDependencies } from './commands/install-forge-dependencies.ts';
+import { listConsumers } from './commands/list-consumers.ts';
 import { listForgeStdApi } from './commands/list-forge-std-api.ts';
 import { listLockfiles } from './commands/list-lockfiles.ts';
 import { listPackages } from './commands/list-packages.ts';
@@ -302,6 +303,10 @@ async function run(options: ParsedRun, plugins: readonly RepoRulesPlugin[]): Pro
     if (report.violations.length > 0) process.exitCode = 1;
     return;
   }
+  if (options.command === 'list-consumers') {
+    listConsumers({ workspaceRoot: options.workspaceRoot, manifest });
+    return;
+  }
   if (options.command === 'list-forge-std-api') {
     listForgeStdApi(options.workspaceRoot);
     return;
@@ -554,7 +559,6 @@ async function run(options: ParsedRun, plugins: readonly RepoRulesPlugin[]): Pro
       force: options.force,
       buildLinkedDependencies: options.buildLinkedDependencies,
       run: options.run,
-      list: options.list,
       ci: options.ci,
       verbosity: options.verbosity,
     });

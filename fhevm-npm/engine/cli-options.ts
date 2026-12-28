@@ -73,6 +73,7 @@ export type CliOptions = {
     | 'generate-exports'
     | 'plugin-command'
     | 'install-forge-dependencies'
+    | 'list-consumers'
     | 'list-forge-std-api'
     | 'list-lockfiles'
     | 'list-packages'
@@ -136,6 +137,7 @@ export type CliOptions = {
       readonly dryRun: boolean;
       readonly force: boolean;
     }
+  | { readonly command: 'list-consumers' }
   | { readonly command: 'list-forge-std-api' }
   | { readonly command: 'list-path-fields' }
   | {
@@ -294,7 +296,6 @@ export type CliOptions = {
       readonly force: boolean;
       readonly buildLinkedDependencies: boolean;
       readonly run: boolean;
-      readonly list: boolean;
       readonly ci: boolean;
     }
 );
@@ -311,7 +312,6 @@ type RawTestConsumerOptions = {
   readonly force: boolean;
   readonly buildLinkedDependencies: boolean;
   readonly run: boolean;
-  readonly list: boolean;
   readonly ci: boolean;
 };
 
@@ -478,6 +478,7 @@ export function buildCliProgram(
   let installAllForgeDependencies = false;
   let cleanForgeDependencies:
     { readonly packageSelector?: string; readonly dryRun: boolean; readonly force: boolean } | undefined;
+  let listConsumersSelected = false;
   let listForgeStdApiSelected = false;
   let listPathFieldsSelected = false;
   let listPackagesSelected = false;
@@ -577,7 +578,6 @@ export function buildCliProgram(
         readonly force: boolean;
         readonly buildLinkedDependencies: boolean;
         readonly run: boolean;
-        readonly list: boolean;
         readonly ci: boolean;
       }
     | undefined;
@@ -1309,6 +1309,15 @@ Why:
       listLockfilesSelected = { downloaded: options.downloaded };
     });
   program
+    .command('list-consumers')
+    .summary('List every registered consumer test project with its payload and lockfile.')
+    .description(
+      'List every registered consumer in npm-manifest.json#consumerTests with its payload, dev owner, format, and lockfile.',
+    )
+    .action(() => {
+      listConsumersSelected = true;
+    });
+  program
     .command('list-packages')
     .summary('List packages declared in npm-manifest.json or discovered on disk.')
     .description('List every package the manifest knows about, with its kind.')
@@ -1782,8 +1791,7 @@ ${GLOSSARY_HINT}`,
     .command('test-consumer')
     .summary('Install and run isolated consumer test projects for payloads.')
     .description('Install a test project that uses a package the way a real user would.')
-    .argument('[package]', "optional consumer key, package name, payload, or dev owner (from 'test-consumer --list')")
-    .option('-l, --list', 'list every registered consumer with its payload, owner, format and lockfile', false)
+    .argument('[package]', "optional consumer key, package name, payload, or dev owner (from 'list-consumers')")
     .option('-a, --all', 'run every registered consumer, serially, in source order', false)
     .option('-o, --output <path>', 'persistent installation directory')
     .option('--test-file <path>', "select one fixture-relative file for the consumer's 'test:file' script")
@@ -1808,7 +1816,6 @@ ${GLOSSARY_HINT}`,
         force: options.force,
         buildLinkedDependencies: options.buildLinkedDependencies,
         run: options.run,
-        list: options.list,
         ci: options.ci,
       };
     });
@@ -1816,7 +1823,7 @@ ${GLOSSARY_HINT}`,
     .command('test-consumer-regenerate-package-lock')
     .summary('Regenerate package-lock.json for standalone consumer tests.')
     .description('Rebuild the package-lock.json of the standalone test projects.')
-    .argument('[package]', "optional consumer fixture or dev-owner selector (from 'test-consumer --list')")
+    .argument('[package]', "optional consumer fixture or dev-owner selector (from 'list-consumers')")
     .option(
       '--fresh',
       'resolve every dependency again from no lock, instead of updating the committed one; moves every in-range version',
@@ -1904,6 +1911,7 @@ ${GLOSSARY_HINT}`,
       !installAllForgeDependencies &&
       forgeDependencyPackageSelector === undefined &&
       cleanForgeDependencies === undefined &&
+      !listConsumersSelected &&
       !listForgeStdApiSelected &&
       !listPathFieldsSelected &&
       !listPackagesSelected &&
@@ -2228,6 +2236,15 @@ ${GLOSSARY_HINT}`,
         verbosity: options.verbose,
         sortPackageJson: false,
         ...testConsumer,
+      };
+    }
+    if (listConsumersSelected) {
+      return {
+        command: 'list-consumers',
+        workspaceRoot,
+        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
+        verbosity: options.verbose,
+        sortPackageJson: false,
       };
     }
     if (listForgeStdApiSelected) {

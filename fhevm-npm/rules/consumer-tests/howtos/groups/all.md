@@ -11,7 +11,7 @@ This page holds the full text of every live how-to of [README.md](../README.md),
 > To build linked dependencies and run isolated consumer tests in CI mode (CONSR-02.1, CONSR-02.2, CONSR-03.1, CONSR-03.2).
 
 1. Run `./fhevm-npm-cli test-consumer <selector> --build-linked-dependencies --run --ci`, where `<selector>` (from
-   `./fhevm-npm-cli test-consumer --list`) is a registered consumer key, npm-distributed payload key, dev owner key,
+   `./fhevm-npm-cli list-consumers`) is a registered consumer key, npm-distributed payload key, dev owner key,
    or `--all`.
 
 <a id="consh-02"></a>
@@ -23,5 +23,5 @@ This page holds the full text of every live how-to of [README.md](../README.md),
 Fixes: CONSR-01.3.
 
 1. Run `./fhevm-npm-cli test-consumer-regenerate-package-lock <selector>`, where `<selector>` (from
-   `./fhevm-npm-cli test-consumer --list`) is the standalone consumer key, npm-distributed payload key, or dev owner
+   `./fhevm-npm-cli list-consumers`) is the standalone consumer key, npm-distributed payload key, or dev owner
    key.

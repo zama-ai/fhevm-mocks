@@ -14,4 +14,4 @@ payload. `consumerTests` is the sole registry: an unlisted folder or `file:` dep
 
 ## Test
 
-`./fhevm-npm-cli test-consumer --list` prints every registered consumer.
+`./fhevm-npm-cli list-consumers` prints every registered consumer.

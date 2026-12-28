@@ -10,7 +10,7 @@ short: The `package-lock.json` of a registered consumer that is no member; a reg
 
 A registered consumer is an entry of the TOPOD-03 workspace manifest that some entry's
 `npm-manifest.json#packages.<key>.consumerTests.cjs` or `.esm` lists, whatever its kind: one line of
-`./fhevm-npm-cli test-consumer --list`.
+`./fhevm-npm-cli list-consumers`.
 
 A consumer lockfile is the LOCKD-01 committed lockfile `package-lock.json` of a registered consumer that is no TOPOD-05
 member. `test-consumer` installs from it with `npm ci`; who may write it: LOCKR-01.3.
@@ -22,6 +22,6 @@ member. `test-consumer` installs from it with `npm ci`; who may write it: LOCKR-
 ## Examples
 
 - ✅ `hardhat/v3/plugin/test-consumer/esm/package-lock.json`.
-- ❌ `./hardhat/v3/fhevm-hardhat-template/pkg`: a registered consumer, but a member; `test-consumer --list` prints
+- ❌ `./hardhat/v3/fhevm-hardhat-template/pkg`: a registered consumer, but a member; `list-consumers` prints
   `lock: fresh (workspace member)`, and it holds no lockfile (LOCKR-01.2).
 - ❌ `./hardhat/v3/e2e`: a TOPOD-10 internal consumer that no `consumerTests` lists.

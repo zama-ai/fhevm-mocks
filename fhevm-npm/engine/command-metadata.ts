@@ -395,6 +395,12 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
       2: 'error',
     },
   },
+  'list-consumers': {
+    owner: 'core',
+    effects: READ_ONLY_OFFLINE,
+    exitCodes: EXIT_ACTION,
+    terms: ['CONSD-01', 'LOCKD-02', 'TOPOD-08'],
+  },
   'list-forge-std-api': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
   'list-path-fields': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_ACTION },
   'list-lockfiles': {
@@ -523,11 +529,7 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
   // Consumer tests
   'test-consumer': {
     owner: 'core',
-    effects: {
-      writes: 'local',
-      network: true,
-      flagOverrides: { '--list': { writes: 'none', network: false } },
-    },
+    effects: { writes: 'local', network: true },
     exitCodes: EXIT_ACTION,
     terms: ['CONSD-01', 'TOPOD-05', 'TOPOD-08'],
   },
