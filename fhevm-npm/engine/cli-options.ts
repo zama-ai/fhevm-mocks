@@ -9,10 +9,19 @@ import { resolve } from 'node:path';
 
 import { defaultWorkspaceRoot } from './base/paths.ts';
 import { jsonBooksPhrase } from './base/json-rule-books.ts';
-import { ENFORCED_RULES, REQUIRED_OPTIONS, type RuleId } from './enforced-rules.ts';
+import {
+  ENFORCED_RULES,
+  REQUIRED_OPTIONS,
+  type RequiredOptions,
+  type RuleId,
+  mergePluginEnforcedRules,
+  mergePluginRequiredOptions,
+} from './enforced-rules.ts';
 import type { CommandsQuery } from './commands/commands.ts';
 import type { CommandOwner } from './command-metadata.ts';
-import { attachExitCodesHelp } from './command-metadata.ts';
+import { attachExitCodesHelp, mergePluginCommandMetadata } from './command-metadata.ts';
+import { getCachedWorkspacePlugins } from './plugins/config.ts';
+import { type PluginCliCommandDefinition, type RepoRulesPlugin, collectPluginCommands } from './plugins/contract.ts';
 import { type AuditLevel, auditLevels, isAuditLevel } from './base/publish-audit.ts';
 import { type Verbosity, increaseVerbosity } from './base/verbosity.ts';
 
@@ -37,7 +46,6 @@ export const commandNames = [
   'test-ports',
   'env-vars',
   'commit-scope',
-  'cleartext-config',
   'generations',
   'generation-parity',
   'forge-fhevm-std-parity',
@@ -57,14 +65,13 @@ export type CliOptions = {
     | 'check-fhetest-deployments'
     | 'check-host-contract-versions'
     | 'check-fhetest-consistency'
-    | 'check-deployments'
     | 'check-md-links'
     | 'check-safechain'
     | 'check-vendored-origin'
     | 'clean-forge-dependencies'
     | 'generate-chain-constants'
-    | 'generate-cleartext-config'
     | 'generate-exports'
+    | 'plugin-command'
     | 'install-forge-dependencies'
     | 'list-forge-std-api'
     | 'list-lockfiles'
@@ -113,8 +120,15 @@ export type CliOptions = {
   | { readonly command: CommandName }
   | { readonly command: 'check-vendored-origin'; readonly packageSelector?: string }
   | { readonly command: 'generate-chain-constants'; readonly check: boolean }
-  | { readonly command: 'generate-cleartext-config'; readonly check: boolean }
   | { readonly command: 'generate-exports'; readonly exportManifestFile: string; readonly check: boolean }
+  | {
+      readonly command: 'plugin-command';
+      readonly pluginName: string;
+      readonly pluginCommand: PluginCliCommandDefinition;
+      readonly args: readonly (string | readonly string[] | undefined)[];
+      readonly options: Readonly<Record<string, unknown>>;
+      readonly check: boolean;
+    }
   | { readonly command: 'install-forge-dependencies'; readonly packageSelector?: string }
   | {
       readonly command: 'clean-forge-dependencies';
@@ -241,7 +255,6 @@ export type CliOptions = {
       readonly command: 'check-host-contract-versions';
       readonly chain?: string;
     }
-  | { readonly command: 'check-deployments'; readonly base?: string }
   | { readonly command: 'check-md-links'; readonly offline: boolean }
   | { readonly command: 'check-safechain'; readonly minAgeHours: number }
   | { readonly command: 'update-dependencies'; readonly minAgeHours: number; readonly dryRun: boolean }
@@ -328,10 +341,13 @@ class RuleIdAnswered extends Error {
 export type ParsedRun = CliOptions & { readonly commandPath: string };
 
 /** Parses the command line, or answers `--rule-id` without parsing the rest. */
-export function parseCli(argv: readonly string[]): ParsedRun | RuleIdAnswer {
+export function parseCli(
+  argv: readonly string[],
+  plugins: readonly RepoRulesPlugin[] = getCachedWorkspacePlugins(),
+): ParsedRun | RuleIdAnswer {
   const ran: { commandPath?: string } = {};
   try {
-    const options = parseCliOptions(argv, ran);
+    const options = parseCliOptions(argv, ran, plugins);
     return { ...options, commandPath: ran.commandPath ?? '' };
   } catch (error) {
     if (error instanceof RuleIdAnswered) return error.answer;
@@ -354,9 +370,10 @@ export function addRuleIdOption(
   group: Command,
   table: Readonly<Record<string, readonly RuleId[]>>,
   onRun: (commandPath: string) => void = () => {},
+  requiredOptions: Readonly<Record<string, Readonly<Partial<Record<RuleId, RequiredOptions>>>>> = REQUIRED_OPTIONS,
 ): void {
   const leaves = new Set<string>();
-  addRuleIdOptionBelow(group, table, [], leaves, onRun);
+  addRuleIdOptionBelow(group, table, [], leaves, onRun, requiredOptions);
   const unknown = Object.keys(table).filter((key) => !leaves.has(key));
   if (unknown.length > 0) {
     throw new Error(`ENFORCED_RULES names ${unknown.map((key) => `'${key}'`).join(', ')}, which is no command`);
@@ -369,12 +386,13 @@ function addRuleIdOptionBelow(
   path: readonly string[],
   leaves: Set<string>,
   onRun: (commandPath: string) => void,
+  requiredOptions: Readonly<Record<string, Readonly<Partial<Record<RuleId, RequiredOptions>>>>>,
 ): void {
   group.helpCommand(false);
   for (const command of group.commands) {
     const commandPath = [...path, command.name()];
     if (command.commands.length > 0) {
-      addRuleIdOptionBelow(command, table, commandPath, leaves, onRun);
+      addRuleIdOptionBelow(command, table, commandPath, leaves, onRun, requiredOptions);
       continue;
     }
     const key = commandPath.join(' ');
@@ -395,7 +413,7 @@ function addRuleIdOptionBelow(
         return;
       }
       const given = command.opts<Record<string, unknown>>();
-      const needed = REQUIRED_OPTIONS[key]?.[id as RuleId];
+      const needed = requiredOptions[key]?.[id as RuleId];
       const isSet = (option: string): boolean => ![undefined, false, ''].includes(given[option] as never);
       const enforced =
         ids.includes(id as RuleId) && (needed?.given ?? []).every(isSet) && !(needed?.absent ?? []).some(isSet);
@@ -423,7 +441,10 @@ export type BuiltCliProgram = {
  * Each built program is single-use for parsing: call `program.parse([...argv], { from: 'user' })` once and then
  * `result()` to obtain `CliOptions`.
  */
-export function buildCliProgram(ran: { commandPath?: string } = {}): BuiltCliProgram {
+export function buildCliProgram(
+  ran: { commandPath?: string } = {},
+  plugins: readonly RepoRulesPlugin[] = getCachedWorkspacePlugins(),
+): BuiltCliProgram {
   const program = new Command()
     .name('fhevm-npm')
     .description('Validate the npm workspace policy from npm-manifest.json.')
@@ -438,8 +459,16 @@ export function buildCliProgram(ran: { commandPath?: string } = {}): BuiltCliPro
     );
 
   let selected: CommandName | undefined;
+  let pluginCommandSelection:
+    | {
+        readonly pluginName: string;
+        readonly pluginCommand: PluginCliCommandDefinition;
+        readonly args: readonly (string | readonly string[] | undefined)[];
+        readonly options: Readonly<Record<string, unknown>>;
+        readonly check: boolean;
+      }
+    | undefined;
   let generateExports: { readonly exportManifestFile: string; readonly check: boolean } | undefined;
-  let generateCleartextConfig: { readonly check: boolean } | undefined;
   let generateChainConstants: { readonly check: boolean } | undefined;
   let sortPackageJson = false;
   let vendoredPackageSelector: string | undefined;
@@ -531,7 +560,6 @@ export function buildCliProgram(ran: { commandPath?: string } = {}): BuiltCliPro
   let checkFhetestConsistency = false;
   let checkFhetestDeployments: { readonly chain?: string } | undefined;
   let checkHostContractVersions: { readonly chain?: string } | undefined;
-  let checkDeployments: { readonly base?: string } | undefined;
   let checkMdLinks: { readonly offline: boolean } | undefined;
   let checkSafechain: { readonly minAgeHours: number } | undefined;
   let updateDependencies: { readonly minAgeHours: number; readonly dryRun: boolean } | undefined;
@@ -940,13 +968,6 @@ Checked scripts:
       selected = 'commit-scope';
     });
   check
-    .command('cleartext-config')
-    .summary('Check that files generated from cleartext-config.json are current.')
-    .description('Check that the files built from cleartext-config.json are up to date.')
-    .action(() => {
-      selected = 'cleartext-config';
-    });
-  check
     .command('tsc-mode')
     .summary('Check that solution-style tsconfigs use tsc -b build mode.')
     .description('Check that no script runs tsc against a tsconfig that only lists references.')
@@ -1006,14 +1027,6 @@ Why:
     .option('--check', 'compare the outputs against the manifest instead of writing them', false)
     .action((manifest: string, options: { readonly check: boolean }) => {
       generateExports = { exportManifestFile: resolve(manifest), check: options.check };
-    });
-  generate
-    .command('cleartext-config')
-    .summary('Generate all files derived from cleartext-config.json.')
-    .description('Write every file that is built from cleartext-config.json.')
-    .option('--check', 'compare the outputs against the JSON instead of writing them', false)
-    .action((options: { readonly check: boolean }) => {
-      generateCleartextConfig = { check: options.check };
     });
   generate
     .command('chain-constants')
@@ -1156,14 +1169,6 @@ Why:
     .option('--check', 'compare instead of writing, printing the expected order on any difference', false)
     .action((options: { readonly check: boolean }) => {
       syncPackageJson = { check: options.check };
-    });
-  check
-    .command('deployments')
-    .summary('Check archived deployment records under deployments/.')
-    .description('Check every deployment record under deployments/; with --base, also that none of them changed.')
-    .option('--base <ref>', 'fail if a record folder that exists at the merge base with this ref changed in any way')
-    .action((options: { readonly base?: string }) => {
-      checkDeployments = { base: options.base };
     });
   check
     .command('md-links')
@@ -1808,14 +1813,77 @@ Why:
       regenerateConsumerPackageLocksFresh = options.fresh;
     });
 
-  addRuleIdOption(program, ENFORCED_RULES, (commandPath) => {
-    ran.commandPath = commandPath;
-  });
-  attachExitCodesHelp(program);
+  // Dynamically attach CLI commands declared by active plugins (built-in or repo-local).
+  for (const { pluginName, commandPath, definition } of collectPluginCommands(plugins)) {
+    let parent = program;
+    for (const segment of definition.path.slice(0, -1)) {
+      const existing = parent.commands.find((c) => c.name() === segment);
+      if (existing !== undefined) {
+        if (existing.commands.length === 0) {
+          throw new Error(
+            `plugin '${pluginName}' CLI command '${commandPath}' cannot nest under existing leaf command '${segment}'`,
+          );
+        }
+        parent = existing;
+      } else {
+        parent = parent.command(segment).description(`Commands provided by plugin '${pluginName}'.`);
+      }
+    }
+    const leafName = definition.path[definition.path.length - 1]!;
+    if (parent.commands.some((c) => c.name() === leafName)) {
+      throw new Error(`plugin '${pluginName}' collides with existing CLI command '${commandPath}'`);
+    }
+    const cmd = parent.command(leafName).summary(definition.summary).description(definition.description);
+    for (const arg of definition.arguments ?? []) {
+      cmd.argument(arg.name, arg.description);
+    }
+    for (const opt of definition.options ?? []) {
+      if (opt.defaultValue !== undefined) {
+        const defaultValue: string | boolean | string[] =
+          typeof opt.defaultValue === 'string' || typeof opt.defaultValue === 'boolean'
+            ? opt.defaultValue
+            : [...opt.defaultValue];
+        cmd.option(opt.flags, opt.description, defaultValue);
+      } else {
+        cmd.option(opt.flags, opt.description);
+      }
+    }
+    const argCount = definition.arguments?.length ?? 0;
+    cmd.action((...actionArgs: unknown[]) => {
+      const positional = actionArgs.slice(0, argCount).map((value) => {
+        if (value === undefined) return undefined;
+        if (Array.isArray(value)) return value.map((item) => String(item));
+        return String(value);
+      });
+      const parsedOptions = (actionArgs[argCount] as Record<string, unknown> | undefined) ?? {};
+      pluginCommandSelection = {
+        pluginName,
+        pluginCommand: definition,
+        args: positional,
+        options: parsedOptions,
+        check: parsedOptions['check'] === true,
+      };
+    });
+  }
+
+  const mergedEnforcedRules = mergePluginEnforcedRules(plugins);
+  const mergedRequiredOptions = mergePluginRequiredOptions(plugins);
+  const mergedMetadata = mergePluginCommandMetadata(plugins);
+
+  addRuleIdOption(
+    program,
+    mergedEnforcedRules,
+    (commandPath) => {
+      ran.commandPath = commandPath;
+    },
+    mergedRequiredOptions,
+  );
+  attachExitCodesHelp(program, [], undefined, mergedMetadata);
 
   const result = (): CliOptions => {
     if (
       selected === undefined &&
+      pluginCommandSelection === undefined &&
       !checkAllVendored &&
       vendoredPackageSelector === undefined &&
       !installAllForgeDependencies &&
@@ -1858,7 +1926,6 @@ Why:
       syncPinned === undefined &&
       bumpVendored === undefined &&
       generateExports === undefined &&
-      generateCleartextConfig === undefined &&
       generateChainConstants === undefined &&
       syncFhevmChains === undefined &&
       syncHhV2Constants === undefined && // hh-v2-constants
@@ -1866,7 +1933,6 @@ Why:
       !checkFhetestConsistency &&
       checkFhetestDeployments === undefined &&
       checkHostContractVersions === undefined &&
-      checkDeployments === undefined &&
       checkMdLinks === undefined &&
       checkSafechain === undefined &&
       updateDependencies === undefined
@@ -2000,14 +2066,14 @@ Why:
         ...syncHhV2Constants,
       };
     }
-    if (checkDeployments !== undefined) {
+    if (pluginCommandSelection !== undefined) {
       return {
-        command: 'check-deployments',
+        command: 'plugin-command',
         workspaceRoot,
         manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
         verbosity: options.verbose,
         sortPackageJson: false,
-        ...checkDeployments,
+        ...pluginCommandSelection,
       };
     }
     if (checkMdLinks !== undefined) {
@@ -2076,16 +2142,6 @@ Why:
         manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
         verbosity: options.verbose,
         sortPackageJson: false,
-      };
-    }
-    if (generateCleartextConfig !== undefined) {
-      return {
-        command: 'generate-cleartext-config',
-        workspaceRoot,
-        manifestFile: resolve(workspaceRoot, 'npm-manifest.json'),
-        verbosity: options.verbose,
-        sortPackageJson: false,
-        ...generateCleartextConfig,
       };
     }
     if (generateChainConstants !== undefined) {
@@ -2414,8 +2470,12 @@ Why:
   return { program, result };
 }
 
-export function parseCliOptions(argv: readonly string[], ran: { commandPath?: string } = {}): CliOptions {
-  const { program, result } = buildCliProgram(ran);
+export function parseCliOptions(
+  argv: readonly string[],
+  ran: { commandPath?: string } = {},
+  plugins: readonly RepoRulesPlugin[] = getCachedWorkspacePlugins(),
+): CliOptions {
+  const { program, result } = buildCliProgram(ran, plugins);
   program.parse([...argv], { from: 'user' });
   return result();
 }

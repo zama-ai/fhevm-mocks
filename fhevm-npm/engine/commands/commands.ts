@@ -6,8 +6,8 @@ import type { Command } from 'commander';
 import { isEntryId, regLookup } from '../base/reg.ts';
 import { buildCliProgram } from '../cli-options.ts';
 import {
-  COMMAND_METADATA,
   type CommandEffects,
+  type CommandMetadata,
   type CommandOwner,
   type CommandRuleEntry,
   type DocumentedCommand,
@@ -17,7 +17,16 @@ import {
   collectDocumentedCommands,
   commandRules,
   formatExitCodesHelp,
+  mergePluginCommandMetadata,
 } from '../command-metadata.ts';
+import {
+  mergePluginEnforcedRules,
+  mergePluginRequiredOptions,
+  type RequiredOptions,
+  type RuleId,
+} from '../enforced-rules.ts';
+import { getCachedWorkspacePlugins } from '../plugins/config.ts';
+import type { RepoRulesPlugin } from '../plugins/contract.ts';
 import { TEST_ENGINE_COMMAND, buildTestEngineProgram } from './test-engine.ts';
 
 const RULES_ROOT: readonly string[] = [
@@ -93,9 +102,14 @@ function deterministicOptionDefault(option: Command['options'][number]): unknown
   return option.defaultValue;
 }
 
-function describeCommand(entry: DocumentedCommand): IndexedCommand {
+function describeCommand(
+  entry: DocumentedCommand,
+  metadata: Readonly<Record<string, CommandMetadata>>,
+  enforcedRules: Readonly<Record<string, readonly RuleId[]>>,
+  requiredOptions: Readonly<Record<string, Readonly<Partial<Record<RuleId, RequiredOptions>>>>>,
+): IndexedCommand {
   const { path, command } = entry;
-  const meta = COMMAND_METADATA[path];
+  const meta = metadata[path];
   if (meta === undefined) {
     throw new Error(`commands: missing COMMAND_METADATA entry for '${path}'`);
   }
@@ -134,7 +148,7 @@ function describeCommand(entry: DocumentedCommand): IndexedCommand {
     owner: meta.owner,
     ...(meta.pluginHandler === undefined ? {} : { pluginHandler: meta.pluginHandler }),
     effects: meta.effects,
-    rules: commandRules(path),
+    rules: commandRules(path, enforcedRules, requiredOptions),
     exitCodes: meta.exitCodes,
     usageExitNote,
     arguments: args,
@@ -144,17 +158,22 @@ function describeCommand(entry: DocumentedCommand): IndexedCommand {
   return { descriptor, command };
 }
 
-function buildIndex(): readonly IndexedCommand[] {
+function buildIndex(plugins: readonly RepoRulesPlugin[] = getCachedWorkspacePlugins()): readonly IndexedCommand[] {
+  const metadata = mergePluginCommandMetadata(plugins);
+  const enforcedRules = mergePluginEnforcedRules(plugins);
+  const requiredOptions = mergePluginRequiredOptions(plugins);
   const documented = [
-    ...collectDocumentedCommands(buildCliProgram().program),
+    ...collectDocumentedCommands(buildCliProgram({}, plugins).program),
     ...collectDocumentedCommands(buildTestEngineProgram(), [TEST_ENGINE_COMMAND]),
   ];
-  return documented.map(describeCommand).sort((a, b) => a.descriptor.path.localeCompare(b.descriptor.path));
+  return documented
+    .map((entry) => describeCommand(entry, metadata, enforcedRules, requiredOptions))
+    .sort((a, b) => a.descriptor.path.localeCompare(b.descriptor.path));
 }
 
 /** All documented CLI command descriptors, sorted by command path, with deterministic fields. */
-export function allCommandDescriptors(): readonly CommandDescriptor[] {
-  return buildIndex().map((entry) => entry.descriptor);
+export function allCommandDescriptors(plugins?: readonly RepoRulesPlugin[]): readonly CommandDescriptor[] {
+  return buildIndex(plugins).map((entry) => entry.descriptor);
 }
 
 function formatCatalogLine(d: CommandDescriptor): string {
@@ -276,10 +295,10 @@ function handleRuleCheck(ruleId: string, index: readonly IndexedCommand[], json:
 }
 
 /** Pure implementation of `./fhevm-npm-cli commands`: returns exit code, stdout, and stderr. */
-export function commandsResult(query: CommandsQuery): CommandsResult {
+export function commandsResult(query: CommandsQuery, plugins?: readonly RepoRulesPlugin[]): CommandsResult {
   if (query.rule === true) {
     if (query.path.length === 1 && query.path[0] === 'check') {
-      return commandsResult({ ...query, path: ['check', '--rule'], rule: false });
+      return commandsResult({ ...query, path: ['check', '--rule'], rule: false }, plugins);
     }
     if (query.path.length === 2 && query.path[0] === 'check') {
       return {
@@ -312,7 +331,7 @@ export function commandsResult(query: CommandsQuery): CommandsResult {
     };
   }
 
-  const index = buildIndex();
+  const index = buildIndex(plugins);
 
   if (query.ruleCheck !== undefined) {
     return handleRuleCheck(query.ruleCheck, index, query.json);
@@ -390,8 +409,8 @@ export function commandsResult(query: CommandsQuery): CommandsResult {
   return { exitCode: 0, stdout: filtered.map((e) => formatCatalogLine(e.descriptor)).join('\n'), stderr: '' };
 }
 
-export function commandsCommand(query: CommandsQuery): 0 | 1 | 2 {
-  const result = commandsResult(query);
+export function commandsCommand(query: CommandsQuery, plugins?: readonly RepoRulesPlugin[]): 0 | 1 | 2 {
+  const result = commandsResult(query, plugins);
   if (result.stdout.length > 0) console.log(result.stdout);
   if (result.stderr.length > 0) console.error(result.stderr);
   return result.exitCode;

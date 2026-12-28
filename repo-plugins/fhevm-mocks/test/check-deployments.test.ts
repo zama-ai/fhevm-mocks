@@ -761,12 +761,14 @@ test('a base that cannot be resolved fails instead of passing', () => {
 
 test("'check deployments' parses with and without --base", () => {
   const plain = parseCliOptions(['check', 'deployments']);
-  if (plain.command !== 'check-deployments') throw new Error(`unexpected command ${plain.command}`);
-  assert.equal(plain.base, undefined);
+  if (plain.command !== 'plugin-command') throw new Error(`unexpected command ${plain.command}`);
+  assert.deepEqual(plain.pluginCommand.path, ['check', 'deployments']);
+  assert.equal(plain.options['base'], undefined);
 
   const based = parseCliOptions(['check', 'deployments', '--base', 'origin/release/0.13.x']);
-  if (based.command !== 'check-deployments') throw new Error(`unexpected command ${based.command}`);
-  assert.equal(based.base, 'origin/release/0.13.x');
+  if (based.command !== 'plugin-command') throw new Error(`unexpected command ${based.command}`);
+  assert.deepEqual(based.pluginCommand.path, ['check', 'deployments']);
+  assert.equal(based.options['base'], 'origin/release/0.13.x');
 });
 
 test('DEPLI-03: missing or non-string config.admin (without adminAccount) fails instead of skipping admin comparison', () => {
@@ -807,8 +809,14 @@ test('DEPLI-02: a deploy with manifest.toolCommit may not omit event.json or pac
   // Omitting both event.json and packageVersion on a toolCommit deploy must report both.
   withTree({ ...base, [`${S}/${DEPLOY}/record/manifest.json`]: JSON.stringify(manifest) }, (root) => {
     const msgs = found(root);
-    assert.ok(msgs.some((m) => m.includes('missing record/event.json')), msgs.join('\n'));
-    assert.ok(msgs.some((m) => m.includes('packageVersion is missing')), msgs.join('\n'));
+    assert.ok(
+      msgs.some((m) => m.includes('missing record/event.json')),
+      msgs.join('\n'),
+    );
+    assert.ok(
+      msgs.some((m) => m.includes('packageVersion is missing')),
+      msgs.join('\n'),
+    );
   });
 });
 

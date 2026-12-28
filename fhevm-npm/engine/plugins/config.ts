@@ -19,7 +19,7 @@ function findConfigFile(dir: string): string | undefined {
   return undefined;
 }
 
-const VALIDATOR_REPOSITORY = resolve(import.meta.dirname, '..', '..', '..');
+export const VALIDATOR_REPOSITORY = resolve(import.meta.dirname, '..', '..', '..');
 const pluginCache = new Map<string, readonly RepoRulesPlugin[]>();
 
 /**
@@ -60,7 +60,7 @@ export async function loadWorkspacePlugins(workspaceRoot: string): Promise<reado
 }
 
 /** Synchronous cache lookup for callers that run after `loadWorkspacePlugins` (e.g. `celFacts`). */
-export function getCachedWorkspacePlugins(workspaceRoot: string): readonly RepoRulesPlugin[] {
+export function getCachedWorkspacePlugins(workspaceRoot: string = VALIDATOR_REPOSITORY): readonly RepoRulesPlugin[] {
   return pluginCache.get(resolve(workspaceRoot)) ?? pluginCache.get(VALIDATOR_REPOSITORY) ?? BUILTIN_PLUGINS;
 }
 

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import type { RuleDecision } from '../../fhevm-npm/engine/base/checks/vendoring-rules.ts';
 import { printReport } from '../../fhevm-npm/engine/base/diagnostics.ts';
+import { EXIT_ACTION, EXIT_CHECK } from '../../fhevm-npm/engine/command-metadata.ts';
 import type { NpmManifest } from '../../fhevm-npm/engine/manifest.ts';
 import type { RepoRulesPlugin } from '../../fhevm-npm/engine/plugins/contract.ts';
 import { checkCleartextConfig } from './check-cleartext-config.ts';
@@ -57,23 +58,67 @@ export const fhevmMocksPlugin: RepoRulesPlugin = {
     const cleartextGenerations = cleartextGenerationsFact(workspaceRoot);
     return cleartextGenerations === undefined ? {} : { cleartextGenerations };
   },
-  checkCommands: {
-    'cleartext-config': checkCleartextConfig,
-  },
   schemas: {
     directory: 'repo-plugins/fhevm-mocks/schemas',
     files: {
       'cleartext-config.schema.json': 'cleartext-config.json',
     },
   },
-  cliCommands: {
-    'check-deployments': ({ workspaceRoot, base, verbosity }) => {
-      const report = checkDeployments({ workspaceRoot, base });
-      printReport(report, verbosity);
-      if (report.violations.length > 0) process.exitCode = 1;
+  commands: [
+    {
+      path: ['check', 'cleartext-config'],
+      summary: 'Check that files generated from cleartext-config.json are current.',
+      description: 'Check that the files built from cleartext-config.json are up to date.',
+      needsManifest: true,
+      effects: { writes: 'none', network: false },
+      exitCodes: EXIT_CHECK,
+      enforcedRules: ['NR-90'],
+      run: ({ workspaceRoot, manifest, verbosity }) => {
+        if (manifest === undefined) throw new Error('check cleartext-config requires a loaded manifest');
+        const report = checkCleartextConfig({ workspaceRoot, manifest });
+        printReport(report, verbosity);
+        if (report.violations.length > 0) process.exitCode = 1;
+      },
     },
-    'generate-cleartext-config': ({ workspaceRoot, check }) => {
-      generateCleartextConfigCommand({ workspaceRoot, check: check ?? false });
+    {
+      path: ['generate', 'cleartext-config'],
+      summary: 'Generate all files derived from cleartext-config.json.',
+      description: 'Write every file that is built from cleartext-config.json.',
+      options: [
+        {
+          flags: '--check',
+          description: 'compare the outputs against the JSON instead of writing them',
+          defaultValue: false,
+        },
+      ],
+      effects: { writes: 'local', network: false, flagOverrides: { '--check': { writes: 'none' } } },
+      exitCodes: EXIT_ACTION,
+      enforcedRules: ['NR-90'],
+      requiredOptions: { 'NR-90': { given: ['check'] } },
+      run: ({ workspaceRoot, options }) => {
+        generateCleartextConfigCommand({ workspaceRoot, check: options['check'] === true });
+      },
     },
-  },
+    {
+      path: ['check', 'deployments'],
+      summary: 'Check archived deployment records under deployments/.',
+      description: 'Check every deployment record under deployments/; with --base, also that none of them changed.',
+      options: [
+        {
+          flags: '--base <ref>',
+          description: 'fail if a record folder that exists at the merge base with this ref changed in any way',
+        },
+      ],
+      effects: { writes: 'none', network: false },
+      exitCodes: EXIT_CHECK,
+      enforcedRules: ['NR-76', 'NR-77', 'NR-78', 'NR-79', 'NR-80', 'NR-81', 'NR-82', 'NR-83', 'NR-84', 'NR-85'],
+      requiredOptions: { 'NR-84': { given: ['base'] } },
+      run: ({ workspaceRoot, options, verbosity }) => {
+        const base = typeof options['base'] === 'string' ? options['base'] : undefined;
+        const report = checkDeployments({ workspaceRoot, base });
+        printReport(report, verbosity);
+        if (report.violations.length > 0) process.exitCode = 1;
+      },
+    },
+  ],
 };

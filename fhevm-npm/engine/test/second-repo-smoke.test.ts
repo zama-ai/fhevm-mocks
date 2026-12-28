@@ -227,10 +227,21 @@ test('standalone submodule: copying fhevm-npm/ alone as fhevm-repo-rules-core/ t
       encoding: 'utf8',
     });
     assert.equal(cmds.status, 0, `standalone commands --json failed:\n${cmds.stdout}${cmds.stderr}`);
-    const parsedCmds = JSON.parse(cmds.stdout) as { path: string }[];
+    const parsedCmds = JSON.parse(cmds.stdout) as { path: string; owner: string }[];
     assert.ok(parsedCmds.some((c) => c.path === 'commands'));
     assert.ok(parsedCmds.some((c) => c.path === 'check distribution exists'));
     assert.ok(parsedCmds.some((c) => c.path === 'test-engine run'));
+    assert.deepEqual(
+      parsedCmds.filter((c) => c.owner === 'repo-plugin'),
+      [],
+      'standalone submodule must expose zero repo-plugin commands',
+    );
+    for (const hostPath of ['check cleartext-config', 'generate cleartext-config', 'check deployments']) {
+      assert.ok(
+        !parsedCmds.some((c) => c.path === hostPath),
+        `standalone submodule must not expose host command '${hostPath}'`,
+      );
+    }
   } finally {
     rmSync(sandbox, { recursive: true, force: true });
   }

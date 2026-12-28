@@ -9,11 +9,22 @@ import { vendoringPlugin } from './vendoring/index.ts';
 export type {
   FhevmNpmConfig,
   JsonRuleBook,
+  PluginCliCommandArgument,
+  PluginCliCommandDefinition,
+  PluginCliCommandOption,
+  PluginCliCommandRunContext,
   PluginRuleChecksInput,
   PluginRuleDecider,
+  RegisteredPluginCommand,
   RepoRulesPlugin,
 } from './contract.ts';
-export { activePlugins, defineConfig, mergePluginCelFacts, mergePluginDeciders } from './contract.ts';
+export {
+  activePlugins,
+  collectPluginCommands,
+  defineConfig,
+  mergePluginCelFacts,
+  mergePluginDeciders,
+} from './contract.ts';
 
 /** Built-in sibling plugins shipped alongside core (generic monorepo + pure FHEVM host-contracts & FHETest). */
 export const BUILTIN_PLUGINS: readonly RepoRulesPlugin[] = [

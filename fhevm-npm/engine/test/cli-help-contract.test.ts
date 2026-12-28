@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { Command } from 'commander';
@@ -12,11 +13,15 @@ import {
   MAX_SUMMARY_LENGTH,
   collectDocumentedCommands,
   commandRules,
+  mergePluginCommandMetadata,
   metadataViolations,
 } from '../command-metadata.ts';
 import { allCommandDescriptors } from '../commands/commands.ts';
 import { buildTestEngineProgram, TEST_ENGINE_COMMAND } from '../commands/test-engine.ts';
-import { ENFORCED_RULES } from '../enforced-rules.ts';
+import { ENFORCED_RULES, mergePluginEnforcedRules } from '../enforced-rules.ts';
+import { getCachedWorkspacePlugins } from '../plugins/config.ts';
+
+const WORKSPACE_ROOT = join(import.meta.dirname, '..', '..', '..');
 
 /** Returns all `--help` contract violations across the given documented commands. */
 export function helpContractViolations(commands: readonly DocumentedCommand[]): readonly string[] {
@@ -196,8 +201,9 @@ describe('CLI command metadata contract (synthetic mutants)', () => {
 });
 
 describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
+  const plugins = getCachedWorkspacePlugins(WORKSPACE_ROOT);
   const allCommands = [
-    ...collectDocumentedCommands(buildCliProgram().program),
+    ...collectDocumentedCommands(buildCliProgram({}, plugins).program),
     ...collectDocumentedCommands(buildTestEngineProgram(), [TEST_ENGINE_COMMAND]),
   ];
 
@@ -216,12 +222,26 @@ describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
   });
 
   it('every documented command has valid, bidirectionally matched metadata', () => {
-    const violations = metadataViolations(allCommands, COMMAND_METADATA);
+    const violations = metadataViolations(allCommands, mergePluginCommandMetadata(plugins));
     assert.equal(
       violations.length,
       0,
       `CLI metadata contract violations (${violations.length}):\n${violations.map((v) => `  - ${v}`).join('\n')}`,
     );
+  });
+
+  it('pure core tree (zero plugins) satisfies --help and core COMMAND_METADATA with zero repo-plugin commands', () => {
+    const coreCommands = [
+      ...collectDocumentedCommands(buildCliProgram({}, []).program),
+      ...collectDocumentedCommands(buildTestEngineProgram(), [TEST_ENGINE_COMMAND]),
+    ];
+    assertHelpContract(coreCommands);
+    const violations = metadataViolations(coreCommands, COMMAND_METADATA);
+    assert.deepEqual(violations, []);
+    const corePaths = new Set(coreCommands.map((entry) => entry.path));
+    for (const hostPath of ['check cleartext-config', 'generate cleartext-config', 'check deployments']) {
+      assert.ok(!corePaths.has(hostPath), `core CLI tree must not contain host command '${hostPath}'`);
+    }
   });
 
   it('every documented command renders its Exit codes block in --help output', () => {
@@ -247,6 +267,9 @@ describe('CLI --help contract (live fhevm-npm + test-engine trees)', () => {
     const catalogPaths = new Set(allCommandDescriptors().map((d) => d.path));
     for (const key of Object.keys(ENFORCED_RULES)) {
       assert.ok(catalogPaths.has(key), `ENFORCED_RULES key '${key}' is missing from commands catalog`);
+    }
+    for (const key of Object.keys(mergePluginEnforcedRules(plugins))) {
+      assert.ok(catalogPaths.has(key), `merged ENFORCED_RULES key '${key}' is missing from commands catalog`);
     }
     for (const name of commandNames) {
       assert.ok(

@@ -1,6 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { type RepoRulesPlugin, collectPluginCommands } from './plugins/contract.ts';
+
 /**
  * The rules that each command enforces, from rules/fhevm-npm/rules/, rules/forge-fhevm-std/rules/,
  * rules/global/rules/, rules/distribution/rules/ or rules/vendoring/rules/, keyed by the command path as typed after `fhevm-npm`.
@@ -21,9 +23,6 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check test-ports': ['NR-92'],
   'check env-vars': ['R-10'],
   'check dependencies': ['NR-15', 'NR-16', 'NR-18', 'NR-20', 'NR-31', 'NR-32', 'NR-33', 'NR-34', 'NR-35'],
-  'check cleartext-config': ['NR-90'],
-  // NR-90 again: `--check` compares the faces as `check cleartext-config` does; without it, the command writes them.
-  'generate cleartext-config': ['NR-90'],
   'check generations': ['NR-22', 'NR-23', 'NR-24', 'NR-25', 'NR-26'],
   'check generation-parity': ['NR-27'],
   'check foundry': ['NR-29', 'NR-30'],
@@ -64,7 +63,6 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
   'check md-links': ['R-07'],
   // NR-53: README.md and LICENSE in `files`; `check package-json` checks the license and the LICENSE file.
   'check published-files': ['NR-52', 'NR-53'],
-  'check deployments': ['NR-76', 'NR-77', 'NR-78', 'NR-79', 'NR-80', 'NR-81', 'NR-82', 'NR-83', 'NR-84', 'NR-85'],
   'check pinned-dependencies': ['NR-21'],
   'check vendored-origin': ['NR-42a', 'VENDR-01'],
   // DISTR-01: the generated index and consumer tests follow export.manifest.json, which an npm-published payload
@@ -99,7 +97,6 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
  * answers yes for such a rule only then, and a checked-by naming that command names the `given` ones.
  */
 export const REQUIRED_OPTIONS: Readonly<Record<string, Readonly<Partial<Record<RuleId, RequiredOptions>>>>> = {
-  'check deployments': { 'NR-84': { given: ['base'] }, 'NR-85': { given: ['base'] } },
   // --digest prints the upstream digest instead of checking the copies. NR-42d needs the fetch that --check
   // skips, and --ci leaves the private upstream unread.
   'sync vendored': {
@@ -110,7 +107,6 @@ export const REQUIRED_OPTIONS: Readonly<Record<string, Readonly<Partial<Record<R
   },
   'sync package-json': { 'PKGFR-04': { given: ['check'] } },
   'sync pinned': { 'NR-21': { given: ['check'] } },
-  'generate cleartext-config': { 'NR-90': { given: ['check'] } },
   'generate chain-constants': { 'NR-91': { given: ['check'] } },
   'generate exports': { 'DISTR-01': { given: ['check'] } },
   'sync hh-v2-constants': { 'NR-88': { given: ['check'] } }, // hh-v2-constants
@@ -145,14 +141,48 @@ export type RuleId =
 /** Commands outside the `check` group that only read, and so are checks too. */
 export const READ_ONLY_CHECKS: ReadonlySet<string> = new Set(['version check', 'publish check']);
 
+/** Merge core `ENFORCED_RULES` with rules declared by plugin CLI commands. */
+export function mergePluginEnforcedRules(
+  plugins: readonly RepoRulesPlugin[],
+): Readonly<Record<string, readonly RuleId[]>> {
+  const merged: Record<string, readonly RuleId[]> = { ...ENFORCED_RULES };
+  for (const { pluginName, commandPath, definition } of collectPluginCommands(plugins)) {
+    if (definition.enforcedRules === undefined || definition.enforcedRules.length === 0) continue;
+    if (Object.hasOwn(merged, commandPath)) {
+      throw new Error(`plugin '${pluginName}' collides with core ENFORCED_RULES key '${commandPath}'`);
+    }
+    merged[commandPath] = definition.enforcedRules;
+  }
+  return merged;
+}
+
+/** Merge core `REQUIRED_OPTIONS` with option conditions declared by plugin CLI commands. */
+export function mergePluginRequiredOptions(
+  plugins: readonly RepoRulesPlugin[],
+): Readonly<Record<string, Readonly<Partial<Record<RuleId, RequiredOptions>>>>> {
+  const merged: Record<string, Readonly<Partial<Record<RuleId, RequiredOptions>>>> = { ...REQUIRED_OPTIONS };
+  for (const { pluginName, commandPath, definition } of collectPluginCommands(plugins)) {
+    if (definition.requiredOptions === undefined) continue;
+    if (Object.hasOwn(merged, commandPath)) {
+      throw new Error(`plugin '${pluginName}' collides with core REQUIRED_OPTIONS key '${commandPath}'`);
+    }
+    merged[commandPath] = definition.requiredOptions;
+  }
+  return merged;
+}
+
 /**
  * Says why a run must fail when it is a check that no rule names, or undefined. A run is a check when
  * its command is under `check`, is one of READ_ONLY_CHECKS, or runs with `--check`; a check without a
  * rule enforces something nobody wrote down, so it fails until a rule says what it enforces.
  */
-export function checkWithoutRule(commandPath: string, checkMode: boolean): string | undefined {
+export function checkWithoutRule(
+  commandPath: string,
+  checkMode: boolean,
+  table: Readonly<Record<string, readonly RuleId[]>> = ENFORCED_RULES,
+): string | undefined {
   const isCheck = commandPath.startsWith('check ') || READ_ONLY_CHECKS.has(commandPath) || checkMode;
-  if (!isCheck || (ENFORCED_RULES[commandPath]?.length ?? 0) > 0) return undefined;
+  if (!isCheck || (table[commandPath]?.length ?? 0) > 0) return undefined;
   const shown = checkMode ? `${commandPath} --check` : commandPath;
   return (
     `🛑 '${shown}' is a check, but no rule names it. Add a rule to a rule book under rules/ with ` +
@@ -197,8 +227,9 @@ export function ruleFileState(id: RuleId): RuleFileState {
 export function missingRuleFiles(
   commandPath: string,
   stateOf: (id: RuleId) => RuleFileState = ruleFileState,
+  table: Readonly<Record<string, readonly RuleId[]>> = ENFORCED_RULES,
 ): string | undefined {
-  const problems = (ENFORCED_RULES[commandPath] ?? []).flatMap((id) => {
+  const problems = (table[commandPath] ?? []).flatMap((id) => {
     const state = stateOf(id);
     return state === 'live'
       ? []

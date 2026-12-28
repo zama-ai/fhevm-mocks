@@ -7,6 +7,7 @@ import {
   type RequiredOptions,
   type RuleId,
 } from './enforced-rules.ts';
+import { type RepoRulesPlugin, collectPluginCommands } from './plugins/contract.ts';
 
 export const MAX_SUMMARY_LENGTH = 120;
 
@@ -199,21 +200,9 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
   'check vendored-origin': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
   'check tsconfig-paths': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
   'check commit-scope': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check cleartext-config': {
-    owner: 'repo-plugin',
-    pluginHandler: 'cleartext-config',
-    effects: READ_ONLY_OFFLINE,
-    exitCodes: EXIT_CHECK,
-  },
   'check tsc-mode': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
   'check test-ports': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
   'check env-vars': { owner: 'core', effects: READ_ONLY_OFFLINE, exitCodes: EXIT_CHECK },
-  'check deployments': {
-    owner: 'repo-plugin',
-    pluginHandler: 'check-deployments',
-    effects: READ_ONLY_OFFLINE,
-    exitCodes: EXIT_CHECK,
-  },
   'check md-links': {
     owner: 'core',
     effects: { writes: 'none', network: true, flagOverrides: { '--offline': { network: false } } },
@@ -227,12 +216,6 @@ export const COMMAND_METADATA: Readonly<Record<string, CommandMetadata>> = {
 
   // `generate *`
   'generate exports': { owner: 'core', effects: LOCAL_WRITE_WITH_CHECK, exitCodes: EXIT_ACTION },
-  'generate cleartext-config': {
-    owner: 'repo-plugin',
-    pluginHandler: 'generate-cleartext-config',
-    effects: LOCAL_WRITE_WITH_CHECK,
-    exitCodes: EXIT_ACTION,
-  },
   'generate chain-constants': { owner: 'core', effects: LOCAL_WRITE_WITH_CHECK, exitCodes: EXIT_ACTION },
 
   // `sync *`, `bump *`, `update *`
@@ -459,10 +442,33 @@ export type CommandRuleEntry = {
   readonly requiredOptions?: RequiredOptions | undefined;
 };
 
+/** Merge core `COMMAND_METADATA` with metadata declared by plugin CLI commands. */
+export function mergePluginCommandMetadata(
+  plugins: readonly RepoRulesPlugin[],
+): Readonly<Record<string, CommandMetadata>> {
+  const merged: Record<string, CommandMetadata> = { ...COMMAND_METADATA };
+  for (const { pluginName, tier, commandPath, definition } of collectPluginCommands(plugins)) {
+    if (Object.hasOwn(merged, commandPath)) {
+      throw new Error(`plugin '${pluginName}' collides with core COMMAND_METADATA key '${commandPath}'`);
+    }
+    merged[commandPath] = {
+      owner: tier === 'repo' ? 'repo-plugin' : 'core',
+      ...(tier === 'repo' ? { pluginHandler: pluginName } : {}),
+      effects: definition.effects,
+      exitCodes: definition.exitCodes,
+    };
+  }
+  return merged;
+}
+
 /** The rules enforced by a command path, together with any `REQUIRED_OPTIONS` conditions. */
-export function commandRules(commandPath: string): readonly CommandRuleEntry[] {
-  const ids = ENFORCED_RULES[commandPath] ?? [];
-  const optionTable = REQUIRED_OPTIONS[commandPath];
+export function commandRules(
+  commandPath: string,
+  enforcedRules: Readonly<Record<string, readonly RuleId[]>> = ENFORCED_RULES,
+  requiredOptions: Readonly<Record<string, Readonly<Partial<Record<RuleId, RequiredOptions>>>>> = REQUIRED_OPTIONS,
+): readonly CommandRuleEntry[] {
+  const ids = enforcedRules[commandPath] ?? [];
+  const optionTable = requiredOptions[commandPath];
   return ids.map((ruleId) => ({
     ruleId,
     ...(optionTable?.[ruleId] === undefined ? {} : { requiredOptions: optionTable[ruleId] }),

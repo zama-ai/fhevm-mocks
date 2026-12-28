@@ -15,10 +15,18 @@ import {
   type RuleFileState,
   type RuleId,
   checkWithoutRule,
+  mergePluginEnforcedRules,
+  mergePluginRequiredOptions,
   missingRuleFiles,
   ruleFile,
   ruleFileState,
 } from '../enforced-rules.ts';
+import { getCachedWorkspacePlugins } from '../plugins/config.ts';
+
+const WORKSPACE_ROOT = join(import.meta.dirname, '..', '..', '..');
+const WORKSPACE_PLUGINS = getCachedWorkspacePlugins(WORKSPACE_ROOT);
+const ALL_ENFORCED_RULES = mergePluginEnforcedRules(WORKSPACE_PLUGINS);
+const ALL_REQUIRED_OPTIONS = mergePluginRequiredOptions(WORKSPACE_PLUGINS);
 
 const CLI = fileURLToPath(new URL('../fhevm-npm.ts', import.meta.url));
 // The rule books whose IDs fhevm-npm checks report: the npm rules and the global rules.
@@ -171,10 +179,10 @@ test('every leaf command gets --rule-id, and a table key that names no command i
 
 test('every command of the table answers yes for each of its rules and no for an unknown rule', () => {
   const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
-  for (const [command, ids] of Object.entries(ENFORCED_RULES)) {
+  for (const [command, ids] of Object.entries(ALL_ENFORCED_RULES)) {
     for (const id of ids) {
       // A rule that needs an option of this command has its own test above.
-      if (REQUIRED_OPTIONS[command]?.[id] !== undefined && commandOf(entries.get(id)?.checkedBy ?? '') !== command)
+      if (ALL_REQUIRED_OPTIONS[command]?.[id] !== undefined && commandOf(entries.get(id)?.checkedBy ?? '') !== command)
         continue;
       const checkedBy = entries.get(id)?.checkedBy;
       const extra = checkedBy !== undefined && commandOf(checkedBy) === command ? optionsOf(checkedBy) : [];
@@ -291,7 +299,7 @@ test('check --rule --json decides the rules of the books it covers that have a d
 
 test('every rule of the table is a live rule checked by a script', () => {
   const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
-  for (const [command, ids] of Object.entries(ENFORCED_RULES)) {
+  for (const [command, ids] of Object.entries(ALL_ENFORCED_RULES)) {
     for (const id of ids) {
       if (
         id.startsWith('TOPOR-') ||
@@ -318,7 +326,7 @@ test('every checked-by that names this CLI names a command of the table that lis
     if (entry.checkedBy === undefined || !entry.checkedBy.startsWith(LAUNCHER)) continue;
     const command = commandOf(entry.checkedBy);
     assert.ok(
-      ENFORCED_RULES[command]?.includes(entry.id as RuleId),
+      ALL_ENFORCED_RULES[command]?.includes(entry.id as RuleId),
       `${entry.id} says checked-by: ${entry.checkedBy}, but ENFORCED_RULES['${command}'] does not list it`,
     );
   }
@@ -336,7 +344,7 @@ test('every checked-by that reaches fhevm-npm goes through the launcher', () => 
 
 test('a rule that a check enforces only with an option names that option in its checked-by', () => {
   const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
-  for (const [command, rules] of Object.entries(REQUIRED_OPTIONS)) {
+  for (const [command, rules] of Object.entries(ALL_REQUIRED_OPTIONS)) {
     for (const [id, options] of Object.entries(rules)) {
       const checkedBy = entries.get(id)?.checkedBy ?? '';
       if (commandOf(checkedBy) !== command) continue;
@@ -528,7 +536,9 @@ test('a check fails loudly when a rule it lists has no entry file, or a retired 
 });
 
 test('every rule the table lists has a live entry file in this repository', () => {
-  for (const command of Object.keys(ENFORCED_RULES)) assert.equal(missingRuleFiles(command), undefined, command);
+  for (const command of Object.keys(ALL_ENFORCED_RULES)) {
+    assert.equal(missingRuleFiles(command, undefined, ALL_ENFORCED_RULES), undefined, command);
+  }
 });
 
 test('a rule id names its book: NR- the npm rules, FR- the forge-fhevm-std rules, VERSR- the versioning rules, R- the global rules', () => {

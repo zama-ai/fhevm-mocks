@@ -4,7 +4,7 @@ import { printReport } from './base/diagnostics.ts';
 import { packOne } from './base/pack-tarball.ts';
 import { hasDetailedOutput } from './base/verbosity.ts';
 import { type CommandName, type ParsedRun, parseCli } from './cli-options.ts';
-import { checkWithoutRule, missingRuleFiles } from './enforced-rules.ts';
+import { checkWithoutRule, mergePluginEnforcedRules, missingRuleFiles } from './enforced-rules.ts';
 import { checkDependencies } from './commands/check-dependencies.ts';
 import { checkFoundry } from './commands/check-foundry.ts';
 import { checkCel } from './commands/check-cel.ts';
@@ -84,12 +84,13 @@ import { consumerTest } from './base/consumer-test.ts';
 import { runMirror } from './base/mirror.ts';
 import { canPublish } from './base/distribution-guard.ts';
 import { normalizeManifestKey } from './base/manifest-key.ts';
+import { defaultWorkspaceRoot } from './base/paths.ts';
 import { loadNpmManifest } from './manifest.ts';
 import { listPathFields } from './base/checks/path-forms.ts';
 import { loadWorkspacePlugins } from './plugins/config.ts';
-import { findPluginCheckCommand, findPluginCliCommand } from './plugins/contract.ts';
+import type { RepoRulesPlugin } from './plugins/contract.ts';
 
-const commands: Readonly<Partial<Record<CommandName, CheckCommand>>> = {
+const commands: Readonly<Record<CommandName, CheckCommand>> = {
   names: checkNames,
   dependencies: checkDependencies,
   'pinned-dependencies': checkPinnedDependencies,
@@ -121,10 +122,10 @@ const commands: Readonly<Partial<Record<CommandName, CheckCommand>>> = {
   docs: checkDocs,
 };
 
-async function run(options: ParsedRun): Promise<void> {
+async function run(options: ParsedRun, plugins: readonly RepoRulesPlugin[]): Promise<void> {
   // Manifest-free: introspects the live CLI Commander trees and command metadata.
   if (options.command === 'commands') {
-    process.exitCode = commandsCommand(options.query);
+    process.exitCode = commandsCommand(options.query, plugins);
     return;
   }
   // Manifest-free: it reads the rule books of the repository that holds this tool.
@@ -148,20 +149,22 @@ async function run(options: ParsedRun): Promise<void> {
     });
     return;
   }
+  // Plugin-declared CLI command (e.g. repo-local commands declared on `RepoRulesPlugin.commands`).
+  if (options.command === 'plugin-command') {
+    const manifest = options.pluginCommand.needsManifest ? loadNpmManifest(options.manifestFile) : undefined;
+    await options.pluginCommand.run({
+      workspaceRoot: options.workspaceRoot,
+      manifest,
+      args: options.args,
+      options: options.options,
+      verbosity: options.verbosity,
+    });
+    return;
+  }
   // Before the workspace manifest is loaded: this one is driven by a package's own export manifest and
   // needs nothing from npm-manifest.json.
   if (options.command === 'generate-exports') {
     generateExportsCommand({ manifestFile: options.exportManifestFile, check: options.check });
-    return;
-  }
-  // Also manifest-free: dispatched to the active repo plugin (e.g. fhevm-mocks).
-  if (options.command === 'generate-cleartext-config') {
-    const plugins = await loadWorkspacePlugins(options.workspaceRoot);
-    const handler = findPluginCliCommand('generate-cleartext-config', plugins);
-    if (handler === undefined) {
-      throw new Error("Command 'generate cleartext-config' requires a plugin providing 'generate-cleartext-config'");
-    }
-    await handler({ workspaceRoot: options.workspaceRoot, check: options.check, verbosity: options.verbosity });
     return;
   }
   if (options.command === 'generate-chain-constants') {
@@ -176,16 +179,6 @@ async function run(options: ParsedRun): Promise<void> {
   // hh-v2-constants: Hardhat 2 only, delete with hardhat/v2. Manifest-free: versions.json and one plugin file.
   if (options.command === 'sync-hh-v2-constants') {
     syncHhV2ConstantsCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
-    return;
-  }
-  // Manifest-free: dispatched to the active repo plugin (e.g. fhevm-mocks).
-  if (options.command === 'check-deployments') {
-    const plugins = await loadWorkspacePlugins(options.workspaceRoot);
-    const handler = findPluginCliCommand('check-deployments', plugins);
-    if (handler === undefined) {
-      throw new Error("Command 'check deployments' requires a plugin providing 'check-deployments'");
-    }
-    await handler({ workspaceRoot: options.workspaceRoot, base: options.base, verbosity: options.verbosity });
     return;
   }
   // Manifest-free: every .md file git does not ignore, checked by the external mlc binary.
@@ -595,18 +588,24 @@ async function run(options: ParsedRun): Promise<void> {
     });
     return;
   }
-  const handler =
-    commands[options.command] ??
-    findPluginCheckCommand(options.command, await loadWorkspacePlugins(options.workspaceRoot));
-  if (handler === undefined) {
-    throw new Error(`Command 'check ${options.command}' requires a plugin providing '${options.command}'`);
-  }
-  const report = handler({
+  const report = commands[options.command]({
     workspaceRoot: options.workspaceRoot,
     manifest,
   });
   printReport(report, options.verbosity);
   if (report.violations.length > 0) process.exitCode = 1;
+}
+
+/** Pre-scan argv for `-r` / `--root` before building Commander so workspace plugins load for the target root. */
+function extractRootArg(argv: readonly string[]): string | undefined {
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i]!;
+    if (arg === '--') break;
+    if ((arg === '--root' || arg === '-r') && i + 1 < argv.length) return argv[i + 1];
+    if (arg.startsWith('--root=')) return arg.slice('--root='.length);
+    if (arg.startsWith('-r=')) return arg.slice('-r='.length);
+  }
+  return undefined;
 }
 
 async function main(): Promise<void> {
@@ -617,16 +616,19 @@ async function main(): Promise<void> {
     process.exitCode = await testEngineCommand(argv.slice(1));
     return;
   }
-  const parsed = parseCli(argv);
+  const targetRoot = extractRootArg(argv) ?? defaultWorkspaceRoot;
+  const plugins = await loadWorkspacePlugins(targetRoot);
+  const parsed = parseCli(argv, plugins);
   // Answers from ENFORCED_RULES alone: no file is read and nothing is printed.
   if (parsed.command === 'rule-id') {
     process.exitCode = parsed.enforced ? 0 : 1;
     return;
   }
-  await run(parsed);
+  await run(parsed, plugins);
   // After the check, so its findings print first; then a check that no rule names fails anyway.
-  const unruled = checkWithoutRule(parsed.commandPath, 'check' in parsed && parsed.check === true);
-  const unreadable = missingRuleFiles(parsed.commandPath);
+  const enforcedRules = mergePluginEnforcedRules(plugins);
+  const unruled = checkWithoutRule(parsed.commandPath, 'check' in parsed && parsed.check === true, enforcedRules);
+  const unreadable = missingRuleFiles(parsed.commandPath, undefined, enforcedRules);
   for (const problem of [unruled, unreadable]) {
     if (problem === undefined) continue;
     console.error(problem);

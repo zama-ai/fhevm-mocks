@@ -1,11 +1,12 @@
 import type { NpmManifest } from '../manifest.ts';
 import type { UpstreamReaders } from '../base/bump-vendored.ts';
-import type { CheckCommand } from '../base/command.ts';
 import type { LiveChainsReaders } from '../base/checks/live-chains-rules.ts';
 import type { RuleDecision } from '../base/checks/vendoring-rules.ts';
 import type { Packer } from '../base/publish-pack.ts';
 import type { GitSyncOptions } from '../base/two-way.ts';
 import type { Verbosity } from '../base/verbosity.ts';
+import type { CommandEffects, ExitCodes } from '../command-metadata.ts';
+import type { RequiredOptions, RuleId } from '../enforced-rules.ts';
 
 export type PluginGitDiffChange = {
   readonly status: string;
@@ -19,14 +20,44 @@ export type PluginGitDiffReader = {
   readonly changesSince: (revision: string) => readonly PluginGitDiffChange[];
 };
 
-export type PluginCliCommandContext = {
+export type PluginCliCommandArgument = {
+  readonly name: string;
+  readonly description: string;
+};
+
+export type PluginCliCommandOption = {
+  readonly flags: string;
+  readonly description: string;
+  readonly defaultValue?: string | boolean | readonly string[];
+};
+
+export type PluginCliCommandRunContext = {
   readonly workspaceRoot: string;
-  readonly check?: boolean | undefined;
-  readonly base?: string | undefined;
+  readonly manifest?: NpmManifest | undefined;
+  readonly args: readonly (string | readonly string[] | undefined)[];
+  readonly options: Readonly<Record<string, unknown>>;
   readonly verbosity: Verbosity;
 };
 
-export type PluginCliCommand = (context: PluginCliCommandContext) => void | Promise<void>;
+/**
+ * Self-contained CLI command declared by a plugin (Commander shape, help metadata, enforced rules, and handler).
+ * Keeps host-specific commands completely out of core `cli-options.ts`, `command-metadata.ts`, and `enforced-rules.ts`.
+ */
+export type PluginCliCommandDefinition = {
+  /** Command path segments after `fhevm-npm`, e.g. `['check', 'custom-check']` or `['generate', 'custom-artifact']`. */
+  readonly path: readonly string[];
+  readonly summary: string;
+  readonly description: string;
+  readonly arguments?: readonly PluginCliCommandArgument[];
+  readonly options?: readonly PluginCliCommandOption[];
+  /** When true, the CLI loads `npm-manifest.json` and passes it as `context.manifest` before invoking `run`. */
+  readonly needsManifest?: boolean;
+  readonly effects: CommandEffects;
+  readonly exitCodes: ExitCodes;
+  readonly enforcedRules?: readonly RuleId[];
+  readonly requiredOptions?: Readonly<Partial<Record<RuleId, RequiredOptions>>>;
+  readonly run: (context: PluginCliCommandRunContext) => void | Promise<void>;
+};
 
 /** A JSON-backed rule book registered for `check --rule <ID> --json`. */
 export type JsonRuleBook = {
@@ -65,10 +96,8 @@ export type RepoRulesPlugin = {
   readonly deciders?: Readonly<Record<string, PluginRuleDecider>>;
   /** Extra top-level keys merged into `celFacts` (e.g. `liveChains`, `fhetest`). */
   readonly celFacts?: (workspaceRoot: string, manifest: NpmManifest) => Readonly<Record<string, unknown>>;
-  /** Manifest-backed `check <name>` commands owned by this plugin. */
-  readonly checkCommands?: Readonly<Record<string, CheckCommand>>;
-  /** Standalone manifest-free CLI commands owned by this plugin (keyed by parsed command name). */
-  readonly cliCommands?: Readonly<Record<string, PluginCliCommand>>;
+  /** Full CLI commands (Commander declaration, metadata, enforced rules, and handler) owned by this plugin. */
+  readonly commands?: readonly PluginCliCommandDefinition[];
   /** Optional JSON Schemas owned by this plugin (`directory` relative to workspace root, `files` maps schema filename -> root JSON path). */
   readonly schemas?: {
     readonly directory: string;
@@ -130,26 +159,34 @@ export function mergePluginCelFacts(
   return merged;
 }
 
-/** Resolve a manifest-free CLI command contributed by an active plugin. */
-export function findPluginCliCommand(
-  commandName: string,
-  plugins: readonly RepoRulesPlugin[],
-): PluginCliCommand | undefined {
-  for (const plugin of plugins) {
-    const handler = plugin.cliCommands?.[commandName];
-    if (handler !== undefined) return handler;
-  }
-  return undefined;
-}
+export type RegisteredPluginCommand = {
+  readonly pluginName: string;
+  readonly tier: 'builtin' | 'repo';
+  readonly commandPath: string;
+  readonly definition: PluginCliCommandDefinition;
+};
 
-/** Resolve a manifest-backed `check <name>` command contributed by an active plugin. */
-export function findPluginCheckCommand(
-  commandName: string,
-  plugins: readonly RepoRulesPlugin[],
-): CheckCommand | undefined {
+/** Collect all plugin-declared CLI commands, rejecting duplicate command paths. */
+export function collectPluginCommands(plugins: readonly RepoRulesPlugin[]): readonly RegisteredPluginCommand[] {
+  const seen = new Set<string>();
+  const collected: RegisteredPluginCommand[] = [];
   for (const plugin of plugins) {
-    const handler = plugin.checkCommands?.[commandName];
-    if (handler !== undefined) return handler;
+    for (const definition of plugin.commands ?? []) {
+      if (definition.path.length === 0) {
+        throw new Error(`plugin '${plugin.name}' registers a CLI command with an empty path`);
+      }
+      for (const segment of definition.path) {
+        if (segment.trim() === '' || /\s/.test(segment)) {
+          throw new Error(`plugin '${plugin.name}' registers a CLI command with invalid path segment '${segment}'`);
+        }
+      }
+      const commandPath = definition.path.join(' ');
+      if (seen.has(commandPath)) {
+        throw new Error(`plugin '${plugin.name}' registers duplicate CLI command '${commandPath}'`);
+      }
+      seen.add(commandPath);
+      collected.push({ pluginName: plugin.name, tier: plugin.tier, commandPath, definition });
+    }
   }
-  return undefined;
+  return collected;
 }
