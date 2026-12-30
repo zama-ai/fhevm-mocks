@@ -43,8 +43,8 @@ Do not write what the code already says, what changed (git knows it), or "keep i
 
 These rules do not limit the doc comments of a public API, which users read, or the comments that a tool reads.
 
-When the user asks for a comment, write it, and start its key sentence with `NOTE:`. If it seems unnecessary, say so in one sentence.
-Never delete a `NOTE:` unless it is wrong: then correct it.
+When the user asks for a comment, write it, and put its key sentence in `@remarks` (`@custom:remarks` in Solidity). If it seems unnecessary, say so in one sentence.
+Never delete a `@remarks` unless it is wrong: then correct it.
 For a function, always write it as JSDoc (`/** ... */`), as the API docs of Node.js or TypeScript do: a summary, then `@param` for each parameter, `@returns`, and `@throws` if it can fail. Do not repeat the types. In Solidity, use NatSpec: `@notice`, `@dev`, `@param`, `@return`.
 Leave the comments of code that you do not change. When you change code, correct or delete the comments that it makes wrong.
 
