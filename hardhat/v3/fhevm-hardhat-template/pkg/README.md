@@ -2,7 +2,7 @@
 
 A Hardhat 3 template for developing Fully Homomorphic Encryption (FHE) enabled Solidity smart contracts with Zama's
 FHEVM protocol. It follows Hardhat's official ESM, `node:test`, Viem, and Ignition project profile and uses the
-[`@fhevm/hardhat-plugin-v3`](https://github.com/zama-ai/fhevm-mocks/tree/release/0.13.x/hardhat/v3/plugin/pkg) plugin: the
+[`@fhevm/hardhat-plugin-v3`](https://github.com/zama-ai/fhevm-mocks/tree/release/0.14.x/hardhat/v3/plugin/pkg) plugin: the
 FHEVM API lives on the network connection (`const { fhevm } = await network.connect()`).
 
 > **Note**: this version of the plugin only supports development networks (in-process Hardhat network, `hardhat node`
