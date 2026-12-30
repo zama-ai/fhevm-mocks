@@ -93,6 +93,11 @@ ruleTester.run('function-doc-jsdoc', functionDocJsdoc, {
     '/**\n * Doc.\n */\n// eslint-disable-next-line no-empty-function\nfunction f() {}',
     '// @ts-expect-error\nfunction f() {}',
     '////////\n// Title\n////////\nfunction f() {}',
+    // Types.
+    '/** Doc. */\ntype A = 1;',
+    '// About the file.\n\ntype A = 1;',
+    'type A = {\n  // About a field.\n  a: 1;\n};',
+    '////////\n// Title\n////////\ninterface A {}',
   ],
   invalid: [
     {
@@ -121,6 +126,19 @@ ruleTester.run('function-doc-jsdoc', functionDocJsdoc, {
       errors: [{ messageId: 'jsdoc' }],
       output: 'export class A {\n  /**\n   * Why.\n   */\n  #m() {}\n}',
     },
+    {
+      code: '// Why.\n// More.\ntype A = 1;',
+      errors: [{ messageId: 'type' }],
+      output: '/**\n * Why.\n * More.\n */\ntype A = 1;',
+    },
+    {
+      code: '// Why.\ninterface A {}',
+      errors: [{ messageId: 'type' }],
+      output: '/**\n * Why.\n */\ninterface A {}',
+    },
+    { code: '// Why.\nexport type A = 1;', errors: [{ messageId: 'exportedType' }], output: null },
+    { code: '// Why.\nexport interface A {}', errors: [{ messageId: 'exportedType' }], output: null },
+    { code: '// Why.\ntype A = 1;\nexport type { A };', errors: [{ messageId: 'exportedType' }], output: null },
     { code: '/* Why. */\nfunction f() {}', errors: [{ messageId: 'jsdoc' }], output: null },
     { code: '// A glob: a/**/b.\nfunction f() {}', errors: [{ messageId: 'jsdoc' }], output: null },
   ],

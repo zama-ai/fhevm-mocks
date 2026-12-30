@@ -194,6 +194,14 @@ export default function eslintBase({
             modifiers: ['const'],
             format: ['camelCase', 'UPPER_CASE', 'PascalCase'],
           },
+          // At the top level, `const _f = () => …` is a private function, like `function _f()` below.
+          {
+            selector: 'variable',
+            modifiers: ['const', 'global'],
+            types: ['function'],
+            format: ['camelCase', 'UPPER_CASE', 'PascalCase'],
+            leadingUnderscore: 'allow',
+          },
           {
             selector: 'function',
             format: ['camelCase', 'PascalCase'],
@@ -260,6 +268,9 @@ export default function eslintBase({
     // The workspace's own rules (eslint-plugin-fhevm-devex/).
     {
       files: targetFiles,
+      // A line may ignore a style rule, which only eslint-plugin-fhevm-devex/style-config.mjs turns on. ESLint has no
+      // such option for one rule: a useless `eslint-disable` of any other rule is not reported either.
+      linterOptions: { reportUnusedDisableDirectives: 'off' },
       plugins: { 'fhevm-devex': fhevmDevex },
       rules: {
         // R-05: a comment names a generation by its place (<vN>), not by its number (`v13`, `v14.0`).

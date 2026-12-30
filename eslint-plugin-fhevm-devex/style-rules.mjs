@@ -237,8 +237,8 @@ const attachedComments = (sourceCode, target) => {
 };
 
 /**
- * The comment above a function or a method is JSDoc. The fix leaves out exported functions: their JSDoc is shown to
- * users, and a `//` comment may be internal.
+ * The comment above a function, a method, a `type` or an `interface` is JSDoc. The fix leaves out what is exported:
+ * its JSDoc is shown to users, and a `//` comment may be internal.
  */
 export const functionDocJsdoc = {
   meta: {
@@ -250,13 +250,16 @@ export const functionDocJsdoc = {
       exported:
         'Write the comment of a function as JSDoc: `/** ... */`. This function is exported: ' +
         'say what it does, and move the reasons into the body.',
+      type: 'Write the comment of a type as JSDoc: `/** ... */`.',
+      exportedType:
+        'Write the comment of a type as JSDoc: `/** ... */`. This type is exported: say what it is, for its users.',
     },
   },
   create(context) {
     const { sourceCode } = context;
     const isExportedFunction = exportedFunctionTest(sourceCode);
 
-    const check = (node) => {
+    const check = (node, messages = { local: 'jsdoc', exported: 'exported' }) => {
       const isExported = isExportedFunction(node);
       const comments = attachedComments(sourceCode, /^Export/.test(node.parent.type) ? node.parent : node);
       const plain = comments.filter(({ type, value }) => !(type === 'Block' && value.startsWith('*')));
@@ -271,7 +274,7 @@ export const functionDocJsdoc = {
       const canFix = isSimple && !isExported && plain.every(({ value }) => !value.includes('*/'));
       context.report({
         loc: { start: plain[0].loc.start, end: plain.at(-1).loc.end },
-        messageId: isExported ? 'exported' : 'jsdoc',
+        messageId: isExported ? messages.exported : messages.local,
         fix: canFix
           ? (fixer) =>
               fixer.replaceTextRange(
@@ -281,13 +284,17 @@ export const functionDocJsdoc = {
           : undefined,
       });
     };
+    const checkFunction = (node) => check(node);
+    const checkType = (node) => check(node, { local: 'type', exported: 'exportedType' });
     return {
-      FunctionDeclaration: check,
-      TSDeclareFunction: check,
-      MethodDefinition: check,
+      FunctionDeclaration: checkFunction,
+      TSDeclareFunction: checkFunction,
+      MethodDefinition: checkFunction,
       VariableDeclaration: (node) => {
         if (node.declarations.some(({ init }) => isFunction(init))) check(node);
       },
+      TSTypeAliasDeclaration: checkType,
+      TSInterfaceDeclaration: checkType,
     };
   },
 };
