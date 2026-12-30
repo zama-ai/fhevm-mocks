@@ -31,25 +31,19 @@ A silent wrong answer there is worse than an error: a user's tests pass, and the
 
 ## Comments
 
-**A comment says why. It names no other file of this repository**: describe its role instead, because a name goes stale when the file moves.
+**A comment says why, never what.** The next agent cannot guess the why. Never invent one: if you do not know it, ask.
 
-The why matters as much as the code: the next agent cannot guess it. Never invent one: if you do not know it, ask.
+- First make the code say it: a clearer name or type, an assertion, an error message or a test.
+- Comment only what is left: how something outside the repository behaves (with its source and version), or why code that looks wrong is right.
+- Name no other file of this repository: describe its role.
+- On a function, use JSDoc with `@param`, `@returns` and `@throws`, without the types, or NatSpec in Solidity.
+- Correct or delete the comments that your change makes wrong. Leave the others.
 
-Before you write one, make the code say it: a clearer name or type, then an assertion or an error message, then a test.
+### Comments that a human asks for
 
-Write a comment only for what the code still cannot say:
+Always write them, even when the rules above say no: some comments are for humans only. If one seems unnecessary, say so in one sentence.
 
-- How something outside the repository behaves, such as the relayer, a chain or a tool. Give the source, with its version or commit.
-- Why the code is like this, when it looks wrong or incomplete: the obvious solution fails, or something is missing on purpose.
-
-Do not write what the code already says, what changed (git knows it), or "keep in sync with X": import it, generate it or test it.
-
-These rules do not limit the doc comments of a public API, which users read, or the comments that a tool reads.
-
-When the user asks for a comment, write it, and put its key sentence in `@remarks` (`@custom:remarks` in Solidity). If it seems unnecessary, say so in one sentence.
-Never delete a `@remarks` unless it is wrong: then correct it.
-For a function, always write it as JSDoc (`/** ... */`), as the API docs of Node.js or TypeScript do: a summary, then `@param` for each parameter, `@returns`, and `@throws` if it can fail. Do not repeat the types. In Solidity, use NatSpec: `@notice`, `@dev`, `@param`, `@return`.
-Leave the comments of code that you do not change. When you change code, correct or delete the comments that it makes wrong.
+Put the key sentence in `@remarks` (`@custom:remarks` in Solidity). It tells the next agent that a human wanted it: never delete a `@remarks`, and correct it only if it is wrong.
 
 ## After a change
 
