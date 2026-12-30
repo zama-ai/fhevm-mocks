@@ -1,6 +1,6 @@
 // The message table behind FHEVM custom-error diagnostics: per host contract, per custom error, the
 // texts a revert is explained with. `%name%` tags are filled by `applyErrorTemplate`. DATA — the
-// parsing engine (D4a2) reads it through `lookupErrorTemplates`, nothing else does.
+// parsing engine reads it through `lookupErrorTemplates`, nothing else does.
 
 import { HardhatPluginError } from 'hardhat/plugins';
 

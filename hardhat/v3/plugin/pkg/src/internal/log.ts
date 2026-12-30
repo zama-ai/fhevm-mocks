@@ -1,5 +1,4 @@
-// A framed message for the terminal. `stderr` writes bypass hardhat's console capture, which is why
-// the diagnostics default there.
+// A framed message for the terminal. `stderr` writes bypass hardhat's console capture.
 
 import { PLUGIN_ID } from './constants.js';
 

@@ -11,8 +11,8 @@ import { assertHandleChainId, assertHandleIsInitialized, parseFhevmHandle } from
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// Local and unexported on purpose: the public interface spells these out inline so that
-// `FhevmClientHelpers` is the only name it adds to the plugin's API.
+// Local and unexported on purpose: the public interface spells these out inline, so that this type
+// is not one more name in the plugin's API.
 type EncryptArgs<TValue> = {
   readonly value: TValue;
   readonly contractAddress: string;
@@ -21,8 +21,7 @@ type EncryptArgs<TValue> = {
 
 // The EIP-1193 provider of the connection this `fhevm` belongs to. User decryption needs a SIGNER,
 // not just an address: the permit is EIP-712 signed. On a development node the node itself holds the
-// keys, so an address plus this provider is enough to build one — the same trick the old
-// `fhevm user-decrypt` task used.
+// keys, so an address plus this provider is enough to build one.
 export type Eip1193Provider = { request(args: { method: string; params?: unknown }): Promise<unknown> };
 
 // What `publicDecryptOne` hands back: the SDK's typed value, narrowed by the `as*` coercions.
@@ -40,7 +39,7 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
   readonly #provider: Eip1193Provider;
 
   // The client is fetched per call, never captured: on a network without one, `fhevm.helpers` is still
-  // reachable and only the call throws, which is how `createEncryptedInput` behaves too.
+  // reachable and only the call throws.
   constructor(getClient: () => FhevmClient, provider: Eip1193Provider) {
     this.#getClient = getClient;
     this.#provider = provider;
@@ -162,7 +161,7 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
   // Private Helpers
   //////////////////////////////////////////////////////////////////////////////
 
-  // euint4/8/16/32 come back as a `number`; every value of those widths is a safe integer.
+  // euint8/16/32 come back as a `number`; every value of those widths is a safe integer.
   async #decryptPublicToNumber(method: string, expected: FhevmType, handle: Hex): Promise<number> {
     const value = asBigInt(await this.#decryptPublic(method, expected, handle), handle);
     return decryptedToNumber(`fhevm.helpers.${method}`, expected, value, handle);
@@ -179,9 +178,9 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
   // value the declared `number` return cannot hold — the type name in the argument is a claim by the
   // caller, and the handle's own byte 30 is the fact.
   #assertHandleIs(method: string, expected: FhevmType, handle: Hex): void {
-    // Uninitialized FIRST, exactly as `debugger.read` does. The zero word's byte 30 is 0x00, which is
-    // `FhevmType.ebool`, so a type check placed ahead of this would report the zero handle as "a ebool,
-    // not a euint32" — a diagnosis about the wrong thing. It is not an ebool; it is not a handle.
+    // Uninitialized FIRST. The zero word's byte 30 is 0x00, which is `FhevmType.ebool`, so a type check
+    // placed ahead of this would report the zero handle as "a ebool, not a euint32" — a diagnosis about
+    // the wrong thing. It is not an ebool; it is not a handle.
     assertHandleIsInitialized(handle);
 
     const info = parseFhevmHandle(handle);

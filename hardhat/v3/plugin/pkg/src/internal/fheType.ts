@@ -1,4 +1,4 @@
-// Helpers over the public `FhevmType` enum. `fhevmTypeToSdkType` is the bridge to @fhevm/sdk, whose
+// Helpers over the internal `FhevmType` enum. `fhevmTypeToSdkType` is the bridge to @fhevm/sdk, whose
 // encrypt actions take the type NAME; the SDK has no euint4, so that one is refused here, by name.
 
 import { type FhevmTypeName } from '../types.js';

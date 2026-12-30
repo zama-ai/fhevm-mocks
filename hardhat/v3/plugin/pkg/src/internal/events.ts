@@ -1,6 +1,6 @@
-// The FHEVMExecutor operator events in a transaction's logs. Nothing is computed from them any more
-// (the cleartext stack evaluates operators on-chain), but they are still emitted, and HCU pricing
-// (D5) is keyed by them. Logs may come from viem (`logIndex`) or ethers (`index`): both shapes fit.
+// The FHEVMExecutor operator events in a transaction's logs. The HCU of a transaction is computed
+// from them. The cleartexts are not: the cleartext stack evaluates operators on-chain.
+// Logs may come from viem (`logIndex`) or ethers (`index`): both shapes fit.
 
 import { type Hex, decodeEventLog, isHex } from 'viem';
 

@@ -2,8 +2,9 @@
 // mode reads code, versions, wiring, ownership and pausers back from the chain. Run after every
 // preparation — including the reuse of a stack an `http` node already held, where it is what tells a
 // complete stack from a half-deployed or foreign one. No `history` adapter (in-process there is no
-// URL), so the two event-scan checks report as skipped; the signer and threshold expectations are the
-// package's own defaults and are not stated here, so those checks skip too.
+// URL), so `verify()` cannot tell whether each proxy points to a real implementation, and reports those
+// checks as skipped. The signers and thresholds are not checked at all, and not reported as skipped,
+// because no expected value is given here: they are the package's own defaults.
 
 import { type Deployed, verify } from '@fhevm/host-contracts-cleartext/ts';
 import { HardhatPluginError } from 'hardhat/plugins';

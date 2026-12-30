@@ -26,7 +26,8 @@ export class FhevmCleartextDBImpl implements FhevmCleartextDB {
     this.#network = network;
   }
 
-  // The raw uint256 behind `handle`, once the handle is known to be real and of the expected type.
+  // The raw uint256 behind `handle`, after checking that the handle is not zero and has the right chain
+  // and type. A handle that was never computed passes these checks and reads as 0.
   async #read(method: string, expected: FhevmType, handle: Hex): Promise<bigint> {
     // `CleartextDB` only exists on the cleartext stack; elsewhere values are really encrypted. Both
     // "no stack at all" and "a stack without a CleartextDB" answer the same way, and this method owns
@@ -68,7 +69,7 @@ export class FhevmCleartextDBImpl implements FhevmCleartextDB {
     return value;
   }
 
-  // euint4/8/16/32 are declared to return a `number`; the shared bound check makes that narrowing safe.
+  // euint8/16/32 are declared to return a `number`; the shared bound check makes that narrowing safe.
   async #readNumber(method: string, expected: FhevmType, handle: Hex): Promise<number> {
     return decryptedToNumber(
       `fhevm.cleartextDb.${method}`,

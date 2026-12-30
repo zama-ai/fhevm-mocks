@@ -60,9 +60,8 @@ class FhevmRuntimeEnvironmentImpl implements HardhatFhevmRuntimeEnvironment {
     this.#repository = repository;
     this.#client = client;
     // `() => this.client` and not `client`: on a network without one, `fhevm.helpers` stays reachable
-    // and only the call that needs a client throws, matching `createEncryptedInput`.
+    // and only the call that needs a client throws.
     this.#clientHelpers = new FhevmClientHelpersImpl(() => this.client, provider);
-    // `() => this.#contracts` keeps the old lazy behaviour: reachable everywhere, throws only on use.
     // The RAW repository, not `#contracts`: `cleartextDb` reports a missing stack in its own words.
     this.#cleartextDb = new FhevmCleartextDBImpl(() => this.#repository, network);
   }

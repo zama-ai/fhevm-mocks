@@ -43,8 +43,9 @@ export type FhevmNetworkInfo = {
   readonly url: string | undefined;
 
   /**
-   * Every registry host chain with this chain id, one per network group that serves it — Sepolia is
-   * under both `testnet` and `devnet`, with different addresses. Empty unless `kind` is `public`.
+   * The public FHEVM deployments on this chain id. There can be several, with different contract
+   * addresses: `group` tells them apart. Empty when there is none. An in-process network configured
+   * with a public chain id also has entries here.
    */
   readonly publicChains: readonly FhevmPublicChain[];
 };
@@ -109,9 +110,8 @@ export type FhevmCheckSignaturesArgs = {
 };
 
 /**
- * `fhevm.helpers` — one encryption call per Solidity type, so a test names the type it is passing
- * rather than threading a `FhevmType` argument. Shorthands only: each is `fhevm.encryptUint(...)` and
- * friends with the type pinned, kept off the runtime environment so the SDK client API stays distinct.
+ * `fhevm.helpers` — encryption and decryption with one method per Solidity type, so a test names the
+ * type in the call.
  */
 export interface FhevmClientHelpers {
   /**

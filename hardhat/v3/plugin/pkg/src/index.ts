@@ -18,8 +18,6 @@ const plugin: HardhatPlugin = definePlugin({
   hookHandlers: {
     network: () => import('./internal/hooks/network.js'),
   },
-  // `hardhat fhevm <task>`: an empty scope root, then one lazily-loaded action per task. Required
-  // inputs are positional (hardhat 3 options always carry a default).
   tasks: [
     // The one builtin override that survived the triage: `hardhat node` prints the stack it serves.
     overrideTask('node')
