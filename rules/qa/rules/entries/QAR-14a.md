@@ -4,9 +4,10 @@ tag: GAP
 group: Before publishing
 title: Every credential in a published file is traced and recorded
 short: Before every publish, every string in the shipped files that looks like a credential is found by a scan, traced to its source, and either recorded as public on purpose with its origin, or removed; a real secret stops the release and is revoked at once.
-check: missing
+check: script
+checked-by: './fhevm-npm-cli check secrets'
 evidence:
-  - 'Gap, no check: no scan reads the shipped files for credential shapes, so a new credential, or a change of a listed one, ships unnoticed.'
+  - 'Gap, loose check: `check secrets` reads the files of the repository, not the packed artefacts (QAR-14b). It finds a private key only next to a word that names it, because a hash has the same form. The trace of a value to its source stays a review.'
 ---
 
 A published version is permanent: a secret that ships once stays readable in that version forever. Some strings that
@@ -40,12 +41,8 @@ does not remove it from the published one.
 
 ## Accepted exceptions
 
-Each value below is public on purpose. Only the owner adds a value to this list.
-
-| Value                                                                  | Where it ships                                                                                                                                                                                                                                                                                             | Origin                                                                                                         | Why it is public                                                                                                                                                                                                                             |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test test test test test test test future home engine virtual motion` | `FHEVM_MNEMONIC`, and the `CLEARTEXT_COPROCESSORS_MNEMONIC`, `CLEARTEXT_KMS_NODES_MNEMONIC`, `CLEARTEXT_KMS_NODES_TX_SENDER_MNEMONIC` that equal it, of `LibFhevmCleartextConfig.sol` (`@fhevm/forge` under `pkg/src/_host/shared/`, `@fhevm/host-contracts-cleartext`), the cleartext-constants doc pages | `cleartext-config.json`                                                                                        | The signer-pool mnemonic of the cleartext stack: it derives the coprocessor signers, the KMS node signers, and the KMS transaction senders of a stack that holds no real keys, so a test can sign as they do. It is not the deploy mnemonic. |
-| `https://sepolia.infura.io/v3/b9794ad1ddf84dfb8c34d6bb5dca2001`        | default `rpcUrl` of the `testnet` / `sepolia` entry of `StdFhevmChains.sol` (`@fhevm/forge`), the chain table of `docs/reference/chains-and-rpc.md`                                                                                                                                                        | forge-std `StdChains.sol` (its default for Sepolia), through the generated `internal/fhevm-chain-aliases.json` | A public default of a dependency: users get the same URL with plain forge-std. The key belongs to forge-std, not to Zama, and its owner can revoke or rate-limit it.                                                                         |
+`accepted-secrets.config.json`, at the root of the repository, holds the accepted values: each one with the files that
+may hold it, its origin, and the reason why it is public. No other list exists. Only the owner adds a value to it.
 
 ## Do
 

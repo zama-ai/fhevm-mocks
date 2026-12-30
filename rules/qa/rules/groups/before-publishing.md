@@ -454,11 +454,13 @@ The result is recorded with the release: the list of shipped files of each artef
 
 > Before every publish, every string in the shipped files that looks like a credential is found by a scan, traced to its source, and either recorded as public on purpose with its origin, or removed; a real secret stops the release and is revoked at once.
 
-Check: missing.
+Check: script.
+
+Checked by: `./fhevm-npm-cli check secrets`
 
 Evidence:
 
-- Gap, no check: no scan reads the shipped files for credential shapes, so a new credential, or a change of a listed one, ships unnoticed.
+- Gap, loose check: `check secrets` reads the files of the repository, not the packed artefacts (QAR-14b). It finds a private key only next to a word that names it, because a hash has the same form. The trace of a value to its source stays a review.
 
 A published version is permanent: a secret that ships once stays readable in that version forever. Some strings that
 look like credentials are public on purpose: a default endpoint of a dependency, or the mnemonic that derives the
@@ -491,12 +493,8 @@ does not remove it from the published one.
 
 #### Accepted exceptions
 
-Each value below is public on purpose. Only the owner adds a value to this list.
-
-| Value                                                                  | Where it ships                                                                                                                                                                                                                                                                                             | Origin                                                                                                         | Why it is public                                                                                                                                                                                                                             |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test test test test test test test future home engine virtual motion` | `FHEVM_MNEMONIC`, and the `CLEARTEXT_COPROCESSORS_MNEMONIC`, `CLEARTEXT_KMS_NODES_MNEMONIC`, `CLEARTEXT_KMS_NODES_TX_SENDER_MNEMONIC` that equal it, of `LibFhevmCleartextConfig.sol` (`@fhevm/forge` under `pkg/src/_host/shared/`, `@fhevm/host-contracts-cleartext`), the cleartext-constants doc pages | `cleartext-config.json`                                                                                        | The signer-pool mnemonic of the cleartext stack: it derives the coprocessor signers, the KMS node signers, and the KMS transaction senders of a stack that holds no real keys, so a test can sign as they do. It is not the deploy mnemonic. |
-| `https://sepolia.infura.io/v3/b9794ad1ddf84dfb8c34d6bb5dca2001`        | default `rpcUrl` of the `testnet` / `sepolia` entry of `StdFhevmChains.sol` (`@fhevm/forge`), the chain table of `docs/reference/chains-and-rpc.md`                                                                                                                                                        | forge-std `StdChains.sol` (its default for Sepolia), through the generated `internal/fhevm-chain-aliases.json` | A public default of a dependency: users get the same URL with plain forge-std. The key belongs to forge-std, not to Zama, and its owner can revoke or rate-limit it.                                                                         |
+`accepted-secrets.config.json`, at the root of the repository, holds the accepted values: each one with the files that
+may hold it, its origin, and the reason why it is public. No other list exists. Only the owner adds a value to it.
 
 #### Do
 
@@ -513,15 +511,17 @@ Each value below is public on purpose. Only the owner adds a value to this list.
 
 <a id="qar-14b"></a>
 
-## QAR-14b: The credential scan is an automated check `[VIOLATED]`
+## QAR-14b: The credential scan is an automated check `[GAP]`
 
 > The scan of QAR-14a is a script of the repository that runs on every pull request and on the packed artefacts before every publish, reads its accepted exceptions from one data file, and fails on any credential that is not on that list.
 
-Check: missing.
+Check: script.
+
+Checked by: `./fhevm-npm-cli check secrets`
 
 Evidence:
 
-- `Makefile:818` runs `check published-files`, which lists the shipped files but reads none of them, and no other command of `fhevm-npm/commands/` scans them for credentials. Fix: add the scan as a check of `fhevm-npm-cli`.
+- Gap, loose check: `make check-pre` runs `check secrets` on the files of the repository, but nothing runs it on the packed artefacts before a publish. Fix: run it on each tarball in `publish rehearse`.
 
 A scan done by hand depends on the reviewer: it is skipped under pressure, and two reviewers search for different
 shapes. A credential that ships is public for good (QAR-14a), so the scan must run every time, the same way, with no

@@ -1,12 +1,13 @@
 ---
 id: QAR-14b
-tag: VIOLATED
+tag: GAP
 group: Before publishing
 title: The credential scan is an automated check
 short: The scan of QAR-14a is a script of the repository that runs on every pull request and on the packed artefacts before every publish, reads its accepted exceptions from one data file, and fails on any credential that is not on that list.
-check: missing
+check: script
+checked-by: './fhevm-npm-cli check secrets'
 evidence:
-  - '`Makefile:818` runs `check published-files`, which lists the shipped files but reads none of them, and no other command of `fhevm-npm/commands/` scans them for credentials. Fix: add the scan as a check of `fhevm-npm-cli`.'
+  - 'Gap, loose check: `make check-pre` runs `check secrets` on the files of the repository, but nothing runs it on the packed artefacts before a publish. Fix: run it on each tarball in `publish rehearse`.'
 ---
 
 A scan done by hand depends on the reviewer: it is skipped under pressure, and two reviewers search for different
