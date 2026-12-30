@@ -25,12 +25,13 @@ export function validateDependencies(
   const scriptUsesByPackage = new Map<string, ScriptPackageUses>();
 
   for (const pkg of packages) {
-    if (!PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind)) continue;
+    if (!_mustDeclareSourceImports(pkg)) continue;
     const files = listOwnedSourceFiles(workspaceRoot, pkg.key, manifest);
     const sourceUses = collectPackageImports(files);
+    sourceUsesByPackage.set(pkg.key, sourceUses);
+    if (!PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind)) continue;
     const scriptUses = collectScriptPackageUses(pkg.packageJson.scripts, binaryPackages);
     usesByPackage.set(pkg.key, new Set([...sourceUses, ...scriptUses.keys()]));
-    sourceUsesByPackage.set(pkg.key, sourceUses);
     scriptUsesByPackage.set(pkg.key, scriptUses);
   }
 
@@ -53,36 +54,51 @@ export function validateDependencies(
 
 const NODE_BUILTINS = new Set(builtinModules);
 
-/**
- * NR-18 for source files: every package a private package's own sources import is declared in its own
- * `package.json`. Without this, an import of a workspace package that is neither the package itself nor pinned at
- * the root resolves through hoisting alone, and fails the day the package is installed on its own.
- */
 export type SourceImportDeclarationsInput = {
   readonly packages: readonly LoadedPackage[];
-  /** Package names each private package's own sources import, keyed by package key. */
+  /** Package names that each package's own sources import, keyed by package key. */
   readonly sourceUsesByPackage: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
+/**
+ * NR-18 for source files: every package that the sources of a private or a published package import is declared in
+ * its own `package.json`. Without this, the import resolves through hoisting alone, and fails the day the package is
+ * installed on its own.
+ *
+ * The user of an npm-distributed package never gets its `devDependencies`, so they do not count there. A mirror-only
+ * package is an application that its user clones and installs, `devDependencies` included, so there they count.
+ */
 export function validateSourceImportDeclarations({
   packages,
   sourceUsesByPackage,
 }: SourceImportDeclarationsInput): readonly Violation[] {
   const violations: Violation[] = [];
   for (const pkg of packages) {
-    if (!PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind)) continue;
+    if (!_mustDeclareSourceImports(pkg)) continue;
     const declared = declarationsByName(pkg.packageJson);
+    const isInstalledFromNpm = pkg.inventory.kind === 'published' && _isNpmDistributed(pkg);
     for (const packageName of [...(sourceUsesByPackage.get(pkg.key) ?? [])].sort()) {
       if (packageName === pkg.packageJson.name || NODE_BUILTINS.has(packageName)) continue;
-      if ((declared.get(packageName) ?? []).length > 0) continue;
+      const declarations = declared.get(packageName) ?? [];
+      const reachesTheUser = (declaration: DependencyDeclaration): boolean =>
+        !isInstalledFromNpm || declaration.field !== 'devDependencies';
+      if (declarations.some(reachesTheUser)) continue;
       violations.push({
         rule: 'NR-18',
         packageKey: packageJsonPath(pkg.key),
-        message: `its sources import '${packageName}', which package.json does not declare`,
+        message:
+          declarations.length === 0
+            ? `its sources import '${packageName}', which package.json does not declare`
+            : `its sources import '${packageName}', which package.json declares only in 'devDependencies': ` +
+              'npm does not install it for a user of the package',
       });
     }
   }
   return violations;
+}
+
+function _mustDeclareSourceImports(pkg: LoadedPackage): boolean {
+  return PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind) || pkg.inventory.kind === 'published';
 }
 
 export function validateScriptDependencyDeclarations(

@@ -828,28 +828,16 @@ test('rule NR-18 requires every package a private package imports in its sources
       devDependencies: { viem: '2.55.19' },
     },
   );
-  const published = loadedPackage(
-    './library/pkg',
-    {
-      kind: 'published',
-      name: '@scope/library',
-      member: true,
-    },
-    { name: '@scope/library' },
-  );
-
   const imports = new Map<string, ReadonlySet<string>>([
     // Declared in any field, the package itself, and Node built-ins are all accepted.
     ['./declared', new Set(['@scope/library', 'viem', 'hardhat', '@scope/declared-dev', 'fs', 'path'])],
     // A workspace package reached only through hoisting, and a registry package nobody declared here.
     ['./undeclared', new Set(['viem', '@scope/library', 'chai'])],
-    // Published payloads are out of scope: they are checked against their own consumers.
-    ['./library/pkg', new Set(['undeclared-anywhere'])],
   ]);
 
   assert.deepEqual(
     validateSourceImportDeclarations({
-      packages: [root, declared, undeclared, published],
+      packages: [root, declared, undeclared],
       sourceUsesByPackage: imports,
     }),
     [
@@ -862,6 +850,72 @@ test('rule NR-18 requires every package a private package imports in its sources
         rule: 'NR-18',
         packageKey: './undeclared/package.json',
         message: "its sources import 'chai', which package.json does not declare",
+      },
+    ],
+  );
+});
+
+test('rule NR-18 requires every package a published package imports to reach its user', () => {
+  const packageJson = {
+    name: '@scope/library',
+    dependencies: { viem: '^2.0.0' },
+    peerDependencies: { hardhat: '^3.0.0' },
+    optionalDependencies: { fsevents: '^2.0.0' },
+    devDependencies: {
+      chai: '^4.0.0',
+      hardhat: '^3.0.0',
+    },
+  };
+  const library = loadedPackage(
+    './library/pkg',
+    {
+      kind: 'published',
+      name: '@scope/library',
+      member: true,
+    },
+    packageJson,
+  );
+  const template = loadedPackage(
+    './template/pkg',
+    {
+      kind: 'published',
+      distribution: ['mirror'],
+      name: '@scope/template',
+      member: true,
+    },
+    {
+      ...packageJson,
+      name: '@scope/template',
+    },
+  );
+  const imports = new Set(['viem', 'hardhat', 'fsevents', 'fs', '@scope/library', 'chai', 'zod']);
+
+  assert.deepEqual(
+    validateSourceImportDeclarations({
+      packages: [library, template],
+      sourceUsesByPackage: new Map([
+        ['./library/pkg', imports],
+        ['./template/pkg', new Set(['viem', 'chai', 'zod'])],
+      ]),
+    }),
+    [
+      {
+        rule: 'NR-18',
+        packageKey: './library/pkg/package.json',
+        message:
+          "its sources import 'chai', which package.json declares only in 'devDependencies': " +
+          'npm does not install it for a user of the package',
+      },
+      {
+        rule: 'NR-18',
+        packageKey: './library/pkg/package.json',
+        message: "its sources import 'zod', which package.json does not declare",
+      },
+      // The user of a template clones it, and installs its devDependencies too.
+      {
+        rule: 'NR-18',
+        packageKey: './template/pkg/package.json',
+        message: "its sources import 'zod', which package.json does not declare",
       },
     ],
   );
