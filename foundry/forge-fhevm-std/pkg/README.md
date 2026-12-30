@@ -99,6 +99,19 @@ mkdir src test
 
 ### Step 2: declare the dependencies (`package.json`)
 
+<!-- generated:
+{
+  "name": "hello-fhevm",
+  "private": true,
+  "dependencies": {
+    "@fhevm/forge": "^{{version}}",
+    "@fhevm/solidity": "^{{solidity}}",
+    "encrypted-types": "^{{encryptedTypes}}",
+    "forge-std": "git+https://github.com/foundry-rs/forge-std.git#v{{forgeStd}}"
+  }
+}
+-->
+
 ```json
 {
   "name": "hello-fhevm",
@@ -236,11 +249,15 @@ Suite result: ok. 1 passed; 0 failed; 0 skipped
 
 1. **Install the packages:**
 
+   <!-- generated: npm install @fhevm/forge @fhevm/solidity@^{{solidity}} encrypted-types@^{{encryptedTypes}} -->
+
    ```sh
    npm install @fhevm/forge @fhevm/solidity@^0.14.9 encrypted-types@^0.0.4
    ```
 
    If `forge-std` isn't already reachable as `forge-std/`, add it too:
+
+   <!-- generated: npm install "forge-std@git+https://github.com/foundry-rs/forge-std.git#v{{forgeStd}}" -->
 
    ```sh
    npm install "forge-std@git+https://github.com/foundry-rs/forge-std.git#v1.11.0"
@@ -280,6 +297,21 @@ Suite result: ok. 1 passed; 0 failed; 0 skipped
 In `foundry.toml`, set these keys and sections. Keep the other keys of your project:
 
 <!-- consumer-test-forge: foundry.toml -->
+<!-- generated:
+[profile.default]
+src = "src"
+test = "test"
+libs = ["lib"]
+solc_version = "{{solc}}"
+evm_version = "cancun"
+remappings = ["@fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/"]
+
+[dependencies]
+
+[soldeer]
+remappings_generate = false
+-->
+
 ```toml
 [profile.default]
 src = "src"
@@ -297,6 +329,12 @@ remappings_generate = false
 
 Install the packages in this order:
 
+<!-- generated:
+forge install confidential-token-association/encrypted-types@{{encryptedTypesTag}}
+forge install zama-ai/fhevm-forge@v{{version}}
+forge soldeer install @fhevm-solidity~{{solidity}}
+-->
+
 ```sh
 forge install confidential-token-association/encrypted-types@v0.4.0
 forge install zama-ai/fhevm-forge@v0.14.2
@@ -305,6 +343,8 @@ forge soldeer install @fhevm-solidity~0.14.9
 
 These commands use the `forge-std` that `forge init` puts in `lib/forge-std`. If your project has no
 `lib/forge-std`, install the version that this library is tested with first:
+
+<!-- generated: forge install foundry-rs/forge-std@v{{forgeStd}} -->
 
 ```sh
 forge install foundry-rs/forge-std@v1.11.0
@@ -320,6 +360,24 @@ its version. On Soldeer, this library is `@fhevm-forge`.
 In `foundry.toml`, set these keys and sections. Keep the other keys of your project:
 
 <!-- consumer-test-soldeer: foundry.toml -->
+<!-- generated:
+[profile.default]
+src = "src"
+test = "test"
+libs = ["dependencies"]
+solc_version = "{{solc}}"
+evm_version = "cancun"
+
+[dependencies]
+forge-std = "{{forgeStd}}"
+"@encrypted-types" = "{{encryptedTypes}}"
+"@fhevm-solidity" = "{{solidity}}"
+"@fhevm-forge" = "{{version}}"
+
+[soldeer]
+remappings_generate = false
+-->
+
 ```toml
 [profile.default]
 src = "src"
@@ -345,6 +403,12 @@ remappings_generate = false
 Write `remappings.txt` for the three other packages:
 
 <!-- consumer-test-soldeer: remappings.txt -->
+<!-- generated:
+forge-std/=dependencies/forge-std-{{forgeStd}}/src/
+@fhevm/solidity/=dependencies/@fhevm-solidity-{{solidity}}/
+encrypted-types/=dependencies/@encrypted-types-{{encryptedTypes}}/
+-->
+
 ```text
 forge-std/=dependencies/forge-std-1.11.0/src/
 @fhevm/solidity/=dependencies/@fhevm-solidity-0.14.9/
