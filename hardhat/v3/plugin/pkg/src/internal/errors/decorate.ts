@@ -23,13 +23,20 @@ export function extractRevertData(e: unknown): RevertData | undefined {
   const payload: unknown = e.data;
   if (typeof payload === 'string') {
     return isHex(payload) && payload !== '0x'
-      ? { data: payload, transactionHash: hashOf(e), revertedAt: revertedAt(e) }
+      ? {
+          data: payload,
+          transactionHash: hashOf(e),
+          revertedAt: revertedAt(e),
+        }
       : undefined;
   }
   if (typeof payload !== 'object' || payload === null || !('data' in payload)) return undefined;
   const data: unknown = payload.data;
   if (typeof data !== 'string' || !isHex(data) || data === '0x') return undefined;
-  return { data, transactionHash: hashOf(payload) };
+  return {
+    data,
+    transactionHash: hashOf(payload),
+  };
 }
 
 function hashOf(holder: object): Hex | undefined {
@@ -38,7 +45,9 @@ function hashOf(holder: object): Hex | undefined {
   return typeof hash === 'string' && isHex(hash) ? hash : undefined;
 }
 
-// EDR's stack trace is untyped: the last entry's `address` (bytes or hex) is the reverting contract.
+/**
+ * EDR's stack trace is untyped: the last entry's `address` (bytes or hex) is the reverting contract.
+ */
 function revertedAt(e: object): Address | undefined {
   if (!('stackTrace' in e) || !Array.isArray(e.stackTrace) || e.stackTrace.length === 0) return undefined;
   const last: unknown = e.stackTrace[e.stackTrace.length - 1];
@@ -48,8 +57,11 @@ function revertedAt(e: object): Address | undefined {
   return hex !== undefined && isAddress(hex) ? getAddress(hex) : undefined;
 }
 
-// EDR blames the IMPLEMENTATION behind a proxy, an address the repository does not know; then every ABI is tried.
+/**
+ * Decodes a revert with the ABI of the contract that reverted, or with every known ABI when that fails.
+ */
 export function decodeRevert(repository: FhevmContractsRepository, revert: RevertData): DecodedFhevmError | undefined {
+  // EDR blames the IMPLEMENTATION behind a proxy, an address the repository does not know.
   const at =
     revert.revertedAt === undefined ? undefined : decodeFhevmErrorAt(repository, revert.revertedAt, revert.data);
   return at ?? decodeFhevmError(repository, revert.data);
@@ -73,7 +85,9 @@ export function decorateRevertError(
   return messages;
 }
 
-// The first stack line repeats the message; the rest names our contracts by address only.
+/**
+ * The first stack line repeats the message; the rest names our contracts by address only.
+ */
 function patchStack(stack: string, previous: string, message: string, repository: FhevmContractsRepository): string {
   let patched = stack.startsWith(`Error: ${previous}`)
     ? `Error: ${message}${stack.slice(`Error: ${previous}`.length)}`

@@ -16,10 +16,10 @@ export function logBox(title: string, body: string, out: LogOutput): void {
     ...lines.map(frame),
     ` ╚${'═'.repeat(width + 4)}╝`,
   ].join('\n');
-  write(text, out);
+  _write(text, out);
 }
 
-function write(text: string, out: LogOutput): void {
+function _write(text: string, out: LogOutput): void {
   if (out === 'stderr') process.stderr.write(`${text}\n`);
   else if (out === 'stdout') process.stdout.write(`${text}\n`);
   else console.log(text);

@@ -5,10 +5,9 @@
 // ethers keep the `data` they inspect.
 
 import type { JsonRpcRequest, JsonRpcResponse, SuccessfulJsonRpcResponse } from 'hardhat/types/providers';
-
+import type { TransactionParties } from './errors/messages.js';
 import type { FhevmContractsRepository } from './contracts.js';
 import { decorateRevertError } from './errors/decorate.js';
-import type { TransactionParties } from './errors/messages.js';
 
 const GAS_ESTIMATE_PERCENTAGE = 120n;
 
@@ -19,11 +18,11 @@ export async function handleRequest(
   forward: ForwardRequest,
   repository?: FhevmContractsRepository,
 ): Promise<JsonRpcResponse> {
-  const response = await forwardDecorated(request, forward, repository);
+  const response = await _forwardDecorated(request, forward, repository);
   return request.method === 'eth_estimateGas' ? inflateGasEstimate(response) : response;
 }
 
-async function forwardDecorated(
+async function _forwardDecorated(
   request: JsonRpcRequest,
   forward: ForwardRequest,
   repository: FhevmContractsRepository | undefined,
@@ -38,12 +37,17 @@ async function forwardDecorated(
 }
 
 export function inflateGasEstimate(response: JsonRpcResponse): JsonRpcResponse {
-  if (!isSuccessful(response) || typeof response.result !== 'string') return response;
+  if (!_isSuccessful(response) || typeof response.result !== 'string') return response;
   const inflated = (BigInt(response.result) * GAS_ESTIMATE_PERCENTAGE) / 100n;
-  return { ...response, result: `0x${inflated.toString(16)}` };
+  return {
+    ...response,
+    result: `0x${inflated.toString(16)}`,
+  };
 }
 
-// The `{ from, to }` of a call or send payload, for messages that name the transaction parties.
+/**
+ * The `{ from, to }` of a call or send payload, for messages that name the transaction parties.
+ */
 export function transactionParties(request: JsonRpcRequest): TransactionParties {
   const params: unknown = request.params;
   const tx: unknown = Array.isArray(params) ? params[0] : undefined;
@@ -54,6 +58,6 @@ export function transactionParties(request: JsonRpcRequest): TransactionParties 
   };
 }
 
-function isSuccessful(response: JsonRpcResponse): response is SuccessfulJsonRpcResponse {
+function _isSuccessful(response: JsonRpcResponse): response is SuccessfulJsonRpcResponse {
   return 'result' in response;
 }

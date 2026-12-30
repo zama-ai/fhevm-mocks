@@ -6,9 +6,7 @@
 
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-
 import { HardhatPluginError } from 'hardhat/plugins';
-
 import {
   FHEVM_SDK_PACKAGE_NAME,
   FHEVM_SOLIDITY_CONFIG_FILE,
@@ -16,7 +14,9 @@ import {
   PLUGIN_ID,
 } from './constants.js';
 
-/** Resolves a module specifier as the project at `root` would; the named error tells the user what to install. */
+/**
+ * Resolves a module specifier as the project at `root` would; the named error tells the user what to install.
+ */
 export function resolveFromConsumer(specifier: string, root: string): string {
   const require = createRequire(join(root, 'package.json'));
   try {
@@ -30,7 +30,9 @@ export function resolveFromConsumer(specifier: string, root: string): string {
   }
 }
 
-/** The installed directory of an npm package, as seen from the project at `root`. */
+/**
+ * The installed directory of an npm package, as seen from the project at `root`.
+ */
 export function packageDirFromConsumer(packageName: string, root: string): string {
   return dirname(resolveFromConsumer(`${packageName}/package.json`, root));
 }
@@ -43,28 +45,38 @@ export class FhevmPaths {
     this.#root = root;
   }
 
-  /** `/path/to/user-package` (= the hardhat project root). */
-  get root(): string {
+  /**
+   * `/path/to/user-package` (= the hardhat project root).
+   */
+  public get root(): string {
     return this.#root;
   }
 
-  /** `/path/to/user-package/node_modules` */
-  get nodeModulesDir(): string {
+  /**
+   * `/path/to/user-package/node_modules`
+   */
+  public get nodeModulesDir(): string {
     return join(this.#root, 'node_modules');
   }
 
-  /** `/path/to/user-package/node_modules/@fhevm/solidity` */
-  get fhevmSolidityDir(): string {
+  /**
+   * `/path/to/user-package/node_modules/@fhevm/solidity`
+   */
+  public get fhevmSolidityDir(): string {
     return packageDirFromConsumer(FHEVM_SOLIDITY_PACKAGE_NAME, this.#root);
   }
 
-  /** `/path/to/user-package/node_modules/@fhevm/solidity/config/ZamaConfig.sol` */
-  get fhevmSolidityConfigFile(): string {
+  /**
+   * `/path/to/user-package/node_modules/@fhevm/solidity/config/ZamaConfig.sol`
+   */
+  public get fhevmSolidityConfigFile(): string {
     return join(this.fhevmSolidityDir, FHEVM_SOLIDITY_CONFIG_FILE);
   }
 
-  /** The consumer's `@fhevm/sdk` directory: flat under npm, the real nested-store path under pnpm. */
-  get fhevmSdkDir(): string {
+  /**
+   * The consumer's `@fhevm/sdk` directory: flat under npm, the real nested-store path under pnpm.
+   */
+  public get fhevmSdkDir(): string {
     return packageDirFromConsumer(FHEVM_SDK_PACKAGE_NAME, this.#root);
   }
 }

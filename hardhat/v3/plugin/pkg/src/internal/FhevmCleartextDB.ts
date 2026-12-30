@@ -5,13 +5,14 @@
 // be allowed to see it. The DB exists only on the cleartext stack, which is why every method here
 // fails by name on any other network.
 
+import type { Hex } from 'viem';
+import type { FhevmCleartextDB, FhevmNetworkInfo } from '../types.js';
+import type { FhevmContractsRepository } from './contracts.js';
 import { HardhatPluginError } from 'hardhat/plugins';
-import { type Hex, getAddress, toHex } from 'viem';
-
-import { type FhevmCleartextDB, type FhevmNetworkInfo } from '../types.js';
+import { getAddress, toHex } from 'viem';
 import { FhevmType } from '../types-p.js';
 import { PLUGIN_ID } from './constants.js';
-import { type FhevmContractsRepository, isCleartextContractsRepository } from './contracts.js';
+import { isCleartextContractsRepository } from './contracts.js';
 import { assertDecryptedFitsType, decryptedToNumber } from './fhevmValue.js';
 import { assertHandleChainId, assertHandleIsInitialized, parseFhevmHandle } from './fhevmHandle.js';
 
@@ -19,15 +20,17 @@ export class FhevmCleartextDBImpl implements FhevmCleartextDB {
   readonly #getRepository: () => FhevmContractsRepository | undefined;
   readonly #network: FhevmNetworkInfo;
 
-  // The repository is fetched per call, never captured: on a network that has none, `fhevm.cleartextDb`
-  // stays reachable and only the call throws, as `client` and `helpers` behave.
   constructor(getRepository: () => FhevmContractsRepository | undefined, network: FhevmNetworkInfo) {
+    // The repository is fetched per call, never captured: on a network that has none, `fhevm.cleartextDb`
+    // stays reachable and only the call throws, as `client` and `helpers` behave.
     this.#getRepository = getRepository;
     this.#network = network;
   }
 
-  // The raw uint256 behind `handle`, after checking that the handle is not zero and has the right chain
-  // and type. A handle that was never computed passes these checks and reads as 0.
+  /**
+   * The raw uint256 behind `handle`, after checking that the handle is not zero and has the right chain
+   * and type. A handle that was never computed passes these checks and reads as 0.
+   */
   async #read(method: string, expected: FhevmType, handle: Hex): Promise<bigint> {
     // `CleartextDB` only exists on the cleartext stack; elsewhere values are really encrypted. Both
     // "no stack at all" and "a stack without a CleartextDB" answer the same way, and this method owns
@@ -69,7 +72,9 @@ export class FhevmCleartextDBImpl implements FhevmCleartextDB {
     return value;
   }
 
-  // euint8/16/32 are declared to return a `number`; the shared bound check makes that narrowing safe.
+  /**
+   * euint8/16/32 are declared to return a `number`; the shared bound check makes that narrowing safe.
+   */
   async #readNumber(method: string, expected: FhevmType, handle: Hex): Promise<number> {
     return decryptedToNumber(
       `fhevm.cleartextDb.${method}`,
@@ -88,7 +93,7 @@ export class FhevmCleartextDBImpl implements FhevmCleartextDB {
     );
   }
 
-  async readBool(args: { ebool: Hex }): Promise<boolean> {
+  public async readBool(args: { readonly ebool: Hex }): Promise<boolean> {
     const value = await this.#read('readBool', FhevmType.ebool, args.ebool);
     if (value !== 0n && value !== 1n) {
       throw new HardhatPluginError(
@@ -99,31 +104,31 @@ export class FhevmCleartextDBImpl implements FhevmCleartextDB {
     return value === 1n;
   }
 
-  async readUint8(args: { euint8: Hex }): Promise<number> {
+  public async readUint8(args: { readonly euint8: Hex }): Promise<number> {
     return this.#readNumber('readUint8', FhevmType.euint8, args.euint8);
   }
 
-  async readUint16(args: { euint16: Hex }): Promise<number> {
+  public async readUint16(args: { readonly euint16: Hex }): Promise<number> {
     return this.#readNumber('readUint16', FhevmType.euint16, args.euint16);
   }
 
-  async readUint32(args: { euint32: Hex }): Promise<number> {
+  public async readUint32(args: { readonly euint32: Hex }): Promise<number> {
     return this.#readNumber('readUint32', FhevmType.euint32, args.euint32);
   }
 
-  async readUint64(args: { euint64: Hex }): Promise<bigint> {
+  public async readUint64(args: { readonly euint64: Hex }): Promise<bigint> {
     return this.#readBigInt('readUint64', FhevmType.euint64, args.euint64);
   }
 
-  async readUint128(args: { euint128: Hex }): Promise<bigint> {
+  public async readUint128(args: { readonly euint128: Hex }): Promise<bigint> {
     return this.#readBigInt('readUint128', FhevmType.euint128, args.euint128);
   }
 
-  async readUint256(args: { euint256: Hex }): Promise<bigint> {
+  public async readUint256(args: { readonly euint256: Hex }): Promise<bigint> {
     return this.#readBigInt('readUint256', FhevmType.euint256, args.euint256);
   }
 
-  async readAddress(args: { eaddress: Hex }): Promise<Hex> {
+  public async readAddress(args: { readonly eaddress: Hex }): Promise<Hex> {
     const value = await this.#read('readAddress', FhevmType.eaddress, args.eaddress);
     return getAddress(toHex(value, { size: 20 }));
   }

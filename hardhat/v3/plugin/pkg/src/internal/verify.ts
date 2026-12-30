@@ -6,11 +6,11 @@
 // checks as skipped. The signers and thresholds are not checked at all, and not reported as skipped,
 // because no expected value is given here: they are the package's own defaults.
 
-import { type Deployed, verify } from '@fhevm/host-contracts-cleartext/ts';
-import { HardhatPluginError } from 'hardhat/plugins';
+import type { Deployed, VerifyCheck } from '@fhevm/host-contracts-cleartext/ts';
 import type { EthereumProvider } from 'hardhat/types/providers';
+import { verify } from '@fhevm/host-contracts-cleartext/ts';
+import { HardhatPluginError } from 'hardhat/plugins';
 import { mnemonicToAccount } from 'viem/accounts';
-
 import { developmentChain, developmentPublicClient, developmentWalletClient } from './clients.js';
 import { LOCALHOST_DEPLOYER, PLUGIN_ID } from './constants.js';
 import { createViemEthereumAdaptersFromClients } from './vendored/viemEthereumLib.js';
@@ -18,6 +18,7 @@ import { createViemEthereumAdaptersFromClients } from './vendored/viemEthereumLi
 export async function verifyCleartextStack(provider: EthereumProvider, deployed: Deployed): Promise<void> {
   const chain = await developmentChain(provider);
   const publicClient = developmentPublicClient(provider, chain);
+
   // The adapters factory wants a wallet client although only reads happen here; the deployer's costs nothing.
   const account = mnemonicToAccount(LOCALHOST_DEPLOYER.mnemonic, { path: LOCALHOST_DEPLOYER.path });
   const { provider: ethProvider } = createViemEthereumAdaptersFromClients({
@@ -36,11 +37,14 @@ export async function verifyCleartextStack(provider: EthereumProvider, deployed:
       // Deployer and admin are one account (see deploy.ts), so this is who must own the ACLOwner.
       expected: { admin: LOCALHOST_DEPLOYER.address },
     });
+
     if (report.ok) return;
-    failures = report.failures.map((check) => `  - ${check.name}: ${check.detail ?? 'failed'}`).join('\n');
+
+    failures = report.failures.map((check: VerifyCheck) => `  - ${check.name}: ${check.detail ?? 'failed'}`).join('\n');
   } catch (error) {
     failures = `  - ${error instanceof Error ? error.message : String(error)}`;
   }
+
   throw new HardhatPluginError(
     PLUGIN_ID,
     `The cleartext stack at ACL ${deployed.fhevmAddresses.aclAddress} did not verify:\n${failures}`,

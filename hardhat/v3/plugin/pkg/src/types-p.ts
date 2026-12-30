@@ -41,10 +41,19 @@ export type FhevmTypeEuint =
 // The shapes the internals exchange with the SDK
 ////////////////////////////////////////////////////////////////////////////////
 
+/** A decrypted value as the SDK returns it: its type name, and the value, not checked yet. */
+export type TypedValueLike = {
+  readonly type: string;
+  readonly value: unknown;
+};
+
 /** Who signs a decryption permit: a viem wallet client carrying its account (hardhat-viem hands these out) or a local account. */
 export type FhevmUser = WalletClient | LocalAccount;
 
-export type FhevmUserDecryptValidity = { startTimestamp: number | bigint; durationDays: number | bigint };
+export type FhevmUserDecryptValidity = {
+  startTimestamp: number | bigint;
+  durationDays: number | bigint;
+};
 
 export type FhevmUserDecryptOptions = {
   validity?: FhevmUserDecryptValidity;

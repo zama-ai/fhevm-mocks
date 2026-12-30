@@ -1,8 +1,9 @@
 // Helpers over the internal `FhevmType` enum. `fhevmTypeToSdkType` is the bridge to @fhevm/sdk, whose
 // encrypt actions take the type NAME; the SDK has no euint4, so that one is refused here, by name.
 
-import { type FhevmTypeName } from '../types.js';
-import { FhevmType, type FhevmTypeEuint } from '../types-p.js';
+import type { FhevmTypeName } from '../types.js';
+import type { FhevmTypeEuint } from '../types-p.js';
+import { FhevmType } from '../types-p.js';
 
 export const FhevmTypeNameMap: Readonly<Record<FhevmType, FhevmTypeName>> = Object.freeze({
   [FhevmType.ebool]: 'ebool',
@@ -25,7 +26,9 @@ export function fhevmTypeToSdkType(fhevmType: FhevmType): string {
   return getFhevmTypeName(fhevmType);
 }
 
-/** For a raw type byte (a handle's byte 30, an event argument) not yet checked against `FhevmType`. */
+/**
+ * For a raw type byte (a handle's byte 30, an event argument) not yet checked against `FhevmType`.
+ */
 export function isFhevmType(value: number): value is FhevmType {
   return value in FhevmType;
 }
@@ -59,7 +62,9 @@ const FHEVM_TYPE_BY_NAME: Readonly<Record<FhevmTypeName, FhevmType>> = Object.fr
   euint256: FhevmType.euint256,
 });
 
-/** Parses a type name (`"euint32"`) into its enum value; undefined when unknown. */
+/**
+ * Parses a type name (`"euint32"`) into its enum value; undefined when unknown.
+ */
 export function tryParseFhevmType(value: string): FhevmType | undefined {
   return Object.hasOwn(FHEVM_TYPE_BY_NAME, value) ? FHEVM_TYPE_BY_NAME[value as FhevmTypeName] : undefined;
 }

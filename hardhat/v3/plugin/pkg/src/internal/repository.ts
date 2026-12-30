@@ -4,9 +4,9 @@
 
 import type { Deployed } from '@fhevm/host-contracts-cleartext/ts';
 import type { NetworkConnection } from 'hardhat/types/network';
-
+import type { FhevmContractsRepository } from './contracts.js';
 import { developmentChain, developmentPublicClient } from './clients.js';
-import { FhevmCleartextContractsRepository, type FhevmContractsRepository } from './contracts.js';
+import { FhevmCleartextContractsRepository } from './contracts.js';
 
 export async function createRepository(
   connection: NetworkConnection<string>,

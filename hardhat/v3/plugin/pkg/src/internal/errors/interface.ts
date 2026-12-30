@@ -14,7 +14,12 @@ type Fragment = FhevmErrorFragment & { readonly item: AbiError };
 export function createErrorInterface(wrapper: FhevmContractWrapper): FhevmErrorInterface {
   const fragments: Fragment[] = wrapper.abi
     .filter((item): item is AbiError => item.type === 'error')
-    .map((item) => ({ item, name: item.name, inputs: item.inputs, selector: toFunctionSelector(formatAbiItem(item)) }));
+    .map((item) => ({
+      item,
+      name: item.name,
+      inputs: item.inputs,
+      selector: toFunctionSelector(formatAbiItem(item)),
+    }));
 
   const getError = (key: string): Fragment | null =>
     fragments.find((f) => f.name === key || f.selector.toLowerCase() === key.toLowerCase()) ?? null;
@@ -24,7 +29,10 @@ export function createErrorInterface(wrapper: FhevmContractWrapper): FhevmErrorI
     decodeErrorResult(fragment: FhevmErrorFragment, data: Hex) {
       const found = getError(fragment.selector);
       if (found === null) throw new Error(`Unknown custom error '${fragment.name}' for ${wrapper.name}.`);
-      const { args } = decodeErrorResult({ abi: [found.item], data });
+      const { args } = decodeErrorResult({
+        abi: [found.item],
+        data,
+      });
       const values = [...args];
       // chai's matcher walks the result the ethers way, through `toArray()`.
       return Object.assign(values, { toArray: () => [...values] });

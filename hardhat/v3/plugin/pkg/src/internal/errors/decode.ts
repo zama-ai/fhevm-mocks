@@ -34,9 +34,17 @@ export function decodeFhevmErrorAt(
 
 function tryDecode(wrapper: FhevmContractWrapper, data: Hex): DecodedFhevmError | undefined {
   try {
-    const { abiItem, errorName, args } = decodeErrorResult({ abi: wrapper.abi, data });
+    const { abiItem, errorName, args } = decodeErrorResult({
+      abi: wrapper.abi,
+      data,
+    });
     const inputs = abiItem.type === 'error' ? abiItem.inputs : [];
-    return { wrapper, errorName, inputs, args: args ?? [] };
+    return {
+      wrapper,
+      errorName,
+      inputs,
+      args: args ?? [],
+    };
   } catch {
     return undefined;
   }

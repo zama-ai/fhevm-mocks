@@ -3,26 +3,30 @@
 // uncached, no-retry defaults that make an automining chain feel instant.
 
 import type { EthereumProvider } from 'hardhat/types/providers';
-import {
-  type Account,
-  type Chain,
-  type PublicClient,
-  type Transport,
-  type WalletClient,
-  createPublicClient,
-  createWalletClient,
-  custom,
-} from 'viem';
+import type { Account, Chain, PublicClient, Transport, WalletClient } from 'viem';
+import { createPublicClient, createWalletClient, custom } from 'viem';
 import { hardhat } from 'viem/chains';
 
-const DEVELOPMENT_CLIENT_PARAMS = { pollingInterval: 50, cacheTime: 0 } as const;
+const DEVELOPMENT_CLIENT_PARAMS = {
+  pollingInterval: 50,
+  cacheTime: 0,
+} as const;
 const DEVELOPMENT_TRANSPORT_PARAMS = { retryCount: 0 } as const;
 
-/** A development chain for viem: hardhat's preset, id taken from the node so anvil fits too. */
+/**
+ * A development chain for viem: hardhat's preset, id taken from the node so anvil fits too.
+ */
 export async function developmentChain(provider: EthereumProvider): Promise<Chain> {
   const chainId: unknown = await provider.request({ method: 'eth_chainId' });
-  if (typeof chainId !== 'string') throw new Error(`eth_chainId returned ${String(chainId)}`);
-  return { ...hardhat, id: Number(BigInt(chainId)) };
+
+  if (typeof chainId !== 'string') {
+    throw new Error(`eth_chainId returned ${String(chainId)}`);
+  }
+
+  return {
+    ...hardhat,
+    id: Number(BigInt(chainId)),
+  };
 }
 
 export function developmentPublicClient(provider: EthereumProvider, chain: Chain): PublicClient {

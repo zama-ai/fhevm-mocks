@@ -5,21 +5,13 @@
 // the first address instead of landing a clean stack somewhere else. Idempotent: a chain whose ACL
 // already carries code is left untouched.
 
-import { type Deployed, deploy, precomputeAddresses } from '@fhevm/host-contracts-cleartext/ts';
-import { HardhatPluginError } from 'hardhat/plugins';
+import type { Deployed } from '@fhevm/host-contracts-cleartext/ts';
 import type { EthereumProvider } from 'hardhat/types/providers';
-import {
-  type Address,
-  type HDAccount,
-  type PublicClient,
-  getAddress,
-  isAddress,
-  parseAbi,
-  parseEther,
-  toHex,
-} from 'viem';
+import type { Address, HDAccount, PublicClient } from 'viem';
+import { deploy, precomputeAddresses } from '@fhevm/host-contracts-cleartext/ts';
+import { HardhatPluginError } from 'hardhat/plugins';
+import { getAddress, isAddress, parseAbi, parseEther, toHex } from 'viem';
 import { mnemonicToAccount } from 'viem/accounts';
-
 import { developmentChain, developmentPublicClient, developmentWalletClient } from './clients.js';
 import { FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE_NAME, LOCALHOST_DEPLOYER, PLUGIN_ID } from './constants.js';
 import { createViemEthereumAdaptersFromClients, createViemEthereumUtils } from './vendored/viemEthereumLib.js';
@@ -29,20 +21,28 @@ const DEPLOYER_BALANCE = parseEther('10000');
 
 export type LocalhostAddresses = Omit<Deployed, 'aclOwnerAddress'>;
 
-/** Where the local stack lands, derived by the package from the deployer and its start nonce. */
+/**
+ * Where the local stack lands, derived by the package from the deployer and its start nonce.
+ */
 export function precomputeLocalhostAddresses(): LocalhostAddresses {
   const { fhevmAddresses, cleartextAddresses, pauserSetAddress } = precomputeAddresses({
     ethUtils: createViemEthereumUtils(),
     from: LOCALHOST_DEPLOYER.address,
     startNonce: BigInt(LOCALHOST_DEPLOYER.startNonce),
   });
-  return { fhevmAddresses, cleartextAddresses, pauserSetAddress };
+  return {
+    fhevmAddresses,
+    cleartextAddresses,
+    pauserSetAddress,
+  };
 }
 
-/** True when the ACL already carries code: the stack is on the chain and `deployCleartextStack` will reuse it. */
+/**
+ * True when the ACL already carries code: the stack is on the chain and `deployCleartextStack` will reuse it.
+ */
 export async function isCleartextStackDeployed(provider: EthereumProvider): Promise<boolean> {
   const publicClient = developmentPublicClient(provider, await developmentChain(provider));
-  return hasCode(publicClient, precomputeLocalhostAddresses().fhevmAddresses.aclAddress);
+  return _hasCode(publicClient, precomputeLocalhostAddresses().fhevmAddresses.aclAddress);
 }
 
 export async function deployCleartextStack(provider: EthereumProvider): Promise<Deployed> {
@@ -50,15 +50,19 @@ export async function deployCleartextStack(provider: EthereumProvider): Promise<
   const publicClient = developmentPublicClient(provider, chain);
   const precomputed = precomputeLocalhostAddresses();
 
-  if (await hasCode(publicClient, precomputed.fhevmAddresses.aclAddress)) {
-    return { ...precomputed, aclOwnerAddress: await readAclOwner(publicClient, precomputed.fhevmAddresses.aclAddress) };
+  if (await _hasCode(publicClient, precomputed.fhevmAddresses.aclAddress)) {
+    return {
+      ...precomputed,
+      aclOwnerAddress: await _readAclOwner(publicClient, precomputed.fhevmAddresses.aclAddress),
+    };
   }
 
-  const account = await resolveDeployer(provider, publicClient);
+  const account = await _resolveDeployer(provider, publicClient);
   const adapters = createViemEthereumAdaptersFromClients({
     publicClient,
     walletClient: developmentWalletClient(provider, chain, account),
   });
+
   const deployed = await deploy({
     ethProvider: adapters.provider,
     ethUtils: adapters.utils,
@@ -67,18 +71,22 @@ export async function deployCleartextStack(provider: EthereumProvider): Promise<
     admin: adapters.signer,
     precomputed,
   });
+
   // Checksummed like every other address here; `deploy()` hands the owner back lower-case.
-  return { ...deployed, aclOwnerAddress: getAddress(deployed.aclOwnerAddress) };
+  return {
+    ...deployed,
+    aclOwnerAddress: getAddress(deployed.aclOwnerAddress),
+  };
 }
 
-async function hasCode(client: PublicClient, address: string): Promise<boolean> {
+async function _hasCode(client: PublicClient, address: string): Promise<boolean> {
   const code = await client.getCode({ address: address as Address });
   return code !== undefined && code !== '0x';
 }
 
 const ACL_OWNER_ABI = parseAbi(['function owner() view returns (address)']);
 
-async function readAclOwner(client: PublicClient, aclAddress: string): Promise<string> {
+async function _readAclOwner(client: PublicClient, aclAddress: string): Promise<string> {
   const owner: unknown = await client.readContract({
     address: aclAddress as Address,
     abi: ACL_OWNER_ABI,
@@ -90,9 +98,11 @@ async function readAclOwner(client: PublicClient, aclAddress: string): Promise<s
   return owner;
 }
 
-// Derived from the public package mnemonic, funded through the dev-node cheat, and required to be at
-// the start nonce: at any other nonce the stack would land off the addresses ZamaConfig compiles in.
-async function resolveDeployer(provider: EthereumProvider, client: PublicClient): Promise<HDAccount> {
+/**
+ * Derived from the public package mnemonic, funded through the dev-node cheat, and required to be at
+ * the start nonce: at any other nonce the stack would land off the addresses ZamaConfig compiles in.
+ */
+async function _resolveDeployer(provider: EthereumProvider, client: PublicClient): Promise<HDAccount> {
   const account = mnemonicToAccount(LOCALHOST_DEPLOYER.mnemonic, { path: LOCALHOST_DEPLOYER.path });
   if (account.address !== LOCALHOST_DEPLOYER.address) {
     throw new HardhatPluginError(
@@ -101,7 +111,7 @@ async function resolveDeployer(provider: EthereumProvider, client: PublicClient)
     );
   }
 
-  await setBalance(provider, account.address, DEPLOYER_BALANCE);
+  await _setBalance(provider, account.address, DEPLOYER_BALANCE);
 
   const nonce = await client.getTransactionCount({ address: account.address });
   if (nonce !== LOCALHOST_DEPLOYER.startNonce) {
@@ -116,14 +126,22 @@ async function resolveDeployer(provider: EthereumProvider, client: PublicClient)
   return account;
 }
 
-// anvil aliases the `hardhat_*` cheats, but not every node does: fall back to the `anvil_*` spelling.
-async function setBalance(provider: EthereumProvider, address: string, balance: bigint): Promise<void> {
+/**
+ * anvil aliases the `hardhat_*` cheats, but not every node does: fall back to the `anvil_*` spelling.
+ */
+async function _setBalance(provider: EthereumProvider, address: string, balance: bigint): Promise<void> {
   const params = [address, toHex(balance)];
   try {
-    await provider.request({ method: 'hardhat_setBalance', params });
+    await provider.request({
+      method: 'hardhat_setBalance',
+      params,
+    });
   } catch {
     try {
-      await provider.request({ method: 'anvil_setBalance', params });
+      await provider.request({
+        method: 'anvil_setBalance',
+        params,
+      });
     } catch {
       throw new HardhatPluginError(
         PLUGIN_ID,

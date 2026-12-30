@@ -5,7 +5,10 @@
 import { type ErrorTemplates, applyErrorTemplate, hasTemplateTag, lookupErrorTemplates } from './errorTable.js';
 import type { DecodedFhevmError } from './decode.js';
 
-export type TransactionParties = { readonly from?: string | undefined; readonly to?: string | undefined };
+export type TransactionParties = {
+  readonly from?: string | undefined;
+  readonly to?: string | undefined;
+};
 
 export type FhevmErrorMessages = {
   readonly message: string;
@@ -24,11 +27,16 @@ export function formatFhevmErrorMessages(decoded: DecodedFhevmError, tx: Transac
   return fillTemplates(templates, templateValues(decoded, tx), genericRevertMessage(decoded));
 }
 
-// Arguments by their ABI name; `InvalidSigner` has none, its message names the transaction parties.
+/**
+ * Arguments by their ABI name; `InvalidSigner` has none, its message names the transaction parties.
+ */
 function templateValues(decoded: DecodedFhevmError, tx: TransactionParties): Record<string, unknown> | undefined {
   if (decoded.wrapper.name === 'InputVerifier' && decoded.errorName === 'InvalidSigner') {
     if (tx.from === undefined || tx.to === undefined) return undefined;
-    return { txContractAddress: tx.to, txUserAddress: tx.from };
+    return {
+      txContractAddress: tx.to,
+      txUserAddress: tx.from,
+    };
   }
   if (decoded.inputs.length === 0) return undefined;
   return Object.fromEntries(decoded.inputs.map((input, i) => [input.name ?? `arg${String(i)}`, decoded.args[i]]));

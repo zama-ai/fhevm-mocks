@@ -4,11 +4,10 @@
 // construction. Addresses are the caller's: a public network supplies the four core ones, the local
 // cleartext stack supplies all of them.
 
+import type { Abi, Address, GetContractReturnType, PublicClient } from 'viem';
 import { createRequire } from 'node:module';
-
 import { HardhatPluginError } from 'hardhat/plugins';
-import { type Abi, type Address, type GetContractReturnType, type PublicClient, getContract } from 'viem';
-
+import { getContract } from 'viem';
 import { FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE_NAME, PLUGIN_ID } from './constants.js';
 
 export type FhevmContractName =
@@ -67,7 +66,7 @@ export type FhevmContractWrapper = {
 // JSON through `require`, lazily: the ABIs stay out of the module graph until a contract is wrapped.
 const require = createRequire(import.meta.url);
 
-function loadAbi(name: FhevmContractName): Abi {
+function _loadAbi(name: FhevmContractName): Abi {
   const specifier = `${FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE_NAME}/abi/${ABI_FILE[name]}.json`;
   try {
     const abi: unknown = require(specifier);
@@ -81,14 +80,18 @@ function loadAbi(name: FhevmContractName): Abi {
   }
 }
 
-function wrap(name: FhevmContractName, address: string, client: PublicClient): FhevmContractWrapper {
-  const abi = loadAbi(name);
+function _wrap(name: FhevmContractName, address: string, client: PublicClient): FhevmContractWrapper {
+  const abi = _loadAbi(name);
   return {
     name,
     address: address as Address,
     package: FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE_NAME,
     abi,
-    contract: getContract({ address: address as Address, abi, client }),
+    contract: getContract({
+      address: address as Address,
+      abi,
+      client,
+    }),
   };
 }
 
@@ -121,9 +124,9 @@ export class FhevmContractsRepository {
     this.pauserSet = this.registerOptional('PauserSet', addresses.pauserSetAddress);
   }
 
-  // Addresses are keyed lower-case: a revert reports whatever casing the node used.
   protected register(name: FhevmContractName, address: string): FhevmContractWrapper {
-    const wrapper = wrap(name, address, this.client);
+    // Addresses are keyed lower-case: a revert reports whatever casing the node used.
+    const wrapper = _wrap(name, address, this.client);
     this.#byAddress.set(address.toLowerCase(), wrapper);
     this.#byName.set(name, wrapper);
     return wrapper;
@@ -133,15 +136,15 @@ export class FhevmContractsRepository {
     return address === undefined ? undefined : this.register(name, address);
   }
 
-  getContractFromAddress(address: string): FhevmContractWrapper | undefined {
+  public getContractFromAddress(address: string): FhevmContractWrapper | undefined {
     return this.#byAddress.get(address.toLowerCase());
   }
 
-  getContractFromName(name: FhevmContractName): FhevmContractWrapper | undefined {
+  public getContractFromName(name: FhevmContractName): FhevmContractWrapper | undefined {
     return this.#byName.get(name);
   }
 
-  addressToContractMap(): ReadonlyMap<string, FhevmContractWrapper> {
+  public addressToContractMap(): ReadonlyMap<string, FhevmContractWrapper> {
     return new Map(this.#byAddress);
   }
 }

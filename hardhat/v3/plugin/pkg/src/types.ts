@@ -139,7 +139,10 @@ export interface FhevmClientHelpers {
     readonly value: boolean;
     readonly contractAddress: string;
     readonly userAddress: string;
-  }): Promise<{ externalEbool: `0x${string}`; inputProof: `0x${string}` }>;
+  }): Promise<{
+    externalEbool: `0x${string}`;
+    inputProof: `0x${string}`;
+  }>;
 
   /**
    * Encrypts `value` into a Solidity `externalEuint8` input, bound to the
@@ -166,7 +169,10 @@ export interface FhevmClientHelpers {
     readonly value: number | bigint;
     readonly contractAddress: string;
     readonly userAddress: string;
-  }): Promise<{ externalEuint8: `0x${string}`; inputProof: `0x${string}` }>;
+  }): Promise<{
+    externalEuint8: `0x${string}`;
+    inputProof: `0x${string}`;
+  }>;
 
   /**
    * Encrypts `value` into a Solidity `externalEuint16` input, bound to the
@@ -193,7 +199,10 @@ export interface FhevmClientHelpers {
     readonly value: number | bigint;
     readonly contractAddress: string;
     readonly userAddress: string;
-  }): Promise<{ externalEuint16: `0x${string}`; inputProof: `0x${string}` }>;
+  }): Promise<{
+    externalEuint16: `0x${string}`;
+    inputProof: `0x${string}`;
+  }>;
 
   /**
    * Encrypts `value` into a Solidity `externalEuint32` input, bound to the
@@ -220,7 +229,10 @@ export interface FhevmClientHelpers {
     readonly value: number | bigint;
     readonly contractAddress: string;
     readonly userAddress: string;
-  }): Promise<{ externalEuint32: `0x${string}`; inputProof: `0x${string}` }>;
+  }): Promise<{
+    externalEuint32: `0x${string}`;
+    inputProof: `0x${string}`;
+  }>;
 
   /**
    * Encrypts `value` into a Solidity `externalEuint64` input, bound to the
@@ -247,7 +259,10 @@ export interface FhevmClientHelpers {
     readonly value: number | bigint;
     readonly contractAddress: string;
     readonly userAddress: string;
-  }): Promise<{ externalEuint64: `0x${string}`; inputProof: `0x${string}` }>;
+  }): Promise<{
+    externalEuint64: `0x${string}`;
+    inputProof: `0x${string}`;
+  }>;
 
   /**
    * Encrypts `value` into a Solidity `externalEuint128` input, bound to the
@@ -275,7 +290,10 @@ export interface FhevmClientHelpers {
     readonly value: number | bigint;
     readonly contractAddress: string;
     readonly userAddress: string;
-  }): Promise<{ externalEuint128: `0x${string}`; inputProof: `0x${string}` }>;
+  }): Promise<{
+    externalEuint128: `0x${string}`;
+    inputProof: `0x${string}`;
+  }>;
 
   /**
    * Encrypts `value` into a Solidity `externalEuint256` input, bound to the
@@ -303,7 +321,10 @@ export interface FhevmClientHelpers {
     readonly value: number | bigint;
     readonly contractAddress: string;
     readonly userAddress: string;
-  }): Promise<{ externalEuint256: `0x${string}`; inputProof: `0x${string}` }>;
+  }): Promise<{
+    externalEuint256: `0x${string}`;
+    inputProof: `0x${string}`;
+  }>;
 
   /**
    * Encrypts `value` into a Solidity `externalEaddress` input, bound to the
@@ -331,7 +352,10 @@ export interface FhevmClientHelpers {
     readonly value: string;
     readonly contractAddress: string;
     readonly userAddress: string;
-  }): Promise<{ externalEaddress: `0x${string}`; inputProof: `0x${string}` }>;
+  }): Promise<{
+    externalEaddress: `0x${string}`;
+    inputProof: `0x${string}`;
+  }>;
 
   /**
    * User-decrypts a `ebool` on behalf of `userAddress`, who must have been

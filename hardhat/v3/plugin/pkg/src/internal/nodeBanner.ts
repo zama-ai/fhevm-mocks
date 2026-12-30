@@ -12,7 +12,10 @@ import { FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE_NAME, PLUGIN_ID } from './consta
 
 export type NodeBannerLevel = 'none' | 'summary' | 'detailed';
 
-/** Hardhat's default verbosity (`-vv`); `-vvv` is the first level above it. Not exported by hardhat, so restated here. */
+/**
+ * Hardhat's default verbosity (`-vv`); `-vvv` is the first level above it.
+ * Not exported by hardhat, so restated here.
+ */
 export const DEFAULT_VERBOSITY = 2;
 
 let level: NodeBannerLevel = 'none';

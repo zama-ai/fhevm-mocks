@@ -2,30 +2,20 @@
 // each one (v2 had a per-process singleton). It implements the public surface in ../types.ts over the
 // SDK client and the contracts repository of a development connection; on any other network the
 // members that need them fail by name.
-import { HardhatPluginError } from 'hardhat/plugins';
 import type { Abi, Hex } from 'viem';
-import {
-  type FhevmClient,
-  type FhevmClientHelpers,
-  type CoprocessorConfig,
-  type FhevmTransactionHCUInfo,
-  type FhevmTypeName,
-  type FhevmNetworkInfo,
-  type FhevmCleartextDB,
-  type HardhatFhevmRuntimeEnvironment,
+import type {
+  FhevmClient,
+  FhevmClientHelpers,
+  CoprocessorConfig,
+  FhevmTransactionHCUInfo,
+  FhevmTypeName,
+  FhevmNetworkInfo,
+  FhevmCleartextDB,
+  HardhatFhevmRuntimeEnvironment,
 } from '../types.js';
 import type { FhevmContractsRepository } from './contracts.js';
-import { PLUGIN_ID } from './constants.js';
-import { assertCoprocessorInitialized, readCoprocessorConfig, resolveAddress } from './coprocessorConfig.js';
-import { parseCoprocessorEvents } from './events.js';
-import { FhevmCleartextDBImpl } from './FhevmCleartextDB.js';
-import { type Eip1193Provider, FhevmClientHelpersImpl } from './FhevmClientHelpers.js';
-import { createErrorInterface } from './errors/interface.js';
-import { parseFhevmHandle } from './fhevmHandle.js';
-import { computeTransactionHCU } from './hcu/hcu.js';
-import { parseFhevmError } from './errors/parse.js';
-import { type LogOutput, logBox } from './log.js';
-import { isCleartextNetwork, isDevelopmentNetwork } from './network.js';
+import type { Eip1193Provider } from './FhevmClientHelpers.js';
+import type { LogOutput } from './log.js';
 import type {
   CoprocessorEvent,
   FhevmAddressLike,
@@ -34,6 +24,18 @@ import type {
   FhevmErrorInterface,
   FhevmLog,
 } from '../types-p.js';
+import { HardhatPluginError } from 'hardhat/plugins';
+import { PLUGIN_ID } from './constants.js';
+import { assertCoprocessorInitialized, readCoprocessorConfig, resolveAddress } from './coprocessorConfig.js';
+import { parseCoprocessorEvents } from './events.js';
+import { FhevmCleartextDBImpl } from './FhevmCleartextDB.js';
+import { FhevmClientHelpersImpl } from './FhevmClientHelpers.js';
+import { createErrorInterface } from './errors/interface.js';
+import { parseFhevmHandle } from './fhevmHandle.js';
+import { computeTransactionHCU } from './hcu/hcu.js';
+import { parseFhevmError } from './errors/parse.js';
+import { logBox } from './log.js';
+import { isCleartextNetwork, isDevelopmentNetwork } from './network.js';
 
 ////////////////////////////////////////////////////////////////////////////////
 // class FhevmRuntimeEnvironmentImpl
@@ -75,21 +77,25 @@ class FhevmRuntimeEnvironmentImpl implements HardhatFhevmRuntimeEnvironment {
     );
   }
 
-  get isMock(): boolean {
+  public get isMock(): boolean {
     return this.isCleartext;
   }
 
-  /** The fixed-width encryption shorthands, kept off this object so the client API stays distinct. */
-  get helpers(): FhevmClientHelpers {
+  /**
+   * The fixed-width encryption shorthands, kept off this object so the client API stays distinct.
+   */
+  public get helpers(): FhevmClientHelpers {
     return this.#clientHelpers;
   }
 
-  /** Reads straight out of `CleartextDB`, bypassing the ACL: test tooling, cleartext networks only. */
-  get cleartextDb(): FhevmCleartextDB {
+  /**
+   * Reads straight out of `CleartextDB`, bypassing the ACL: test tooling, cleartext networks only.
+   */
+  public get cleartextDb(): FhevmCleartextDB {
     return this.#cleartextDb;
   }
 
-  get client(): FhevmClient {
+  public get client(): FhevmClient {
     if (this.#client !== undefined) return this.#client;
     const { networkName, chainId } = this.network;
     throw new HardhatPluginError(
@@ -98,30 +104,40 @@ class FhevmRuntimeEnvironmentImpl implements HardhatFhevmRuntimeEnvironment {
     );
   }
 
-  typeof(handleBytes32: Hex): FhevmTypeName {
+  public typeof(handleBytes32: Hex): FhevmTypeName {
     return parseFhevmHandle(handleBytes32).typeName;
   }
 
-  parseCoprocessorEvents(logs: readonly FhevmLog[] | null | undefined): CoprocessorEvent[] {
+  public parseCoprocessorEvents(logs: readonly FhevmLog[] | null | undefined): CoprocessorEvent[] {
     return parseCoprocessorEvents(this.#contracts.fhevmExecutor, logs);
   }
 
-  computeTransactionHCU(txHash: string): Promise<FhevmTransactionHCUInfo> {
+  public computeTransactionHCU(txHash: string): Promise<FhevmTransactionHCUInfo> {
     return computeTransactionHCU(this.#contracts.fhevmExecutor, this.#contracts.client, txHash);
   }
 
-  assertCoprocessorInitialized(contract: FhevmAddressLike, contractName?: string): Promise<void> {
-    return assertCoprocessorInitialized(this.#contracts, contract, contractName);
+  public assertCoprocessorInitialized(contract: FhevmAddressLike, contractName?: string): Promise<void> {
+    return assertCoprocessorInitialized({
+      repository: this.#contracts,
+      contract,
+      contractName,
+    });
   }
 
-  async getCoprocessorConfig(contract: FhevmAddressLike): Promise<CoprocessorConfig> {
+  public async getCoprocessorConfig(contract: FhevmAddressLike): Promise<CoprocessorConfig> {
     return readCoprocessorConfig(this.#contracts.client, await resolveAddress(contract));
   }
 
-  revertedWithCustomErrorArgs(
+  public revertedWithCustomErrorArgs(
     contractName: FhevmContractName,
     customErrorName: string,
-  ): [{ abi: Abi; interface: FhevmErrorInterface }, string] {
+  ): [
+    {
+      abi: Abi;
+      interface: FhevmErrorInterface;
+    },
+    string,
+  ] {
     const wrapper = this.#contracts.getContractFromName(contractName);
     if (wrapper === undefined) {
       throw new HardhatPluginError(PLUGIN_ID, `Unknown FHEVM contract '${contractName}' on this network.`);
@@ -133,10 +149,19 @@ class FhevmRuntimeEnvironmentImpl implements HardhatFhevmRuntimeEnvironment {
         `FHEVM contract '${contractName}' declares no custom error '${customErrorName}'.`,
       );
     }
-    return [{ abi: wrapper.abi, interface: errorInterface }, customErrorName];
+    return [
+      {
+        abi: wrapper.abi,
+        interface: errorInterface,
+      },
+      customErrorName,
+    ];
   }
 
-  async tryParseFhevmError(e: unknown, options?: { out?: LogOutput }): Promise<FhevmContractError | undefined> {
+  public async tryParseFhevmError(
+    e: unknown,
+    options?: { readonly out?: LogOutput },
+  ): Promise<FhevmContractError | undefined> {
     const error = await parseFhevmError(this.#contracts, e);
     if (error !== undefined && options?.out !== undefined)
       logBox(`${error.name} error`, error.longMessage, options.out);

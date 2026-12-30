@@ -22,12 +22,14 @@ const MAX_UINT_FOR_TYPE: Readonly<Partial<Record<FhevmType, bigint>>> = Object.f
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** The largest value `fhevmType` can hold, or undefined when it is not an integer type. */
+/**
+ * The largest value `fhevmType` can hold, or undefined when it is not an integer type.
+ */
 export function maxUintForType(fhevmType: FhevmType): bigint | undefined {
   return MAX_UINT_FOR_TYPE[fhevmType];
 }
 
-function fail(method: string, detail: string): never {
+function _fail(method: string, detail: string): never {
   throw new HardhatPluginError(PLUGIN_ID, `${method}: ${detail}`);
 }
 
@@ -35,40 +37,42 @@ function fail(method: string, detail: string): never {
 // Encrypt direction — the caller's value
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Fails when `value` cannot be represented by `fhevmType`, naming the bound that was broken. */
+/**
+ * Fails when `value` cannot be represented by `fhevmType`, naming the bound that was broken.
+ */
 export function assertValueFitsType(method: string, fhevmType: FhevmType, value: ClearValue): void {
   const typeName = FhevmType[fhevmType];
 
   if (fhevmType === FhevmType.ebool) {
-    if (typeof value !== 'boolean') fail(method, `the 'value' argument must be a boolean. Got '${String(value)}'.`);
+    if (typeof value !== 'boolean') _fail(method, `the 'value' argument must be a boolean. Got '${String(value)}'.`);
     return;
   }
 
   if (fhevmType === FhevmType.eaddress) {
     if (typeof value !== 'string' || !isAddress(value)) {
-      fail(method, `the 'value' argument is not a valid address. Got '${String(value)}' instead.`);
+      _fail(method, `the 'value' argument is not a valid address. Got '${String(value)}' instead.`);
     }
     return;
   }
 
   const max = maxUintForType(fhevmType);
-  if (max === undefined) fail(method, `'${typeName}' is not an encryptable type.`);
+  if (max === undefined) _fail(method, `'${typeName}' is not an encryptable type.`);
 
   if (typeof value !== 'number' && typeof value !== 'bigint') {
-    fail(method, `the 'value' argument must be a number or a bigint for ${typeName}. Got a ${typeof value}.`);
+    _fail(method, `the 'value' argument must be a number or a bigint for ${typeName}. Got a ${typeof value}.`);
   }
   if (typeof value === 'number') {
-    if (!Number.isInteger(value)) fail(method, `the 'value' argument must be an integer. Got ${String(value)}.`);
+    if (!Number.isInteger(value)) _fail(method, `the 'value' argument must be an integer. Got ${String(value)}.`);
     // Past 2**53 a number has already lost digits before we ever see it, so the check below would be
     // validating the wrong value. Only euint64 and wider can be given one.
     if (!Number.isSafeInteger(value)) {
-      fail(method, `${String(value)} exceeds Number.MAX_SAFE_INTEGER and has lost precision — pass a bigint.`);
+      _fail(method, `${String(value)} exceeds Number.MAX_SAFE_INTEGER and has lost precision — pass a bigint.`);
     }
   }
 
   const asBigInt = BigInt(value);
   if (asBigInt < 0n || asBigInt > max) {
-    fail(method, `${String(asBigInt)} does not fit in ${typeName}: expected 0 to ${String(max)}.`);
+    _fail(method, `${String(asBigInt)} does not fit in ${typeName}: expected 0 to ${String(max)}.`);
   }
 }
 
@@ -76,11 +80,13 @@ export function assertValueFitsType(method: string, fhevmType: FhevmType, value:
 // Decrypt direction — the stack's value
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Fails when the cleartext the stack returned is out of range for the type its handle claims. */
+/**
+ * Fails when the cleartext the stack returned is out of range for the type its handle claims.
+ */
 export function assertDecryptedFitsType(method: string, fhevmType: FhevmType, value: bigint, handle: string): bigint {
   const max = maxUintForType(fhevmType);
   if (max === undefined || value < 0n || value > max) {
-    fail(
+    _fail(
       method,
       `the stack returned ${String(value)} for handle '${handle}', which does not fit in ${FhevmType[fhevmType]} (expected 0 to ${String(max)}).`,
     );
@@ -96,7 +102,7 @@ export function decryptedToNumber(method: string, fhevmType: FhevmType, value: b
   const checked = assertDecryptedFitsType(method, fhevmType, value, handle);
   // Unreachable while the bound table is right; the conversion below is only lossless because it is.
   if (!Number.isSafeInteger(Number(checked))) {
-    fail(method, `${String(checked)} cannot be represented as a number — ${FhevmType[fhevmType]} is too wide.`);
+    _fail(method, `${String(checked)} cannot be represented as a number — ${FhevmType[fhevmType]} is too wide.`);
   }
   return Number(checked);
 }

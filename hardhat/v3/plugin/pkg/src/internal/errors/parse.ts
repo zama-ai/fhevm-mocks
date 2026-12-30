@@ -46,7 +46,9 @@ export async function parseFhevmError(
   return invalidSignerError(decoded, await transactionParties(repository, revert));
 }
 
-// ethers wraps the provider error it received: `error.error`, or `error.info.error` on a call exception.
+/**
+ * ethers wraps the provider error it received: `error.error`, or `error.info.error` on a call exception.
+ */
 function nested(holder: unknown, key: string): unknown {
   return typeof holder === 'object' && holder !== null && key in holder
     ? (holder as Record<string, unknown>)[key]
@@ -60,7 +62,10 @@ async function transactionParties(
   if (revert.transactionHash === undefined) return {};
   try {
     const tx = await repository.client.getTransaction({ hash: revert.transactionHash });
-    return { from: tx.from, to: tx.to ?? undefined };
+    return {
+      from: tx.from,
+      to: tx.to ?? undefined,
+    };
   } catch {
     return {};
   }
@@ -71,12 +76,22 @@ function invalidSignerError(
   tx: TransactionParties,
 ): FhevmInputVerifierError {
   const parties =
-    tx.from !== undefined && tx.to !== undefined ? { from: getAddress(tx.from), to: getAddress(tx.to) } : undefined;
+    tx.from !== undefined && tx.to !== undefined
+      ? {
+          from: getAddress(tx.from),
+          to: getAddress(tx.to),
+        }
+      : undefined;
   const messages = formatFhevmErrorMessages(decoded, parties ?? {});
   return {
     type: 'InputVerifier',
     name: 'InvalidSigner',
-    ...(parties !== undefined ? { txContractAddress: parties.to, txUserAddress: parties.from } : {}),
+    ...(parties !== undefined
+      ? {
+          txContractAddress: parties.to,
+          txUserAddress: parties.from,
+        }
+      : {}),
     shortMessage: messages.shortMessage ?? GENERIC_SHORT_MESSAGE,
     longMessage: messages.longMessage ?? GENERIC_LONG_MESSAGE,
   };

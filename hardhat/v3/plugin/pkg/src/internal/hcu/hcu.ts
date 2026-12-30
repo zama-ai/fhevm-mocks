@@ -72,7 +72,11 @@ export async function computeTransactionHCU(
   return computeReceiptHCU(executor, receipt);
 }
 
-type PricedEvent = { readonly hcu: number; readonly result: Hex; readonly inputs: readonly Hex[] };
+type PricedEvent = {
+  readonly hcu: number;
+  readonly result: Hex;
+  readonly inputs: readonly Hex[];
+};
 
 function priceEvent(event: CoprocessorEvent, op: HCUOperator): PricedEvent {
   const name = event.eventName;
@@ -81,15 +85,27 @@ function priceEvent(event: CoprocessorEvent, op: HCUOperator): PricedEvent {
 
   switch (name) {
     case 'TrivialEncrypt':
-      return { hcu: typePrice(op, getFheTypeNameFromByte(uint(args, 'toType', name))), result, inputs: [] };
+      return {
+        hcu: typePrice(op, getFheTypeNameFromByte(uint(args, 'toType', name))),
+        result,
+        inputs: [],
+      };
     case 'Cast': {
       const ct = bytes32(args, 'ct', name);
-      return { hcu: typePrice(op, typeOf(ct)), result, inputs: [ct] };
+      return {
+        hcu: typePrice(op, typeOf(ct)),
+        result,
+        inputs: [ct],
+      };
     }
     case 'FheNot':
     case 'FheNeg': {
       const ct = bytes32(args, 'ct', name);
-      return { hcu: typePrice(op, typeOf(ct)), result, inputs: [ct] };
+      return {
+        hcu: typePrice(op, typeOf(ct)),
+        result,
+        inputs: [ct],
+      };
     }
     case 'FheAdd':
     case 'FheSub':
@@ -116,24 +132,48 @@ function priceEvent(event: CoprocessorEvent, op: HCUOperator): PricedEvent {
     case 'FheRem': {
       const lhs = bytes32(args, 'lhs', name);
       if (!isScalar(args, name)) throw new HardhatPluginError(PLUGIN_ID, `Non-scalar ${name} not implemented yet`);
-      return { hcu: op.scalar?.[typeOf(result)] ?? 0, result, inputs: [lhs] };
+      return {
+        hcu: op.scalar?.[typeOf(result)] ?? 0,
+        result,
+        inputs: [lhs],
+      };
     }
     case 'FheIfThenElse': {
       const inputs = [bytes32(args, 'control', name), bytes32(args, 'ifTrue', name), bytes32(args, 'ifFalse', name)];
-      return { hcu: typePrice(op, typeOf(result)), result, inputs };
+      return {
+        hcu: typePrice(op, typeOf(result)),
+        result,
+        inputs,
+      };
     }
     case 'FheRand':
-      return { hcu: typePrice(op, getFheTypeNameFromByte(uint(args, 'randType', name))), result, inputs: [] };
+      return {
+        hcu: typePrice(op, getFheTypeNameFromByte(uint(args, 'randType', name))),
+        result,
+        inputs: [],
+      };
     case 'FheRandBounded':
-      return { hcu: typePrice(op, typeOf(result)), result, inputs: [] };
+      return {
+        hcu: typePrice(op, typeOf(result)),
+        result,
+        inputs: [],
+      };
     case 'FheSum': {
       const values = bytes32Array(args, 'values', name);
-      return { hcu: getHCU(name, typeOf(result), { n: values.length }), result, inputs: values };
+      return {
+        hcu: getHCU(name, typeOf(result), { n: values.length }),
+        result,
+        inputs: values,
+      };
     }
     case 'FheIsIn': {
       const value = bytes32(args, 'value', name);
       const values = bytes32Array(args, 'values', name);
-      return { hcu: getHCU(name, typeOf(value), { n: values.length }), result, inputs: [value, ...values] };
+      return {
+        hcu: getHCU(name, typeOf(value), { n: values.length }),
+        result,
+        inputs: [value, ...values],
+      };
     }
     case 'FheMulDiv': {
       // (factor1 * factor2) / divisor. The divisor is always a plain value, never a handle, and the scalar
@@ -143,14 +183,24 @@ function priceEvent(event: CoprocessorEvent, op: HCUOperator): PricedEvent {
       const factor2IsScalar = mulDivFactor2IsScalar(args, name);
       const column = factor2IsScalar ? op.scalar : op.nonScalar;
       const inputs = factor2IsScalar ? [factor1] : [factor1, bytes32(args, 'factor2', name)];
-      return { hcu: column?.[typeOf(result)] ?? 0, result, inputs };
+      return {
+        hcu: column?.[typeOf(result)] ?? 0,
+        result,
+        inputs,
+      };
     }
     case 'VerifyInput':
-      return { hcu: 0, result, inputs: [] };
+      return {
+        hcu: 0,
+        result,
+        inputs: [],
+      };
   }
 }
 
-// event <Name>(address indexed caller, bytes32 lhs, bytes32 rhs, bytes1 scalarByte, bytes32 result)
+/**
+ * event <Name>(address indexed caller, bytes32 lhs, bytes32 rhs, bytes1 scalarByte, bytes32 result)
+ */
 function binary(args: Args, name: string, op: HCUOperator, result: Hex, pricedOn: 'result' | 'lhs'): PricedEvent {
   const lhs = bytes32(args, 'lhs', name);
   const rhs = bytes32(args, 'rhs', name);
@@ -158,7 +208,11 @@ function binary(args: Args, name: string, op: HCUOperator, result: Hex, pricedOn
   const column = scalar ? op.scalar : op.nonScalar;
   const hcu = column?.[typeOf(pricedOn === 'lhs' ? lhs : result)] ?? 0;
   // A scalar right operand has no depth of its own.
-  return { hcu, result, inputs: scalar ? [lhs] : [lhs, rhs] };
+  return {
+    hcu,
+    result,
+    inputs: scalar ? [lhs] : [lhs, rhs],
+  };
 }
 
 function typePrice(op: HCUOperator, type: FheTypeName): number {

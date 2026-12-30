@@ -62,9 +62,12 @@ export function hcuPriceOf(eventName: string): HCUOperator | undefined {
   return Object.hasOwn(HCU_PRICE_BY_EVENT, eventName) ? HCU_PRICE_BY_EVENT[eventName] : undefined;
 }
 
-// Buckets are upper bounds (`le10` covers 1..10, `le30` covers 11..30, …). A type may stop early:
-// larger arrays exceed the per-transaction limit anyway, so beyond the last bucket is an error.
+/**
+ * The price for an array of `n` elements. Buckets are upper bounds: `le10` covers 1..10, `le30` covers 11..30.
+ */
 export function getBucketedHCU(cost: NBucketedCost, n: number): number {
+  // A type may stop early: larger arrays exceed the per-transaction limit anyway, so beyond the last
+  // bucket is an error.
   const buckets: Array<[number, number | undefined]> = [
     [10, cost.le10],
     [30, cost.le30],
@@ -87,7 +90,14 @@ export function getBucketedHCU(cost: NBucketedCost, n: number): number {
  * The HCU an operator costs for a type. `scalar` picks the scalar column of a binary operator;
  * `n` is the input count of a bucketed operator (`FheSum`, `FheIsIn`).
  */
-export function getHCU(eventName: string, type: FheTypeName, opts?: { scalar?: boolean; n?: number }): number {
+export function getHCU(
+  eventName: string,
+  type: FheTypeName,
+  opts?: {
+    readonly scalar?: boolean;
+    readonly n?: number;
+  },
+): number {
   const op = hcuPriceOf(eventName);
   if (op === undefined) throw new HardhatPluginError(PLUGIN_ID, `Unknown HCU operator '${eventName}'`);
 

@@ -9,7 +9,6 @@
 
 import type { Deployed } from '@fhevm/host-contracts-cleartext/ts';
 import type { NetworkConnection } from 'hardhat/types/network';
-
 import type { FhevmNetworkInfo } from '../types.js';
 import { deployCleartextStack, isCleartextStackDeployed } from './deploy.js';
 import { isDevelopmentNetwork } from './network.js';
@@ -26,8 +25,14 @@ export async function prepareDevelopmentChain(
   network: FhevmNetworkInfo,
 ): Promise<PreparedStack | undefined> {
   if (!isDevelopmentNetwork(network)) return undefined;
+
   const reused = await isCleartextStackDeployed(connection.provider);
   const stack = await deployCleartextStack(connection.provider);
+
   await verifyCleartextStack(connection.provider, stack);
-  return { stack, reused };
+
+  return {
+    stack,
+    reused,
+  };
 }
