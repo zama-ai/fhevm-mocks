@@ -1200,11 +1200,11 @@ version-list: ## Every published payload: central version, package.json version,
 version-check: ## Is every derived version equal to versions.json (also part of check-pre)
 	$(call run-fhevm-npm,version check)
 
-version-plan: ## Preview what `version apply` would reconcile from versions.json, writing nothing
-	$(call run-fhevm-npm,version apply --dry-run)
+version-plan: ## Preview what `version apply` would reconcile, writing nothing; refuses a version already on npmjs.com
+	$(call run-fhevm-npm,version apply --dry-run --check-npmjs)
 
-version-apply: ## Reconcile package.json versions and lockfile member lines from versions.json
-	$(call run-fhevm-npm,version apply)
+version-apply: ## Reconcile every derived version from versions.json; refuses a version already on npmjs.com
+	$(call run-fhevm-npm,version apply --check-npmjs)
 
 publish-order: ## The npm-distributed payloads in dependency order, one manifest key per line
 	$(call run-fhevm-npm,publish order)
