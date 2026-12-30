@@ -198,9 +198,9 @@ test: test-cleartext-v-prev test-cleartext-v-cur $(TEST_SUITES_TAIL) ## Run pack
 
 test-fast: test-cleartext-v-prev test-cleartext-v-cur-fast $(TEST_SUITES_TAIL) ## `test`, with <vN>'s create2 rehearsals swapped for the upgrade's fast lane
 
-check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
+check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
 
-check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures ## Run all checks that do not require build output
+check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run all checks that do not require build output
 
 # Vendored content settles FIRST — and in two steps: common-vendored's own `generate` renders
 # sdk/cleartext-config.json into common-vendored/src, THEN sync fans the sources out into pkg/src and
@@ -848,6 +848,9 @@ check-npm-cli-pre-build: # Internal: run fhevm-npm checks that do not require ge
 # run it yet, although NR-98 asks it to. It runs last, so that every other check has already spoken.
 check-forge-std-doc: ## Check the forge-fhevm-std reference against its tagged API (NR-94, NR-109, FR-44)
 	$(call run-fhevm-npm,sync forge-std-doc --check)
+
+check-secrets: ## Check that no file holds a secret or a private address, except those of accepted-secrets.config.json
+	$(call run-fhevm-npm,check secrets)
 
 check-doc-versions: ## Check the generated version blocks of the doc pages against their templates (NR-103)
 	$(call run-fhevm-npm,sync doc-versions --check)

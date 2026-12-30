@@ -32,6 +32,7 @@
     "check:pinned-dependencies": "node ./fhevm-npm.ts check pinned-dependencies",
     "check:safechain": "node ./fhevm-npm.ts check safechain",
     "check:scripts": "node ./fhevm-npm.ts check scripts",
+    "check:secrets": "node ./fhevm-npm.ts check secrets",
     "check:test-ports": "node ./fhevm-npm.ts check test-ports",
     "check:env-vars": "node ./fhevm-npm.ts check env-vars",
     "check:tsc-mode": "node ./fhevm-npm.ts check tsc-mode",

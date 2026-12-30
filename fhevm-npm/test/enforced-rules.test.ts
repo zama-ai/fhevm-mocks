@@ -13,17 +13,18 @@ import { addRuleIdOption, parseCli } from '../cli-options.ts';
 import { ENFORCED_RULES, REQUIRED_OPTIONS, checkWithoutRule, missingRuleFiles, ruleFile } from '../enforced-rules.ts';
 
 const CLI = fileURLToPath(new URL('../fhevm-npm.ts', import.meta.url));
-// The rule books whose IDs fhevm-npm checks report: the npm rules and the global rules.
+// The rule books whose IDs fhevm-npm checks report.
 const RULE_BOOKS = [
   '../../rules/fhevm-npm/rules/entries/',
   '../../rules/global/rules/entries/',
   '../../rules/forge-fhevm-std/rules/entries/',
+  '../../rules/qa/rules/entries/',
 ].map((path: string) => fileURLToPath(new URL(path, import.meta.url)));
 // Well formed, and no rule will ever have it: rule numbers start at 01.
 const UNKNOWN_RULE = 'NR-00';
 const LAUNCHER = './fhevm-npm-cli ';
-/** A rule ID in quotes, of any book: NR-, FR- or R-, followed by any text, so that a malformed one is caught too. */
-const RULE_ID_IN_QUOTES = /['"`]((?:NR|FR|R)-[^'"`]*)['"`]/g;
+/** A rule ID in quotes, of any book, followed by any text, so that a malformed one is caught too. */
+const RULE_ID_IN_QUOTES = /['"`]((?:NR|FR|QAR|R)-[^'"`]*)['"`]/g;
 
 /**
  * Runs the CLI from an empty folder with an empty workspace root, so nothing it answers can come from files.
@@ -356,6 +357,7 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
   'base/checks/pinned-dependencies.ts': ['check pinned-dependencies'],
   'base/checks/published-files.ts': ['check published-files'],
   'base/checks/scripts.ts': ['check scripts'],
+  'base/checks/secrets.ts': ['check secrets'],
   'base/checks/test-ports.ts': ['check test-ports'],
   'base/checks/tsc-mode.ts': ['check tsc-mode'],
   'base/checks/tsconfig-paths.ts': ['check tsconfig-paths'],
@@ -443,8 +445,9 @@ test('every rule the table lists has a live entry file in this repository', () =
   for (const command of Object.keys(ENFORCED_RULES)) assert.equal(missingRuleFiles(command), undefined, command);
 });
 
-test('a rule id names its book: NR- the npm rules, FR- the forge-fhevm-std rules, R- the global rules', () => {
+test('a rule id names its book: NR- the npm rules, FR- the forge-fhevm-std rules, QAR- the QA rules, R- the global rules', () => {
   assert.equal(ruleFile('NR-94'), 'rules/fhevm-npm/rules/entries/NR-94.md');
   assert.equal(ruleFile('FR-44' as RuleId), 'rules/forge-fhevm-std/rules/entries/FR-44.md');
+  assert.equal(ruleFile('QAR-14b'), 'rules/qa/rules/entries/QAR-14b.md');
   assert.equal(ruleFile('R-01'), 'rules/global/rules/entries/R-01.md');
 });

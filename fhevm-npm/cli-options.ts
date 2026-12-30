@@ -28,6 +28,7 @@ export const commandNames = [
   'tsc-mode',
   'test-ports',
   'env-vars',
+  'secrets',
   'commit-scope',
   'cleartext-config',
   'generations',
@@ -793,6 +794,22 @@ Why:
     )
     .action(() => {
       selected = 'env-vars';
+    });
+  check
+    .command('secrets')
+    .description('Check that no file holds a secret or a private address, except the accepted ones.')
+    .addHelpText(
+      'after',
+      `
+Why:
+  The repository is public, and a published version stays readable for good. The check reads every file that git
+  does not ignore: API tokens, private keys, recovery phrases, passwords, keys in URLs, private hosts and personal
+  folders. accepted-secrets.config.json lists the values that are public on purpose, each with its reason, and only
+  the owner adds one. The check does not read the git history.
+`,
+    )
+    .action(() => {
+      selected = 'secrets';
     });
   // Rendering a committed file from a config it reads: `--check` on each compares instead of writing.
   const generate = program

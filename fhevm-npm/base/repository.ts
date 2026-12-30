@@ -5,9 +5,10 @@ export function gitRepositoryRoot(path: string): string {
 }
 
 export function gitVisibleFiles(path: string): readonly string[] {
-  return execFileSync('git', ['-C', path, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '.'], {
+  // -z: without it, git writes a name that is not plain ASCII between quotes, and no such file exists.
+  return execFileSync('git', ['-C', path, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', '.'], {
     encoding: 'utf8',
   })
-    .split('\n')
+    .split('\0')
     .filter(Boolean);
 }

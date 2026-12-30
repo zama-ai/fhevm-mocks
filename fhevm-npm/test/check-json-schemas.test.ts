@@ -19,6 +19,7 @@ const ROOT_JSON_FILES = [
   'fhevm-network-groups.config.json',
   'fhetest-deployments.json',
   'test-ports.config.json',
+  'accepted-secrets.config.json',
 ] as const;
 // Derived from npm-manifest.json#generations, never spelled out: a rotation retires a generation
 // directory, and a literal generation name here turns that into an ENOENT in a test that is about schemas.
@@ -51,7 +52,7 @@ test('validates every real central schema and JSON configuration file', () => {
   try {
     const result = _report(workspace);
     assert.deepEqual(result.violations, []);
-    assert.equal(result.checkedPackageKeys.length, 17);
+    assert.equal(result.checkedPackageKeys.length, 19);
   } finally {
     rmSync(workspace, {
       recursive: true,

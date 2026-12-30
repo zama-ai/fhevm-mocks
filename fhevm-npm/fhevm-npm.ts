@@ -30,6 +30,7 @@ import { checkForgeFhevmStdParity } from './commands/check-forge-fhevm-std-parit
 import { checkSafechain } from './commands/check-safechain.ts';
 import { checkScripts } from './commands/check-scripts.ts';
 import { checkEnvVars } from './commands/check-env-vars.ts';
+import { checkSecrets } from './commands/check-secrets.ts';
 import { checkTestPorts } from './commands/check-test-ports.ts';
 import { checkTscMode } from './commands/check-tsc-mode.ts';
 import { checkTsconfigPaths } from './commands/check-tsconfig-paths.ts';
@@ -92,6 +93,7 @@ const commands: Readonly<Record<CommandName, CheckCommand>> = {
   'tsc-mode': checkTscMode,
   'test-ports': checkTestPorts,
   'env-vars': checkEnvVars,
+  secrets: checkSecrets,
   'commit-scope': checkCommitScope,
   'cleartext-config': checkCleartextConfig,
   generations: checkGenerations,
