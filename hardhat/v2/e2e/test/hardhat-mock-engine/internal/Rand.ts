@@ -270,7 +270,7 @@ describe('Rand', function () {
    TODO: try to fix the following test:
    ====================================
    Error: Invalid block filter fromBlock=97 toBlock=92
-      at getCoprocessorEvents (/Users/alex/src/me/zama-ai/monorepo/fhevm-mocks/packages/mock-utils/src/fhevm/coprocessor/utils.ts:36:11)
+      at getCoprocessorEvents (packages/mock-utils/src/fhevm/coprocessor/utils.ts:36:11)
   */
   it.skip('8 and 16 bits generate and decrypt with hardhat snapshots [skip-on-coverage]', async function () {
     if (network.name === 'hardhat') {
