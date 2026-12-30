@@ -2,7 +2,7 @@
 // event in its receipt, plus the deepest dependency chain by handle. Ported from v2's walk (itself from
 // @fhevm/mock-utils); viem hands the events NAMED arguments, so each family reads its fields by name.
 
-import type { Hex, PublicClient } from 'viem';
+import type { Hex, PublicClient, TransactionReceipt } from 'viem';
 import type { FhevmTransactionHCUInfo } from '../../types.js';
 import type { CoprocessorEvent, FhevmTransactionReceipt } from '../../types-p.js';
 import type { FhevmContractWrapper } from '../contracts.js';
@@ -60,7 +60,7 @@ export async function computeTransactionHCU(
   if (!isHex(txHash) || size(txHash) !== 32) {
     throw new HardhatPluginError(PLUGIN_ID, `computeTransactionHCU: '${txHash}' is not a 32-byte transaction hash.`);
   }
-  let receipt;
+  let receipt: TransactionReceipt;
   try {
     receipt = await client.getTransactionReceipt({ hash: txHash });
   } catch {

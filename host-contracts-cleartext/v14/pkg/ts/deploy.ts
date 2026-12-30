@@ -412,7 +412,8 @@ async function deployPauserSetContract(parameters: {
 
 ////////////////////////////////////////////////////////////////////////////////
 // Upgrade step: materialize each empty proxy into its real implementation.
-//
+////////////////////////////////////////////////////////////////////////////////
+
 // For every proxy this performs exactly two on-chain actions:
 //   1. deploy the real implementation (its baked-in host addresses patched from `precomputedAddresses`)
 //   2. proxy.upgradeToAndCall(newImplementation, initializeFromEmptyProxy(<init values>))
@@ -421,7 +422,6 @@ async function deployPauserSetContract(parameters: {
 // current ACL owner (for the ACL proxy: the owner set at EmptyUUPSProxyACL.initialize; for every
 // other proxy: whatever `ACL.owner()` returns, via ACLOwnable). Run the ownership transfer to the
 // upgrader either before this (signer = upgrader) or after this (signer = deployer).
-////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Per-contract upgrade specification. One entry per host proxy, in dependency-agnostic order.
