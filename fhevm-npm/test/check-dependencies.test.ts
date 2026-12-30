@@ -1,7 +1,10 @@
 import type { Violation } from '../base/diagnostics.ts';
+import type { LoadedPackage } from '../base/npm.ts';
+import type { PackageKind } from '../manifest.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  packagesThatDeclareImports,
   validateDependencyGroupPlacement,
   validateDependencyOrder,
   validateDevDependencyPlacement,
@@ -14,6 +17,7 @@ import {
   validateWorkspaceMemberSpecs,
 } from '../base/checks/dependencies.ts';
 import { collectScriptPackageUses, commandInvokesBinary } from '../base/script-dependencies.ts';
+import { defaultWorkspaceRoot, toolRoot } from '../base/paths.ts';
 import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
 
 const root = loadedPackage(
@@ -919,4 +923,26 @@ test('rule NR-18 requires every package a published package imports to reach its
       },
     ],
   );
+});
+
+test('rule NR-18 reads the imports of the workspace root and of this tool, and not those of a standalone consumer', () => {
+  const packages = (['workspace-root', 'dev', 'published', 'standalone'] as const).map((kind: PackageKind) =>
+    loadedPackage(
+      kind === 'workspace-root' ? '.' : `./${kind}`,
+      {
+        kind,
+        member: false,
+      },
+      {},
+    ),
+  );
+  const keysIn = (workspaceRoot: string): readonly string[] =>
+    packagesThatDeclareImports(workspaceRoot, packages).map((pkg: LoadedPackage) => pkg.key);
+
+  assert.deepEqual(keysIn(defaultWorkspaceRoot), ['.', './dev', './published', './fhevm-npm']);
+  assert.deepEqual(keysIn('/another/workspace'), ['.', './dev', './published']);
+
+  const tool = packagesThatDeclareImports(defaultWorkspaceRoot, packages).at(-1);
+  assert.equal(tool?.directory, toolRoot);
+  assert.equal(tool.packageJson.name, '@fhevm/fhevm-npm-dev');
 });

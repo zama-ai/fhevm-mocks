@@ -3,11 +3,17 @@ import type { Violation } from '../diagnostics.ts';
 import type { DependencyField, LoadedPackage, DependencyDeclaration } from '../npm.ts';
 import type { ScriptPackageUses } from '../script-dependencies.ts';
 import { builtinModules } from 'node:module';
-import { relative, resolve } from 'node:path';
+import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { packageJsonPath } from './package-names.ts';
 import { collectPackageImports } from '../imports.ts';
-import { declarationsByName, dependencyDeclarations, dependencyFields, isExactVersion } from '../npm.ts';
-import { listOwnedSourceFiles } from '../paths.ts';
+import {
+  declarationsByName,
+  dependencyDeclarations,
+  dependencyFields,
+  isExactVersion,
+  readPackageJson,
+} from '../npm.ts';
+import { listOwnedSourceFiles, toolRoot } from '../paths.ts';
 import { collectScriptPackageUses, rootDependencyBinaryIndex } from '../script-dependencies.ts';
 
 const PRIVATE_PACKAGE_KINDS = new Set(['dev', 'shared-helper', 'internal-consumer']);
@@ -24,9 +30,12 @@ export function validateDependencies(
   const sourceUsesByPackage = new Map<string, ReadonlySet<string>>();
   const scriptUsesByPackage = new Map<string, ScriptPackageUses>();
 
-  for (const pkg of packages) {
-    if (!_mustDeclareSourceImports(pkg)) continue;
-    const files = listOwnedSourceFiles(workspaceRoot, pkg.key, manifest);
+  const importingPackages = packagesThatDeclareImports(workspaceRoot, packages);
+  for (const pkg of importingPackages) {
+    const files = listOwnedSourceFiles(workspaceRoot, pkg.key, manifest).filter(
+      // The manifest does not list this tool, so its files look like files of the workspace root.
+      (file: string) => pkg.key !== '.' || !file.startsWith(`${toolRoot}${sep}`),
+    );
     const sourceUses = collectPackageImports(files);
     sourceUsesByPackage.set(pkg.key, sourceUses);
     if (!PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind)) continue;
@@ -41,7 +50,7 @@ export function validateDependencies(
     ...validateDevDependencyPlacement(packages),
     ...validateWorkspaceMemberSpecs(packages),
     ...validateSourceImportDeclarations({
-      packages,
+      packages: importingPackages,
       sourceUsesByPackage,
     }),
     ...validatePrivateRootPins(packages, usesByPackage),
@@ -61,9 +70,8 @@ export type SourceImportDeclarationsInput = {
 };
 
 /**
- * NR-18 for source files: every package that the sources of a private or a published package import is declared in
- * its own `package.json`. Without this, the import resolves through hoisting alone, and fails the day the package is
- * installed on its own.
+ * NR-18 for source files: every package that the sources of a package import is declared in its own `package.json`.
+ * Without this, the import resolves through hoisting alone, and fails the day the package is installed on its own.
  *
  * The user of an npm-distributed package never gets its `devDependencies`, so they do not count there. A mirror-only
  * package is an application that its user clones and installs, `devDependencies` included, so there they count.
@@ -74,7 +82,6 @@ export function validateSourceImportDeclarations({
 }: SourceImportDeclarationsInput): readonly Violation[] {
   const violations: Violation[] = [];
   for (const pkg of packages) {
-    if (!_mustDeclareSourceImports(pkg)) continue;
     const declared = declarationsByName(pkg.packageJson);
     const isInstalledFromNpm = pkg.inventory.kind === 'published' && _isNpmDistributed(pkg);
     for (const packageName of [...(sourceUsesByPackage.get(pkg.key) ?? [])].sort()) {
@@ -97,8 +104,35 @@ export function validateSourceImportDeclarations({
   return violations;
 }
 
-function _mustDeclareSourceImports(pkg: LoadedPackage): boolean {
-  return PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind) || pkg.inventory.kind === 'published';
+/**
+ * The packages whose source imports are checked: the workspace roots, the private and the published packages, and this
+ * tool, which the manifest does not list. A standalone consumer is installed outside the workspace, where an
+ * undeclared import fails by itself.
+ */
+export function packagesThatDeclareImports(
+  workspaceRoot: string,
+  packages: readonly LoadedPackage[],
+): readonly LoadedPackage[] {
+  const listed = packages.filter(
+    ({ inventory: { kind } }: LoadedPackage) =>
+      PRIVATE_PACKAGE_KINDS.has(kind) || kind === 'published' || kind === 'workspace-root',
+  );
+  const toolPath = relative(workspaceRoot, toolRoot);
+  // The tool can run on another workspace than its own, as its tests do.
+  if (toolPath.startsWith('..') || isAbsolute(toolPath)) return listed;
+
+  const tool: LoadedPackage = {
+    key: `./${toolPath.split(sep).join('/')}`,
+    directory: toolRoot,
+    inventory: {
+      kind: 'dev',
+      type: 'esm',
+      browser: false,
+      member: false,
+    },
+    packageJson: readPackageJson(join(toolRoot, 'package.json')),
+  };
+  return [...listed, tool];
 }
 
 export function validateScriptDependencyDeclarations(
