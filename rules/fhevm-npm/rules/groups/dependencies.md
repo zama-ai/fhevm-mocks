@@ -132,7 +132,7 @@ Checked by: `./fhevm-npm-cli check dependencies`
 
 Evidence:
 
-- `hardhat/v3/plugin/test/deploy.test.ts:8` shows an import of `@fhevm/host-contracts-cleartext/ts` on `release/0.14.x`, which `hardhat/v3/plugin/package.json` does not declare, and `fhevm-npm/base/checks/dependencies.ts:31-50` compares source imports only with root pins. Fix: issue I-53, pushed on a branch, not yet merged.
+- `fhevm-npm/base/checks/docs-tool-probe.ts:9` shows an import of `eslint`, which `fhevm-npm/package.json` does not declare: it resolves through the workspace root. `check dependencies` passes, because it reads neither the sources of `fhevm-npm`, which `npm-manifest.json` does not list, nor the scripts of the workspace root. Fix: declare `eslint` in `fhevm-npm/package.json`, and read both from the check.
 
 Issues: I-01, I-53.
 
@@ -140,6 +140,10 @@ This includes packages imported by
 source files and tools invoked by npm scripts; script-only tools belong in `devDependencies`. A package resolved only
 through hoisting is a phantom dependency: it disappears under a different install strategy, and non-node tools never
 find it at all.
+
+In the payload of an npm-distributed package, a package that the sources import is in `dependencies`,
+`peerDependencies` or `optionalDependencies`. `devDependencies` alone is not enough, because npm does not install them
+for a user. In a mirror-only payload they are enough: its user clones it and installs everything.
 
 ```jsonc
 // ✅ hardhat/v2/e2e imports chai and hardhat-ethers in its tests, so it declares both.
@@ -156,9 +160,9 @@ find it at all.
 { "scripts": { "lint": "eslint" } }
 ```
 
-> On `release/0.14.x`, `hardhat/v3/plugin/test/deploy.test.ts:8` imports `@fhevm/host-contracts-cleartext/ts`, which
-> `hardhat/v3/plugin/package.json` does not declare; `fhevm-npm/base/checks/dependencies.ts:31-50` compares source
-> imports only with root pins. Fix: issue I-53, pushed on a branch, not yet merged.
+`fhevm-npm check dependencies` compares the imports and the npm scripts of every private package with its
+`package.json`, and the imports of every published package with its own. In the published code that ESLint reads, the
+rule `fhevm-devex/no-undeclared-import` reports the same mistake on its line.
 
 <a id="nr-19"></a>
 
