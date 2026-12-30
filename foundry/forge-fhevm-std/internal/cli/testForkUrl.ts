@@ -8,7 +8,7 @@
 //   SEPOLIA_FORK_BLOCK=12345678 npm run test:fork-url      # pin a block, to reuse the RPC cache
 import { execFileSync, spawnSync } from 'node:child_process';
 
-function configuredSepoliaUrl(): string {
+function _configuredSepoliaUrl(): string {
   const fromEnv = process.env.SEPOLIA_RPC_URL;
   if (fromEnv !== undefined && fromEnv !== '') return fromEnv;
   const config: unknown = JSON.parse(execFileSync('forge', ['config', '--json'], { encoding: 'utf8' }));
@@ -16,7 +16,7 @@ function configuredSepoliaUrl(): string {
   return typeof sepolia === 'string' ? sepolia : '';
 }
 
-const url = configuredSepoliaUrl();
+const url = _configuredSepoliaUrl();
 if (url === '') {
   console.error('configure sepolia first: `[rpc_endpoints] sepolia = ...` in foundry.toml, or SEPOLIA_RPC_URL');
   process.exit(1);

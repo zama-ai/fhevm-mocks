@@ -68,7 +68,9 @@ export function currentGenerationDir(): string {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Every .sol file under dir, as paths relative to it. */
+/**
+ * Every .sol file under dir, as paths relative to it.
+ */
 function _solFiles(dir: string): string[] {
   const out: string[] = [];
   const walk = (current: string): void => {
@@ -91,7 +93,9 @@ export interface PayloadResult {
   readonly files: number;
 }
 
-/** Wipes and rewrites pkg/src/_host. The only thing here that touches disk. */
+/**
+ * Wipes and rewrites pkg/src/_host. The only thing here that touches disk.
+ */
 export function writeForgePayload(): PayloadResult {
   const generationDir = currentGenerationDir();
   const payloadDir = join(generationDir, PAYLOAD_REL);
@@ -104,7 +108,10 @@ export function writeForgePayload(): PayloadResult {
     }
   }
 
-  rmSync(DEST_DIR, { recursive: true, force: true });
+  rmSync(DEST_DIR, {
+    recursive: true,
+    force: true,
+  });
   mkdirSync(DEST_DIR, { recursive: true });
   cpSync(payloadDir, DEST_DIR, { recursive: true });
 
@@ -112,5 +119,8 @@ export function writeForgePayload(): PayloadResult {
     rmSync(join(DEST_DIR, name), { force: true });
   }
 
-  return { generationDir, files: _solFiles(DEST_DIR).length };
+  return {
+    generationDir,
+    files: _solFiles(DEST_DIR).length,
+  };
 }

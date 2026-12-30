@@ -10,14 +10,19 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { requirePrefix, requireSameSelectors } from '../generatePublicInterfaces.ts';
 
-/** Runs `body` with a temporary folder that holds `files`, then deletes the folder. */
-function withHostDir(files: Readonly<Record<string, string>>, body: (hostDir: string) => void): void {
+/**
+ * Runs `body` with a temporary folder that holds `files`, then deletes the folder.
+ */
+function _withHostDir(files: Readonly<Record<string, string>>, body: (hostDir: string) => void): void {
   const hostDir = mkdtempSync(join(tmpdir(), 'public-interfaces-'));
   try {
     for (const [name, text] of Object.entries(files)) writeFileSync(join(hostDir, name), text);
     body(hostDir);
   } finally {
-    rmSync(hostDir, { recursive: true, force: true });
+    rmSync(hostDir, {
+      recursive: true,
+      force: true,
+    });
   }
 }
 
@@ -33,16 +38,24 @@ void test('an error whose name lacks the prefix of its interface is refused, wit
 
 void test('errors that all carry the prefix pass, and an interface with no prefix takes any name', () => {
   assert.doesNotThrow(() => {
-    requirePrefix({ interfaceName: 'ICleartextErrors', prefix: 'CleartextError', names: ['CleartextErrorA'] });
+    requirePrefix({
+      interfaceName: 'ICleartextErrors',
+      prefix: 'CleartextError',
+      names: ['CleartextErrorA'],
+    });
   });
   assert.doesNotThrow(() => {
-    requirePrefix({ interfaceName: 'IACL', prefix: undefined, names: ['SenderNotAllowed'] });
+    requirePrefix({
+      interfaceName: 'IACL',
+      prefix: undefined,
+      names: ['SenderNotAllowed'],
+    });
   });
 });
 
 void test('a private declaration with other parameter types is refused: the public copy would have another selector', () => {
   const lib = 'library LibX {\n    error CleartextErrorHandleUninitialized(uint256 handle);\n}\n';
-  withHostDir({ 'LibX.sol': lib }, (hostDir) => {
+  _withHostDir({ 'LibX.sol': lib }, (hostDir: string) => {
     assert.throws(() => {
       requireSameSelectors({
         errors: [
@@ -59,7 +72,7 @@ void test('a private declaration with other parameter types is refused: the publ
 
 void test('private declarations with the same parameter types pass, whatever the parameter names', () => {
   const lib = 'library LibX {\n    error CleartextErrorHandleUninitialized(bytes32 h);\n}\n';
-  withHostDir({ 'LibX.sol': lib }, (hostDir) => {
+  _withHostDir({ 'LibX.sol': lib }, (hostDir: string) => {
     assert.doesNotThrow(() => {
       requireSameSelectors({
         errors: [

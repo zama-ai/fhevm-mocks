@@ -36,7 +36,9 @@ library StdFhevmVersion {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** The published package's version, the one number this file is allowed to state. */
+/**
+ * The published package's version, the one number this file is allowed to state.
+ */
 export function readVersion(): string {
   const pkg: unknown = JSON.parse(readFileSync(PACKAGE_JSON_PATH, 'utf8'));
   if (typeof pkg !== 'object' || pkg === null || !('version' in pkg) || typeof pkg.version !== 'string') {
@@ -47,7 +49,9 @@ export function readVersion(): string {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Writes the constant. The only thing here that touches disk. */
+/**
+ * Writes the constant. The only thing here that touches disk.
+ */
 export function writeVersion(): string {
   const version = readVersion();
   mkdirSync(dirname(VERSION_SOL_PATH), { recursive: true });

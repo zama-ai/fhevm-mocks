@@ -20,6 +20,7 @@
 //
 // Must run AFTER generate:forge-payload, which writes the host interfaces this reads.
 
+import type { Dirent } from 'node:fs';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -250,7 +251,9 @@ export interface PublicError {
   readonly declaration: string;
 }
 
-/** The declarations of `names`, in their order; throws on any name the host interface does not declare. */
+/**
+ * The declarations of `names`, in their order; throws on any name the host interface does not declare.
+ */
 function _pick(input: {
   readonly hostPath: string;
   readonly source: string;
@@ -263,7 +266,11 @@ function _pick(input: {
   for (const name of input.names) {
     const declaration = host.get(name);
     if (declaration === undefined) missing.push(name);
-    else picked.push({ name, declaration });
+    else
+      picked.push({
+        name,
+        declaration,
+      });
   }
   if (missing.length > 0) {
     throw new Error(`${input.hostPath}: no longer declares ${input.kind} ${missing.join(', ')}; update PUBLIC_ERRORS`);
@@ -271,7 +278,9 @@ function _pick(input: {
   return picked;
 }
 
-/** Throws on any error whose name does not start with the prefix of its interface. */
+/**
+ * Throws on any error whose name does not start with the prefix of its interface.
+ */
 export function requirePrefix(input: {
   readonly interfaceName: string;
   readonly prefix: string | undefined;
@@ -279,7 +288,7 @@ export function requirePrefix(input: {
 }): void {
   const { interfaceName, prefix, names } = input;
   if (prefix === undefined) return;
-  const misnamed = names.filter((name) => !name.startsWith(prefix));
+  const misnamed = names.filter((name: string) => !name.startsWith(prefix));
   if (misnamed.length > 0) {
     throw new Error(
       `${interfaceName}: ${misnamed.join(', ')} does not start with '${prefix}'; every error of ${interfaceName} must`,
@@ -287,22 +296,26 @@ export function requirePrefix(input: {
   }
 }
 
-/** Every .sol file under a folder, recursively. */
+/**
+ * Every .sol file under a folder, recursively.
+ */
 function _solidityFiles(directory: string): string[] {
-  return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
+  return readdirSync(directory, { withFileTypes: true }).flatMap((entry: Dirent) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return _solidityFiles(path);
     return entry.name.endsWith('.sol') ? [path] : [];
   });
 }
 
-/** The parameter types of a one-line declaration: `error E(bytes32 handle, uint64 id);` -> `bytes32,uint64`. */
+/**
+ * The parameter types of a one-line declaration: `error E(bytes32 handle, uint64 id);` -> `bytes32,uint64`.
+ */
 function _parameterTypes(declaration: string): string {
   const list = /\((?<list>[^)]*)\)/.exec(declaration)?.groups?.list ?? '';
   return list
     .split(',')
-    .map((parameter) => parameter.trim().split(/\s+/)[0] ?? '')
-    .filter((type) => type !== '')
+    .map((parameter: string) => parameter.trim().split(/\s+/)[0] ?? '')
+    .filter((type: string) => type !== '')
     .join(',');
 }
 
@@ -314,7 +327,9 @@ export function requireSameSelectors(input: {
   readonly errors: readonly PublicError[];
   readonly hostDir?: string;
 }): void {
-  const expected = new Map(input.errors.map(({ name, declaration }) => [name, _parameterTypes(declaration)]));
+  const expected = new Map(
+    input.errors.map(({ name, declaration }: PublicError) => [name, _parameterTypes(declaration)]),
+  );
   const conflicts: string[] = [];
   for (const path of _solidityFiles(input.hostDir ?? HOST_DIR)) {
     for (const [name, declaration] of _hostDeclarations(readFileSync(path, 'utf8'), 'error')) {
@@ -330,7 +345,7 @@ export function requireSameSelectors(input: {
 function _render(interfaceName: string, from: string, declarations: readonly PublicError[]): string {
   const group = _group(interfaceName);
   const body = declarations
-    .map(({ name, declaration }) => `    /// @custom:api ${group}.${name}\n    ${declaration}`)
+    .map(({ name, declaration }: PublicError) => `    /// @custom:api ${group}.${name}\n    ${declaration}`)
     .join('\n\n');
   return `// SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
@@ -352,21 +367,42 @@ export interface PublicInterfacesResult {
   readonly declarations: number;
 }
 
-/** Wipes and rewrites pkg/src/interfaces, and rewrites the public interfaces written elsewhere. */
+/**
+ * Wipes and rewrites pkg/src/interfaces, and rewrites the public interfaces written elsewhere.
+ */
 export function writePublicInterfaces(): PublicInterfacesResult {
   const rendered = new Map<string, string>();
   let declarations = 0;
 
   for (const [interfaceName, publicInterface] of Object.entries(PUBLIC_ERRORS)) {
-    requirePrefix({ interfaceName, prefix: publicInterface.errorPrefix, names: publicInterface.errors });
+    requirePrefix({
+      interfaceName,
+      prefix: publicInterface.errorPrefix,
+      names: publicInterface.errors,
+    });
     const hostPath = join(HOST_INTERFACES_DIR, `${publicInterface.from}.sol`);
     const source = readFileSync(hostPath, 'utf8');
-    const errors = _pick({ hostPath, source, kind: 'error', names: publicInterface.errors });
+    const errors = _pick({
+      hostPath,
+      source,
+      kind: 'error',
+      names: publicInterface.errors,
+    });
     if (publicInterface.output !== undefined) requireSameSelectors({ errors });
     const picked: PublicError[] = [
       ...errors,
-      ..._pick({ hostPath, source, kind: 'event', names: publicInterface.events ?? [] }),
-      ..._pick({ hostPath, source, kind: 'function', names: publicInterface.functions ?? [] }),
+      ..._pick({
+        hostPath,
+        source,
+        kind: 'event',
+        names: publicInterface.events ?? [],
+      }),
+      ..._pick({
+        hostPath,
+        source,
+        kind: 'function',
+        names: publicInterface.functions ?? [],
+      }),
     ];
 
     const output = join(SRC_DIR, publicInterface.output ?? join('interfaces', `${interfaceName}.sol`));
@@ -375,8 +411,14 @@ export function writePublicInterfaces(): PublicInterfacesResult {
   }
 
   // Rendered in full before anything is wiped, so a failing allowlist leaves the committed files alone.
-  rmSync(DEST_DIR, { recursive: true, force: true });
+  rmSync(DEST_DIR, {
+    recursive: true,
+    force: true,
+  });
   mkdirSync(DEST_DIR, { recursive: true });
   for (const [output, source] of rendered) writeFileSync(output, source, 'utf8');
-  return { interfaces: rendered.size, declarations };
+  return {
+    interfaces: rendered.size,
+    declarations,
+  };
 }

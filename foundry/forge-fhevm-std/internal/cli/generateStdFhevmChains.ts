@@ -8,7 +8,7 @@
 import { generateStdFhevmChains } from '../generateStdFhevmChains.ts';
 
 const args = process.argv.slice(2);
-const unknown = args.filter((arg) => arg !== '--check');
+const unknown = args.filter((arg: string) => arg !== '--check');
 if (unknown.length > 0) {
   console.error(`generateStdFhevmChains: unknown argument(s): ${unknown.join(' ')}`);
   process.exit(2);

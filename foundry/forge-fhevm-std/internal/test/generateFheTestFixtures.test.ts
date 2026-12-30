@@ -14,7 +14,7 @@ type EntryInput = {
   readonly sender?: string | undefined;
 };
 
-function entry(input: EntryInput): Readonly<Record<string, unknown>> {
+function _entry(input: EntryInput): Readonly<Record<string, unknown>> {
   return {
     chainId: input.chainId,
     address: '0x6Bc47f6A33c0E04235f79e1Fc9A3cCD6e7Bbb5fc',
@@ -46,7 +46,7 @@ void test('names each constant after the forge-std alias, and groups the blocks 
     deployments: {
       networks: {
         testnet: {
-          ethereum_sepolia: entry({
+          ethereum_sepolia: _entry({
             chainId: 11155111,
           }),
         },
@@ -68,12 +68,12 @@ void test('refuses two deployments that give one constant name', () => {
         deployments: {
           networks: {
             testnet: {
-              ethereum_sepolia: entry({
+              ethereum_sepolia: _entry({
                 chainId: 11155111,
               }),
             },
             devnet: {
-              ethereum_sepolia: entry({
+              ethereum_sepolia: _entry({
                 chainId: 11155111,
               }),
             },
@@ -92,7 +92,7 @@ void test('refuses a host without an alias', () => {
         deployments: {
           networks: {
             testnet: {
-              polygon_amoy: entry({
+              polygon_amoy: _entry({
                 chainId: 80002,
               }),
             },
@@ -111,10 +111,10 @@ void test('refuses two different senders: the tests read one SENDER', () => {
         deployments: {
           networks: {
             testnet: {
-              ethereum_sepolia: entry({
+              ethereum_sepolia: _entry({
                 chainId: 11155111,
               }),
-              bsc_testnet: entry({
+              bsc_testnet: _entry({
                 chainId: 97,
                 sender: '0x0000000000000000000000000000000000000001',
               }),
@@ -134,7 +134,7 @@ void test('refuses an address that is not in its checksummed form: solc refuses 
         deployments: {
           networks: {
             testnet: {
-              ethereum_sepolia: entry({
+              ethereum_sepolia: _entry({
                 chainId: 11155111,
               }),
             },
@@ -154,7 +154,7 @@ void test('refuses a chain id that is not a positive integer, and says it is the
         deployments: {
           networks: {
             testnet: {
-              ethereum_sepolia: entry({
+              ethereum_sepolia: _entry({
                 chainId: 0,
               }),
             },

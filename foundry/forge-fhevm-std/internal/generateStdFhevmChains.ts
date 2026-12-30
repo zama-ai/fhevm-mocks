@@ -77,7 +77,10 @@ const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 ////////////////////////////////////////////////////////////////////////////////
 
 type Contracts = Readonly<Record<string, { readonly address?: unknown } | undefined>>;
-type Host = { readonly id?: unknown; readonly contracts?: Contracts };
+type Host = {
+  readonly id?: unknown;
+  readonly contracts?: Contracts;
+};
 type Network = {
   readonly relayerUrl?: unknown;
   readonly canonicalHost?: unknown;
@@ -86,48 +89,62 @@ type Network = {
 };
 export type ChainsConfig = { readonly networks?: Readonly<Record<string, Network>> };
 
-type AliasEntry = { readonly alias?: unknown; readonly rpcUrl?: unknown };
+type AliasEntry = {
+  readonly alias?: unknown;
+  readonly rpcUrl?: unknown;
+};
 export type ChainAliases = Readonly<Record<string, unknown>>;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-function fail(message: string): never {
+function _fail(message: string): never {
   throw new Error(`generateStdFhevmChains: ${message}`);
 }
 
-function address(value: unknown, what: string): string {
-  if (typeof value !== 'string' || !ADDRESS.test(value)) fail(`${what}: expected a 0x-prefixed 20-byte address`);
+function _address(value: unknown, what: string): string {
+  if (typeof value !== 'string' || !ADDRESS.test(value)) _fail(`${what}: expected a 0x-prefixed 20-byte address`);
   return value;
 }
 
-function text(value: unknown, what: string): string {
+function _text(value: unknown, what: string): string {
   // Written between quotes in Solidity source: printable ASCII only, and no quote or backslash, so the output is a
   // literal solc accepts as it is.
   if (typeof value !== 'string' || !/^[\x20-\x7e]+$/.test(value) || /["\\]/.test(value)) {
-    fail(`${what}: expected a non-empty printable ASCII string without a quote or a backslash`);
+    _fail(`${what}: expected a non-empty printable ASCII string without a quote or a backslash`);
   }
   return value;
 }
 
-function aliasesOf(aliases: ChainAliases, group: string): Readonly<Record<string, AliasEntry>> {
+function _aliasesOf(aliases: ChainAliases, group: string): Readonly<Record<string, AliasEntry>> {
   const entry = aliases[group];
   if (entry === undefined) return {};
-  if (typeof entry !== 'object' || entry === null) fail(`fhevm-chain-aliases.json: "${group}" is not an object`);
+  if (typeof entry !== 'object' || entry === null) _fail(`fhevm-chain-aliases.json: "${group}" is not an object`);
   return entry as Readonly<Record<string, AliasEntry>>;
 }
 
-/** One `setFhevmChainWithDefaultRpcUrl(...)` call, indented as the template's local entry is. */
-function renderEntry(group: string, network: Network, hostKey: string, host: Host, alias: AliasEntry): string {
+type RenderEntryParameters = {
+  readonly group: string;
+  readonly network: Network;
+  readonly hostKey: string;
+  readonly host: Host;
+  readonly alias: AliasEntry;
+};
+
+/**
+ * One `setFhevmChainWithDefaultRpcUrl(...)` call, indented as the template's local entry is.
+ */
+function _renderEntry(params: RenderEntryParameters): string {
+  const { group, network, hostKey, host, alias } = params;
   const where = `${group}.hosts.${hostKey}`;
   const chainId = host.id;
   if (typeof chainId !== 'number' || !Number.isInteger(chainId) || chainId <= 0)
-    fail(`${where}.id: expected a chain ID`);
+    _fail(`${where}.id: expected a chain ID`);
 
   const fields: Array<[string, string]> = [
     ['fhevmGroup', `FHEVM_${group.toUpperCase()}_GROUP`],
     ['chainId', String(chainId)],
-    ['rpcUrl', `"${text(alias.rpcUrl, `fhevm-chain-aliases.json ${group}.${hostKey}.rpcUrl`)}"`],
-    ['relayerUrl', `"${text(network.relayerUrl, `${group}.relayerUrl`)}"`],
+    ['rpcUrl', `"${_text(alias.rpcUrl, `fhevm-chain-aliases.json ${group}.${hostKey}.rpcUrl`)}"`],
+    ['relayerUrl', `"${_text(network.relayerUrl, `${group}.relayerUrl`)}"`],
   ];
   for (const name of HOST_CONTRACTS) {
     const value = host.contracts?.[name]?.address;
@@ -135,19 +152,19 @@ function renderEntry(group: string, network: Network, hostKey: string, host: Hos
       name,
       value === undefined && OPTIONAL_HOST_CONTRACTS.has(name)
         ? `address(0)\u0000${hostKey} is not the canonical host of ${group}: no KMSGeneration`
-        : address(value, `${where}.contracts.${name}`),
+        : _address(value, `${where}.contracts.${name}`),
     ]);
   }
   for (const name of GATEWAY_CONTRACTS) {
-    fields.push([name, address(network.gateway?.contracts?.[name]?.address, `${group}.gateway.contracts.${name}`)]);
+    fields.push([name, _address(network.gateway?.contracts?.[name]?.address, `${group}.gateway.contracts.${name}`)]);
   }
 
   return [
     '        setFhevmChainWithDefaultRpcUrl(',
-    `            "${text(alias.alias, `fhevm-chain-aliases.json ${group}.${hostKey}.alias`)}",`,
+    `            "${_text(alias.alias, `fhevm-chain-aliases.json ${group}.${hostKey}.alias`)}",`,
     '            FhevmChainData({',
     fields
-      .map(([name, value]) => {
+      .map(([name, value]: [string, string]) => {
         // A value may carry a comment after a NUL: written as a `//` line above the field, where forge fmt keeps it.
         const [code, comment] = value.split('\u0000');
         const field = `                ${name}: ${code ?? value}`;
@@ -159,36 +176,44 @@ function renderEntry(group: string, network: Network, hostKey: string, host: Hos
   ].join('\n');
 }
 
-/** The text that replaces the placeholder: a `// <group>` comment, then its entries, for each group in order. */
+/**
+ * The text that replaces the placeholder: a `// <group>` comment, then its entries, for each group in order.
+ */
 export function renderNetworkChains(config: ChainsConfig, aliases: ChainAliases): string {
-  const networks = config.networks ?? fail('fhevm-chains.config.json has no "networks"');
+  const networks = config.networks ?? _fail('fhevm-chains.config.json has no "networks"');
   const blocks: string[] = [];
   for (const [group, network] of Object.entries(networks)) {
     const hosts = Object.entries(network.hosts ?? {});
-    const groupAliases = aliasesOf(aliases, group);
+    const groupAliases = _aliasesOf(aliases, group);
     for (const hostKey of Object.keys(groupAliases)) {
-      if (!hosts.some(([key]) => key === hostKey)) {
-        fail(
+      if (!hosts.some(([key]: [string, Host]) => key === hostKey)) {
+        _fail(
           `fhevm-chain-aliases.json names ${group}.${hostKey}, which fhevm-chains.config.json does not list: ` +
             'run `npm run generate:chain-aliases`',
         );
       }
     }
     if (hosts.length === 0 || PRIVATE_GROUPS.has(group)) continue;
-    const entries = hosts.map(([hostKey, host]) => {
+    const entries = hosts.map(([hostKey, host]: [string, Host]) => {
       const alias =
         groupAliases[hostKey] ??
-        fail(
+        _fail(
           `fhevm-chains.config.json lists ${group}.hosts.${hostKey} (chain ${String(host.id)}), and ` +
             `internal/fhevm-chain-aliases.json has no entry for it: run \`npm run generate:chain-aliases\``,
         );
-      return renderEntry(group, network, hostKey, host, alias);
+      return _renderEntry({
+        group,
+        network,
+        hostKey,
+        host,
+        alias,
+      });
     });
     blocks.push([`        // ${group}`, ...entries].join('\n') + '\n');
   }
   for (const group of Object.keys(aliases)) {
     if (!group.startsWith('$') && !(group in networks)) {
-      fail(`fhevm-chain-aliases.json names the group "${group}", which fhevm-chains.config.json does not have`);
+      _fail(`fhevm-chain-aliases.json names the group "${group}", which fhevm-chains.config.json does not have`);
     }
   }
   return blocks.join('\n');
@@ -200,38 +225,40 @@ export function renderNetworkChains(config: ChainsConfig, aliases: ChainAliases)
  * `KMSGeneration` canonical-only). A violation fails the generation: the table would carry it into every test.
  */
 export function canonicalChainIds(config: ChainsConfig): ReadonlyArray<readonly [string, number]> {
-  const networks = config.networks ?? fail('fhevm-chains.config.json has no "networks"');
+  const networks = config.networks ?? _fail('fhevm-chains.config.json has no "networks"');
   const out: Array<[string, number]> = [];
   for (const [group, network] of Object.entries(networks)) {
     const hosts = network.hosts ?? {};
-    const canonicalHost = text(network.canonicalHost, `${group}.canonicalHost`);
+    const canonicalHost = _text(network.canonicalHost, `${group}.canonicalHost`);
     const canonical =
-      hosts[canonicalHost] ?? fail(`${group}.canonicalHost "${canonicalHost}" is not a host of the group`);
+      hosts[canonicalHost] ?? _fail(`${group}.canonicalHost "${canonicalHost}" is not a host of the group`);
     for (const [hostKey, host] of Object.entries(hosts)) {
       const hasKmsGeneration = host.contracts?.kmsGeneration?.address !== undefined;
       if (hostKey === canonicalHost && !hasKmsGeneration) {
-        fail(`${group}.hosts.${hostKey} is the canonical host and gives no kmsGeneration (R-TOPO-CANONICAL-ONLY)`);
+        _fail(`${group}.hosts.${hostKey} is the canonical host and gives no kmsGeneration (R-TOPO-CANONICAL-ONLY)`);
       }
       if (hostKey !== canonicalHost && hasKmsGeneration) {
-        fail(`${group}.hosts.${hostKey} is not the canonical host and gives a kmsGeneration (R-TOPO-CANONICAL-ONLY)`);
+        _fail(`${group}.hosts.${hostKey} is not the canonical host and gives a kmsGeneration (R-TOPO-CANONICAL-ONLY)`);
       }
     }
     const chainId = canonical.id;
     if (typeof chainId !== 'number' || !Number.isInteger(chainId) || chainId <= 0) {
-      fail(`${group}.hosts.${canonicalHost}.id: expected a chain ID`);
+      _fail(`${group}.hosts.${canonicalHost}.id: expected a chain ID`);
     }
     out.push([group, chainId]);
   }
   return out;
 }
 
-/** One `FhevmChainData` literal of the fixture: the fields of `renderEntry`, in a `return (alias, data)` branch. */
-function renderFixtureBranch(index: number, entry: string): string {
+/**
+ * One `FhevmChainData` literal of the fixture: the fields of `_renderEntry`, in a `return (alias, data)` branch.
+ */
+function _renderFixtureBranch(index: number, entry: string): string {
   const match =
     /^ {8}setFhevmChainWithDefaultRpcUrl\(\n {12}("[^"]+"),\n {12}FhevmChainData\(\{\n([\s\S]*)\n {12}\}\)\n {8}\);$/.exec(
       entry,
     );
-  if (match === null) fail('renderEntry changed shape: the fixture cannot reuse it');
+  if (match === null) _fail('_renderEntry changed shape: the fixture cannot reuse it');
   const fields = (match[2] ?? '')
     .replaceAll('\n                ', '\n                    ')
     .replace(/^ {16}/, '                    ');
@@ -247,7 +274,9 @@ function renderFixtureBranch(index: number, entry: string): string {
   ].join('\n');
 }
 
-/** The test-side fixture of PRIVATE_GROUPS: a library of their entries, and a mixin that registers them. */
+/**
+ * The test-side fixture of PRIVATE_GROUPS: a library of their entries, and a mixin that registers them.
+ */
 export function renderPrivateFixture(config: ChainsConfig, aliases: ChainAliases): string {
   const branches: string[] = [];
   const groups: string[] = [];
@@ -256,25 +285,31 @@ export function renderPrivateFixture(config: ChainsConfig, aliases: ChainAliases
   const published = new Set<string>();
   for (const group of Object.keys(config.networks ?? {})) {
     if (PRIVATE_GROUPS.has(group)) continue;
-    for (const entry of Object.values(aliasesOf(aliases, group))) published.add(String(entry.alias));
+    for (const entry of Object.values(_aliasesOf(aliases, group))) published.add(String(entry.alias));
   }
   for (const [group, network] of Object.entries(config.networks ?? {})) {
     if (!PRIVATE_GROUPS.has(group)) continue;
     groups.push(group);
-    const groupAliases = aliasesOf(aliases, group);
+    const groupAliases = _aliasesOf(aliases, group);
     for (const [hostKey, host] of Object.entries(network.hosts ?? {})) {
-      const alias = groupAliases[hostKey] ?? fail(`fhevm-chain-aliases.json has no entry for ${group}.${hostKey}`);
-      let entry = renderEntry(group, network, hostKey, host, alias);
+      const alias = groupAliases[hostKey] ?? _fail(`fhevm-chain-aliases.json has no entry for ${group}.${hostKey}`);
+      let entry = _renderEntry({
+        group,
+        network,
+        hostKey,
+        host,
+        alias,
+      });
       if (published.has(String(alias.alias))) {
         entry = entry.replace(
           /\n {16}rpcUrl: "[^"]*",/,
           '\n                // the RPC lookup of the alias, as for its built-in entry\n                rpcUrl: "",',
         );
       }
-      branches.push(renderFixtureBranch(branches.length, entry));
+      branches.push(_renderFixtureBranch(branches.length, entry));
     }
   }
-  const constants = groups.map((group) => `FHEVM_${group.toUpperCase()}_GROUP`).join(', ');
+  const constants = groups.map((group: string) => `FHEVM_${group.toUpperCase()}_GROUP`).join(', ');
   return [
     '// SPDX-License-Identifier: BSD-3-Clause-Clear',
     'pragma solidity ^0.8.24;',
@@ -312,9 +347,11 @@ export function renderPrivateFixture(config: ChainsConfig, aliases: ChainAliases
   ].join('\n');
 }
 
-/** The private file of the constants of PRIVATE_GROUPS, in the order of the config. */
+/**
+ * The private file of the constants of PRIVATE_GROUPS, in the order of the config.
+ */
 export function renderPrivateGroups(config: ChainsConfig): string {
-  const groups = Object.keys(config.networks ?? {}).filter((group) => PRIVATE_GROUPS.has(group));
+  const groups = Object.keys(config.networks ?? {}).filter((group: string) => PRIVATE_GROUPS.has(group));
   return [
     '// SPDX-License-Identifier: BSD-3-Clause-Clear',
     'pragma solidity ^0.8.24;',
@@ -323,15 +360,20 @@ export function renderPrivateGroups(config: ChainsConfig): string {
     '',
     '// The names of the groups kept out of the published API and docs (FR-45). The groups stay known to',
     '// forge-fhevm-std; a test that needs one imports its name from here and registers its entries.',
-    ...groups.map((group) => `string constant FHEVM_${group.toUpperCase()}_GROUP = "${text(group, 'group')}";`),
+    ...groups.map(
+      (group: string) => `string constant FHEVM_${group.toUpperCase()}_GROUP = "${_text(group, 'group')}";`,
+    ),
     '',
   ].join('\n');
 }
 
-/** The private library of the canonical chain ids. */
+/**
+ * The private library of the canonical chain ids.
+ */
 export function renderCanonicalChains(config: ChainsConfig): string {
   const lines = canonicalChainIds(config).map(
-    ([group, chainId]) => `        if (g == keccak256("${text(group, 'group')}")) return ${String(chainId)};`,
+    ([group, chainId]: readonly [string, number]) =>
+      `        if (g == keccak256("${_text(group, 'group')}")) return ${String(chainId)};`,
   );
   return [
     '// SPDX-License-Identifier: BSD-3-Clause-Clear',
@@ -356,17 +398,19 @@ export function renderCanonicalChains(config: ChainsConfig): string {
   ].join('\n');
 }
 
-/** The whole generated file. The template must hold the placeholder exactly once. */
+/**
+ * The whole generated file. The template must hold the placeholder exactly once.
+ */
 export function renderStdFhevmChains(template: string, config: ChainsConfig, aliases: ChainAliases): string {
   const parts = template.split(PLACEHOLDER);
-  if (parts.length !== 2) fail(`the template must hold the line "${PLACEHOLDER.trim()}" exactly once`);
+  if (parts.length !== 2) _fail(`the template must hold the line "${PLACEHOLDER.trim()}" exactly once`);
   for (const group of Object.keys(config.networks ?? {})) {
     const constant = `FHEVM_${group.toUpperCase()}_GROUP`;
     const declared = template.includes(`string constant ${constant}`);
     if (PRIVATE_GROUPS.has(group)) {
-      if (declared) fail(`the template declares \`${constant}\`: the constant of a private group is not API (FR-45)`);
+      if (declared) _fail(`the template declares \`${constant}\`: the constant of a private group is not API (FR-45)`);
     } else if (!template.includes(`string constant ${constant} = "${group}";`)) {
-      fail(`the template declares no \`string constant ${constant} = "${group}";\` for the config's group`);
+      _fail(`the template declares no \`string constant ${constant} = "${group}";\` for the config's group`);
     }
   }
   return `${parts[0] ?? ''}${renderNetworkChains(config, aliases)}${parts[1] ?? ''}`;
@@ -385,22 +429,32 @@ type DocChain = {
   readonly contracts: ReadonlyArray<readonly [string, string]>;
 };
 
-/** The local entry that the template writes by hand: its alias, chain id and RPC URL. */
-function localChainOf(template: string): DocChain {
+/**
+ * The local entry that the template writes by hand: its alias, chain id and RPC URL.
+ */
+function _localChainOf(template: string): DocChain {
   const match =
     /setFhevmChainWithDefaultRpcUrl\(\s*"(\w+)",\s*FhevmChainData\(\{\s*fhevmGroup: FHEVM_LOCAL_GROUP,\s*chainId: (\d+),\s*rpcUrl: "([^"]*)"/.exec(
       template,
     ) ??
-    fail(
+    _fail(
       'the template has no local entry: setFhevmChainWithDefaultRpcUrl("...", FhevmChainData({ fhevmGroup: FHEVM_LOCAL_GROUP, ...',
     );
-  return { group: 'local', alias: match[1] ?? '', chainId: Number(match[2]), rpcUrl: match[3] ?? '', contracts: [] };
+  return {
+    group: 'local',
+    alias: match[1] ?? '',
+    chainId: Number(match[2]),
+    rpcUrl: match[3] ?? '',
+    contracts: [],
+  };
 }
 
-/** The `setDefaultFhevmGroup("<alias>", FHEVM_<GROUP>_GROUP)` calls of the template. */
-function explicitDefaultGroupsOf(template: string): ReadonlyMap<string, string> {
+/**
+ * The `setDefaultFhevmGroup("<alias>", FHEVM_<GROUP>_GROUP)` calls of the template.
+ */
+function _explicitDefaultGroupsOf(template: string): ReadonlyMap<string, string> {
   return new Map(
-    [...template.matchAll(/setDefaultFhevmGroup\("(\w+)", FHEVM_(\w+)_GROUP\);/g)].map((match) => [
+    [...template.matchAll(/setDefaultFhevmGroup\("(\w+)", FHEVM_(\w+)_GROUP\);/g)].map((match: RegExpExecArray) => [
       match[1] ?? '',
       (match[2] ?? '').toLowerCase(),
     ]),
@@ -412,33 +466,33 @@ function explicitDefaultGroupsOf(template: string): ReadonlyMap<string, string> 
  * registers an alias its default, and a `setDefaultFhevmGroup` call of the template, made after every chain,
  * replaces it. In the order in which the aliases are registered.
  */
-function defaultGroupsOf(chains: readonly DocChain[], template: string): ReadonlyMap<string, string> {
+function _defaultGroupsOf(chains: readonly DocChain[], template: string): ReadonlyMap<string, string> {
   const defaults = new Map<string, string>();
   for (const chain of chains) if (!defaults.has(chain.alias)) defaults.set(chain.alias, chain.group);
-  for (const [alias, group] of explicitDefaultGroupsOf(template)) defaults.set(alias, group);
+  for (const [alias, group] of _explicitDefaultGroupsOf(template)) defaults.set(alias, group);
   return defaults;
 }
 
-function networkChainsOf(config: ChainsConfig, aliases: ChainAliases): readonly DocChain[] {
+function _networkChainsOf(config: ChainsConfig, aliases: ChainAliases): readonly DocChain[] {
   const chains: DocChain[] = [];
   for (const [group, network] of Object.entries(config.networks ?? {})) {
     if (PRIVATE_GROUPS.has(group)) continue;
-    const groupAliases = aliasesOf(aliases, group);
+    const groupAliases = _aliasesOf(aliases, group);
     for (const [hostKey, host] of Object.entries(network.hosts ?? {})) {
-      const alias = groupAliases[hostKey] ?? fail(`fhevm-chain-aliases.json has no entry for ${group}.${hostKey}`);
+      const alias = groupAliases[hostKey] ?? _fail(`fhevm-chain-aliases.json has no entry for ${group}.${hostKey}`);
       const contracts: Array<[string, string]> = [];
       for (const name of HOST_CONTRACTS) {
         const value = host.contracts?.[name]?.address;
-        if (value !== undefined) contracts.push([name, address(value, `${group}.hosts.${hostKey}.contracts.${name}`)]);
+        if (value !== undefined) contracts.push([name, _address(value, `${group}.hosts.${hostKey}.contracts.${name}`)]);
       }
       for (const name of GATEWAY_CONTRACTS) {
-        contracts.push([name, address(network.gateway?.contracts?.[name]?.address, `${group}.gateway.${name}`)]);
+        contracts.push([name, _address(network.gateway?.contracts?.[name]?.address, `${group}.gateway.${name}`)]);
       }
       chains.push({
         group,
-        alias: text(alias.alias, `${group}.${hostKey}.alias`),
+        alias: _text(alias.alias, `${group}.${hostKey}.alias`),
         chainId: Number(host.id),
-        rpcUrl: text(alias.rpcUrl, `${group}.${hostKey}.rpcUrl`),
+        rpcUrl: _text(alias.rpcUrl, `${group}.${hostKey}.rpcUrl`),
         contracts,
       });
     }
@@ -446,10 +500,12 @@ function networkChainsOf(config: ChainsConfig, aliases: ChainAliases): readonly 
   return chains;
 }
 
-/** The tables between the markers of the page: the chains, the relayer of each group, the addresses of each chain. */
+/**
+ * The tables between the markers of the page: the chains, the relayer of each group, the addresses of each chain.
+ */
 export function renderChainsDoc(template: string, config: ChainsConfig, aliases: ChainAliases): string {
   const code = (value: string): string => `\`${value}\``;
-  const chains = [localChainOf(template), ...networkChainsOf(config, aliases)];
+  const chains = [_localChainOf(template), ..._networkChainsOf(config, aliases)];
 
   const out: string[] = [DOC_BEGIN, '', '### Built-in chains', ''];
   out.push('| Group | Alias | Chain id |', '| --- | --- | --- |');
@@ -460,11 +516,11 @@ export function renderChainsDoc(template: string, config: ChainsConfig, aliases:
   out.push('', '### Relayers', '', '| Group | Relayer URL |', '| --- | --- |');
   for (const [group, network] of Object.entries(config.networks ?? {})) {
     if (PRIVATE_GROUPS.has(group)) continue;
-    out.push(`| ${code(group)} | ${text(network.relayerUrl, `${group}.relayerUrl`)} |`);
+    out.push(`| ${code(group)} | ${_text(network.relayerUrl, `${group}.relayerUrl`)} |`);
   }
 
   out.push('', '### Contract addresses');
-  for (const chain of chains.filter((entry) => entry.contracts.length > 0)) {
+  for (const chain of chains.filter((entry: DocChain) => entry.contracts.length > 0)) {
     out.push('', `#### ${code(chain.group)}, ${code(chain.alias)}`, '', '| Field | Address |', '| --- | --- |');
     for (const [name, value] of chain.contracts) out.push(`| ${code(name)} | ${code(value)} |`);
   }
@@ -473,21 +529,28 @@ export function renderChainsDoc(template: string, config: ChainsConfig, aliases:
   return out.join('\n');
 }
 
-/** The page with its generated block replaced. The page must hold each marker exactly once. */
+/**
+ * The page with its generated block replaced. The page must hold each marker exactly once.
+ */
 export function renderChainsPage(page: string, block: string): string {
   const begin = page.indexOf(DOC_BEGIN);
   const end = page.indexOf(DOC_END);
   if (begin === -1 || end < begin || page.includes(DOC_BEGIN, begin + 1)) {
-    fail(`${DOC_PAGE_PATH} must hold "${DOC_BEGIN}" once, then "${DOC_END}"`);
+    _fail(`${DOC_PAGE_PATH} must hold "${DOC_BEGIN}" once, then "${DOC_END}"`);
   }
   return `${page.slice(0, begin)}${block}${page.slice(end + DOC_END.length)}`;
 }
 
-/** The table of the default group of each alias, as the compiled table sets it, in the order in which the aliases are registered. */
+/**
+ * The table of the default group of each alias, as the compiled table sets it, in the order in which the aliases are
+ * registered.
+ */
 export function renderDefaultGroupsTable(template: string, config: ChainsConfig, aliases: ChainAliases): string {
-  const chains = [localChainOf(template), ...networkChainsOf(config, aliases)];
-  const rows = [...defaultGroupsOf(chains, template)].map(([alias, group]) => `| \`${alias}\` | \`${group}\` |`);
-  if (rows.length === 0) fail(`${TEMPLATE_PATH} has no setDefaultFhevmGroup("<alias>", FHEVM_<GROUP>_GROUP) call`);
+  const chains = [_localChainOf(template), ..._networkChainsOf(config, aliases)];
+  const rows = [..._defaultGroupsOf(chains, template)].map(
+    ([alias, group]: [string, string]) => `| \`${alias}\` | \`${group}\` |`,
+  );
+  if (rows.length === 0) _fail(`${TEMPLATE_PATH} has no setDefaultFhevmGroup("<alias>", FHEVM_<GROUP>_GROUP) call`);
   return ['| Alias | Default group |', '| --- | --- |', ...rows].join('\n');
 }
 
@@ -500,7 +563,7 @@ export function renderDefaultGroupsReference(reference: string, table: string): 
   const intro = `${escape(DEFAULT_GROUPS_INTRO)}${escape('\n\n')}`;
   const start = reference.indexOf(intro);
   if (start === -1 || reference.includes(intro, start + 1)) {
-    fail(`${DEFAULT_GROUPS_REFERENCE_PATH} must hold "${DEFAULT_GROUPS_INTRO}" once, followed by a blank line`);
+    _fail(`${DEFAULT_GROUPS_REFERENCE_PATH} must hold "${DEFAULT_GROUPS_INTRO}" once, followed by a blank line`);
   }
   const tableStart = start + intro.length;
   const paragraphEnd = reference.indexOf(escape('\n\n'), tableStart);
@@ -533,7 +596,7 @@ export function generateStdFhevmChains(options: { readonly check: boolean }): 'w
     ],
   ];
 
-  const stale = outputs.filter(([path, rendered]) => {
+  const stale = outputs.filter(([path, rendered]: readonly [string, string]) => {
     try {
       return readFileSync(path, 'utf8') !== rendered;
     } catch {

@@ -61,11 +61,11 @@ export type GenerateStatus = 'written' | 'identical' | 'different';
 
 ////////////////////////////////////////////////////////////////////////////////
 
-function fail(message: string): never {
+function _fail(message: string): never {
   throw new Error(`generateFheTestFixtures: ${message}`);
 }
 
-function isObject(value: unknown): value is Readonly<Record<string, unknown>> {
+function _isObject(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -75,20 +75,21 @@ type FieldInput = {
   readonly where: string;
 };
 
-function objectAt({ value, where }: FieldInput): Readonly<Record<string, unknown>> {
-  if (!isObject(value)) fail(`${where}: expected an object`);
+function _objectAt({ value, where }: FieldInput): Readonly<Record<string, unknown>> {
+  if (!_isObject(value)) _fail(`${where}: expected an object`);
 
   return value;
 }
 
-function chainId({ value, where }: FieldInput): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) fail(`${where}: expected a chain id`);
+function _chainId({ value, where }: FieldInput): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 1) _fail(`${where}: expected a chain id`);
 
   return value;
 }
 
-function block({ value, where }: FieldInput): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) fail(`${where}: expected a block number`);
+function _block({ value, where }: FieldInput): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+    _fail(`${where}: expected a block number`);
 
   return value;
 }
@@ -97,13 +98,13 @@ type AddressInput = FieldInput & {
   readonly checksumOf: ChecksumOf | undefined;
 };
 
-function address({ value, where, checksumOf }: AddressInput): string {
-  if (typeof value !== 'string' || !ADDRESS.test(value)) fail(`${where}: expected a 0x-prefixed 20-byte address`);
+function _address({ value, where, checksumOf }: AddressInput): string {
+  if (typeof value !== 'string' || !ADDRESS.test(value)) _fail(`${where}: expected a 0x-prefixed 20-byte address`);
 
   if (checksumOf !== undefined) {
     const checksummed = checksumOf(value);
 
-    if (checksummed !== value) fail(`${where}: ${value} is not checksummed, solc wants ${checksummed}`);
+    if (checksummed !== value) _fail(`${where}: ${value} is not checksummed, solc wants ${checksummed}`);
   }
 
   return value;
@@ -121,7 +122,7 @@ export function castChecksumOf(value: string): string {
   if (result.status !== 0) {
     const reason = result.stderr === '' ? String(result.error) : result.stderr;
 
-    fail(`cast to-check-sum-address ${value} failed: ${reason}`);
+    _fail(`cast to-check-sum-address ${value} failed: ${reason}`);
   }
 
   return result.stdout.trim();
@@ -131,7 +132,7 @@ export function castChecksumOf(value: string): string {
  * A number as forge fmt keeps it with `number_underscore = "preserve"`, grouped by thousands as the file always was:
  * 11772023 → 11_772_023.
  */
-function grouped(value: number): string {
+function _grouped(value: number): string {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '_');
 }
 
@@ -143,14 +144,14 @@ type AliasOfInput = {
   readonly host: string;
 };
 
-function aliasOf(input: AliasOfInput): string {
+function _aliasOf(input: AliasOfInput): string {
   const where = `fhevm-chain-aliases.json ${input.group}.${input.host}.alias`;
   const groupAliases = input.aliases[input.group];
-  const entry = isObject(groupAliases) ? groupAliases[input.host] : undefined;
-  const alias = isObject(entry) ? entry.alias : undefined;
+  const entry = _isObject(groupAliases) ? groupAliases[input.host] : undefined;
+  const alias = _isObject(entry) ? entry.alias : undefined;
 
   if (typeof alias !== 'string' || !ALIAS.test(alias)) {
-    fail(
+    _fail(
       `${where}: no alias, so no constant name. Is the host in fhevm-chains.config.json? Run generate:chain-aliases.`,
     );
   }
@@ -158,60 +159,60 @@ function aliasOf(input: AliasOfInput): string {
   return alias;
 }
 
-function fixturesOf(input: RenderInput): readonly Fixture[] {
-  const document = objectAt({
+function _fixturesOf(input: RenderInput): readonly Fixture[] {
+  const document = _objectAt({
     value: input.deployments,
     where: 'fhetest-deployments.json',
   });
-  const networks = objectAt({
+  const networks = _objectAt({
     value: document.networks,
     where: 'fhetest-deployments.json networks',
   });
-  const aliases = objectAt({
+  const aliases = _objectAt({
     value: input.aliases,
     where: 'fhevm-chain-aliases.json',
   });
   const fixtures: Fixture[] = [];
 
   for (const [group, hosts] of Object.entries(networks)) {
-    const groupEntries = objectAt({
+    const groupEntries = _objectAt({
       value: hosts,
       where: `networks.${group}`,
     });
 
     for (const [host, value] of Object.entries(groupEntries)) {
       const where = `fhetest-deployments.json networks.${group}.${host}`;
-      const entry = objectAt({
+      const entry = _objectAt({
         value,
         where,
       });
 
       fixtures.push({
         key: `${group}.${host}`,
-        name: aliasOf({
+        name: _aliasOf({
           aliases,
           group,
           host,
         }).toUpperCase(),
-        chainId: chainId({
+        chainId: _chainId({
           value: entry.chainId,
           where: `${where}.chainId`,
         }),
-        address: address({
+        address: _address({
           value: entry.address,
           where: `${where}.address`,
           checksumOf: input.checksumOf,
         }),
-        sender: address({
+        sender: _address({
           value: entry.sender,
           where: `${where}.sender`,
           checksumOf: input.checksumOf,
         }),
-        deployedAtBlock: block({
+        deployedAtBlock: _block({
           value: entry.deployedAtBlock,
           where: `${where}.deployedAtBlock`,
         }),
-        seededAtBlock: block({
+        seededAtBlock: _block({
           value: entry.seededAtBlock,
           where: `${where}.seededAtBlock`,
         }),
@@ -222,17 +223,17 @@ function fixturesOf(input: RenderInput): readonly Fixture[] {
   return fixtures;
 }
 
-function checkFixtures(fixtures: readonly Fixture[]): string {
+function _checkFixtures(fixtures: readonly Fixture[]): string {
   const [first] = fixtures;
 
-  if (first === undefined) fail('fhetest-deployments.json holds no deployment');
+  if (first === undefined) _fail('fhetest-deployments.json holds no deployment');
 
   const byName = new Map<string, string>();
 
   for (const fixture of fixtures) {
     const other = byName.get(fixture.name);
 
-    if (other !== undefined) fail(`${other} and ${fixture.key} both give the constant ${fixture.name}`);
+    if (other !== undefined) _fail(`${other} and ${fixture.key} both give the constant ${fixture.name}`);
 
     byName.set(fixture.name, fixture.key);
   }
@@ -240,7 +241,7 @@ function checkFixtures(fixtures: readonly Fixture[]): string {
   const senders = new Set(fixtures.map((fixture: Fixture) => fixture.sender.toLowerCase()));
 
   if (senders.size > 1) {
-    fail('the deployments have different senders, and the tests read one SENDER: give FHETestFixtures one per chain');
+    _fail('the deployments have different senders, and the tests read one SENDER: give FHETestFixtures one per chain');
   }
 
   return first.sender;
@@ -276,8 +277,8 @@ const HEADER = [
  * The text of FHETestFixtures.sol for the parsed deployments and aliases. Pure: it reads and writes nothing.
  */
 export function renderFheTestFixtures(input: RenderInput): string {
-  const fixtures = fixturesOf(input);
-  const sender = checkFixtures(fixtures);
+  const fixtures = _fixturesOf(input);
+  const sender = _checkFixtures(fixtures);
   const lines: string[] = [
     ...HEADER,
     '    /// @dev The account that deployed and seeded every `FHETest` below.',
@@ -289,8 +290,8 @@ export function renderFheTestFixtures(input: RenderInput): string {
       '',
       `    /// @dev \`${fixture.key}\` of fhetest-deployments.json: chain ${String(fixture.chainId)}.`,
       `    address internal constant ${fixture.name} = ${fixture.address};`,
-      `    uint256 internal constant ${fixture.name}_DEPLOYED_AT = ${grouped(fixture.deployedAtBlock)};`,
-      `    uint256 internal constant ${fixture.name}_SEEDED_AT = ${grouped(fixture.seededAtBlock)};`,
+      `    uint256 internal constant ${fixture.name}_DEPLOYED_AT = ${_grouped(fixture.deployedAtBlock)};`,
+      `    uint256 internal constant ${fixture.name}_SEEDED_AT = ${_grouped(fixture.seededAtBlock)};`,
     );
   }
 
