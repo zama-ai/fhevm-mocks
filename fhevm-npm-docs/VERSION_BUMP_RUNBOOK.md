@@ -1,7 +1,8 @@
 # Runbook: bump two package versions
 
 Example: `fhevm-hardhat-template-v2` and `@fhevm/hardhat-plugin`, both `0.4.2` → `0.13.0`.
-Versions live in ONE file, `sdk/versions.json`; everything else is derived from it. Run from `sdk/`.
+Versions live in ONE file, `versions.json`; the version fields are derived from it. Run from the workspace root, the
+folder that holds the `Makefile`.
 
 ## 1. Start clean
 
@@ -10,7 +11,7 @@ git status --porcelain      # must print nothing
 make version-list           # see the current central versions
 ```
 
-## 2. Edit the two lines in `sdk/versions.json`
+## 2. Edit the two lines in `versions.json`
 
 ```diff
 -    "./hardhat/v2/plugin/pkg": "0.4.2",
@@ -49,11 +50,22 @@ make version-apply          # writes the four lines, refreshes hardhat/v2/packag
 git diff --stat             # versions.json + the three files above, nothing else
 ```
 
-## 5. Commit
+`version apply` also rewrites, when the payload has them, its entries in the lockfiles of the consumer fixtures,
+`StdFhevmVersion.sol`, and the version blocks of the doc pages.
+
+## 5. Update what `version apply` does not
+
+```sh
+./fhevm-npm-cli sync hh-v2-constants    # only after a bump of the current host-contracts, or `make check-pre` fails
+git grep -nF '<old version>'            # edit by hand the version of this payload that is left: in the pkg/README.md
+                                        # files, and in foundry/forge-fhevm-std/test/spec/ApiContractBasics.t.sol
+```
+
+## 6. Commit
 
 ```sh
 make check-pre              # `version check` is part of it
-git add -A sdk && git commit -m "chore(sdk): bump @fhevm/hardhat-plugin and fhevm-hardhat-template-v2 to 0.13.0"
+git add -A && git commit -m "chore: bump @fhevm/hardhat-plugin and fhevm-hardhat-template-v2 to 0.13.0"
 ```
 
 ## If something goes wrong
@@ -66,4 +78,4 @@ git add -A sdk && git commit -m "chore(sdk): bump @fhevm/hardhat-plugin and fhev
   was ever published. When that is the case, waive it and let the registry answer the real question:
   `./fhevm-npm-cli version apply --allow-downgrade --check-npmjs`.
 - The run fails after writing — it leaves the diff for you to inspect; restore with
-  `git checkout -- sdk` (this also drops your `versions.json` edit) and start again from step 2.
+  `git checkout -- .` (this also drops your `versions.json` edit) and start again from step 2.
