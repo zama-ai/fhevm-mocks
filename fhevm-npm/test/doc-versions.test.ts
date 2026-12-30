@@ -179,3 +179,20 @@ test('sync doc-versions: {{solc}} is the solc_version of the foundry.toml of the
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test('sync doc-versions covers the README that the product publishes, which npm shows', () => {
+  const root = workspace('0.14.0', {});
+  const readme = join(root, PRODUCT, 'pkg', 'README.md');
+  writeFileSync(readme, PAGE);
+  try {
+    const stale = syncDocVersions({ workspaceRoot: root, check: true });
+    assert.deepEqual(stale.changed, [`${PRODUCT}/pkg/README.md`]);
+    assert.equal(stale.violations.length, 2);
+    assert.equal(readFileSync(readme, 'utf8'), PAGE);
+    assert.deepEqual(syncDocVersions({ workspaceRoot: root, check: false }).violations, []);
+    assert.match(readFileSync(readme, 'utf8'), /\nnpm install @fhevm\/forge@0\.14\.0\n/);
+    assert.deepEqual(syncDocVersions({ workspaceRoot: root, check: true }).violations, []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

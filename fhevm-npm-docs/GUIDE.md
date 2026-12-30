@@ -153,11 +153,11 @@ versions, lockfile lines and generated version text are derived from it. Never e
 
 ```sh
 make version-list                 # central vs package.json for every payload, and channels
-$EDITOR versions.json             # e.g. "./hardhat/v3/plugin/pkg": "<N>.2" -> "<N>.3"; alphas go here too: "<N>.3-alpha.0"
+$EDITOR versions.json             # every entry but the one of <vN-1>: "<N>.2" -> "<N>.3"; alphas go here too: "<N>.3-alpha.0"
 make version-plan                 # "central edit" + "would reconcile": the exact files and lines, nothing written
 make version-apply                # writes them, refreshes the affected lockfiles, checks the result, updates the doc pages
-                                  # then finish by hand: see "does not update everything" below
-git add -A && git commit -m "chore: bump @fhevm/hardhat-plugin-v3 to <N>.3"
+make check-pre
+git add -A && git commit -m "chore: bump the packages to <N>.3"
 ```
 
 Because member edges are `file:` links, a bump changes NO dependency spec anywhere. `version apply` changes only version text:
@@ -167,16 +167,8 @@ Because member edges are `file:` links, a bump changes NO dependency spec anywhe
   for the host-contracts of `<vN>`, none for those of `<vN-1>`;
 - its entry in the lockfile of each isolated consumer fixture that installs it;
 - for forge-fhevm-std, `pkg/src/StdFhevmVersion.sol`;
-- the version blocks of the doc pages, which `make version-plan` does not list.
-
-`version apply` does not update everything. Finish the bump by hand, before you commit:
-
-```sh
-./fhevm-npm-cli sync hh-v2-constants    # after a bump of the host-contracts of <vN>, or `make check-pre` fails (NR-88)
-git grep -nF '<old version>'            # what is left: the pkg/README.md of host-contracts and of forge-fhevm-std, and
-                                        # foundry/forge-fhevm-std/test/spec/ApiContractBasics.t.sol
-make check-pre
-```
+- the version blocks of the doc pages and of the README of forge-fhevm-std, and the constants of the Hardhat 2 plugin,
+  which `make version-plan` does not list.
 
 `version apply` refuses unless the worktree is clean or holds only the central edit, not staged. A version only moves
 forward; `./fhevm-npm-cli version apply --allow-downgrade` waives that when nothing was published under the old

@@ -1,10 +1,10 @@
 // HARDHAT 2 ONLY. When hardhat/v2 is deleted, delete this file, test/sync-hh-v2-constants.test.ts, and the
-// lines tagged `hh-v2-constants` in cli-options.ts, fhevm-npm.ts, enforced-rules.ts, README.md and the Makefile,
-// and retire NR-88, the rule this command enforces. Nothing else depends on it.
+// lines tagged `hh-v2-constants` in cli-options.ts, fhevm-npm.ts, enforced-rules.ts, version-apply.ts, README.md
+// and the Makefile, and retire NR-88, the rule this command enforces. Nothing else depends on it.
 //
 // `sync hh-v2-constants` keeps the two package versions the Hardhat 2 plugin hardcodes in
-// src/internal/constants.ts in line with the workspace's sources of truth. Neither a version bump nor a
-// pin change touches that file, so without this it drifts silently.
+// src/internal/constants.ts in line with the workspace's sources of truth. `version apply` and `make sync-pinned`
+// both run it: without it, that file drifts silently.
 //
 //   FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE  <- versions.json, at the key the plugin's own `file:`
 //                                              dependency points to (follows the plugin to another

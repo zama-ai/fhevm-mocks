@@ -17,7 +17,7 @@ import { DOCS_DIRECTORY, DOCS_SKILLS_DIRECTORY } from './paths.ts';
  * template. The variables are listed at `variablesOf`.
  */
 
-/** The products whose pages may hold generated blocks: each folder holds `docs/` and `pkg/package.json`. */
+/** The products whose pages and published README may hold generated blocks. */
 const DOC_PRODUCTS = ['foundry/forge-fhevm-std', 'hardhat/v3/plugin'] as const;
 
 const MARKER_OPEN = /^([ \t]*)<!-- generated:(.*)$/;
@@ -74,10 +74,10 @@ export function syncDocVersions(options: {
   const changed: string[] = [];
   const violations: string[] = [];
   for (const product of DOC_PRODUCTS) {
-    const docs = join(options.workspaceRoot, product, DOCS_DIRECTORY);
-    if (!existsSync(docs)) continue;
+    const pages = pagesOf(join(options.workspaceRoot, product));
+    if (pages.length === 0) continue;
     const variables = variablesOf(options.workspaceRoot, product);
-    for (const file of pagesOf(docs)) {
+    for (const file of pages) {
       const page = relative(options.workspaceRoot, file).split(sep).join('/');
       const before = readFileSync(file, 'utf8');
       const after = renderPage(before, variables, (line, message) => violations.push(`${page}:${line}: ${message}`));
@@ -157,9 +157,10 @@ function productVersion(workspaceRoot: string, product: string): string {
   return manifest.version;
 }
 
-/** Every `.md` file of a docs folder, outside `skills/`, sorted. */
-function pagesOf(docs: string): readonly string[] {
-  const pages: string[] = [];
+/** The published README of a product, and every `.md` file of its docs folder outside `skills/`, sorted. */
+function pagesOf(product: string): readonly string[] {
+  const docs = join(product, DOCS_DIRECTORY);
+  const pages = [join(product, 'pkg', 'README.md')].filter((file) => existsSync(file));
   const walk = (folder: string): void => {
     for (const entry of readdirSync(folder, { withFileTypes: true })) {
       const path = join(folder, entry.name);
@@ -170,7 +171,7 @@ function pagesOf(docs: string): readonly string[] {
       }
     }
   };
-  walk(docs);
+  if (existsSync(docs)) walk(docs);
   return pages.sort();
 }
 
