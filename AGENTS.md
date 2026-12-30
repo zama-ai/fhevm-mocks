@@ -28,6 +28,26 @@ A silent wrong answer there is worse than an error: a user's tests pass, and the
 - Build only what was asked for: no speculative flag, option or layer.
 - This repository is public: no private link, internal discussion or credential.
 
+## Comments
+
+**A comment says why. It names no other file of this repository**: describe its role instead, because a name goes stale when the file moves.
+
+Write one only for what the reader cannot learn from the code:
+
+- How something outside the repository behaves, such as the relayer, a chain or a tool. Give the source, with its version or commit.
+- Why the obvious solution is wrong, or why something is missing on purpose.
+- An assumption, a unit or a limit that the types do not show.
+- A summary that helps a human through a difficult algorithm.
+
+Do not write what the code already says, what changed (git knows it), or "keep in sync with X": import it, generate it or test it.
+
+These rules do not limit the doc comments of a public API, which users read, or the comments that a tool reads.
+
+When the user asks for a comment, write it, and start its key sentence with `NOTE:`. If it seems unnecessary, say so in one sentence.
+Never delete a `NOTE:` unless it is wrong: then correct it.
+For a function, always write it as JSDoc (`/** ... */`), as the API docs of Node.js or TypeScript do: a summary, then `@param` for each parameter, `@returns`, and `@throws` if it can fail. Do not repeat the types. In Solidity, use NatSpec: `@notice`, `@dev`, `@param`, `@return`.
+Leave the comments of code that you do not change. When you change code, correct or delete the comments that it makes wrong.
+
 ## After a change
 
 When a step fails, go back to step 1 with the smallest test that shows the failure.
