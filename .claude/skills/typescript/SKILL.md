@@ -9,6 +9,15 @@ Apply these rules to every TypeScript line you write or change. When you touch c
 
 ESLint, `tsc`, and Prettier still apply. These rules come on top of them.
 
+The style lint checks most of these rules. Run it from the root of the workspace on what you changed, fix what it reports, then run Prettier:
+
+```sh
+node eslint-plugin-fhevm-devex/lint-style.mjs --changed <path>        # report
+node eslint-plugin-fhevm-devex/lint-style.mjs --changed --fix <path>  # fix what it can
+```
+
+Nothing runs it for you: no `make` target and no CI job. It cannot check rules 3, 4, 5, 7, 11, and 17, nor the parts that rules 1 and 15 name: check those by hand.
+
 ## 1. Use `undefined`, not `null`
 
 An absent value is `undefined`. Use `null` only where an outside format requires it, such as JSON or a library's type.
@@ -22,6 +31,8 @@ type RunOptions = {
 ```
 
 A function that may find nothing returns `T | undefined`, not `T | null`.
+
+The style lint finds `null` in a type. Check by hand the value `null` in the code.
 
 ## 2. Pass one typed object when a function takes more than three arguments
 
@@ -123,7 +134,7 @@ A separator is one line of `/` characters, at most 80 characters long. Put one b
 export function preflight(ctx: Ctx): void {
 ```
 
-A section title is a `// <Title>` line between two separator lines. Put one blank line above the block and one below it, and none inside it:
+A section title is a `// <Title>` line between two separator lines. Put one blank line above the block and one below it, and none inside it. The title is one line: a longer text goes below the block, after the blank line:
 
 ```ts
 }
@@ -151,8 +162,6 @@ import { signerFor, type Signer } from './signer';
 import { signerFor, Signer } from './signer';
 ```
 
-Suggestion: to have the tools enforce this rule, enable `verbatimModuleSyntax` in `tsconfig.json`, and the ESLint rule `@typescript-eslint/consistent-type-imports` with `fixStyle: 'separate-type-imports'`.
-
 ## 10. Put all `import type` statements together, before the value imports
 
 Group every `import type` statement in one block at the top of the imports. The value imports follow. Do not mix the two kinds.
@@ -169,20 +178,11 @@ import type { Signer } from './signer';
 import { readJson } from './json';
 ```
 
-Suggestion: to have the tools enforce this rule, add this selector to ESLint's built-in `no-restricted-syntax` rule:
-
-```js
-{
-  selector: "ImportDeclaration[importKind='value'] ~ ImportDeclaration[importKind='type']",
-  message: 'Put every `import type` statement before the value imports.',
-}
-```
-
 ## 11. Add no ESLint plugin or helper beyond ESLint and `@typescript-eslint`
 
 The only ESLint packages allowed in `devDependencies` are ESLint itself (`eslint`, `@eslint/*`) and the `@typescript-eslint` packages (`typescript-eslint`, `@typescript-eslint/*`). Use only the rules these packages ship. Do not add any other ESLint plugin, shared config, or helper, such as `eslint-plugin-import`, `eslint-plugin-prettier`, or `eslint-config-airbnb`.
 
-When a rule in this file has no allowed ESLint rule to enforce it, check it by hand. Do not add a plugin for it.
+When these packages ship no rule for something, write the rule in `eslint-plugin-fhevm-devex/`, the plugin of this workspace, with its tests, or check it by hand. Do not install a plugin for it.
 
 ## 12. Write the doc comment of a function or method on its own lines
 
@@ -267,15 +267,7 @@ const problems: SdkProblem[] = [];
 let folder: string | undefined;
 ```
 
-Suggestion: to have the tools enforce the rule for parameters, add this selector to ESLint's built-in `no-restricted-syntax` rule. typescript-eslint's `typedef` rule did this job, but it is deprecated. Check the variables by hand.
-
-```js
-{
-  selector:
-    ':matches(ArrowFunctionExpression, FunctionExpression, FunctionDeclaration) > :matches(Identifier, ObjectPattern, ArrayPattern).params:not([typeAnnotation])',
-  message: 'Give every parameter an explicit type, even in a callback.',
-}
-```
+The style lint finds every parameter without a type, a `let` without a value or a type, and an empty array or object without a type. Check by hand the value of a call whose return type is not obvious from its name.
 
 ## 16. Write each field of a type, an interface, or an object literal on its own line
 
@@ -312,7 +304,7 @@ const input: FheKeyDigestInput = { kind: "public", bytes };
 rejectUnknownKeys({ obj, allowed: ["//", "allowedChains"], path });
 ```
 
-Prettier keeps an object type or an object literal on several lines once a line break follows its `{`, but it collapses one written on a single line when it fits, and no allowed ESLint rule checks it. Write the break after `{` yourself and check by hand.
+Prettier keeps an object type or an object literal on several lines once a line break follows its `{`, but it collapses one written on a single line when it fits. Write the break after `{` yourself, or let the style lint write it with `--fix`.
 
 ## 17. Prefer to name a type that describes the parameters of one function after that function
 
