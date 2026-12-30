@@ -1,39 +1,15 @@
-// Public decryption over the SDK client. `publicDecrypt` keeps v2's handle-keyed result and carries
-// the KMS proof, so a contract can verify the decryption on-chain
-// (`contract.verify(handles, abiEncodedClearValues, decryptionProof)`); the typed variants coerce one
+// Public decryption of one value over the SDK client, and the typed variants that coerce a decrypted
 // value and fail by handle when the type does not match.
 
 import { HardhatPluginError } from 'hardhat/plugins';
 import { type Address, type Hex, isAddress } from 'viem';
 
 import type { FhevmClient } from '../types.js';
-import type { PublicDecryptResults } from '../types-p.js';
 import { PLUGIN_ID } from './constants.js';
-import { assertHandleIsInitialized, handleKey } from './fhevmHandle.js';
+import { assertHandleIsInitialized } from './fhevmHandle.js';
 
 type TypedValueLike = { readonly type: string; readonly value: unknown };
 type ClearValue = bigint | boolean | Address;
-
-export async function publicDecrypt(
-  client: FhevmClient,
-  handles: Array<Hex | Uint8Array>,
-): Promise<PublicDecryptResults> {
-  const keys = handles.map(handleKey);
-  keys.forEach(assertHandleIsInitialized);
-
-  const res = await client.decryptPublicValuesWithSignatures({ encryptedValues: handles });
-
-  // The SDK answers positionally; the plugin's result is keyed by handle.
-  const clearValues: Record<Hex, ClearValue> = {};
-  keys.forEach((key, i) => {
-    clearValues[key] = clearValue(res.clearValues[i]);
-  });
-  return {
-    clearValues,
-    abiEncodedClearValues: res.checkSignaturesArgs.abiEncodedCleartexts,
-    decryptionProof: res.checkSignaturesArgs.decryptionProof,
-  };
-}
 
 export async function publicDecryptOne(client: FhevmClient, handle: Hex): Promise<TypedValueLike> {
   assertHandleIsInitialized(handle);

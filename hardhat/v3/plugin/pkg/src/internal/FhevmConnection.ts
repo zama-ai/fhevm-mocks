@@ -142,52 +142,6 @@ class FhevmRuntimeEnvironmentImpl implements HardhatFhevmRuntimeEnvironment {
       logBox(`${error.name} error`, error.longMessage, options.out);
     return error;
   }
-
-  // createEncryptedInput(contractAddress: Address, userAddress: Address): FhevmEncryptedInput {
-  //   return createEncryptedInput(() => this.client, contractAddress, userAddress);
-  // }
-
-  // publicDecrypt(handles: Array<Hex | Uint8Array>): Promise<PublicDecryptResults> {
-  //   return publicDecrypt(this.client, handles);
-  // }
-
-  // async userDecryptEbool(
-  //   handleBytes32: Hex,
-  //   contractAddress: Address,
-  //   user: FhevmUser,
-  //   options?: FhevmUserDecryptOptions,
-  // ): Promise<boolean> {
-  //   const value = await userDecryptOne(this.client, 'userDecryptEbool', handleBytes32, contractAddress, user, options);
-  //   return asBoolean(value, handleBytes32);
-  // }
-
-  // async userDecryptEuint(
-  //   _fhevmType: FhevmTypeEuint,
-  //   handleBytes32: Hex,
-  //   contractAddress: Address,
-  //   user: FhevmUser,
-  //   options?: FhevmUserDecryptOptions,
-  // ): Promise<bigint> {
-  //   const value = await userDecryptOne(this.client, 'userDecryptEuint', handleBytes32, contractAddress, user, options);
-  //   return asBigInt(value, handleBytes32);
-  // }
-
-  // async userDecryptEaddress(
-  //   handleBytes32: Hex,
-  //   contractAddress: Address,
-  //   user: FhevmUser,
-  //   options?: FhevmUserDecryptOptions,
-  // ): Promise<Address> {
-  //   const value = await userDecryptOne(
-  //     this.client,
-  //     'userDecryptEaddress',
-  //     handleBytes32,
-  //     contractAddress,
-  //     user,
-  //     options,
-  //   );
-  //   return asAddress(value, handleBytes32);
-  // }
 }
 
 ////////////////////////////////////////////////////////////////////////////////

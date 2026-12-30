@@ -41,22 +41,6 @@ export type FhevmTypeEuint =
 // The shapes the internals exchange with the SDK
 ////////////////////////////////////////////////////////////////////////////////
 
-/** A batched encrypted input: several values sharing one input proof. */
-export type FhevmEncryptedInput = {
-  readonly contractAddress: Address;
-  readonly userAddress: Address;
-
-  addBool(value: boolean): FhevmEncryptedInput;
-  add8(value: number | bigint): FhevmEncryptedInput;
-  add16(value: number | bigint): FhevmEncryptedInput;
-  add32(value: number | bigint): FhevmEncryptedInput;
-  add64(value: number | bigint): FhevmEncryptedInput;
-  add128(value: number | bigint): FhevmEncryptedInput;
-  add256(value: number | bigint): FhevmEncryptedInput;
-  addAddress(value: Address): FhevmEncryptedInput;
-  encrypt(): Promise<{ handles: Hex[]; inputProof: Hex }>;
-};
-
 /** Who signs a decryption permit: a viem wallet client carrying its account (hardhat-viem hands these out) or a local account. */
 export type FhevmUser = WalletClient | LocalAccount;
 
@@ -69,12 +53,6 @@ export type FhevmUserDecryptOptions = {
    * behalf, after it granted `FHE.delegateUserDecryption(user, contract, expiry)` on-chain.
    */
   delegatorAddress?: Address;
-};
-
-export type PublicDecryptResults = {
-  clearValues: Record<Hex, bigint | boolean | Address>;
-  abiEncodedClearValues: Hex;
-  decryptionProof: Hex;
 };
 
 /** A contract by address, as a viem contract (`address`) or an ethers one (`getAddress()`). */
