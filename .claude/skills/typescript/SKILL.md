@@ -1,6 +1,6 @@
 ---
 name: typescript
-description: House rules for TypeScript in this repository - undefined over null, object arguments, shared helpers for repeated checks, function length, blank lines between steps, type imports, allowed ESLint packages, doc comments, comment width, an import block without blank lines, explicit types for every parameter and variable, and one field per line in types, interfaces, and object literals. Use when writing, changing, or reviewing any TypeScript file.
+description: House rules for TypeScript in this repository - undefined over null, object arguments, shared helpers for repeated checks, function length, blank lines between steps, type imports, allowed ESLint packages, doc comments, comment width, an import block without blank lines, explicit types for every parameter and variable, one field per line in types, interfaces, and object literals, and the name and form of a type that only describes the parameters of one function. Use when writing, changing, or reviewing any TypeScript file.
 ---
 
 # TypeScript
@@ -23,22 +23,22 @@ type RunOptions = {
 
 A function that may find nothing returns `T | undefined`, not `T | null`.
 
-## 2. Pass one typed object when a function takes more than one argument
+## 2. Pass one typed object when a function takes more than three arguments
 
-A function with two or more arguments takes one object whose type names each field. A function with a single argument takes it directly.
+A function with four or more arguments takes one object whose type names each field. A function with up to three arguments takes them directly. Rule 17 gives the preferred name of the type.
 
 ```ts
 // Not this: which string is the account, and which the address?
 function signerFor(role: Role, chainId: bigint, account: string | undefined, admin: string | undefined): Signer;
 
 // This:
-type SignerInput = {
-  role: Role;
-  chainId: bigint;
-  account?: string | undefined;
-  admin?: string | undefined;
+type SignerForParameters = {
+  readonly role: Role;
+  readonly chainId: bigint;
+  readonly account?: string | undefined;
+  readonly admin?: string | undefined;
 };
-function signerFor(input: SignerInput): Signer;
+function signerFor(params: SignerForParameters): Signer;
 ```
 
 ## 3. Move a repeated one-line check into a shared helper
@@ -141,7 +141,7 @@ Import a type with `import type`, in its own statement. A statement that imports
 
 ```ts
 // ✅
-import type { Signer, SignerInput } from './signer';
+import type { Signer, SignerForParameters } from './signer';
 import { signerFor } from './signer';
 
 // ❌ inline `type` in a value import
@@ -279,7 +279,7 @@ Suggestion: to have the tools enforce the rule for parameters, add this selector
 
 ## 16. Write each field of a type, an interface, or an object literal on its own line
 
-A `type` alias of an object type, an `interface`, and an object literal in code put each field on its own line, even when the whole object fits on one line, and even when it has a single field. An object literal passed as an argument or returned counts too, and so does an object nested in a field. An empty object may stay `{}`. A destructuring pattern, such as `({ account, apiKey }: SdkConnectInput)`, is not an object literal and may stay on one line.
+A `type` alias of an object type, an `interface`, and an object literal in code put each field on its own line, even when the whole object fits on one line. An object with a single field, such as `{ size: 32 }`, may stay on one line. An object literal passed as an argument or returned counts too, and so does an object nested in a field. An empty object may stay `{}`. A destructuring pattern, such as `({ account, apiKey }: SdkConnectInput)`, is not an object literal and may stay on one line.
 
 The block below is flagged as `txt` instead of `js/ts` in order to prevent prettier from formatting it
 
@@ -290,9 +290,8 @@ export type FheKeyDigestInput = {
   readonly bytes: Uint8Array;
 };
 
-export interface SampleFile {
-  readonly name: string;
-}
+// ✅ a single field may stay on one line
+export interface SampleFile { readonly name: string }
 
 const input: FheKeyDigestInput = {
   kind: "public",
@@ -308,12 +307,39 @@ rejectUnknownKeys({
 // ❌ the fields share one line: the reader must scan it to find each one
 export type FheKeyDigestInput = { readonly kind: FheKeyKind; readonly bytes: Uint8Array };
 
-// ❌ a single field on the declaration's line
-export interface SampleFile { readonly name: string }
-
 // ❌ an object literal on one line, assigned or passed as an argument
 const input: FheKeyDigestInput = { kind: "public", bytes };
 rejectUnknownKeys({ obj, allowed: ["//", "allowedChains"], path });
 ```
 
 Prettier keeps an object type or an object literal on several lines once a line break follows its `{`, but it collapses one written on a single line when it fits, and no allowed ESLint rule checks it. Write the break after `{` yourself and check by hand.
+
+## 17. Prefer to name a type that describes the parameters of one function after that function
+
+This is a preference, not a strict rule. Use another form when it reads better, and do not rewrite working code only to follow it.
+
+When a type exists only to group the parameters of one function, prefer to:
+
+- name it `<FunctionName>Parameters`, without the `_` of a private function: `_resolveKind` takes `ResolveKindParameters`;
+- write it just above the function, and make every field `readonly`;
+- export it when the function is exported;
+- name the argument `params`, and unpack it on the first line of the body, not in the signature.
+
+```ts
+// Preferred
+export type UserDecryptOneParameters = {
+  readonly client: FhevmClient;
+  readonly handle: Hex;
+  readonly user: FhevmUser;
+};
+
+export async function userDecryptOne(params: UserDecryptOneParameters): Promise<TypedValueLike> {
+  const { client, handle, user } = params;
+  // ...
+}
+
+// Accepted, but the name does not lead to the function, and the signature gets long
+export async function userDecryptOne({ client, handle, user }: DecryptInput): Promise<TypedValueLike> {
+```
+
+This does not apply to a type that has a meaning of its own or that is used elsewhere, such as `FhevmUser` or `PublicClient`. Such a type keeps its own name, and the argument is named after what it is: `user: FhevmUser`.
