@@ -3,17 +3,16 @@
 // address, optional contracts stay unregistered when no address is known, and the cleartext repository
 // is structurally distinct from the host one.
 
+import type { PublicClient } from 'viem';
+import type { FhevmHostContractsAddresses } from '#esm/internal/contracts.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { createHardhatRuntimeEnvironment } from 'hardhat/hre';
-import { type PublicClient, getAbiItem } from 'viem';
-
+import { getAbiItem } from 'viem';
 import { developmentChain, developmentPublicClient } from '#esm/internal/clients.js';
 import {
   FhevmCleartextContractsRepository,
   FhevmContractsRepository,
-  type FhevmHostContractsAddresses,
   isCleartextContractsRepository,
 } from '#esm/internal/contracts.js';
 
@@ -24,7 +23,7 @@ type Fixture = {
   readonly spare: readonly [string, string, string];
 };
 
-async function withFixture(run: (fixture: Fixture) => void): Promise<void> {
+async function _withFixture(run: (fixture: Fixture) => void): Promise<void> {
   // No plugin: the repository only needs a provider, and the deploy the plugin would run is not under test.
   const hre = await createHardhatRuntimeEnvironment({});
   const connection = await hre.network.create();
@@ -57,7 +56,7 @@ async function withFixture(run: (fixture: Fixture) => void): Promise<void> {
 }
 
 void test('the host repository wraps the four core contracts with their ABIs', async () => {
-  await withFixture(({ client, host }) => {
+  await _withFixture(({ client, host }: Fixture) => {
     const repository = new FhevmContractsRepository(client, host);
 
     for (const wrapper of [
@@ -68,7 +67,13 @@ void test('the host repository wraps the four core contracts with their ABIs', a
     ]) {
       assert.equal(wrapper.package, '@fhevm/host-contracts-cleartext');
       assert.ok(wrapper.abi.length > 0, `${wrapper.name} has an ABI`);
-      assert.ok(getAbiItem({ abi: wrapper.abi, name: 'getVersion' }), `${wrapper.name} reports getVersion()`);
+      assert.ok(
+        getAbiItem({
+          abi: wrapper.abi,
+          name: 'getVersion',
+        }),
+        `${wrapper.name} reports getVersion()`,
+      );
       assert.equal(wrapper.contract.address, wrapper.address);
       assert.equal(typeof wrapper.contract.read, 'object', 'read-only contract is bound');
     }
@@ -81,8 +86,11 @@ void test('the host repository wraps the four core contracts with their ABIs', a
 });
 
 void test('lookups work by name and by address whatever the casing', async () => {
-  await withFixture(({ client, host, spare: [hcuLimit] }) => {
-    const repository = new FhevmContractsRepository(client, { ...host, hcuLimitAddress: hcuLimit });
+  await _withFixture(({ client, host, spare: [hcuLimit] }: Fixture) => {
+    const repository = new FhevmContractsRepository(client, {
+      ...host,
+      hcuLimitAddress: hcuLimit,
+    });
 
     assert.equal(repository.getContractFromName('HCULimit'), repository.hcuLimit);
     assert.equal(repository.getContractFromName('PauserSet'), undefined);
@@ -95,7 +103,7 @@ void test('lookups work by name and by address whatever the casing', async () =>
 });
 
 void test('the cleartext repository adds the two cleartext-only contracts', async () => {
-  await withFixture(({ client, host, spare: [arithmetic, db] }) => {
+  await _withFixture(({ client, host, spare: [arithmetic, db] }: Fixture) => {
     const repository = new FhevmCleartextContractsRepository(client, {
       ...host,
       cleartextArithmeticAddress: arithmetic,

@@ -4,9 +4,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { HardhatPluginError } from 'hardhat/plugins';
-
 import {
   CUSTOM_ERROR_MESSAGE,
   FHEVM_ERROR_TABLE,
@@ -41,8 +39,21 @@ void test('applyErrorTemplate fills every tag, stringifying values as v2 did', (
     applyErrorTemplate(CUSTOM_ERROR_MESSAGE, { customError: 'ACLNotAllowed()' }),
     "VM Exception while processing transaction: reverted with custom error 'ACLNotAllowed()'",
   );
-  assert.equal(applyErrorTemplate('%a% and %a% and %b%', { a: 1n, b: { x: 2n } }), '1 and 1 and {"x":"2"}');
-  assert.equal(applyErrorTemplate('%a%|%b%|%c%', { a: undefined, b: null, c: true }), 'undefined|null|true');
+  assert.equal(
+    applyErrorTemplate('%a% and %a% and %b%', {
+      a: 1n,
+      b: { x: 2n },
+    }),
+    '1 and 1 and {"x":"2"}',
+  );
+  assert.equal(
+    applyErrorTemplate('%a%|%b%|%c%', {
+      a: undefined,
+      b: null,
+      c: true,
+    }),
+    'undefined|null|true',
+  );
   assert.equal(applyErrorTemplate('plain text'), 'plain text');
 });
 

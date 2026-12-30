@@ -2,23 +2,22 @@
 // ZamaConfig trio among them), the proxies report the versions the package ships, a second run is a
 // no-op, and a deployer that has already sent a transaction is refused by name.
 
+import type { NetworkConnection } from 'hardhat/types/network';
+import type { Address, Chain, PublicClient } from 'viem';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { CONTRACT_VERSIONS } from '@fhevm/host-contracts-cleartext/ts';
 import { HardhatPluginError } from 'hardhat/plugins';
 import { createHardhatRuntimeEnvironment } from 'hardhat/hre';
-import type { NetworkConnection } from 'hardhat/types/network';
-import { type Address, type Chain, type PublicClient, parseAbi, parseEther, toHex } from 'viem';
+import { parseAbi, parseEther, toHex } from 'viem';
 import { mnemonicToAccount } from 'viem/accounts';
-
 import { developmentChain, developmentPublicClient, developmentWalletClient } from '#esm/internal/clients.js';
 import { LOCALHOST_DEPLOYER } from '#esm/internal/constants.js';
 import { deployCleartextStack, precomputeLocalhostAddresses } from '#esm/internal/deploy.js';
 
 const VERSION_ABI = parseAbi(['function getVersion() view returns (string)']);
 
-async function withConnection(
+async function _withConnection(
   run: (connection: NetworkConnection, client: PublicClient, chain: Chain) => Promise<void>,
 ): Promise<void> {
   // No plugin: the sequence under test must find a FRESH chain, and the plugin would already have run it.
@@ -32,29 +31,33 @@ async function withConnection(
   }
 }
 
-async function version(client: PublicClient, address: string): Promise<string> {
-  return client.readContract({ address: address as Address, abi: VERSION_ABI, functionName: 'getVersion' });
+async function _version(client: PublicClient, address: string): Promise<string> {
+  return client.readContract({
+    address: address as Address,
+    abi: VERSION_ABI,
+    functionName: 'getVersion',
+  });
 }
 
-async function code(client: PublicClient, address: string): Promise<string> {
+async function _code(client: PublicClient, address: string): Promise<string> {
   return (await client.getCode({ address: address as Address })) ?? '0x';
 }
 
 void test('deploys the stack onto the precomputed addresses, once', async () => {
-  await withConnection(async (connection, client) => {
+  await _withConnection(async (connection: NetworkConnection, client: PublicClient) => {
     const expected = precomputeLocalhostAddresses();
-    assert.equal(await code(client, expected.fhevmAddresses.aclAddress), '0x', 'fresh chain');
+    assert.equal(await _code(client, expected.fhevmAddresses.aclAddress), '0x', 'fresh chain');
 
     const deployed = await deployCleartextStack(connection.provider);
     const { aclOwnerAddress, ...landed } = deployed;
     assert.deepEqual(landed, expected);
-    assert.notEqual(await code(client, aclOwnerAddress), '0x', 'the ACL owner exists');
+    assert.notEqual(await _code(client, aclOwnerAddress), '0x', 'the ACL owner exists');
     for (const address of Object.values(expected.fhevmAddresses)) {
-      assert.notEqual(await code(client, address), '0x', `${address} holds code`);
+      assert.notEqual(await _code(client, address), '0x', `${address} holds code`);
     }
-    assert.equal(await version(client, expected.fhevmAddresses.aclAddress), CONTRACT_VERSIONS.acl);
-    assert.equal(await version(client, expected.fhevmAddresses.fhevmExecutorAddress), CONTRACT_VERSIONS.fhevmExecutor);
-    assert.equal(await version(client, expected.cleartextAddresses.cleartextDbAddress), CONTRACT_VERSIONS.cleartextDB);
+    assert.equal(await _version(client, expected.fhevmAddresses.aclAddress), CONTRACT_VERSIONS.acl);
+    assert.equal(await _version(client, expected.fhevmAddresses.fhevmExecutorAddress), CONTRACT_VERSIONS.fhevmExecutor);
+    assert.equal(await _version(client, expected.cleartextAddresses.cleartextDbAddress), CONTRACT_VERSIONS.cleartextDB);
 
     const deployer = LOCALHOST_DEPLOYER.address as Address;
     const nonceAfter = await client.getTransactionCount({ address: deployer });
@@ -65,14 +68,17 @@ void test('deploys the stack onto the precomputed addresses, once', async () => 
 });
 
 void test('refuses a deployer that already moved off its start nonce', async () => {
-  await withConnection(async (connection, client, chain) => {
+  await _withConnection(async (connection: NetworkConnection, client: PublicClient, chain: Chain) => {
     const account = mnemonicToAccount(LOCALHOST_DEPLOYER.mnemonic, { path: LOCALHOST_DEPLOYER.path });
     await connection.provider.request({
       method: 'hardhat_setBalance',
       params: [account.address, toHex(parseEther('1'))],
     });
     const wallet = developmentWalletClient(connection.provider, chain, account);
-    const hash = await wallet.sendTransaction({ to: account.address, value: 0n });
+    const hash = await wallet.sendTransaction({
+      to: account.address,
+      value: 0n,
+    });
     await client.waitForTransactionReceipt({ hash });
 
     await assert.rejects(

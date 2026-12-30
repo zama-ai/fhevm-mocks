@@ -6,11 +6,9 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { createHardhatRuntimeEnvironment } from 'hardhat/hre';
 import { HardhatPluginError } from 'hardhat/plugins';
 import { encodeFunctionData } from 'viem';
-
 import plugin from '#esm/index.js';
 // `FhevmType` is internal now: not part of the published surface, but this suite drives internals.
 import { FhevmType } from '#esm/types-p.js';
@@ -21,7 +19,7 @@ import { parseCoprocessorEvents } from '#esm/internal/events.js';
 
 const ALICE = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
 const ZERO_HANDLE = `0x${'0'.repeat(64)}` as const;
-const pluginError = (fragment: string) => (e: unknown) =>
+const _pluginError = (fragment: string) => (e: unknown) =>
   e instanceof HardhatPluginError && e.message.includes(fragment);
 
 void test('cleartextDb reads trivially encrypted values of every kind, with no ACL', async () => {
@@ -47,7 +45,11 @@ void test('cleartextDb reads trivially encrypted values of every kind, with no A
           {
             from,
             to: executorAddress,
-            data: encodeFunctionData({ abi: executor.abi, functionName: 'trivialEncrypt', args: [value, type] }),
+            data: encodeFunctionData({
+              abi: executor.abi,
+              functionName: 'trivialEncrypt',
+              args: [value, type],
+            }),
           },
         ],
       })) as `0x${string}`;
@@ -69,12 +71,15 @@ void test('cleartextDb reads trivially encrypted values of every kind, with no A
     await assert.rejects(fhevm.helpers.decryptPublicUint32({ euint32 }));
 
     // Type checks come from the handle itself: the argument name is the caller's claim, byte 30 the fact.
-    await assert.rejects(fhevm.cleartextDb.readBool({ ebool: euint32 }), pluginError('is a euint32, not a ebool'));
-    await assert.rejects(fhevm.cleartextDb.readUint8({ euint8: euint32 }), pluginError('is a euint32, not a euint8'));
-    await assert.rejects(fhevm.cleartextDb.readAddress({ eaddress: ebool }), pluginError('is a ebool, not a eaddress'));
+    await assert.rejects(fhevm.cleartextDb.readBool({ ebool: euint32 }), _pluginError('is a euint32, not a ebool'));
+    await assert.rejects(fhevm.cleartextDb.readUint8({ euint8: euint32 }), _pluginError('is a euint32, not a euint8'));
+    await assert.rejects(
+      fhevm.cleartextDb.readAddress({ eaddress: ebool }),
+      _pluginError('is a ebool, not a eaddress'),
+    );
     // The old `expected an euint type` guard is gone, and cannot be re-tested: `decryptEuint` took a
     // `fhevmType` a caller could get wrong, whereas one fixed-width method per type has nothing to pass.
-    await assert.rejects(fhevm.cleartextDb.readUint32({ euint32: ZERO_HANDLE }), pluginError('not initialized'));
+    await assert.rejects(fhevm.cleartextDb.readUint32({ euint32: ZERO_HANDLE }), _pluginError('not initialized'));
   } finally {
     await connection.close();
   }

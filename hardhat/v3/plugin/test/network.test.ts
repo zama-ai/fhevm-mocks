@@ -2,12 +2,11 @@
 // the configured chain id feed the classification, so a handful of shaped objects covers every
 // branch without a node.
 
+import type { NetworkConnection } from 'hardhat/types/network';
+import type { FhevmPublicChain } from '#esm/types.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { HardhatPluginError } from 'hardhat/plugins';
-import type { NetworkConnection } from 'hardhat/types/network';
-
 import { FHEVM_CHAINS } from '#esm/internal/vendored/fhevm-chains.js';
 import {
   isCleartextNetwork,
@@ -17,38 +16,61 @@ import {
 } from '#esm/internal/network.js';
 
 type FakeConfig =
-  { type: 'edr-simulated'; chainId: number } | { type: 'http'; chainId?: number; url: { getUrl(): Promise<string> } };
+  | {
+      readonly type: 'edr-simulated';
+      readonly chainId: number;
+    }
+  | {
+      readonly type: 'http';
+      readonly chainId?: number;
+      readonly url: { getUrl(): Promise<string> };
+    };
 
-function fakeConnection(
+function _fakeConnection(
   networkName: string,
   liveChainId: number,
   networkConfig: FakeConfig,
 ): NetworkConnection<string> {
   const provider = {
-    request: ({ method }: { method: string }): Promise<unknown> => {
+    request: ({ method }: { readonly method: string }): Promise<unknown> => {
       if (method !== 'eth_chainId') throw new Error(`unexpected ${method}`);
       return Promise.resolve(`0x${liveChainId.toString(16)}`);
     },
   };
-  return { networkName, networkConfig, provider } as unknown as NetworkConnection<string>;
+  return {
+    networkName,
+    networkConfig,
+    provider,
+  } as unknown as NetworkConnection<string>;
 }
 
-const http = (url: string, chainId?: number): FakeConfig => ({
+const _http = (url: string, chainId?: number): FakeConfig => ({
   type: 'http',
   url: { getUrl: () => Promise.resolve(url) },
   ...(chainId === undefined ? {} : { chainId }),
 });
 
 void test('an in-process EDR chain is hardhat, whatever its name', async () => {
-  const info = await resolveFhevmNetwork(fakeConnection('node', 31337, { type: 'edr-simulated', chainId: 31337 }));
-  assert.deepEqual(info, { networkName: 'node', chainId: 31337, kind: 'hardhat', url: undefined, publicChains: [] });
+  const info = await resolveFhevmNetwork(
+    _fakeConnection('node', 31337, {
+      type: 'edr-simulated',
+      chainId: 31337,
+    }),
+  );
+  assert.deepEqual(info, {
+    networkName: 'node',
+    chainId: 31337,
+    kind: 'hardhat',
+    url: undefined,
+    publicChains: [],
+  });
   assert.equal(isDevelopmentNetwork(info), true);
   assert.equal(isCleartextNetwork(info), true);
   assert.equal(isPublicNetwork(info), false);
 });
 
 void test('a remote node on the development chain id is localhost, with its url', async () => {
-  const info = await resolveFhevmNetwork(fakeConnection('anvil', 31337, http('http://localhost:8545')));
+  const info = await resolveFhevmNetwork(_fakeConnection('anvil', 31337, _http('http://localhost:8545')));
   assert.deepEqual(info, {
     networkName: 'anvil',
     chainId: 31337,
@@ -90,10 +112,10 @@ void test('public chains are classified by their live chain id, one entry per gr
     [560_048, [['devnet', 'ethereum_hoodi']]],
   ];
   for (const [chainId, expected] of cases) {
-    const info = await resolveFhevmNetwork(fakeConnection('remote', chainId, http('https://rpc.example')));
+    const info = await resolveFhevmNetwork(_fakeConnection('remote', chainId, _http('https://rpc.example')));
     assert.equal(info.kind, 'public', `chain ${String(chainId)}`);
     assert.deepEqual(
-      info.publicChains.map((chain) => [chain.group, chain.host.name]),
+      info.publicChains.map((chain: FhevmPublicChain) => [chain.group, chain.host.name]),
       expected,
       `chain ${String(chainId)}`,
     );
@@ -105,7 +127,7 @@ void test('public chains are classified by their live chain id, one entry per gr
 });
 
 void test('an unrecognized chain is unknown, not an error', async () => {
-  const info = await resolveFhevmNetwork(fakeConnection('other', 99_999, http('https://rpc.example')));
+  const info = await resolveFhevmNetwork(_fakeConnection('other', 99_999, _http('https://rpc.example')));
   assert.equal(info.kind, 'unknown');
   assert.deepEqual(info.publicChains, []);
   assert.equal(isPublicNetwork(info), false);
@@ -114,7 +136,7 @@ void test('an unrecognized chain is unknown, not an error', async () => {
 
 void test('a configured chain id that disagrees with the node is a plugin error', async () => {
   await assert.rejects(
-    resolveFhevmNetwork(fakeConnection('sepolia', 1, http('https://rpc.example', 11_155_111))),
+    resolveFhevmNetwork(_fakeConnection('sepolia', 1, _http('https://rpc.example', 11_155_111))),
     (error: unknown) =>
       HardhatPluginError.isHardhatPluginError(error) &&
       error.pluginId === 'fhevm' &&
@@ -124,14 +146,14 @@ void test('a configured chain id that disagrees with the node is a plugin error'
 
 void test('a configured chain id that matches the node passes', async () => {
   const info = await resolveFhevmNetwork(
-    fakeConnection('sepolia', 11_155_111, http('https://rpc.example', 11_155_111)),
+    _fakeConnection('sepolia', 11_155_111, _http('https://rpc.example', 11_155_111)),
   );
   assert.equal(info.kind, 'public');
 });
 
 void test('a public chain carries the addresses of the generated face', async () => {
-  const info = await resolveFhevmNetwork(fakeConnection('sepolia', 11_155_111, http('https://rpc.example')));
-  const testnet = info.publicChains.find((chain) => chain.group === 'testnet');
+  const info = await resolveFhevmNetwork(_fakeConnection('sepolia', 11_155_111, _http('https://rpc.example')));
+  const testnet = info.publicChains.find((chain: FhevmPublicChain) => chain.group === 'testnet');
   assert.ok(testnet, 'Sepolia is served by the testnet gateway');
   assert.equal(
     testnet.host.fhevm.contracts.acl.address,

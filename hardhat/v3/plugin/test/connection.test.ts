@@ -8,9 +8,7 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { createHardhatRuntimeEnvironment } from 'hardhat/hre';
-
 import plugin from '#esm/index.js';
 
 void test('every connection carries a frozen fhevm object of its own', async () => {

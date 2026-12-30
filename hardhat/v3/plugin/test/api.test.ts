@@ -3,14 +3,12 @@
 //
 // Tests import the BUILT payload (pkg/_esm); see connection.test.ts.
 
+import type { FhevmCleartextDB, FhevmClientHelpers, HardhatFhevmRuntimeEnvironment } from '#esm/index.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { createHardhatRuntimeEnvironment } from 'hardhat/hre';
-
 import plugin, { getHCU, timestampNow } from '#esm/index.js';
 import { FhevmType } from '#esm/types-p.js';
-import type { FhevmCleartextDB, FhevmClientHelpers, HardhatFhevmRuntimeEnvironment } from '#esm/index.js';
 
 const METHODS = [
   'computeTransactionHCU',
@@ -75,10 +73,12 @@ const HELPERS_METHODS = [
   'decryptPublicAddressWithSignatures',
 ] as const satisfies ReadonlyArray<keyof FhevmClientHelpers>;
 
-// `satisfies` only proves every NAME LISTED exists; it says nothing about a member ADDED to an
-// interface and forgotten here — which is how this file came to be asserting methods that had been
-// moved to `helpers`. Each `Exclude` below is the missing direction: it stops compiling, naming the
-// member, the day the interface grows something the lists do not cover.
+/**
+ * `satisfies` only proves every NAME LISTED exists; it says nothing about a member ADDED to an
+ * interface and forgotten here — which is how this file came to be asserting methods that had been
+ * moved to `helpers`. Each `Exclude` below is the missing direction: it stops compiling, naming the
+ * member, the day the interface grows something the lists do not cover.
+ */
 type Unlisted<TInterface, TListed extends PropertyKey> = Exclude<keyof TInterface, TListed>;
 type Assert<T> = [T] extends [never] ? true : T;
 
@@ -133,21 +133,41 @@ void test('fhevm.helpers encrypts, labels the result by Solidity type, and bound
 
     // Each helper must label its handle with ITS OWN type: a copy-paste slip that wires encryptUint16
     // to euint8, or returns `externalEuint8` from all of them, still passes a `typeof` check.
-    const bool = await helpers.encryptBool({ value: true, contractAddress: CONTRACT, userAddress: USER });
+    const bool = await helpers.encryptBool({
+      value: true,
+      contractAddress: CONTRACT,
+      userAddress: USER,
+    });
     assert.match(bool.externalEbool, HEX32);
     assert.match(bool.inputProof, /^0x[0-9a-f]+$/);
 
-    const u8 = await helpers.encryptUint8({ value: 255, contractAddress: CONTRACT, userAddress: USER });
+    const u8 = await helpers.encryptUint8({
+      value: 255,
+      contractAddress: CONTRACT,
+      userAddress: USER,
+    });
     assert.match(u8.externalEuint8, HEX32);
 
-    const u16 = await helpers.encryptUint16({ value: 65535, contractAddress: CONTRACT, userAddress: USER });
+    const u16 = await helpers.encryptUint16({
+      value: 65535,
+      contractAddress: CONTRACT,
+      userAddress: USER,
+    });
     assert.match(u16.externalEuint16, HEX32);
 
     // A bigint at the top of the range: the widths a `number` cannot carry must still round-trip.
-    const u256 = await helpers.encryptUint256({ value: 2n ** 256n - 1n, contractAddress: CONTRACT, userAddress: USER });
+    const u256 = await helpers.encryptUint256({
+      value: 2n ** 256n - 1n,
+      contractAddress: CONTRACT,
+      userAddress: USER,
+    });
     assert.match(u256.externalEuint256, HEX32);
 
-    const addr = await helpers.encryptAddress({ value: USER, contractAddress: CONTRACT, userAddress: USER });
+    const addr = await helpers.encryptAddress({
+      value: USER,
+      contractAddress: CONTRACT,
+      userAddress: USER,
+    });
     assert.match(addr.externalEaddress, HEX32);
 
     // The handle's last byte is the FheType id, so euint8 and euint16 cannot both be right by luck.
@@ -156,15 +176,27 @@ void test('fhevm.helpers encrypts, labels the result by Solidity type, and bound
     // The plugin rejects an out-of-range value itself, naming the method and the bound, rather than
     // letting the SDK raise its typeless "expected uint8, got number" three layers down.
     await assert.rejects(
-      helpers.encryptUint8({ value: 256, contractAddress: CONTRACT, userAddress: USER }),
+      helpers.encryptUint8({
+        value: 256,
+        contractAddress: CONTRACT,
+        userAddress: USER,
+      }),
       /encryptUint8: 256 does not fit in euint8: expected 0 to 255/,
     );
     await assert.rejects(
-      helpers.encryptUint64({ value: 2 ** 53 + 1, contractAddress: CONTRACT, userAddress: USER }),
+      helpers.encryptUint64({
+        value: 2 ** 53 + 1,
+        contractAddress: CONTRACT,
+        userAddress: USER,
+      }),
       /exceeds Number.MAX_SAFE_INTEGER/,
     );
     await assert.rejects(
-      helpers.encryptUint32({ value: 7, contractAddress: '0xnope', userAddress: USER }),
+      helpers.encryptUint32({
+        value: 7,
+        contractAddress: '0xnope',
+        userAddress: USER,
+      }),
       /is not a valid address/,
     );
   } finally {
@@ -177,10 +209,22 @@ void test('fhevm.helpers.decryptPublic* checks the handle against the type the c
   const connection = await hre.network.create();
   try {
     const helpers = connection.fhevm.helpers;
-    const args = { contractAddress: CONTRACT, userAddress: USER };
-    const u8 = await helpers.encryptUint8({ value: 255, ...args });
-    const u32 = await helpers.encryptUint32({ value: 7, ...args });
-    const b = await helpers.encryptBool({ value: true, ...args });
+    const args = {
+      contractAddress: CONTRACT,
+      userAddress: USER,
+    };
+    const u8 = await helpers.encryptUint8({
+      value: 255,
+      ...args,
+    });
+    const u32 = await helpers.encryptUint32({
+      value: 7,
+      ...args,
+    });
+    const b = await helpers.encryptBool({
+      value: true,
+      ...args,
+    });
 
     // The type in the argument NAME is a claim by the caller; byte 30 of the handle is the fact. Get
     // them out of step and the euint64 behind a `{ euint8 }` would come back through a `number`.

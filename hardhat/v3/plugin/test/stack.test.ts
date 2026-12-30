@@ -2,12 +2,10 @@
 // a cached connection is one chain, so one deploy; a public network is never touched — its provider
 // sees nothing but the detection probe.
 
+import type { NetworkConnection } from 'hardhat/types/network';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { createHardhatRuntimeEnvironment } from 'hardhat/hre';
-import type { NetworkConnection } from 'hardhat/types/network';
-
 import plugin from '#esm/index.js';
 import { LOCALHOST_DEPLOYER } from '#esm/internal/constants.js';
 import { precomputeLocalhostAddresses } from '#esm/internal/deploy.js';
@@ -15,11 +13,14 @@ import { prepareDevelopmentChain } from '#esm/internal/prepare.js';
 
 const { aclAddress } = precomputeLocalhostAddresses().fhevmAddresses;
 
-async function code(connection: NetworkConnection, address: string): Promise<unknown> {
-  return connection.provider.request({ method: 'eth_getCode', params: [address, 'latest'] });
+async function _code(connection: NetworkConnection, address: string): Promise<unknown> {
+  return connection.provider.request({
+    method: 'eth_getCode',
+    params: [address, 'latest'],
+  });
 }
 
-async function deployerNonce(connection: NetworkConnection): Promise<unknown> {
+async function _deployerNonce(connection: NetworkConnection): Promise<unknown> {
   return connection.provider.request({
     method: 'eth_getTransactionCount',
     params: [LOCALHOST_DEPLOYER.address, 'latest'],
@@ -31,9 +32,9 @@ void test('two created connections are two chains, each with its own stack', asy
   const first = await hre.network.create();
   const second = await hre.network.create();
   try {
-    assert.notEqual(await code(first, aclAddress), '0x');
-    assert.notEqual(await code(second, aclAddress), '0x');
-    assert.equal(await deployerNonce(first), await deployerNonce(second), 'same sequence on both chains');
+    assert.notEqual(await _code(first, aclAddress), '0x');
+    assert.notEqual(await _code(second, aclAddress), '0x');
+    assert.equal(await _deployerNonce(first), await _deployerNonce(second), 'same sequence on both chains');
   } finally {
     await first.close();
     await second.close();
@@ -46,7 +47,7 @@ void test('a cached connection is one chain, so one deploy', async () => {
   const second = await hre.network.getOrCreate();
   try {
     assert.equal(first, second, 'getOrCreate returns the same connection');
-    assert.notEqual(await code(first, aclAddress), '0x');
+    assert.notEqual(await _code(first, aclAddress), '0x');
   } finally {
     await first.close();
   }
@@ -56,9 +57,12 @@ void test('a public network is left untouched', async () => {
   const requests: string[] = [];
   const connection = {
     networkName: 'sepolia',
-    networkConfig: { type: 'http', url: { getUrl: () => Promise.resolve('https://rpc.example') } },
+    networkConfig: {
+      type: 'http',
+      url: { getUrl: () => Promise.resolve('https://rpc.example') },
+    },
     provider: {
-      request: ({ method }: { method: string }): Promise<unknown> => {
+      request: ({ method }: { readonly method: string }): Promise<unknown> => {
         requests.push(method);
         return Promise.resolve('0xaa36a7');
       },

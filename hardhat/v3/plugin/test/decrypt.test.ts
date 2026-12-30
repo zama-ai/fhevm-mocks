@@ -14,7 +14,7 @@ const ZERO_HANDLE = `0x${'0'.repeat(64)}` as const;
 const CONTRACT = '0x1111111111111111111111111111111111111111';
 const USER = '0x2222222222222222222222222222222222222222';
 
-const notInitialized = (e: unknown): boolean =>
+const _notInitialized = (e: unknown): boolean =>
   e instanceof HardhatPluginError && e.message.includes('not initialized');
 
 void test('the zero handle is refused as uninitialized, in every variant and as bytes', async () => {
@@ -22,9 +22,9 @@ void test('the zero handle is refused as uninitialized, in every variant and as 
   const connection = await hre.network.create();
   try {
     const { fhevm } = connection;
-    await assert.rejects(fhevm.helpers.decryptPublicBool({ ebool: ZERO_HANDLE }), notInitialized);
-    await assert.rejects(fhevm.helpers.decryptPublicUint32({ euint32: ZERO_HANDLE }), notInitialized);
-    await assert.rejects(fhevm.helpers.decryptPublicAddress({ eaddress: ZERO_HANDLE }), notInitialized);
+    await assert.rejects(fhevm.helpers.decryptPublicBool({ ebool: ZERO_HANDLE }), _notInitialized);
+    await assert.rejects(fhevm.helpers.decryptPublicUint32({ euint32: ZERO_HANDLE }), _notInitialized);
+    await assert.rejects(fhevm.helpers.decryptPublicAddress({ eaddress: ZERO_HANDLE }), _notInitialized);
   } finally {
     await connection.close();
   }

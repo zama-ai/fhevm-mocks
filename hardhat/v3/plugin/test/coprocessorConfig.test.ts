@@ -6,11 +6,9 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { createHardhatRuntimeEnvironment } from 'hardhat/hre';
 import { HardhatPluginError } from 'hardhat/plugins';
 import { pad, toHex } from 'viem';
-
 import plugin from '#esm/index.js';
 import { computeStorageLocation } from '#esm/internal/coprocessorConfig.js';
 import { precomputeLocalhostAddresses } from '#esm/internal/deploy.js';
@@ -19,7 +17,7 @@ const CONSUMER = '0x1111111111111111111111111111111111111111';
 const FOREIGN = '0x9999999999999999999999999999999999999999';
 const LOCATION = computeStorageLocation('confidential.storage.config');
 
-const pluginError = (fragment: string) => (e: unknown) =>
+const _pluginError = (fragment: string) => (e: unknown) =>
   e instanceof HardhatPluginError && e.message.includes(fragment);
 
 void test('the ERC-7201 location of the config namespace matches @fhevm/solidity', () => {
@@ -48,11 +46,11 @@ void test('getCoprocessorConfig and assertCoprocessorInitialized read what a con
     ]);
     await assert.rejects(
       fhevm.assertCoprocessorInitialized(CONSUMER),
-      pluginError(`Contract at ${CONSUMER} is not initialized`),
+      _pluginError(`Contract at ${CONSUMER} is not initialized`),
     );
     await assert.rejects(
       fhevm.assertCoprocessorInitialized(CONSUMER, 'Consumer'),
-      pluginError(
+      _pluginError(
         `Contract Consumer at ${CONSUMER} is not initialized for FHE operations. Make sure it either inherits from @fhevm/solidity/config/ZamaConfig.sol:ZamaEthereumConfig`,
       ),
     );
@@ -74,10 +72,10 @@ void test('getCoprocessorConfig and assertCoprocessorInitialized read what a con
     await write([aclAddress, fhevmExecutorAddress, FOREIGN]);
     await assert.rejects(
       fhevm.assertCoprocessorInitialized(CONSUMER),
-      pluginError(`Coprocessor KMSVerifierAddress mismatch. Contract at ${CONSUMER} was initialized`),
+      _pluginError(`Coprocessor KMSVerifierAddress mismatch. Contract at ${CONSUMER} was initialized`),
     );
 
-    await assert.rejects(fhevm.getCoprocessorConfig('0xnope'), pluginError('not a valid contract address'));
+    await assert.rejects(fhevm.getCoprocessorConfig('0xnope'), _pluginError('not a valid contract address'));
   } finally {
     await connection.close();
   }
