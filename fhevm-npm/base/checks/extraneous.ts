@@ -14,11 +14,10 @@
 // Both lockfile shapes are read: `packages` (lockfileVersion 2 and 3) and the legacy nested
 // `dependencies` (version 1), so the check does not quietly pass on an older file.
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { Violation } from '../diagnostics.ts';
 import type { LoadedPackage } from '../npm.ts';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { lockfilePath } from './package-names.ts';
 
 export const RULE = 'NR-65';
@@ -26,11 +25,14 @@ export const RULE = 'NR-65';
 /** Reads a lockfile, or returns undefined when there is none to read. */
 export type LockfileReader = (file: string) => string | undefined;
 
-function readIfPresent(file: string): string | undefined {
+function _readIfPresent(file: string): string | undefined {
   return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
 
-type LockNode = { readonly extraneous?: unknown; readonly dependencies?: Record<string, LockNode> };
+type LockNode = {
+  readonly extraneous?: unknown;
+  readonly dependencies?: Record<string, LockNode>;
+};
 
 /**
  * Every node marked extraneous, by the path a reader would recognise. `packages` keys are already
@@ -62,7 +64,7 @@ export function extraneousNodes(lock: unknown): readonly string[] {
 
 export function validateLockfileExtraneous(
   packages: readonly LoadedPackage[],
-  readLockfile: LockfileReader = readIfPresent,
+  readLockfile: LockfileReader = _readIfPresent,
 ): readonly Violation[] {
   const violations: Violation[] = [];
 

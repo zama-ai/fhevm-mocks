@@ -1,42 +1,73 @@
+import type { InstallReader, Platform } from '../base/checks/installed-optionals.ts';
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
-import {
-  type InstallReader,
-  type Platform,
-  fits,
-  validateInstalledOptionals,
-} from '../base/checks/installed-optionals.ts';
+import { fits, validateInstalledOptionals } from '../base/checks/installed-optionals.ts';
 import { loadedPackage } from './helpers.ts';
 
 const root = loadedPackage(
   '.',
-  { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-  { name: 'workspace', private: true },
+  {
+    kind: 'workspace-root',
+    name: 'workspace',
+    private: true,
+    member: false,
+  },
+  {
+    name: 'workspace',
+    private: true,
+  },
 );
 const cluster = loadedPackage(
   './hardhat/v3',
-  { kind: 'workspace-root', name: '@fhevm/hh-v3', private: true, member: false },
-  { name: '@fhevm/hh-v3', private: true },
+  {
+    kind: 'workspace-root',
+    name: '@fhevm/hh-v3',
+    private: true,
+    member: false,
+  },
+  {
+    name: '@fhevm/hh-v3',
+    private: true,
+  },
 );
 
-const LINUX_GLIBC: Platform = { os: 'linux', cpu: 'x64', libc: 'glibc' };
-const DARWIN_ARM: Platform = { os: 'darwin', cpu: 'arm64' };
+const LINUX_GLIBC: Platform = {
+  os: 'linux',
+  cpu: 'x64',
+  libc: 'glibc',
+};
+const DARWIN_ARM: Platform = {
+  os: 'darwin',
+  cpu: 'arm64',
+};
 
-const lock = (packages: Record<string, unknown>) => JSON.stringify({ lockfileVersion: 3, packages });
+const _lock = (packages: Record<string, unknown>) =>
+  JSON.stringify({
+    lockfileVersion: 3,
+    packages,
+  });
 
-/** A workspace on disk: lockfiles by path, and the set of paths that exist. */
-function disk(lockfiles: Readonly<Record<string, string>>, installed: readonly string[]): InstallReader {
+/**
+ * A workspace on disk: lockfiles by path, and the set of paths that exist.
+ */
+function _disk(lockfiles: Readonly<Record<string, string>>, installed: readonly string[]): InstallReader {
   const at = (path: string) => `/workspace/${path}`.replace(/\/$/, '');
-  const files = new Map(Object.entries(lockfiles).map(([path, text]) => [at(path), text]));
+  const files = new Map(Object.entries(lockfiles).map(([path, text]: [string, string]) => [at(path), text]));
   const paths = new Set(installed.map(at));
-  return { read: (file) => files.get(file), exists: (path) => paths.has(path) };
+  return {
+    read: (file: string) => files.get(file),
+    exists: (path: string) => paths.has(path),
+  };
 }
 
 // rolldown's shape: one optional binding per platform, the right one kept by npm.
 const ROLLDOWN = {
   '': { name: 'workspace' },
-  'node_modules/rolldown': { version: '1.2.14', dev: true },
+  'node_modules/rolldown': {
+    version: '1.2.14',
+    dev: true,
+  },
   'node_modules/@rolldown/binding-linux-x64-gnu': {
     optional: true,
     dev: true,
@@ -51,14 +82,19 @@ const ROLLDOWN = {
     cpu: ['x64'],
     libc: ['musl'],
   },
-  'node_modules/@rolldown/binding-darwin-arm64': { optional: true, dev: true, os: ['darwin'], cpu: ['arm64'] },
+  'node_modules/@rolldown/binding-darwin-arm64': {
+    optional: true,
+    dev: true,
+    os: ['darwin'],
+    cpu: ['arm64'],
+  },
 };
 
 test('an install that holds the binding for its platform passes', () => {
   const violations = validateInstalledOptionals(
     [root],
     LINUX_GLIBC,
-    disk({ 'package-lock.json': lock(ROLLDOWN) }, [
+    _disk({ 'package-lock.json': _lock(ROLLDOWN) }, [
       'node_modules',
       'node_modules/rolldown/package.json',
       'node_modules/@rolldown/binding-linux-x64-gnu/package.json',
@@ -72,7 +108,7 @@ test('a binding npm dropped fails, named by the lockfile that lists it', () => {
   const violations = validateInstalledOptionals(
     [root],
     LINUX_GLIBC,
-    disk({ 'package-lock.json': lock(ROLLDOWN) }, ['node_modules', 'node_modules/rolldown/package.json']),
+    _disk({ 'package-lock.json': _lock(ROLLDOWN) }, ['node_modules', 'node_modules/rolldown/package.json']),
   );
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.rule, 'NR-93');
@@ -85,7 +121,7 @@ test('bindings for other platforms are not required', () => {
   const violations = validateInstalledOptionals(
     [root],
     DARWIN_ARM,
-    disk({ 'package-lock.json': lock(ROLLDOWN) }, [
+    _disk({ 'package-lock.json': _lock(ROLLDOWN) }, [
       'node_modules',
       'node_modules/@rolldown/binding-darwin-arm64/package.json',
     ]),
@@ -96,11 +132,15 @@ test('bindings for other platforms are not required', () => {
 test('libc is checked on Linux only, and musl does not need the glibc binding', () => {
   const violations = validateInstalledOptionals(
     [root],
-    { os: 'linux', cpu: 'x64', libc: 'musl' },
-    disk({ 'package-lock.json': lock(ROLLDOWN) }, ['node_modules']),
+    {
+      os: 'linux',
+      cpu: 'x64',
+      libc: 'musl',
+    },
+    _disk({ 'package-lock.json': _lock(ROLLDOWN) }, ['node_modules']),
   );
   assert.deepEqual(
-    violations.map((violation) => violation.message.split("'")[1]),
+    violations.map((violation: Violation) => violation.message.split("'")[1]),
     ['node_modules/@rolldown/binding-linux-x64-musl'],
   );
 });
@@ -109,9 +149,9 @@ test('an optional package with no platform list is required everywhere', () => {
   const violations = validateInstalledOptionals(
     [cluster],
     DARWIN_ARM,
-    disk(
+    _disk(
       {
-        'hardhat/v3/package-lock.json': lock({
+        'hardhat/v3/package-lock.json': _lock({
           '': { name: '@fhevm/hh-v3' },
           'node_modules/any-optional': { optional: true },
           'node_modules/dev-optional': { devOptional: true },
@@ -124,7 +164,7 @@ test('an optional package with no platform list is required everywhere', () => {
   assert.equal(violations.length, 2);
   assert.equal(violations[0]?.packageKey, './hardhat/v3/package-lock.json');
   assert.deepEqual(
-    violations.map((violation) => violation.message.split("'")[1]),
+    violations.map((violation: Violation) => violation.message.split("'")[1]),
     ['node_modules/any-optional', 'node_modules/dev-optional'],
   );
 });
@@ -133,11 +173,14 @@ test('a node nested under a parent that is not installed is skipped', () => {
   const violations = validateInstalledOptionals(
     [root],
     DARWIN_ARM,
-    disk(
+    _disk(
       {
-        'package-lock.json': lock({
+        'package-lock.json': _lock({
           '': { name: 'workspace' },
-          'node_modules/parent': { optional: true, os: ['linux'] },
+          'node_modules/parent': {
+            optional: true,
+            os: ['linux'],
+          },
           'node_modules/parent/node_modules/child': { optional: true },
         }),
       },
@@ -151,12 +194,18 @@ test('links and the root are never checked', () => {
   const violations = validateInstalledOptionals(
     [root],
     DARWIN_ARM,
-    disk(
+    _disk(
       {
-        'package-lock.json': lock({
-          '': { name: 'workspace', optional: true },
+        'package-lock.json': _lock({
+          '': {
+            name: 'workspace',
+            optional: true,
+          },
           'packages/member': { optional: true },
-          'node_modules/member': { link: true, optional: true },
+          'node_modules/member': {
+            link: true,
+            optional: true,
+          },
         }),
       },
       ['node_modules'],
@@ -166,7 +215,11 @@ test('links and the root are never checked', () => {
 });
 
 test('an installation root that was never installed is skipped', () => {
-  const violations = validateInstalledOptionals([root], LINUX_GLIBC, disk({ 'package-lock.json': lock(ROLLDOWN) }, []));
+  const violations = validateInstalledOptionals(
+    [root],
+    LINUX_GLIBC,
+    _disk({ 'package-lock.json': _lock(ROLLDOWN) }, []),
+  );
   assert.deepEqual(violations, []);
 });
 
@@ -174,7 +227,15 @@ test('a lockfile with no packages section fails rather than passing vacuously', 
   const violations = validateInstalledOptionals(
     [root],
     LINUX_GLIBC,
-    disk({ 'package-lock.json': JSON.stringify({ lockfileVersion: 1, dependencies: {} }) }, ['node_modules']),
+    _disk(
+      {
+        'package-lock.json': JSON.stringify({
+          lockfileVersion: 1,
+          dependencies: {},
+        }),
+      },
+      ['node_modules'],
+    ),
   );
   assert.equal(violations.length, 1);
   assert.match(violations[0]?.message ?? '', /no "packages" section/);

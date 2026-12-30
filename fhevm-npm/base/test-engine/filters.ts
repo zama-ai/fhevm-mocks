@@ -1,5 +1,5 @@
+import type { ChainRuntime, InventoryEntry, Test, Chain } from './inventory.ts';
 import { TestEngineError } from './errors.ts';
-import type { ChainRuntime, InventoryEntry, Test } from './inventory.ts';
 import { blockModeOf, isLiveChain } from './live-chains.ts';
 import { errorMessage } from './utils.ts';
 
@@ -23,45 +23,47 @@ export type SelectionFilters = {
 
 export type EntryPredicate = (entry: InventoryEntry) => boolean;
 
-/** One predicate for each filter that is given. A selection keeps the tests that satisfy all of them. */
+/**
+ * One predicate for each filter that is given. A selection keeps the tests that satisfy all of them.
+ */
 export function filterPredicates(filters: SelectionFilters): readonly EntryPredicate[] {
-  rejectContradictions(filters);
+  _rejectContradictions(filters);
 
   const predicates: EntryPredicate[] = [];
 
   if (filters.match !== undefined) {
-    const pattern = compilePattern(filters.match);
-    predicates.push(({ id }) => pattern.test(id));
+    const pattern = _compilePattern(filters.match);
+    predicates.push(({ id }: InventoryEntry) => pattern.test(id));
   }
 
   if (filters.chainId !== undefined) {
     const chainId = filters.chainId;
-    predicates.push(({ test }) => test.chains.some((chain) => chain.chainid === chainId));
+    predicates.push(({ test }: InventoryEntry) => test.chains.some((chain: Chain) => chain.chainid === chainId));
   }
 
   if (filters.runtime !== undefined) {
     const runtime = filters.runtime;
-    predicates.push(({ test }) => test.chains.some((chain) => chain.runtime === runtime));
+    predicates.push(({ test }: InventoryEntry) => test.chains.some((chain: Chain) => chain.runtime === runtime));
   }
 
   if (filters.live !== undefined) {
     const live = filters.live;
-    predicates.push(({ test }) => test.chains.some(isLiveChain) === live);
+    predicates.push(({ test }: InventoryEntry) => test.chains.some(isLiveChain) === live);
   }
 
   if (filters.wallet !== undefined) {
     const wallet = filters.wallet;
-    predicates.push(({ test }) => needsWallet(test) === wallet);
+    predicates.push(({ test }: InventoryEntry) => _needsWallet(test) === wallet);
   }
 
   if (filters.latest !== undefined) {
     const latest = filters.latest;
-    predicates.push(({ test }) => (blockModeOf(test) === 'latest') === latest);
+    predicates.push(({ test }: InventoryEntry) => (blockModeOf(test) === 'latest') === latest);
   }
 
   if (filters.pinned !== undefined) {
     const pinned = filters.pinned;
-    predicates.push(({ test }) => (blockModeOf(test) === 'pinned') === pinned);
+    predicates.push(({ test }: InventoryEntry) => (blockModeOf(test) === 'pinned') === pinned);
   }
 
   return predicates;
@@ -72,7 +74,7 @@ export function filterPredicates(filters: SelectionFilters): readonly EntryPredi
  * block, or only pinned forks: one of the three, never two. An empty run would pass and look like a
  * success, so the request is refused instead.
  */
-function rejectContradictions(filters: SelectionFilters): void {
+function _rejectContradictions(filters: SelectionFilters): void {
   const given: string[] = [];
   if (filters.latest === true) given.push('--latest');
   if (filters.pinned === true) given.push('--pinned');
@@ -86,12 +88,14 @@ function rejectContradictions(filters: SelectionFilters): void {
   );
 }
 
-/** True when a chain of the test needs a funded account, because the test sends transactions to it. */
-function needsWallet(test: Test): boolean {
-  return test.chains.some((chain) => chain.runtime === 'remote' && chain.wallet);
+/**
+ * True when a chain of the test needs a funded account, because the test sends transactions to it.
+ */
+function _needsWallet(test: Test): boolean {
+  return test.chains.some((chain: Chain) => chain.runtime === 'remote' && chain.wallet);
 }
 
-function compilePattern(source: string): RegExp {
+function _compilePattern(source: string): RegExp {
   try {
     return new RegExp(source);
   } catch (error) {

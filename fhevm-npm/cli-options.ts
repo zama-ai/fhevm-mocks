@@ -1,10 +1,12 @@
+import type { RuleId } from './enforced-rules.ts';
+import type { AuditLevel } from './base/publish-audit.ts';
+import type { Verbosity } from './base/verbosity.ts';
 import { Command, Option } from 'commander';
 import { resolve } from 'node:path';
-
 import { defaultWorkspaceRoot } from './base/paths.ts';
-import { ENFORCED_RULES, REQUIRED_OPTIONS, type RuleId } from './enforced-rules.ts';
-import { type AuditLevel, auditLevels, isAuditLevel } from './base/publish-audit.ts';
-import { type Verbosity, increaseVerbosity } from './base/verbosity.ts';
+import { ENFORCED_RULES, REQUIRED_OPTIONS } from './enforced-rules.ts';
+import { auditLevels, isAuditLevel } from './base/publish-audit.ts';
+import { increaseVerbosity } from './base/verbosity.ts';
 
 export const commandNames = [
   'names',
@@ -83,12 +85,31 @@ export type CliOptions = {
   readonly sortPackageJson: boolean;
 } & (
   | { readonly command: CommandName }
-  | { readonly command: 'check-mirror'; readonly packageSelector: string }
-  | { readonly command: 'check-vendored-origin'; readonly packageSelector?: string }
-  | { readonly command: 'generate-chain-constants'; readonly check: boolean }
-  | { readonly command: 'generate-cleartext-config'; readonly check: boolean }
-  | { readonly command: 'generate-exports'; readonly exportManifestFile: string; readonly check: boolean }
-  | { readonly command: 'install-forge-dependencies'; readonly packageSelector?: string }
+  | {
+      readonly command: 'check-mirror';
+      readonly packageSelector: string;
+    }
+  | {
+      readonly command: 'check-vendored-origin';
+      readonly packageSelector?: string;
+    }
+  | {
+      readonly command: 'generate-chain-constants';
+      readonly check: boolean;
+    }
+  | {
+      readonly command: 'generate-cleartext-config';
+      readonly check: boolean;
+    }
+  | {
+      readonly command: 'generate-exports';
+      readonly exportManifestFile: string;
+      readonly check: boolean;
+    }
+  | {
+      readonly command: 'install-forge-dependencies';
+      readonly packageSelector?: string;
+    }
   | {
       readonly command: 'clean-forge-dependencies';
       readonly packageSelector?: string;
@@ -120,8 +141,16 @@ export type CliOptions = {
       readonly auditLevel: AuditLevel;
       readonly outDir?: string;
     }
-  | { readonly command: 'publish-pack'; readonly payload: string; readonly outDir?: string }
-  | { readonly command: 'publish-render'; readonly payload: string; readonly json: boolean }
+  | {
+      readonly command: 'publish-pack';
+      readonly payload: string;
+      readonly outDir?: string;
+    }
+  | {
+      readonly command: 'publish-render';
+      readonly payload: string;
+      readonly json: boolean;
+    }
   | {
       readonly command: 'version-apply';
       readonly dryRun: boolean;
@@ -129,7 +158,11 @@ export type CliOptions = {
       readonly allowDowngrade: boolean;
     }
   | { readonly command: 'version-check' }
-  | { readonly command: 'version-list'; readonly checkNpmjs: boolean; readonly json: boolean }
+  | {
+      readonly command: 'version-list';
+      readonly checkNpmjs: boolean;
+      readonly json: boolean;
+    }
   | { readonly command: 'check-fhevm-chains-origin' }
   | { readonly command: 'check-fhetest-consistency' }
   | {
@@ -140,17 +173,56 @@ export type CliOptions = {
       readonly command: 'check-host-contract-versions';
       readonly chain?: string;
     }
-  | { readonly command: 'check-deployments'; readonly base?: string }
-  | { readonly command: 'check-md-links'; readonly offline: boolean }
-  | { readonly command: 'check-safechain'; readonly minAgeHours: number }
-  | { readonly command: 'update-dependencies'; readonly minAgeHours: number; readonly dryRun: boolean }
-  | { readonly command: 'sync-fhevm-chains'; readonly commit?: string; readonly latest: boolean }
-  | { readonly command: 'sync-hh-v2-constants'; readonly check: boolean } // hh-v2-constants
-  | { readonly command: 'sync-vendored'; readonly check: boolean; readonly digest: boolean; readonly ci: boolean }
-  | { readonly command: 'sync-forge-std-doc'; readonly check: boolean; readonly accept: readonly string[] }
-  | { readonly command: 'sync-doc-versions'; readonly check: boolean }
-  | { readonly command: 'sync-error-pages'; readonly check: boolean }
-  | { readonly command: 'sync-pinned'; readonly check: boolean }
+  | {
+      readonly command: 'check-deployments';
+      readonly base?: string;
+    }
+  | {
+      readonly command: 'check-md-links';
+      readonly offline: boolean;
+    }
+  | {
+      readonly command: 'check-safechain';
+      readonly minAgeHours: number;
+    }
+  | {
+      readonly command: 'update-dependencies';
+      readonly minAgeHours: number;
+      readonly dryRun: boolean;
+    }
+  | {
+      readonly command: 'sync-fhevm-chains';
+      readonly commit?: string;
+      readonly latest: boolean;
+    }
+  // hh-v2-constants: Hardhat 2 only, delete with hardhat/v2.
+  | {
+      readonly command: 'sync-hh-v2-constants';
+      readonly check: boolean;
+    }
+  | {
+      readonly command: 'sync-vendored';
+      readonly check: boolean;
+      readonly digest: boolean;
+      readonly ci: boolean;
+    }
+  | {
+      readonly command: 'sync-forge-std-doc';
+      readonly check: boolean;
+      readonly accept: readonly string[];
+    }
+  | {
+      readonly command: 'sync-doc-versions';
+      readonly check: boolean;
+    }
+  | {
+      readonly command: 'sync-error-pages';
+      readonly check: boolean;
+    }
+  | {
+      readonly command: 'sync-pinned';
+      readonly check: boolean;
+    }
   | {
       readonly command: 'bump-vendored';
       readonly selector: string;
@@ -195,7 +267,10 @@ type RawTestConsumerOptions = {
 };
 
 /** What `<command> --rule-id <ID>` answers: whether the command enforces that rule. */
-export type RuleIdAnswer = { readonly command: 'rule-id'; readonly enforced: boolean };
+export type RuleIdAnswer = {
+  readonly command: 'rule-id';
+  readonly enforced: boolean;
+};
 
 /** Thrown from inside commander's option event, to stop parsing once `--rule-id` is answered. */
 class RuleIdAnswered extends Error {
@@ -210,12 +285,17 @@ class RuleIdAnswered extends Error {
 /** The parsed options of a run, with the path of the command that runs, as `check names`. */
 export type ParsedRun = CliOptions & { readonly commandPath: string };
 
-/** Parses the command line, or answers `--rule-id` without parsing the rest. */
+/**
+ * Parses the command line, or answers `--rule-id` without parsing the rest.
+ */
 export function parseCli(argv: readonly string[]): ParsedRun | RuleIdAnswer {
   const ran: { commandPath?: string } = {};
   try {
     const options = parseCliOptions(argv, ran);
-    return { ...options, commandPath: ran.commandPath ?? '' };
+    return {
+      ...options,
+      commandPath: ran.commandPath ?? '',
+    };
   } catch (error) {
     if (error instanceof RuleIdAnswered) return error.answer;
     throw error;
@@ -239,25 +319,41 @@ export function addRuleIdOption(
   onRun: (commandPath: string) => void = () => {},
 ): void {
   const leaves = new Set<string>();
-  addRuleIdOptionBelow(group, table, [], leaves, onRun);
-  const unknown = Object.keys(table).filter((key) => !leaves.has(key));
+  _addRuleIdOptionBelow({
+    group,
+    table,
+    path: [],
+    leaves,
+    onRun,
+  });
+  const unknown = Object.keys(table).filter((key: string) => !leaves.has(key));
   if (unknown.length > 0) {
-    throw new Error(`ENFORCED_RULES names ${unknown.map((key) => `'${key}'`).join(', ')}, which is no command`);
+    throw new Error(`ENFORCED_RULES names ${unknown.map((key: string) => `'${key}'`).join(', ')}, which is no command`);
   }
 }
 
-function addRuleIdOptionBelow(
-  group: Command,
-  table: Readonly<Record<string, readonly RuleId[]>>,
-  path: readonly string[],
-  leaves: Set<string>,
-  onRun: (commandPath: string) => void,
-): void {
+type AddRuleIdOptionBelowParameters = {
+  readonly group: Command;
+  readonly table: Readonly<Record<string, readonly RuleId[]>>;
+  readonly path: readonly string[];
+  readonly leaves: Set<string>;
+  readonly onRun: (commandPath: string) => void;
+};
+
+function _addRuleIdOptionBelow(params: AddRuleIdOptionBelowParameters): void {
+  const { group, table, path, leaves, onRun } = params;
+
   group.helpCommand(false);
   for (const command of group.commands) {
     const commandPath = [...path, command.name()];
     if (command.commands.length > 0) {
-      addRuleIdOptionBelow(command, table, commandPath, leaves, onRun);
+      _addRuleIdOptionBelow({
+        group: command,
+        table,
+        path: commandPath,
+        leaves,
+        onRun,
+      });
       continue;
     }
     const key = commandPath.join(' ');
@@ -282,11 +378,15 @@ function addRuleIdOptionBelow(
       const isSet = (option: string): boolean => ![undefined, false, ''].includes(given[option] as never);
       const enforced =
         ids.includes(id as RuleId) && (needed?.given ?? []).every(isSet) && !(needed?.absent ?? []).some(isSet);
-      throw new RuleIdAnswered({ command: 'rule-id', enforced });
+      throw new RuleIdAnswered({
+        command: 'rule-id',
+        enforced,
+      });
     });
   }
 }
 
+// eslint-disable-next-line max-lines-per-function
 export function parseCliOptions(argv: readonly string[], ran: { commandPath?: string } = {}): CliOptions {
   const program = new Command()
     .name('fhevm-npm')
@@ -302,7 +402,12 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
     );
 
   let selected: CommandName | undefined;
-  let generateExports: { readonly exportManifestFile: string; readonly check: boolean } | undefined;
+  let generateExports:
+    | {
+        readonly exportManifestFile: string;
+        readonly check: boolean;
+      }
+    | undefined;
   let generateCleartextConfig: { readonly check: boolean } | undefined;
   let generateChainConstants: { readonly check: boolean } | undefined;
   let sortPackageJson = false;
@@ -312,21 +417,56 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let forgeDependencyPackageSelector: string | undefined;
   let installAllForgeDependencies = false;
   let cleanForgeDependencies:
-    { readonly packageSelector?: string; readonly dryRun: boolean; readonly force: boolean } | undefined;
+    | {
+        readonly packageSelector?: string;
+        readonly dryRun: boolean;
+        readonly force: boolean;
+      }
+    | undefined;
   let listForgeStdApiSelected = false;
   let listPackagesSelected = false;
   let scaffoldOptions:
-    | { readonly selector: string; readonly out: string; readonly registry?: string; readonly force: boolean }
+    | {
+        readonly selector: string;
+        readonly out: string;
+        readonly registry?: string;
+        readonly force: boolean;
+      }
     | undefined;
-  let listVersions: { readonly checkNpmjs: boolean; readonly json: boolean } | undefined;
+  let listVersions:
+    | {
+        readonly checkNpmjs: boolean;
+        readonly json: boolean;
+      }
+    | undefined;
   let versionCheckSelected = false;
   let versionApply:
-    { readonly dryRun: boolean; readonly checkNpmjs: boolean; readonly allowDowngrade: boolean } | undefined;
+    | {
+        readonly dryRun: boolean;
+        readonly checkNpmjs: boolean;
+        readonly allowDowngrade: boolean;
+      }
+    | undefined;
   let publishOrderSelected = false;
-  let publishRender: { readonly payload: string; readonly json: boolean } | undefined;
-  let publishPack: { readonly payload: string; readonly outDir?: string } | undefined;
+  let publishRender:
+    | {
+        readonly payload: string;
+        readonly json: boolean;
+      }
+    | undefined;
+  let publishPack:
+    | {
+        readonly payload: string;
+        readonly outDir?: string;
+      }
+    | undefined;
   let publishRehearse:
-    { readonly excludes: readonly string[]; readonly auditLevel: AuditLevel; readonly outDir?: string } | undefined;
+    | {
+        readonly excludes: readonly string[];
+        readonly auditLevel: AuditLevel;
+        readonly outDir?: string;
+      }
+    | undefined;
   let publishCheck:
     | {
         readonly payload: string;
@@ -337,8 +477,19 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
         readonly auditLevel?: AuditLevel;
       }
     | undefined;
-  let syncVendored: { readonly check: boolean; readonly digest: boolean; readonly ci: boolean } | undefined;
-  let syncForgeStdDoc: { readonly check: boolean; readonly accept: readonly string[] } | undefined;
+  let syncVendored:
+    | {
+        readonly check: boolean;
+        readonly digest: boolean;
+        readonly ci: boolean;
+      }
+    | undefined;
+  let syncForgeStdDoc:
+    | {
+        readonly check: boolean;
+        readonly accept: readonly string[];
+      }
+    | undefined;
   let syncDocVersions: { readonly check: boolean } | undefined;
   let syncErrorPages: { readonly check: boolean } | undefined;
   let syncPinned: { readonly check: boolean } | undefined;
@@ -351,7 +502,12 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
         readonly check: boolean;
       }
     | undefined;
-  let syncFhevmChains: { readonly commit?: string; readonly latest: boolean } | undefined;
+  let syncFhevmChains:
+    | {
+        readonly commit?: string;
+        readonly latest: boolean;
+      }
+    | undefined;
   let checkFhevmChainsOrigin = false;
   let checkFhetestConsistency = false;
   let checkFhetestDeployments: { readonly chain?: string } | undefined;
@@ -359,7 +515,12 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let checkDeployments: { readonly base?: string } | undefined;
   let checkMdLinks: { readonly offline: boolean } | undefined;
   let checkSafechain: { readonly minAgeHours: number } | undefined;
-  let updateDependencies: { readonly minAgeHours: number; readonly dryRun: boolean } | undefined;
+  let updateDependencies:
+    | {
+        readonly minAgeHours: number;
+        readonly dryRun: boolean;
+      }
+    | undefined;
   let syncHhV2Constants: { readonly check: boolean } | undefined; // hh-v2-constants
   let regenerateConsumerPackageLocks = false;
   let regenerateConsumerPackageLocksFresh = false;
@@ -642,7 +803,10 @@ Why:
     .description("Write a package's index and export tests from its export manifest.")
     .option('--check', 'compare the outputs against the manifest instead of writing them', false)
     .action((manifest: string, options: { readonly check: boolean }) => {
-      generateExports = { exportManifestFile: resolve(manifest), check: options.check };
+      generateExports = {
+        exportManifestFile: resolve(manifest),
+        check: options.check,
+      };
     });
   generate
     .command('cleartext-config')
@@ -673,7 +837,11 @@ Why:
       false,
     )
     .action((options: { readonly check: boolean; readonly digest: boolean; readonly ci: boolean }) => {
-      syncVendored = { check: options.check, digest: options.digest, ci: options.ci };
+      syncVendored = {
+        check: options.check,
+        digest: options.digest,
+        ci: options.ci,
+      };
     });
   sync
     .command('forge-std-doc')
@@ -685,7 +853,10 @@ Why:
     .option('--check', 'write nothing: a missing scaffold is a failure too', false)
     .option('--accept <ids...>', 'record that the doc of these functions was reviewed against their current api', [])
     .action((options: { readonly check: boolean; readonly accept: readonly string[] }) => {
-      syncForgeStdDoc = { check: options.check, accept: options.accept };
+      syncForgeStdDoc = {
+        check: options.check,
+        accept: options.accept,
+      };
     });
   sync
     .command('doc-versions')
@@ -738,7 +909,10 @@ Why:
           readonly check: boolean;
         },
       ) => {
-        bumpVendored = { selector, ...options };
+        bumpVendored = {
+          selector,
+          ...options,
+        };
       },
     );
   sync
@@ -747,7 +921,10 @@ Why:
     .option('--latest', "pin to the registry's current HEAD", false)
     .option('--commit <sha>', 'pin to an explicit registry commit (full 40-hex sha)')
     .action((options: { readonly latest: boolean; readonly commit?: string }) => {
-      syncFhevmChains = { commit: options.commit, latest: options.latest };
+      syncFhevmChains = {
+        commit: options.commit,
+        latest: options.latest,
+      };
     });
   // hh-v2-constants: Hardhat 2 only, delete with hardhat/v2.
   sync
@@ -781,7 +958,7 @@ Why:
     )
     .option('--min-age-hours <hours>', "safe-chain's minimum package age", '48')
     .action((options: { readonly minAgeHours: string }) => {
-      checkSafechain = { minAgeHours: positiveInteger(options.minAgeHours, '--min-age-hours') };
+      checkSafechain = { minAgeHours: _positiveInteger(options.minAgeHours, '--min-age-hours') };
     });
   check
     .command('fhevm-chains-origin')
@@ -838,7 +1015,7 @@ Why:
     .option('--dry-run', 'print the planned floors, writing nothing', false)
     .action((options: { readonly minAgeHours: string; readonly dryRun: boolean }) => {
       updateDependencies = {
-        minAgeHours: positiveInteger(options.minAgeHours, '--min-age-hours'),
+        minAgeHours: _positiveInteger(options.minAgeHours, '--min-age-hours'),
         dryRun: options.dryRun,
       };
     });
@@ -854,9 +1031,21 @@ Why:
     .description('Delete installed Solidity dependency folders, after asking you to confirm.')
     .option('--dry-run', 'list what would go, delete nothing', false)
     .option('-f, --force', 'skip the confirmation prompt; required when stdin is not a terminal', false)
-    .action((packageSelector: string | undefined, options: { readonly dryRun: boolean; readonly force: boolean }) => {
-      cleanForgeDependencies = { packageSelector, dryRun: options.dryRun, force: options.force };
-    });
+    .action(
+      (
+        packageSelector: string | undefined,
+        options: {
+          readonly dryRun: boolean;
+          readonly force: boolean;
+        },
+      ) => {
+        cleanForgeDependencies = {
+          packageSelector,
+          dryRun: options.dryRun,
+          force: options.force,
+        };
+      },
+    );
   program
     .command('list-forge-std-api')
     .description(
@@ -887,7 +1076,11 @@ Why:
     .action(
       (
         packageSelector: string,
-        options: { readonly out: string; readonly registry?: string; readonly force: boolean },
+        options: {
+          readonly out: string;
+          readonly registry?: string;
+          readonly force: boolean;
+        },
       ) => {
         scaffoldOptions = {
           selector: packageSelector,
@@ -909,7 +1102,10 @@ Why:
     .option('--check-npmjs', 'ask registry.npmjs.org whether each npm-distributed version is published', false)
     .option('--json', 'print the entries as JSON instead of a table', false)
     .action((options: { readonly checkNpmjs: boolean; readonly json: boolean }) => {
-      listVersions = { checkNpmjs: options.checkNpmjs, json: options.json };
+      listVersions = {
+        checkNpmjs: options.checkNpmjs,
+        json: options.json,
+      };
     });
   version
     .command('check')
@@ -949,14 +1145,20 @@ Why:
     .description("Show a package's package.json exactly as npmjs.com would see it.")
     .option('--json', 'print the full rendered package.json instead of a diff', false)
     .action((payload: string, options: { readonly json: boolean }) => {
-      publishRender = { payload, json: options.json };
+      publishRender = {
+        payload,
+        json: options.json,
+      };
     });
   publish
     .command('pack <payload>')
     .description('Build the tarball npm would publish, and print where it was saved.')
     .option('-o, --out-dir <dir>', 'override npm-manifest.json#tarballs.relPath')
     .action((payload: string, options: { readonly outDir?: string }) => {
-      publishPack = { payload, outDir: options.outDir };
+      publishPack = {
+        payload,
+        outDir: options.outDir,
+      };
     });
   publish
     .command('check <payload>')
@@ -993,8 +1195,8 @@ Why:
           payload,
           outDir: options.outDir,
           checkNpmjs: options.checkNpmjs,
-          retries: positiveInteger(options.retries, '--retries'),
-          retryDelaySeconds: positiveInteger(options.retryDelay, '--retry-delay'),
+          retries: _positiveInteger(options.retries, '--retries'),
+          retryDelaySeconds: _positiveInteger(options.retryDelay, '--retry-delay'),
           ...(options.audit ? { auditLevel: options.auditLevel } : {}),
         };
       },
@@ -1017,7 +1219,11 @@ Why:
         if (!isAuditLevel(options.auditLevel)) {
           throw new Error(`--audit-level expects one of ${auditLevels.join(', ')}, got '${options.auditLevel}'`);
         }
-        publishRehearse = { excludes: options.exclude, auditLevel: options.auditLevel, outDir: options.outDir };
+        publishRehearse = {
+          excludes: options.exclude,
+          auditLevel: options.auditLevel,
+          outDir: options.outDir,
+        };
       },
     );
   program
@@ -1066,7 +1272,7 @@ Why:
       regenerateConsumerPackageLocksFresh = options.fresh;
     });
 
-  addRuleIdOption(program, ENFORCED_RULES, (commandPath) => {
+  addRuleIdOption(program, ENFORCED_RULES, (commandPath: string) => {
     ran.commandPath = commandPath;
   });
   program.parse([...argv], { from: 'user' });
@@ -1485,8 +1691,10 @@ Why:
   };
 }
 
-// Commander hands option values over as strings; the two retry knobs must be whole non-negative numbers.
-function positiveInteger(value: string, flag: string): number {
+/**
+ * Commander hands option values over as strings; the two retry knobs must be whole non-negative numbers.
+ */
+function _positiveInteger(value: string, flag: string): number {
   if (!/^\d+$/.test(value)) throw new Error(`${flag} expects a non-negative integer, got '${value}'`);
   return Number(value);
 }

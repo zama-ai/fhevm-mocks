@@ -20,17 +20,25 @@ export function readForgeConfig(directory: string, configFile?: string): ForgeCo
     encoding: 'utf8',
     // FOUNDRY_CONFIG points forge at a specific file, which is how the shared `foundry.base.toml`
     // gets resolved despite not being a project root of its own.
-    env: configFile === undefined ? process.env : { ...process.env, FOUNDRY_CONFIG: configFile },
+    env:
+      configFile === undefined
+        ? process.env
+        : {
+            ...process.env,
+            FOUNDRY_CONFIG: configFile,
+          },
   });
   const parsed: unknown = JSON.parse(output);
-  if (!isRecord(parsed)) throw new Error(`forge config --json did not return an object for '${directory}'`);
+  if (!_isRecord(parsed)) throw new Error(`forge config --json did not return an object for '${directory}'`);
   return parsed;
 }
 
-/** Memoized: a single `check-vendored-origin` run would otherwise spawn forge dozens of times. */
+/**
+ * Memoized: a single `check-vendored-origin` run would otherwise spawn forge dozens of times.
+ */
 export function memoizedForgeConfigReader(read: ForgeConfigReader = readForgeConfig): ForgeConfigReader {
   const cache = new Map<string, ForgeConfig>();
-  return (directory, configFile) => {
+  return (directory: string, configFile: string | undefined) => {
     const key = `${directory}\0${configFile ?? ''}`;
     const hit = cache.get(key);
     if (hit !== undefined) return hit;
@@ -47,20 +55,22 @@ export function memoizedForgeConfigReader(read: ForgeConfigReader = readForgeCon
  */
 export function forgeArtifactDirectories(config: ForgeConfig): readonly string[] {
   const directories = ['cache_path', 'out', 'broadcast']
-    .map((key) => config[key])
-    .filter((value): value is string => typeof value === 'string' && value.length > 0);
+    .map((key: string) => config[key])
+    .filter((value: unknown): value is string => typeof value === 'string' && value.length > 0);
   return [...new Set(directories)];
 }
 
-/** The `[fmt]` block as forge resolved it. */
+/**
+ * The `[fmt]` block as forge resolved it.
+ */
 export function forgeFmtSettings(config: ForgeConfig): ReadonlyMap<string, string> {
   const fmt = config.fmt;
-  if (!isRecord(fmt)) return new Map();
-  return new Map(Object.entries(fmt).map(([key, value]) => [key, JSON.stringify(value)]));
+  if (!_isRecord(fmt)) return new Map();
+  return new Map(Object.entries(fmt).map(([key, value]: [string, unknown]) => [key, JSON.stringify(value)]));
 }
 
 export function forgeDependencyVersions(config: ForgeConfig): Readonly<Record<string, string>> | undefined {
-  if (!isRecord(config.dependencies)) return undefined;
+  if (!_isRecord(config.dependencies)) return undefined;
   const dependencies: Record<string, string> = {};
   for (const [name, version] of Object.entries(config.dependencies)) {
     if (typeof version !== 'string') return undefined;
@@ -69,6 +79,6 @@ export function forgeDependencyVersions(config: ForgeConfig): Readonly<Record<st
   return dependencies;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function _isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

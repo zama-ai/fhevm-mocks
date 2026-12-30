@@ -1,5 +1,5 @@
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import { inspectEnvVars } from '../base/checks/env-vars.ts';
-import type { CheckCommand } from '../base/command.ts';
 
 /**
  * R-10: npm-manifest.json lists every environment variable of the workspace. A variable that a file
@@ -7,8 +7,11 @@ import type { CheckCommand } from '../base/command.ts';
  * name.
  * Read-only, like every check.
  */
-export const checkEnvVars: CheckCommand = (context) => {
-  const inspection = inspectEnvVars({ workspaceRoot: context.workspaceRoot, manifest: context.manifest });
+export const checkEnvVars: CheckCommand = (context: CommandContext) => {
+  const inspection = inspectEnvVars({
+    workspaceRoot: context.workspaceRoot,
+    manifest: context.manifest,
+  });
 
   return {
     command: 'check env-vars',

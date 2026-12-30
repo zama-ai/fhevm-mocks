@@ -1,3 +1,6 @@
+import type { Dirent } from 'node:fs';
+import type { RuleFileState, RuleId } from '../enforced-rules.ts';
+import type { Option } from 'commander';
 import assert from 'node:assert/strict';
 import { Command } from 'commander';
 import { spawnSync } from 'node:child_process';
@@ -6,17 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-
 import { addRuleIdOption, parseCli } from '../cli-options.ts';
-import {
-  ENFORCED_RULES,
-  REQUIRED_OPTIONS,
-  type RuleFileState,
-  type RuleId,
-  checkWithoutRule,
-  missingRuleFiles,
-  ruleFile,
-} from '../enforced-rules.ts';
+import { ENFORCED_RULES, REQUIRED_OPTIONS, checkWithoutRule, missingRuleFiles, ruleFile } from '../enforced-rules.ts';
 
 const CLI = fileURLToPath(new URL('../fhevm-npm.ts', import.meta.url));
 // The rule books whose IDs fhevm-npm checks report: the npm rules and the global rules.
@@ -24,54 +18,87 @@ const RULE_BOOKS = [
   '../../rules/fhevm-npm/rules/entries/',
   '../../rules/global/rules/entries/',
   '../../rules/forge-fhevm-std/rules/entries/',
-].map((path) => fileURLToPath(new URL(path, import.meta.url)));
+].map((path: string) => fileURLToPath(new URL(path, import.meta.url)));
 // Well formed, and no rule will ever have it: rule numbers start at 01.
 const UNKNOWN_RULE = 'NR-00';
 const LAUNCHER = './fhevm-npm-cli ';
 /** A rule ID in quotes, of any book: NR-, FR- or R-, followed by any text, so that a malformed one is caught too. */
 const RULE_ID_IN_QUOTES = /['"`]((?:NR|FR|R)-[^'"`]*)['"`]/g;
 
-/** Runs the CLI from an empty folder with an empty workspace root, so nothing it answers can come from files. */
-function runCli(args: readonly string[]): { readonly status: number | null; readonly output: string } {
+/**
+ * Runs the CLI from an empty folder with an empty workspace root, so nothing it answers can come from files.
+ */
+function _runCli(args: readonly string[]): {
+  // eslint-disable-next-line fhevm-devex/no-null-type
+  readonly status: number | null;
+  readonly output: string;
+} {
   const empty = mkdtempSync(join(tmpdir(), 'fhevm-npm-rule-id-'));
-  const result = spawnSync(process.execPath, [CLI, '--root', empty, ...args], { cwd: empty, encoding: 'utf8' });
-  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+  const result = spawnSync(process.execPath, [CLI, '--root', empty, ...args], {
+    cwd: empty,
+    encoding: 'utf8',
+  });
+  return {
+    status: result.status,
+    output: `${result.stdout}${result.stderr}`,
+  };
 }
 
-/** A "no" is exit code 1 with no output, so a commander error, which prints, never passes for one. */
-function assertNo(args: readonly string[]): void {
-  assert.deepEqual(runCli(args), { status: 1, output: '' }, args.join(' '));
+/**
+ * A "no" is exit code 1 with no output, so a commander error, which prints, never passes for one.
+ */
+function _assertNo(args: readonly string[]): void {
+  assert.deepEqual(
+    _runCli(args),
+    {
+      status: 1,
+      output: '',
+    },
+    args.join(' '),
+  );
 }
 
-/** The options a checked-by names: the words from the first option on. */
-function optionsOf(checkedBy: string): readonly string[] {
+/**
+ * The options a checked-by names: the words from the first option on.
+ */
+function _optionsOf(checkedBy: string): readonly string[] {
   const words = checkedBy.slice(LAUNCHER.length).split(' ');
-  const firstOption = words.findIndex((word) => word.startsWith('-'));
+  const firstOption = words.findIndex((word: string) => word.startsWith('-'));
   return firstOption === -1 ? [] : words.slice(firstOption);
 }
 
-/** The command a checked-by names: the words after the launcher, up to the first option. */
-function commandOf(checkedBy: string): string {
+/**
+ * The command a checked-by names: the words after the launcher, up to the first option.
+ */
+function _commandOf(checkedBy: string): string {
   const words = checkedBy.slice(LAUNCHER.length).split(' ');
-  const firstOption = words.findIndex((word) => word.startsWith('-'));
+  const firstOption = words.findIndex((word: string) => word.startsWith('-'));
   return (firstOption === -1 ? words : words.slice(0, firstOption)).join(' ');
 }
 
-function answer(command: string, id: string, extra: readonly string[] = []): boolean {
+function _answer(command: string, id: string, extra: readonly string[] = []): boolean {
   const options = parseCli([...command.split(' '), ...extra, '--rule-id', id]);
   assert.equal(options.command, 'rule-id', `${command} --rule-id ${id} must answer instead of running`);
   if (options.command !== 'rule-id') throw new Error('unreachable');
   return options.enforced;
 }
 
-type RuleEntry = { readonly id: string; readonly tag: string; readonly check: string; readonly checkedBy?: string };
+type RuleEntry = {
+  readonly id: string;
+  readonly tag: string;
+  readonly check: string;
+  readonly checkedBy?: string;
+};
 
-function readRuleEntries(): readonly RuleEntry[] {
-  return RULE_BOOKS.flatMap((book) =>
+function _readRuleEntries(): readonly RuleEntry[] {
+  return RULE_BOOKS.flatMap((book: string) =>
     readdirSync(book)
-      .filter((file) => file.endsWith('.md'))
-      .map((file) => ({ book, file })),
-  ).map(({ book, file }) => {
+      .filter((file: string) => file.endsWith('.md'))
+      .map((file: string) => ({
+        book,
+        file,
+      })),
+  ).map(({ book, file }: { readonly book: string; readonly file: string }) => {
     const frontMatter = readFileSync(join(book, file), 'utf8').split('\n---')[0] ?? '';
     const field = (key: string): string | undefined => {
       // Plain, double-quoted, or single-quoted, as Prettier writes it ('' is a quote inside single quotes).
@@ -91,60 +118,72 @@ function readRuleEntries(): readonly RuleEntry[] {
 }
 
 test('--rule-id exits 0 when the command enforces the rule and 1 when it does not', () => {
-  assert.equal(runCli(['check', 'names', '--rule-id', 'NR-01']).status, 0);
-  assert.equal(runCli(['check', 'names', '--rule-id', 'NR-40']).status, 0);
-  assertNo(['check', 'names', '--rule-id', 'NR-79']);
-  assertNo(['check', 'names', '--rule-id', UNKNOWN_RULE]);
-  assert.equal(runCli(['check', 'deployments', '--rule-id', 'NR-79']).status, 0);
+  assert.equal(_runCli(['check', 'names', '--rule-id', 'NR-01']).status, 0);
+  assert.equal(_runCli(['check', 'names', '--rule-id', 'NR-40']).status, 0);
+  _assertNo(['check', 'names', '--rule-id', 'NR-79']);
+  _assertNo(['check', 'names', '--rule-id', UNKNOWN_RULE]);
+  assert.equal(_runCli(['check', 'deployments', '--rule-id', 'NR-79']).status, 0);
 });
 
 test('--rule-id answers before required arguments and options are checked', () => {
   // `publish check` requires <payload>: the answer must not depend on it.
-  assert.equal(runCli(['publish', 'check', '--rule-id', 'NR-38']).status, 0);
+  assert.equal(_runCli(['publish', 'check', '--rule-id', 'NR-38']).status, 0);
   // `scaffold` requires the option -o: the answer must not depend on it either.
-  assertNo(['scaffold', '--rule-id', UNKNOWN_RULE]);
+  _assertNo(['scaffold', '--rule-id', UNKNOWN_RULE]);
 });
 
 test('--rule-id prints nothing, so the words it receives never reach the output', () => {
-  assert.equal(runCli(['check', 'names', '--rule-id', 'NR-01']).output, '');
-  assert.equal(runCli(['check', 'names', '--rule-id', 'NR-79']).output, '');
+  assert.equal(_runCli(['check', 'names', '--rule-id', 'NR-01']).output, '');
+  assert.equal(_runCli(['check', 'names', '--rule-id', 'NR-79']).output, '');
 });
 
 test('an unknown command fails even with --rule-id', () => {
-  assert.notEqual(runCli(['check', 'bogus', '--rule-id', 'NR-01']).status, 0);
+  assert.notEqual(_runCli(['check', 'bogus', '--rule-id', 'NR-01']).status, 0);
 });
 
 test('--rule-id fails when the rest of the line is wrong, as the same line would without it', () => {
-  assert.notEqual(runCli(['check', 'deployments', '--bse', 'main', '--rule-id', 'NR-84']).status, 0);
-  assert.notEqual(runCli(['check', 'names', 'extra', '--rule-id', 'NR-01']).status, 0);
+  assert.notEqual(_runCli(['check', 'deployments', '--bse', 'main', '--rule-id', 'NR-84']).status, 0);
+  assert.notEqual(_runCli(['check', 'names', 'extra', '--rule-id', 'NR-01']).status, 0);
 });
 
 test('a rule that a check enforces only with an option is answered yes only with that option', () => {
-  assertNo(['check', 'deployments', '--rule-id', 'NR-84']);
-  assert.deepEqual(runCli(['check', 'deployments', '--base', 'main', '--rule-id', 'NR-84']), { status: 0, output: '' });
-  assertNo(['sync', 'vendored', '--rule-id', 'NR-42a']);
-  assert.deepEqual(runCli(['sync', 'vendored', '--check', '--rule-id', 'NR-42a']), { status: 0, output: '' });
-  assertNo(['sync', 'pinned', '--rule-id', 'NR-21']);
-  assert.deepEqual(runCli(['sync', 'pinned', '--check', '--rule-id', 'NR-21']), { status: 0, output: '' });
+  _assertNo(['check', 'deployments', '--rule-id', 'NR-84']);
+  assert.deepEqual(_runCli(['check', 'deployments', '--base', 'main', '--rule-id', 'NR-84']), {
+    status: 0,
+    output: '',
+  });
+  _assertNo(['sync', 'vendored', '--rule-id', 'NR-42a']);
+  assert.deepEqual(_runCli(['sync', 'vendored', '--check', '--rule-id', 'NR-42a']), {
+    status: 0,
+    output: '',
+  });
+  _assertNo(['sync', 'pinned', '--rule-id', 'NR-21']);
+  assert.deepEqual(_runCli(['sync', 'pinned', '--check', '--rule-id', 'NR-21']), {
+    status: 0,
+    output: '',
+  });
 });
 
 test('an option that turns the check off, or an empty value, does not count as the option', () => {
   // --digest prints the upstream digest instead of checking the copies, whatever --check says.
-  assertNo(['sync', 'vendored', '--check', '--digest', '--rule-id', 'NR-42a']);
-  assertNo(['check', 'deployments', '--base', '', '--rule-id', 'NR-84']);
+  _assertNo(['sync', 'vendored', '--check', '--digest', '--rule-id', 'NR-42a']);
+  _assertNo(['check', 'deployments', '--base', '', '--rule-id', 'NR-84']);
 });
 
 test('sync vendored enforces the deployed comparison only when it fetches, and fully only outside CI mode', () => {
-  assert.deepEqual(runCli(['sync', 'vendored', '--rule-id', 'NR-42d']), { status: 0, output: '' });
+  assert.deepEqual(_runCli(['sync', 'vendored', '--rule-id', 'NR-42d']), {
+    status: 0,
+    output: '',
+  });
   // --check compares the digest without fetching, --digest prints instead of checking, and --ci leaves fhevm unread.
-  assertNo(['sync', 'vendored', '--check', '--rule-id', 'NR-42d']);
-  assertNo(['sync', 'vendored', '--digest', '--rule-id', 'NR-42d']);
-  assertNo(['sync', 'vendored', '--ci', '--rule-id', 'NR-42d']);
+  _assertNo(['sync', 'vendored', '--check', '--rule-id', 'NR-42d']);
+  _assertNo(['sync', 'vendored', '--digest', '--rule-id', 'NR-42d']);
+  _assertNo(['sync', 'vendored', '--ci', '--rule-id', 'NR-42d']);
 });
 
 test('the help command never answers --rule-id, so it cannot claim every rule', () => {
-  assert.notEqual(runCli(['help', 'check', 'names', '--rule-id', UNKNOWN_RULE]).status, 0);
-  assert.notEqual(runCli(['check', 'help', 'names', '--rule-id', UNKNOWN_RULE]).status, 0);
+  assert.notEqual(_runCli(['help', 'check', 'names', '--rule-id', UNKNOWN_RULE]).status, 0);
+  assert.notEqual(_runCli(['check', 'help', 'names', '--rule-id', UNKNOWN_RULE]).status, 0);
 });
 
 test('every leaf command gets --rule-id, and a table key that names no command is refused', () => {
@@ -155,7 +194,7 @@ test('every leaf command gets --rule-id, and a table key that names no command i
   const leaves = [program.commands[0], program.commands[1]?.commands[0]];
   for (const leaf of leaves)
     assert.ok(
-      leaf?.options.some((option) => option.long === '--rule-id'),
+      leaf?.options.some((option: Option) => option.long === '--rule-id'),
       leaf?.name(),
     );
 
@@ -166,40 +205,40 @@ test('every leaf command gets --rule-id, and a table key that names no command i
 });
 
 test('every command of the table answers yes for each of its rules and no for an unknown rule', () => {
-  const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
+  const entries = new Map(_readRuleEntries().map((entry: RuleEntry) => [entry.id, entry]));
   for (const [command, ids] of Object.entries(ENFORCED_RULES)) {
     for (const id of ids) {
       // A rule that needs an option of this command has its own test above.
-      if (REQUIRED_OPTIONS[command]?.[id] !== undefined && commandOf(entries.get(id)?.checkedBy ?? '') !== command)
+      if (REQUIRED_OPTIONS[command]?.[id] !== undefined && _commandOf(entries.get(id)?.checkedBy ?? '') !== command)
         continue;
       const checkedBy = entries.get(id)?.checkedBy;
-      const extra = checkedBy !== undefined && commandOf(checkedBy) === command ? optionsOf(checkedBy) : [];
-      assert.equal(answer(command, id, extra), true, `${command} ${extra.join(' ')} --rule-id ${id}`);
+      const extra = checkedBy !== undefined && _commandOf(checkedBy) === command ? _optionsOf(checkedBy) : [];
+      assert.equal(_answer(command, id, extra), true, `${command} ${extra.join(' ')} --rule-id ${id}`);
     }
-    assert.equal(answer(command, UNKNOWN_RULE), false, `${command} --rule-id ${UNKNOWN_RULE}`);
+    assert.equal(_answer(command, UNKNOWN_RULE), false, `${command} --rule-id ${UNKNOWN_RULE}`);
   }
 });
 
 test('a rule that two commands check between them is answered yes by both', () => {
-  assert.equal(answer('check package-json', 'NR-53'), true);
-  assert.equal(answer('check published-files', 'NR-53'), true);
-  assert.equal(answer('check ownership', 'NR-55'), true);
-  assert.equal(answer('check scripts', 'NR-55'), true);
+  assert.equal(_answer('check package-json', 'NR-53'), true);
+  assert.equal(_answer('check published-files', 'NR-53'), true);
+  assert.equal(_answer('check ownership', 'NR-55'), true);
+  assert.equal(_answer('check scripts', 'NR-55'), true);
 });
 
 test('a command outside the table enforces no rule', () => {
-  assert.equal(answer('list-packages', 'NR-01'), false);
-  assert.equal(answer('check safechain', 'NR-01'), false);
+  assert.equal(_answer('list-packages', 'NR-01'), false);
+  assert.equal(_answer('check safechain', 'NR-01'), false);
 });
 
 test('a content comparison does not claim the rule about check entry points', () => {
-  assert.equal(answer('check mirror', 'NR-42'), false);
-  assert.equal(answer('check vendored-origin', 'NR-42'), false);
-  assert.equal(answer('check vendored-origin', 'NR-42a'), true);
+  assert.equal(_answer('check mirror', 'NR-42'), false);
+  assert.equal(_answer('check vendored-origin', 'NR-42'), false);
+  assert.equal(_answer('check vendored-origin', 'NR-42a'), true);
 });
 
 test('every rule of the table is a live rule checked by a script', () => {
-  const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
+  const entries = new Map(_readRuleEntries().map((entry: RuleEntry) => [entry.id, entry]));
   for (const [command, ids] of Object.entries(ENFORCED_RULES)) {
     for (const id of ids) {
       const entry = entries.get(id);
@@ -212,9 +251,9 @@ test('every rule of the table is a live rule checked by a script', () => {
 });
 
 test('every checked-by that names this CLI names a command of the table that lists the rule', () => {
-  for (const entry of readRuleEntries()) {
+  for (const entry of _readRuleEntries()) {
     if (entry.checkedBy === undefined || !entry.checkedBy.startsWith(LAUNCHER)) continue;
-    const command = commandOf(entry.checkedBy);
+    const command = _commandOf(entry.checkedBy);
     assert.ok(
       ENFORCED_RULES[command]?.includes(entry.id as RuleId),
       `${entry.id} says checked-by: ${entry.checkedBy}, but ENFORCED_RULES['${command}'] does not list it`,
@@ -223,7 +262,7 @@ test('every checked-by that names this CLI names a command of the table that lis
 });
 
 test('every checked-by that reaches fhevm-npm goes through the launcher', () => {
-  for (const entry of readRuleEntries()) {
+  for (const entry of _readRuleEntries()) {
     if (entry.checkedBy === undefined || !entry.checkedBy.includes('fhevm-npm')) continue;
     assert.ok(
       entry.checkedBy.startsWith(LAUNCHER),
@@ -233,25 +272,25 @@ test('every checked-by that reaches fhevm-npm goes through the launcher', () => 
 });
 
 test('a rule that a check enforces only with an option names that option in its checked-by', () => {
-  const entries = new Map(readRuleEntries().map((entry) => [entry.id, entry]));
+  const entries = new Map(_readRuleEntries().map((entry: RuleEntry) => [entry.id, entry]));
   for (const [command, rules] of Object.entries(REQUIRED_OPTIONS)) {
     for (const [id, options] of Object.entries(rules)) {
       const checkedBy = entries.get(id)?.checkedBy ?? '';
-      if (commandOf(checkedBy) !== command) continue;
+      if (_commandOf(checkedBy) !== command) continue;
       for (const option of options?.given ?? [])
-        assert.ok(optionsOf(checkedBy).includes(`--${option}`), `${id}: ${checkedBy}`);
+        assert.ok(_optionsOf(checkedBy).includes(`--${option}`), `${id}: ${checkedBy}`);
     }
   }
 });
 
 test('every rule ID a violation reports is a live rule', () => {
   const live = new Set(
-    readRuleEntries()
-      .filter((entry) => entry.tag !== 'RETIRED')
-      .map((entry) => entry.id),
+    _readRuleEntries()
+      .filter((entry: RuleEntry) => entry.tag !== 'RETIRED')
+      .map((entry: RuleEntry) => entry.id),
   );
   let found = 0;
-  for (const [source, text] of readSources()) {
+  for (const [source, text] of _readSources()) {
     // Any quote, and any text after NR-, so that a malformed ID such as NR-4 or NR-42A is caught too.
     for (const match of text.matchAll(RULE_ID_IN_QUOTES)) {
       found += 1;
@@ -261,18 +300,23 @@ test('every rule ID a violation reports is a live rule', () => {
   assert.ok(found > 50, `found only ${found} rule IDs in the sources; the scan is broken`);
 });
 
-/** The sources that can report a rule ID: everything but the table itself. */
-function readSources(): ReadonlyMap<string, string> {
+/**
+ * The sources that can report a rule ID: everything but the table itself.
+ */
+function _readSources(): ReadonlyMap<string, string> {
   const root = fileURLToPath(new URL('../', import.meta.url));
-  const topLevel = readdirSync(root).filter((file) => file.endsWith('.ts') && file !== 'enforced-rules.ts');
-  const files = [...topLevel, ...['base', 'commands'].flatMap((folder) => readTsFiles(join(root, folder), folder))];
-  return new Map(files.map((file) => [file, readFileSync(join(root, file), 'utf8')]));
+  const topLevel = readdirSync(root).filter((file: string) => file.endsWith('.ts') && file !== 'enforced-rules.ts');
+  const files = [
+    ...topLevel,
+    ...['base', 'commands'].flatMap((folder: string) => _readTsFiles(join(root, folder), folder)),
+  ];
+  return new Map(files.map((file: string) => [file, readFileSync(join(root, file), 'utf8')]));
 }
 
-function readTsFiles(folder: string, relative: string): readonly string[] {
-  return readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
+function _readTsFiles(folder: string, relative: string): readonly string[] {
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry: Dirent<string>) =>
     entry.isDirectory()
-      ? readTsFiles(join(folder, entry.name), `${relative}/${entry.name}`)
+      ? _readTsFiles(join(folder, entry.name), `${relative}/${entry.name}`)
       : entry.name.endsWith('.ts')
         ? [`${relative}/${entry.name}`]
         : [],
@@ -328,8 +372,8 @@ const PRINTED_BY: Readonly<Record<string, readonly string[]>> = {
 
 test('every rule ID a command prints is listed under that command', () => {
   const missing: string[] = [];
-  for (const [source, text] of readSources()) {
-    const ids = [...text.matchAll(RULE_ID_IN_QUOTES)].map((match) => match[1] ?? '');
+  for (const [source, text] of _readSources()) {
+    const ids = [...text.matchAll(RULE_ID_IN_QUOTES)].map((match: RegExpExecArray) => match[1] ?? '');
     if (ids.length === 0) continue;
     const commands = PRINTED_BY[source];
     assert.ok(commands, `${source} reports ${[...new Set(ids)].join(', ')}; add it to PRINTED_BY`);
@@ -341,9 +385,11 @@ test('every rule ID a command prints is listed under that command', () => {
   }
   assert.deepEqual(missing, []);
   const reporting = new Set(
-    [...readSources()].filter(([, text]) => text.match(RULE_ID_IN_QUOTES) !== null).map(([source]) => source),
+    [..._readSources()]
+      .filter(([, text]: [string, string]) => text.match(RULE_ID_IN_QUOTES) !== null)
+      .map(([source]: [string, string]) => source),
   );
-  const stale = Object.keys(PRINTED_BY).filter((source) => !reporting.has(source));
+  const stale = Object.keys(PRINTED_BY).filter((source: string) => !reporting.has(source));
   assert.deepEqual(stale, [], 'PRINTED_BY lists files that report no rule ID; remove them');
 });
 
@@ -356,8 +402,8 @@ test('a check that no rule names fails loudly, after printing what it found', ()
 });
 
 test('a global rule can be enforced too: check md-links enforces R-07', () => {
-  assert.equal(answer('check md-links', 'R-07'), true);
-  assert.equal(answer('check md-links', 'R-99'), false);
+  assert.equal(_answer('check md-links', 'R-07'), true);
+  assert.equal(_answer('check md-links', 'R-99'), false);
 });
 
 test('a run is a check when it is under check, is version or publish check, or writes nothing with --check', () => {

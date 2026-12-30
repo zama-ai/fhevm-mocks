@@ -80,7 +80,9 @@ export type RpcUrlOfInput = {
   readonly chainId: number;
 };
 
-/** The RPC URL of a chain id from the environment, or undefined when its variable is unknown, unset, or blank. */
+/**
+ * The RPC URL of a chain id from the environment, or undefined when its variable is unknown, unset, or blank.
+ */
 export function rpcUrlOf(input: RpcUrlOfInput): string | undefined {
   const variable = input.variableOf(input.chainId);
   const url = variable === undefined ? undefined : (input.environment[variable] ?? '').trim();

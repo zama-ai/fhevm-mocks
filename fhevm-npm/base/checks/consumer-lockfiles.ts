@@ -7,13 +7,13 @@
 // correct for the files they named, both files the wrong ones. Hence two assertions per published node:
 // the version matches versions.json for the payload the `resolved` path points at, and that path is the
 // one the depender's package.json declares.
-import { existsSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
-
-import { registeredConsumers } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
 import type { LoadedPackage } from '../npm.ts';
 import type { VersionsFile } from '../versions.ts';
+import type { ConsumerRegistration } from '../../manifest.ts';
+import { existsSync, readFileSync } from 'node:fs';
+import { join, relative, resolve } from 'node:path';
+import { registeredConsumers } from '../../manifest.ts';
 
 export const RULE = 'NR-66';
 
@@ -33,20 +33,24 @@ export type Payload = {
   readonly directory: string;
 };
 
-function readIfPresent(file: string): string | undefined {
+function _readIfPresent(file: string): string | undefined {
   return existsSync(file) ? readFileSync(file, 'utf8') : undefined;
 }
 
-export function validateConsumerLockfiles(
-  workspaceRoot: string,
-  packages: readonly LoadedPackage[],
-  versions: VersionsFile,
-  readFile: FileReader = readIfPresent,
-): readonly Violation[] {
+export type ValidateConsumerLockfilesParameters = {
+  readonly workspaceRoot: string;
+  readonly packages: readonly LoadedPackage[];
+  readonly versions: VersionsFile;
+  readonly readFile?: FileReader;
+};
+
+export function validateConsumerLockfiles(params: ValidateConsumerLockfilesParameters): readonly Violation[] {
+  const { workspaceRoot, packages, versions, readFile = _readIfPresent } = params;
+
   const violations: Violation[] = [];
-  const payloads = publishedPayloads(packages, versions);
-  const payloadByDirectory = new Map(payloads.map((payload) => [payload.directory, payload]));
-  const byKey = new Map(packages.map((pkg) => [pkg.key, pkg]));
+  const payloads = _publishedPayloads(packages, versions);
+  const payloadByDirectory = new Map(payloads.map((payload: Payload) => [payload.directory, payload]));
+  const byKey = new Map(packages.map((pkg: LoadedPackage) => [pkg.key, pkg]));
 
   for (const consumerKey of isolatedConsumerKeys(packages)) {
     const consumer = byKey.get(consumerKey);
@@ -57,14 +61,23 @@ export function validateConsumerLockfiles(
 
     const lockKey = `${consumerKey}/package-lock.json`;
     const fix = `regenerate it: fhevm-npm test-consumer-regenerate-package-lock ${consumerKey}`;
-    const nodes = lockNodes(text);
+    const nodes = _lockNodes(text);
     if (nodes === undefined) {
-      violations.push({ rule: RULE, packageKey: lockKey, message: `not a lockfileVersion 2 or 3 file — ${fix}` });
+      violations.push({
+        rule: RULE,
+        packageKey: lockKey,
+        message: `not a lockfileVersion 2 or 3 file — ${fix}`,
+      });
       continue;
     }
 
     // Pass 1: every published node, by the payload its `resolved` path names.
-    const { pins, unresolved } = pinnedPayloads(consumer.directory, nodes, payloads, payloadByDirectory);
+    const { pins, unresolved } = pinnedPayloads({
+      consumerDirectory: consumer.directory,
+      nodes,
+      payloads,
+      payloadByDirectory,
+    });
     for (const node of unresolved) {
       violations.push({
         rule: RULE,
@@ -84,7 +97,7 @@ export function validateConsumerLockfiles(
           `${pin.payload.version} — ${fix}`,
       });
     }
-    const resolvedPayloadOf = new Map(pins.map((pin) => [pin.nodeKey, pin.payload])); // lock node key → payload
+    const resolvedPayloadOf = new Map(pins.map((pin: PayloadPin) => [pin.nodeKey, pin.payload])); // lock node key → payload
 
     // Pass 2: every `file:` dependency on a payload — the consumer's own, and those of each payload the
     // lock reached — must resolve in the lock to the directory the depender names.
@@ -98,15 +111,15 @@ export function validateConsumerLockfiles(
         directory: consumer.directory,
         text: readFile(join(consumer.directory, 'package.json')),
       },
-      ...[...new Set(resolvedPayloadOf.values())].map((payload) => ({
+      ...[...new Set(resolvedPayloadOf.values())].map((payload: Payload) => ({
         label: `${payload.key}/package.json`,
         directory: payload.directory,
         text: readFile(join(payload.directory, 'package.json')),
       })),
     ];
     for (const depender of dependers) {
-      for (const [name, target] of filePayloadDependencies(depender.text, depender.directory, payloadByDirectory)) {
-        const candidates = [...nodes].filter(([nodeKey]) => nodeName(nodeKey) === name);
+      for (const [name, target] of _filePayloadDependencies(depender.text, depender.directory, payloadByDirectory)) {
+        const candidates = [...nodes].filter(([nodeKey]: [string, LockNode]) => _nodeName(nodeKey) === name);
         if (candidates.length === 0) {
           violations.push({
             rule: RULE,
@@ -115,8 +128,11 @@ export function validateConsumerLockfiles(
           });
           continue;
         }
-        if (candidates.some(([nodeKey]) => resolvedPayloadOf.get(nodeKey)?.key === target.key)) continue;
-        const found = candidates.map(([nodeKey, node]) => `${nodeKey} → '${String(node.resolved)}'`).join(', ');
+        if (candidates.some(([nodeKey]: [string, LockNode]) => resolvedPayloadOf.get(nodeKey)?.key === target.key))
+          continue;
+        const found = candidates
+          .map(([nodeKey, node]: [string, LockNode]) => `${nodeKey} → '${String(node.resolved)}'`)
+          .join(', ');
         violations.push({
           rule: RULE,
           packageKey: lockKey,
@@ -152,18 +168,27 @@ export type UnresolvedPayloadNode = {
   readonly resolved: string | undefined;
 };
 
-/** Every lock node named like a published payload, attributed to the payload its `resolved` path names. */
-export function pinnedPayloads(
-  consumerDirectory: string,
-  nodes: ReadonlyMap<string, LockNode>,
-  payloads: readonly Payload[],
-  payloadByDirectory: ReadonlyMap<string, Payload>,
-): { readonly pins: readonly PayloadPin[]; readonly unresolved: readonly UnresolvedPayloadNode[] } {
-  const payloadNames = new Set(payloads.map((payload) => payload.name));
+export type PinnedPayloadsParameters = {
+  readonly consumerDirectory: string;
+  readonly nodes: ReadonlyMap<string, LockNode>;
+  readonly payloads: readonly Payload[];
+  readonly payloadByDirectory: ReadonlyMap<string, Payload>;
+};
+
+/**
+ * Every lock node named like a published payload, attributed to the payload its `resolved` path names.
+ */
+export function pinnedPayloads(params: PinnedPayloadsParameters): {
+  readonly pins: readonly PayloadPin[];
+  readonly unresolved: readonly UnresolvedPayloadNode[];
+} {
+  const { consumerDirectory, nodes, payloads, payloadByDirectory } = params;
+
+  const payloadNames = new Set(payloads.map((payload: Payload) => payload.name));
   const pins: PayloadPin[] = [];
   const unresolved: UnresolvedPayloadNode[] = [];
   for (const [nodeKey, node] of nodes) {
-    const name = nodeName(nodeKey);
+    const name = _nodeName(nodeKey);
     if (name === undefined || !payloadNames.has(name)) continue;
 
     // A workspace link carries no version of its own: `resolved` is a bare path to the node that does.
@@ -184,18 +209,42 @@ export function pinnedPayloads(
       continue;
     }
 
-    const payload = payloadFor(node, name, consumerDirectory, payloads, payloadByDirectory);
+    const payload = _payloadFor({
+      node,
+      name,
+      consumerDirectory,
+      payloads,
+      byDirectory: payloadByDirectory,
+    });
     if (payload === undefined) {
-      unresolved.push({ nodeKey, name, resolved: node.resolved });
+      unresolved.push({
+        nodeKey,
+        name,
+        resolved: node.resolved,
+      });
       continue;
     }
-    pins.push({ nodeKey, label: nodeKey, name, versionNodeKey: nodeKey, version: node.version, link: false, payload });
+    pins.push({
+      nodeKey,
+      label: nodeKey,
+      name,
+      versionNodeKey: nodeKey,
+      version: node.version,
+      link: false,
+      payload,
+    });
   }
-  return { pins, unresolved };
+  return {
+    pins,
+    unresolved,
+  };
 }
 
 /** One payload pin in one isolated consumer's lockfile. */
-export type ConsumerLockPin = PayloadPin & { readonly consumerKey: string; readonly lockKey: string };
+export type ConsumerLockPin = PayloadPin & {
+  readonly consumerKey: string;
+  readonly lockKey: string;
+};
 
 /**
  * The payload pins of every isolated consumer lockfile that exists and parses; the rest is this check's to
@@ -204,18 +253,23 @@ export type ConsumerLockPin = PayloadPin & { readonly consumerKey: string; reado
 export function readConsumerLockPins(
   packages: readonly LoadedPackage[],
   versions: VersionsFile,
-  readFile: FileReader = readIfPresent,
+  readFile: FileReader = _readIfPresent,
 ): readonly ConsumerLockPin[] {
-  const payloads = publishedPayloads(packages, versions);
-  const payloadByDirectory = new Map(payloads.map((payload) => [payload.directory, payload]));
-  const byKey = new Map(packages.map((pkg) => [pkg.key, pkg]));
-  return isolatedConsumerKeys(packages).flatMap((consumerKey) => {
+  const payloads = _publishedPayloads(packages, versions);
+  const payloadByDirectory = new Map(payloads.map((payload: Payload) => [payload.directory, payload]));
+  const byKey = new Map(packages.map((pkg: LoadedPackage) => [pkg.key, pkg]));
+  return isolatedConsumerKeys(packages).flatMap((consumerKey: string) => {
     const consumer = byKey.get(consumerKey);
     const text = consumer === undefined ? undefined : readFile(join(consumer.directory, 'package-lock.json'));
-    const nodes = text === undefined ? undefined : lockNodes(text);
+    const nodes = text === undefined ? undefined : _lockNodes(text);
     if (consumer === undefined || nodes === undefined) return [];
     const lockKey = `${consumerKey}/package-lock.json`;
-    return pinnedPayloads(consumer.directory, nodes, payloads, payloadByDirectory).pins.map((pin) => ({
+    return pinnedPayloads({
+      consumerDirectory: consumer.directory,
+      nodes,
+      payloads,
+      payloadByDirectory,
+    }).pins.map((pin: PayloadPin) => ({
       ...pin,
       consumerKey,
       lockKey,
@@ -228,25 +282,38 @@ export function readConsumerLockPins(
  * root's lock (NR-64), so only an isolated fixture is graded here. Sorted, so a report reads the same each run.
  */
 export function isolatedConsumerKeys(packages: readonly LoadedPackage[]): readonly string[] {
-  const byKey = new Map(packages.map((pkg) => [pkg.key, pkg]));
+  const byKey = new Map(packages.map((pkg: LoadedPackage) => [pkg.key, pkg]));
   const keys = new Set(
-    packages.flatMap((pkg) => registeredConsumers(pkg.inventory).map((registration) => registration.consumerKey)),
+    packages.flatMap((pkg: LoadedPackage) =>
+      registeredConsumers(pkg.inventory).map((registration: ConsumerRegistration) => registration.consumerKey),
+    ),
   );
-  return [...keys].filter((key) => byKey.get(key)?.inventory.member === false).sort();
+  return [...keys].filter((key: string) => byKey.get(key)?.inventory.member === false).sort();
 }
 
-/** Published payloads that versions.json prices, with their absolute directories. */
-function publishedPayloads(packages: readonly LoadedPackage[], versions: VersionsFile): readonly Payload[] {
-  return packages.flatMap((pkg) => {
+/**
+ * Published payloads that versions.json prices, with their absolute directories.
+ */
+function _publishedPayloads(packages: readonly LoadedPackage[], versions: VersionsFile): readonly Payload[] {
+  return packages.flatMap((pkg: LoadedPackage) => {
     const version = versions.packages[pkg.key];
     const name = pkg.inventory.name;
     if (pkg.inventory.kind !== 'published' || version === undefined || name === undefined) return [];
-    return [{ key: pkg.key, name, version, directory: resolve(pkg.directory) }];
+    return [
+      {
+        key: pkg.key,
+        name,
+        version,
+        directory: resolve(pkg.directory),
+      },
+    ];
   });
 }
 
-/** The `packages` map of a lockfileVersion 2 or 3 file, minus the root entry; undefined for any other shape. */
-function lockNodes(text: string): ReadonlyMap<string, LockNode> | undefined {
+/**
+ * The `packages` map of a lockfileVersion 2 or 3 file, minus the root entry; undefined for any other shape.
+ */
+function _lockNodes(text: string): ReadonlyMap<string, LockNode> | undefined {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
@@ -255,50 +322,66 @@ function lockNodes(text: string): ReadonlyMap<string, LockNode> | undefined {
   }
   const packages = (parsed as { packages?: unknown }).packages;
   if (typeof packages !== 'object' || packages === null) return undefined;
-  return new Map(Object.entries(packages as Record<string, LockNode>).filter(([key]) => key !== ''));
+  return new Map(
+    Object.entries(packages as Record<string, LockNode>).filter(([key]: [string, LockNode]) => key !== ''),
+  );
 }
 
-/** `node_modules/@scope/name` or `.../node_modules/name` → the package name; anything else → undefined. */
-function nodeName(nodeKey: string): string | undefined {
+/**
+ * `node_modules/@scope/name` or `.../node_modules/name` → the package name; anything else → undefined.
+ */
+function _nodeName(nodeKey: string): string | undefined {
   const match = /(?:^|\/)node_modules\/((?:@[^/]+\/)?[^/@]+)$/.exec(nodeKey);
   return match?.[1];
 }
+
+type PayloadForParameters = {
+  readonly node: LockNode;
+  readonly name: string;
+  readonly consumerDirectory: string;
+  readonly payloads: readonly Payload[];
+  readonly byDirectory: ReadonlyMap<string, Payload>;
+};
 
 /**
  * The payload a lock node stands for. A `file:` resolution names it outright; a registry resolution is
  * matched by name, and when several payloads share the name (host-contracts-cleartext across generations)
  * by the version that agrees — an ambiguity only a `file:` link can settle, and every consumer here uses one.
  */
-function payloadFor(
-  node: LockNode,
-  name: string,
-  consumerDirectory: string,
-  payloads: readonly Payload[],
-  byDirectory: ReadonlyMap<string, Payload>,
-): Payload | undefined {
+function _payloadFor(params: PayloadForParameters): Payload | undefined {
+  const { node, name, consumerDirectory, payloads, byDirectory } = params;
+
   if (node.resolved?.startsWith('file:') === true) {
     return byDirectory.get(resolve(consumerDirectory, node.resolved.slice('file:'.length)));
   }
-  const named = payloads.filter((payload) => payload.name === name);
+  const named = payloads.filter((payload: Payload) => payload.name === name);
   if (named.length === 1) return named[0];
-  return named.find((payload) => payload.version === node.version) ?? named[0];
+  return named.find((payload: Payload) => payload.version === node.version) ?? named[0];
 }
 
-/** `file:` dependencies of a package.json that point at a published payload: name → payload. */
-function filePayloadDependencies(
+/**
+ * `file:` dependencies of a package.json that point at a published payload: name → payload.
+ */
+function _filePayloadDependencies(
   text: string | undefined,
   directory: string,
   byDirectory: ReadonlyMap<string, Payload>,
 ): ReadonlyMap<string, Payload> {
   const out = new Map<string, Payload>();
   if (text === undefined) return out;
-  let parsed: { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
+  let parsed: {
+    dependencies?: Record<string, string>;
+    devDependencies?: Record<string, string>;
+  };
   try {
     parsed = JSON.parse(text) as typeof parsed;
   } catch {
     return out;
   }
-  for (const [name, spec] of Object.entries({ ...parsed.dependencies, ...parsed.devDependencies })) {
+  for (const [name, spec] of Object.entries({
+    ...parsed.dependencies,
+    ...parsed.devDependencies,
+  })) {
     if (!spec.startsWith('file:')) continue;
     const payload = byDirectory.get(resolve(directory, spec.slice('file:'.length)));
     if (payload !== undefined) out.set(name, payload);

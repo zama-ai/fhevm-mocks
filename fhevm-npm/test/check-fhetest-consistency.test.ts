@@ -33,12 +33,13 @@ const CHAINS_CONFIG = {
 };
 
 type ForkTestInput = {
+  // eslint-disable-next-line fhevm-devex/no-null-type
   readonly block: number | null | undefined;
   readonly package?: string | undefined;
   readonly fhevm?: Chain['fhevm'] | undefined;
 };
 
-function forkTest(input: ForkTestInput): Test {
+function _forkTest(input: ForkTestInput): Test {
   return {
     command: 'true',
     package: input.package ?? 'forge-fhevm-std',
@@ -59,7 +60,7 @@ type InspectInput = {
   readonly test?: Test | undefined;
 };
 
-function inspect(input: InspectInput): readonly string[] {
+function _inspect(input: InspectInput): readonly string[] {
   const tests = new Map<string, Test>();
 
   if (input.test !== undefined) tests.set('test-x', input.test);
@@ -78,8 +79,8 @@ function inspect(input: InspectInput): readonly string[] {
 
 void test('a deployment on a known host, and a pin at seededAtBlock, pass', () => {
   assert.deepEqual(
-    inspect({
-      test: forkTest({
+    _inspect({
+      test: _forkTest({
         block: 101,
       }),
     }),
@@ -88,8 +89,8 @@ void test('a deployment on a known host, and a pin at seededAtBlock, pass', () =
 });
 
 void test('a pin one block before seededAtBlock fails', () => {
-  const messages = inspect({
-    test: forkTest({
+  const messages = _inspect({
+    test: _forkTest({
       block: 100,
     }),
   });
@@ -100,20 +101,20 @@ void test('a pin one block before seededAtBlock fails', () => {
 
 void test('a pin of another package, of another group, or not yet found, is not held to the fixture', () => {
   for (const pinned of [
-    forkTest({
+    _forkTest({
       block: 1,
       package: 'host-contracts-cleartext',
     }),
-    forkTest({
+    _forkTest({
       block: 1,
       fhevm: 'devnet',
     }),
-    forkTest({
+    _forkTest({
       block: null,
     }),
   ]) {
     assert.deepEqual(
-      inspect({
+      _inspect({
         test: pinned,
       }),
       [],
@@ -123,7 +124,7 @@ void test('a pin of another package, of another group, or not yet found, is not 
 
 void test('a chainId that differs from the host id of the chains config fails', () => {
   assert.match(
-    inspect({
+    _inspect({
       deployment: {
         chainId: 1,
       },
@@ -134,7 +135,7 @@ void test('a chainId that differs from the host id of the chains config fails', 
 
 void test('a host or a group that the chains config does not have fails', () => {
   assert.match(
-    inspect({
+    _inspect({
       deployment: {
         host: 'polygon',
         key: 'testnet.polygon',
@@ -143,7 +144,7 @@ void test('a host or a group that the chains config does not have fails', () => 
     /no host polygon in the group testnet/,
   );
   assert.match(
-    inspect({
+    _inspect({
       deployment: {
         group: 'mainnet',
         key: 'mainnet.ethereum_sepolia',
@@ -155,7 +156,7 @@ void test('a host or a group that the chains config does not have fails', () => 
 
 void test('a seededAtBlock before deployedAtBlock fails offline: nothing is seeded before the contract exists', () => {
   assert.match(
-    inspect({
+    _inspect({
       deployment: {
         deployedAtBlock: 101,
         seededAtBlock: 100,

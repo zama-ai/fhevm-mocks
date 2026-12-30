@@ -1,12 +1,18 @@
+import type { LockfileReader } from '../base/checks/extraneous.ts';
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
-import { type LockfileReader, extraneousNodes, validateLockfileExtraneous } from '../base/checks/extraneous.ts';
+import { extraneousNodes, validateLockfileExtraneous } from '../base/checks/extraneous.ts';
 import { loadedPackage } from './helpers.ts';
 
 const root = loadedPackage(
   '.',
-  { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+  {
+    kind: 'workspace-root',
+    name: 'workspace',
+    private: true,
+    member: false,
+  },
   {
     name: 'workspace',
     private: true,
@@ -14,27 +20,45 @@ const root = loadedPackage(
 );
 const cluster = loadedPackage(
   './hardhat/v3',
-  { kind: 'workspace-root', name: '@fhevm/hh-v3', private: true, member: false },
-  { name: '@fhevm/hh-v3', private: true },
+  {
+    kind: 'workspace-root',
+    name: '@fhevm/hh-v3',
+    private: true,
+    member: false,
+  },
+  {
+    name: '@fhevm/hh-v3',
+    private: true,
+  },
 );
 
-/** Serves lockfile text by path; anything unlisted has no lockfile, as on disk. */
-function reader(byPath: Readonly<Record<string, unknown>>): LockfileReader {
-  return (file) => {
-    const found = Object.entries(byPath).find(([key]) => file === `/workspace/${key}`.replace(/\/$/, ''));
+/**
+ * Serves lockfile text by path; anything unlisted has no lockfile, as on disk.
+ */
+function _reader(byPath: Readonly<Record<string, unknown>>): LockfileReader {
+  return (file: string) => {
+    const found = Object.entries(byPath).find(
+      ([key]: [string, unknown]) => file === `/workspace/${key}`.replace(/\/$/, ''),
+    );
     if (found === undefined) return undefined;
     return typeof found[1] === 'string' ? found[1] : JSON.stringify(found[1]);
   };
 }
 
-const lock = (packages: Record<string, unknown>) => ({ lockfileVersion: 3, packages });
+const _lock = (packages: Record<string, unknown>) => ({
+  lockfileVersion: 3,
+  packages,
+});
 
 test('a clean lockfile passes', () => {
   const violations = validateLockfileExtraneous(
     [root, cluster],
-    reader({
-      'package-lock.json': lock({ '': { name: 'workspace' }, 'node_modules/left-pad': { version: '1.0.0' } }),
-      'hardhat/v3/package-lock.json': lock({ '': { name: '@fhevm/hh-v3' } }),
+    _reader({
+      'package-lock.json': _lock({
+        '': { name: 'workspace' },
+        'node_modules/left-pad': { version: '1.0.0' },
+      }),
+      'hardhat/v3/package-lock.json': _lock({ '': { name: '@fhevm/hh-v3' } }),
     }),
   );
   assert.deepEqual(violations, []);
@@ -43,10 +67,13 @@ test('a clean lockfile passes', () => {
 test('an extraneous node fails, named by the lockfile that carries it', () => {
   const violations = validateLockfileExtraneous(
     [cluster],
-    reader({
-      'hardhat/v3/package-lock.json': lock({
+    _reader({
+      'hardhat/v3/package-lock.json': _lock({
         '': { name: '@fhevm/hh-v3' },
-        '../../host-contracts-cleartext/v13/pkg': { name: '@fhevm/host-contracts-cleartext', extraneous: true },
+        '../../host-contracts-cleartext/v13/pkg': {
+          name: '@fhevm/host-contracts-cleartext',
+          extraneous: true,
+        },
         '../../host-contracts-cleartext/v14/pkg': { name: '@fhevm/host-contracts-cleartext' },
       }),
     }),
@@ -63,8 +90,8 @@ test('an extraneous node fails, named by the lockfile that carries it', () => {
 test('every extraneous node is reported, not just the first', () => {
   const violations = validateLockfileExtraneous(
     [root],
-    reader({
-      'package-lock.json': lock({
+    _reader({
+      'package-lock.json': _lock({
         '': { name: 'workspace' },
         'a/pkg': { extraneous: true },
         'b/pkg': { extraneous: true },
@@ -74,7 +101,7 @@ test('every extraneous node is reported, not just the first', () => {
   );
   assert.equal(violations.length, 2);
   assert.deepEqual(
-    violations.map((violation) => violation.message.split("'")[1]),
+    violations.map((violation: Violation) => violation.message.split("'")[1]),
     ['a/pkg', 'b/pkg'],
   );
 });
@@ -89,24 +116,28 @@ test('a package with no lockfile is skipped rather than failed', () => {
 test('the legacy nested shape is read too, so an old lockfile cannot pass vacuously', () => {
   const violations = validateLockfileExtraneous(
     [root],
-    reader({
+    _reader({
       'package-lock.json': {
         lockfileVersion: 1,
         dependencies: {
           keep: { version: '1.0.0' },
-          stale: { version: '2.0.0', extraneous: true, dependencies: { buried: { extraneous: true } } },
+          stale: {
+            version: '2.0.0',
+            extraneous: true,
+            dependencies: { buried: { extraneous: true } },
+          },
         },
       },
     }),
   );
   assert.deepEqual(
-    violations.map((violation) => violation.message.split("'")[1]),
+    violations.map((violation: Violation) => violation.message.split("'")[1]),
     ['stale', 'stale > buried'],
   );
 });
 
 test('a malformed lockfile is a violation, not a crash', () => {
-  const violations = validateLockfileExtraneous([root], reader({ 'package-lock.json': '{ not json' }));
+  const violations = validateLockfileExtraneous([root], _reader({ 'package-lock.json': '{ not json' }));
   assert.equal(violations.length, 1);
   assert.match(violations[0]?.message ?? '', /is not valid JSON/);
 });

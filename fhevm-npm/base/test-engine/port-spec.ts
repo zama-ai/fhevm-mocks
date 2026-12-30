@@ -22,7 +22,12 @@ export type PortSpec = number | string;
  */
 export function portsOfSpec(spec: PortSpec): readonly number[] {
   const text = String(spec);
-  const ports = text.split(',').flatMap((entry) => portsOfEntry({ spec: text, entry }));
+  const ports = text.split(',').flatMap((entry: string) =>
+    _portsOfEntry({
+      spec: text,
+      entry,
+    }),
+  );
   const fixed = ports.filter(isFixedPort);
 
   if (new Set(fixed).size !== fixed.length) throw new TestEngineError(`'${text}' names a fixed port twice.`);
@@ -30,7 +35,9 @@ export function portsOfSpec(spec: PortSpec): readonly number[] {
   return ports;
 }
 
-/** The fixed ports that a specification names: the ones that two nodes cannot hold at the same time. */
+/**
+ * The fixed ports that a specification names: the ones that two nodes cannot hold at the same time.
+ */
 export function fixedPortsOfSpec(spec: PortSpec): readonly number[] {
   return portsOfSpec(spec).filter(isFixedPort);
 }
@@ -46,14 +53,26 @@ type EntryInput = {
   readonly entry: string;
 };
 
-function portsOfEntry(input: EntryInput): readonly number[] {
+function _portsOfEntry(input: EntryInput): readonly number[] {
   const { spec, entry } = input;
   const range = /^(\d+)-(\d+)$/.exec(entry);
 
-  if (range === null) return [portNumber({ spec, entry })];
+  if (range === null)
+    return [
+      _portNumber({
+        spec,
+        entry,
+      }),
+    ];
 
-  const first = portNumber({ spec, entry: range[1] ?? '' });
-  const last = portNumber({ spec, entry: range[2] ?? '' });
+  const first = _portNumber({
+    spec,
+    entry: range[1] ?? '',
+  });
+  const last = _portNumber({
+    spec,
+    entry: range[2] ?? '',
+  });
 
   if (!isFixedPort(first) || first > last) {
     throw new TestEngineError(
@@ -61,10 +80,10 @@ function portsOfEntry(input: EntryInput): readonly number[] {
     );
   }
 
-  return Array.from({ length: last - first + 1 }, (_unused, index) => first + index);
+  return Array.from({ length: last - first + 1 }, (_unused: unknown, index: number) => first + index);
 }
 
-function portNumber(input: EntryInput): number {
+function _portNumber(input: EntryInput): number {
   const port = /^\d+$/.test(input.entry) ? Number(input.entry) : Number.NaN;
 
   if (!(port >= SYSTEM_ASSIGNED_PORT && port <= HIGHEST_FIXED_PORT)) {

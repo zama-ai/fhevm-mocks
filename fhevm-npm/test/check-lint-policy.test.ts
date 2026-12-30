@@ -1,35 +1,45 @@
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import { inspectLintPolicy } from '../base/checks/lint-policy.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
 test('checks every banned lint surface while excluding mirror-only and vendored sources', () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-lint-policy-'));
   try {
-    write(workspaceRoot, 'package.json', '{ "note": "solhint is forbidden" }\n');
-    write(workspaceRoot, '.solhintrc.json', '{}\n');
-    write(workspaceRoot, 'node_modules/.bin/solhint', '');
+    _write(workspaceRoot, 'package.json', '{ "note": "solhint is forbidden" }\n');
+    _write(workspaceRoot, '.solhintrc.json', '{}\n');
+    _write(workspaceRoot, 'node_modules/.bin/solhint', '');
 
-    write(workspaceRoot, 'project/foundry.toml', '[profile.default]\n');
-    write(workspaceRoot, 'project/package.json', '{}\n');
-    write(workspaceRoot, 'project/src/Owned.sol', '// solhint-disable-next-line\n');
-    write(workspaceRoot, 'project/pkg/package.json', '{}\n');
-    write(workspaceRoot, 'project/pkg/src/contracts/Vendored.sol', '// solhint-disable-next-line\n');
+    _write(workspaceRoot, 'project/foundry.toml', '[profile.default]\n');
+    _write(workspaceRoot, 'project/package.json', '{}\n');
+    _write(workspaceRoot, 'project/src/Owned.sol', '// solhint-disable-next-line\n');
+    _write(workspaceRoot, 'project/pkg/package.json', '{}\n');
+    _write(workspaceRoot, 'project/pkg/src/contracts/Vendored.sol', '// solhint-disable-next-line\n');
 
-    write(workspaceRoot, 'mirror/package.json', '{ "devDependency": "solhint" }\n');
-    write(workspaceRoot, 'mirror/.solhintignore', 'contracts/**\n');
-    write(workspaceRoot, 'mirror/pkg/package.json', '{ "devDependency": "solhint" }\n');
-    write(workspaceRoot, 'mirror/pkg/contracts/Mirrored.sol', '// solhint-disable-next-line\n');
-    write(workspaceRoot, 'mirror/pkg/node_modules/.bin/solhint', '');
+    _write(workspaceRoot, 'mirror/package.json', '{ "devDependency": "solhint" }\n');
+    _write(workspaceRoot, 'mirror/.solhintignore', 'contracts/**\n');
+    _write(workspaceRoot, 'mirror/pkg/package.json', '{ "devDependency": "solhint" }\n');
+    _write(workspaceRoot, 'mirror/pkg/contracts/Mirrored.sol', '// solhint-disable-next-line\n');
+    _write(workspaceRoot, 'mirror/pkg/node_modules/.bin/solhint', '');
 
     const manifest = parseTestNpmManifest({
-      packageJson: { published: { required: [], excluded: [] } },
+      packageJson: {
+        published: {
+          required: [],
+          excluded: [],
+        },
+      },
       packages: {
-        '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+        '.': {
+          kind: 'workspace-root',
+          name: 'workspace',
+          private: true,
+          member: false,
+        },
         './project': {
           kind: 'dev',
           name: '@scope/project-dev',
@@ -68,7 +78,10 @@ test('checks every banned lint surface while excluding mirror-only and vendored 
 
     const inspection = inspectLintPolicy(workspaceRoot, manifest);
     assert.deepEqual(
-      inspection.violations.map(({ packageKey, message }) => ({ packageKey, message })),
+      inspection.violations.map(({ packageKey, message }: Violation) => ({
+        packageKey,
+        message,
+      })),
       [
         {
           packageKey: './.solhintrc.json',
@@ -89,11 +102,14 @@ test('checks every banned lint surface while excluding mirror-only and vendored 
       ],
     );
   } finally {
-    rmSync(workspaceRoot, { recursive: true, force: true });
+    rmSync(workspaceRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
-function write(root: string, relativePath: string, contents: string): void {
+function _write(root: string, relativePath: string, contents: string): void {
   const file = join(root, relativePath);
   mkdirSync(join(file, '..'), { recursive: true });
   writeFileSync(file, contents);

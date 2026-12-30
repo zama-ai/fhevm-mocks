@@ -1,7 +1,7 @@
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import { inspectCommitScope } from '../base/checks/commit-scope.ts';
-import type { CheckCommand } from '../base/command.ts';
 
-export const checkCommitScope: CheckCommand = (context) => {
+export const checkCommitScope: CheckCommand = (context: CommandContext) => {
   const inspection = inspectCommitScope(context.workspaceRoot);
   return {
     command: 'check commit-scope',

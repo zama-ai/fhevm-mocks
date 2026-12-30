@@ -1,5 +1,6 @@
-import { bumpVendored } from '../base/bump-vendored.ts';
 import type { CommandReport } from '../base/diagnostics.ts';
+import type { BumpedEntry } from '../base/bump-vendored.ts';
+import { bumpVendored } from '../base/bump-vendored.ts';
 
 /**
  * `bump vendored <package> --tag <tag> [--repository <url>] [--commit <sha>] [--check]`: every pin under
@@ -23,11 +24,16 @@ export async function bumpVendoredCommand(options: {
       }
     : undefined;
 
-  const result = await bumpVendored({ ...options, onProgress });
+  const result = await bumpVendored({
+    ...options,
+    onProgress,
+  });
 
   const written = result.sync?.written ?? [];
-  const perEntry = result.entries.map((entry) => {
-    const touched = written.filter((path) => path.replace(/^removed /, '').startsWith(`${entry.relPath}/`)).length;
+  const perEntry = result.entries.map((entry: BumpedEntry) => {
+    const touched = written.filter((path: string) =>
+      path.replace(/^removed /, '').startsWith(`${entry.relPath}/`),
+    ).length;
     const change = !entry.copiesChange
       ? 'copies unchanged'
       : options.check
@@ -38,15 +44,15 @@ export async function bumpVendoredCommand(options: {
 
   return {
     command: options.check ? 'bump-vendored --check' : 'bump-vendored',
-    checkedPackageKeys: result.entries.map((entry) => entry.packageKey),
+    checkedPackageKeys: result.entries.map((entry: BumpedEntry) => entry.packageKey),
     checkedItemLabel: 'pinned tree(s)',
     // Printed at every verbosity: a bump that changed nothing and one that rewrote twenty files must
     // read differently, and the difference is what tells the operator whether the wrappers need a look.
     notes: [
       ...perEntry,
       result.manifestWritten ? 'npm-manifest.json written' : options.check ? 'nothing written (--check)' : '',
-    ].filter((note) => note.length > 0),
-    verboseSuccesses: written.map((path) => (path.startsWith('removed ') ? path : `wrote ${path}`)),
+    ].filter((note: string) => note.length > 0),
+    verboseSuccesses: written.map((path: string) => (path.startsWith('removed ') ? path : `wrote ${path}`)),
     violations: result.violations,
   };
 }

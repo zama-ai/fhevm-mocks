@@ -1,5 +1,5 @@
-import { TestEngineError } from './errors.ts';
 import type { Chain, Inventory, InventoryEntry, Test } from './inventory.ts';
+import { TestEngineError } from './errors.ts';
 import { needsLiveChain } from './live-chains.ts';
 import { resourcesOfTest } from './locks.ts';
 import { fixedPortsOfSpec, portsOfSpec } from './port-spec.ts';
@@ -9,7 +9,7 @@ import { fixedPortsOfSpec, portsOfSpec } from './port-spec.ts';
  * resource last. The lanes of a run go side by side. Two tests that conflict are always in the same
  * lane: they state a common fixed port, each of them uses a live chain, they send transactions with the
  * same funded account, or they write the same resource. The heaviest reader of a written resource joins
- * its writers too: see `writersJoinedByReader`.
+ * its writers too: see `_writersJoinedByReader`.
  */
 export type Lane = {
   /** The number of the lane, from 1. */
@@ -18,7 +18,7 @@ export type Lane = {
   readonly ports: readonly number[];
   /** True when the lane holds tests that use a live chain. */
   readonly liveChains: boolean;
-  /** The tests of the lane, in the order they run: see `laneOrder`. */
+  /** The tests of the lane, in the order they run: see `_laneOrder`. */
   readonly entries: readonly InventoryEntry[];
 };
 
@@ -26,13 +26,15 @@ export type Lane = {
 // Ports
 ////////////////////////////////////////////////////////////////////////////////
 
-/** The fixed ports that a chain states. A port that the system assigns, written 0, can never be shared. */
-function fixedPortsOfChain(chain: Chain): readonly number[] {
+/**
+ * The fixed ports that a chain states. A port that the system assigns, written 0, can never be shared.
+ */
+function _fixedPortsOfChain(chain: Chain): readonly number[] {
   return 'port' in chain && chain.port !== undefined ? fixedPortsOfSpec(chain.port) : [];
 }
 
-function fixedPortsOfTest(test: Test): readonly number[] {
-  return test.chains.flatMap(fixedPortsOfChain);
+function _fixedPortsOfTest(test: Test): readonly number[] {
+  return test.chains.flatMap(_fixedPortsOfChain);
 }
 
 /**
@@ -41,23 +43,28 @@ function fixedPortsOfTest(test: Test): readonly number[] {
  * of one test, and a chain whose node the engine starts that states several ports.
  */
 export function checkPorts(inventory: Inventory): void {
-  const problems = [...inventory.tests].flatMap(([id, test]) => portProblems({ id, test }));
+  const problems = [...inventory.tests].flatMap(([id, test]: [string, Test]) =>
+    _portProblems({
+      id,
+      test,
+    }),
+  );
 
   if (problems.length > 0) {
     throw new TestEngineError([`${inventory.file} states ports that break a rule:`, ...problems].join('\n'));
   }
 }
 
-function portProblems(entry: InventoryEntry): readonly string[] {
+function _portProblems(entry: InventoryEntry): readonly string[] {
   const { id, test } = entry;
 
   try {
-    const fixed = fixedPortsOfTest(test);
-    const repeated = [...new Set(fixed.filter((port, index) => fixed.indexOf(port) !== index))];
-    const severalForOneNode = test.chains.some(startsOneNodeOnSeveralPorts);
+    const fixed = _fixedPortsOfTest(test);
+    const repeated = [...new Set(fixed.filter((port: number, index: number) => fixed.indexOf(port) !== index))];
+    const severalForOneNode = test.chains.some(_startsOneNodeOnSeveralPorts);
 
     return [
-      ...repeated.map((port) => `  ${id}: the fixed port ${port} comes twice across its chains.`),
+      ...repeated.map((port: number) => `  ${id}: the fixed port ${port} comes twice across its chains.`),
       ...(severalForOneNode ? [`  ${id}: a chain with "startedBy": "runner" states several ports, for one node.`] : []),
     ];
   } catch (error) {
@@ -67,7 +74,7 @@ function portProblems(entry: InventoryEntry): readonly string[] {
   }
 }
 
-function startsOneNodeOnSeveralPorts(chain: Chain): boolean {
+function _startsOneNodeOnSeveralPorts(chain: Chain): boolean {
   const startedByRunner = 'startedBy' in chain && chain.startedBy === 'runner';
 
   return startedByRunner && chain.port !== undefined && portsOfSpec(chain.port).length !== 1;
@@ -78,18 +85,24 @@ function startsOneNodeOnSeveralPorts(chain: Chain): boolean {
 ////////////////////////////////////////////////////////////////////////////////
 
 /** The weight of a test, by the `duration` that the inventory states for it. */
-const WEIGHT_OF_DURATION = { fast: 1, slow: 20, 'very-slow': 60 } as const;
+const WEIGHT_OF_DURATION = {
+  fast: 1,
+  slow: 20,
+  'very-slow': 60,
+} as const;
 
 /** The weight of a test whose `duration` the inventory does not state. */
 const WEIGHT_WITHOUT_DURATION = 20;
 
-function weightOfTest(test: Test): number {
+function _weightOfTest(test: Test): number {
   return test.duration === undefined ? WEIGHT_WITHOUT_DURATION : WEIGHT_OF_DURATION[test.duration];
 }
 
-/** The weight of a group, and of a lane: the sum of the weights of its tests. */
-function weightOf(entries: readonly InventoryEntry[]): number {
-  return entries.reduce((sum, entry) => sum + weightOfTest(entry.test), 0);
+/**
+ * The weight of a group, and of a lane: the sum of the weights of its tests.
+ */
+function _weightOf(entries: readonly InventoryEntry[]): number {
+  return entries.reduce((sum: number, entry: InventoryEntry) => sum + _weightOfTest(entry.test), 0);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -114,7 +127,7 @@ export const LIVE_CHAIN_LANES_VARIABLE = 'FHEVM_TEST_LIVE_CHAIN_LANES';
  *   account, whose transactions are numbered: two of them at the same time would use the same number.
  * - A resource that the test writes, by the name that the inventory gives it. Two tests that write one
  *   resource never run at the same time, so they share a lane. In a run, the heaviest test that reads
- *   the resource shares it too, so it is in the lane of the writers: see `writersJoinedByReader`. The
+ *   the resource shares it too, so it is in the lane of the writers: see `_writersJoinedByReader`. The
  *   other readers stay in their own lanes: the engine makes them and the writers wait for each other
  *   while the run goes.
  */
@@ -122,22 +135,22 @@ type Resource = number | string;
 
 const LIVE_CHAINS = 'live chains';
 
-function liveChainsShare(share: number): Resource {
+function _liveChainsShare(share: number): Resource {
   return `${LIVE_CHAINS} ${share}`;
 }
 
-function isLiveChainsShare(resource: Resource): boolean {
+function _isLiveChainsShare(resource: Resource): boolean {
   return typeof resource === 'string' && resource.startsWith(LIVE_CHAINS);
 }
 
 const WRITTEN_RESOURCE = 'written resource ';
 
-function writtenResourcesOfTest(test: Test): readonly Resource[] {
-  return resourcesOfTest(test).write.map((name) => `${WRITTEN_RESOURCE}${name}`);
+function _writtenResourcesOfTest(test: Test): readonly Resource[] {
+  return resourcesOfTest(test).write.map((name: string) => `${WRITTEN_RESOURCE}${name}`);
 }
 
-function fundedAccountsOfTest(test: Test): readonly Resource[] {
-  return test.chains.flatMap((chain) => {
+function _fundedAccountsOfTest(test: Test): readonly Resource[] {
+  return test.chains.flatMap((chain: Chain) => {
     return chain.runtime === 'remote' && chain.wallet ? [`funded account ${chain.chainid}`] : [];
   });
 }
@@ -153,22 +166,24 @@ type ResourcesInput = {
  * live chains in the order of the inventory: the first one to the first share, the second one to the
  * second, and so on, then again from the first.
  */
-function resourcesByTest(input: ResourcesInput): ReadonlyMap<string, readonly Resource[]> {
-  const onLiveChains = input.entries.filter((entry) => needsLiveChain(entry.test));
-  const shareOf = new Map(onLiveChains.map((entry, index) => [entry.id, index % input.liveChainLanes]));
+function _resourcesByTest(input: ResourcesInput): ReadonlyMap<string, readonly Resource[]> {
+  const onLiveChains = input.entries.filter((entry: InventoryEntry) => needsLiveChain(entry.test));
+  const shareOf = new Map(
+    onLiveChains.map((entry: InventoryEntry, index: number) => [entry.id, index % input.liveChainLanes]),
+  );
 
   return new Map(
-    input.entries.map((entry) => {
+    input.entries.map((entry: InventoryEntry) => {
       const share = shareOf.get(entry.id);
-      const liveChains = share === undefined ? [] : [liveChainsShare(share)];
+      const liveChains = share === undefined ? [] : [_liveChainsShare(share)];
 
       return [
         entry.id,
         [
-          ...fixedPortsOfTest(entry.test),
+          ..._fixedPortsOfTest(entry.test),
           ...liveChains,
-          ...fundedAccountsOfTest(entry.test),
-          ...writtenResourcesOfTest(entry.test),
+          ..._fundedAccountsOfTest(entry.test),
+          ..._writtenResourcesOfTest(entry.test),
         ],
       ];
     }),
@@ -190,20 +205,25 @@ function resourcesByTest(input: ResourcesInput): ReadonlyMap<string, readonly Re
  *
  * A resource that no reader can take, as one that no test reads, goes to no reader.
  */
-function writersJoinedByReader(entries: readonly InventoryEntry[]): ReadonlyMap<string, Resource> {
-  const written = new Set(entries.flatMap((entry) => resourcesOfTest(entry.test).write));
+function _writersJoinedByReader(entries: readonly InventoryEntry[]): ReadonlyMap<string, Resource> {
+  const written = new Set(entries.flatMap((entry: InventoryEntry) => resourcesOfTest(entry.test).write));
   const joined = new Map<string, Resource>();
   const canJoin = (entry: InventoryEntry): boolean => {
-    return !joined.has(entry.id) && !needsLiveChain(entry.test) && fundedAccountsOfTest(entry.test).length === 0;
+    return !joined.has(entry.id) && !needsLiveChain(entry.test) && _fundedAccountsOfTest(entry.test).length === 0;
   };
 
   // The resources in the order the inventory first writes them, so the result depends on the inventory alone.
   for (const name of written) {
-    const readers = entries.filter((entry) => resourcesOfTest(entry.test).read.includes(name) && canJoin(entry));
+    const readers = entries.filter(
+      (entry: InventoryEntry) => resourcesOfTest(entry.test).read.includes(name) && canJoin(entry),
+    );
     // The first of the heaviest: a later reader replaces it only when it weighs more.
-    const heaviest = readers.reduce<InventoryEntry | undefined>((best, entry) => {
-      return best === undefined || weightOfTest(entry.test) > weightOfTest(best.test) ? entry : best;
-    }, undefined);
+    const heaviest = readers.reduce<InventoryEntry | undefined>(
+      (best: InventoryEntry | undefined, entry: InventoryEntry) => {
+        return best === undefined || _weightOfTest(entry.test) > _weightOfTest(best.test) ? entry : best;
+      },
+      undefined,
+    );
 
     if (heaviest !== undefined) {
       joined.set(heaviest.id, `${WRITTEN_RESOURCE}${name}`);
@@ -231,26 +251,29 @@ type GroupsInput = {
  * shares a resource with: when A and B share one port, and B and C another, the three are in one
  * group. A test that uses no shared resource is a group of its own.
  */
-function groupsOf(input: GroupsInput): readonly Group[] {
+function _groupsOf(input: GroupsInput): readonly Group[] {
   const { entries, resourcesOf } = input;
-  const position = new Map(entries.map((entry, index) => [entry.id, index]));
+  const position = new Map(entries.map((entry: InventoryEntry, index: number) => [entry.id, index]));
   const groups = new Set<Group>();
   const groupOfResource = new Map<Resource, Group>();
 
   for (const entry of entries) {
     const resources = resourcesOf.get(entry.id) ?? [];
-    const joined = [...new Set(resources.flatMap((resource) => groupOfResource.get(resource) ?? []))];
-    const group: Group = { resources: new Set(resources), entries: [entry] };
+    const joined = [...new Set(resources.flatMap((resource: Resource) => groupOfResource.get(resource) ?? []))];
+    const group: Group = {
+      resources: new Set(resources),
+      entries: [entry],
+    };
 
     // The test links groups that were apart so far: they become one, with the test.
     for (const other of joined) {
       group.entries.push(...other.entries);
-      other.resources.forEach((resource) => group.resources.add(resource));
+      other.resources.forEach((resource: Resource) => group.resources.add(resource));
       groups.delete(other);
     }
 
     groups.add(group);
-    group.resources.forEach((resource) => groupOfResource.set(resource, group));
+    group.resources.forEach((resource: Resource) => groupOfResource.set(resource, group));
   }
 
   const inInventoryOrder = (a: InventoryEntry, b: InventoryEntry): number => {
@@ -260,12 +283,12 @@ function groupsOf(input: GroupsInput): readonly Group[] {
   for (const group of groups) group.entries.sort(inInventoryOrder);
 
   // From the heaviest to the lightest, and at equal weight the group whose first test comes earlier.
-  return [...groups].sort((a, b) => {
-    return weightOf(b.entries) - weightOf(a.entries) || inInventoryOrder(firstOf(a), firstOf(b));
+  return [...groups].sort((a: Group, b: Group) => {
+    return _weightOf(b.entries) - _weightOf(a.entries) || inInventoryOrder(_firstOf(a), _firstOf(b));
   });
 }
 
-function firstOf(group: Group): InventoryEntry {
+function _firstOf(group: Group): InventoryEntry {
   const first = group.entries[0];
 
   if (first === undefined) throw new Error('A group holds no test.');
@@ -295,17 +318,20 @@ type FillInput = {
  * goes, whole, into the bucket that holds the lowest weight so far, and at equal weight into the first
  * one. A bucket can stay empty.
  */
-function fill(input: FillInput): readonly Bucket[] {
-  const buckets: Bucket[] = Array.from({ length: input.count }, () => ({ resources: new Set(), entries: [] }));
+function _fill(input: FillInput): readonly Bucket[] {
+  const buckets: Bucket[] = Array.from({ length: input.count }, () => ({
+    resources: new Set(),
+    entries: [],
+  }));
 
   for (const group of input.groups) {
-    const lowest = Math.min(...buckets.map((bucket) => weightOf(bucket.entries)));
-    const bucket = buckets.find((candidate) => weightOf(candidate.entries) === lowest);
+    const lowest = Math.min(...buckets.map((bucket: Bucket) => _weightOf(bucket.entries)));
+    const bucket = buckets.find((candidate: Bucket) => _weightOf(candidate.entries) === lowest);
 
     if (bucket === undefined) throw new Error('No bucket can take the group.');
 
     bucket.entries.push(...group.entries);
-    group.resources.forEach((resource) => bucket.resources.add(resource));
+    group.resources.forEach((resource: Resource) => bucket.resources.add(resource));
   }
 
   return buckets;
@@ -322,14 +348,17 @@ export type Shard = {
 };
 
 /** A run that is given no shard runs the whole selection. */
-export const WHOLE_SELECTION: Shard = { number: 1, count: 1 };
+export const WHOLE_SELECTION: Shard = {
+  number: 1,
+  count: 1,
+};
 
 /**
  * True for a resource that every machine shares: a share of the live chains, since the key of an RPC
  * provider is the same on all of them, and a funded account. A fixed port is of one machine only, and
  * so is a resource that a test writes: each machine has its own copy of the workspace.
  */
-function isSharedByMachines(resource: Resource): boolean {
+function _isSharedByMachines(resource: Resource): boolean {
   return typeof resource === 'string' && !resource.startsWith(WRITTEN_RESOURCE);
 }
 
@@ -343,14 +372,27 @@ type ShardsInput = GroupsInput & {
  * two shards would use it at the same time. Tests that share a port only can go to two shards, since
  * each machine has its own ports. The shards are filled as the lanes are, by weight.
  */
-function shardByTest(input: ShardsInput): ReadonlyMap<string, number> {
+function _shardByTest(input: ShardsInput): ReadonlyMap<string, number> {
   const acrossMachines = new Map(
-    [...input.resourcesOf].map(([id, resources]) => [id, resources.filter(isSharedByMachines)]),
+    [...input.resourcesOf].map(([id, resources]: [string, readonly Resource[]]) => [
+      id,
+      resources.filter(_isSharedByMachines),
+    ]),
   );
-  const groups = groupsOf({ entries: input.entries, resourcesOf: acrossMachines });
-  const shards = fill({ groups, count: input.count });
+  const groups = _groupsOf({
+    entries: input.entries,
+    resourcesOf: acrossMachines,
+  });
+  const shards = _fill({
+    groups,
+    count: input.count,
+  });
 
-  return new Map(shards.flatMap((shard, index) => shard.entries.map((entry) => [entry.id, index + 1] as const)));
+  return new Map(
+    shards.flatMap((shard: Bucket, index: number) =>
+      shard.entries.map((entry: InventoryEntry) => [entry.id, index + 1] as const),
+    ),
+  );
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -394,34 +436,58 @@ export function planRun(input: GenerateLanesInput): RunPlan {
   const liveChainLanes = input.liveChainLanes ?? DEFAULT_LIVE_CHAIN_LANES;
   const shard = input.shard ?? WHOLE_SELECTION;
 
-  requireWholeNumber({ value: maximum, name: 'The maximum number of lanes' });
-  requireWholeNumber({ value: liveChainLanes, name: 'The number of lanes for live chains' });
-  requireShard(shard);
+  _requireWholeNumber({
+    value: maximum,
+    name: 'The maximum number of lanes',
+  });
+  _requireWholeNumber({
+    value: liveChainLanes,
+    name: 'The number of lanes for live chains',
+  });
+  _requireShard(shard);
 
   // The shares of the live chains are those of the whole selection, so that the shards agree on them.
-  const resourcesOf = resourcesByTest({ entries, liveChainLanes });
-  const shardOf = shardByTest({ entries, resourcesOf, count: shard.count });
-  const ofShard = entries.filter((entry) => shardOf.get(entry.id) === shard.number);
-  // The readers that join writers are those of the shard: see `writersJoinedByReader`.
-  const joined = writersJoinedByReader(ofShard);
+  const resourcesOf = _resourcesByTest({
+    entries,
+    liveChainLanes,
+  });
+  const shardOf = _shardByTest({
+    entries,
+    resourcesOf,
+    count: shard.count,
+  });
+  const ofShard = entries.filter((entry: InventoryEntry) => shardOf.get(entry.id) === shard.number);
+  // The readers that join writers are those of the shard: see `_writersJoinedByReader`.
+  const joined = _writersJoinedByReader(ofShard);
   const laneResourcesOf = new Map(
-    [...resourcesOf].map(([id, resources]) => {
+    [...resourcesOf].map(([id, resources]: [string, readonly Resource[]]) => {
       const written = joined.get(id);
 
       return [id, written === undefined ? resources : [...resources, written]];
     }),
   );
-  const lanes = fill({ groups: groupsOf({ entries: ofShard, resourcesOf: laneResourcesOf }), count: maximum });
-  const inLaneOrder = laneOrder({ entries, joinedReaders: new Set(joined.keys()) });
+  const lanes = _fill({
+    groups: _groupsOf({
+      entries: ofShard,
+      resourcesOf: laneResourcesOf,
+    }),
+    count: maximum,
+  });
+  const inLaneOrder = _laneOrder({
+    entries,
+    joinedReaders: new Set(joined.keys()),
+  });
 
   return {
     shardOf,
     lanes: lanes
-      .filter((lane) => lane.entries.length > 0)
-      .map((lane, index) => ({
+      .filter((lane: Bucket) => lane.entries.length > 0)
+      .map((lane: Bucket, index: number) => ({
         number: index + 1,
-        ports: [...lane.resources].filter((resource) => typeof resource === 'number').sort((a, b) => a - b),
-        liveChains: [...lane.resources].some(isLiveChainsShare),
+        ports: [...lane.resources]
+          .filter((resource: Resource) => typeof resource === 'number')
+          .sort((a: number, b: number) => a - b),
+        liveChains: [...lane.resources].some(_isLiveChainsShare),
         entries: [...lane.entries].sort(inLaneOrder),
       })),
   };
@@ -430,7 +496,7 @@ export function planRun(input: GenerateLanesInput): RunPlan {
 type LaneOrderInput = {
   /** The tests of the selection, in the order of the inventory. */
   readonly entries: readonly InventoryEntry[];
-  /** The IDs of the readers that joined writers: see `writersJoinedByReader`. */
+  /** The IDs of the readers that joined writers: see `_writersJoinedByReader`. */
   readonly joinedReaders: ReadonlySet<string>;
 };
 
@@ -441,15 +507,16 @@ type LaneOrderInput = {
  * it. Last, it waits only for what is left of those readers, while the tests before it run. The order
  * depends on the inventory alone, so the lanes stay the same on every machine.
  */
-function laneOrder(input: LaneOrderInput): (a: InventoryEntry, b: InventoryEntry) => number {
-  const position = new Map(input.entries.map((entry, index) => [entry.id, index]));
+function _laneOrder(input: LaneOrderInput): (a: InventoryEntry, b: InventoryEntry) => number {
+  const position = new Map(input.entries.map((entry: InventoryEntry, index: number) => [entry.id, index]));
   const last = (entry: InventoryEntry): number => {
     const writes = resourcesOfTest(entry.test).write.length > 0;
 
     return writes && !input.joinedReaders.has(entry.id) ? 1 : 0;
   };
 
-  return (a, b) => last(a) - last(b) || (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0);
+  return (a: InventoryEntry, b: InventoryEntry) =>
+    last(a) - last(b) || (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0);
 }
 
 export type ShardsOfSelectionInput = Pick<GenerateLanesInput, 'entries' | 'liveChainLanes'> & {
@@ -457,27 +524,42 @@ export type ShardsOfSelectionInput = Pick<GenerateLanesInput, 'entries' | 'liveC
   readonly count: number;
 };
 
-/** The tests of each shard of a selection, in the order of the inventory. The first list is shard 1. */
+/**
+ * The tests of each shard of a selection, in the order of the inventory. The first list is shard 1.
+ */
 export function shardsOfSelection(input: ShardsOfSelectionInput): readonly (readonly InventoryEntry[])[] {
   // The split does not depend on the lanes, so any maximum gives it.
-  const { shardOf } = planRun({ ...input, maximum: 1, shard: { number: 1, count: input.count } });
+  const { shardOf } = planRun({
+    ...input,
+    maximum: 1,
+    shard: {
+      number: 1,
+      count: input.count,
+    },
+  });
 
-  return Array.from({ length: input.count }, (_, index) => {
-    return input.entries.filter((entry) => shardOf.get(entry.id) === index + 1);
+  return Array.from({ length: input.count }, (_: unknown, index: number) => {
+    return input.entries.filter((entry: InventoryEntry) => shardOf.get(entry.id) === index + 1);
   });
 }
 
-/** One line per shard: its number, how many tests it holds, and their IDs in the order of the inventory. */
+/**
+ * One line per shard: its number, how many tests it holds, and their IDs in the order of the inventory.
+ */
 export function shardLines(shards: readonly (readonly InventoryEntry[])[]): readonly string[] {
-  return shards.map((entries, index) => {
+  return shards.map((entries: readonly InventoryEntry[], index: number) => {
     const tests =
-      entries.length === 0 ? 'no test' : `${entries.length} test(s)  ${entries.map((e) => e.id).join(', ')}`;
+      entries.length === 0
+        ? 'no test'
+        : `${entries.length} test(s)  ${entries.map((e: InventoryEntry) => e.id).join(', ')}`;
 
     return `shard ${index + 1} of ${shards.length}  ${tests}`;
   });
 }
 
-/** The lanes of a run: see `planRun`. */
+/**
+ * The lanes of a run: see `planRun`.
+ */
 export function generateLanes(input: GenerateLanesInput): readonly Lane[] {
   return planRun(input).lanes;
 }
@@ -488,14 +570,17 @@ type WholeNumberInput = {
   readonly name: string;
 };
 
-function requireWholeNumber(input: WholeNumberInput): void {
+function _requireWholeNumber(input: WholeNumberInput): void {
   if (!Number.isInteger(input.value) || input.value < 1) {
     throw new TestEngineError(`${input.name} is a whole number, 1 or more: '${String(input.value)}' is not.`);
   }
 }
 
-function requireShard(shard: Shard): void {
-  requireWholeNumber({ value: shard.count, name: 'The number of shards' });
+function _requireShard(shard: Shard): void {
+  _requireWholeNumber({
+    value: shard.count,
+    name: 'The number of shards',
+  });
 
   if (!Number.isInteger(shard.number) || shard.number < 1 || shard.number > shard.count) {
     throw new TestEngineError(
@@ -504,34 +589,43 @@ function requireShard(shard: Shard): void {
   }
 }
 
-/** Reads a shard as a command line writes it: `2/3` is shard 2 of 3. */
+/**
+ * Reads a shard as a command line writes it: `2/3` is shard 2 of 3.
+ */
 export function parseShard(text: string): Shard {
   const match = /^(\d+)\/(\d+)$/.exec(text);
 
   if (match === null) throw new TestEngineError(`A shard is written k/n, as in 2/3: '${text}' is not.`);
 
-  const shard = { number: Number(match[1]), count: Number(match[2]) };
+  const shard = {
+    number: Number(match[1]),
+    count: Number(match[2]),
+  };
 
-  requireShard(shard);
+  _requireShard(shard);
 
   return shard;
 }
 
-/** One line per lane: its number, what its tests share, and its tests in the order they run. */
+/**
+ * One line per lane: its number, what its tests share, and its tests in the order they run.
+ */
 export function laneLines(lanes: readonly Lane[]): readonly string[] {
-  return lanes.map((lane) => {
+  return lanes.map((lane: Lane) => {
     const shared = [
-      ...(lane.ports.length === 0 ? [] : [`port ${describePorts(lane.ports)}`]),
+      ...(lane.ports.length === 0 ? [] : [`port ${_describePorts(lane.ports)}`]),
       ...(lane.liveChains ? [LIVE_CHAINS] : []),
     ];
     const resources = shared.length === 0 ? 'no shared resource' : shared.join(', ');
 
-    return `lane ${lane.number}  ${resources}  ${lane.entries.map((entry) => entry.id).join(' -> ')}`;
+    return `lane ${lane.number}  ${resources}  ${lane.entries.map((entry: InventoryEntry) => entry.id).join(' -> ')}`;
   });
 }
 
-/** Ports for a person to read: a run of neighbours is shown as a range. */
-function describePorts(ports: readonly number[]): string {
+/**
+ * Ports for a person to read: a run of neighbours is shown as a range.
+ */
+function _describePorts(ports: readonly number[]): string {
   const runs: number[][] = [];
 
   for (const port of ports) {
@@ -541,5 +635,5 @@ function describePorts(ports: readonly number[]): string {
     else runs.push([port]);
   }
 
-  return runs.map((run) => (run.length > 2 ? `${run[0]}-${run.at(-1)}` : run.join(','))).join(',');
+  return runs.map((run: number[]) => (run.length > 2 ? `${run[0]}-${run.at(-1)}` : run.join(','))).join(',');
 }

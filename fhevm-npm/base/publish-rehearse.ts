@@ -12,19 +12,17 @@
 // not asked about it, and the audit installs that tarball beside the audited one. Everything else is judged as
 // `publish check --check-npmjs --audit` judges it, peers excluded and guarded the same way.
 
-import type { NpmManifest } from '../manifest.ts';
+import type { GenerationPair, NpmManifest } from '../manifest.ts';
 import type { Violation } from './diagnostics.ts';
-import { type LoadedPackage, type PackageJson, loadPackages } from './npm.ts';
+import type { LoadedPackage, PackageJson } from './npm.ts';
+import type { AuditLevel, AuditNpmRunner, CompanionTarball } from './publish-audit.ts';
+import type { RegistryOptions } from './publish-check.ts';
+import type { Packer } from './publish-pack.ts';
+import { loadPackages } from './npm.ts';
 import { tarballsOutDir } from './pack-tarball.ts';
-import { type AuditLevel, type AuditNpmRunner, type CompanionTarball, auditTarball } from './publish-audit.ts';
-import {
-  type RegistryOptions,
-  auditViolations,
-  checkRegistry,
-  inspectPublishedTarball,
-  tarballPackageJson,
-} from './publish-check.ts';
-import { type Packer, publishPack } from './publish-pack.ts';
+import { auditTarball } from './publish-audit.ts';
+import { auditViolations, checkRegistry, inspectPublishedTarball, tarballPackageJson } from './publish-check.ts';
+import { publishPack } from './publish-pack.ts';
 import { payloadGraph, resolvePayload, topologicalOrder } from './publish-render.ts';
 
 export type RehearsalStep = 'pack' | 'check' | 'registry' | 'audit';
@@ -40,29 +38,46 @@ export type PayloadRehearsal = {
 
 export type ReleaseSet = {
   readonly keys: readonly string[];
-  readonly dropped: readonly { readonly key: string; readonly reason: string }[];
+  readonly dropped: readonly {
+    readonly key: string;
+    readonly reason: string;
+  }[];
 };
 
-/** Every npm-distributed payload in publish order, minus the previous generations and the `--exclude` selections. */
+/**
+ * Every npm-distributed payload in publish order, minus the previous generations and the `--exclude` selections.
+ */
 export function releaseSet(
   manifest: NpmManifest,
   packages: readonly LoadedPackage[],
   excludes: readonly string[],
 ): ReleaseSet {
   const previous = new Map(
-    Object.entries(manifest.generations ?? {}).flatMap(([family, pair]) => {
+    Object.entries(manifest.generations ?? {}).flatMap(([family, pair]: [string, GenerationPair]) => {
       const payload = pair.previous === undefined ? undefined : manifest.packages[pair.previous]?.publishedRelPath;
       return payload === undefined ? [] : [[payload, `previous generation of ${family}`] as const];
     }),
   );
-  const excluded = new Map(excludes.map((selector) => [resolvePayload(packages, selector).key, '--exclude'] as const));
-  const dropped: { key: string; reason: string }[] = [];
-  const keys = topologicalOrder(payloadGraph(packages)).filter((key) => {
+  const excluded = new Map(
+    excludes.map((selector: string) => [resolvePayload(packages, selector).key, '--exclude'] as const),
+  );
+  const dropped: {
+    key: string;
+    reason: string;
+  }[] = [];
+  const keys = topologicalOrder(payloadGraph(packages)).filter((key: string) => {
     const reason = excluded.get(key) ?? previous.get(key);
-    if (reason !== undefined) dropped.push({ key, reason });
+    if (reason !== undefined)
+      dropped.push({
+        key,
+        reason,
+      });
     return reason === undefined;
   });
-  return { keys, dropped };
+  return {
+    keys,
+    dropped,
+  };
 }
 
 export type RehearseOptions = {
@@ -78,28 +93,61 @@ export async function rehearseRelease(
   workspaceRoot: string,
   manifest: NpmManifest,
   options: RehearseOptions,
-): Promise<{ readonly set: ReleaseSet; readonly payloads: readonly PayloadRehearsal[] }> {
+): Promise<{
+  readonly set: ReleaseSet;
+  readonly payloads: readonly PayloadRehearsal[];
+}> {
   const packages = loadPackages(workspaceRoot, manifest);
   const set = releaseSet(manifest, packages, options.excludes);
   const outDir = tarballsOutDir(workspaceRoot, manifest, options.outDir);
 
-  // Every tarball first: a payload's audit needs the tarballs of the set payloads it depends on.
   type Packed =
-    | { readonly pkg: LoadedPackage; readonly tarball: string; readonly shipped: PackageJson }
-    | { readonly pkg: LoadedPackage; readonly error: string };
-  const packed = set.keys.map((key): Packed => {
-    const pkg = packages.find((candidate) => candidate.key === key) as LoadedPackage;
+    | {
+        readonly pkg: LoadedPackage;
+        readonly tarball: string;
+        readonly shipped: PackageJson;
+      }
+    | {
+        readonly pkg: LoadedPackage;
+        readonly error: string;
+      };
+  // Every tarball first: a payload's audit needs the tarballs of the set payloads it depends on.
+  const packed = set.keys.map((key: string): Packed => {
+    const pkg = packages.find((candidate: LoadedPackage) => candidate.key === key) as LoadedPackage;
     try {
-      const tarball = publishPack(workspaceRoot, manifest, key, { outDir, pack: options.pack });
-      return { pkg, tarball, shipped: tarballPackageJson(tarball) };
+      const tarball = publishPack({
+        workspaceRoot,
+        manifest,
+        selector: key,
+        options: {
+          outDir,
+          pack: options.pack,
+        },
+      });
+      return {
+        pkg,
+        tarball,
+        shipped: tarballPackageJson(tarball),
+      };
     } catch (error) {
-      return { pkg, error: error instanceof Error ? error.message : String(error) };
+      return {
+        pkg,
+        error: error instanceof Error ? error.message : String(error),
+      };
     }
   });
   const local = new Map(
-    packed.flatMap((entry) =>
+    packed.flatMap((entry: Packed) =>
       'tarball' in entry && entry.shipped.name !== undefined
-        ? [[entry.shipped.name, { tarball: entry.tarball, shipped: entry.shipped }] as const]
+        ? [
+            [
+              entry.shipped.name,
+              {
+                tarball: entry.tarball,
+                shipped: entry.shipped,
+              },
+            ] as const,
+          ]
         : [],
     ),
   );
@@ -112,28 +160,66 @@ export async function rehearseRelease(
       payloads.push({
         key: pkg.key,
         name,
-        steps: { pack: 'failed', check: 'skipped', registry: 'skipped', audit: 'skipped' },
-        violations: [{ rule: 'rehearse', packageKey: pkg.key, message: `publish pack failed: ${entry.error}` }],
+        steps: {
+          pack: 'failed',
+          check: 'skipped',
+          registry: 'skipped',
+          audit: 'skipped',
+        },
+        violations: [
+          {
+            rule: 'rehearse',
+            packageKey: pkg.key,
+            message: `publish pack failed: ${entry.error}`,
+          },
+        ],
       });
       continue;
     }
-    const base = { key: pkg.key, name, tarball: entry.tarball };
+    const base = {
+      key: pkg.key,
+      name,
+      tarball: entry.tarball,
+    };
 
-    const statics = (await inspectPublishedTarball(workspaceRoot, manifest, pkg.key, { outDir })).violations;
+    const statics = (
+      await inspectPublishedTarball({
+        workspaceRoot,
+        manifest,
+        selector: pkg.key,
+        options: { outDir },
+      })
+    ).violations;
     if (statics.length > 0) {
       payloads.push({
         ...base,
-        steps: { pack: 'passed', check: 'failed', registry: 'skipped', audit: 'skipped' },
+        steps: {
+          pack: 'passed',
+          check: 'failed',
+          registry: 'skipped',
+          audit: 'skipped',
+        },
         violations: statics,
       });
       continue;
     }
 
-    const registry = await checkRegistry(pkg, entry.shipped, packages, options.registry, new Set(local.keys()));
+    const registry = await checkRegistry({
+      pkg,
+      shipped: entry.shipped,
+      packages,
+      registry: options.registry,
+      local: new Set(local.keys()),
+    });
     if (registry.length > 0) {
       payloads.push({
         ...base,
-        steps: { pack: 'passed', check: 'passed', registry: 'failed', audit: 'skipped' },
+        steps: {
+          pack: 'passed',
+          check: 'passed',
+          registry: 'failed',
+          audit: 'skipped',
+        },
         violations: registry,
       });
       continue;
@@ -142,19 +228,35 @@ export async function rehearseRelease(
     const companions = companionTarballs(entry.shipped, local);
     const audit = auditViolations(
       pkg,
-      auditTarball(entry.tarball, entry.shipped, options.auditLevel, options.npm, companions),
+      auditTarball({
+        tarball: entry.tarball,
+        shipped: entry.shipped,
+        level: options.auditLevel,
+        npm: options.npm,
+        companions,
+      }),
       options.auditLevel,
     );
     payloads.push({
       ...base,
-      steps: { pack: 'passed', check: 'passed', registry: 'passed', audit: audit.length > 0 ? 'failed' : 'passed' },
+      steps: {
+        pack: 'passed',
+        check: 'passed',
+        registry: 'passed',
+        audit: audit.length > 0 ? 'failed' : 'passed',
+      },
       violations: audit,
     });
   }
-  return { set, payloads };
+  return {
+    set,
+    payloads,
+  };
 }
 
-/** The set payloads `shipped` depends on, directly or through one another, as tarballs to install beside it. */
+/**
+ * The set payloads `shipped` depends on, directly or through one another, as tarballs to install beside it.
+ */
 export function companionTarballs(
   shipped: PackageJson,
   local: ReadonlyMap<string, CompanionTarball>,
@@ -172,15 +274,21 @@ export function companionTarballs(
   return [...found.values()];
 }
 
-/** One line per payload: the result of each step, in the order they ran. */
+/**
+ * One line per payload: the result of each step, in the order they ran.
+ */
 export function formatRehearsal(payloads: readonly PayloadRehearsal[]): string {
-  const icon: Readonly<Record<StepStatus, string>> = { passed: '✅', failed: '❌', skipped: '⏭️' };
+  const icon: Readonly<Record<StepStatus, string>> = {
+    passed: '✅',
+    failed: '❌',
+    skipped: '⏭️',
+  };
   const steps: readonly RehearsalStep[] = ['pack', 'check', 'registry', 'audit'];
-  const width = Math.max(...payloads.map((payload) => payload.key.length));
+  const width = Math.max(...payloads.map((payload: PayloadRehearsal) => payload.key.length));
   return payloads
     .map(
-      (payload) =>
-        `${payload.key.padEnd(width)}  ${steps.map((step) => `${icon[payload.steps[step]]} ${step}`).join('  ')}`,
+      (payload: PayloadRehearsal) =>
+        `${payload.key.padEnd(width)}  ${steps.map((step: RehearsalStep) => `${icon[payload.steps[step]]} ${step}`).join('  ')}`,
     )
     .join('\n');
 }

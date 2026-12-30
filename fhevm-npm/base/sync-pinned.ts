@@ -16,19 +16,14 @@
 // other entry stay byte for byte. The result is then proven: parsed, it differs from the original in the
 // planned specs and nowhere else.
 
+import type { NpmManifest } from '../manifest.ts';
+import type { LockfileReader } from './checks/pinned-dependencies.ts';
+import type { DependencyField, LoadedPackage } from './npm.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-import type { NpmManifest } from '../manifest.ts';
-import {
-  type LockfileReader,
-  defaultLockfileReader,
-  isNewer,
-  resolvedCopies,
-  versionOfPin,
-} from './checks/pinned-dependencies.ts';
+import { defaultLockfileReader, isNewer, resolvedCopies, versionOfPin } from './checks/pinned-dependencies.ts';
 import { packageJsonKey } from './checks/package-names.ts';
-import { type DependencyField, type LoadedPackage, declarationsByName } from './npm.ts';
+import { declarationsByName } from './npm.ts';
 
 export type PinnedEdit = {
   readonly file: string;
@@ -39,16 +34,22 @@ export type PinnedEdit = {
   readonly to: string;
 };
 
-export type PinRaise = { readonly name: string; readonly from: string; readonly to: string };
+export type PinRaise = {
+  readonly name: string;
+  readonly from: string;
+  readonly to: string;
+};
 
-/** Every pin some lockfile resolves NEWER than, raised to the newest version any lockfile resolves. */
+/**
+ * Every pin some lockfile resolves NEWER than, raised to the newest version any lockfile resolves.
+ */
 export function planPinRaises(
   manifest: NpmManifest,
   packages: readonly LoadedPackage[],
   readLockfile: LockfileReader = defaultLockfileReader,
 ): readonly PinRaise[] {
   const pinned = Object.entries(manifest.dependencies?.pinned ?? {});
-  const copies = packages.flatMap((pkg) => resolvedCopies(pkg, pinned, readLockfile));
+  const copies = packages.flatMap((pkg: LoadedPackage) => resolvedCopies(pkg, pinned, readLockfile));
   const raises: PinRaise[] = [];
   for (const [name, pin] of pinned) {
     const pinnedVersion = versionOfPin(pin);
@@ -56,17 +57,29 @@ export function planPinRaises(
     for (const copy of copies) if (copy.name === name && isNewer(copy.version, newest)) newest = copy.version;
     if (newest === pinnedVersion) continue;
     // The version is the tail of the spec, after any `^`/`~` and any `npm:<name>@` prefix.
-    raises.push({ name, from: pin, to: `${pin.slice(0, pin.length - pinnedVersion.length)}${newest}` });
+    raises.push({
+      name,
+      from: pin,
+      to: `${pin.slice(0, pin.length - pinnedVersion.length)}${newest}`,
+    });
   }
   return raises;
 }
 
-/** The manifest as it reads once `raises` are applied: what the package.json plan must follow. */
+/**
+ * The manifest as it reads once `raises` are applied: what the package.json plan must follow.
+ */
 export function withRaisedPins(manifest: NpmManifest, raises: readonly PinRaise[]): NpmManifest {
   if (raises.length === 0 || manifest.dependencies?.pinned === undefined) return manifest;
   const pinned = { ...manifest.dependencies.pinned };
   for (const raise of raises) pinned[raise.name] = raise.to;
-  return { ...manifest, dependencies: { ...manifest.dependencies, pinned } };
+  return {
+    ...manifest,
+    dependencies: {
+      ...manifest.dependencies,
+      pinned,
+    },
+  };
 }
 
 /**
@@ -75,15 +88,17 @@ export function withRaisedPins(manifest: NpmManifest, raises: readonly PinRaise[
  */
 export function renderPinRaises(file: string, text: string, raises: readonly PinRaise[]): string {
   const lines = text.split('\n');
-  const start = lines.findIndex((line) => /^\s*"pinned":\s*\{\s*$/.test(line));
+  const start = lines.findIndex((line: string) => /^\s*"pinned":\s*\{\s*$/.test(line));
   const indent = /^(\s*)/.exec(lines[start] ?? '')?.[1] ?? '';
-  const end = lines.findIndex((line, index) => index > start && line.startsWith(`${indent}}`));
+  const end = lines.findIndex((line: string, index: number) => index > start && line.startsWith(`${indent}}`));
   if (start === -1 || end === -1) throw new Error(`${file}: expected one "pinned" block written over several lines`);
   for (const raise of raises) {
     const entry = new RegExp(
-      `^(\\s*${escapeRegExp(JSON.stringify(raise.name))}:\\s*)${escapeRegExp(JSON.stringify(raise.from))}(,?\\s*)$`,
+      `^(\\s*${_escapeRegExp(JSON.stringify(raise.name))}:\\s*)${_escapeRegExp(JSON.stringify(raise.from))}(,?\\s*)$`,
     );
-    const hits = lines.flatMap((line, index) => (index > start && index < end && entry.test(line) ? [index] : []));
+    const hits = lines.flatMap((line: string, index: number) =>
+      index > start && index < end && entry.test(line) ? [index] : [],
+    );
     const hit = hits[0];
     if (hits.length !== 1 || hit === undefined) {
       throw new Error(
@@ -104,7 +119,9 @@ export function renderPinRaises(file: string, text: string, raises: readonly Pin
   return updated;
 }
 
-/** Every declaration of a pinned package whose spec differs from the pin, in package then field order. */
+/**
+ * Every declaration of a pinned package whose spec differs from the pin, in package then field order.
+ */
 export function planPinnedSync(manifest: NpmManifest, packages: readonly LoadedPackage[]): readonly PinnedEdit[] {
   const pinned = Object.entries(manifest.dependencies?.pinned ?? {});
   const edits: PinnedEdit[] = [];
@@ -134,18 +151,20 @@ export function planPinnedSync(manifest: NpmManifest, packages: readonly LoadedP
 export function renderPinnedEdits(file: string, text: string, edits: readonly PinnedEdit[]): string {
   const lines = text.split('\n');
   for (const edit of edits) {
-    const opening = new RegExp(`^(\\s*)${escapeRegExp(JSON.stringify(edit.field))}:\\s*\\{\\s*$`);
-    const starts = lines.flatMap((line, index) => (opening.test(line) ? [index] : []));
+    const opening = new RegExp(`^(\\s*)${_escapeRegExp(JSON.stringify(edit.field))}:\\s*\\{\\s*$`);
+    const starts = lines.flatMap((line: string, index: number) => (opening.test(line) ? [index] : []));
     if (starts.length !== 1) {
       throw new Error(`${file}: expected exactly one "${edit.field}" block, found ${String(starts.length)}`);
     }
     const start = starts[0] ?? 0;
     const indent = opening.exec(lines[start] ?? '')?.[1] ?? '';
-    const end = lines.findIndex((line, index) => index > start && line.startsWith(`${indent}}`));
+    const end = lines.findIndex((line: string, index: number) => index > start && line.startsWith(`${indent}}`));
     const entry = new RegExp(
-      `^(\\s*${escapeRegExp(JSON.stringify(edit.name))}:\\s*)${escapeRegExp(JSON.stringify(edit.from))}(,?\\s*)$`,
+      `^(\\s*${_escapeRegExp(JSON.stringify(edit.name))}:\\s*)${_escapeRegExp(JSON.stringify(edit.from))}(,?\\s*)$`,
     );
-    const hits = lines.flatMap((line, index) => (index > start && index < end && entry.test(line) ? [index] : []));
+    const hits = lines.flatMap((line: string, index: number) =>
+      index > start && index < end && entry.test(line) ? [index] : [],
+    );
     const hit = hits[0];
     if (end === -1 || hits.length !== 1 || hit === undefined) {
       throw new Error(
@@ -168,17 +187,22 @@ export function renderPinnedEdits(file: string, text: string, edits: readonly Pi
   return updated;
 }
 
-/** Applies the plan file by file. Every file is rendered and proven before the first one is written. */
+/**
+ * Applies the plan file by file. Every file is rendered and proven before the first one is written.
+ */
 export function applyPinnedEdits(edits: readonly PinnedEdit[]): void {
   const byFile = new Map<string, PinnedEdit[]>();
   for (const edit of edits) byFile.set(edit.file, [...(byFile.get(edit.file) ?? []), edit]);
-  const rendered = [...byFile].map(([file, fileEdits]) => {
+  const rendered = [...byFile].map(([file, fileEdits]: [string, PinnedEdit[]]) => {
     const text = readFileSync(file, 'utf8');
-    return { file, text: renderPinnedEdits(file, text, fileEdits) };
+    return {
+      file,
+      text: renderPinnedEdits(file, text, fileEdits),
+    };
   });
   for (const { file, text } of rendered) writeFileSync(file, text);
 }
 
-function escapeRegExp(text: string): string {
+function _escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

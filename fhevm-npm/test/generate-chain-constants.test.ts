@@ -3,54 +3,89 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import { check, resolveConfig } from 'prettier';
-
 import { parseChainsConfig, renderChainConstants } from '../base/generate-chain-constants.ts';
 
 const COMMIT = 'ff8137fbf40beeec15abae26fca6cf9172052a8c';
-const A = (n: number): string => `0x${n.toString(16).padStart(40, '0')}`;
+const _A = (n: number): string => `0x${n.toString(16).padStart(40, '0')}`;
 
-const GATEWAY = (base: number, legacy = false) => ({
-  ciphertextCommits: { address: A(base + 1) },
-  decryption: { address: A(base + 2) },
-  gatewayConfig: { address: A(base + 3) },
-  inputVerification: { address: A(base + 4) },
-  ...(legacy ? {} : { kmsGeneration: { address: A(base + 5) }, multichainAcl: { address: A(base + 6) } }),
-  pauserSet: { address: A(base + 7) },
+const _GATEWAY = (base: number, legacy = false) => ({
+  ciphertextCommits: { address: _A(base + 1) },
+  decryption: { address: _A(base + 2) },
+  gatewayConfig: { address: _A(base + 3) },
+  inputVerification: { address: _A(base + 4) },
+  ...(legacy
+    ? {}
+    : {
+        kmsGeneration: { address: _A(base + 5) },
+        multichainAcl: { address: _A(base + 6) },
+      }),
+  pauserSet: { address: _A(base + 7) },
 });
 
-const HOST = (base: number, v13: boolean) => ({
-  acl: { address: A(base + 1) },
-  fhevmExecutor: { address: A(base + 2) },
-  hcuLimit: { address: A(base + 3) },
-  inputVerifier: { address: A(base + 4) },
-  ...(v13 ? { kmsGeneration: { address: A(base + 5) } } : {}),
-  kmsVerifier: { address: A(base + 6) },
-  pauserSet: { address: A(base + 7) },
-  ...(v13 ? { protocolConfig: { address: A(base + 8) } } : {}),
+const _HOST = (base: number, v13: boolean) => ({
+  acl: { address: _A(base + 1) },
+  fhevmExecutor: { address: _A(base + 2) },
+  hcuLimit: { address: _A(base + 3) },
+  inputVerifier: { address: _A(base + 4) },
+  ...(v13 ? { kmsGeneration: { address: _A(base + 5) } } : {}),
+  kmsVerifier: { address: _A(base + 6) },
+  pauserSet: { address: _A(base + 7) },
+  ...(v13 ? { protocolConfig: { address: _A(base + 8) } } : {}),
 });
 
-// Sepolia (11155111) is a host of BOTH testnet and devnet, as in the real registry.
-function fixture(mutate: (config: Record<string, unknown>) => void = () => {}): string {
+/**
+ * Sepolia (11155111) is a host of BOTH testnet and devnet, as in the real registry.
+ */
+function _fixture(mutate: (config: Record<string, unknown>) => void = () => {}): string {
   const config: Record<string, unknown> = {
-    source: { repository: 'https://example.invalid/registry', commit: COMMIT, files: [] },
+    source: {
+      repository: 'https://example.invalid/registry',
+      commit: COMMIT,
+      files: [],
+    },
     networks: {
       mainnet: {
         relayerUrl: 'https://relayer.mainnet.example',
-        gateway: { id: 261131, contracts: GATEWAY(0x100) },
-        hosts: { ethereum: { id: 1, contracts: HOST(0x200, true) } },
+        gateway: {
+          id: 261131,
+          contracts: _GATEWAY(0x100),
+        },
+        hosts: {
+          ethereum: {
+            id: 1,
+            contracts: _HOST(0x200, true),
+          },
+        },
       },
       testnet: {
         relayerUrl: 'https://relayer.testnet.example',
-        gateway: { id: 10901, contracts: GATEWAY(0x300) },
+        gateway: {
+          id: 10901,
+          contracts: _GATEWAY(0x300),
+        },
         hosts: {
-          ethereum_sepolia: { id: 11155111, contracts: HOST(0x400, true) },
-          polygon_amoy: { id: 80002, contracts: HOST(0x500, false) },
+          ethereum_sepolia: {
+            id: 11155111,
+            contracts: _HOST(0x400, true),
+          },
+          polygon_amoy: {
+            id: 80002,
+            contracts: _HOST(0x500, false),
+          },
         },
       },
       devnet: {
         relayerUrl: 'https://relayer.devnet.example',
-        gateway: { id: 10900, contracts: GATEWAY(0x600, true) },
-        hosts: { ethereum_sepolia: { id: 11155111, contracts: HOST(0x700, true) } },
+        gateway: {
+          id: 10900,
+          contracts: _GATEWAY(0x600, true),
+        },
+        hosts: {
+          ethereum_sepolia: {
+            id: 11155111,
+            contracts: _HOST(0x700, true),
+          },
+        },
       },
     },
   };
@@ -69,13 +104,13 @@ const GATEWAY_FACES = [
   'multichainAcl',
   'pauserSet',
 ];
-const gatewayLines = (base: number, indent: string, legacy = false): string[] =>
-  GATEWAY_FACES.map((face, i) => [face, i] as const)
-    .filter(([face]) => !legacy || (face !== 'kmsGeneration' && face !== 'multichainAcl'))
-    .map(([face, i]) => `${indent}${face}: { address: '${A(base + i + 1)}' },`);
+const _gatewayLines = (base: number, indent: string, legacy = false): string[] =>
+  GATEWAY_FACES.map((face: string, i: number) => [face, i] as const)
+    .filter(([face]: readonly [string, number]) => !legacy || (face !== 'kmsGeneration' && face !== 'multichainAcl'))
+    .map(([face, i]: readonly [string, number]) => `${indent}${face}: { address: '${_A(base + i + 1)}' },`);
 
 test('renders every group with its relayer, gateway and hosts; optional host contracts omitted', () => {
-  const output = renderChainConstants(parseChainsConfig(fixture()));
+  const output = renderChainConstants(parseChainsConfig(_fixture()));
 
   assert.ok(output.startsWith('// AUTO-GENERATED by `fhevm-npm generate chain-constants`'));
   assert.ok(output.includes(`export const FHEVM_CHAINS_SOURCE_COMMIT = '${COMMIT}';`));
@@ -92,7 +127,7 @@ test('renders every group with its relayer, gateway and hosts; optional host con
       '    gateway: {',
       '      id: 261131,',
       '      contracts: {',
-      ...gatewayLines(0x100, '        '),
+      ..._gatewayLines(0x100, '        '),
       '      },',
       '    },',
       '    hosts: {',
@@ -101,14 +136,14 @@ test('renders every group with its relayer, gateway and hosts; optional host con
       '        id: 1,',
       '        fhevm: {',
       '          contracts: {',
-      `            acl: { address: '${A(0x201)}' },`,
-      `            fhevmExecutor: { address: '${A(0x202)}' },`,
-      `            hcuLimit: { address: '${A(0x203)}' },`,
-      `            inputVerifier: { address: '${A(0x204)}' },`,
-      `            kmsGeneration: { address: '${A(0x205)}' },`,
-      `            kmsVerifier: { address: '${A(0x206)}' },`,
-      `            pauserSet: { address: '${A(0x207)}' },`,
-      `            protocolConfig: { address: '${A(0x208)}' },`,
+      `            acl: { address: '${_A(0x201)}' },`,
+      `            fhevmExecutor: { address: '${_A(0x202)}' },`,
+      `            hcuLimit: { address: '${_A(0x203)}' },`,
+      `            inputVerifier: { address: '${_A(0x204)}' },`,
+      `            kmsGeneration: { address: '${_A(0x205)}' },`,
+      `            kmsVerifier: { address: '${_A(0x206)}' },`,
+      `            pauserSet: { address: '${_A(0x207)}' },`,
+      `            protocolConfig: { address: '${_A(0x208)}' },`,
       '          },',
       '        },',
       '      },',
@@ -119,7 +154,7 @@ test('renders every group with its relayer, gateway and hosts; optional host con
       '    gateway: {',
       '      id: 10901,',
       '      contracts: {',
-      ...gatewayLines(0x300, '        '),
+      ..._gatewayLines(0x300, '        '),
       '      },',
       '    },',
       '    hosts: {',
@@ -128,14 +163,14 @@ test('renders every group with its relayer, gateway and hosts; optional host con
       '        id: 11155111,',
       '        fhevm: {',
       '          contracts: {',
-      `            acl: { address: '${A(0x401)}' },`,
-      `            fhevmExecutor: { address: '${A(0x402)}' },`,
-      `            hcuLimit: { address: '${A(0x403)}' },`,
-      `            inputVerifier: { address: '${A(0x404)}' },`,
-      `            kmsGeneration: { address: '${A(0x405)}' },`,
-      `            kmsVerifier: { address: '${A(0x406)}' },`,
-      `            pauserSet: { address: '${A(0x407)}' },`,
-      `            protocolConfig: { address: '${A(0x408)}' },`,
+      `            acl: { address: '${_A(0x401)}' },`,
+      `            fhevmExecutor: { address: '${_A(0x402)}' },`,
+      `            hcuLimit: { address: '${_A(0x403)}' },`,
+      `            inputVerifier: { address: '${_A(0x404)}' },`,
+      `            kmsGeneration: { address: '${_A(0x405)}' },`,
+      `            kmsVerifier: { address: '${_A(0x406)}' },`,
+      `            pauserSet: { address: '${_A(0x407)}' },`,
+      `            protocolConfig: { address: '${_A(0x408)}' },`,
       '          },',
       '        },',
       '      },',
@@ -144,12 +179,12 @@ test('renders every group with its relayer, gateway and hosts; optional host con
       '        id: 80002,',
       '        fhevm: {',
       '          contracts: {',
-      `            acl: { address: '${A(0x501)}' },`,
-      `            fhevmExecutor: { address: '${A(0x502)}' },`,
-      `            hcuLimit: { address: '${A(0x503)}' },`,
-      `            inputVerifier: { address: '${A(0x504)}' },`,
-      `            kmsVerifier: { address: '${A(0x506)}' },`,
-      `            pauserSet: { address: '${A(0x507)}' },`,
+      `            acl: { address: '${_A(0x501)}' },`,
+      `            fhevmExecutor: { address: '${_A(0x502)}' },`,
+      `            hcuLimit: { address: '${_A(0x503)}' },`,
+      `            inputVerifier: { address: '${_A(0x504)}' },`,
+      `            kmsVerifier: { address: '${_A(0x506)}' },`,
+      `            pauserSet: { address: '${_A(0x507)}' },`,
       '          },',
       '        },',
       '      },',
@@ -160,7 +195,7 @@ test('renders every group with its relayer, gateway and hosts; optional host con
       '    gateway: {',
       '      id: 10900,',
       '      contracts: {',
-      ...gatewayLines(0x600, '        ', true),
+      ..._gatewayLines(0x600, '        ', true),
       '      },',
       '    },',
       '    hosts: {',
@@ -169,14 +204,14 @@ test('renders every group with its relayer, gateway and hosts; optional host con
       '        id: 11155111,',
       '        fhevm: {',
       '          contracts: {',
-      `            acl: { address: '${A(0x701)}' },`,
-      `            fhevmExecutor: { address: '${A(0x702)}' },`,
-      `            hcuLimit: { address: '${A(0x703)}' },`,
-      `            inputVerifier: { address: '${A(0x704)}' },`,
-      `            kmsGeneration: { address: '${A(0x705)}' },`,
-      `            kmsVerifier: { address: '${A(0x706)}' },`,
-      `            pauserSet: { address: '${A(0x707)}' },`,
-      `            protocolConfig: { address: '${A(0x708)}' },`,
+      `            acl: { address: '${_A(0x701)}' },`,
+      `            fhevmExecutor: { address: '${_A(0x702)}' },`,
+      `            hcuLimit: { address: '${_A(0x703)}' },`,
+      `            inputVerifier: { address: '${_A(0x704)}' },`,
+      `            kmsGeneration: { address: '${_A(0x705)}' },`,
+      `            kmsVerifier: { address: '${_A(0x706)}' },`,
+      `            pauserSet: { address: '${_A(0x707)}' },`,
+      `            protocolConfig: { address: '${_A(0x708)}' },`,
       '          },',
       '        },',
       '      },',
@@ -189,9 +224,15 @@ test('renders every group with its relayer, gateway and hosts; optional host con
 });
 
 test('the rendered module is prettier-clean under the workspace style', async () => {
-  const output = renderChainConstants(parseChainsConfig(fixture()));
+  const output = renderChainConstants(parseChainsConfig(_fixture()));
   const options = (await resolveConfig(join(import.meta.dirname, '..', 'anything.ts'))) ?? {};
-  assert.equal(await check(output, { ...options, parser: 'typescript' }), true);
+  assert.equal(
+    await check(output, {
+      ...options,
+      parser: 'typescript',
+    }),
+    true,
+  );
 });
 
 test('renders the real sdk/fhevm-chains.config.json without complaint', () => {
@@ -201,7 +242,7 @@ test('renders the real sdk/fhevm-chains.config.json without complaint', () => {
 });
 
 test('a host name that is not an identifier is quoted', () => {
-  const text = fixture((config) => {
+  const text = _fixture((config: Record<string, unknown>) => {
     const hosts = (config as Mutable).networks.testnet.hosts;
     hosts['polygon-amoy'] = hosts.polygon_amoy;
     delete hosts.polygon_amoy;
@@ -215,55 +256,59 @@ const REJECTIONS: ReadonlyArray<[string, string | ((config: Record<string, unkno
   ['invalid JSON', '{', 'not valid JSON'],
   [
     'a bad commit',
-    (c) => ((c as Mutable).source.commit = 'deadbeef'),
+    (c: Record<string, unknown>) => ((c as Mutable).source.commit = 'deadbeef'),
     '#source.commit: expected a 40-hex registry commit',
   ],
-  ['a missing group', (c) => delete (c as Mutable).networks.devnet, "#networks: missing network group 'devnet'"],
+  [
+    'a missing group',
+    (c: Record<string, unknown>) => delete (c as Mutable).networks.devnet,
+    "#networks: missing network group 'devnet'",
+  ],
   [
     'an unknown group',
-    (c) => ((c as Mutable).networks.staging = (c as Mutable).networks.devnet),
+    (c: Record<string, unknown>) => ((c as Mutable).networks.staging = (c as Mutable).networks.devnet),
     '#networks.staging: unknown network group',
   ],
   [
     'a bad relayer url',
-    (c) => ((c as Mutable).networks.mainnet.relayerUrl = 'relayer'),
+    (c: Record<string, unknown>) => ((c as Mutable).networks.mainnet.relayerUrl = 'relayer'),
     'networks.mainnet.relayerUrl: expected an http(s) URL',
   ],
   [
     'a missing required contract',
-    (c) => delete (c as Mutable).networks.mainnet.hosts.ethereum.contracts.acl,
+    (c: Record<string, unknown>) => delete (c as Mutable).networks.mainnet.hosts.ethereum.contracts.acl,
     "hosts.ethereum.contracts: missing required contract 'acl'",
   ],
   [
     'an unknown contract',
-    (c) => ((c as Mutable).networks.mainnet.gateway.contracts.oracle = { address: A(9) }),
+    (c: Record<string, unknown>) => ((c as Mutable).networks.mainnet.gateway.contracts.oracle = { address: _A(9) }),
     'gateway.contracts.oracle: unknown contract',
   ],
   [
     'a bad address',
-    (c) => ((c as Mutable).networks.mainnet.hosts.ethereum.contracts.acl.address = '0x12'),
+    (c: Record<string, unknown>) => ((c as Mutable).networks.mainnet.hosts.ethereum.contracts.acl.address = '0x12'),
     'contracts.acl.address: expected a 20-byte hex address',
   ],
   [
     'a duplicate chain id within a group',
-    (c) => ((c as Mutable).networks.testnet.hosts.polygon_amoy.id = 11155111),
+    (c: Record<string, unknown>) => ((c as Mutable).networks.testnet.hosts.polygon_amoy.id = 11155111),
     "hosts.polygon_amoy.id: chain id 11155111 already used by 'ethereum_sepolia'",
   ],
   [
     'a non-integer chain id',
-    (c) => ((c as Mutable).networks.mainnet.gateway.id = 1.5),
+    (c: Record<string, unknown>) => ((c as Mutable).networks.mainnet.gateway.id = 1.5),
     'gateway.id: expected a positive integer chain id',
   ],
   [
     'no hosts',
-    (c) => ((c as Mutable).networks.mainnet.hosts = {}),
+    (c: Record<string, unknown>) => ((c as Mutable).networks.mainnet.hosts = {}),
     'networks.mainnet.hosts: expected at least one host chain',
   ],
 ];
 
 for (const [label, mutate, message] of REJECTIONS) {
   test(`refuses ${label} by name`, () => {
-    const text = typeof mutate === 'string' ? mutate : fixture(mutate);
+    const text = typeof mutate === 'string' ? mutate : _fixture(mutate);
     assert.throws(
       () => parseChainsConfig(text),
       (error: unknown) => error instanceof Error && error.message.includes(message),
@@ -277,31 +322,58 @@ test('write mode creates the face; check mode reports missing, identical and dif
   const { generateChainConstants, CHAIN_CONSTANTS_FACE_PATH } = await import('../base/generate-chain-constants.ts');
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-chain-constants-'));
   try {
-    writeFileSync(join(workspace, 'fhevm-chains.config.json'), fixture());
+    writeFileSync(join(workspace, 'fhevm-chains.config.json'), _fixture());
     const face = join(workspace, ...CHAIN_CONSTANTS_FACE_PATH);
 
-    assert.deepEqual(generateChainConstants({ workspaceRoot: workspace, check: true }), {
-      path: face,
-      status: 'missing',
-    });
+    assert.deepEqual(
+      generateChainConstants({
+        workspaceRoot: workspace,
+        check: true,
+      }),
+      {
+        path: face,
+        status: 'missing',
+      },
+    );
 
-    assert.deepEqual(generateChainConstants({ workspaceRoot: workspace, check: false }), {
-      path: face,
-      status: 'identical',
-    });
-    assert.equal(read(face, 'utf8'), renderChainConstants(parseChainsConfig(fixture())));
-    assert.deepEqual(generateChainConstants({ workspaceRoot: workspace, check: true }), {
-      path: face,
-      status: 'identical',
-    });
+    assert.deepEqual(
+      generateChainConstants({
+        workspaceRoot: workspace,
+        check: false,
+      }),
+      {
+        path: face,
+        status: 'identical',
+      },
+    );
+    assert.equal(read(face, 'utf8'), renderChainConstants(parseChainsConfig(_fixture())));
+    assert.deepEqual(
+      generateChainConstants({
+        workspaceRoot: workspace,
+        check: true,
+      }),
+      {
+        path: face,
+        status: 'identical',
+      },
+    );
 
-    writeFileSync(face, read(face, 'utf8').replace(A(0x201), A(0x999)));
-    assert.deepEqual(generateChainConstants({ workspaceRoot: workspace, check: true }), {
-      path: face,
-      status: 'different',
-    });
+    writeFileSync(face, read(face, 'utf8').replace(_A(0x201), _A(0x999)));
+    assert.deepEqual(
+      generateChainConstants({
+        workspaceRoot: workspace,
+        check: true,
+      }),
+      {
+        path: face,
+        status: 'different',
+      },
+    );
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -312,10 +384,17 @@ test('the command refuses a workspace with no chains config, by name', async () 
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-chain-constants-'));
   try {
     assert.throws(
-      () => generateChainConstants({ workspaceRoot: workspace, check: true }),
+      () =>
+        generateChainConstants({
+          workspaceRoot: workspace,
+          check: true,
+        }),
       /fhevm-chains\.config\.json not found — run `fhevm-npm sync fhevm-chains --latest`/,
     );
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });

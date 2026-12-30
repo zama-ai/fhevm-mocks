@@ -1,16 +1,16 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
-import { type LoadedPackage, dependencyFields, declarationsByName } from '../npm.ts';
+import type { LoadedPackage } from '../npm.ts';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { dependencyFields, declarationsByName } from '../npm.ts';
 import { compareVersions, parseVersion } from '../semver.ts';
 import { packageJsonKey } from './package-names.ts';
 
 const MANIFEST_KEY = './npm-manifest.json';
 
 /** The manifests a lockfile mirrors from the tree. Everything under node_modules is resolved output. */
-type LockfileEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
+export type LockfileEntries = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
 export type LockfileReader = (file: string) => LockfileEntries | undefined;
 
@@ -39,11 +39,11 @@ export function validatePinnedDependencies(
         });
       }
     }
-    violations.push(...validateLockfile(pkg, pinned, readLockfile));
+    violations.push(..._validateLockfile(pkg, pinned, readLockfile));
     resolved.push(...resolvedCopies(pkg, pinned, readLockfile));
   }
 
-  violations.push(...validateResolvedVersions(resolved, pinned));
+  violations.push(..._validateResolvedVersions(resolved, pinned));
 
   for (const [name, pin] of pinned) {
     if (declaredSomewhere.has(name)) continue;
@@ -57,10 +57,12 @@ export function validatePinnedDependencies(
   return violations;
 }
 
-// A lockfile copies each workspace manifest's dependency specs into its own `packages` map. Aligning a
-// package.json without regenerating the lock leaves that copy behind, and `npm ci` refuses the mismatch —
-// so an unregenerated lock is a violation of the pin, not a separate bookkeeping problem.
-function validateLockfile(
+/**
+ * A lockfile copies each workspace manifest's dependency specs into its own `packages` map. Aligning a
+ * package.json without regenerating the lock leaves that copy behind, and `npm ci` refuses the mismatch —
+ * so an unregenerated lock is a violation of the pin, not a separate bookkeeping problem.
+ */
+function _validateLockfile(
   pkg: LoadedPackage,
   pinned: readonly (readonly [string, string])[],
   readLockfile: LockfileReader,
@@ -91,12 +93,16 @@ function validateLockfile(
   return violations;
 }
 
-// The pin names the version the workspace develops and releases against: `^1.2.2` says 1.2.2. A range is
-// resolved when a lockfile is written, so a root locked after a newer release silently takes that release instead —
-// the pin then lies about what is installed, and roots locked at different times resolve different copies. Every
-// copy a lockfile resolves for a pinned name — top-level or nested, in an installation root or a consumer fixture,
-// an npm alias under its alias name — must therefore be exactly the pinned version. A newer one means the pin is
-// behind: move it up, so the release carries the most recent package.
+/**
+ * A copy of a pinned package that a lockfile resolves, top-level or nested.
+ *
+ * The pin names the version the workspace develops and releases against: `^1.2.2` says 1.2.2. A range is
+ * resolved when a lockfile is written, so a root locked after a newer release silently takes that release instead —
+ * the pin then lies about what is installed, and roots locked at different times resolve different copies. Every
+ * copy a lockfile resolves for a pinned name — top-level or nested, in an installation root or a consumer fixture,
+ * an npm alias under its alias name — must therefore be exactly the pinned version. A newer one means the pin is
+ * behind: move it up, so the release carries the most recent package.
+ */
 export type ResolvedCopy = {
   readonly name: string;
   readonly version: string;
@@ -113,7 +119,7 @@ export function resolvedCopies(
   const entries = readLockfile(join(pkg.directory, 'package-lock.json'));
   if (entries === undefined) return [];
 
-  const pinnedNames = new Set(pinned.map(([name]) => name));
+  const pinnedNames = new Set(pinned.map(([name]: readonly [string, string]) => name));
   const lockfileKey = pkg.key === '.' ? './package-lock.json' : `${pkg.key}/package-lock.json`;
   const copies: ResolvedCopy[] = [];
 
@@ -125,13 +131,19 @@ export function resolvedCopies(
     const name = entryPath.slice(at + 'node_modules/'.length);
     const version = entry.version;
     if (!pinnedNames.has(name) || typeof version !== 'string') continue;
-    copies.push({ name, version, lockfileKey, entryPath, pkg });
+    copies.push({
+      name,
+      version,
+      lockfileKey,
+      entryPath,
+      pkg,
+    });
   }
 
   return copies;
 }
 
-function validateResolvedVersions(
+function _validateResolvedVersions(
   copies: readonly ResolvedCopy[],
   pinned: readonly (readonly [string, string])[],
 ): readonly Violation[] {
@@ -147,13 +159,15 @@ function validateResolvedVersions(
       packageKey: copy.lockfileKey,
       message: isNewer(copy.version, pinnedVersion)
         ? `'${copy.name}' resolves to ${copy.version} at '${copy.entryPath}', newer than its pin "${pin}": the pin is behind what is installed. Move it to "${pin.replace(pinnedVersion, copy.version)}" in npm-manifest.json#dependencies.pinned, then run 'make sync-pinned'`
-        : `'${copy.name}' resolves to ${copy.version} at '${copy.entryPath}', not the pinned ${pinnedVersion} ("${pin}"). ${relockHint(copy)}`,
+        : `'${copy.name}' resolves to ${copy.version} at '${copy.entryPath}', not the pinned ${pinnedVersion} ("${pin}"). ${_relockHint(copy)}`,
     });
   }
   return violations;
 }
 
-/** `^1.2.2`, `~1.2.2`, `1.2.2` and `npm:@scope/pkg@^1.2.2` all pin 1.2.2. */
+/**
+ * `^1.2.2`, `~1.2.2`, `1.2.2` and `npm:@scope/pkg@^1.2.2` all pin 1.2.2.
+ */
 export function versionOfPin(pin: string): string {
   const range = pin.startsWith('npm:') ? pin.slice(pin.lastIndexOf('@') + 1) : pin;
   return range.replace(/^[~^]/, '');
@@ -165,10 +179,12 @@ export function isNewer(candidate: string, reference: string): boolean {
   return c !== undefined && r !== undefined && compareVersions(c, r) > 0;
 }
 
-// npm keeps a locked version while it still satisfies the range, so a copy that must move is dropped from the lock
-// for npm to resolve it again — `npm update` would be the natural tool, but in a workspace whose members declare
-// the package as a peer it fails with ERESOLVE. A consumer fixture's lock is then regenerated by fhevm-npm.
-function relockHint(copy: ResolvedCopy): string {
+/**
+ * npm keeps a locked version while it still satisfies the range, so a copy that must move is dropped from the lock
+ * for npm to resolve it again — `npm update` would be the natural tool, but in a workspace whose members declare
+ * the package as a peer it fails with ERESOLVE. A consumer fixture's lock is then regenerated by fhevm-npm.
+ */
+function _relockHint(copy: ResolvedCopy): string {
   const drop = `delete its '${copy.entryPath}' entry from ${copy.lockfileKey}`;
   if (copy.pkg.inventory.kind === 'workspace-root') {
     const where = copy.pkg.key === '.' ? 'the repository root' : copy.pkg.key;

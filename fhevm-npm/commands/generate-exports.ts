@@ -1,5 +1,5 @@
+import type { GeneratedExportStatus } from '../base/generate-exports.ts';
 import { relative } from 'node:path';
-
 import { generateExports } from '../base/generate-exports.ts';
 
 export function generateExportsCommand(options: { readonly manifestFile: string; readonly check: boolean }): void {
@@ -11,7 +11,7 @@ export function generateExportsCommand(options: { readonly manifestFile: string;
     return;
   }
 
-  const stale = statuses.filter((output) => output.status !== 'identical');
+  const stale = statuses.filter((output: GeneratedExportStatus) => output.status !== 'identical');
   if (stale.length > 0) {
     for (const output of stale) console.error(`❌ ${display(output.path)} (${output.status})`);
     throw new Error(`Generated exports do not match ${display(options.manifestFile)}`);

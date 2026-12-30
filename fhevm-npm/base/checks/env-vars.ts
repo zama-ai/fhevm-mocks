@@ -8,20 +8,13 @@
 // The sources are read as text, never run. In fhevm-npm every read is found, because a read with a
 // computed name is refused there. Elsewhere, a name that code builds while it runs is not found.
 
-import { readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
+import type { EnvVarUse, SourceFile, ComputedEnvRead } from './env-var-uses.ts';
+import { readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { gitVisibleFiles } from '../repository.ts';
-import {
-  type EnvVarUse,
-  type SourceFile,
-  computedEnvReads,
-  envVarUsesOfFile,
-  isShellScript,
-  shellEnvVarUses,
-} from './env-var-uses.ts';
+import { computedEnvReads, envVarUsesOfFile, isShellScript, shellEnvVarUses } from './env-var-uses.ts';
 
 const RULE = 'R-10';
 const MANIFEST_KEY = './npm-manifest.json';
@@ -69,39 +62,57 @@ export function inspectEnvVars(input: InspectEnvVarsInput): EnvVarsInspection {
   const own = input.manifest.envVarNames ?? [];
   const ofTools = input.manifest.toolEnvVarNames ?? [];
   const listed = [...own, ...ofTools];
-  const files = sourceFiles(input.workspaceRoot);
+  const files = _sourceFiles(input.workspaceRoot);
   const uses = [...files.flatMap(envVarUsesOfFile), ...shellEnvVarUses(files.filter(isShellScript))];
 
   return {
     checkedKeys: listed,
     violations: [
-      ...listViolations({ own, ofTools }),
-      ...unlistedUses({ uses, listed }),
-      ...unusedNames({ uses, listed }),
-      ...computedReads(files),
+      ..._listViolations({
+        own,
+        ofTools,
+      }),
+      ..._unlistedUses({
+        uses,
+        listed,
+      }),
+      ..._unusedNames({
+        uses,
+        listed,
+      }),
+      ..._computedReads(files),
     ],
   };
 }
 
-function violation(message: string, packageKey: string = MANIFEST_KEY): Violation {
-  return { rule: RULE, packageKey, message };
+function _violation(message: string, packageKey: string = MANIFEST_KEY): Violation {
+  return {
+    rule: RULE,
+    packageKey,
+    message,
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // The files
 ////////////////////////////////////////////////////////////////////////////////
 
-function sourceFiles(workspaceRoot: string): readonly SourceFile[] {
+function _sourceFiles(workspaceRoot: string): readonly SourceFile[] {
   return gitVisibleFiles(workspaceRoot)
-    .filter((path) => !NOT_READ.some((pattern) => pattern.test(path)))
-    .flatMap((path) => {
+    .filter((path: string) => !NOT_READ.some((pattern: RegExp) => pattern.test(path)))
+    .flatMap((path: string) => {
       const absolute = join(workspaceRoot, path);
       const stat = statSync(absolute, { throwIfNoEntry: false });
 
       // A path that git lists and that is gone, a folder, or data.
       if (stat === undefined || !stat.isFile() || stat.size > LARGEST_SOURCE_BYTES) return [];
 
-      return [{ path, text: readFileSync(absolute, 'utf8') }];
+      return [
+        {
+          path,
+          text: readFileSync(absolute, 'utf8'),
+        },
+      ];
     });
 }
 
@@ -114,19 +125,27 @@ type ListsInput = {
   readonly ofTools: readonly string[];
 };
 
-function listViolations(input: ListsInput): readonly Violation[] {
+function _listViolations(input: ListsInput): readonly Violation[] {
   const { own, ofTools } = input;
-  const inBoth = own.filter((name) => ofTools.includes(name));
+  const inBoth = own.filter((name: string) => ofTools.includes(name));
 
   return [
-    ...listOrderViolations({ list: own, key: 'envVarNames' }),
-    ...listOrderViolations({ list: ofTools, key: 'toolEnvVarNames' }),
+    ..._listOrderViolations({
+      list: own,
+      key: 'envVarNames',
+    }),
+    ..._listOrderViolations({
+      list: ofTools,
+      key: 'toolEnvVarNames',
+    }),
     ...[...own, ...ofTools]
-      .filter((name) => !LISTED_NAME.test(name))
-      .map((name) =>
-        violation(`'${name}' is not the name of an environment variable, with or without <PLACEHOLDER> parts`),
+      .filter((name: string) => !LISTED_NAME.test(name))
+      .map((name: string) =>
+        _violation(`'${name}' is not the name of an environment variable, with or without <PLACEHOLDER> parts`),
       ),
-    ...inBoth.map((name) => violation(`'${name}' is in envVarNames and in toolEnvVarNames: a variable has one list`)),
+    ...inBoth.map((name: string) =>
+      _violation(`'${name}' is in envVarNames and in toolEnvVarNames: a variable has one list`),
+    ),
   ];
 }
 
@@ -135,28 +154,32 @@ type ListOrderInput = {
   readonly key: string;
 };
 
-/** A list reads in the order of the alphabet, with each name once, so that a name has one place. */
-function listOrderViolations(input: ListOrderInput): readonly Violation[] {
+/**
+ * A list reads in the order of the alphabet, with each name once, so that a name has one place.
+ */
+function _listOrderViolations(input: ListOrderInput): readonly Violation[] {
   const { list, key } = input;
   const sorted = [...new Set(list)].sort();
-  const repeated = [...new Set(list.filter((name, index) => list.indexOf(name) !== index))];
+  const repeated = [...new Set(list.filter((name: string, index: number) => list.indexOf(name) !== index))];
 
   return [
-    ...repeated.map((name) => violation(`${key} holds '${name}' more than once`)),
+    ...repeated.map((name: string) => _violation(`${key} holds '${name}' more than once`)),
     ...(repeated.length === 0 && list.join('\n') !== sorted.join('\n')
-      ? [violation(`${key} is not sorted: expected ${sorted.join(', ')}`)]
+      ? [_violation(`${key} is not sorted: expected ${sorted.join(', ')}`)]
       : []),
   ];
 }
 
-/** The regular expression of a listed name: each placeholder stands for one text or more. */
-function expressionOf(listedName: string): RegExp {
+/**
+ * The regular expression of a listed name: each placeholder stands for one text or more.
+ */
+function _expressionOf(listedName: string): RegExp {
   const escaped = listedName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
   return new RegExp(`^${escaped.replace(PLACEHOLDER, '[A-Z0-9_]+')}$`);
 }
 
-function hasPlaceholder(listedName: string): boolean {
+function _hasPlaceholder(listedName: string): boolean {
   return listedName.includes('<');
 }
 
@@ -169,21 +192,29 @@ type UsesAndListInput = {
   readonly listed: readonly string[];
 };
 
-const VERB_OF_KIND = { read: 'reads', set: 'sets', declared: 'names' } as const;
+const VERB_OF_KIND = {
+  read: 'reads',
+  set: 'sets',
+  declared: 'names',
+} as const;
 
-/** A variable that a file reads, sets or names, and that neither list holds. One violation per file and name. */
-function unlistedUses(input: UsesAndListInput): readonly Violation[] {
-  const expressions = input.listed.map(expressionOf);
-  const prefixesOfPatterns = input.listed.filter(hasPlaceholder).map((name) => name.slice(0, name.indexOf('<')));
+/**
+ * A variable that a file reads, sets or names, and that neither list holds. One violation per file and name.
+ */
+function _unlistedUses(input: UsesAndListInput): readonly Violation[] {
+  const expressions = input.listed.map(_expressionOf);
+  const prefixesOfPatterns = input.listed
+    .filter(_hasPlaceholder)
+    .map((name: string) => name.slice(0, name.indexOf('<')));
   const isListed = (use: EnvVarUse): boolean => {
     // A family of names, known by its start, is listed by a name that starts the same way, then a placeholder.
     if (use.isPrefix) return prefixesOfPatterns.includes(use.name);
 
-    return expressions.some((expression) => expression.test(use.name));
+    return expressions.some((expression: RegExp) => expression.test(use.name));
   };
   const seen = new Set<string>();
 
-  return input.uses.flatMap((use) => {
+  return input.uses.flatMap((use: EnvVarUse) => {
     const key = `${use.file}\n${use.name}`;
 
     if (isListed(use) || seen.has(key)) return [];
@@ -193,7 +224,7 @@ function unlistedUses(input: UsesAndListInput): readonly Violation[] {
     const name = use.isPrefix ? `${use.name}<...>` : use.name;
 
     return [
-      violation(
+      _violation(
         `line ${use.line} ${VERB_OF_KIND[use.kind]} the environment variable ${name}, which npm-manifest.json does ` +
           `not list. Use a listed variable, or add this one to envVarNames, or to toolEnvVarNames when a tool defines it.`,
         `./${use.file}`,
@@ -206,21 +237,25 @@ function unlistedUses(input: UsesAndListInput): readonly Violation[] {
  * A listed name that no file uses. A name with a placeholder is not checked: the names it stands for
  * are built while the code runs, so a file that reads one cannot be found.
  */
-function unusedNames(input: UsesAndListInput): readonly Violation[] {
-  const used = new Set(input.uses.filter((use) => !use.isPrefix).map((use) => use.name));
+function _unusedNames(input: UsesAndListInput): readonly Violation[] {
+  const used = new Set(input.uses.filter((use: EnvVarUse) => !use.isPrefix).map((use: EnvVarUse) => use.name));
 
   return input.listed
-    .filter((name) => !hasPlaceholder(name) && !used.has(name))
-    .map((name) => violation(`'${name}' is listed, and no file reads, sets or names it: remove it from the list`));
+    .filter((name: string) => !_hasPlaceholder(name) && !used.has(name))
+    .map((name: string) =>
+      _violation(`'${name}' is listed, and no file reads, sets or names it: remove it from the list`),
+    );
 }
 
-/** In fhevm-npm, outside its tests, a read of `process.env` names its variable where it reads it. */
-function computedReads(files: readonly SourceFile[]): readonly Violation[] {
+/**
+ * In fhevm-npm, outside its tests, a read of `process.env` names its variable where it reads it.
+ */
+function _computedReads(files: readonly SourceFile[]): readonly Violation[] {
   return files
-    .filter((file) => file.path.startsWith(STRICT_FOLDER) && !file.path.startsWith(STRICT_FOLDER_TESTS))
-    .flatMap((file) => {
-      return computedEnvReads(file).map((read) => {
-        return violation(
+    .filter((file: SourceFile) => file.path.startsWith(STRICT_FOLDER) && !file.path.startsWith(STRICT_FOLDER_TESTS))
+    .flatMap((file: SourceFile) => {
+      return computedEnvReads(file).map((read: ComputedEnvRead) => {
+        return _violation(
           `line ${read.line} reads process.env with a computed name, '${read.expression}': the name of the variable is ` +
             `not written there. ` +
             `Write the name, or read it through a constant whose identifier ends in _VARIABLE and that holds the name.`,

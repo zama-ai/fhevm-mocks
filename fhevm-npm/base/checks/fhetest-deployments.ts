@@ -73,7 +73,7 @@ export type FhetestDeploymentsInspection = {
  */
 export function readFhetestDeployments(workspaceRoot: string): readonly FhetestDeployment[] {
   const document = readJsonObject(join(workspaceRoot, FHETEST_DEPLOYMENTS_FILE));
-  const networks = objectField({
+  const networks = _objectField({
     object: document,
     name: 'networks',
     where: FHETEST_DEPLOYMENTS_FILE,
@@ -85,7 +85,7 @@ export function readFhetestDeployments(workspaceRoot: string): readonly FhetestD
 
     for (const [host, entry] of Object.entries(hosts)) {
       deployments.push(
-        deploymentOf({
+        _deploymentOf({
           group,
           host,
           entry,
@@ -125,7 +125,7 @@ export async function inspectFhetestDeployments(
     if (url === undefined) {
       violations.push(
         violation(
-          missingRpcMessage({
+          _missingRpcMessage({
             chainId: deployment.chainId,
             variable: input.rpcVariableOf(deployment.chainId),
           }),
@@ -143,7 +143,7 @@ export async function inspectFhetestDeployments(
     }
 
     try {
-      const found = await proveDeployment({
+      const found = await _proveDeployment({
         deployment,
         url,
         rpc: input.rpc,
@@ -170,7 +170,7 @@ type MissingRpcMessageInput = {
   readonly variable: string | undefined;
 };
 
-function missingRpcMessage(input: MissingRpcMessageInput): string {
+function _missingRpcMessage(input: MissingRpcMessageInput): string {
   if (input.variable === undefined) {
     return (
       `the test engine knows no RPC URL variable for chain ${String(input.chainId)}: add one to ` +
@@ -196,7 +196,7 @@ type ProveResult = {
   readonly problems: readonly string[];
 };
 
-async function proveDeployment(input: ProveInput): Promise<ProveResult> {
+async function _proveDeployment(input: ProveInput): Promise<ProveResult> {
   const { deployment } = input;
   const chainId = hexToNumber(
     await input.rpc({
@@ -227,9 +227,9 @@ async function proveDeployment(input: ProveInput): Promise<ProveResult> {
     };
   }
 
-  const deployed = await proveDeployedAt(input);
-  const seeded = await orNotFhetest(async (): Promise<ProveResult> => proveSeededAt(input));
-  const named = await orNotFhetest(async (): Promise<ProveResult> => proveContractName(input));
+  const deployed = await _proveDeployedAt(input);
+  const seeded = await _orNotFhetest(async (): Promise<ProveResult> => _proveSeededAt(input));
+  const named = await _orNotFhetest(async (): Promise<ProveResult> => _proveContractName(input));
 
   return {
     proofs: [...deployed.proofs, ...seeded.proofs, ...named.proofs],
@@ -240,7 +240,7 @@ async function proveDeployment(input: ProveInput): Promise<ProveResult> {
 /**
  * The result of a proof, or, when the contract at the address refused a call or answered nothing, that problem.
  */
-async function orNotFhetest(prove: () => Promise<ProveResult>): Promise<ProveResult> {
+async function _orNotFhetest(prove: () => Promise<ProveResult>): Promise<ProveResult> {
   try {
     return await prove();
   } catch (error) {
@@ -253,13 +253,13 @@ async function orNotFhetest(prove: () => Promise<ProveResult>): Promise<ProveRes
   }
 }
 
-async function proveDeployedAt(input: ProveInput): Promise<ProveResult> {
+async function _proveDeployedAt(input: ProveInput): Promise<ProveResult> {
   const block = input.deployment.deployedAtBlock;
-  const before = await hasCode({
+  const before = await _hasCode({
     ...input,
     block: block - 1,
   });
-  const at = await hasCode({
+  const at = await _hasCode({
     ...input,
     block,
   });
@@ -277,9 +277,9 @@ async function proveDeployedAt(input: ProveInput): Promise<ProveResult> {
   };
 }
 
-async function proveSeededAt(input: ProveInput): Promise<ProveResult> {
+async function _proveSeededAt(input: ProveInput): Promise<ProveResult> {
   const block = input.deployment.seededAtBlock;
-  const missingAt = await missingSeededTypes({
+  const missingAt = await _missingSeededTypes({
     ...input,
     block,
   });
@@ -298,7 +298,7 @@ async function proveSeededAt(input: ProveInput): Promise<ProveResult> {
     );
   }
 
-  // Before deployedAtBlock the contract has no code, which proveDeployedAt shows: nothing can be seeded.
+  // Before deployedAtBlock the contract has no code, which _proveDeployedAt shows: nothing can be seeded.
   if (block - 1 < input.deployment.deployedAtBlock) {
     return {
       proofs: [
@@ -308,12 +308,12 @@ async function proveSeededAt(input: ProveInput): Promise<ProveResult> {
     };
   }
 
-  const missingBefore = await missingSeededTypes({
+  const missingBefore = await _missingSeededTypes({
     ...input,
     block: block - 1,
   });
 
-  // proveDeployedAt shows that the contract has code from deployedAtBlock on; no code here contradicts it.
+  // _proveDeployedAt shows that the contract has code from deployedAtBlock on; no code here contradicts it.
   if (missingBefore === undefined) {
     problems.push(`the contract has no code at block ${String(block - 1)}: no seeded value can be read`);
 
@@ -338,8 +338,8 @@ async function proveSeededAt(input: ProveInput): Promise<ProveResult> {
   };
 }
 
-async function proveContractName(input: ProveInput): Promise<ProveResult> {
-  const data = await callFhetest({
+async function _proveContractName(input: ProveInput): Promise<ProveResult> {
+  const data = await _callFhetest({
     ...input,
     block: input.deployment.seededAtBlock,
     signature: 'CONTRACT_NAME()',
@@ -368,7 +368,7 @@ type AtBlockInput = ProveInput & {
   readonly block: number;
 };
 
-async function hasCode(input: AtBlockInput): Promise<boolean> {
+async function _hasCode(input: AtBlockInput): Promise<boolean> {
   const code = await input.rpc({
     url: input.url,
     method: 'eth_getCode',
@@ -387,19 +387,19 @@ async function hasCode(input: AtBlockInput): Promise<boolean> {
  * has no code there: a call to an address without code answers `0x`, which would read as "nothing seeded" for a
  * wrong reason. A wrong entry, not an RPC failure: the caller reports it as a problem of the entry.
  */
-async function missingSeededTypes(input: AtBlockInput): Promise<readonly string[] | undefined> {
-  if (!(await hasCode(input))) return undefined;
+async function _missingSeededTypes(input: AtBlockInput): Promise<readonly string[] | undefined> {
+  if (!(await _hasCode(input))) return undefined;
 
   const missing: string[] = [];
 
   for (const [name, ordinal] of SEEDED_FHE_TYPES) {
-    const data = await callFhetest({
+    const data = await _callFhetest({
       ...input,
       signature: 'hasHandleOf(address,uint8)',
-      data: `0x${HAS_HANDLE_OF_SELECTOR}${word(input.deployment.sender.slice(2))}${word(ordinal.toString(16))}`,
+      data: `0x${HAS_HANDLE_OF_SELECTOR}${_word(input.deployment.sender.slice(2))}${_word(ordinal.toString(16))}`,
     });
 
-    if (!decodeBool(data)) missing.push(name);
+    if (!_decodeBool(data)) missing.push(name);
   }
 
   return missing;
@@ -415,7 +415,7 @@ type CallFhetestInput = AtBlockInput & {
  * One `eth_call` to the deployment at the block. Throws NotFhetestError when the contract reverts or answers
  * nothing: an address that holds another contract, or none, is a wrong entry, not an RPC failure.
  */
-async function callFhetest(input: CallFhetestInput): Promise<string> {
+async function _callFhetest(input: CallFhetestInput): Promise<string> {
   const notFhetest = (what: string): NotFhetestError =>
     new NotFhetestError(
       `the contract at ${input.deployment.address} is not an FHETest: ${input.signature} ${what} at block ` +
@@ -452,11 +452,11 @@ async function callFhetest(input: CallFhetestInput): Promise<string> {
 // ABI and hex
 ////////////////////////////////////////////////////////////////////////////////
 
-function word(hex: string): string {
+function _word(hex: string): string {
   return hex.toLowerCase().padStart(64, '0');
 }
 
-function decodeBool(value: unknown): boolean {
+function _decodeBool(value: unknown): boolean {
   if (typeof value !== 'string' || !/^0x[0-9a-f]{64}$/i.test(value)) {
     throw new Error(`expected an ABI-encoded bool, got ${JSON.stringify(value)}`);
   }
@@ -478,7 +478,7 @@ type ObjectFieldInput = {
   readonly where: string;
 };
 
-function objectField(input: ObjectFieldInput): JsonObject {
+function _objectField(input: ObjectFieldInput): JsonObject {
   const value = input.object[input.name];
 
   if (!isPlainObject(value)) throw new Error(`${input.where}: ${input.name} is not an object`);
@@ -492,7 +492,7 @@ type DeploymentOfInput = {
   readonly entry: unknown;
 };
 
-function deploymentOf(input: DeploymentOfInput): FhetestDeployment {
+function _deploymentOf(input: DeploymentOfInput): FhetestDeployment {
   const key = `${input.group}.${input.host}`;
   const where = `${FHETEST_DEPLOYMENTS_FILE}: networks.${key}`;
 

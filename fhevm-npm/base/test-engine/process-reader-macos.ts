@@ -1,9 +1,8 @@
+import type { EngineProcess, ProcessReader } from './process-reader.ts';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-
 import { TestEngineError } from './errors.ts';
 import { engineGuidAmong } from './guid.ts';
-import type { EngineProcess, ProcessReader } from './process-reader.ts';
 
 // macOS gives a program no file to read another process from, so the engine asks two programs that are
 // part of the system: `ps` for the environment of a process, and `lsof` for the listeners of a port.
@@ -19,13 +18,15 @@ const TOOL_LIMIT_MILLISECONDS = 10_000;
 const PS_OUTPUT_LIMIT_BYTES = 256 * 1024 * 1024;
 
 export const MACOS_READER: ProcessReader = {
-  list: () => processes(['-A']),
-  guidOf: async (pid) => (await processes(['-p', String(pid)]))[0]?.guid,
-  listenersOn,
+  list: () => _processes(['-A']),
+  guidOf: async (pid: number) => (await _processes(['-p', String(pid)]))[0]?.guid,
+  listenersOn: _listenersOn,
 };
 
-/** Runs a program of the system, and returns what it printed. Undefined when it failed or took too long. */
-async function toolOutput(program: string, options: readonly string[]): Promise<string | undefined> {
+/**
+ * Runs a program of the system, and returns what it printed. Undefined when it failed or took too long.
+ */
+async function _toolOutput(program: string, options: readonly string[]): Promise<string | undefined> {
   try {
     const { stdout } = await execFileAsync(program, [...options], {
       encoding: 'utf8',
@@ -63,11 +64,11 @@ type PsLine = {
   readonly command: string;
 };
 
-async function processes(which: readonly string[]): Promise<readonly EngineProcess[]> {
-  const withArguments = new Map((await psLines(which)).map((line) => [line.pid, line]));
-  const withEnvironment = await psLines([...which, '-E']);
+async function _processes(which: readonly string[]): Promise<readonly EngineProcess[]> {
+  const withArguments = new Map((await _psLines(which)).map((line: PsLine) => [line.pid, line]));
+  const withEnvironment = await _psLines([...which, '-E']);
 
-  return withEnvironment.flatMap(({ pid, groupId, command }) => {
+  return withEnvironment.flatMap(({ pid, groupId, command }: PsLine) => {
     const argumentsOnly = withArguments.get(pid);
 
     // Another process took the ID between the two answers, or the process is new: it is not kept.
@@ -76,18 +77,34 @@ async function processes(which: readonly string[]): Promise<readonly EngineProce
     const environment = command.slice(argumentsOnly.command.length).trim().split(/\s+/);
     const guid = engineGuidAmong(environment);
 
-    return guid === undefined ? [] : [{ pid, groupId, guid }];
+    return guid === undefined
+      ? []
+      : [
+          {
+            pid,
+            groupId,
+            guid,
+          },
+        ];
   });
 }
 
-async function psLines(options: readonly string[]): Promise<readonly PsLine[]> {
+async function _psLines(options: readonly string[]): Promise<readonly PsLine[]> {
   // -ww keeps each line whole. ps fails when -p names a process that is gone.
-  const output = (await toolOutput('ps', [...options, '-ww', '-o', 'pid=,pgid=,command='])) ?? '';
+  const output = (await _toolOutput('ps', [...options, '-ww', '-o', 'pid=,pgid=,command='])) ?? '';
 
-  return output.split('\n').flatMap((line) => {
+  return output.split('\n').flatMap((line: string) => {
     const fields = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line);
 
-    return fields === null ? [] : [{ pid: Number(fields[1]), groupId: Number(fields[2]), command: fields[3] ?? '' }];
+    return fields === null
+      ? []
+      : [
+          {
+            pid: Number(fields[1]),
+            groupId: Number(fields[2]),
+            command: fields[3] ?? '',
+          },
+        ];
   });
 }
 
@@ -95,10 +112,12 @@ async function psLines(options: readonly string[]): Promise<readonly PsLine[]> {
 // The listeners of a port: lsof
 ////////////////////////////////////////////////////////////////////////////////
 
-/** The processes that listen on the port. `lsof` prints one process ID per line, and fails when it finds none. */
-async function listenersOn(port: number): Promise<readonly number[]> {
+/**
+ * The processes that listen on the port. `lsof` prints one process ID per line, and fails when it finds none.
+ */
+async function _listenersOn(port: number): Promise<readonly number[]> {
   // -nP keeps addresses and ports as numbers, and -t prints process IDs only.
-  const output = (await toolOutput('lsof', ['-nP', '-t', `-iTCP:${port}`, '-sTCP:LISTEN'])) ?? '';
+  const output = (await _toolOutput('lsof', ['-nP', '-t', `-iTCP:${port}`, '-sTCP:LISTEN'])) ?? '';
 
   return output.split('\n').filter(Boolean).map(Number);
 }

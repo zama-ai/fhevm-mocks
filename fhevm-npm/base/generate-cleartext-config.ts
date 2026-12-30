@@ -28,7 +28,6 @@
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-
 import { isGenerationName } from './generation-names.ts';
 
 export type GeneratedCleartextConfigStatus = {
@@ -41,7 +40,10 @@ export type GenerateCleartextConfigOptions = {
   readonly check: boolean;
 };
 
-type RenderedOutput = { readonly path: string; readonly content: string };
+export type RenderedOutput = {
+  readonly path: string;
+  readonly content: string;
+};
 
 type ConstantEntry = {
   readonly value?: string;
@@ -67,10 +69,17 @@ type LocalhostBlock = {
   readonly generations?: Readonly<Record<string, LocalhostGeneration>>;
 };
 
-type NonceEntry = { readonly nonce: number; readonly address: string; readonly role: string };
+type NonceEntry = {
+  readonly nonce: number;
+  readonly address: string;
+  readonly role: string;
+};
 
 type LocalhostGeneration = {
-  readonly nonces?: { readonly primary?: readonly NonceEntry[]; readonly secondary?: readonly NonceEntry[] };
+  readonly nonces?: {
+    readonly primary?: readonly NonceEntry[];
+    readonly secondary?: readonly NonceEntry[];
+  };
 };
 
 type CleartextConfig = {
@@ -86,63 +95,89 @@ const CONFIG_FILE = CLEARTEXT_CONFIG_FILE;
 /** The generation family the per-generation faces are written into: `host-contracts-cleartext/<gen>/…`. */
 export const CLEARTEXT_CONFIG_FAMILY = 'host-contracts-cleartext';
 
-/** The `appliesTo.generations` list, for the check that compares it with npm-manifest.json#generations. */
+/**
+ * The `appliesTo.generations` list, for the check that compares it with npm-manifest.json#generations.
+ */
 export function cleartextConfigGenerations(workspaceRoot: string): readonly string[] {
-  return loadCleartextConfig(join(workspaceRoot, CONFIG_FILE)).generations;
+  return _loadCleartextConfig(join(workspaceRoot, CONFIG_FILE)).generations;
 }
 
 export function generateCleartextConfig(
   options: GenerateCleartextConfigOptions,
 ): readonly GeneratedCleartextConfigStatus[] {
   const outputs = renderCleartextConfigFaces(options.workspaceRoot);
-  if (options.check) return outputs.map(compareOutput);
+  if (options.check) return outputs.map(_compareOutput);
 
   for (const output of outputs) {
     mkdirSync(dirname(output.path), { recursive: true });
     writeFileSync(output.path, output.content);
   }
-  return outputs.map((output) => ({ path: output.path, status: 'identical' as const }));
+  return outputs.map((output: RenderedOutput) => ({
+    path: output.path,
+    status: 'identical' as const,
+  }));
 }
 
 export function renderCleartextConfigFaces(workspaceRoot: string): readonly RenderedOutput[] {
-  const config = loadCleartextConfig(join(workspaceRoot, CONFIG_FILE));
+  const config = _loadCleartextConfig(join(workspaceRoot, CONFIG_FILE));
   const generation = (gen: string, ...segments: readonly string[]): string =>
     join(workspaceRoot, CLEARTEXT_CONFIG_FAMILY, gen, ...segments);
 
-  const faces = config.generations.flatMap((gen) => {
-    const visible = visibleConstants(config.constants, gen);
+  const faces = config.generations.flatMap((gen: string) => {
+    const visible = _visibleConstants(config.constants, gen);
     return [
-      { path: join(workspaceRoot, ...tsFacePath(gen)), content: renderTsFace(gen, visible) },
+      {
+        path: join(workspaceRoot, ...tsFacePath(gen)),
+        content: _renderTsFace(gen, visible),
+      },
       {
         path: generation(gen, 'pkg', 'src', 'cleartext', 'shared', 'LibFhevmCleartextConfig.sol'),
-        content: renderSolFace(visible),
+        content: _renderSolFace(visible),
       },
-      { path: generation(gen, 'scripts', 'cleartext-config.sh'), content: renderShFace(visible, config.localhost) },
+      {
+        path: generation(gen, 'scripts', 'cleartext-config.sh'),
+        content: _renderShFace(visible, config.localhost),
+      },
     ];
   });
-  return [...faces, ...renderDocFaces(workspaceRoot, config)];
+  return [...faces, ..._renderDocFaces(workspaceRoot, config)];
 }
 
-/** `common-vendored/src/cleartext-config-<gen>.ts`, exported so a consumer can name the file it is synced from. */
+/**
+ * `common-vendored/src/cleartext-config-<gen>.ts`, exported so a consumer can name the file it is synced from.
+ */
 export function tsFacePath(gen: string): readonly string[] {
   return ['common-vendored', 'src', `cleartext-config-${gen}.ts`];
 }
 
-/** A generation's faces: everything unscoped, plus what is scoped to it, in declaration order. */
-function visibleConstants(
+/**
+ * A generation's faces: everything unscoped, plus what is scoped to it, in declaration order.
+ */
+function _visibleConstants(
   constants: ReadonlyMap<string, ConstantEntry>,
   gen: string,
 ): ReadonlyMap<string, ConstantEntry> {
-  return new Map([...constants].filter(([, e]) => e.generations === undefined || e.generations.includes(gen)));
+  return new Map(
+    [...constants].filter(
+      ([, e]: [string, ConstantEntry]) => e.generations === undefined || e.generations.includes(gen),
+    ),
+  );
 }
 
-function compareOutput(output: RenderedOutput): GeneratedCleartextConfigStatus {
-  if (!existsSync(output.path)) return { path: output.path, status: 'missing' };
+function _compareOutput(output: RenderedOutput): GeneratedCleartextConfigStatus {
+  if (!existsSync(output.path))
+    return {
+      path: output.path,
+      status: 'missing',
+    };
   const status = readFileSync(output.path, 'utf8') === output.content ? 'identical' : 'different';
-  return { path: output.path, status };
+  return {
+    path: output.path,
+    status,
+  };
 }
 
-function loadCleartextConfig(configFile: string): CleartextConfig {
+function _loadCleartextConfig(configFile: string): CleartextConfig {
   if (!existsSync(configFile)) throw new Error(`${configFile} not found — it is the cleartext source of truth.`);
   const parsed = JSON.parse(readFileSync(configFile, 'utf8')) as {
     appliesTo?: { generations?: readonly string[] };
@@ -160,17 +195,31 @@ function loadCleartextConfig(configFile: string): CleartextConfig {
 
   const constants = new Map(Object.entries(parsed.constants ?? {}));
   if (constants.size === 0) throw new Error(`${configFile} declares no "constants" — refusing to emit an empty face.`);
-  for (const [name, entry] of constants) validateEntry(name, entry, constants, generations);
+  for (const [name, entry] of constants)
+    _validateEntry({
+      name,
+      entry,
+      declared: constants,
+      generations,
+    });
 
-  return { constants, localhost: validateLocalhost(configFile, parsed.localhost), generations };
+  return {
+    constants,
+    localhost: _validateLocalhost(configFile, parsed.localhost),
+    generations,
+  };
 }
 
-function validateEntry(
-  name: string,
-  entry: ConstantEntry,
-  declared: ReadonlyMap<string, ConstantEntry>,
-  generations: readonly string[],
-): void {
+type ValidateEntryParameters = {
+  readonly name: string;
+  readonly entry: ConstantEntry;
+  readonly declared: ReadonlyMap<string, ConstantEntry>;
+  readonly generations: readonly string[];
+};
+
+function _validateEntry(params: ValidateEntryParameters): void {
+  const { name, entry, declared, generations } = params;
+
   if (!/^[A-Z][A-Z0-9_]*$/.test(name)) throw new Error(`${name}: not a CONSTANT_CASE identifier`);
   if ((entry.value === undefined) === (entry.alias === undefined)) {
     throw new Error(`${name}: exactly one of "value" or "alias" must be present`);
@@ -194,10 +243,10 @@ function validateEntry(
     if (target === undefined) throw new Error(`${name}: aliases ${entry.alias}, which is not declared`);
     // Every face emits the alias as a bare reference to the target's NAME, so the target has to be in every
     // face the alias lands in: an alias may be scoped more narrowly than its target, never more widely.
-    if (!coversScope(target, entry)) {
+    if (!_coversScope(target, entry)) {
       throw new Error(
-        `${name}: aliases ${entry.alias}, which is not declared everywhere ${name} is (${describeScope(entry)} vs ` +
-          `${describeScope(target)}); a target's "generations" must include every generation of its alias`,
+        `${name}: aliases ${entry.alias}, which is not declared everywhere ${name} is (${_describeScope(entry)} vs ` +
+          `${_describeScope(target)}); a target's "generations" must include every generation of its alias`,
       );
     }
   }
@@ -213,20 +262,22 @@ function validateEntry(
   }
 }
 
-/** Whether `target` is visible in every generation `entry` is: unscoped covers all, scoped covers a subset. */
-function coversScope(target: ConstantEntry, entry: ConstantEntry): boolean {
+/**
+ * Whether `target` is visible in every generation `entry` is: unscoped covers all, scoped covers a subset.
+ */
+function _coversScope(target: ConstantEntry, entry: ConstantEntry): boolean {
   if (target.generations === undefined) return true;
   if (entry.generations === undefined) return false;
-  return entry.generations.every((gen) => target.generations?.includes(gen));
+  return entry.generations.every((gen: string) => target.generations?.includes(gen));
 }
 
-function describeScope(entry: ConstantEntry): string {
+function _describeScope(entry: ConstantEntry): string {
   return entry.generations === undefined ? 'every generation' : `generations [${entry.generations.join(', ')}]`;
 }
 
 const ZAMA_LOCAL_FIELDS = ['ACLAddress', 'CoprocessorAddress', 'KMSVerifierAddress'] as const;
 
-function validateLocalhost(configFile: string, localhost: LocalhostBlock | undefined): LocalhostBlock {
+function _validateLocalhost(configFile: string, localhost: LocalhostBlock | undefined): LocalhostBlock {
   if (localhost === undefined) throw new Error(`${configFile} declares no "localhost" block.`);
   for (const key of ['MNEMONIC', 'DEPLOYER_ADDRESS_INDEX', 'DEPLOYER_ADDRESS', 'DEPLOYER_START_NONCE'] as const) {
     if (typeof localhost[key]?.value !== 'string') throw new Error(`localhost.${key}: missing "value"`);
@@ -243,34 +294,38 @@ function validateLocalhost(configFile: string, localhost: LocalhostBlock | undef
 // TypeScript face
 ////////////////////////////////////////////////////////////////////////////////
 
-function renderTsFace(gen: string, constants: ReadonlyMap<string, ConstantEntry>): string {
-  const entries = [...constants].map(([name, entry]) => renderTsEntry(name, entry));
-  return `${tsFaceHeader(gen)}\n${entries.join('\n\n')}\n`;
+function _renderTsFace(gen: string, constants: ReadonlyMap<string, ConstantEntry>): string {
+  const entries = [...constants].map(([name, entry]: [string, ConstantEntry]) => _renderTsEntry(name, entry));
+  return `${_tsFaceHeader(gen)}\n${entries.join('\n\n')}\n`;
 }
 
-function renderTsEntry(name: string, entry: ConstantEntry): string {
+function _renderTsEntry(name: string, entry: ConstantEntry): string {
   const comment = entry.formula === undefined ? '' : `// ${entry.formula}\n`;
-  return `${comment}export const ${name} = ${tsLiteral(entry)};`;
+  return `${comment}export const ${name} = ${_tsLiteral(entry)};`;
 }
 
-function tsLiteral(entry: ConstantEntry): string {
+function _tsLiteral(entry: ConstantEntry): string {
   if (entry.alias !== undefined) return entry.alias;
   const value = entry.value ?? '';
-  if (entry.ts === 'string') return quote(value);
+  if (entry.ts === 'string') return _quote(value);
   return (entry.tsEmit ?? entry.ts) === 'bigint' ? `${value}n` : value;
 }
 
-// Prettier's rule: single quotes unless the value contains one (the HD paths do). No value holds both.
-function quote(value: string): string {
+/**
+ * Prettier's rule: single quotes unless the value contains one (the HD paths do). No value holds both.
+ */
+function _quote(value: string): string {
   if (value.includes("'") && value.includes('"')) throw new Error(`cannot quote a value holding both quote kinds`);
   return value.includes("'") ? `"${value}"` : `'${value}'`;
 }
 
-// Two lines, then a blank one. The second names the generation on purpose: `sync vendored` copies this
-// file into the generation's pkg/ts under the stable name `cleartext-config.ts`, and an unscoped JSON
-// gives every generation the same constants, so without this line two generations' copies would be
-// byte-identical and a copy could not be traced back to the generation that owns it.
-function tsFaceHeader(gen: string): string {
+/**
+ * Two lines, then a blank one. The second names the generation on purpose: `sync vendored` copies this
+ * file into the generation's pkg/ts under the stable name `cleartext-config.ts`, and an unscoped JSON
+ * gives every generation the same constants, so without this line two generations' copies would be
+ * byte-identical and a copy could not be traced back to the generation that owns it.
+ */
+function _tsFaceHeader(gen: string): string {
   return `// AUTO-GENERATED by \`fhevm-npm generate cleartext-config\` from sdk/cleartext-config.json — DO NOT EDIT.
 // The ${gen} TypeScript face.
 `;
@@ -280,20 +335,20 @@ function tsFaceHeader(gen: string): string {
 // Solidity face
 ////////////////////////////////////////////////////////////////////////////////
 
-function renderSolFace(constants: ReadonlyMap<string, ConstantEntry>): string {
-  const entries = [...constants].map(([name, entry]) => renderSolEntry(name, entry));
+function _renderSolFace(constants: ReadonlyMap<string, ConstantEntry>): string {
+  const entries = [...constants].map(([name, entry]: [string, ConstantEntry]) => _renderSolEntry(name, entry));
   return `${SOL_FACE_HEADER}library LibFhevmCleartextConfig {\n${entries.join('\n\n')}\n}\n`;
 }
 
-function renderSolEntry(name: string, entry: ConstantEntry): string {
+function _renderSolEntry(name: string, entry: ConstantEntry): string {
   // The one-line `summary` from the JSON, then the derivation where the JSON records one. The long-form
   // `note` is deliberately NOT emitted: it belongs in the JSON, once, where it is edited.
   const summary = `    /// ${entry.summary}\n`;
   const formula = entry.formula === undefined ? '' : `    // ${entry.formula}\n`;
-  return `${summary}${formula}    ${entry.solidity} internal constant ${name} = ${solLiteral(entry)};`;
+  return `${summary}${formula}    ${entry.solidity} internal constant ${name} = ${_solLiteral(entry)};`;
 }
 
-function solLiteral(entry: ConstantEntry): string {
+function _solLiteral(entry: ConstantEntry): string {
   if (entry.alias !== undefined) return entry.alias;
   const value = entry.value ?? '';
   // An address is a bare (checksummed) literal; everything non-numeric is a double-quoted string.
@@ -318,35 +373,39 @@ pragma solidity ^0.8.24;
 // Shell face
 ////////////////////////////////////////////////////////////////////////////////
 
-function renderShFace(visible: ReadonlyMap<string, ConstantEntry>, l: LocalhostBlock): string {
-  const constants = [...visible].map(([name, entry]) => renderShEntry(name, entry)).join('\n');
+function _renderShFace(visible: ReadonlyMap<string, ConstantEntry>, l: LocalhostBlock): string {
+  const constants = [...visible]
+    .map(([name, entry]: [string, ConstantEntry]) => _renderShEntry(name, entry))
+    .join('\n');
   return `${SH_FACE_HEADER}
 ${constants}
 
 # The localhost deploy recipe. MNEMONIC is the DEPLOY mnemonic — NOT FHEVM_MNEMONIC, which derives the
 # KMS and coprocessor signer pools. Two different strings with two different jobs: swap them and the
 # stack's addresses look right while its signatures never verify.
-MNEMONIC=${shQuote(l.MNEMONIC.value)}
-DEPLOYER_ADDRESS_INDEX=${shQuote(l.DEPLOYER_ADDRESS_INDEX.value)}
-DEPLOYER_ADDRESS=${shQuote(l.DEPLOYER_ADDRESS.value)}
-DEPLOYER_START_NONCE=${shQuote(l.DEPLOYER_START_NONCE.value)}
+MNEMONIC=${_shQuote(l.MNEMONIC.value)}
+DEPLOYER_ADDRESS_INDEX=${_shQuote(l.DEPLOYER_ADDRESS_INDEX.value)}
+DEPLOYER_ADDRESS=${_shQuote(l.DEPLOYER_ADDRESS.value)}
+DEPLOYER_START_NONCE=${_shQuote(l.DEPLOYER_START_NONCE.value)}
 
 # The three addresses ZamaConfig._getLocalConfig() compiles into consumer bytecode, under the names the
 # launchers use. Note ZAMA_LOCAL_COPROCESSOR (ZamaConfig's CoprocessorAddress) IS the FHEVMExecutor.
-ZAMA_LOCAL_ACL=${shQuote(l.zamaConfigLocal['ACLAddress'] ?? '')}
-ZAMA_LOCAL_COPROCESSOR=${shQuote(l.zamaConfigLocal['CoprocessorAddress'] ?? '')}
-ZAMA_LOCAL_KMS_VERIFIER=${shQuote(l.zamaConfigLocal['KMSVerifierAddress'] ?? '')}
+ZAMA_LOCAL_ACL=${_shQuote(l.zamaConfigLocal['ACLAddress'] ?? '')}
+ZAMA_LOCAL_COPROCESSOR=${_shQuote(l.zamaConfigLocal['CoprocessorAddress'] ?? '')}
+ZAMA_LOCAL_KMS_VERIFIER=${_shQuote(l.zamaConfigLocal['KMSVerifierAddress'] ?? '')}
 `;
 }
 
-function renderShEntry(name: string, entry: ConstantEntry): string {
+function _renderShEntry(name: string, entry: ConstantEntry): string {
   const comment = entry.formula === undefined ? '' : `# ${entry.formula}\n`;
-  const literal = entry.alias !== undefined ? `"$${entry.alias}"` : shQuote(entry.value ?? '');
+  const literal = entry.alias !== undefined ? `"$${entry.alias}"` : _shQuote(entry.value ?? '');
   return `${comment}${name}=${literal}`;
 }
 
-// Everything is double-quoted (the HD paths hold single quotes), so nothing the shell expands may appear.
-function shQuote(value: string): string {
+/**
+ * Everything is double-quoted (the HD paths hold single quotes), so nothing the shell expands may appear.
+ */
+function _shQuote(value: string): string {
   if (/["$\\`]/.test(value)) throw new Error(`cannot emit a shell value holding ", $, \\ or a backtick`);
   return `"${value}"`;
 }
@@ -367,6 +426,7 @@ const SH_FACE_HEADER = `#!/usr/bin/env bash
 
 /** The products whose doc has a page of the cleartext values (NR-99), each written in its docs folder. */
 const DOC_FACE_PRODUCTS = ['foundry/forge-fhevm-std', 'hardhat/v3/plugin'] as const;
+type DocFaceProduct = (typeof DOC_FACE_PRODUCTS)[number];
 
 /** The page of a product, relative to its folder. */
 export const CLEARTEXT_DOC_PAGE = ['docs', 'reference', 'cleartext-constants.md'] as const;
@@ -376,43 +436,54 @@ export const CLEARTEXT_DOC_PAGE = ['docs', 'reference', 'cleartext-constants.md'
  * `appliesTo.generations`, which is the generation both products run on. A product with no docs folder has
  * no page, as R-09 makes the folder optional.
  */
-function renderDocFaces(workspaceRoot: string, config: CleartextConfig): readonly RenderedOutput[] {
+function _renderDocFaces(workspaceRoot: string, config: CleartextConfig): readonly RenderedOutput[] {
   const current = [...config.generations].sort(
-    (a, b) => Number.parseInt(a.slice(1), 10) - Number.parseInt(b.slice(1), 10),
+    (a: string, b: string) => Number.parseInt(a.slice(1), 10) - Number.parseInt(b.slice(1), 10),
   )[config.generations.length - 1];
   if (current === undefined) return [];
-  return DOC_FACE_PRODUCTS.filter((folder) => existsSync(join(workspaceRoot, folder, 'docs'))).map((folder) => {
-    const manifest = JSON.parse(readFileSync(join(workspaceRoot, folder, 'pkg', 'package.json'), 'utf8')) as {
-      readonly name: string;
-    };
-    return {
-      path: join(workspaceRoot, folder, ...CLEARTEXT_DOC_PAGE),
-      content: renderDocFace(manifest.name, current, visibleConstants(config.constants, current), config.localhost),
-    };
-  });
+  return DOC_FACE_PRODUCTS.filter((folder: DocFaceProduct) => existsSync(join(workspaceRoot, folder, 'docs'))).map(
+    (folder: DocFaceProduct) => {
+      const manifest = JSON.parse(readFileSync(join(workspaceRoot, folder, 'pkg', 'package.json'), 'utf8')) as {
+        readonly name: string;
+      };
+      return {
+        path: join(workspaceRoot, folder, ...CLEARTEXT_DOC_PAGE),
+        content: _renderDocFace({
+          product: manifest.name,
+          gen: current,
+          visible: _visibleConstants(config.constants, current),
+          l: config.localhost,
+        }),
+      };
+    },
+  );
 }
 
-function renderDocFace(
-  product: string,
-  gen: string,
-  visible: ReadonlyMap<string, ConstantEntry>,
-  l: LocalhostBlock,
-): string {
+type RenderDocFaceParameters = {
+  readonly product: string;
+  readonly gen: string;
+  readonly visible: ReadonlyMap<string, ConstantEntry>;
+  readonly l: LocalhostBlock;
+};
+
+function _renderDocFace(params: RenderDocFaceParameters): string {
+  const { product, gen, visible, l } = params;
+
   const minor = `0.${gen.slice(1)}.`;
-  const version = Object.keys(l.generations ?? {}).find((key) => key.startsWith(minor));
+  const version = Object.keys(l.generations ?? {}).find((key: string) => key.startsWith(minor));
   const deployed = version === undefined ? undefined : l.generations?.[version]?.nonces;
   if (l.chainId === undefined || deployed === undefined) {
     throw new Error(`localhost: the doc page needs "chainId" and "generations" with a ${minor}x entry`);
   }
   const code = (value: string) => `\`${value}\``;
   const row = (cells: readonly string[]) => `| ${cells.join(' | ')} |`;
-  const contracts = [...(deployed.primary ?? []), ...(deployed.secondary ?? [])].map((entry) =>
+  const contracts = [...(deployed.primary ?? []), ...(deployed.secondary ?? [])].map((entry: NonceEntry) =>
     row([code(entry.role), code(entry.address), String(entry.nonce)]),
   );
   const zama = Object.entries(l.zamaConfigLocal)
-    .filter(([name]) => !name.startsWith('_'))
-    .map(([name, address]) => row([code(name), code(address)]));
-  const constants = [...visible].map(([name, entry]) => {
+    .filter(([name]: [string, string]) => !name.startsWith('_'))
+    .map(([name, address]: [string, string]) => row([code(name), code(address)]));
+  const constants = [...visible].map(([name, entry]: [string, ConstantEntry]) => {
     const value = entry.alias === undefined ? code(entry.value ?? '') : `Same as ${code(entry.alias)}`;
     const formula = entry.formula === undefined ? '' : ` Derived as ${code(entry.formula)}.`;
     return row([code(name), value, `${entry.summary}${formula}`]);

@@ -10,23 +10,46 @@ export type VersionApplyOptions = {
   readonly allowDowngrade: boolean;
 };
 
-// `version apply`: plan from versions.json, optionally prove the new versions are not on npmjs.com,
-// then reconcile the derived files unless --dry-run. Writes nothing when there is nothing to reconcile.
+/**
+ * `version apply`: writes the versions of `versions.json` to every file derived from it. With `--dry-run`, only prints
+ * the plan.
+ */
 export async function versionApply(
   workspaceRoot: string,
   manifest: NpmManifest,
   options: VersionApplyOptions,
 ): Promise<void> {
-  const plan = planVersionApply(workspaceRoot, manifest, options.allowDowngrade);
+  // `version apply`: plan from versions.json, optionally prove the new versions are not on npmjs.com,
+  // then reconcile the derived files unless --dry-run. Writes nothing when there is nothing to reconcile.
+  const plan = planVersionApply({
+    workspaceRoot,
+    manifest,
+    allowDowngrade: options.allowDowngrade,
+  });
   const packages = loadPackages(workspaceRoot, manifest);
   console.log(formatPlan(plan, packages));
-  if (options.checkNpmjs) await guardNpmjs(plan.transitions, packages, registryFetch);
-  syncHhV2Constants({ workspaceRoot, check: true }); // hh-v2-constants: throws before any write if hardhat/v2 is gone
+  if (options.checkNpmjs) await guardNpmjs(plan.transitions, packages, _registryFetch);
+  // hh-v2-constants: Hardhat 2 only, delete with hardhat/v2. Throws before any write if hardhat/v2 is gone.
+  syncHhV2Constants({
+    workspaceRoot,
+    check: true,
+  });
   if (options.dryRun || plan.writes.length === 0) return;
-  applyPlan(workspaceRoot, manifest, plan);
-  syncHhV2ConstantsCommand({ workspaceRoot, check: false }); // hh-v2-constants
+  applyPlan({
+    workspaceRoot,
+    manifest,
+    plan,
+  });
+  // hh-v2-constants: Hardhat 2 only, delete with hardhat/v2.
+  syncHhV2ConstantsCommand({
+    workspaceRoot,
+    check: false,
+  });
   // The doc pages show the new version in their generated blocks (NR-103, NR-37).
-  const docs = syncDocVersions({ workspaceRoot, check: false });
+  const docs = syncDocVersions({
+    workspaceRoot,
+    check: false,
+  });
   for (const page of docs.changed) console.log(`✏️ ${page}`);
   for (const violation of docs.violations) console.error(`❌ ${violation}`);
   if (docs.violations.length > 0) process.exitCode = 1;
@@ -36,4 +59,4 @@ export async function versionApply(
   );
 }
 
-const registryFetch = (url: string) => fetch(url, { signal: AbortSignal.timeout(15_000) });
+const _registryFetch = (url: string) => fetch(url, { signal: AbortSignal.timeout(15_000) });

@@ -24,7 +24,7 @@ export type LockfileContent = {
  */
 export function validateLockfileRegistry(lockfiles: readonly LockfileContent[]): readonly Violation[] {
   return lockfiles.flatMap((lockfile: LockfileContent) => {
-    const offending = offendingEntries(lockfile.lockfile);
+    const offending = _offendingEntries(lockfile.lockfile);
 
     if (offending.length === 0) return [];
 
@@ -46,7 +46,7 @@ export function validateLockfileRegistry(lockfiles: readonly LockfileContent[]):
 /**
  * The entries of a lockfile whose `resolved` is an http(s) URL outside the npm registry, as `<path> <url>`.
  */
-function offendingEntries(lockfile: unknown): readonly string[] {
+function _offendingEntries(lockfile: unknown): readonly string[] {
   const packages = isPlainObject(lockfile) ? lockfile.packages : undefined;
 
   if (!isPlainObject(packages)) return [];

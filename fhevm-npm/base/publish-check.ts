@@ -8,20 +8,23 @@
 // agrees: what the tarball brings, peers excluded, has no advisory at or above --audit-level (publish-audit.ts).
 // Read-only throughout: the audit installs into a throwaway directory.
 
+import type { NpmManifest } from '../manifest.ts';
+import type { Violation } from './diagnostics.ts';
+import type { LoadedPackage, PackageJson, DependencyDeclaration } from './npm.ts';
+import type { AuditLevel, AuditNpmRunner, AuditResult, AuditFinding } from './publish-audit.ts';
+import type { RegistryFetch } from './package-versions.ts';
+import type { VersionsFile } from './versions.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-
-import type { NpmManifest } from '../manifest.ts';
 import { packageJsonPath } from './checks/package-names.ts';
-import type { Violation } from './diagnostics.ts';
-import { type LoadedPackage, type PackageJson, dependencyDeclarations, loadPackages } from './npm.ts';
-import { type AuditLevel, type AuditNpmRunner, type AuditResult, auditTarball } from './publish-audit.ts';
+import { dependencyDeclarations, loadPackages } from './npm.ts';
+import { auditTarball } from './publish-audit.ts';
 import { tarballsOutDir } from './pack-tarball.ts';
-import { type RegistryFetch, npmjsPackageUrl, npmjsStatus } from './package-versions.ts';
+import { npmjsPackageUrl, npmjsStatus } from './package-versions.ts';
 import { isNpmDistributedPayload, resolvePayload } from './publish-render.ts';
 import { dependencyRange, parseVersion, satisfiesDependencyRange } from './semver.ts';
-import { type VersionsFile, loadVersions } from './versions.ts';
+import { loadVersions } from './versions.ts';
 
 export const RULE = 'NR-63';
 
@@ -37,18 +40,31 @@ export type PublishCheckInspection = {
   readonly violations: readonly Violation[];
 };
 
-export type AuditOptions = { readonly level: AuditLevel; readonly npm?: AuditNpmRunner };
+export type AuditOptions = {
+  readonly level: AuditLevel;
+  readonly npm?: AuditNpmRunner;
+};
+
+export type InspectPublishedTarballParameters = {
+  readonly workspaceRoot: string;
+  readonly manifest: NpmManifest;
+  readonly selector: string;
+  readonly options?: {
+    readonly outDir?: string;
+    readonly registry?: RegistryOptions;
+    readonly audit?: AuditOptions;
+  };
+};
 
 /**
  * The whole check for one payload; `registry` undefined means static checks only. `audit` needs `registry`: it
  * runs only once the registry has proven every rendered dependency installable.
  */
 export async function inspectPublishedTarball(
-  workspaceRoot: string,
-  manifest: NpmManifest,
-  selector: string,
-  options: { readonly outDir?: string; readonly registry?: RegistryOptions; readonly audit?: AuditOptions } = {},
+  params: InspectPublishedTarballParameters,
 ): Promise<PublishCheckInspection> {
+  const { workspaceRoot, manifest, selector, options = {} } = params;
+
   const packages = loadPackages(workspaceRoot, manifest);
   const pkg = resolvePayload(packages, selector);
   const versions = loadVersions(workspaceRoot);
@@ -61,50 +77,80 @@ export async function inspectPublishedTarball(
   const violations = [
     ...validateNoFileSpecs(pkg, shipped),
     ...validateTarballVersion(pkg, shipped, central),
-    ...validateRenderedRanges(pkg, shipped, packages, versions),
+    ...validateRenderedRanges({
+      pkg,
+      shipped,
+      packages,
+      versions,
+    }),
     ...validateTarballEntryPoints(pkg, shipped, tarballFiles(tarball)),
   ];
-  if (options.registry === undefined || violations.length > 0) return { tarball, violations };
-  const registryViolations = await checkRegistry(pkg, shipped, packages, options.registry);
-  if (options.audit === undefined || registryViolations.length > 0) return { tarball, violations: registryViolations };
-  const audit = auditTarball(tarball, shipped, options.audit.level, options.audit.npm);
-  return { tarball, violations: auditViolations(pkg, audit, options.audit.level) };
+  if (options.registry === undefined || violations.length > 0)
+    return {
+      tarball,
+      violations,
+    };
+  const registryViolations = await checkRegistry({
+    pkg,
+    shipped,
+    packages,
+    registry: options.registry,
+  });
+  if (options.audit === undefined || registryViolations.length > 0)
+    return {
+      tarball,
+      violations: registryViolations,
+    };
+  const audit = auditTarball({
+    tarball,
+    shipped,
+    level: options.audit.level,
+    npm: options.audit.npm,
+  });
+  return {
+    tarball,
+    violations: auditViolations(pkg, audit, options.audit.level),
+  };
 }
 
 export function auditViolations(pkg: LoadedPackage, audit: AuditResult, level: AuditLevel): readonly Violation[] {
   switch (audit.kind) {
     case 'audited':
-      return audit.findings.map((finding) =>
-        violation(
+      return audit.findings.map((finding: AuditFinding) =>
+        _violation(
           pkg,
           `npm audit (--audit-level ${level}): ${finding.name} ${finding.range} is ${finding.severity}: ${finding.advisories.join('; ')}${finding.nodes.length > 0 ? ` [installed at ${finding.nodes.join(', ')}]` : ''}`,
         ),
       );
     case 'peers-installed':
       return [
-        violation(
+        _violation(
           pkg,
           `npm audit: the probe installed peer dependencies (${audit.peers.join(', ')}) despite --legacy-peer-deps, so the audit would judge packages this tarball does not bring; refused`,
         ),
       ];
     case 'failed':
-      return [violation(pkg, `npm audit: 'npm ${audit.step}' failed in the probe project: ${audit.detail}`)];
+      return [_violation(pkg, `npm audit: 'npm ${audit.step}' failed in the probe project: ${audit.detail}`)];
   }
 }
 
-/** npm's tarball name: scope marker dropped, slash to dash, then the version. */
+/**
+ * npm's tarball name: scope marker dropped, slash to dash, then the version.
+ */
 export function tarballFilename(pkg: LoadedPackage, version: string): string {
   const name = (pkg.packageJson.name ?? pkg.key).replace(/^@/, '').replace('/', '-');
   return `${name}-${version}.tgz`;
 }
 
-/** The tarball's file list, package/ prefix stripped, read with tar so nothing is extracted to disk. */
+/**
+ * The tarball's file list, package/ prefix stripped, read with tar so nothing is extracted to disk.
+ */
 export function tarballFiles(tarball: string): readonly string[] {
   return execFileSync('tar', ['-tf', tarball], { encoding: 'utf8' })
     .split('\n')
-    .filter((entry) => entry.startsWith('package/'))
-    .map((entry) => entry.slice('package/'.length))
-    .filter((entry) => entry !== '' && !entry.endsWith('/'));
+    .filter((entry: string) => entry.startsWith('package/'))
+    .map((entry: string) => entry.slice('package/'.length))
+    .filter((entry: string) => entry !== '' && !entry.endsWith('/'));
 }
 
 /**
@@ -118,42 +164,54 @@ export function validateTarballEntryPoints(
   files: readonly string[],
 ): readonly Violation[] {
   return declaredEntryPoints(shipped)
-    .filter((declared) => !isShipped(declared, files))
-    .map((declared) => violation(pkg, `package.json points at '${declared}', which the tarball does not contain`));
+    .filter((declared: string) => !_isShipped(declared, files))
+    .map((declared: string) =>
+      _violation(pkg, `package.json points at '${declared}', which the tarball does not contain`),
+    );
 }
 
-/** `main`, `module`, `types`, `typings`, `browser`, `bin` and every string leaf of `exports`. */
+/**
+ * `main`, `module`, `types`, `typings`, `browser`, `bin` and every string leaf of `exports`.
+ */
 export function declaredEntryPoints(shipped: PackageJson): readonly string[] {
   const record = shipped as unknown as Record<string, unknown>;
-  const fields = ['main', 'module', 'types', 'typings', 'browser'].map((field) => record[field]);
-  const paths = [...fields, ...leafStrings(record['bin']), ...leafStrings(record['exports'])]
-    .filter((value): value is string => typeof value === 'string' && value.startsWith('./'))
-    .map((value) => value.slice('./'.length));
+  const fields = ['main', 'module', 'types', 'typings', 'browser'].map((field: string) => record[field]);
+  const paths = [...fields, ..._leafStrings(record['bin']), ..._leafStrings(record['exports'])]
+    .filter((value: unknown): value is string => typeof value === 'string' && value.startsWith('./'))
+    .map((value: string) => value.slice('./'.length));
   return [...new Set(paths)].sort();
 }
 
-// A subpath pattern ships when at least one packed file matches it; a plain path must be there exactly.
-function isShipped(declared: string, files: readonly string[]): boolean {
+/**
+ * A subpath pattern ships when at least one packed file matches it; a plain path must be there exactly.
+ */
+function _isShipped(declared: string, files: readonly string[]): boolean {
   if (!declared.includes('*')) return files.includes(declared);
-  const pattern = subpathPattern(declared);
-  return files.some((file) => pattern.test(file));
+  const pattern = _subpathPattern(declared);
+  return files.some((file: string) => pattern.test(file));
 }
 
-// In `exports`, `*` is not a filesystem glob: it matches any characters, separators included, so
-// `./src/*` covers `src/cleartext/Arithmetic.sol`. Everything else in the pattern is literal.
-function subpathPattern(declared: string): RegExp {
+/**
+ * In `exports`, `*` is not a filesystem glob: it matches any characters, separators included, so
+ * `./src/*` covers `src/cleartext/Arithmetic.sol`. Everything else in the pattern is literal.
+ */
+function _subpathPattern(declared: string): RegExp {
   const literal = declared.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   return new RegExp(`^${literal.replaceAll('\\*', '.*')}$`);
 }
 
-// `exports` nests conditions arbitrarily deep, and `bin` may be a string or a map; both bottom out in paths.
-function leafStrings(value: unknown): readonly string[] {
+/**
+ * `exports` nests conditions arbitrarily deep, and `bin` may be a string or a map; both bottom out in paths.
+ */
+function _leafStrings(value: unknown): readonly string[] {
   if (typeof value === 'string') return [value];
   if (typeof value !== 'object' || value === null) return [];
-  return Object.values(value).flatMap((nested) => leafStrings(nested));
+  return Object.values(value).flatMap((nested: unknown) => _leafStrings(nested));
 }
 
-/** The package.json inside a tarball, read with tar so nothing is extracted to disk. */
+/**
+ * The package.json inside a tarball, read with tar so nothing is extracted to disk.
+ */
 export function tarballPackageJson(tarball: string): PackageJson {
   const text = execFileSync('tar', ['-xOf', tarball, 'package/package.json'], { encoding: 'utf8' });
   return JSON.parse(text) as PackageJson;
@@ -161,9 +219,12 @@ export function tarballPackageJson(tarball: string): PackageJson {
 
 export function validateNoFileSpecs(pkg: LoadedPackage, shipped: PackageJson): readonly Violation[] {
   return dependencyDeclarations(shipped)
-    .filter((declaration) => declaration.spec.startsWith('file:'))
-    .map((declaration) =>
-      violation(pkg, `tarball ships '${declaration.name}' as "${declaration.spec}" in ${declaration.field}; render it`),
+    .filter((declaration: DependencyDeclaration) => declaration.spec.startsWith('file:'))
+    .map((declaration: DependencyDeclaration) =>
+      _violation(
+        pkg,
+        `tarball ships '${declaration.name}' as "${declaration.spec}" in ${declaration.field}; render it`,
+      ),
     );
 }
 
@@ -173,27 +234,31 @@ export function validateTarballVersion(
   central: string,
 ): readonly Violation[] {
   if (shipped.version === central) return [];
-  return [violation(pkg, `tarball version is ${shipped.version ?? 'missing'}; central version is ${central}`)];
+  return [_violation(pkg, `tarball version is ${shipped.version ?? 'missing'}; central version is ${central}`)];
 }
+
+export type ValidateRenderedRangesParameters = {
+  readonly pkg: LoadedPackage;
+  readonly shipped: PackageJson;
+  readonly packages: readonly LoadedPackage[];
+  readonly versions: VersionsFile;
+};
 
 /**
  * Every dependency on another payload carries exactly the range that payload's central version renders
  * to (rule NR-38). `publish pack` produces those ranges, so this re-derives them rather than trusting
  * the artifact: a hand-edited or stale range is what an independent gate exists to catch.
  */
-export function validateRenderedRanges(
-  pkg: LoadedPackage,
-  shipped: PackageJson,
-  packages: readonly LoadedPackage[],
-  versions: VersionsFile,
-): readonly Violation[] {
-  return renderedDependencies(shipped, packages).flatMap((declaration) => {
+export function validateRenderedRanges(params: ValidateRenderedRangesParameters): readonly Violation[] {
+  const { pkg, shipped, packages, versions } = params;
+
+  return _renderedDependencies(shipped, packages).flatMap((declaration: DependencyDeclaration) => {
     // A surviving `file:` spec is one defect, reported once, by validateNoFileSpecs.
     if (declaration.spec.startsWith('file:')) return [];
-    const expected = expectedRange(declaration.name, packages, versions);
+    const expected = _expectedRange(declaration.name, packages, versions);
     if (expected === undefined || declaration.spec === expected) return [];
     return [
-      violation(
+      _violation(
         pkg,
         `tarball asks for '${declaration.name}' as "${declaration.spec}"; its central version renders to "${expected}"`,
       ),
@@ -201,62 +266,80 @@ export function validateRenderedRanges(
   });
 }
 
-// The payload that publishes under this name, then the range its central version renders to. A name
-// shared by two generations (host-contracts-cleartext) resolves to whichever generation is the member.
-function expectedRange(name: string, packages: readonly LoadedPackage[], versions: VersionsFile): string | undefined {
-  const candidates = packages.filter((pkg) => isNpmDistributedPayload(pkg) && pkg.packageJson.name === name);
-  const target = candidates.find((pkg) => pkg.inventory.member) ?? candidates[0];
+/**
+ * The payload that publishes under this name, then the range its central version renders to. A name
+ * shared by two generations (host-contracts-cleartext) resolves to whichever generation is the member.
+ */
+function _expectedRange(name: string, packages: readonly LoadedPackage[], versions: VersionsFile): string | undefined {
+  const candidates = packages.filter(
+    (pkg: LoadedPackage) => isNpmDistributedPayload(pkg) && pkg.packageJson.name === name,
+  );
+  const target = candidates.find((pkg: LoadedPackage) => pkg.inventory.member) ?? candidates[0];
   const central = target === undefined ? undefined : versions.packages[target.key];
   const parsed = central === undefined ? undefined : parseVersion(central);
   return parsed === undefined ? undefined : dependencyRange(parsed);
 }
 
+export type CheckRegistryParameters = {
+  readonly pkg: LoadedPackage;
+  readonly shipped: PackageJson;
+  readonly packages: readonly LoadedPackage[];
+  readonly registry: RegistryOptions;
+  readonly local?: ReadonlySet<string>;
+};
+
 /**
  * Rendered dependencies must be satisfiable on npmjs.com (retried); the payload's own version must be absent. A
  * dependency named in `local` is satisfied by a tarball packed in the same rehearsal, so the registry is not asked.
  */
-export async function checkRegistry(
-  pkg: LoadedPackage,
-  shipped: PackageJson,
-  packages: readonly LoadedPackage[],
-  registry: RegistryOptions,
-  local: ReadonlySet<string> = new Set(),
-): Promise<readonly Violation[]> {
+export async function checkRegistry(params: CheckRegistryParameters): Promise<readonly Violation[]> {
+  const { pkg, shipped, packages, registry, local = new Set() } = params;
+
   const violations: Violation[] = [];
-  for (const declaration of renderedDependencies(shipped, packages)) {
+  for (const declaration of _renderedDependencies(shipped, packages)) {
     if (local.has(declaration.name)) continue;
-    const satisfied = await withRetry(registry, () =>
-      rangeSatisfied(declaration.name, declaration.spec, registry.fetchRegistry),
+    const satisfied = await _withRetry(registry, () =>
+      _rangeSatisfied(declaration.name, declaration.spec, registry.fetchRegistry),
     );
     if (!satisfied)
-      violations.push(violation(pkg, `npmjs.com has no version of ${declaration.name} satisfying ${declaration.spec}`));
+      violations.push(
+        _violation(pkg, `npmjs.com has no version of ${declaration.name} satisfying ${declaration.spec}`),
+      );
   }
   const name = shipped.name ?? pkg.key;
   const own = await npmjsStatus(name, shipped.version ?? '', registry.fetchRegistry);
   if (own.kind === 'published')
-    violations.push(violation(pkg, `${name}@${shipped.version ?? ''} is already on npmjs.com`));
-  if (own.kind === 'error') violations.push(violation(pkg, `cannot ask npmjs.com about ${name}: ${own.detail}`));
+    violations.push(_violation(pkg, `${name}@${shipped.version ?? ''} is already on npmjs.com`));
+  if (own.kind === 'error') violations.push(_violation(pkg, `cannot ask npmjs.com about ${name}: ${own.detail}`));
   return violations;
 }
 
-// Only the dependencies rendering produced — those naming another npm-distributed payload — are ours to prove.
-function renderedDependencies(shipped: PackageJson, packages: readonly LoadedPackage[]) {
-  const payloadNames = new Set(packages.filter(isNpmDistributedPayload).map((candidate) => candidate.packageJson.name));
-  return dependencyDeclarations(shipped).filter((declaration) => payloadNames.has(declaration.name));
+/**
+ * Only the dependencies rendering produced — those naming another npm-distributed payload — are ours to prove.
+ */
+function _renderedDependencies(shipped: PackageJson, packages: readonly LoadedPackage[]) {
+  const payloadNames = new Set(
+    packages.filter(isNpmDistributedPayload).map((candidate: LoadedPackage) => candidate.packageJson.name),
+  );
+  return dependencyDeclarations(shipped).filter((declaration: DependencyDeclaration) =>
+    payloadNames.has(declaration.name),
+  );
 }
 
-async function rangeSatisfied(name: string, range: string, fetchRegistry: RegistryFetch): Promise<boolean> {
+async function _rangeSatisfied(name: string, range: string, fetchRegistry: RegistryFetch): Promise<boolean> {
   const response = await fetchRegistry(npmjsPackageUrl(name));
   if (response.status !== 200) return false;
   const versions = (await response.json()) as { versions?: Record<string, unknown> };
-  return Object.keys(versions.versions ?? {}).some((published) => {
+  return Object.keys(versions.versions ?? {}).some((published: string) => {
     const parsed = parseVersion(published);
     return parsed !== undefined && satisfiesDependencyRange(parsed, range);
   });
 }
 
-// True as soon as the probe says so; otherwise wait and ask again, `retries` more times.
-async function withRetry(registry: RegistryOptions, probe: () => Promise<boolean>): Promise<boolean> {
+/**
+ * True as soon as the probe says so; otherwise wait and ask again, `retries` more times.
+ */
+async function _withRetry(registry: RegistryOptions, probe: () => Promise<boolean>): Promise<boolean> {
   for (let attempt = 0; ; attempt += 1) {
     if (await probe()) return true;
     if (attempt >= registry.retries) return false;
@@ -264,6 +347,10 @@ async function withRetry(registry: RegistryOptions, probe: () => Promise<boolean
   }
 }
 
-function violation(pkg: LoadedPackage, message: string): Violation {
-  return { rule: RULE, packageKey: packageJsonPath(pkg.key), message };
+function _violation(pkg: LoadedPackage, message: string): Violation {
+  return {
+    rule: RULE,
+    packageKey: packageJsonPath(pkg.key),
+    message,
+  };
 }

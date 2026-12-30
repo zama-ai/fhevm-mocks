@@ -1,18 +1,16 @@
+import type { NpmManifestEntry } from '../manifest.ts';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-
 import { parseCliOptions } from '../cli-options.ts';
-
 import {
   consumerInstallArguments,
   consumerInstallMode,
   describeInstallMode,
   regenerateFixturePackageLock,
 } from '../base/test-consumer.ts';
-import type { NpmManifestEntry } from '../manifest.ts';
 
 test('consumer install arguments select npm install or npm ci', () => {
   assert.deepEqual(consumerInstallArguments(false), ['install', '--install-links', '--no-audit', '--no-fund']);
@@ -29,17 +27,44 @@ test('the install mode is derived from membership and the committed lockfile, no
   });
   const hasLock = (file: string) => file === join('/ws/fixture', 'package-lock.json');
 
-  const isolatedWithLock = consumerInstallMode({ directory: '/ws/fixture', inventory: inventory(false) }, hasLock);
-  assert.deepEqual(isolatedWithLock, { mode: 'committed', reason: 'committed lockfile' });
+  const isolatedWithLock = consumerInstallMode(
+    {
+      directory: '/ws/fixture',
+      inventory: inventory(false),
+    },
+    hasLock,
+  );
+  assert.deepEqual(isolatedWithLock, {
+    mode: 'committed',
+    reason: 'committed lockfile',
+  });
   assert.equal(describeInstallMode(isolatedWithLock), 'committed');
 
   // A member never replays its own lock, even if one were lying around: the installation root owns it.
-  const member = consumerInstallMode({ directory: '/ws/fixture', inventory: inventory(true) }, hasLock);
-  assert.deepEqual(member, { mode: 'fresh', reason: 'workspace member' });
+  const member = consumerInstallMode(
+    {
+      directory: '/ws/fixture',
+      inventory: inventory(true),
+    },
+    hasLock,
+  );
+  assert.deepEqual(member, {
+    mode: 'fresh',
+    reason: 'workspace member',
+  });
   assert.equal(describeInstallMode(member), 'fresh (workspace member)');
 
-  const isolatedWithoutLock = consumerInstallMode({ directory: '/ws/other', inventory: inventory(false) }, hasLock);
-  assert.deepEqual(isolatedWithoutLock, { mode: 'fresh', reason: 'no lockfile' });
+  const isolatedWithoutLock = consumerInstallMode(
+    {
+      directory: '/ws/other',
+      inventory: inventory(false),
+    },
+    hasLock,
+  );
+  assert.deepEqual(isolatedWithoutLock, {
+    mode: 'fresh',
+    reason: 'no lockfile',
+  });
   assert.equal(describeInstallMode(isolatedWithoutLock), 'fresh (no lockfile)');
 });
 
@@ -53,32 +78,47 @@ test('regenerates and validates a consumer lock atomically in a sibling staging 
   writeFileSync(join(local, 'package.json'), '{"name":"local","version":"1.0.0"}\n');
   writeFileSync(
     join(fixture, 'package.json'),
-    `${JSON.stringify({ name: 'consumer', private: true, type: 'module', dependencies: { local: 'file:../local' } }, null, 2)}\n`,
+    `${JSON.stringify(
+      {
+        name: 'consumer',
+        private: true,
+        type: 'module',
+        dependencies: { local: 'file:../local' },
+      },
+      null,
+      2,
+    )}\n`,
   );
   writeFileSync(join(fixture, 'package-lock.json'), '{"old":true}\n');
 
   const calls: string[][] = [];
   try {
-    regenerateFixturePackageLock(fixture, (directory, args) => {
-      calls.push([...args]);
-      assert.notEqual(directory, fixture);
-      assert.equal(dirname(directory), dirname(fixture));
-      if (args[0] !== 'install') return;
-      writeFileSync(
-        join(directory, 'package-lock.json'),
-        `${JSON.stringify(
-          {
-            name: 'consumer',
-            lockfileVersion: 3,
-            packages: {
-              '': { dependencies: { local: 'file:../local' } },
-              'node_modules/local': { version: '1.0.0', resolved: 'file:../local' },
+    regenerateFixturePackageLock({
+      fixtureDirectory: fixture,
+      runner: (directory: string, args: readonly string[]) => {
+        calls.push([...args]);
+        assert.notEqual(directory, fixture);
+        assert.equal(dirname(directory), dirname(fixture));
+        if (args[0] !== 'install') return;
+        writeFileSync(
+          join(directory, 'package-lock.json'),
+          `${JSON.stringify(
+            {
+              name: 'consumer',
+              lockfileVersion: 3,
+              packages: {
+                '': { dependencies: { local: 'file:../local' } },
+                'node_modules/local': {
+                  version: '1.0.0',
+                  resolved: 'file:../local',
+                },
+              },
             },
-          },
-          null,
-          2,
-        )}\n`,
-      );
+            null,
+            2,
+          )}\n`,
+        );
+      },
     });
 
     assert.deepEqual(calls, [
@@ -89,18 +129,23 @@ test('regenerates and validates a consumer lock atomically in a sibling staging 
     const lock = JSON.parse(readFileSync(join(fixture, 'package-lock.json'), 'utf8')) as { lockfileVersion: number };
     assert.equal(lock.lockfileVersion, 3);
     assert.equal(
-      readdirSync(consumerRoot).some((entry) => entry.startsWith('.fhevm-npm-lock-')),
+      readdirSync(consumerRoot).some((entry: string) => entry.startsWith('.fhevm-npm-lock-')),
       false,
     );
     assert.equal(existsSync(join(fixture, `.package-lock.json.${String(process.pid)}.tmp`)), false);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('npm starts from the committed lock by default, and from no lock only when fresh', () => {
-  // What npm finds in the staging copy when `install` runs decides how much moves: with the committed lock,
-  // only what no longer satisfies its range; without one, every dependency to the newest version in range.
+  /**
+   * What npm finds in the staging copy when `install` runs decides how much moves: with the committed lock,
+   * only what no longer satisfies its range; without one, every dependency to the newest version in range.
+   */
   const seenAtInstall = (fresh: boolean): string | undefined => {
     const root = join(tmpdir(), `fhevm-npm-consumer-lock-mode-${String(process.pid)}-${String(Date.now())}`);
     const fixture = join(root, 'test-consumer', 'esm');
@@ -109,21 +154,24 @@ test('npm starts from the committed lock by default, and from no lock only when 
     writeFileSync(join(fixture, 'package-lock.json'), '{"committed":true}\n');
     let seen: string | undefined;
     try {
-      regenerateFixturePackageLock(
-        fixture,
-        (directory, args) => {
+      regenerateFixturePackageLock({
+        fixtureDirectory: fixture,
+        runner: (directory: string, args: readonly string[]) => {
           if (args[0] !== 'install') return;
           const lock = join(directory, 'package-lock.json');
           seen = existsSync(lock) ? readFileSync(lock, 'utf8') : undefined;
           writeFileSync(lock, '{"name":"consumer","lockfileVersion":3,"packages":{"":{}}}\n');
         },
-        [],
-        0,
+        linkedDependencies: [],
+        verbosity: 0,
         fresh,
-      );
+      });
       return seen;
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, {
+        recursive: true,
+        force: true,
+      });
     }
   };
 
@@ -146,7 +194,12 @@ test('keeps the committed lock when regeneration validation fails', () => {
   mkdirSync(fixture, { recursive: true });
   writeFileSync(
     join(fixture, 'package.json'),
-    `${JSON.stringify({ name: 'consumer', private: true, type: 'module', dependencies: { local: 'file:../local' } })}\n`,
+    `${JSON.stringify({
+      name: 'consumer',
+      private: true,
+      type: 'module',
+      dependencies: { local: 'file:../local' },
+    })}\n`,
   );
   const originalLock = '{"preserved":true}\n';
   writeFileSync(join(fixture, 'package-lock.json'), originalLock);
@@ -154,15 +207,21 @@ test('keeps the committed lock when regeneration validation fails', () => {
   try {
     assert.throws(
       () =>
-        regenerateFixturePackageLock(fixture, (directory, args) => {
-          if (args[0] === 'install') {
-            writeFileSync(join(directory, 'package-lock.json'), '{"lockfileVersion":2,"packages":{}}\n');
-          }
+        regenerateFixturePackageLock({
+          fixtureDirectory: fixture,
+          runner: (directory: string, args: readonly string[]) => {
+            if (args[0] === 'install') {
+              writeFileSync(join(directory, 'package-lock.json'), '{"lockfileVersion":2,"packages":{}}\n');
+            }
+          },
         }),
       /must use lockfileVersion 3/,
     );
     assert.equal(readFileSync(join(fixture, 'package-lock.json'), 'utf8'), originalLock);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 });

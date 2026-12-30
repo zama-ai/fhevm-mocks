@@ -1,6 +1,8 @@
 import { syncDocVersions } from '../base/doc-versions.ts';
 
-/** Writes, or with `--check` compares, the generated code blocks of the pages of each product (NR-103). */
+/**
+ * Writes, or with `--check` compares, the generated code blocks of the pages of each product (NR-103).
+ */
 export function syncDocVersionsCommand(input: { readonly workspaceRoot: string; readonly check: boolean }): void {
   const result = syncDocVersions(input);
   if (!input.check) for (const page of result.changed) console.log(`✏️ ${page}`);

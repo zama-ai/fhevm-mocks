@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { hasDetailedOutput, hasProgress, npmVerbosityArguments } from '../base/verbosity.ts';
 
 test('verbosity levels preserve the former verbose behavior at -vv', () => {

@@ -1,7 +1,7 @@
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import { inspectTscMode } from '../base/checks/tsc-mode.ts';
-import type { CheckCommand } from '../base/command.ts';
 
-export const checkTscMode: CheckCommand = (context) => {
+export const checkTscMode: CheckCommand = (context: CommandContext) => {
   const inspection = inspectTscMode(context.workspaceRoot, context.manifest);
   return {
     command: 'check tsc-mode',

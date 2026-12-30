@@ -1,7 +1,7 @@
 import type { NpmManifest } from '../manifest.ts';
+import type { NpmjsCheckedEntry } from '../base/package-versions.ts';
 import { loadPackages } from '../base/npm.ts';
 import {
-  type NpmjsCheckedEntry,
   checkNpmjs,
   formatCheckedPackageVersions,
   formatPackageVersions,
@@ -16,13 +16,16 @@ export type VersionListOptions = {
   readonly json: boolean;
 };
 
-// `version list`: every published payload with its central version (sdk/versions.json) beside the
-// derived package.json one, its channels, and with --check-npmjs what the registry holds.
+/**
+ * `version list`: prints every published payload with its versions and its channels.
+ */
 export async function versionList(
   workspaceRoot: string,
   manifest: NpmManifest,
   options: VersionListOptions,
 ): Promise<void> {
+  // `version list`: every published payload with its central version (sdk/versions.json) beside the
+  // derived package.json one, its channels, and with --check-npmjs what the registry holds.
   const entries = withCentralVersions(
     packageVersionEntries(loadPackages(workspaceRoot, manifest)),
     loadVersions(workspaceRoot),

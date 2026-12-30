@@ -1,11 +1,13 @@
+import type { LockfileReader } from '../base/checks/pinned-dependencies.ts';
+import type { LoadedPackage, PackageJson } from '../base/npm.ts';
+import type { PinnedEdit } from '../base/sync-pinned.ts';
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
-import { type LockfileReader, validatePinnedDependencies } from '../base/checks/pinned-dependencies.ts';
-import type { LoadedPackage, PackageJson } from '../base/npm.ts';
+import { validatePinnedDependencies } from '../base/checks/pinned-dependencies.ts';
 import {
   applyPinnedEdits,
   planPinRaises,
@@ -17,16 +19,42 @@ import {
 import { parseCliOptions } from '../cli-options.ts';
 import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
 
-const PINS = { '@fhevm/sdk': '^0.13.6', '@fhevm/solidity': '^0.13.4' };
+const PINS = {
+  '@fhevm/sdk': '^0.13.6',
+  '@fhevm/solidity': '^0.13.4',
+};
 
-function manifestWithPins(pinned: Record<string, string> = PINS) {
+function _manifestWithPins(pinned: Record<string, string> = PINS) {
   return parseTestNpmManifest({
-    dependencies: { forbidden: ['solhint'], pinned },
-    packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+    dependencies: {
+      forbidden: ['solhint'],
+      pinned,
+    },
+    packageJson: {
+      published: {
+        required: ['name', 'version'],
+        excluded: ['private'],
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-      './plugin': { kind: 'standalone', name: 'plugin-dev', private: true, member: false },
-      './plugin/pkg': { kind: 'standalone', name: 'plugin', private: true, member: false },
+      '.': {
+        kind: 'workspace-root',
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
+      './plugin': {
+        kind: 'standalone',
+        name: 'plugin-dev',
+        private: true,
+        member: false,
+      },
+      './plugin/pkg': {
+        kind: 'standalone',
+        name: 'plugin',
+        private: true,
+        member: false,
+      },
     },
   });
 }
@@ -54,19 +82,25 @@ const pluginSynced = pluginText
   .replace('"@fhevm/solidity": "^0.13.3"', '"@fhevm/solidity": "^0.13.4"');
 
 test('the plan lists every declaration of a pinned package that differs from its pin, and nothing else', () => {
-  const manifest = manifestWithPins();
+  const manifest = _manifestWithPins();
   const packages = [
-    loadedPackage('.', manifest.packages['.']!, { name: 'workspace', private: true }),
+    loadedPackage('.', manifest.packages['.']!, {
+      name: 'workspace',
+      private: true,
+    }),
     loadedPackage('./plugin', manifest.packages['./plugin']!, {
       name: 'plugin-dev',
       private: true,
-      devDependencies: { '@fhevm/sdk': '^0.13.6', typescript: '^5.0.0' },
+      devDependencies: {
+        '@fhevm/sdk': '^0.13.6',
+        typescript: '^5.0.0',
+      },
     }),
     loadedPackage('./plugin/pkg', manifest.packages['./plugin/pkg']!, JSON.parse(pluginText) as PackageJson),
   ];
 
   assert.deepEqual(
-    planPinnedSync(manifest, packages).map(({ packageKey, field, name, from, to }) => ({
+    planPinnedSync(manifest, packages).map(({ packageKey, field, name, from, to }: PinnedEdit) => ({
       packageKey,
       field,
       name,
@@ -100,7 +134,7 @@ test('the plan lists every declaration of a pinned package that differs from its
 });
 
 test('rendering replaces exactly the planned specs and leaves the file otherwise byte for byte', () => {
-  const manifest = manifestWithPins();
+  const manifest = _manifestWithPins();
   const pkg = loadedPackage('./plugin/pkg', manifest.packages['./plugin/pkg']!, JSON.parse(pluginText) as PackageJson);
   const edits = planPinnedSync(manifest, [pkg]);
   assert.equal(renderPinnedEdits('package.json', pluginText, edits), pluginSynced);
@@ -114,7 +148,10 @@ test('rendering replaces exactly the planned specs and leaves the file otherwise
 });
 
 test('rendering rewrites an npm alias spec like any other, and leaves the bare name next to it alone', () => {
-  const manifest = manifestWithPins({ '@scope/pkg': '^1.2.2', '@scope/pkg-prev1': 'npm:@scope/pkg@^1.1.7' });
+  const manifest = _manifestWithPins({
+    '@scope/pkg': '^1.2.2',
+    '@scope/pkg-prev1': 'npm:@scope/pkg@^1.1.7',
+  });
   const text = `{
   "name": "plugin",
   "private": true,
@@ -127,8 +164,18 @@ test('rendering rewrites an npm alias spec like any other, and leaves the bare n
   const pkg = loadedPackage('./plugin/pkg', manifest.packages['./plugin/pkg']!, JSON.parse(text) as PackageJson);
   const edits = planPinnedSync(manifest, [pkg]);
   assert.deepEqual(
-    edits.map(({ name, from, to }) => ({ name, from, to })),
-    [{ name: '@scope/pkg-prev1', from: 'npm:@scope/pkg@^0.13.6', to: 'npm:@scope/pkg@^1.1.7' }],
+    edits.map(({ name, from, to }: PinnedEdit) => ({
+      name,
+      from,
+      to,
+    })),
+    [
+      {
+        name: '@scope/pkg-prev1',
+        from: 'npm:@scope/pkg@^0.13.6',
+        to: 'npm:@scope/pkg@^1.1.7',
+      },
+    ],
   );
   assert.equal(
     renderPinnedEdits('package.json', text, edits),
@@ -147,7 +194,13 @@ test('rendering refuses a file it cannot edit unambiguously, rather than guessin
   };
   // The declaration is not where the plan says it is.
   assert.throws(
-    () => renderPinnedEdits('package.json', pluginText, [{ ...edit, from: '^0.13.2' }]),
+    () =>
+      renderPinnedEdits('package.json', pluginText, [
+        {
+          ...edit,
+          from: '^0.13.2',
+        },
+      ]),
     /expected exactly one "@fhevm\/solidity": "\^0\.13\.2" in "devDependencies", found 0/,
   );
   // A dependency block written on one line has no line to edit.
@@ -161,7 +214,7 @@ test('rendering refuses a file it cannot edit unambiguously, rather than guessin
 test('after a sync the package.json half of check pinned-dependencies passes, and the lockfiles are left alone', () => {
   const root = mkdtempSync(join(tmpdir(), 'sync-pinned-'));
   try {
-    const manifest = manifestWithPins();
+    const manifest = _manifestWithPins();
     const directory = join(root, 'plugin', 'pkg');
     mkdirSync(directory, { recursive: true });
     writeFileSync(join(directory, 'package.json'), pluginText);
@@ -170,12 +223,16 @@ test('after a sync the package.json half of check pinned-dependencies passes, an
     const load = (): LoadedPackage => ({
       key: './plugin/pkg',
       directory,
-      inventory: { ...manifest.packages['./plugin/pkg']!, type: 'esm', browser: false },
+      inventory: {
+        ...manifest.packages['./plugin/pkg']!,
+        type: 'esm',
+        browser: false,
+      },
       packageJson: JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as PackageJson,
     });
 
     const before = validatePinnedDependencies(manifest, [load()]);
-    assert.ok(before.some((v) => v.packageKey === './plugin/pkg/package.json'));
+    assert.ok(before.some((v: Violation) => v.packageKey === './plugin/pkg/package.json'));
 
     applyPinnedEdits(planPinnedSync(manifest, [load()]));
     assert.equal(readFileSync(join(directory, 'package.json'), 'utf8'), pluginSynced);
@@ -183,25 +240,34 @@ test('after a sync the package.json half of check pinned-dependencies passes, an
     // Only the stale lockfile remains: npm's to regenerate, never this command's to edit.
     const after = validatePinnedDependencies(manifest, [load()]);
     assert.deepEqual(
-      after.map((v) => v.packageKey),
+      after.map((v: Violation) => v.packageKey),
       ['./plugin/pkg/package-lock.json'],
     );
     assert.equal(readFileSync(join(directory, 'package-lock.json'), 'utf8'), lockText);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('a pin behind what a lockfile resolves is raised to the newest resolved version, operator and alias kept', () => {
-  const manifest = manifestWithPins({
+  const manifest = _manifestWithPins({
     '@scope/pkg': '^1.2.2',
     '@scope/pkg-prev1': 'npm:@scope/pkg@^1.1.7',
     '@fhevm/solidity': '^0.13.4',
     exact: '5.1.0',
   });
   const packages = [
-    loadedPackage('.', manifest.packages['.']!, { name: 'workspace', private: true }),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, { name: 'plugin-dev', private: true }),
+    loadedPackage('.', manifest.packages['.']!, {
+      name: 'workspace',
+      private: true,
+    }),
+    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+      name: 'plugin-dev',
+      private: true,
+    }),
   ];
   const locks = new Map<string, Record<string, Record<string, unknown>>>([
     [
@@ -209,30 +275,56 @@ test('a pin behind what a lockfile resolves is raised to the newest resolved ver
       {
         '': {},
         'node_modules/@scope/pkg': { version: '1.2.3' },
-        'node_modules/@scope/pkg-prev1': { name: '@scope/pkg', version: '1.1.8' },
+        'node_modules/@scope/pkg-prev1': {
+          name: '@scope/pkg',
+          version: '1.1.8',
+        },
         'node_modules/@fhevm/solidity': { version: '0.13.4' },
         'node_modules/exact': { version: '5.1.1' },
       },
     ],
     [
       '/workspace/plugin/package-lock.json',
-      { '': {}, 'node_modules/dep/node_modules/@scope/pkg': { version: '1.2.4' } },
+      {
+        '': {},
+        'node_modules/dep/node_modules/@scope/pkg': { version: '1.2.4' },
+      },
     ],
   ]);
-  const readLockfile: LockfileReader = (file) => locks.get(file);
+  const readLockfile: LockfileReader = (file: string) => locks.get(file);
 
   assert.deepEqual(planPinRaises(manifest, packages, readLockfile), [
     // The newest copy across every lockfile wins, nested ones included.
-    { name: '@scope/pkg', from: '^1.2.2', to: '^1.2.4' },
-    { name: '@scope/pkg-prev1', from: 'npm:@scope/pkg@^1.1.7', to: 'npm:@scope/pkg@^1.1.8' },
-    { name: 'exact', from: '5.1.0', to: '5.1.1' },
+    {
+      name: '@scope/pkg',
+      from: '^1.2.2',
+      to: '^1.2.4',
+    },
+    {
+      name: '@scope/pkg-prev1',
+      from: 'npm:@scope/pkg@^1.1.7',
+      to: 'npm:@scope/pkg@^1.1.8',
+    },
+    {
+      name: 'exact',
+      from: '5.1.0',
+      to: '5.1.1',
+    },
   ]);
 });
 
 test('a pin at or ahead of every resolved copy is not raised', () => {
-  const manifest = manifestWithPins({ '@scope/pkg': '^1.2.3' });
-  const packages = [loadedPackage('.', manifest.packages['.']!, { name: 'workspace', private: true })];
-  const readLockfile = () => ({ '': {}, 'node_modules/@scope/pkg': { version: '1.2.2' } });
+  const manifest = _manifestWithPins({ '@scope/pkg': '^1.2.3' });
+  const packages = [
+    loadedPackage('.', manifest.packages['.']!, {
+      name: 'workspace',
+      private: true,
+    }),
+  ];
+  const readLockfile = () => ({
+    '': {},
+    'node_modules/@scope/pkg': { version: '1.2.2' },
+  });
   // An OLDER copy is a lockfile left behind, npm's to re-lock; lowering the pin to it would undo a deliberate move.
   assert.deepEqual(planPinRaises(manifest, packages, readLockfile), []);
 });
@@ -248,25 +340,48 @@ test('raising rewrites only the pinned lines of npm-manifest.json, and the packa
   }
 }
 `;
-  const raises = [{ name: '@scope/pkg', from: '^1.2.2', to: '^1.2.3' }];
+  const raises = [
+    {
+      name: '@scope/pkg',
+      from: '^1.2.2',
+      to: '^1.2.3',
+    },
+  ];
   assert.equal(
     renderPinRaises('npm-manifest.json', text, raises),
     text.replace('"@scope/pkg": "^1.2.2"', '"@scope/pkg": "^1.2.3"'),
   );
   assert.throws(
-    () => renderPinRaises('npm-manifest.json', text, [{ name: '@scope/pkg', from: '^1.2.1', to: '^1.2.3' }]),
+    () =>
+      renderPinRaises('npm-manifest.json', text, [
+        {
+          name: '@scope/pkg',
+          from: '^1.2.1',
+          to: '^1.2.3',
+        },
+      ]),
     /expected exactly one "@scope\/pkg": "\^1\.2\.1" in "pinned", found 0/,
   );
 
-  const manifest = manifestWithPins({ '@scope/pkg': '^1.2.2' });
+  const manifest = _manifestWithPins({ '@scope/pkg': '^1.2.2' });
   const pkg = loadedPackage('./plugin', manifest.packages['./plugin']!, {
     name: 'plugin-dev',
     private: true,
     devDependencies: { '@scope/pkg': '^1.2.2' },
   });
   assert.deepEqual(
-    planPinnedSync(withRaisedPins(manifest, raises), [pkg]).map(({ name, from, to }) => ({ name, from, to })),
-    [{ name: '@scope/pkg', from: '^1.2.2', to: '^1.2.3' }],
+    planPinnedSync(withRaisedPins(manifest, raises), [pkg]).map(({ name, from, to }: PinnedEdit) => ({
+      name,
+      from,
+      to,
+    })),
+    [
+      {
+        name: '@scope/pkg',
+        from: '^1.2.2',
+        to: '^1.2.3',
+      },
+    ],
   );
 });
 

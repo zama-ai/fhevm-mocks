@@ -1,3 +1,4 @@
+import type { CurlRunner, Downloader, GhRunner } from '../base/vendored-download.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
@@ -13,11 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import {
-  type CurlRunner,
-  type Downloader,
-  type GhRunner,
   PinnedTreeDownloadError,
   anonymousThenGhDownloader,
   archiveUrl,
@@ -36,7 +33,7 @@ const source = {
  * A downloader serving a tarball shaped like GitHub's: one `<repo>-<commit>` root wrapping the tree.
  * Nothing in these tests reaches the network.
  */
-function servingArchive(files: Readonly<Record<string, string>>, rootName = `fhevm-${source.commit}`): Downloader {
+function _servingArchive(files: Readonly<Record<string, string>>, rootName = `fhevm-${source.commit}`): Downloader {
   const staging = mkdtempSync(join(tmpdir(), 'fhevm-npm-archive-'));
   for (const [path, content] of Object.entries(files)) {
     const file = join(staging, rootName, path);
@@ -45,7 +42,7 @@ function servingArchive(files: Readonly<Record<string, string>>, rootName = `fhe
   }
   const archive = join(staging, 'prepared.tar.gz');
   execFileSync('tar', ['-czf', archive, '-C', staging, rootName]);
-  return (_url, destination) => {
+  return (_url: string, destination: string) => {
     copyFileSync(archive, destination);
   };
 }
@@ -55,14 +52,32 @@ test('the archive URL is the GitHub API tarball at the exact commit, which serve
     archiveUrl(source),
     'https://api.github.com/repos/zama-ai/fhevm/tarball/ac18e49ea85dd3c26788fc66f9ac0ea7cfe48519',
   );
-  assert.equal(archiveUrl({ ...source, repository: 'https://github.com/zama-ai/fhevm.git' }), archiveUrl(source));
-  assert.equal(archiveUrl({ ...source, repository: 'https://github.com/zama-ai/fhevm/' }), archiveUrl(source));
+  assert.equal(
+    archiveUrl({
+      ...source,
+      repository: 'https://github.com/zama-ai/fhevm.git',
+    }),
+    archiveUrl(source),
+  );
+  assert.equal(
+    archiveUrl({
+      ...source,
+      repository: 'https://github.com/zama-ai/fhevm/',
+    }),
+    archiveUrl(source),
+  );
 });
 
 test('the default downloader asks the authenticated GitHub CLI for the archive and writes it to the destination', () => {
-  const calls: { readonly args: readonly string[]; readonly output: string }[] = [];
-  const run: GhRunner = (args, output) => {
-    calls.push({ args, output });
+  const calls: {
+    readonly args: readonly string[];
+    readonly output: string;
+  }[] = [];
+  const run: GhRunner = (args: readonly string[], output: string) => {
+    calls.push({
+      args,
+      output,
+    });
   };
 
   ghDownloader(run)(archiveUrl(source), '/scratch/source.tar.gz');
@@ -99,12 +114,18 @@ test('a failed download is a PinnedTreeDownloadError that says which token can r
 });
 
 test('the default downloader reads a public repository anonymously first, so CI needs no token for it', () => {
-  const curlCalls: { readonly url: string; readonly output: string }[] = [];
+  const curlCalls: {
+    readonly url: string;
+    readonly output: string;
+  }[] = [];
   const ghCalls: (readonly string[])[] = [];
-  const curl: CurlRunner = (url, output) => {
-    curlCalls.push({ url, output });
+  const curl: CurlRunner = (url: string, output: string) => {
+    curlCalls.push({
+      url,
+      output,
+    });
   };
-  const gh: GhRunner = (args) => {
+  const gh: GhRunner = (args: readonly string[]) => {
     ghCalls.push(args);
   };
 
@@ -124,7 +145,7 @@ test('the default downloader falls back to the authenticated GitHub CLI when the
   const curl: CurlRunner = () => {
     throw new Error('curl: (22) The requested URL returned error: 404');
   };
-  const gh: GhRunner = (args) => {
+  const gh: GhRunner = (args: readonly string[]) => {
     ghCalls.push(args);
   };
 
@@ -137,7 +158,11 @@ test('the default downloader falls back to the authenticated GitHub CLI when the
 
 test('a non-github source is refused, because only that host can be downloaded without git', () => {
   assert.throws(
-    () => archiveUrl({ ...source, repository: 'https://gitlab.com/zama-ai/fhevm' }),
+    () =>
+      archiveUrl({
+        ...source,
+        repository: 'https://gitlab.com/zama-ai/fhevm',
+      }),
     /only github\.com sources/,
   );
 });
@@ -148,7 +173,7 @@ test('the requested subtree is extracted, and only it', () => {
     const tree = downloadPinnedTree(
       source,
       scratch,
-      servingArchive({
+      _servingArchive({
         'host-contracts/contracts/ACL.sol': 'acl',
         'host-contracts/contracts/shared/Constants.sol': 'constants',
         'host-contracts/README.md': 'not part of the subtree',
@@ -158,7 +183,10 @@ test('the requested subtree is extracted, and only it', () => {
     assert.equal(readFileSync(join(tree, 'ACL.sol'), 'utf8'), 'acl');
     assert.equal(readFileSync(join(tree, 'shared', 'Constants.sol'), 'utf8'), 'constants');
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratch, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -166,11 +194,14 @@ test('a subtree the archive does not contain is reported against the pin that na
   const scratch = mkdtempSync(join(tmpdir(), 'fhevm-npm-dl-'));
   try {
     assert.throws(
-      () => downloadPinnedTree(source, scratch, servingArchive({ 'somewhere/else/A.sol': 'x' })),
+      () => downloadPinnedTree(source, scratch, _servingArchive({ 'somewhere/else/A.sol': 'x' })),
       /host-contracts\/contracts does not exist in https:\/\/github\.com\/zama-ai\/fhevm at ac18e49/,
     );
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratch, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -178,26 +209,47 @@ test('withPinnedTree downloads a commit once and serves every later call from th
   const cacheRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-cache-'));
   try {
     let downloads = 0;
-    const counting: Downloader = (url, destination) => {
+    const counting: Downloader = (url: string, destination: string) => {
       downloads += 1;
-      servingArchive({
+      _servingArchive({
         'host-contracts/contracts/A.sol': 'x',
         'library-solidity/config/ZamaConfig.sol': 'config',
       })(url, destination);
     };
 
-    const first = withPinnedTree(source, (tree) => tree, counting, cacheRoot);
+    const first = withPinnedTree({
+      source,
+      body: (tree: string) => tree,
+      download: counting,
+      cacheRoot,
+    });
     assert.equal(downloads, 1);
     assert.equal(existsSync(first), true, 'the cached tree must outlive the call');
     assert.equal(readFileSync(join(first, 'A.sol'), 'utf8'), 'x');
 
     // Same commit, another subtree: the entry the config vendoring adds costs nothing extra.
-    const config = withPinnedTree({ ...source, from: 'library-solidity/config' }, (tree) => tree, counting, cacheRoot);
+    const config = withPinnedTree({
+      source: {
+        ...source,
+        from: 'library-solidity/config',
+      },
+      body: (tree: string) => tree,
+      download: counting,
+      cacheRoot,
+    });
     assert.equal(downloads, 1, 'a second subtree of a cached commit was downloaded again');
     assert.equal(readFileSync(join(config, 'ZamaConfig.sol'), 'utf8'), 'config');
 
     // A different commit is a different slot.
-    withPinnedTree({ ...source, commit: 'b'.repeat(40) }, () => undefined, counting, cacheRoot);
+    withPinnedTree({
+      source: {
+        ...source,
+        commit: 'b'.repeat(40),
+      },
+      body: () => undefined,
+      download: counting,
+      cacheRoot,
+    });
     assert.equal(downloads, 2);
 
     // Only the extracted tree is kept: the 40 MB archive is not.
@@ -205,13 +257,21 @@ test('withPinnedTree downloads a commit once and serves every later call from th
     assert.deepEqual(slots, [`zama-ai-fhevm-${source.commit}`, `zama-ai-fhevm-${'b'.repeat(40)}`]);
     assert.deepEqual(readdirSync(join(cacheRoot, slots[0]!)).sort(), ['extracted', 'file-count']);
   } finally {
-    rmSync(cacheRoot, { recursive: true, force: true });
+    rmSync(cacheRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
-/** Deletes every file under the directory and keeps the directories, as macOS does in its temp directory. */
-function deleteFilesAndKeepDirectories(directory: string): void {
-  for (const entry of readdirSync(directory, { recursive: true, withFileTypes: true })) {
+/**
+ * Deletes every file under the directory and keeps the directories, as macOS does in its temp directory.
+ */
+function _deleteFilesAndKeepDirectories(directory: string): void {
+  for (const entry of readdirSync(directory, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
     if (!entry.isDirectory()) rmSync(join(entry.parentPath, entry.name));
   }
 }
@@ -220,9 +280,9 @@ test('withPinnedTree downloads a commit again when its slot lost files and kept 
   const cacheRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-cache-'));
   try {
     let downloads = 0;
-    const counting: Downloader = (url, destination) => {
+    const counting: Downloader = (url: string, destination: string) => {
       downloads += 1;
-      servingArchive({
+      _servingArchive({
         'host-contracts/contracts/A.sol': 'x',
         'host-contracts/contracts/shared/B.sol': 'y',
         'library-solidity/config/ZamaConfig.sol': 'config',
@@ -230,33 +290,61 @@ test('withPinnedTree downloads a commit again when its slot lost files and kept 
     };
     const slot = join(cacheRoot, `zama-ai-fhevm-${source.commit}`);
 
-    const first = withPinnedTree(source, (tree) => tree, counting, cacheRoot);
+    const first = withPinnedTree({
+      source,
+      body: (tree: string) => tree,
+      download: counting,
+      cacheRoot,
+    });
     assert.equal(downloads, 1);
 
     // Every file of the slot is gone, its count included.
-    deleteFilesAndKeepDirectories(slot);
+    _deleteFilesAndKeepDirectories(slot);
     assert.equal(existsSync(join(first, 'shared')), true, 'the directories of the slot are kept');
 
-    const emptied = withPinnedTree(source, (tree) => tree, counting, cacheRoot);
+    const emptied = withPinnedTree({
+      source,
+      body: (tree: string) => tree,
+      download: counting,
+      cacheRoot,
+    });
     assert.equal(downloads, 2, 'an emptied slot was served from the cache');
     assert.equal(readFileSync(join(emptied, 'A.sol'), 'utf8'), 'x');
 
     // One file is gone, in a subtree that this call does not read.
     rmSync(join(slot, 'extracted', `fhevm-${source.commit}`, 'library-solidity', 'config', 'ZamaConfig.sol'));
 
-    const partial = withPinnedTree(source, (tree) => tree, counting, cacheRoot);
+    const partial = withPinnedTree({
+      source,
+      body: (tree: string) => tree,
+      download: counting,
+      cacheRoot,
+    });
     assert.equal(downloads, 3, 'a slot that lost one file was served from the cache');
     assert.equal(readFileSync(join(partial, 'shared', 'B.sol'), 'utf8'), 'y');
 
     // A slot that an older version wrote has no count: it is downloaded once more, then kept.
     rmSync(join(slot, 'file-count'));
-    withPinnedTree(source, () => undefined, counting, cacheRoot);
+    withPinnedTree({
+      source,
+      body: () => undefined,
+      download: counting,
+      cacheRoot,
+    });
     assert.equal(downloads, 4, 'a slot with no count was served from the cache');
 
-    withPinnedTree(source, () => undefined, counting, cacheRoot);
+    withPinnedTree({
+      source,
+      body: () => undefined,
+      download: counting,
+      cacheRoot,
+    });
     assert.equal(downloads, 4, 'a complete slot was downloaded again');
   } finally {
-    rmSync(cacheRoot, { recursive: true, force: true });
+    rmSync(cacheRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -265,52 +353,66 @@ test('a failed download leaves no cache slot behind, so the next run retries', (
   try {
     assert.throws(
       () =>
-        withPinnedTree(
+        withPinnedTree({
           source,
-          () => undefined,
-          () => {
+          body: () => undefined,
+          download: () => {
             throw new Error('network down');
           },
           cacheRoot,
-        ),
+        }),
       /network down/,
     );
     assert.deepEqual(readdirSync(cacheRoot), [], 'a partial slot survived the failure');
 
     // A body that throws does not poison the cache either: the commit stays available.
     assert.throws(() =>
-      withPinnedTree(
+      withPinnedTree({
         source,
-        () => {
+        body: () => {
           throw new Error('body failed');
         },
-        servingArchive({ 'host-contracts/contracts/A.sol': 'x' }),
+        download: _servingArchive({ 'host-contracts/contracts/A.sol': 'x' }),
         cacheRoot,
-      ),
+      }),
     );
     assert.deepEqual(readdirSync(cacheRoot), [`zama-ai-fhevm-${source.commit}`]);
   } finally {
-    rmSync(cacheRoot, { recursive: true, force: true });
+    rmSync(cacheRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('a cached commit that lacks the requested subtree is reported against the pin that named it', () => {
   const cacheRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-cache-'));
   try {
-    withPinnedTree(source, () => undefined, servingArchive({ 'host-contracts/contracts/A.sol': 'x' }), cacheRoot);
+    withPinnedTree({
+      source,
+      body: () => undefined,
+      download: _servingArchive({ 'host-contracts/contracts/A.sol': 'x' }),
+      cacheRoot,
+    });
     assert.throws(
       () =>
-        withPinnedTree(
-          { ...source, from: 'library-solidity/config' },
-          () => undefined,
-          () => {
+        withPinnedTree({
+          source: {
+            ...source,
+            from: 'library-solidity/config',
+          },
+          body: () => undefined,
+          download: () => {
             throw new Error('must not download: the commit is cached');
           },
           cacheRoot,
-        ),
+        }),
       /library-solidity\/config does not exist in https:\/\/github\.com\/zama-ai\/fhevm at ac18e49/,
     );
   } finally {
-    rmSync(cacheRoot, { recursive: true, force: true });
+    rmSync(cacheRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });

@@ -1,17 +1,20 @@
+import type { ChainRuntime, Inventory, InventoryEntry } from '../base/test-engine/inventory.ts';
+import type { Shard, Lane } from '../base/test-engine/lanes.ts';
+import type { LocationOptions, Locations } from '../base/test-engine/locations.ts';
+import type { SelectionRequest, ResolvedTest } from '../base/test-engine/selection.ts';
+import type { EngineNode } from '../base/test-engine/engine-processes.ts';
+import type { ListedTest } from '../base/test-engine/duplicates.ts';
 import { resolve } from 'node:path';
-
 import { Command, CommanderError, InvalidArgumentError, Option } from 'commander';
-
 import { listEngineNodes, stopEngineNodes } from '../base/test-engine/engine-processes.ts';
 import { ENV_FILE_OPTION_DEFAULT, applyEnvFile, envFileLines } from '../base/test-engine/env-file.ts';
 import { TestEngineError } from '../base/test-engine/errors.ts';
 import { FAILURE_EXIT_STATUS, RUN_FAILURE_EXIT_STATUS, SUCCESS_EXIT_STATUS } from '../base/test-engine/exit-status.ts';
 import { duplicateCases, listCases, listedLine } from '../base/test-engine/duplicates.ts';
-import { CHAIN_RUNTIMES, type ChainRuntime, type Inventory, loadInventory } from '../base/test-engine/inventory.ts';
+import { CHAIN_RUNTIMES, loadInventory } from '../base/test-engine/inventory.ts';
 import {
   DEFAULT_LIVE_CHAIN_LANES,
   LIVE_CHAIN_LANES_VARIABLE,
-  type Shard,
   WHOLE_SELECTION,
   checkPorts,
   generateLanes,
@@ -25,8 +28,6 @@ import {
   INVENTORY_OPTION_DEFAULT,
   LOGS_OPTION_DEFAULT,
   LOGS_VARIABLE,
-  type LocationOptions,
-  type Locations,
   REPORT_OPTION_DEFAULT,
   REPORT_VARIABLE,
   resolveLocations,
@@ -36,7 +37,7 @@ import { DEFAULT_NODE_LOG_LINES, NODE_LOG_LINES_VARIABLE } from '../base/test-en
 import { checkReport, checkShardReports } from '../base/test-engine/report-check.ts';
 import { countStates } from '../base/test-engine/report.ts';
 import { dryRunSelection, removeEarlierReport, runSelection } from '../base/test-engine/run.ts';
-import { type SelectionRequest, resolveSelection } from '../base/test-engine/selection.ts';
+import { resolveSelection } from '../base/test-engine/selection.ts';
 
 /** The name of the command inside `fhevm-npm`. */
 export const TEST_ENGINE_COMMAND = 'test-engine';
@@ -91,7 +92,9 @@ type Handler<Arguments extends readonly unknown[]> = (...parsed: Arguments) => n
 export async function testEngineCommand(argv: readonly string[]): Promise<number> {
   let exitStatus = SUCCESS_EXIT_STATUS;
 
-  // Every subcommand reports its exit status through this one wrapper.
+  /**
+   * Every subcommand reports its exit status through this one wrapper.
+   */
   const reportingStatus = <Arguments extends readonly unknown[]>(handler: Handler<Arguments>) => {
     return async (...parsed: Arguments): Promise<void> => {
       exitStatus = await handler(...parsed);
@@ -99,9 +102,12 @@ export async function testEngineCommand(argv: readonly string[]): Promise<number
   };
 
   try {
-    const program = testEngineProgram(reportingStatus);
+    const program = _testEngineProgram(reportingStatus);
 
-    requireCommandFirst({ argv, program });
+    _requireCommandFirst({
+      argv,
+      program,
+    });
     await program.parseAsync([...argv], { from: 'user' });
   } catch (error) {
     // Commander asked to stop without a failure, as after --help.
@@ -133,12 +139,14 @@ type CommandFirstInput = {
  * option belongs to a command, so commander would only say that the option is unknown. This says what
  * is missing: the command. Asking for help needs no command.
  */
-function requireCommandFirst(input: CommandFirstInput): void {
+function _requireCommandFirst(input: CommandFirstInput): void {
   const [first] = input.argv;
 
   if (first === undefined || !first.startsWith('-') || first === '-h' || first === '--help') return;
 
-  const commands = input.program.commands.map((command) => command.name()).filter((name) => name !== 'help');
+  const commands = input.program.commands
+    .map((command: Command) => command.name())
+    .filter((name: string) => name !== 'help');
 
   throw new TestEngineError(
     `'${first}' is an option, and no command is named before it. Name the command first, as in ` +
@@ -150,21 +158,21 @@ type ActionWrapper = <Arguments extends readonly unknown[]>(
   handler: Handler<Arguments>,
 ) => (...parsed: Arguments) => Promise<void>;
 
-function testEngineProgram(reportingStatus: ActionWrapper): Command {
+function _testEngineProgram(reportingStatus: ActionWrapper): Command {
   // exitOverride comes first: the commands created below inherit it, so no parse error exits the process.
   const program = new Command(`fhevm-npm ${TEST_ENGINE_COMMAND}`)
     .description('Run the tests that an inventory lists, from any repository.')
     .exitOverride();
 
-  addLocationOptions(program.command('validate'))
+  _addLocationOptions(program.command('validate'))
     .description('Check the inventory against its schema.')
-    .action(reportingStatus(validateInventory));
+    .action(reportingStatus(_validateInventory));
 
-  addSelectionOptions(addLocationOptions(program.command('list [ids...]')))
+  _addSelectionOptions(_addLocationOptions(program.command('list [ids...]')))
     .description('Print each test that the selection holds, with its selection state and its chains. Runs nothing.')
-    .action(reportingStatus(listSelection));
+    .action(reportingStatus(_listSelection));
 
-  addSelectionOptions(addLocationOptions(program.command('lanes [ids...]')))
+  _addSelectionOptions(_addLocationOptions(program.command('lanes [ids...]')))
     .description(
       'Print the lanes of the selected tests. Tests that state the same port share a lane, and run one after the other.',
     )
@@ -172,15 +180,15 @@ function testEngineProgram(reportingStatus: ActionWrapper): Command {
     .option(...LIVE_CHAIN_LANES_OPTION)
     .option(...SHARD_OPTION)
     .option('--json', 'print the lanes as JSON', false)
-    .action(reportingStatus(printLanes));
+    .action(reportingStatus(_printLanes));
 
-  addSelectionOptions(addLocationOptions(program.command('shards <n> [ids...]')))
+  _addSelectionOptions(_addLocationOptions(program.command('shards <n> [ids...]')))
     .description('Print the shards of the selected tests, for n machines: which tests each machine runs. Runs nothing.')
     .option(...LIVE_CHAIN_LANES_OPTION)
     .option('--json', 'print the shards as JSON', false)
-    .action(reportingStatus(printShards));
+    .action(reportingStatus(_printShards));
 
-  addSelectionOptions(addLocationOptions(program.command('run [ids...]')))
+  _addSelectionOptions(_addLocationOptions(program.command('run [ids...]')))
     .description('Run the selected tests in parallel, and write the final report.')
     .option(
       '--report <file>',
@@ -197,7 +205,7 @@ function testEngineProgram(reportingStatus: ActionWrapper): Command {
       '--node-log-lines <n>',
       `how many of the last lines of a node's output to keep, in a file apart from the test's log ` +
         `(default: the variable ${NODE_LOG_LINES_VARIABLE}, then ${DEFAULT_NODE_LOG_LINES})`,
-      parseLineCount,
+      _parseLineCount,
     )
     .option('--strict', 'fail the run, before any test starts, on what the engine only warns about otherwise', false)
     .option('--dry-run', 'print what the run would run, run no test, and write the final report', false)
@@ -209,22 +217,22 @@ function testEngineProgram(reportingStatus: ActionWrapper): Command {
     .option(
       '--timeout <seconds>',
       'how long one test may take before it is stopped and failed; 0 for no limit',
-      parseTimeLimit,
+      _parseTimeLimit,
       DEFAULT_TIME_LIMIT_SECONDS,
     )
     .option(
       '--progress <seconds>',
       'how often to print the tests that are still running, with the time since each started; 0 for never',
-      parseProgressInterval,
+      _parseProgressInterval,
       DEFAULT_PROGRESS_INTERVAL_SECONDS,
     )
-    .action(reportingStatus(runTestsOfSelection));
+    .action(reportingStatus(_runTestsOfSelection));
 
-  addSelectionOptions(addLocationOptions(program.command('duplicates [ids...]')))
+  _addSelectionOptions(_addLocationOptions(program.command('duplicates [ids...]')))
     .description(
       'Run the list command of each selected test, and report each test case that two tests select. Runs no test.',
     )
-    .action(reportingStatus(checkDuplicates));
+    .action(reportingStatus(_checkDuplicates));
 
   program
     .command('check-report <reports...>')
@@ -235,23 +243,23 @@ function testEngineProgram(reportingStatus: ActionWrapper): Command {
     .option('--inventory <file>', "also check the report against this inventory: its tests, and their 'skipped' values")
     .option('--schema <file>', "with --inventory: its schema (default: the file its '$schema' key names)")
     .option('--ci', 'with --inventory: also check that the run was a CI run, of the tests with "ci": true only', false)
-    .action(reportingStatus(checkFinalReport));
+    .action(reportingStatus(_checkFinalReport));
 
   program
     .command('ps')
     .description('List the running processes of the nodes that the engine started, found by their FHEVM_GUID.')
-    .action(reportingStatus(listNodes));
+    .action(reportingStatus(_listNodes));
 
   program
     .command('kill [guids...]')
     .description('Stop the nodes with the given GUIDs, as ps lists them. Stops no other process.')
     .option('--all', 'stop every node of the engine that ps lists, on the whole machine', false)
-    .action(reportingStatus(killNodes));
+    .action(reportingStatus(_killNodes));
 
   return program;
 }
 
-function addLocationOptions(command: Command): Command {
+function _addLocationOptions(command: Command): Command {
   return command
     .option('--root <dir>', 'the directory each test command runs from', process.cwd())
     .option('--inventory <file>', `the inventory (default: ${INVENTORY_OPTION_DEFAULT})`)
@@ -262,11 +270,11 @@ function addLocationOptions(command: Command): Command {
     );
 }
 
-function addSelectionOptions(command: Command): Command {
+function _addSelectionOptions(command: Command): Command {
   return command
     .option('--match <regex>', 'only the tests whose ID matches this regular expression')
     .option('--ci', 'only the tests with "ci": true', false)
-    .option('--chain <chainid>', 'only the tests with a chain on this chain id', parseChainId)
+    .option('--chain <chainid>', 'only the tests with a chain on this chain id', _parseChainId)
     .addOption(new Option('--runtime <runtime>', 'only the tests with a chain of this runtime').choices(CHAIN_RUNTIMES))
     .option('--live', 'only the tests with a live chain: a fork, or the remote chain itself')
     .option('--no-live', 'only the tests with no live chain')
@@ -288,10 +296,10 @@ function addSelectionOptions(command: Command): Command {
 const MAX_LANES_OPTION = [
   '--max-lanes <n>',
   'the most lanes the run may have: tests of one lane run one after the other; 1 gives a serial run',
-  parseMaximumLanes,
+  _parseMaximumLanes,
 ] as const;
 
-function parseMaximumLanes(value: string): number {
+function _parseMaximumLanes(value: string): number {
   if (!/^[1-9]\d*$/.test(value)) throw new InvalidArgumentError('A maximum of lanes is a whole number, 1 or more.');
 
   return Number(value);
@@ -315,10 +323,10 @@ const LIVE_CHAIN_LANES_OPTION = [
   '--live-chain-lanes <n>',
   `how many lanes can hold tests that use a live chain: 1 keeps every such test apart from the others ` +
     `(default: the variable ${LIVE_CHAIN_LANES_VARIABLE}, then ${DEFAULT_LIVE_CHAIN_LANES})`,
-  parseLiveChainLanes,
+  _parseLiveChainLanes,
 ] as const;
 
-function parseLiveChainLanes(value: string): number {
+function _parseLiveChainLanes(value: string): number {
   if (!/^[1-9]\d*$/.test(value)) {
     throw new InvalidArgumentError('A number of lanes for live chains is a whole number, 1 or more.');
   }
@@ -326,8 +334,10 @@ function parseLiveChainLanes(value: string): number {
   return Number(value);
 }
 
-/** The lanes for live chains: the option, then the variable, then the default. */
-function liveChainLanes(options: { readonly liveChainLanes?: number | undefined }): number {
+/**
+ * The lanes for live chains: the option, then the variable, then the default.
+ */
+function _liveChainLanes(options: { readonly liveChainLanes?: number | undefined }): number {
   const fromVariable = process.env[LIVE_CHAIN_LANES_VARIABLE];
 
   if (options.liveChainLanes !== undefined) return options.liveChainLanes;
@@ -343,14 +353,16 @@ function liveChainLanes(options: { readonly liveChainLanes?: number | undefined 
   return Number(fromVariable);
 }
 
-function parseLineCount(value: string): number {
+function _parseLineCount(value: string): number {
   if (!/^[1-9]\d*$/.test(value)) throw new InvalidArgumentError('A number of lines is a whole number, 1 or more.');
 
   return Number(value);
 }
 
-/** The lines of a node's output to keep: the option, then the variable, then the default. */
-function nodeLogLines(options: Pick<RunOptions, 'nodeLogLines'>): number {
+/**
+ * The lines of a node's output to keep: the option, then the variable, then the default.
+ */
+function _nodeLogLines(options: Pick<RunOptions, 'nodeLogLines'>): number {
   const fromVariable = process.env[NODE_LOG_LINES_VARIABLE];
 
   if (options.nodeLogLines !== undefined) return options.nodeLogLines;
@@ -366,19 +378,19 @@ function nodeLogLines(options: Pick<RunOptions, 'nodeLogLines'>): number {
   return Number(fromVariable);
 }
 
-function parseTimeLimit(value: string): number {
+function _parseTimeLimit(value: string): number {
   if (!/^\d+(\.\d+)?$/.test(value)) throw new InvalidArgumentError('A time limit is a number of seconds, or 0.');
 
   return Number(value);
 }
 
-function parseProgressInterval(value: string): number {
+function _parseProgressInterval(value: string): number {
   if (!/^\d+(\.\d+)?$/.test(value)) throw new InvalidArgumentError('An interval is a number of seconds, or 0.');
 
   return Number(value);
 }
 
-function parseChainId(value: string): number {
+function _parseChainId(value: string): number {
   if (!/^[1-9]\d*$/.test(value)) throw new InvalidArgumentError('A chain id is a positive integer.');
 
   return Number(value);
@@ -388,8 +400,8 @@ function parseChainId(value: string): number {
 // Subcommands
 ////////////////////////////////////////////////////////////////////////////////
 
-function validateInventory(options: LocationOptions): number {
-  const inventory = loadInventoryAt(options);
+function _validateInventory(options: LocationOptions): number {
+  const inventory = _loadInventoryAt(options);
 
   checkPorts(inventory);
 
@@ -398,15 +410,18 @@ function validateInventory(options: LocationOptions): number {
   return SUCCESS_EXIT_STATUS;
 }
 
-function listSelection(ids: readonly string[], options: LocationOptions & SelectionOptions): number {
-  const inventory = loadInventoryAt(options);
+function _listSelection(ids: readonly string[], options: LocationOptions & SelectionOptions): number {
+  const inventory = _loadInventoryAt(options);
   const resolved = resolveSelection({
     inventory,
-    request: selectionRequest({ ids, options }),
+    request: _selectionRequest({
+      ids,
+      options,
+    }),
     environment: process.env,
   });
 
-  const held = resolved.filter((entry) => entry.state !== 'not-selected');
+  const held = resolved.filter((entry: ResolvedTest) => entry.state !== 'not-selected');
 
   for (const line of selectionLines(held)) console.log(line);
 
@@ -417,21 +432,30 @@ function listSelection(ids: readonly string[], options: LocationOptions & Select
  * The tests that the check reads: those of the selection that can run, available or not. A test that is
  * unavailable here runs where its variables are set, so its cases count.
  */
-function checkDuplicates(ids: readonly string[], options: LocationOptions & SelectionOptions): number {
-  const inventory = loadInventoryAt(options);
+function _checkDuplicates(ids: readonly string[], options: LocationOptions & SelectionOptions): number {
+  const inventory = _loadInventoryAt(options);
   const resolved = resolveSelection({
     inventory,
-    request: selectionRequest({ ids, options }),
+    request: _selectionRequest({
+      ids,
+      options,
+    }),
     environment: process.env,
   });
-  const entries = resolved.filter((entry) => entry.state === 'selected' || entry.state === 'unavailable');
-  const unlisted = entries.filter((entry) => entry.test.list === undefined).map((entry) => entry.id);
+  const entries = resolved.filter((entry: ResolvedTest) => entry.state === 'selected' || entry.state === 'unavailable');
+  const unlisted = entries
+    .filter((entry: ResolvedTest) => entry.test.list === undefined)
+    .map((entry: ResolvedTest) => entry.id);
 
   console.log(`▶ Listing the cases of ${entries.length - unlisted.length} test(s), from ${resolve(options.root)}.`);
 
-  const listed = listCases({ entries, root: resolve(options.root), onListed: (one) => console.log(listedLine(one)) });
+  const listed = listCases({
+    entries,
+    root: resolve(options.root),
+    onListed: (one: ListedTest & { readonly durationMilliseconds: number }) => console.log(listedLine(one)),
+  });
   const duplicates = duplicateCases(listed);
-  const caseCount = new Set(listed.flatMap((one) => one.cases)).size;
+  const caseCount = new Set(listed.flatMap((one: ListedTest) => one.cases)).size;
 
   for (const { testCase, ids: owners } of duplicates)
     console.error(`❌ ${testCase}  is selected by ${owners.join(', ')}`);
@@ -449,8 +473,8 @@ function checkDuplicates(ids: readonly string[], options: LocationOptions & Sele
   return SUCCESS_EXIT_STATUS;
 }
 
-async function runTestsOfSelection(ids: readonly string[], options: RunOptions): Promise<number> {
-  const locations = locationsWithEnvFile(options);
+async function _runTestsOfSelection(ids: readonly string[], options: RunOptions): Promise<number> {
+  const locations = _locationsWithEnvFile(options);
 
   removeEarlierReport(locations);
 
@@ -460,7 +484,10 @@ async function runTestsOfSelection(ids: readonly string[], options: RunOptions):
 
   const resolved = resolveSelection({
     inventory,
-    request: selectionRequest({ ids, options }),
+    request: _selectionRequest({
+      ids,
+      options,
+    }),
     environment: process.env,
   });
   const timeLimitSeconds = options.timeout === 0 ? undefined : options.timeout;
@@ -472,11 +499,11 @@ async function runTestsOfSelection(ids: readonly string[], options: RunOptions):
     timeLimitSeconds,
     buildCommand: options.build,
     maximumLanes: options.maxLanes,
-    liveChainLanes: liveChainLanes(options),
+    liveChainLanes: _liveChainLanes(options),
     shard: options.shard ?? WHOLE_SELECTION,
     strict: options.strict,
     progressIntervalSeconds: options.progress === 0 ? undefined : options.progress,
-    nodeLogLines: nodeLogLines(options),
+    nodeLogLines: _nodeLogLines(options),
   };
 
   const report = options.dryRun ? dryRunSelection(input) : await runSelection(input);
@@ -484,17 +511,26 @@ async function runTestsOfSelection(ids: readonly string[], options: RunOptions):
   return countStates(report).failed > 0 ? FAILURE_EXIT_STATUS : SUCCESS_EXIT_STATUS;
 }
 
-function checkFinalReport(reportFiles: readonly string[], options: CheckReportOptions): number {
-  const inventory = inventoryOfReportCheck(options);
-  const reports = reportFiles.map((file) => ({ file, report: readJsonObject(resolve(file)) }));
+function _checkFinalReport(reportFiles: readonly string[], options: CheckReportOptions): number {
+  const inventory = _inventoryOfReportCheck(options);
+  const reports = reportFiles.map((file: string) => ({
+    file,
+    report: readJsonObject(resolve(file)),
+  }));
   const several = reports.length > 1;
   const problems = [
-    ...reports.flatMap(({ file, report }) => {
-      const found = checkReport({ report, inventory, ci: options.ci });
+    ...reports.flatMap(
+      ({ file, report }: { readonly file: string; readonly report: Readonly<Record<string, unknown>> }) => {
+        const found = checkReport({
+          report,
+          inventory,
+          ci: options.ci,
+        });
 
-      // With one report, the problems read as before. With several, each one names its file.
-      return several ? found.map((problem) => `${file}: ${problem}`) : found;
-    }),
+        // With one report, the problems read as before. With several, each one names its file.
+        return several ? found.map((problem: string) => `${file}: ${problem}`) : found;
+      },
+    ),
     // Several reports are those of the shards of one selection.
     ...(several ? checkShardReports(reports) : []),
   ];
@@ -508,7 +544,7 @@ function checkFinalReport(reportFiles: readonly string[], options: CheckReportOp
   return SUCCESS_EXIT_STATUS;
 }
 
-function inventoryOfReportCheck(options: CheckReportOptions): Inventory | undefined {
+function _inventoryOfReportCheck(options: CheckReportOptions): Inventory | undefined {
   if (options.inventory === undefined) {
     if (options.ci || options.schema !== undefined) throw new TestEngineError('--ci and --schema need --inventory.');
 
@@ -521,7 +557,7 @@ function inventoryOfReportCheck(options: CheckReportOptions): Inventory | undefi
   });
 }
 
-async function listNodes(): Promise<number> {
+async function _listNodes(): Promise<number> {
   for (const node of await listEngineNodes()) {
     console.log(`${node.guid}  group ${node.groupId}  pid ${node.pids.join(',')}`);
   }
@@ -529,13 +565,13 @@ async function listNodes(): Promise<number> {
   return SUCCESS_EXIT_STATUS;
 }
 
-async function killNodes(guids: readonly string[], options: { readonly all: boolean }): Promise<number> {
+async function _killNodes(guids: readonly string[], options: { readonly all: boolean }): Promise<number> {
   // Stopping every node also stops the nodes of another run on the machine, so it is never a default.
   if (options.all === guids.length > 0) {
     throw new TestEngineError('Give the GUIDs of the nodes to stop, or --all to stop every node of the engine.');
   }
 
-  const wanted = options.all ? (await listEngineNodes()).map((node) => node.guid) : guids;
+  const wanted = options.all ? (await listEngineNodes()).map((node: EngineNode) => node.guid) : guids;
   const stopped = await stopEngineNodes({ guids: wanted });
 
   for (const guid of wanted) {
@@ -553,27 +589,35 @@ type LanesOptions = LocationOptions &
     readonly shard?: Shard | undefined;
   };
 
-function printLanes(ids: readonly string[], options: LanesOptions): number {
-  const inventory = loadInventoryAt(options);
+function _printLanes(ids: readonly string[], options: LanesOptions): number {
+  const inventory = _loadInventoryAt(options);
 
   checkPorts(inventory);
 
   const resolved = resolveSelection({
     inventory,
-    request: selectionRequest({ ids, options }),
+    request: _selectionRequest({
+      ids,
+      options,
+    }),
     environment: process.env,
   });
-  const entries = resolved.filter((entry) => entry.state === 'selected');
+  const entries = resolved.filter((entry: ResolvedTest) => entry.state === 'selected');
   const lanes = generateLanes({
     entries,
     maximum: options.maxLanes,
-    liveChainLanes: liveChainLanes(options),
+    liveChainLanes: _liveChainLanes(options),
     shard: options.shard,
   });
 
   if (options.json) {
-    const plan = lanes.map((lane) => {
-      return { lane: lane.number, ports: lane.ports, liveChains: lane.liveChains, ids: lane.entries.map((e) => e.id) };
+    const plan = lanes.map((lane: Lane) => {
+      return {
+        lane: lane.number,
+        ports: lane.ports,
+        liveChains: lane.liveChains,
+        ids: lane.entries.map((e: InventoryEntry) => e.id),
+      };
     });
 
     console.log(JSON.stringify(plan, undefined, 2));
@@ -590,25 +634,35 @@ type ShardsOptions = LocationOptions &
     readonly liveChainLanes?: number | undefined;
   };
 
-function printShards(count: string, ids: readonly string[], options: ShardsOptions): number {
+function _printShards(count: string, ids: readonly string[], options: ShardsOptions): number {
   if (!/^[1-9]\d*$/.test(count)) {
     throw new TestEngineError(`The number of shards is a whole number, 1 or more: '${count}' is not.`);
   }
 
-  const inventory = loadInventoryAt(options);
+  const inventory = _loadInventoryAt(options);
 
   checkPorts(inventory);
 
   const resolved = resolveSelection({
     inventory,
-    request: selectionRequest({ ids, options }),
+    request: _selectionRequest({
+      ids,
+      options,
+    }),
     environment: process.env,
   });
-  const entries = resolved.filter((entry) => entry.state === 'selected');
-  const shards = shardsOfSelection({ entries, liveChainLanes: liveChainLanes(options), count: Number(count) });
+  const entries = resolved.filter((entry: ResolvedTest) => entry.state === 'selected');
+  const shards = shardsOfSelection({
+    entries,
+    liveChainLanes: _liveChainLanes(options),
+    count: Number(count),
+  });
 
   if (options.json) {
-    const plan = shards.map((tests, index) => ({ shard: index + 1, ids: tests.map((entry) => entry.id) }));
+    const plan = shards.map((tests: readonly InventoryEntry[], index: number) => ({
+      shard: index + 1,
+      ids: tests.map((entry: InventoryEntry) => entry.id),
+    }));
 
     console.log(JSON.stringify(plan, undefined, 2));
   } else {
@@ -618,8 +672,8 @@ function printShards(count: string, ids: readonly string[], options: ShardsOptio
   return SUCCESS_EXIT_STATUS;
 }
 
-function loadInventoryAt(options: LocationOptions): Inventory {
-  return loadInventory(locationsWithEnvFile(options));
+function _loadInventoryAt(options: LocationOptions): Inventory {
+  return loadInventory(_locationsWithEnvFile(options));
 }
 
 /**
@@ -628,8 +682,12 @@ function loadInventoryAt(options: LocationOptions): Inventory {
  * can reach. What the engine says about the file goes to the standard error, so that the standard
  * output of a command stays what the command prints.
  */
-function locationsWithEnvFile(options: LocationOptions): Locations {
-  const applied = applyEnvFile({ root: resolve(options.root), file: options.envFile, environment: process.env });
+function _locationsWithEnvFile(options: LocationOptions): Locations {
+  const applied = applyEnvFile({
+    root: resolve(options.root),
+    file: options.envFile,
+    environment: process.env,
+  });
 
   if (applied !== undefined) for (const line of envFileLines(applied)) console.warn(`📄 ${line}`);
 
@@ -641,7 +699,7 @@ type SelectionRequestInput = {
   readonly options: SelectionOptions;
 };
 
-function selectionRequest(input: SelectionRequestInput): SelectionRequest {
+function _selectionRequest(input: SelectionRequestInput): SelectionRequest {
   return {
     ids: input.ids,
     ci: input.options.ci,

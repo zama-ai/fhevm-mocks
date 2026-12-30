@@ -11,7 +11,12 @@ export async function ethChainId(url: string): Promise<number | undefined> {
     const response = await fetch(url, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_chainId',
+        params: [],
+      }),
       signal: AbortSignal.timeout(CALL_LIMIT_MILLISECONDS),
     });
     const answer: unknown = await response.json();

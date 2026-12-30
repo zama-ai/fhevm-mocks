@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { ManifestValidationError, parseNpmManifest, registeredConsumerKeys, registeredConsumers } from '../manifest.ts';
 
 test('parses the manifest-local package invariants', () => {
@@ -8,10 +7,20 @@ test('parses the manifest-local package invariants', () => {
     $schema: './fhevm-npm/schemas/npm-manifest.schema.json',
     foundry: { version: '1.5.1-stable' },
     packageJson: {
-      published: { required: ['name', 'version', 'description', 'license'], excluded: ['private'] },
+      published: {
+        required: ['name', 'version', 'description', 'license'],
+        excluded: ['private'],
+      },
     },
     packages: {
-      '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+      '.': {
+        kind: 'workspace-root',
+        type: 'esm',
+        browser: false,
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
       './feature': {
         kind: 'dev',
         type: 'esm',
@@ -66,16 +75,31 @@ test('rejects a consumerTests path that is absent or has the wrong module format
   assert.throws(
     () =>
       parseNpmManifest({
-        packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+        packageJson: {
+          published: {
+            required: ['name', 'version'],
+            excluded: ['private'],
+          },
+        },
         packages: {
-          '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+          '.': {
+            kind: 'workspace-root',
+            type: 'esm',
+            browser: false,
+            name: 'workspace',
+            private: true,
+            member: false,
+          },
           './feature/pkg': {
             kind: 'published',
             type: 'dual',
             browser: false,
             name: '@scope/feature',
             member: true,
-            consumerTests: { cjs: ['./esm-only'], esm: ['./missing'] },
+            consumerTests: {
+              cjs: ['./esm-only'],
+              esm: ['./missing'],
+            },
           },
           './esm-only': {
             kind: 'standalone',
@@ -90,11 +114,23 @@ test('rejects a consumerTests path that is absent or has the wrong module format
   );
 });
 
-function consumerManifest(consumerTests: unknown) {
+function _consumerManifest(consumerTests: unknown) {
   return {
-    packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name', 'version'],
+        excluded: ['private'],
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+      '.': {
+        kind: 'workspace-root',
+        type: 'esm',
+        browser: false,
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
       './feature/pkg': {
         kind: 'published',
         type: 'dual',
@@ -103,8 +139,20 @@ function consumerManifest(consumerTests: unknown) {
         member: true,
         consumerTests,
       },
-      './consumer/cjs': { kind: 'standalone', type: 'cjs', browser: false, name: 'consumer-cjs', member: false },
-      './consumer/esm': { kind: 'standalone', type: 'esm', browser: false, name: 'consumer-esm', member: false },
+      './consumer/cjs': {
+        kind: 'standalone',
+        type: 'cjs',
+        browser: false,
+        name: 'consumer-cjs',
+        member: false,
+      },
+      './consumer/esm': {
+        kind: 'standalone',
+        type: 'esm',
+        browser: false,
+        name: 'consumer-esm',
+        member: false,
+      },
       './template/pkg': {
         kind: 'internal-consumer',
         type: 'esm',
@@ -119,7 +167,10 @@ function consumerManifest(consumerTests: unknown) {
 
 test('registers several consumers per module format and reads them through one accessor', () => {
   const manifest = parseNpmManifest(
-    consumerManifest({ cjs: ['./consumer/cjs'], esm: ['./consumer/esm', './template/pkg'] }),
+    _consumerManifest({
+      cjs: ['./consumer/cjs'],
+      esm: ['./consumer/esm', './template/pkg'],
+    }),
   );
   const entry = manifest.packages['./feature/pkg'];
   assert.ok(entry !== undefined);
@@ -127,9 +178,18 @@ test('registers several consumers per module format and reads them through one a
   assert.deepEqual(registeredConsumerKeys(entry, 'cjs'), ['./consumer/cjs']);
   assert.deepEqual(registeredConsumerKeys(entry, 'esm'), ['./consumer/esm', './template/pkg']);
   assert.deepEqual(registeredConsumers(entry), [
-    { moduleKind: 'cjs', consumerKey: './consumer/cjs' },
-    { moduleKind: 'esm', consumerKey: './consumer/esm' },
-    { moduleKind: 'esm', consumerKey: './template/pkg' },
+    {
+      moduleKind: 'cjs',
+      consumerKey: './consumer/cjs',
+    },
+    {
+      moduleKind: 'esm',
+      consumerKey: './consumer/esm',
+    },
+    {
+      moduleKind: 'esm',
+      consumerKey: './template/pkg',
+    },
   ]);
 
   const unregistered = manifest.packages['./consumer/cjs'];
@@ -140,34 +200,40 @@ test('registers several consumers per module format and reads them through one a
 
 test('rejects an empty consumer registration array', () => {
   assert.throws(
-    () => parseNpmManifest(consumerManifest({ cjs: ['./consumer/cjs'], esm: [] })),
+    () =>
+      parseNpmManifest(
+        _consumerManifest({
+          cjs: ['./consumer/cjs'],
+          esm: [],
+        }),
+      ),
     ManifestValidationError,
   );
 });
 
 test('rejects the retired single-string spelling of a consumer registration', () => {
-  assert.throws(() => parseNpmManifest(consumerManifest({ cjs: './consumer/cjs' })), ManifestValidationError);
+  assert.throws(() => parseNpmManifest(_consumerManifest({ cjs: './consumer/cjs' })), ManifestValidationError);
 });
 
 test('rejects a consumer registered twice for the same format', () => {
   assert.throws(
-    () => parseNpmManifest(consumerManifest({ esm: ['./consumer/esm', './consumer/esm'] })),
+    () => parseNpmManifest(_consumerManifest({ esm: ['./consumer/esm', './consumer/esm'] })),
     ManifestValidationError,
   );
 });
 
 test('validates every element of a consumer registration array', () => {
   assert.throws(
-    () => parseNpmManifest(consumerManifest({ esm: ['./consumer/esm', './missing'] })),
-    (error) => {
+    () => parseNpmManifest(_consumerManifest({ esm: ['./consumer/esm', './missing'] })),
+    (error: unknown) => {
       assert.ok(error instanceof ManifestValidationError);
       assert.match(error.message, /'\.\/missing' is not a manifest package/);
       return true;
     },
   );
   assert.throws(
-    () => parseNpmManifest(consumerManifest({ cjs: ['./consumer/cjs', './consumer/esm'] })),
-    (error) => {
+    () => parseNpmManifest(_consumerManifest({ cjs: ['./consumer/cjs', './consumer/esm'] })),
+    (error: unknown) => {
       assert.ok(error instanceof ManifestValidationError);
       assert.match(error.message, /'\.\/consumer\/esm' does not support CJS/);
       return true;
@@ -179,9 +245,21 @@ test("rejects a published manifest entry containing 'private', including false",
   assert.throws(
     () =>
       parseNpmManifest({
-        packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+        packageJson: {
+          published: {
+            required: ['name', 'version'],
+            excluded: ['private'],
+          },
+        },
         packages: {
-          '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+          '.': {
+            kind: 'workspace-root',
+            type: 'esm',
+            browser: false,
+            name: 'workspace',
+            private: true,
+            member: false,
+          },
           './feature/pkg': {
             kind: 'published',
             type: 'esm',
@@ -201,9 +279,21 @@ test('rejects a non-exact Foundry version', () => {
     () =>
       parseNpmManifest({
         foundry: { version: '^1.5.1' },
-        packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+        packageJson: {
+          published: {
+            required: ['name', 'version'],
+            excluded: ['private'],
+          },
+        },
         packages: {
-          '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+          '.': {
+            kind: 'workspace-root',
+            type: 'esm',
+            browser: false,
+            name: 'workspace',
+            private: true,
+            member: false,
+          },
         },
       }),
     ManifestValidationError,
@@ -214,9 +304,21 @@ test('rejects a private package name without the -dev suffix', () => {
   assert.throws(
     () =>
       parseNpmManifest({
-        packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+        packageJson: {
+          published: {
+            required: ['name', 'version'],
+            excluded: ['private'],
+          },
+        },
         packages: {
-          '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+          '.': {
+            kind: 'workspace-root',
+            type: 'esm',
+            browser: false,
+            name: 'workspace',
+            private: true,
+            member: false,
+          },
           './feature': {
             kind: 'shared-helper',
             type: 'esm',
@@ -235,10 +337,28 @@ test('rejects traversal in package keys', () => {
   assert.throws(
     () =>
       parseNpmManifest({
-        packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+        packageJson: {
+          published: {
+            required: ['name', 'version'],
+            excluded: ['private'],
+          },
+        },
         packages: {
-          '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
-          './../outside': { kind: 'standalone', type: 'esm', browser: false, name: 'outside', member: false },
+          '.': {
+            kind: 'workspace-root',
+            type: 'esm',
+            browser: false,
+            name: 'workspace',
+            private: true,
+            member: false,
+          },
+          './../outside': {
+            kind: 'standalone',
+            type: 'esm',
+            browser: false,
+            name: 'outside',
+            member: false,
+          },
         },
       }),
     ManifestValidationError,
@@ -247,9 +367,21 @@ test('rejects traversal in package keys', () => {
 
 test('accepts a non-. workspace-root (an installation-root cluster) and its memberOf members', () => {
   const manifest = parseNpmManifest({
-    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name'],
+        excluded: ['private'],
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+      '.': {
+        kind: 'workspace-root',
+        type: 'esm',
+        browser: false,
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
       './hardhat/v2': {
         kind: 'workspace-root',
         type: 'esm',
@@ -280,7 +412,7 @@ const generationRoot = {
   member: false,
 } as const;
 
-function generationDev(gen: string) {
+function _generationDev(gen: string) {
   return {
     kind: 'dev',
     type: 'esm',
@@ -294,33 +426,67 @@ function generationDev(gen: string) {
 
 test('accepts a generations block naming <vN> and <vN-1> dev packages of one family', () => {
   const manifest = parseNpmManifest({
-    generations: { family: { current: './family/v13', previous: './family/v12' } },
-    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    generations: {
+      family: {
+        current: './family/v13',
+        previous: './family/v12',
+      },
+    },
+    packageJson: {
+      published: {
+        required: ['name'],
+        excluded: ['private'],
+      },
+    },
     packages: {
       '.': generationRoot,
-      './family/v12': generationDev('v12'),
-      './family/v13': generationDev('v13'),
+      './family/v12': _generationDev('v12'),
+      './family/v13': _generationDev('v13'),
     },
   });
-  assert.deepEqual(manifest.generations, { family: { current: './family/v13', previous: './family/v12' } });
+  assert.deepEqual(manifest.generations, {
+    family: {
+      current: './family/v13',
+      previous: './family/v12',
+    },
+  });
 
   const single = parseNpmManifest({
     generations: { family: { current: './family/v13' } },
-    packageJson: { published: { required: ['name'], excluded: ['private'] } },
-    packages: { '.': generationRoot, './family/v13': generationDev('v13') },
+    packageJson: {
+      published: {
+        required: ['name'],
+        excluded: ['private'],
+      },
+    },
+    packages: {
+      '.': generationRoot,
+      './family/v13': _generationDev('v13'),
+    },
   });
   assert.equal(single.generations?.family?.previous, undefined);
 });
 
 test('rejects a generations block that does not name two distinct dev packages of the family', () => {
   const base = {
-    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name'],
+        excluded: ['private'],
+      },
+    },
     packages: {
       '.': generationRoot,
-      './family/v12': generationDev('v12'),
-      './family/v13': generationDev('v13'),
-      './family/v13/pkg': { kind: 'published', type: 'esm', browser: false, name: '@scope/family', member: true },
-      './elsewhere': generationDev('v13'),
+      './family/v12': _generationDev('v12'),
+      './family/v13': _generationDev('v13'),
+      './family/v13/pkg': {
+        kind: 'published',
+        type: 'esm',
+        browser: false,
+        name: '@scope/family',
+        member: true,
+      },
+      './elsewhere': _generationDev('v13'),
     },
   };
   const cases: readonly [Record<string, unknown>, RegExp][] = [
@@ -329,30 +495,82 @@ test('rejects a generations block that does not name two distinct dev packages o
     [{ family: { current: './family/v14' } }, /not a manifest package/],
     [{ family: { current: './family/v13/pkg' } }, /not a dev package/],
     [{ family: { current: './elsewhere' } }, /does not live under \.\/family\//],
-    [{ family: { current: './family/v13', previous: './family/v13' } }, /must differ/],
-    [{ family: { current: './family/v13', previous: './family/v12', next: './family/v14' } }, /next/],
+    [
+      {
+        family: {
+          current: './family/v13',
+          previous: './family/v13',
+        },
+      },
+      /must differ/,
+    ],
+    [
+      {
+        family: {
+          current: './family/v13',
+          previous: './family/v12',
+          next: './family/v14',
+        },
+      },
+      /next/,
+    ],
   ];
   for (const [generations, message] of cases) {
-    assert.throws(() => parseNpmManifest({ ...base, generations }), message);
+    assert.throws(
+      () =>
+        parseNpmManifest({
+          ...base,
+          generations,
+        }),
+      message,
+    );
   }
 });
 
 test('rejects bad memberOf declarations', () => {
   const base = {
-    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name'],
+        excluded: ['private'],
+      },
+    },
   };
-  const root = { kind: 'workspace-root', type: 'esm', browser: false, name: 'w', private: true, member: false };
+  const root = {
+    kind: 'workspace-root',
+    type: 'esm',
+    browser: false,
+    name: 'w',
+    private: true,
+    member: false,
+  };
   const cases: readonly [Record<string, unknown>, RegExp][] = [
     // memberOf on a non-member
     [
-      { '.': root, './x': { kind: 'non-package', type: 'esm', browser: false, member: false, memberOf: './y' } },
+      {
+        '.': root,
+        './x': {
+          kind: 'non-package',
+          type: 'esm',
+          browser: false,
+          member: false,
+          memberOf: './y',
+        },
+      },
       /only a workspace member/,
     ],
     // explicit '.' is the default and must be omitted
     [
       {
         '.': root,
-        './x/pkg': { kind: 'published', type: 'esm', browser: false, name: 'x', member: true, memberOf: '.' },
+        './x/pkg': {
+          kind: 'published',
+          type: 'esm',
+          browser: false,
+          name: 'x',
+          member: true,
+          memberOf: '.',
+        },
       },
       /omit memberOf/,
     ],
@@ -360,8 +578,22 @@ test('rejects bad memberOf declarations', () => {
     [
       {
         '.': root,
-        './y': { kind: 'shared-helper', type: 'esm', browser: false, name: '@s/y-dev', private: true, member: true },
-        './y/pkg': { kind: 'published', type: 'esm', browser: false, name: 'y', member: true, memberOf: './y' },
+        './y': {
+          kind: 'shared-helper',
+          type: 'esm',
+          browser: false,
+          name: '@s/y-dev',
+          private: true,
+          member: true,
+        },
+        './y/pkg': {
+          kind: 'published',
+          type: 'esm',
+          browser: false,
+          name: 'y',
+          member: true,
+          memberOf: './y',
+        },
       },
       /not a workspace-root entry/,
     ],
@@ -369,7 +601,10 @@ test('rejects bad memberOf declarations', () => {
     [
       {
         '.': root,
-        './hardhat/v2': { ...root, name: '@s/cluster' },
+        './hardhat/v2': {
+          ...root,
+          name: '@s/cluster',
+        },
         './elsewhere/pkg': {
           kind: 'published',
           type: 'esm',
@@ -383,7 +618,14 @@ test('rejects bad memberOf declarations', () => {
     ],
   ];
   for (const [packages, message] of cases) {
-    assert.throws(() => parseNpmManifest({ ...base, packages }), message);
+    assert.throws(
+      () =>
+        parseNpmManifest({
+          ...base,
+          packages,
+        }),
+      message,
+    );
   }
 });
 
@@ -391,9 +633,21 @@ test('a pinned source may say its copies are checked by digest only in CI mode, 
   const pinned = (ci: unknown) => ({
     $schema: './fhevm-npm/schemas/npm-manifest.schema.json',
     foundry: { version: '1.5.1-stable' },
-    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name'],
+        excluded: ['private'],
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+      '.': {
+        kind: 'workspace-root',
+        type: 'esm',
+        browser: false,
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
       './lib/pkg': {
         kind: 'published',
         type: 'esm',
@@ -428,10 +682,29 @@ test('a pinned entry may take its content from a deployed tree, some files from 
   const withVendored = (vendored: Record<string, unknown>) => ({
     $schema: './fhevm-npm/schemas/npm-manifest.schema.json',
     foundry: { version: '1.5.1-stable' },
-    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name'],
+        excluded: ['private'],
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
-      './lib/pkg': { kind: 'published', type: 'esm', browser: false, name: 'lib', member: true, vendored: [vendored] },
+      '.': {
+        kind: 'workspace-root',
+        type: 'esm',
+        browser: false,
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
+      './lib/pkg': {
+        kind: 'published',
+        type: 'esm',
+        browser: false,
+        name: 'lib',
+        member: true,
+        vendored: [vendored],
+      },
     },
   });
   const source = {
@@ -449,8 +722,18 @@ test('a pinned entry may take its content from a deployed tree, some files from 
     from: 'contracts/mainnet/host-contracts',
     folders: ['ACL', 'InputVerifier'],
   };
-  const older = { tag: 'v1.0.0', commit: 'fedcba9876543210fedcba9876543210fedcba98', files: ['InputVerifier.sol'] };
-  const element = { relPath: './src/contracts', source, deployed, deployedFromOlder: [older], reason: 'pinned' };
+  const older = {
+    tag: 'v1.0.0',
+    commit: 'fedcba9876543210fedcba9876543210fedcba98',
+    files: ['InputVerifier.sol'],
+  };
+  const element = {
+    relPath: './src/contracts',
+    source,
+    deployed,
+    deployedFromOlder: [older],
+    reason: 'pinned',
+  };
 
   const entry = parseNpmManifest(withVendored(element)).packages['./lib/pkg']?.vendored?.[0];
   assert.deepEqual(typeof entry?.source === 'object' ? entry.source.exclude : undefined, ['bridge/Bridge.sol']);
@@ -458,23 +741,107 @@ test('a pinned entry may take its content from a deployed tree, some files from 
   assert.deepEqual(entry?.deployedFromOlder, [older]);
 
   const cases: readonly [Record<string, unknown>, RegExp][] = [
-    [{ ...element, source: { ...source, exclude: [] } }, /exclude/],
-    [{ ...element, source: { ...source, exclude: ['../escape.sol'] } }, /exclude/],
-    [{ ...element, deployed: { ...deployed, folders: [] } }, /folders/],
-    [{ ...element, deployed: { ...deployed, folders: ['ACL', 'ACL'] } }, /must not contain duplicate folders/],
-    [{ ...element, deployedFromOlder: [] }, /deployedFromOlder/],
-    [{ ...element, deployedFromOlder: [{ ...older, files: [] }] }, /files/],
-    [{ ...element, deployedFromOlder: [{ ...older, commit: 'v1.0.0' }] }, /commit/],
     [
-      { ...element, deployedFromOlder: [older, { ...older, tag: 'v0.9.0' }] },
+      {
+        ...element,
+        source: {
+          ...source,
+          exclude: [],
+        },
+      },
+      /exclude/,
+    ],
+    [
+      {
+        ...element,
+        source: {
+          ...source,
+          exclude: ['../escape.sol'],
+        },
+      },
+      /exclude/,
+    ],
+    [
+      {
+        ...element,
+        deployed: {
+          ...deployed,
+          folders: [],
+        },
+      },
+      /folders/,
+    ],
+    [
+      {
+        ...element,
+        deployed: {
+          ...deployed,
+          folders: ['ACL', 'ACL'],
+        },
+      },
+      /must not contain duplicate folders/,
+    ],
+    [
+      {
+        ...element,
+        deployedFromOlder: [],
+      },
+      /deployedFromOlder/,
+    ],
+    [
+      {
+        ...element,
+        deployedFromOlder: [
+          {
+            ...older,
+            files: [],
+          },
+        ],
+      },
+      /files/,
+    ],
+    [
+      {
+        ...element,
+        deployedFromOlder: [
+          {
+            ...older,
+            commit: 'v1.0.0',
+          },
+        ],
+      },
+      /commit/,
+    ],
+    [
+      {
+        ...element,
+        deployedFromOlder: [
+          older,
+          {
+            ...older,
+            tag: 'v0.9.0',
+          },
+        ],
+      },
       /InputVerifier\.sol is listed in two elements of deployedFromOlder/,
     ],
     [
-      { relPath: './src/contracts', source, deployedFromOlder: [older], reason: 'r' },
+      {
+        relPath: './src/contracts',
+        source,
+        deployedFromOlder: [older],
+        reason: 'r',
+      },
       /deployedFromOlder needs deployed/,
     ],
     [
-      { relPath: './ts', files: ['a.ts'], source: './common-vendored/src', deployed, reason: 'copy' },
+      {
+        relPath: './ts',
+        files: ['a.ts'],
+        source: './common-vendored/src',
+        deployed,
+        reason: 'copy',
+      },
       /only a pinned copy can take its content from a deployed tree/,
     ],
   ];
@@ -487,32 +854,84 @@ test('a vendored `renamed` map names listed files, distinct sources, and only on
   const base = {
     $schema: './fhevm-npm/schemas/npm-manifest.schema.json',
     foundry: { version: '1.5.1-stable' },
-    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name'],
+        excluded: ['private'],
+      },
+    },
   };
-  const root = { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false };
+  const root = {
+    kind: 'workspace-root',
+    type: 'esm',
+    browser: false,
+    name: 'workspace',
+    private: true,
+    member: false,
+  };
   const withVendored = (vendored: Record<string, unknown>) => ({
     ...base,
     packages: {
       '.': root,
-      './lib/pkg': { kind: 'published', type: 'esm', browser: false, name: 'lib', member: true, vendored: [vendored] },
+      './lib/pkg': {
+        kind: 'published',
+        type: 'esm',
+        browser: false,
+        name: 'lib',
+        member: true,
+        vendored: [vendored],
+      },
     },
   });
-  const local = { relPath: './ts', files: ['cleartext-config.ts'], source: './common-vendored/src', reason: 'copy' };
+  const local = {
+    relPath: './ts',
+    files: ['cleartext-config.ts'],
+    source: './common-vendored/src',
+    reason: 'copy',
+  };
 
   // The intended shape: the stable destination name, renamed from the generation-named source.
   const ok = parseNpmManifest(
-    withVendored({ ...local, renamed: { 'cleartext-config.ts': 'cleartext-config-v14.ts' } }),
+    withVendored({
+      ...local,
+      renamed: { 'cleartext-config.ts': 'cleartext-config-v14.ts' },
+    }),
   );
   assert.deepEqual(ok.packages['./lib/pkg']?.vendored?.[0]?.renamed, {
     'cleartext-config.ts': 'cleartext-config-v14.ts',
   });
 
   const cases: readonly [Record<string, unknown>, RegExp][] = [
-    [{ ...local, renamed: {} }, /must not be empty/],
-    [{ ...local, renamed: { 'other.ts': 'cleartext-config-v14.ts' } }, /must name a file listed in `files`/],
-    [{ ...local, renamed: { 'cleartext-config.ts': 'cleartext-config.ts' } }, /renames a file to its own name/],
     [
-      { ...local, files: ['a.ts', 'b.ts'], renamed: { 'a.ts': 'x.ts', 'b.ts': 'x.ts' } },
+      {
+        ...local,
+        renamed: {},
+      },
+      /must not be empty/,
+    ],
+    [
+      {
+        ...local,
+        renamed: { 'other.ts': 'cleartext-config-v14.ts' },
+      },
+      /must name a file listed in `files`/,
+    ],
+    [
+      {
+        ...local,
+        renamed: { 'cleartext-config.ts': 'cleartext-config.ts' },
+      },
+      /renames a file to its own name/,
+    ],
+    [
+      {
+        ...local,
+        files: ['a.ts', 'b.ts'],
+        renamed: {
+          'a.ts': 'x.ts',
+          'b.ts': 'x.ts',
+        },
+      },
       /two destination files name the same source file/,
     ],
     [

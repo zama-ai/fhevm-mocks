@@ -1,7 +1,7 @@
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import { inspectLintPolicy } from '../base/checks/lint-policy.ts';
-import type { CheckCommand } from '../base/command.ts';
 
-export const checkLintPolicy: CheckCommand = (context) => {
+export const checkLintPolicy: CheckCommand = (context: CommandContext) => {
   const inspection = inspectLintPolicy(context.workspaceRoot, context.manifest);
   return {
     command: 'check lint-policy',

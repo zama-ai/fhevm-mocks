@@ -1,13 +1,12 @@
+import type { ApiConstant, ApiContract, ApiError, ApiFunction, ApiType } from '../base/forge-std-api.ts';
+import type { FlagDefinition, PlannedFile } from '../base/forge-std-doc.ts';
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
-import type { ApiConstant, ApiContract, ApiError, ApiFunction, ApiType } from '../base/forge-std-api.ts';
 import {
   EMPTY_DOC,
-  type FlagDefinition,
   apiDigest,
   groupIdOf,
   planReferenceFiles,
@@ -22,17 +21,28 @@ import { syncForgeStdDocCommand } from '../commands/sync-forge-std-doc.ts';
 
 const SOURCE = 'pkg/src/StdFhevmEncrypt.sol';
 
-function apiFunction(overrides: Partial<ApiFunction> = {}): ApiFunction {
+function _apiFunction(overrides: Partial<ApiFunction> = {}): ApiFunction {
   return {
     name: 'encryptBool',
     signature: 'encryptBool(bool)',
     declaration: 'function encryptBool(bool value) internal returns (externalEbool handle, bytes memory proof)',
     visibility: 'internal',
     stateMutability: 'nonpayable',
-    parameters: [{ name: 'value', type: 'bool' }],
+    parameters: [
+      {
+        name: 'value',
+        type: 'bool',
+      },
+    ],
     returns: [
-      { name: 'handle', type: 'externalEbool' },
-      { name: 'proof', type: 'bytes memory' },
+      {
+        name: 'handle',
+        type: 'externalEbool',
+      },
+      {
+        name: 'proof',
+        type: 'bytes memory',
+      },
     ],
     line: 23,
     natspec: {},
@@ -41,13 +51,19 @@ function apiFunction(overrides: Partial<ApiFunction> = {}): ApiFunction {
   };
 }
 
-function untagged(overrides: Partial<ApiFunction> = {}): ApiFunction {
-  const { apiTag: _apiTag, ...fn } = apiFunction(overrides);
+function _untagged(overrides: Partial<ApiFunction> = {}): ApiFunction {
+  const { apiTag: _apiTag, ...fn } = _apiFunction(overrides);
   return fn;
 }
 
-function contract(functions: readonly ApiFunction[]): ApiContract {
-  return { name: 'StdFhevmEncrypt', source: SOURCE, abstract: true, functions, natspec: {} };
+function _contract(functions: readonly ApiFunction[]): ApiContract {
+  return {
+    name: 'StdFhevmEncrypt',
+    source: SOURCE,
+    abstract: true,
+    functions,
+    natspec: {},
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -59,35 +75,67 @@ const PATH = 'encrypt/encryptBool.json';
 type Overload = {
   visibility: string;
   stateMutability: string;
-  parameters: { name: string; type: string; description: string }[];
-  returns: { name: string; type: string; description: string }[];
+  parameters: {
+    name: string;
+    type: string;
+    description: string;
+  }[];
+  returns: {
+    name: string;
+    type: string;
+    description: string;
+  }[];
 };
 
-function overload(overrides: Partial<Overload> = {}): Overload {
+function _overload(overrides: Partial<Overload> = {}): Overload {
   return {
     visibility: 'internal',
     stateMutability: 'nonpayable',
-    parameters: [{ name: 'value', type: 'bool', description: 'The cleartext.' }],
+    parameters: [
+      {
+        name: 'value',
+        type: 'bool',
+        description: 'The cleartext.',
+      },
+    ],
     returns: [
-      { name: 'handle', type: 'externalEbool', description: 'The encrypted value.' },
-      { name: 'proof', type: 'bytes memory', description: 'Its input proof.' },
+      {
+        name: 'handle',
+        type: 'externalEbool',
+        description: 'The encrypted value.',
+      },
+      {
+        name: 'proof',
+        type: 'bytes memory',
+        description: 'Its input proof.',
+      },
     ],
     ...overrides,
   };
 }
 
-function referenceApi(overloads: readonly Overload[] = [overload()]) {
-  return { contract: 'StdFhevmEncrypt', source: SOURCE, name: 'encryptBool', overloads };
+function _referenceApi(overloads: readonly Overload[] = [_overload()]) {
+  return {
+    contract: 'StdFhevmEncrypt',
+    source: SOURCE,
+    name: 'encryptBool',
+    overloads,
+  };
 }
 
 const EXAMPLE =
   'contract X {\n    // [!region example]\n    function test_x() public {\n        encryptBool(true);\n    }\n' +
   '    // [!endregion example]\n}\n';
-const GOOD_EXAMPLE = { path: 'test/examples/encrypt/Good.t.sol', region: 'example' };
+const GOOD_EXAMPLE = {
+  path: 'test/examples/encrypt/Good.t.sol',
+  region: 'example',
+};
 const EXAMPLES = { 'test/examples/encrypt/Good.t.sol': EXAMPLE };
 
-/** A doc that passes the strict check for the given api. */
-function writtenDoc(api: unknown) {
+/**
+ * A doc that passes the strict check for the given api.
+ */
+function _writtenDoc(api: unknown) {
   return {
     ...EMPTY_DOC,
     reviewedApi: apiDigest(api),
@@ -97,12 +145,19 @@ function writtenDoc(api: unknown) {
   };
 }
 
-/** A reference file that passes every check against `apiFunction()`. */
-function documented(api: ReturnType<typeof referenceApi> = referenceApi(), doc: unknown = writtenDoc(api)) {
-  return { $schema: '../function.schema.json', id: 'encrypt.encryptBool', api, doc };
+/**
+ * A reference file that passes every check against `_apiFunction()`.
+ */
+function _documented(api: ReturnType<typeof _referenceApi> = _referenceApi(), doc: unknown = _writtenDoc(api)) {
+  return {
+    $schema: '../function.schema.json',
+    id: 'encrypt.encryptBool',
+    api,
+    doc,
+  };
 }
 
-function plan(input: {
+function _plan(input: {
   readonly functions?: readonly ApiFunction[];
   readonly types?: readonly ApiType[];
   readonly existing?: ReadonlyMap<string, unknown>;
@@ -118,14 +173,14 @@ function plan(input: {
   readonly flags?: Readonly<Record<string, unknown>>;
 }) {
   return planReferenceFiles({
-    contracts: [contract(input.functions ?? [apiFunction()])],
+    contracts: [_contract(input.functions ?? [_apiFunction()])],
     types: input.types ?? [],
     errors: input.errors ?? [],
     constants: input.constants ?? [],
     ...(input.flags === undefined ? {} : { flags: input.flags }),
     existing: input.existing ?? new Map(),
     unreadable: new Set(input.unreadable ?? []),
-    readExample: (path) => (input.examples ?? (EXAMPLES as Readonly<Record<string, string>>))[path],
+    readExample: (path: string) => (input.examples ?? (EXAMPLES as Readonly<Record<string, string>>))[path],
     accept: new Set(input.accept ?? []),
     ...(input.groupTitles === undefined ? {} : { groupTitles: input.groupTitles }),
     ...(input.docPages === undefined ? {} : { docPages: new Set(input.docPages) }),
@@ -136,11 +191,20 @@ function plan(input: {
   });
 }
 
-const withFile = (file: unknown) => new Map([[PATH, file]]);
+const _withFile = (file: unknown) => new Map([[PATH, file]]);
 
-/** The violations as they are printed: `<file>: <message>`, or the message alone. */
-function messages(result: { readonly violations: readonly { file?: string; message: string }[] }): readonly string[] {
-  return result.violations.map(({ file, message }) => (file === undefined ? message : `${file}: ${message}`));
+/**
+ * The violations as they are printed: `<file>: <message>`, or the message alone.
+ */
+function _messages(result: {
+  readonly violations: readonly {
+    file?: string;
+    message: string;
+  }[];
+}): readonly string[] {
+  return result.violations.map(({ file, message }: { readonly file?: string; readonly message: string }) =>
+    file === undefined ? message : `${file}: ${message}`,
+  );
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -154,9 +218,9 @@ test('the group of a contract is its name without the StdFhevm prefix, starting 
 });
 
 test('a non-private function without an API tag is a violation, and gets no reference file', () => {
-  const result = plan({ functions: [untagged()] });
+  const result = _plan({ functions: [_untagged()] });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${SOURCE}:23 StdFhevmEncrypt.encryptBool is internal and has no '/// @custom:api encrypt.encryptBool' tag: ` +
       "tag it and document it in the reference, or make it private with a '_' prefix",
   ]);
@@ -164,19 +228,22 @@ test('a non-private function without an API tag is a violation, and gets no refe
 });
 
 test('a tag must name the reference id of its function', () => {
-  const result = plan({ functions: [apiFunction({ apiTag: 'encrypt.other' })] });
+  const result = _plan({ functions: [_apiFunction({ apiTag: 'encrypt.other' })] });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${SOURCE}:23 StdFhevmEncrypt.encryptBool is tagged 'encrypt.other', but its reference id is 'encrypt.encryptBool': fix the tag`,
   ]);
   assert.deepEqual(result.files, []);
 });
 
 test('a reference file with no tagged function behind it is a violation, and is never deleted', () => {
-  const result = plan({ functions: [untagged()], existing: withFile(documented()) });
+  const result = _plan({
+    functions: [_untagged()],
+    existing: _withFile(_documented()),
+  });
 
   assert.ok(
-    messages(result).includes(
+    _messages(result).includes(
       `${PATH}: no tagged API element of forge-fhevm-std has this id: tag the element, or delete the file (a breaking change)`,
     ),
   );
@@ -188,25 +255,39 @@ test('a reference file with no tagged function behind it is a violation, and is 
 ////////////////////////////////////////////////////////////////////////////////
 
 test('a tagged function with no file gets a scaffold: its api from the source, every text empty', () => {
-  const result = plan({});
+  const result = _plan({});
 
   assert.equal(result.files.length, 1);
   assert.equal(result.files[0]?.change, 'create');
   assert.deepEqual(result.files[0]?.content, {
     $schema: '../function.schema.json',
     id: 'encrypt.encryptBool',
-    api: referenceApi([
-      overload({
-        parameters: [{ name: 'value', type: 'bool', description: '' }],
+    api: _referenceApi([
+      _overload({
+        parameters: [
+          {
+            name: 'value',
+            type: 'bool',
+            description: '',
+          },
+        ],
         returns: [
-          { name: 'handle', type: 'externalEbool', description: '' },
-          { name: 'proof', type: 'bytes memory', description: '' },
+          {
+            name: 'handle',
+            type: 'externalEbool',
+            description: '',
+          },
+          {
+            name: 'proof',
+            type: 'bytes memory',
+            description: '',
+          },
         ],
       }),
     ]),
     doc: EMPTY_DOC,
   });
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${PATH}: encryptBool(bool): parameter 'value' has no description`,
     `${PATH}: encryptBool(bool): return value 'handle' has no description`,
     `${PATH}: encryptBool(bool): return value 'proof' has no description`,
@@ -222,38 +303,58 @@ test('a tagged function with no file gets a scaffold: its api from the source, e
 ////////////////////////////////////////////////////////////////////////////////
 
 test('a documented function whose source matches its reference passes, and its file is left alone', () => {
-  const result = plan({ existing: withFile(documented()) });
+  const result = _plan({ existing: _withFile(_documented()) });
 
-  assert.deepEqual(messages(result), []);
+  assert.deepEqual(_messages(result), []);
   assert.equal(result.files[0]?.change, 'none');
 });
 
 test('a source that no longer matches its reference fails, and the reference is never rewritten', () => {
-  const result = plan({
-    functions: [apiFunction({ parameters: [{ name: 'flag', type: 'bool' }] })],
-    existing: withFile(documented()),
+  const result = _plan({
+    functions: [
+      _apiFunction({
+        parameters: [
+          {
+            name: 'flag',
+            type: 'bool',
+          },
+        ],
+      }),
+    ],
+    existing: _withFile(_documented()),
   });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${PATH}: encryptBool(bool): parameter 1 is 'bool flag' in the source, 'bool value' in the reference`,
   ]);
   assert.equal(result.files[0]?.change, 'none');
-  assert.deepEqual(result.files[0]?.content, documented());
+  assert.deepEqual(result.files[0]?.content, _documented());
 });
 
 test('visibility, mutability, return values and the identity fields are compared too', () => {
-  const result = plan({
+  const result = _plan({
     functions: [
-      apiFunction({
+      _apiFunction({
         visibility: 'public',
         stateMutability: 'view',
-        returns: [{ name: 'handle', type: 'externalEbool' }],
+        returns: [
+          {
+            name: 'handle',
+            type: 'externalEbool',
+          },
+        ],
       }),
     ],
-    existing: withFile(documented({ ...referenceApi(), contract: 'StdFhevmOther', source: 'pkg/src/Other.sol' })),
+    existing: _withFile(
+      _documented({
+        ..._referenceApi(),
+        contract: 'StdFhevmOther',
+        source: 'pkg/src/Other.sol',
+      }),
+    ),
   });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${PATH}: api.contract is 'StdFhevmEncrypt' in the source, 'StdFhevmOther' in the reference`,
     `${PATH}: api.source is '${SOURCE}' in the source, 'pkg/src/Other.sol' in the reference`,
     `${PATH}: encryptBool(bool): visibility is 'public' in the source, 'internal' in the reference`,
@@ -263,13 +364,32 @@ test('visibility, mutability, return values and the identity fields are compared
 });
 
 test('an overload is matched by its parameter types; one on either side only is a violation', () => {
-  const uint8Overload = overload({ parameters: [{ name: 'x', type: 'uint8', description: 'An x.' }] });
-  const added = plan({
-    functions: [apiFunction(), apiFunction({ parameters: [{ name: 'x', type: 'uint16' }], line: 40 })],
-    existing: withFile(documented(referenceApi([overload(), uint8Overload]))),
+  const uint8Overload = _overload({
+    parameters: [
+      {
+        name: 'x',
+        type: 'uint8',
+        description: 'An x.',
+      },
+    ],
+  });
+  const added = _plan({
+    functions: [
+      _apiFunction(),
+      _apiFunction({
+        parameters: [
+          {
+            name: 'x',
+            type: 'uint16',
+          },
+        ],
+        line: 40,
+      }),
+    ],
+    existing: _withFile(_documented(_referenceApi([_overload(), uint8Overload]))),
   });
 
-  assert.deepEqual(messages(added), [
+  assert.deepEqual(_messages(added), [
     `${PATH}: api.overloads declares encryptBool(uint8), which no tagged function of the source has: ` +
       'implement it, or remove it from the reference (a breaking change)',
     `${PATH}: the source has encryptBool(uint16) (${SOURCE}:40), which api.overloads does not declare: add it to the reference`,
@@ -277,38 +397,94 @@ test('an overload is matched by its parameter types; one on either side only is 
 });
 
 test('data locations do not make two overloads differ, but are compared as part of the type', () => {
-  const result = plan({
-    functions: [apiFunction({ parameters: [{ name: 'value', type: 'bool memory' }] })],
-    existing: withFile(documented()),
+  const result = _plan({
+    functions: [
+      _apiFunction({
+        parameters: [
+          {
+            name: 'value',
+            type: 'bool memory',
+          },
+        ],
+      }),
+    ],
+    existing: _withFile(_documented()),
   });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${PATH}: encryptBool(bool): parameter 1 is 'bool memory value' in the source, 'bool value' in the reference`,
   ]);
 });
 
 test('the digest covers the signature, not the descriptions', () => {
-  const api = referenceApi();
-  const reworded = referenceApi([
-    overload({ parameters: [{ name: 'value', type: 'bool', description: 'Another text.' }] }),
+  const api = _referenceApi();
+  const reworded = _referenceApi([
+    _overload({
+      parameters: [
+        {
+          name: 'value',
+          type: 'bool',
+          description: 'Another text.',
+        },
+      ],
+    }),
   ]);
-  const renamed = referenceApi([overload({ parameters: [{ name: 'flag', type: 'bool', description: 'x' }] })]);
+  const renamed = _referenceApi([
+    _overload({
+      parameters: [
+        {
+          name: 'flag',
+          type: 'bool',
+          description: 'x',
+        },
+      ],
+    }),
+  ]);
 
   assert.equal(apiDigest(api), apiDigest(reworded));
   assert.notEqual(apiDigest(api), apiDigest(renamed));
-  assert.equal(apiDigest({ b: 1, a: 2 }), apiDigest({ a: 2, b: 1 }), 'the order of the keys does not matter');
+  assert.equal(
+    apiDigest({
+      b: 1,
+      a: 2,
+    }),
+    apiDigest({
+      a: 2,
+      b: 1,
+    }),
+    'the order of the keys does not matter',
+  );
 });
 
 test('a changed api needs its doc reviewed and accepted again', () => {
-  const doc = writtenDoc(referenceApi());
-  const changed = referenceApi([overload({ parameters: [{ name: 'flag', type: 'bool', description: 'The flag.' }] })]);
+  const doc = _writtenDoc(_referenceApi());
+  const changed = _referenceApi([
+    _overload({
+      parameters: [
+        {
+          name: 'flag',
+          type: 'bool',
+          description: 'The flag.',
+        },
+      ],
+    }),
+  ]);
 
-  const result = plan({
-    functions: [apiFunction({ parameters: [{ name: 'flag', type: 'bool' }] })],
-    existing: withFile(documented(changed, doc)),
+  const result = _plan({
+    functions: [
+      _apiFunction({
+        parameters: [
+          {
+            name: 'flag',
+            type: 'bool',
+          },
+        ],
+      }),
+    ],
+    existing: _withFile(_documented(changed, doc)),
   });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${PATH}: its api changed since its doc was reviewed: update the doc, then run 'fhevm-npm sync forge-std-doc --accept encrypt.encryptBool'`,
   ]);
 });
@@ -318,56 +494,117 @@ test('a changed api needs its doc reviewed and accepted again', () => {
 ////////////////////////////////////////////////////////////////////////////////
 
 test('a value with no name is named by its position in a missing description', () => {
-  const api = referenceApi([overload({ returns: [{ name: '', type: 'TypedValue memory', description: '' }] })]);
-  const result = plan({
-    functions: [apiFunction({ returns: [{ name: '', type: 'TypedValue memory' }] })],
-    existing: withFile(documented(api)),
+  const api = _referenceApi([
+    _overload({
+      returns: [
+        {
+          name: '',
+          type: 'TypedValue memory',
+          description: '',
+        },
+      ],
+    }),
+  ]);
+  const result = _plan({
+    functions: [
+      _apiFunction({
+        returns: [
+          {
+            name: '',
+            type: 'TypedValue memory',
+          },
+        ],
+      }),
+    ],
+    existing: _withFile(_documented(api)),
   });
 
-  assert.deepEqual(messages(result), [`${PATH}: encryptBool(bool): return value 1 has no description`]);
+  assert.deepEqual(_messages(result), [`${PATH}: encryptBool(bool): return value 1 has no description`]);
 });
 
 test('--accept records the digest of the api in the file, and changes nothing else', () => {
-  const api = referenceApi();
-  const doc = { ...writtenDoc(api), reviewedApi: undefined };
-  const result = plan({ existing: withFile(documented(api, doc)), accept: ['encrypt.encryptBool'] });
+  const api = _referenceApi();
+  const doc = {
+    ..._writtenDoc(api),
+    reviewedApi: undefined,
+  };
+  const result = _plan({
+    existing: _withFile(_documented(api, doc)),
+    accept: ['encrypt.encryptBool'],
+  });
 
-  assert.deepEqual(messages(result), []);
+  assert.deepEqual(_messages(result), []);
   assert.equal(result.files[0]?.change, 'update');
-  assert.deepEqual(result.files[0]?.content, documented(api, { ...doc, reviewedApi: apiDigest(api) }));
+  assert.deepEqual(
+    result.files[0]?.content,
+    _documented(api, {
+      ...doc,
+      reviewedApi: apiDigest(api),
+    }),
+  );
 });
 
 test('--accept is refused for a missing file, an api that does not match the source, or an incomplete doc', () => {
   const accept = ['encrypt.encryptBool'];
-  const refused = (result: ReturnType<typeof plan>, reason: string) => {
-    assert.ok(messages(result).includes(`--accept encrypt.encryptBool: ${reason}`), messages(result).join('\n'));
+  const refused = (result: ReturnType<typeof _plan>, reason: string) => {
+    assert.ok(_messages(result).includes(`--accept encrypt.encryptBool: ${reason}`), _messages(result).join('\n'));
     assert.notEqual(result.files[0]?.change, 'update');
   };
 
   refused(
-    plan({ accept }),
+    _plan({ accept }),
     "its file does not exist yet: run 'fhevm-npm sync forge-std-doc', write the doc, then accept it",
   );
 
-  const unreviewed = { ...writtenDoc(referenceApi()), reviewedApi: undefined };
+  const unreviewed = {
+    ..._writtenDoc(_referenceApi()),
+    reviewedApi: undefined,
+  };
   refused(
-    plan({
-      functions: [apiFunction({ parameters: [{ name: 'flag', type: 'bool' }] })],
-      existing: withFile(documented(referenceApi(), unreviewed)),
+    _plan({
+      functions: [
+        _apiFunction({
+          parameters: [
+            {
+              name: 'flag',
+              type: 'bool',
+            },
+          ],
+        }),
+      ],
+      existing: _withFile(_documented(_referenceApi(), unreviewed)),
       accept,
     }),
     'its api does not match the source: fix the reference or the source first, then accept it',
   );
 
   refused(
-    plan({ existing: withFile(documented(referenceApi(), { ...EMPTY_DOC })), accept }),
+    _plan({
+      existing: _withFile(_documented(_referenceApi(), { ...EMPTY_DOC })),
+      accept,
+    }),
     'its doc is incomplete: write its summary, description, examples and every parameter and return description first',
   );
 
-  const noDescription = referenceApi([overload({ parameters: [{ name: 'value', type: 'bool', description: ' ' }] })]);
+  const noDescription = _referenceApi([
+    _overload({
+      parameters: [
+        {
+          name: 'value',
+          type: 'bool',
+          description: ' ',
+        },
+      ],
+    }),
+  ]);
   refused(
-    plan({
-      existing: withFile(documented(noDescription, { ...writtenDoc(noDescription), reviewedApi: undefined })),
+    _plan({
+      existing: _withFile(
+        _documented(noDescription, {
+          ..._writtenDoc(noDescription),
+          reviewedApi: undefined,
+        }),
+      ),
       accept,
     }),
     'its doc is incomplete: write its summary, description, examples and every parameter and return description first',
@@ -375,14 +612,19 @@ test('--accept is refused for a missing file, an api that does not match the sou
 });
 
 test('--accept on a file with no api object is refused, not thrown on', () => {
-  const result = plan({
-    existing: withFile({ doc: { ...writtenDoc(undefined), reviewedApi: undefined } }),
+  const result = _plan({
+    existing: _withFile({
+      doc: {
+        ..._writtenDoc(undefined),
+        reviewedApi: undefined,
+      },
+    }),
     accept: ['encrypt.encryptBool'],
   });
 
-  assert.ok(messages(result).includes(`${PATH}: api is not { contract, source, name, overloads }: fix it by hand`));
+  assert.ok(_messages(result).includes(`${PATH}: api is not { contract, source, name, overloads }: fix it by hand`));
   assert.ok(
-    messages(result).includes(
+    _messages(result).includes(
       '--accept encrypt.encryptBool: its api does not match the source: fix the reference or the source first, then accept it',
     ),
   );
@@ -390,7 +632,7 @@ test('--accept on a file with no api object is refused, not thrown on', () => {
 
 test('accepting an id that no tagged function has is a violation', () => {
   assert.ok(
-    messages(plan({ accept: ['encrypt.nothing'] })).includes(
+    _messages(_plan({ accept: ['encrypt.nothing'] })).includes(
       "--accept names 'encrypt.nothing', which no tagged API element has",
     ),
   );
@@ -401,27 +643,34 @@ test('accepting an id that no tagged function has is a violation', () => {
 ////////////////////////////////////////////////////////////////////////////////
 
 test('a file that does not parse is never planned, so never overwritten, and not reported as missing', () => {
-  const result = plan({ unreadable: [PATH] });
+  const result = _plan({ unreadable: [PATH] });
 
   assert.deepEqual(result.files, []);
-  assert.deepEqual(messages(result), []);
+  assert.deepEqual(_messages(result), []);
 });
 
 test('a file whose top level or doc is not an object is reported and never rewritten', () => {
   for (const existing of [null, [], { doc: 'prose' }, { doc: null }]) {
-    const result = plan({ existing: withFile(existing) });
+    const result = _plan({ existing: _withFile(existing) });
 
     assert.deepEqual(result.files, [], JSON.stringify(existing));
-    assert.deepEqual(messages(result), [
+    assert.deepEqual(_messages(result), [
       `${PATH}: not a reference file: the file and its doc must be JSON objects: fix it by hand`,
     ]);
   }
 });
 
 test('an api whose overloads are not a list is reported, not thrown on', () => {
-  const result = plan({ existing: withFile(documented({ ...referenceApi(), overloads: 'none' } as never)) });
+  const result = _plan({
+    existing: _withFile(
+      _documented({
+        ..._referenceApi(),
+        overloads: 'none',
+      } as never),
+    ),
+  });
 
-  assert.ok(messages(result).includes(`${PATH}: api is not { contract, source, name, overloads }: fix it by hand`));
+  assert.ok(_messages(result).includes(`${PATH}: api is not { contract, source, name, overloads }: fix it by hand`));
 });
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -429,18 +678,24 @@ test('an api whose overloads are not a list is reported, not thrown on', () => {
 ////////////////////////////////////////////////////////////////////////////////
 
 test('the doc may name only functions that exist, and examples whose region exists', () => {
-  const api = referenceApi();
+  const api = _referenceApi();
   const doc = {
-    ...writtenDoc(api),
+    ..._writtenDoc(api),
     related: ['encrypt.encryptNothing'],
     examples: [
       GOOD_EXAMPLE,
-      { path: 'test/examples/encrypt/Missing.t.sol', region: 'example' },
-      { path: 'test/examples/encrypt/Good.t.sol', region: 'other' },
+      {
+        path: 'test/examples/encrypt/Missing.t.sol',
+        region: 'example',
+      },
+      {
+        path: 'test/examples/encrypt/Good.t.sol',
+        region: 'other',
+      },
     ],
   };
 
-  assert.deepEqual(messages(plan({ existing: withFile(documented(api, doc)) })), [
+  assert.deepEqual(_messages(_plan({ existing: _withFile(_documented(api, doc)) })), [
     `${PATH}: related names 'encrypt.encryptNothing', which no reference file holds`,
     `${PATH}: example 'test/examples/encrypt/Missing.t.sol' does not exist`,
     `${PATH}: example 'test/examples/encrypt/Good.t.sol' has no '// [!region other]' … '// [!endregion other]'`,
@@ -448,34 +703,44 @@ test('the doc may name only functions that exist, and examples whose region exis
 });
 
 test('an example region that is empty, or never calls the function, is a violation', () => {
-  const api = referenceApi();
+  const api = _referenceApi();
   const doc = {
-    ...writtenDoc(api),
+    ..._writtenDoc(api),
     examples: [
-      { path: 'test/examples/encrypt/Empty.t.sol', region: 'example' },
-      { path: 'test/examples/encrypt/Other.t.sol', region: 'example' },
+      {
+        path: 'test/examples/encrypt/Empty.t.sol',
+        region: 'example',
+      },
+      {
+        path: 'test/examples/encrypt/Other.t.sol',
+        region: 'example',
+      },
     ],
   };
 
-  const result = plan({
-    existing: withFile(documented(api, doc)),
+  const result = _plan({
+    existing: _withFile(_documented(api, doc)),
     examples: {
       'test/examples/encrypt/Empty.t.sol': '// [!region example]\n\n// [!endregion example]\n',
       'test/examples/encrypt/Other.t.sol': '// [!region example]\nencryptUint8(1);\n// [!endregion example]\n',
     },
   });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${PATH}: example 'test/examples/encrypt/Empty.t.sol' region 'example' never calls encryptBool(`,
     `${PATH}: example 'test/examples/encrypt/Other.t.sol' region 'example' never calls encryptBool(`,
   ]);
 });
 
 test('a doc of the wrong shape is reported, not thrown on', () => {
-  const api = referenceApi();
-  const doc = { ...writtenDoc(api), related: [3], examples: ['test/examples/encrypt/X.t.sol', { file: 'x' }] };
+  const api = _referenceApi();
+  const doc = {
+    ..._writtenDoc(api),
+    related: [3],
+    examples: ['test/examples/encrypt/X.t.sol', { file: 'x' }],
+  };
 
-  assert.deepEqual(messages(plan({ existing: withFile(documented(api, doc)) })), [
+  assert.deepEqual(_messages(_plan({ existing: _withFile(_documented(api, doc)) })), [
     `${PATH}: doc.related[0] is not a function id`,
     `${PATH}: doc.examples[0] is not { path, region }`,
     `${PATH}: doc.examples[1] is not { path, region }`,
@@ -492,7 +757,7 @@ const REAL_TYPE_SCHEMA = join(import.meta.dirname, '../../foundry/forge-fhevm-st
 /** Fixed for the vector of the digest test; the docs-site asserts the same value. */
 const DIGEST_VECTOR_VALUE = 'sha256-McupDNtSEc/Fn8TReA0dyhEuyTzELNNZtCrf2thK7Kw=';
 
-function workspace(files: Readonly<Record<string, string>>): string {
+function _workspace(files: Readonly<Record<string, string>>): string {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-forge-std-doc-'));
   const reference = join(root, 'foundry/forge-fhevm-std/reference');
   mkdirSync(join(reference, 'encrypt'), { recursive: true });
@@ -505,37 +770,50 @@ function workspace(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
-const readApi = () => ({
+const _readApi = () => ({
   package: 'foundry/forge-fhevm-std',
-  contracts: [contract([apiFunction()])],
+  contracts: [_contract([_apiFunction()])],
   types: [],
   violations: [`${SOURCE}:7 StdFhevmEncrypt._x is internal and starts with "_"`],
 });
 
-async function inWorkspace(files: Readonly<Record<string, string>>, body: (root: string) => Promise<void>) {
-  const root = workspace(files);
+async function _inWorkspace(files: Readonly<Record<string, string>>, body: (root: string) => Promise<void>) {
+  const root = _workspace(files);
   try {
     await body(root);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 }
 
 test('sync leaves a file that does not parse as it is, and says only that it does not parse', async () => {
   const broken = '{ "doc": { "summary": "Hand-written", } }';
-  await inWorkspace({ [FILE]: broken }, async (root) => {
-    const result = await syncForgeStdDoc({ workspaceRoot: root, check: false, accept: [], readApi });
+  await _inWorkspace({ [FILE]: broken }, async (root: string) => {
+    const result = await syncForgeStdDoc({
+      workspaceRoot: root,
+      check: false,
+      accept: [],
+      readApi: _readApi,
+    });
 
     assert.equal(readFileSync(join(root, FILE), 'utf8'), broken);
-    const about = result.violations.filter((v) => v.startsWith(`${FILE}:`));
+    const about = result.violations.filter((v: string) => v.startsWith(`${FILE}:`));
     assert.equal(about.length, 1);
     assert.match(about[0] ?? '', /: not valid JSON \(/);
   });
 });
 
 test('sync scaffolds a missing file; --check says it is missing; paths are from the workspace root', async () => {
-  await inWorkspace({}, async (root) => {
-    const check = await syncForgeStdDoc({ workspaceRoot: root, check: true, accept: [], readApi });
+  await _inWorkspace({}, async (root: string) => {
+    const check = await syncForgeStdDoc({
+      workspaceRoot: root,
+      check: true,
+      accept: [],
+      readApi: _readApi,
+    });
     assert.ok(
       check.violations.includes(
         `foundry/forge-fhevm-std/${SOURCE}:7 StdFhevmEncrypt._x is internal and starts with "_"`,
@@ -543,11 +821,21 @@ test('sync scaffolds a missing file; --check says it is missing; paths are from 
     );
     assert.ok(check.violations.includes(`${FILE}: missing: run 'fhevm-npm sync forge-std-doc' to scaffold it`));
 
-    await syncForgeStdDoc({ workspaceRoot: root, check: false, accept: [], readApi });
+    await syncForgeStdDoc({
+      workspaceRoot: root,
+      check: false,
+      accept: [],
+      readApi: _readApi,
+    });
     const scaffold = JSON.parse(readFileSync(join(root, FILE), 'utf8')) as { id: string };
     assert.equal(scaffold.id, 'encrypt.encryptBool');
 
-    const accept = await syncForgeStdDoc({ workspaceRoot: root, check: false, accept: ['encrypt.nothing'], readApi });
+    const accept = await syncForgeStdDoc({
+      workspaceRoot: root,
+      check: false,
+      accept: ['encrypt.nothing'],
+      readApi: _readApi,
+    });
     assert.ok(accept.violations.includes("--accept names 'encrypt.nothing', which no tagged API element has"));
   });
 });
@@ -555,46 +843,76 @@ test('sync scaffolds a missing file; --check says it is missing; paths are from 
 test('sync validates every file against the real schema', async () => {
   const doc = {
     ...EMPTY_DOC,
-    callouts: [{ kind: 'info', markdown: 'x' }],
+    callouts: [
+      {
+        kind: 'info',
+        markdown: 'x',
+      },
+    ],
     examples: [
-      { path: 'test/examples/a/b/C.t.sol', region: 'example' },
-      { path: 'test/examples/encrypt', region: 'example' },
+      {
+        path: 'test/examples/a/b/C.t.sol',
+        region: 'example',
+      },
+      {
+        path: 'test/examples/encrypt',
+        region: 'example',
+      },
     ],
   };
-  await inWorkspace({ [FILE]: JSON.stringify({ ...documented(referenceApi(), doc), extra: 1 }) }, async (root) => {
-    const result = await syncForgeStdDoc({ workspaceRoot: root, check: true, accept: [], readApi });
+  await _inWorkspace(
+    {
+      [FILE]: JSON.stringify({
+        ..._documented(_referenceApi(), doc),
+        extra: 1,
+      }),
+    },
+    async (root: string) => {
+      const result = await syncForgeStdDoc({
+        workspaceRoot: root,
+        check: true,
+        accept: [],
+        readApi: _readApi,
+      });
 
-    const has = (prefix: string) => result.violations.some((v) => v.startsWith(`${FILE}: ${prefix}`));
-    assert.ok(has('/ must NOT have additional properties'), result.violations.join('\n'));
-    assert.ok(has('/doc/callouts/0/kind '));
-    assert.ok(has('/doc/examples/0/path '));
-    assert.ok(result.violations.includes(`${FILE}: example 'test/examples/encrypt' does not exist`));
-  });
+      const has = (prefix: string) => result.violations.some((v: string) => v.startsWith(`${FILE}: ${prefix}`));
+      assert.ok(has('/ must NOT have additional properties'), result.violations.join('\n'));
+      assert.ok(has('/doc/callouts/0/kind '));
+      assert.ok(has('/doc/examples/0/path '));
+      assert.ok(result.violations.includes(`${FILE}: example 'test/examples/encrypt' does not exist`));
+    },
+  );
 });
 
 test('sync --accept writes the digest and keeps the rest of the file', async () => {
-  const api = referenceApi();
-  const doc = { ...writtenDoc(api), reviewedApi: undefined };
-  await inWorkspace(
+  const api = _referenceApi();
+  const doc = {
+    ..._writtenDoc(api),
+    reviewedApi: undefined,
+  };
+  await _inWorkspace(
     {
-      [FILE]: JSON.stringify(documented(api, doc)),
+      [FILE]: JSON.stringify(_documented(api, doc)),
       'foundry/forge-fhevm-std/test/examples/encrypt/Good.t.sol': EXAMPLE,
     },
-    async (root) => {
+    async (root: string) => {
       const result = await syncForgeStdDoc({
         workspaceRoot: root,
         check: false,
         accept: ['encrypt.encryptBool'],
-        readApi,
+        readApi: _readApi,
       });
 
       assert.deepEqual(
-        result.violations.filter((v) => v.startsWith(FILE)),
+        result.violations.filter((v: string) => v.startsWith(FILE)),
         [],
       );
       assert.deepEqual(
         JSON.parse(readFileSync(join(root, FILE), 'utf8')),
-        documented(api, { ...doc, reviewedApi: apiDigest(api) }),
+        _documented(api, {
+          ...doc,
+          reviewedApi: apiDigest(api),
+        }),
       );
     },
   );
@@ -606,7 +924,11 @@ test('the command refuses --check with --accept, and reads nothing', async () =>
   const exitCode = process.exitCode;
   console.error = (line: string) => errors.push(line);
   try {
-    await syncForgeStdDocCommand({ workspaceRoot: '/nonexistent', check: true, accept: ['encrypt.encryptBool'] });
+    await syncForgeStdDocCommand({
+      workspaceRoot: '/nonexistent',
+      check: true,
+      accept: ['encrypt.encryptBool'],
+    });
     assert.equal(process.exitCode, 1);
     assert.deepEqual(errors, ['❌ --accept records a review, so it writes: it cannot be combined with --check.']);
   } finally {
@@ -623,7 +945,7 @@ const TYPE_SOURCE = 'pkg/src/TypedValue.sol';
 const TYPE_PATH = 'types/TypedValue.json';
 const TYPE_EXAMPLE = '// [!region tv]\nTypedValue memory v = tvBool(true);\n// [!endregion tv]\n';
 
-function apiType(overrides: Partial<ApiType> = {}): ApiType {
+function _apiType(overrides: Partial<ApiType> = {}): ApiType {
   return {
     kind: 'struct',
     name: 'TypedValue',
@@ -631,56 +953,91 @@ function apiType(overrides: Partial<ApiType> = {}): ApiType {
     line: 4,
     apiTag: 'types.TypedValue',
     fields: [
-      { name: '_t', type: 'uint8' },
-      { name: '_v', type: 'uint256' },
+      {
+        name: '_t',
+        type: 'uint8',
+      },
+      {
+        name: '_v',
+        type: 'uint256',
+      },
     ],
     members: [],
     ...overrides,
   };
 }
 
-function untaggedType(overrides: Partial<ApiType> = {}): ApiType {
-  const { apiTag: _apiTag, ...type } = apiType(overrides);
+function _untaggedType(overrides: Partial<ApiType> = {}): ApiType {
+  const { apiTag: _apiTag, ...type } = _apiType(overrides);
   return type;
 }
 
 type TypeApi = {
-  kind: string;
-  name: string;
-  source: string;
-  fields: { name: string; type: string; description: string }[];
-  members: { name: string; description: string }[];
+  readonly kind: string;
+  readonly name: string;
+  readonly source: string;
+  readonly fields: {
+    name: string;
+    type: string;
+    description: string;
+  }[];
+  readonly members: {
+    name: string;
+    description: string;
+  }[];
 };
 
-function typeApi(overrides: Partial<TypeApi> = {}): TypeApi {
-  return { kind: 'struct', name: 'TypedValue', source: TYPE_SOURCE, fields: [], members: [], ...overrides };
+function _typeApi(overrides: Partial<TypeApi> = {}): TypeApi {
+  return {
+    kind: 'struct',
+    name: 'TypedValue',
+    source: TYPE_SOURCE,
+    fields: [],
+    members: [],
+    ...overrides,
+  };
 }
 
-function documentedType(api: TypeApi = typeApi(), doc: unknown = undefined) {
+function _documentedType(api: TypeApi = _typeApi(), doc: unknown = undefined) {
   const written = doc ?? {
     ...EMPTY_DOC,
     reviewedApi: apiDigest(api),
     summary: 'A typed value.',
     description: 'Built by `tv*`.',
-    examples: [{ path: 'test/examples/encrypt/Tv.t.sol', region: 'tv' }],
+    examples: [
+      {
+        path: 'test/examples/encrypt/Tv.t.sol',
+        region: 'tv',
+      },
+    ],
   };
-  return { $schema: '../type.schema.json', id: 'types.TypedValue', api, doc: written };
+  return {
+    $schema: '../type.schema.json',
+    id: 'types.TypedValue',
+    api,
+    doc: written,
+  };
 }
 
-/** A plan with one documented function, so that only the type is under test. */
-function typePlan(input: {
+/**
+ * A plan with one documented function, so that only the type is under test.
+ */
+function _typePlan(input: {
   readonly types: readonly ApiType[];
   readonly typeFile?: unknown;
   readonly functions?: readonly ApiFunction[];
   readonly accept?: readonly string[];
 }) {
-  const existing = new Map<string, unknown>([[PATH, documented()]]);
+  const existing = new Map<string, unknown>([[PATH, _documented()]]);
   if (input.typeFile !== undefined) existing.set(TYPE_PATH, input.typeFile);
-  return plan({
-    functions: input.functions ?? [apiFunction()],
+  return _plan({
+    functions: input.functions ?? [_apiFunction()],
     types: input.types,
     existing,
-    examples: { ...EXAMPLES, 'test/examples/encrypt/Tv.t.sol': TYPE_EXAMPLE },
+    examples: {
+      ...EXAMPLES,
+      'test/examples/encrypt/Tv.t.sol': TYPE_EXAMPLE,
+    },
     accept: input.accept ?? [],
   });
 }
@@ -690,17 +1047,17 @@ test('the group of a library is its name without the Lib prefix: its functions a
 });
 
 test('a tagged type with no file gets a scaffold: opaque fields are left out, every text empty', () => {
-  const result = typePlan({ types: [apiType()] });
+  const result = _typePlan({ types: [_apiType()] });
 
-  const created = result.files.find((file) => file.path === TYPE_PATH);
+  const created = result.files.find((file: PlannedFile) => file.path === TYPE_PATH);
   assert.equal(created?.change, 'create');
   assert.deepEqual(created?.content, {
     $schema: '../type.schema.json',
     id: 'types.TypedValue',
-    api: typeApi(),
+    api: _typeApi(),
     doc: EMPTY_DOC,
   });
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${TYPE_PATH}: doc.summary is empty`,
     `${TYPE_PATH}: doc.description is empty`,
     `${TYPE_PATH}: doc.examples is empty: every page shows at least one compiled example`,
@@ -709,94 +1066,164 @@ test('a tagged type with no file gets a scaffold: opaque fields are left out, ev
 });
 
 test('a documented type that matches its source passes, and its file is left alone', () => {
-  const result = typePlan({ types: [apiType()], typeFile: documentedType() });
+  const result = _typePlan({
+    types: [_apiType()],
+    typeFile: _documentedType(),
+  });
 
-  assert.deepEqual(messages(result), []);
-  assert.equal(result.files.find((file) => file.path === TYPE_PATH)?.change, 'none');
+  assert.deepEqual(_messages(result), []);
+  assert.equal(result.files.find((file: PlannedFile) => file.path === TYPE_PATH)?.change, 'none');
 });
 
 test('an untagged type of a public source is a violation, whether a tagged function uses it or not', () => {
-  const user = apiFunction({ usesTypes: ['TypedValue'] });
+  const user = _apiFunction({ usesTypes: ['TypedValue'] });
 
-  assert.deepEqual(messages(typePlan({ types: [untaggedType()], functions: [user] })), [
-    `${TYPE_SOURCE}:4 struct TypedValue is used by encrypt.encryptBool, but has no '/// @custom:api types.TypedValue' tag: ` +
-      'tag it and document it in the reference',
-  ]);
-  assert.deepEqual(messages(typePlan({ types: [untaggedType()] })), [
+  assert.deepEqual(
+    _messages(
+      _typePlan({
+        types: [_untaggedType()],
+        functions: [user],
+      }),
+    ),
+    [
+      `${TYPE_SOURCE}:4 struct TypedValue is used by encrypt.encryptBool, but has no '/// @custom:api types.TypedValue' tag: ` +
+        'tag it and document it in the reference',
+    ],
+  );
+  assert.deepEqual(_messages(_typePlan({ types: [_untaggedType()] })), [
     `${TYPE_SOURCE}:4 struct TypedValue is declared in a public source, but has no '/// @custom:api types.TypedValue' tag: ` +
       'tag it and document it in the reference',
   ]);
 });
 
 test('a function that uses a type no API source declares is a violation', () => {
-  const result = typePlan({ types: [], functions: [apiFunction({ usesTypes: ['Missing'] })] });
+  const result = _typePlan({
+    types: [],
+    functions: [_apiFunction({ usesTypes: ['Missing'] })],
+  });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${SOURCE}:23 StdFhevmEncrypt.encryptBool uses Missing, which no public source declares: ` +
       'declare it outside the `_` folders of pkg/src, or name it in FORGE_STD_EXTERNAL_TYPES',
   ]);
 });
 
 test('a function may use an external type: a type of another package, with no source and no reference file', () => {
-  const user = apiFunction({ usesTypes: ['CoprocessorConfig'] });
+  const user = _apiFunction({ usesTypes: ['CoprocessorConfig'] });
   const external = { CoprocessorConfig: '@fhevm/solidity/lib/Impl.sol' };
 
-  const result = plan({ functions: [user], existing: withFile(documented()), externalTypes: external });
+  const result = _plan({
+    functions: [user],
+    existing: _withFile(_documented()),
+    externalTypes: external,
+  });
 
-  assert.deepEqual(messages(result), []);
+  assert.deepEqual(_messages(result), []);
   assert.equal(
-    result.files.some((file) => file.path.startsWith('types/')),
+    result.files.some((file: PlannedFile) => file.path.startsWith('types/')),
     false,
   );
 });
 
 test('a type tag must name its reference id; a type file with no tagged type behind it is a violation', () => {
-  assert.deepEqual(messages(typePlan({ types: [apiType({ apiTag: 'types.Other' })] })), [
+  assert.deepEqual(_messages(_typePlan({ types: [_apiType({ apiTag: 'types.Other' })] })), [
     `${TYPE_SOURCE}:4 struct TypedValue is tagged 'types.Other', but its reference id is 'types.TypedValue': fix the tag`,
   ]);
-  assert.deepEqual(messages(typePlan({ types: [], typeFile: documentedType() })), [
-    `${TYPE_PATH}: no tagged API type of forge-fhevm-std has this id: tag the type, or delete the file (a breaking change)`,
-  ]);
+  assert.deepEqual(
+    _messages(
+      _typePlan({
+        types: [],
+        typeFile: _documentedType(),
+      }),
+    ),
+    [
+      `${TYPE_PATH}: no tagged API type of forge-fhevm-std has this id: tag the type, or delete the file (a breaking change)`,
+    ],
+  );
 });
 
 test('the kind, the source, the public fields and the enum values must match; each needs a description', () => {
-  const struct = typePlan({
-    types: [apiType({ source: 'pkg/src/Other.sol', fields: [{ name: 'v', type: 'uint256' }] })],
-    typeFile: documentedType(typeApi({ fields: [{ name: 'v', type: 'uint8', description: '' }] })),
+  const struct = _typePlan({
+    types: [
+      _apiType({
+        source: 'pkg/src/Other.sol',
+        fields: [
+          {
+            name: 'v',
+            type: 'uint256',
+          },
+        ],
+      }),
+    ],
+    typeFile: _documentedType(
+      _typeApi({
+        fields: [
+          {
+            name: 'v',
+            type: 'uint8',
+            description: '',
+          },
+        ],
+      }),
+    ),
   });
-  assert.deepEqual(messages(struct), [
+  assert.deepEqual(_messages(struct), [
     `${TYPE_PATH}: api.source is 'pkg/src/Other.sol' in the source, '${TYPE_SOURCE}' in the reference`,
     `${TYPE_PATH}: field 1 is 'uint256 v' in the source, 'uint8 v' in the reference`,
     `${TYPE_PATH}: field 'v' has no description`,
   ]);
 
-  const colors = typeApi({ kind: 'enum', name: 'TypedValue', members: [{ name: 'Red', description: 'Red.' }] });
-  const enumPlan = typePlan({
-    types: [apiType({ kind: 'enum', fields: [], members: ['Red', 'Blue'] })],
-    typeFile: documentedType(colors),
+  const colors = _typeApi({
+    kind: 'enum',
+    name: 'TypedValue',
+    members: [
+      {
+        name: 'Red',
+        description: 'Red.',
+      },
+    ],
   });
-  assert.deepEqual(messages(enumPlan), [
+  const enumPlan = _typePlan({
+    types: [
+      _apiType({
+        kind: 'enum',
+        fields: [],
+        members: ['Red', 'Blue'],
+      }),
+    ],
+    typeFile: _documentedType(colors),
+  });
+  assert.deepEqual(_messages(enumPlan), [
     `${TYPE_PATH}: api.members is 'Red, Blue' in the source, 'Red' in the reference`,
   ]);
 });
 
 test('a type example must use the type, and a function may name a type in related', () => {
-  const typeFile = documentedType(typeApi(), {
+  const typeFile = _documentedType(_typeApi(), {
     ...EMPTY_DOC,
-    reviewedApi: apiDigest(typeApi()),
+    reviewedApi: apiDigest(_typeApi()),
     summary: 'A typed value.',
     description: 'Built by `tv*`.',
     examples: [GOOD_EXAMPLE],
   });
-  const fn = documented(referenceApi(), { ...writtenDoc(referenceApi()), related: ['types.TypedValue'] });
+  const fn = _documented(_referenceApi(), {
+    ..._writtenDoc(_referenceApi()),
+    related: ['types.TypedValue'],
+  });
   const existing = new Map<string, unknown>([
     [PATH, fn],
     [TYPE_PATH, typeFile],
   ]);
 
-  assert.deepEqual(messages(plan({ types: [apiType()], existing })), [
-    `${TYPE_PATH}: example 'test/examples/encrypt/Good.t.sol' region 'example' never uses TypedValue`,
-  ]);
+  assert.deepEqual(
+    _messages(
+      _plan({
+        types: [_apiType()],
+        existing,
+      }),
+    ),
+    [`${TYPE_PATH}: example 'test/examples/encrypt/Good.t.sol' region 'example' never uses TypedValue`],
+  );
 });
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -804,32 +1231,42 @@ test('a type example must use the type, and a function may name a type in relate
 ////////////////////////////////////////////////////////////////////////////////
 
 test('a file whose id or $schema does not match its path is a violation', () => {
-  const file = { ...documented(), id: 'encrypt.other', $schema: '../type.schema.json' };
+  const file = {
+    ..._documented(),
+    id: 'encrypt.other',
+    $schema: '../type.schema.json',
+  };
 
-  assert.deepEqual(messages(plan({ existing: withFile(file) })), [
+  assert.deepEqual(_messages(_plan({ existing: _withFile(file) })), [
     `${PATH}: id is 'encrypt.other', but the path of the file makes it 'encrypt.encryptBool': fix the id`,
     `${PATH}: $schema is '../type.schema.json', but a file of this kind names '../function.schema.json': fix it`,
   ]);
 });
 
 test('an overload declared twice in the reference is a violation', () => {
-  const result = plan({ existing: withFile(documented(referenceApi([overload(), overload()]))) });
+  const result = _plan({ existing: _withFile(_documented(_referenceApi([_overload(), _overload()]))) });
 
-  assert.ok(messages(result).includes(`${PATH}: api.overloads declares encryptBool(bool) twice: keep one`));
+  assert.ok(_messages(result).includes(`${PATH}: api.overloads declares encryptBool(bool) twice: keep one`));
 });
 
 test('an example that names the function only in a comment, or inside a longer name, does not call it', () => {
-  const api = referenceApi();
+  const api = _referenceApi();
   const doc = {
-    ...writtenDoc(api),
+    ..._writtenDoc(api),
     examples: [
-      { path: 'test/examples/encrypt/Comment.t.sol', region: 'example' },
-      { path: 'test/examples/encrypt/Longer.t.sol', region: 'example' },
+      {
+        path: 'test/examples/encrypt/Comment.t.sol',
+        region: 'example',
+      },
+      {
+        path: 'test/examples/encrypt/Longer.t.sol',
+        region: 'example',
+      },
     ],
   };
 
-  const result = plan({
-    existing: withFile(documented(api, doc)),
+  const result = _plan({
+    existing: _withFile(_documented(api, doc)),
     examples: {
       'test/examples/encrypt/Comment.t.sol':
         '// [!region example]\n// see encryptBool(true)\n// [!endregion example]\n',
@@ -837,41 +1274,53 @@ test('an example that names the function only in a comment, or inside a longer n
     },
   });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${PATH}: example 'test/examples/encrypt/Comment.t.sol' region 'example' never calls encryptBool(`,
     `${PATH}: example 'test/examples/encrypt/Longer.t.sol' region 'example' never calls encryptBool(`,
   ]);
 });
 
 test('--accept is refused while the doc has a broken example or link', () => {
-  const api = referenceApi();
-  const doc = { ...writtenDoc(api), reviewedApi: undefined, related: ['encrypt.encryptNothing'] };
-  const result = plan({ existing: withFile(documented(api, doc)), accept: ['encrypt.encryptBool'] });
+  const api = _referenceApi();
+  const doc = {
+    ..._writtenDoc(api),
+    reviewedApi: undefined,
+    related: ['encrypt.encryptNothing'],
+  };
+  const result = _plan({
+    existing: _withFile(_documented(api, doc)),
+    accept: ['encrypt.encryptBool'],
+  });
 
   assert.ok(
-    messages(result).includes(
+    _messages(result).includes(
       '--accept encrypt.encryptBool: its doc has a broken example or link: fix it first, then accept it',
     ),
-    messages(result).join('\n'),
+    _messages(result).join('\n'),
   );
   assert.notEqual(result.files[0]?.change, 'update');
 });
 
 test('a type example must name the type as a whole word', () => {
-  const typeFile = documentedType(typeApi(), {
+  const typeFile = _documentedType(_typeApi(), {
     ...EMPTY_DOC,
-    reviewedApi: apiDigest(typeApi()),
+    reviewedApi: apiDigest(_typeApi()),
     summary: 'A typed value.',
     description: 'Built by `tv*`.',
-    examples: [{ path: 'test/examples/encrypt/Tv.t.sol', region: 'tv' }],
+    examples: [
+      {
+        path: 'test/examples/encrypt/Tv.t.sol',
+        region: 'tv',
+      },
+    ],
   });
   const existing = new Map<string, unknown>([
-    [PATH, documented()],
+    [PATH, _documented()],
     [TYPE_PATH, typeFile],
   ]);
 
-  const result = plan({
-    types: [apiType()],
+  const result = _plan({
+    types: [_apiType()],
     existing,
     examples: {
       ...EXAMPLES,
@@ -879,7 +1328,7 @@ test('a type example must name the type as a whole word', () => {
     },
   });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${TYPE_PATH}: example 'test/examples/encrypt/Tv.t.sol' region 'tv' never uses TypedValue`,
   ]);
 });
@@ -889,7 +1338,18 @@ test('the digest of a fixed api is a known value, which the docs-site checks too
   // Keys out of order, a nested empty list and a non-ASCII string: a copy that stops sorting keys, or encodes
   // text another way, gives another value.
   const vector = {
-    overloads: [{ returns: [], parameters: [{ type: 'uint8', description: 'ignored', name: 'x' }] }],
+    overloads: [
+      {
+        returns: [],
+        parameters: [
+          {
+            type: 'uint8',
+            description: 'ignored',
+            name: 'x',
+          },
+        ],
+      },
+    ],
     name: 'fé',
   };
   assert.equal(apiDigest(vector), DIGEST_VECTOR_VALUE);
@@ -897,45 +1357,80 @@ test('the digest of a fixed api is a known value, which the docs-site checks too
 
 test('sync validates a type file against the real type schema', async () => {
   const typeFile = `foundry/forge-fhevm-std/reference/${TYPE_PATH}`;
-  const bad = { ...documentedType(), api: { ...typeApi(), kind: 'class' } };
-  await inWorkspace({ [typeFile]: JSON.stringify(bad) }, async (root) => {
+  const bad = {
+    ..._documentedType(),
+    api: {
+      ..._typeApi(),
+      kind: 'class',
+    },
+  };
+  await _inWorkspace({ [typeFile]: JSON.stringify(bad) }, async (root: string) => {
     copyFileSync(REAL_TYPE_SCHEMA, join(root, 'foundry/forge-fhevm-std/reference/type.schema.json'));
-    const readTypes = () => ({ ...readApi(), types: [apiType()] });
-    const result = await syncForgeStdDoc({ workspaceRoot: root, check: true, accept: [], readApi: readTypes });
+    const readTypes = () => ({
+      ..._readApi(),
+      types: [_apiType()],
+    });
+    const result = await syncForgeStdDoc({
+      workspaceRoot: root,
+      check: true,
+      accept: [],
+      readApi: readTypes,
+    });
 
     assert.ok(
-      result.violations.some((v) => v.startsWith(`${typeFile}: /api/kind `)),
+      result.violations.some((v: string) => v.startsWith(`${typeFile}: /api/kind `)),
       result.violations.join('\n'),
     );
   });
 });
 
 test('--accept is refused while the file has a wrong id or $schema', () => {
-  const api = referenceApi();
-  const file = { ...documented(api, { ...writtenDoc(api), reviewedApi: undefined }), id: 'encrypt.other' };
-  const result = plan({ existing: withFile(file), accept: ['encrypt.encryptBool'] });
+  const api = _referenceApi();
+  const file = {
+    ..._documented(api, {
+      ..._writtenDoc(api),
+      reviewedApi: undefined,
+    }),
+    id: 'encrypt.other',
+  };
+  const result = _plan({
+    existing: _withFile(file),
+    accept: ['encrypt.encryptBool'],
+  });
 
   assert.ok(
-    messages(result).includes(
+    _messages(result).includes(
       '--accept encrypt.encryptBool: its file names the wrong id or $schema: fix it first, then accept it',
     ),
-    messages(result).join('\n'),
+    _messages(result).join('\n'),
   );
   assert.notEqual(result.files[0]?.change, 'update');
 });
 
 test('sync --accept writes nothing for a file that does not match its schema', async () => {
-  const api = referenceApi();
-  const doc = { ...writtenDoc(api), reviewedApi: undefined, callouts: [{ kind: 'info', markdown: 'x' }] };
-  const text = JSON.stringify(documented(api, doc));
-  await inWorkspace(
-    { [FILE]: text, 'foundry/forge-fhevm-std/test/examples/encrypt/Good.t.sol': EXAMPLE },
-    async (root) => {
+  const api = _referenceApi();
+  const doc = {
+    ..._writtenDoc(api),
+    reviewedApi: undefined,
+    callouts: [
+      {
+        kind: 'info',
+        markdown: 'x',
+      },
+    ],
+  };
+  const text = JSON.stringify(_documented(api, doc));
+  await _inWorkspace(
+    {
+      [FILE]: text,
+      'foundry/forge-fhevm-std/test/examples/encrypt/Good.t.sol': EXAMPLE,
+    },
+    async (root: string) => {
       const result = await syncForgeStdDoc({
         workspaceRoot: root,
         check: false,
         accept: ['encrypt.encryptBool'],
-        readApi,
+        readApi: _readApi,
       });
 
       assert.equal(readFileSync(join(root, FILE), 'utf8'), text, 'the file is left as it was');
@@ -953,25 +1448,54 @@ test('sync --accept writes nothing for a file that does not match its schema', a
 // The titles of the groups: groups.json
 ////////////////////////////////////////////////////////////////////////////////
 
-const titleMessages = (result: ReturnType<typeof plan>) => messages(result).filter((m) => m.includes('groups.json'));
+const _titleMessages = (result: ReturnType<typeof _plan>) =>
+  _messages(result).filter((m: string) => m.includes('groups.json'));
 
 test('every group of the reference has a title in groups.json', () => {
-  const documentedFile = withFile(documented());
-  assert.deepEqual(titleMessages(plan({ existing: documentedFile, groupTitles: { encrypt: 'Encryption' } })), []);
+  const documentedFile = _withFile(_documented());
+  assert.deepEqual(
+    _titleMessages(
+      _plan({
+        existing: documentedFile,
+        groupTitles: { encrypt: 'Encryption' },
+      }),
+    ),
+    [],
+  );
 });
 
 test('a missing groups.json, a group with no title, an empty title, or a title of no group is a violation', () => {
-  const documentedFile = withFile(documented());
-  assert.deepEqual(titleMessages(plan({ existing: documentedFile, groupTitles: 'missing' })), [
-    'groups.json: the file is missing: give each group of the reference a title, as { "encrypt": "Encryption" }',
-  ]);
-  assert.deepEqual(titleMessages(plan({ existing: documentedFile, groupTitles: { decrypt: 'User decryption' } })), [
-    "groups.json: the group 'encrypt' has no title",
-    "groups.json: 'decrypt' is the title of no group of the reference",
-  ]);
-  assert.deepEqual(titleMessages(plan({ existing: documentedFile, groupTitles: { encrypt: ' ' } })), [
-    "groups.json: the group 'encrypt' has no title",
-  ]);
+  const documentedFile = _withFile(_documented());
+  assert.deepEqual(
+    _titleMessages(
+      _plan({
+        existing: documentedFile,
+        groupTitles: 'missing',
+      }),
+    ),
+    ['groups.json: the file is missing: give each group of the reference a title, as { "encrypt": "Encryption" }'],
+  );
+  assert.deepEqual(
+    _titleMessages(
+      _plan({
+        existing: documentedFile,
+        groupTitles: { decrypt: 'User decryption' },
+      }),
+    ),
+    [
+      "groups.json: the group 'encrypt' has no title",
+      "groups.json: 'decrypt' is the title of no group of the reference",
+    ],
+  );
+  assert.deepEqual(
+    _titleMessages(
+      _plan({
+        existing: documentedFile,
+        groupTitles: { encrypt: ' ' },
+      }),
+    ),
+    ["groups.json: the group 'encrypt' has no title"],
+  );
 });
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -979,20 +1503,45 @@ test('a missing groups.json, a group with no title, an empty title, or a title o
 ////////////////////////////////////////////////////////////////////////////////
 
 const PAGE = 'concepts/sdk-functions-and-cheatcodes.md';
-const withCallout = (markdown: string) =>
-  withFile(documented(referenceApi(), { ...writtenDoc(referenceApi()), callouts: [{ kind: 'warning', markdown }] }));
-const docLinkMessages = (result: ReturnType<typeof plan>) => messages(result).filter((m) => m.includes('docs:'));
+const _withCallout = (markdown: string) =>
+  _withFile(
+    _documented(_referenceApi(), {
+      ..._writtenDoc(_referenceApi()),
+      callouts: [
+        {
+          kind: 'warning',
+          markdown,
+        },
+      ],
+    }),
+  );
+const _docLinkMessages = (result: ReturnType<typeof _plan>) =>
+  _messages(result).filter((m: string) => m.includes('docs:'));
 
 test('a docs: link of the reference names a page that SUMMARY.md lists', () => {
-  const existing = withCallout(`See [SDK functions and cheatcodes](docs:${PAGE}#why).`);
-  assert.deepEqual(docLinkMessages(plan({ existing, docPages: [PAGE] })), []);
+  const existing = _withCallout(`See [SDK functions and cheatcodes](docs:${PAGE}#why).`);
+  assert.deepEqual(
+    _docLinkMessages(
+      _plan({
+        existing,
+        docPages: [PAGE],
+      }),
+    ),
+    [],
+  );
 });
 
 test('a docs: link to a page that SUMMARY.md does not list is a violation', () => {
-  const existing = withCallout('See [a page](docs:concepts/gone.md).');
-  assert.deepEqual(docLinkMessages(plan({ existing, docPages: [PAGE] })), [
-    `${PATH}: links to docs:concepts/gone.md, which docs/SUMMARY.md does not list`,
-  ]);
+  const existing = _withCallout('See [a page](docs:concepts/gone.md).');
+  assert.deepEqual(
+    _docLinkMessages(
+      _plan({
+        existing,
+        docPages: [PAGE],
+      }),
+    ),
+    [`${PATH}: links to docs:concepts/gone.md, which docs/SUMMARY.md does not list`],
+  );
 });
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1001,7 +1550,7 @@ test('a docs: link to a page that SUMMARY.md does not list is a violation', () =
 
 const LIB_SOURCE = 'pkg/src/LibPlaintexts.sol';
 
-function apiError(overrides: Partial<ApiError> = {}): ApiError {
+function _apiError(overrides: Partial<ApiError> = {}): ApiError {
   return {
     name: 'IndexOutOfBounds',
     container: 'LibPlaintexts',
@@ -1009,14 +1558,20 @@ function apiError(overrides: Partial<ApiError> = {}): ApiError {
     line: 30,
     apiTag: 'plaintexts.IndexOutOfBounds',
     parameters: [
-      { name: 'index', type: 'uint256' },
-      { name: 'length', type: 'uint256' },
+      {
+        name: 'index',
+        type: 'uint256',
+      },
+      {
+        name: 'length',
+        type: 'uint256',
+      },
     ],
     ...overrides,
   };
 }
 
-function apiConstant(overrides: Partial<ApiConstant> = {}): ApiConstant {
+function _apiConstant(overrides: Partial<ApiConstant> = {}): ApiConstant {
   return {
     name: 'FHEVM_TESTNET_GROUP',
     container: 'StdFhevmChains',
@@ -1029,8 +1584,8 @@ function apiConstant(overrides: Partial<ApiConstant> = {}): ApiConstant {
   };
 }
 
-const withDoc = (existing: Map<string, unknown>) => {
-  existing.set(PATH, documented());
+const _withDoc = (existing: Map<string, unknown>) => {
+  existing.set(PATH, _documented());
   return existing;
 };
 
@@ -1047,28 +1602,32 @@ test('a leading acronym is one word, all in lower case: IACL is acl, IFHEVMExecu
 });
 
 test('an untagged error or constant of a public source is a violation, and gets no reference file', () => {
-  const result = plan({
-    existing: withDoc(new Map()),
-    errors: [apiError({ apiTag: undefined })],
-    constants: [apiConstant({ apiTag: undefined })],
+  const result = _plan({
+    existing: _withDoc(new Map()),
+    errors: [_apiError({ apiTag: undefined })],
+    constants: [_apiConstant({ apiTag: undefined })],
   });
 
-  assert.deepEqual(messages(result), [
+  assert.deepEqual(_messages(result), [
     `${LIB_SOURCE}:30 error IndexOutOfBounds is in a public source and has no '/// @custom:api plaintexts.IndexOutOfBounds' tag: ` +
       'tag it and document it in the reference',
     "pkg/src/StdFhevmChains.sol:27 constant FHEVM_TESTNET_GROUP is in a public source and has no '/// @custom:api " +
       "chains.FHEVM_TESTNET_GROUP' tag: tag it and document it in the reference",
   ]);
   assert.equal(
-    result.files.some((file) => file.path !== PATH),
+    result.files.some((file: PlannedFile) => file.path !== PATH),
     false,
   );
 });
 
 test('a tagged error or constant gets a scaffold of its kind, in the group of its contract', () => {
-  const result = plan({ existing: withDoc(new Map()), errors: [apiError()], constants: [apiConstant()] });
+  const result = _plan({
+    existing: _withDoc(new Map()),
+    errors: [_apiError()],
+    constants: [_apiConstant()],
+  });
 
-  const error = result.files.find((file) => file.path === 'plaintexts/IndexOutOfBounds.json');
+  const error = result.files.find((file: PlannedFile) => file.path === 'plaintexts/IndexOutOfBounds.json');
   assert.deepEqual(error?.content, {
     $schema: '../error.schema.json',
     id: 'plaintexts.IndexOutOfBounds',
@@ -1078,13 +1637,21 @@ test('a tagged error or constant gets a scaffold of its kind, in the group of it
       source: LIB_SOURCE,
       name: 'IndexOutOfBounds',
       parameters: [
-        { name: 'index', type: 'uint256', description: '' },
-        { name: 'length', type: 'uint256', description: '' },
+        {
+          name: 'index',
+          type: 'uint256',
+          description: '',
+        },
+        {
+          name: 'length',
+          type: 'uint256',
+          description: '',
+        },
       ],
     },
     doc: EMPTY_DOC,
   });
-  const constant = result.files.find((file) => file.path === 'chains/FHEVM_TESTNET_GROUP.json');
+  const constant = result.files.find((file: PlannedFile) => file.path === 'chains/FHEVM_TESTNET_GROUP.json');
   assert.deepEqual(constant?.content.api, {
     kind: 'constant',
     contract: 'StdFhevmChains',
@@ -1093,11 +1660,11 @@ test('a tagged error or constant gets a scaffold of its kind, in the group of it
     type: 'string',
     value: '"testnet"',
   });
-  assert.ok(messages(result).includes("plaintexts/IndexOutOfBounds.json: parameter 'index' has no description"));
+  assert.ok(_messages(result).includes("plaintexts/IndexOutOfBounds.json: parameter 'index' has no description"));
 });
 
 test('an error whose source changed fails against its reference file', () => {
-  const existing = withDoc(new Map());
+  const existing = _withDoc(new Map());
   existing.set('plaintexts/IndexOutOfBounds.json', {
     $schema: '../error.schema.json',
     id: 'plaintexts.IndexOutOfBounds',
@@ -1106,20 +1673,29 @@ test('an error whose source changed fails against its reference file', () => {
       contract: 'LibPlaintexts',
       source: LIB_SOURCE,
       name: 'IndexOutOfBounds',
-      parameters: [{ name: 'index', type: 'uint8', description: 'The index.' }],
+      parameters: [
+        {
+          name: 'index',
+          type: 'uint8',
+          description: 'The index.',
+        },
+      ],
     },
     doc: EMPTY_DOC,
   });
 
   assert.ok(
-    messages(plan({ existing, errors: [apiError()] })).includes(
-      'plaintexts/IndexOutOfBounds.json: 2 parameter(s) in the source, 1 in the reference',
-    ),
+    _messages(
+      _plan({
+        existing,
+        errors: [_apiError()],
+      }),
+    ).includes('plaintexts/IndexOutOfBounds.json: 2 parameter(s) in the source, 1 in the reference'),
   );
 });
 
-const versionConstant = (value: string) =>
-  apiConstant({
+const _versionConstant = (value: string) =>
+  _apiConstant({
     name: 'VERSION',
     container: 'StdFhevmVersion',
     source: 'pkg/src/StdFhevmVersion.sol',
@@ -1128,7 +1704,7 @@ const versionConstant = (value: string) =>
     value,
   });
 
-const versionReference = (api: Record<string, unknown>) => ({
+const _versionReference = (api: Record<string, unknown>) => ({
   $schema: '../constant.schema.json',
   id: 'version.VERSION',
   api: {
@@ -1143,36 +1719,40 @@ const versionReference = (api: Record<string, unknown>) => ({
 });
 
 test('a release changes the value that the build writes, and the reference of that constant still matches', () => {
-  const existing = withDoc(new Map());
-  existing.set('version/VERSION.json', versionReference({}));
+  const existing = _withDoc(new Map());
+  existing.set('version/VERSION.json', _versionReference({}));
 
-  const result = plan({
+  const result = _plan({
     existing,
-    constants: [versionConstant('"0.15.0"')],
+    constants: [_versionConstant('"0.15.0"')],
     buildWrittenConstants: ['version.VERSION'],
   });
 
   assert.deepEqual(
-    messages(result).filter((message) => message.startsWith('version/VERSION.json: api.')),
+    _messages(result).filter((message: string) => message.startsWith('version/VERSION.json: api.')),
     [],
   );
 });
 
 test('the reference of a constant that the build writes records no value', () => {
-  const existing = withDoc(new Map());
-  existing.set('version/VERSION.json', versionReference({ value: '"0.14.0"' }));
+  const existing = _withDoc(new Map());
+  existing.set('version/VERSION.json', _versionReference({ value: '"0.14.0"' }));
 
   assert.ok(
-    messages(
-      plan({ existing, constants: [versionConstant('"0.14.0"')], buildWrittenConstants: ['version.VERSION'] }),
+    _messages(
+      _plan({
+        existing,
+        constants: [_versionConstant('"0.14.0"')],
+        buildWrittenConstants: ['version.VERSION'],
+      }),
     ).includes('version/VERSION.json: api.value must be absent: the build writes the value of this constant'),
   );
 
-  const scaffold = plan({
-    existing: withDoc(new Map()),
-    constants: [versionConstant('"0.14.0"')],
+  const scaffold = _plan({
+    existing: _withDoc(new Map()),
+    constants: [_versionConstant('"0.14.0"')],
     buildWrittenConstants: ['version.VERSION'],
-  }).files.find((file) => file.path === 'version/VERSION.json');
+  }).files.find((file: PlannedFile) => file.path === 'version/VERSION.json');
   assert.equal('value' in (scaffold?.content.api ?? {}), false);
 });
 
@@ -1181,35 +1761,77 @@ test('the reference of a constant that the build writes records no value', () =>
 ////////////////////////////////////////////////////////////////////////////////
 
 const FLAGS: Readonly<Record<string, FlagDefinition>> = {
-  'sdk-call': { appliesTo: ['function'], summary: 'An SDK call.', description: 'See [the page](docs:concepts/x.md).' },
-  unmetered: { appliesTo: ['function'], summary: 'Not metered.', description: 'No gas.' },
-  'hand-written-value': { appliesTo: ['error'], summary: 'Hand-written.', description: 'Never write fields.' },
+  'sdk-call': {
+    appliesTo: ['function'],
+    summary: 'An SDK call.',
+    description: 'See [the page](docs:concepts/x.md).',
+  },
+  unmetered: {
+    appliesTo: ['function'],
+    summary: 'Not metered.',
+    description: 'No gas.',
+  },
+  'hand-written-value': {
+    appliesTo: ['error'],
+    summary: 'Hand-written.',
+    description: 'Never write fields.',
+  },
 };
 
-const withFlags = (flags: readonly string[]) =>
-  withFile(documented(referenceApi(), { ...writtenDoc(referenceApi()), flags }));
-const flagMessages = (result: Parameters<typeof messages>[0]) =>
-  messages(result).filter((message) => message.includes('flag') || message.includes('unmetered'));
+const _withFlags = (flags: readonly string[]) =>
+  _withFile(
+    _documented(_referenceApi(), {
+      ..._writtenDoc(_referenceApi()),
+      flags,
+    }),
+  );
+const _flagMessages = (result: Parameters<typeof _messages>[0]) =>
+  _messages(result).filter((message: string) => message.includes('flag') || message.includes('unmetered'));
 
 test('a flag must be defined in flags.json, and named once', () => {
-  const result = plan({ existing: withFlags(['sdk-call', 'nope', 'sdk-call']), flags: FLAGS });
+  const result = _plan({
+    existing: _withFlags(['sdk-call', 'nope', 'sdk-call']),
+    flags: FLAGS,
+  });
 
-  assert.deepEqual(flagMessages(result), [
+  assert.deepEqual(_flagMessages(result), [
     `${PATH}: flag 'nope' is not defined in flags.json: define it, or remove it`,
     `${PATH}: flag 'sdk-call' is named twice`,
   ]);
 });
 
 test('the unmetered flag follows the unmetered modifier of the source, in both directions', () => {
-  const metered = apiFunction({ modifiers: ['unmetered'] });
+  const metered = _apiFunction({ modifiers: ['unmetered'] });
 
-  assert.deepEqual(flagMessages(plan({ functions: [metered], existing: withFlags([]), flags: FLAGS })), [
-    `${PATH}: the source invokes \`unmetered\`, but the doc has no 'unmetered' flag: add the flag`,
-  ]);
-  assert.deepEqual(flagMessages(plan({ existing: withFlags(['unmetered']), flags: FLAGS })), [
-    `${PATH}: the doc has the 'unmetered' flag, but the source does not invoke \`unmetered\`: remove the flag`,
-  ]);
-  assert.deepEqual(flagMessages(plan({ functions: [metered], existing: withFlags(['unmetered']), flags: FLAGS })), []);
+  assert.deepEqual(
+    _flagMessages(
+      _plan({
+        functions: [metered],
+        existing: _withFlags([]),
+        flags: FLAGS,
+      }),
+    ),
+    [`${PATH}: the source invokes \`unmetered\`, but the doc has no 'unmetered' flag: add the flag`],
+  );
+  assert.deepEqual(
+    _flagMessages(
+      _plan({
+        existing: _withFlags(['unmetered']),
+        flags: FLAGS,
+      }),
+    ),
+    [`${PATH}: the doc has the 'unmetered' flag, but the source does not invoke \`unmetered\`: remove the flag`],
+  );
+  assert.deepEqual(
+    _flagMessages(
+      _plan({
+        functions: [metered],
+        existing: _withFlags(['unmetered']),
+        flags: FLAGS,
+      }),
+    ),
+    [],
+  );
 });
 
 test('the flags page has one section per flag, with its docs: links made relative to docs/reference/', () => {
@@ -1221,27 +1843,46 @@ test('the flags page has one section per flag, with its docs: links made relativ
 });
 
 test('a flag describes its element directly: on another kind of element, it is a violation', () => {
-  assert.deepEqual(flagMessages(plan({ existing: withFlags(['hand-written-value']), flags: FLAGS })), [
-    `${PATH}: flag 'hand-written-value' describes an error, not a function: remove it`,
-  ]);
+  assert.deepEqual(
+    _flagMessages(
+      _plan({
+        existing: _withFlags(['hand-written-value']),
+        flags: FLAGS,
+      }),
+    ),
+    [`${PATH}: flag 'hand-written-value' describes an error, not a function: remove it`],
+  );
 });
 
 test('a Not OK example may skip the element when another example calls it; alone, it may not', () => {
-  const notOk = { title: 'Not OK: the wrong call', path: 'test/examples/encrypt/Good.t.sol', region: 'other' };
+  const notOk = {
+    title: 'Not OK: the wrong call',
+    path: 'test/examples/encrypt/Good.t.sol',
+    region: 'other',
+  };
   const examples = {
     'test/examples/encrypt/Good.t.sol': `${EXAMPLE}\n// [!region other]\nnothingHere();\n// [!endregion other]\n`,
   };
-  const doc = (list: readonly unknown[]) => ({ ...writtenDoc(referenceApi()), examples: list });
-  const ok = writtenDoc(referenceApi()).examples[0];
+  const doc = (list: readonly unknown[]) => ({
+    ..._writtenDoc(_referenceApi()),
+    examples: list,
+  });
+  const ok = _writtenDoc(_referenceApi()).examples[0];
 
-  const withOk = plan({ existing: withFile(documented(referenceApi(), doc([notOk, ok]))), examples });
+  const withOk = _plan({
+    existing: _withFile(_documented(_referenceApi(), doc([notOk, ok]))),
+    examples,
+  });
   assert.equal(
-    messages(withOk).some((message) => message.includes("region 'other' never calls")),
+    _messages(withOk).some((message: string) => message.includes("region 'other' never calls")),
     false,
   );
 
-  const alone = plan({ existing: withFile(documented(referenceApi(), doc([notOk]))), examples });
-  assert.ok(messages(alone).some((message) => message.includes("region 'other' never calls")));
+  const alone = _plan({
+    existing: _withFile(_documented(_referenceApi(), doc([notOk]))),
+    examples,
+  });
+  assert.ok(_messages(alone).some((message: string) => message.includes("region 'other' never calls")));
 });
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -1249,52 +1890,73 @@ test('a Not OK example may skip the element when another example calls it; alone
 ////////////////////////////////////////////////////////////////////////////////
 
 /** The element that replaces `encrypt.encryptBool` in the deprecation tests. */
-const replacement = (overrides: Partial<ApiFunction> = {}) =>
-  apiFunction({
+const _replacement = (overrides: Partial<ApiFunction> = {}) =>
+  _apiFunction({
     name: 'encryptBoolean',
     signature: 'encryptBoolean(bool)',
     declaration: 'function encryptBoolean(bool value) internal returns (externalEbool handle, bytes memory proof)',
     apiTag: 'encrypt.encryptBoolean',
     ...overrides,
   });
-const deprecatedSource = (replacedBy = 'encrypt.encryptBoolean') => apiFunction({ deprecatedBy: replacedBy });
-const withDeprecated = (deprecated?: unknown) =>
-  withFile(
-    documented(referenceApi(), {
-      ...writtenDoc(referenceApi()),
+const _deprecatedSource = (replacedBy = 'encrypt.encryptBoolean') => _apiFunction({ deprecatedBy: replacedBy });
+const _withDeprecated = (deprecated?: unknown) =>
+  _withFile(
+    _documented(_referenceApi(), {
+      ..._writtenDoc(_referenceApi()),
       ...(deprecated === undefined ? {} : { deprecated }),
     }),
   );
-const DEPRECATED = { since: '0.14.1', replacedBy: 'encrypt.encryptBoolean' };
-const deprecationMessages = (result: Parameters<typeof messages>[0]) =>
-  messages(result).filter((message) => message.includes('deprecat') || message.includes('replaced by'));
+const DEPRECATED = {
+  since: '0.14.1',
+  replacedBy: 'encrypt.encryptBoolean',
+};
+const _deprecationMessages = (result: Parameters<typeof _messages>[0]) =>
+  _messages(result).filter((message: string) => message.includes('deprecat') || message.includes('replaced by'));
 
 test('a deprecated element agrees with its source: the tag and the doc go together, in both directions', () => {
   assert.deepEqual(
-    deprecationMessages(plan({ functions: [deprecatedSource(), replacement()], existing: withDeprecated() })),
+    _deprecationMessages(
+      _plan({
+        functions: [_deprecatedSource(), _replacement()],
+        existing: _withDeprecated(),
+      }),
+    ),
     [
       `${PATH}: the source marks it '@custom:deprecated encrypt.encryptBoolean', but the doc has no 'deprecated': ` +
         'add { since, replacedBy }',
     ],
   );
   assert.deepEqual(
-    deprecationMessages(plan({ functions: [apiFunction(), replacement()], existing: withDeprecated(DEPRECATED) })),
+    _deprecationMessages(
+      _plan({
+        functions: [_apiFunction(), _replacement()],
+        existing: _withDeprecated(DEPRECATED),
+      }),
+    ),
     [`${PATH}: the doc has 'deprecated', but the source has no '@custom:deprecated' tag: add the tag, or remove it`],
   );
   assert.deepEqual(
-    deprecationMessages(plan({ functions: [deprecatedSource(), replacement()], existing: withDeprecated(DEPRECATED) })),
+    _deprecationMessages(
+      _plan({
+        functions: [_deprecatedSource(), _replacement()],
+        existing: _withDeprecated(DEPRECATED),
+      }),
+    ),
     [],
   );
 });
 
 test('a deprecated element names one replacement: the same in the source and the doc', () => {
-  const result = plan({
-    functions: [deprecatedSource(), replacement()],
-    existing: withDeprecated({ since: '0.14.1', replacedBy: 'encrypt.encryptBool' }),
+  const result = _plan({
+    functions: [_deprecatedSource(), _replacement()],
+    existing: _withDeprecated({
+      since: '0.14.1',
+      replacedBy: 'encrypt.encryptBool',
+    }),
   });
 
   assert.ok(
-    deprecationMessages(result).includes(
+    _deprecationMessages(result).includes(
       `${PATH}: the doc says it is replaced by 'encrypt.encryptBool', the source by 'encrypt.encryptBoolean': ` +
         'make them agree',
     ),
@@ -1303,19 +1965,22 @@ test('a deprecated element names one replacement: the same in the source and the
 
 test('the replacement of a deprecated element is a tagged API element that is not deprecated itself', () => {
   assert.deepEqual(
-    deprecationMessages(
-      plan({
-        functions: [deprecatedSource('encrypt.nope'), replacement()],
-        existing: withDeprecated({ since: '0.14.1', replacedBy: 'encrypt.nope' }),
+    _deprecationMessages(
+      _plan({
+        functions: [_deprecatedSource('encrypt.nope'), _replacement()],
+        existing: _withDeprecated({
+          since: '0.14.1',
+          replacedBy: 'encrypt.nope',
+        }),
       }),
     ),
     [`${PATH}: it is replaced by 'encrypt.nope', which no tagged API element has: name an element of the API`],
   );
   assert.ok(
-    deprecationMessages(
-      plan({
-        functions: [deprecatedSource(), replacement({ deprecatedBy: 'encrypt.encryptBool' })],
-        existing: withDeprecated(DEPRECATED),
+    _deprecationMessages(
+      _plan({
+        functions: [_deprecatedSource(), _replacement({ deprecatedBy: 'encrypt.encryptBool' })],
+        existing: _withDeprecated(DEPRECATED),
       }),
     ).includes(`${PATH}: it is replaced by 'encrypt.encryptBoolean', which is deprecated too: name its replacement`),
   );
@@ -1323,31 +1988,43 @@ test('the replacement of a deprecated element is a tagged API element that is no
 
 test('the overloads of a deprecated function are all deprecated, by the same replacement', () => {
   const overloadOf = (deprecatedBy?: string) =>
-    apiFunction({
+    _apiFunction({
       signature: 'encryptBool(bool,address)',
       ...(deprecatedBy === undefined ? {} : { deprecatedBy }),
     });
 
   assert.ok(
-    deprecationMessages(
-      plan({ functions: [deprecatedSource(), overloadOf(), replacement()], existing: withDeprecated(DEPRECATED) }),
+    _deprecationMessages(
+      _plan({
+        functions: [_deprecatedSource(), overloadOf(), _replacement()],
+        existing: _withDeprecated(DEPRECATED),
+      }),
     ).includes(`${PATH}: its overloads do not agree on '@custom:deprecated': tag them all, with the same replacement`),
   );
 });
 
 test('a related link never sends a reader to a deprecated element: it names the replacement', () => {
-  const typeFile = documentedType(typeApi(), {
+  const typeFile = _documentedType(_typeApi(), {
     ...EMPTY_DOC,
-    reviewedApi: apiDigest(typeApi()),
+    reviewedApi: apiDigest(_typeApi()),
     summary: 'A typed value.',
     description: 'Built by `tv*`.',
-    examples: [{ path: 'test/examples/encrypt/Tv.t.sol', region: 'tv' }],
+    examples: [
+      {
+        path: 'test/examples/encrypt/Tv.t.sol',
+        region: 'tv',
+      },
+    ],
     related: ['encrypt.encryptBool'],
   });
-  const result = typePlan({ types: [apiType()], typeFile, functions: [deprecatedSource(), replacement()] });
+  const result = _typePlan({
+    types: [_apiType()],
+    typeFile,
+    functions: [_deprecatedSource(), _replacement()],
+  });
 
   assert.ok(
-    messages(result).includes(
+    _messages(result).includes(
       `${TYPE_PATH}: related names 'encrypt.encryptBool', which is deprecated: name its replacement 'encrypt.encryptBoolean'`,
     ),
   );
@@ -1358,17 +2035,23 @@ test('a type, an error and a constant follow their @custom:deprecated tag, as a 
     `${path}: the source marks it '@custom:deprecated encrypt.encryptBool', but the doc has no 'deprecated': ` +
     'add { since, replacedBy }';
 
-  const typeResult = typePlan({
-    types: [apiType({ deprecatedBy: 'encrypt.encryptBool' })],
-    typeFile: documentedType(),
+  const typeResult = _typePlan({
+    types: [_apiType({ deprecatedBy: 'encrypt.encryptBool' })],
+    typeFile: _documentedType(),
   });
-  assert.ok(deprecationMessages(typeResult).includes(missing(TYPE_PATH)));
+  assert.ok(_deprecationMessages(typeResult).includes(missing(TYPE_PATH)));
 
-  const existing = withDoc(new Map());
+  const existing = _withDoc(new Map());
   existing.set('plaintexts/IndexOutOfBounds.json', {
     $schema: '../error.schema.json',
     id: 'plaintexts.IndexOutOfBounds',
-    api: { kind: 'error', contract: 'LibPlaintexts', source: LIB_SOURCE, name: 'IndexOutOfBounds', parameters: [] },
+    api: {
+      kind: 'error',
+      contract: 'LibPlaintexts',
+      source: LIB_SOURCE,
+      name: 'IndexOutOfBounds',
+      parameters: [],
+    },
     doc: EMPTY_DOC,
   });
   existing.set('chains/FHEVM_TESTNET_GROUP.json', {
@@ -1384,11 +2067,11 @@ test('a type, an error and a constant follow their @custom:deprecated tag, as a 
     },
     doc: EMPTY_DOC,
   });
-  const result = plan({
+  const result = _plan({
     existing,
-    errors: [apiError({ deprecatedBy: 'encrypt.encryptBool' })],
-    constants: [apiConstant({ deprecatedBy: 'encrypt.encryptBool' })],
+    errors: [_apiError({ deprecatedBy: 'encrypt.encryptBool' })],
+    constants: [_apiConstant({ deprecatedBy: 'encrypt.encryptBool' })],
   });
-  assert.ok(deprecationMessages(result).includes(missing('plaintexts/IndexOutOfBounds.json')));
-  assert.ok(deprecationMessages(result).includes(missing('chains/FHEVM_TESTNET_GROUP.json')));
+  assert.ok(_deprecationMessages(result).includes(missing('plaintexts/IndexOutOfBounds.json')));
+  assert.ok(_deprecationMessages(result).includes(missing('chains/FHEVM_TESTNET_GROUP.json')));
 });

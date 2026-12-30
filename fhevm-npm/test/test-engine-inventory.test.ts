@@ -1,22 +1,28 @@
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import { loadInventory } from '../base/test-engine/inventory.ts';
 import { ANVIL_CHAIN, fixtureTest, writeFixtureRepository } from './test-engine-fixtures.ts';
 
-test('loads the tests in the order of the file, and leaves $schema out', (context) => {
+test('loads the tests in the order of the file, and leaves $schema out', (context: TestContext) => {
   const repository = writeFixtureRepository({
     context,
     inventory: {
       $schema: './ALL_TESTS.schema.json',
       'test-b': fixtureTest({ chains: [ANVIL_CHAIN] }),
-      'test-a': fixtureTest({ ci: false, skipped: true }),
+      'test-a': fixtureTest({
+        ci: false,
+        skipped: true,
+      }),
     },
   });
 
-  const inventory = loadInventory({ inventoryFile: repository.inventoryFile, schemaFile: undefined });
+  const inventory = loadInventory({
+    inventoryFile: repository.inventoryFile,
+    schemaFile: undefined,
+  });
 
   assert.deepEqual([...inventory.tests.keys()], ['test-b', 'test-a']);
   assert.deepEqual(inventory.tests.get('test-b')?.chains, [ANVIL_CHAIN]);
@@ -24,44 +30,78 @@ test('loads the tests in the order of the file, and leaves $schema out', (contex
   assert.equal(inventory.schemaFile, repository.schemaFile);
 });
 
-test('an explicit schema file replaces the one that $schema names', (context) => {
+test('an explicit schema file replaces the one that $schema names', (context: TestContext) => {
   const repository = writeFixtureRepository({
     context,
-    inventory: { $schema: './missing.schema.json', 'test-a': fixtureTest() },
+    inventory: {
+      $schema: './missing.schema.json',
+      'test-a': fixtureTest(),
+    },
   });
 
-  const inventory = loadInventory({ inventoryFile: repository.inventoryFile, schemaFile: repository.schemaFile });
+  const inventory = loadInventory({
+    inventoryFile: repository.inventoryFile,
+    schemaFile: repository.schemaFile,
+  });
 
   assert.equal(inventory.tests.size, 1);
 });
 
-test('an inventory that names no schema is rejected, unless a schema file is given', (context) => {
-  const repository = writeFixtureRepository({ context, inventory: { 'test-a': fixtureTest() } });
+test('an inventory that names no schema is rejected, unless a schema file is given', (context: TestContext) => {
+  const repository = writeFixtureRepository({
+    context,
+    inventory: { 'test-a': fixtureTest() },
+  });
 
   assert.throws(
-    () => loadInventory({ inventoryFile: repository.inventoryFile, schemaFile: undefined }),
+    () =>
+      loadInventory({
+        inventoryFile: repository.inventoryFile,
+        schemaFile: undefined,
+      }),
     /names no schema/,
   );
   assert.equal(
-    loadInventory({ inventoryFile: repository.inventoryFile, schemaFile: repository.schemaFile }).tests.size,
+    loadInventory({
+      inventoryFile: repository.inventoryFile,
+      schemaFile: repository.schemaFile,
+    }).tests.size,
     1,
   );
 });
 
-test('every schema violation is reported, with the place of each one', (context) => {
+test('every schema violation is reported, with the place of each one', (context: TestContext) => {
   const repository = writeFixtureRepository({
     context,
     inventory: {
       $schema: './ALL_TESTS.schema.json',
-      'test-a': { command: 'true', package: 'fixture', chains: [] },
-      'test-b': fixtureTest({ chains: [{ ...ANVIL_CHAIN, runtime: 'docker' as never }] }),
-      'test-c': { ...fixtureTest(), retries: 3 },
+      'test-a': {
+        command: 'true',
+        package: 'fixture',
+        chains: [],
+      },
+      'test-b': fixtureTest({
+        chains: [
+          {
+            ...ANVIL_CHAIN,
+            runtime: 'docker' as never,
+          },
+        ],
+      }),
+      'test-c': {
+        ...fixtureTest(),
+        retries: 3,
+      },
       Not_An_Id: fixtureTest(),
     },
   });
 
   assert.throws(
-    () => loadInventory({ inventoryFile: repository.inventoryFile, schemaFile: undefined }),
+    () =>
+      loadInventory({
+        inventoryFile: repository.inventoryFile,
+        schemaFile: undefined,
+      }),
     (error: Error) => {
       assert.match(error.message, /\/test-a: missing required property 'ci'/);
       assert.match(error.message, /\/test-b\/chains\/0\/runtime: must be equal to one of the allowed values/);
@@ -73,8 +113,11 @@ test('every schema violation is reported, with the place of each one', (context)
   );
 });
 
-test('a missing inventory, invalid JSON, and a non-object root are rejected with the path', (context) => {
-  const repository = writeFixtureRepository({ context, inventory: {} });
+test('a missing inventory, invalid JSON, and a non-object root are rejected with the path', (context: TestContext) => {
+  const repository = writeFixtureRepository({
+    context,
+    inventory: {},
+  });
   const missing = join(repository.root, 'missing.json');
   const broken = join(repository.root, 'broken.json');
   const list = join(repository.root, 'list.json');
@@ -82,57 +125,111 @@ test('a missing inventory, invalid JSON, and a non-object root are rejected with
   writeFileSync(broken, '{');
   writeFileSync(list, '[]');
 
-  assert.throws(() => loadInventory({ inventoryFile: missing, schemaFile: undefined }), /missing\.json does not exist/);
   assert.throws(
-    () => loadInventory({ inventoryFile: broken, schemaFile: undefined }),
+    () =>
+      loadInventory({
+        inventoryFile: missing,
+        schemaFile: undefined,
+      }),
+    /missing\.json does not exist/,
+  );
+  assert.throws(
+    () =>
+      loadInventory({
+        inventoryFile: broken,
+        schemaFile: undefined,
+      }),
     /broken\.json is not valid JSON/,
   );
-  assert.throws(() => loadInventory({ inventoryFile: list, schemaFile: undefined }), /list\.json is not a JSON object/);
+  assert.throws(
+    () =>
+      loadInventory({
+        inventoryFile: list,
+        schemaFile: undefined,
+      }),
+    /list\.json is not a JSON object/,
+  );
 });
 
-test('a schema that is not a valid JSON Schema is rejected', (context) => {
-  const repository = writeFixtureRepository({ context, inventory: { 'test-a': fixtureTest() } });
+test('a schema that is not a valid JSON Schema is rejected', (context: TestContext) => {
+  const repository = writeFixtureRepository({
+    context,
+    inventory: { 'test-a': fixtureTest() },
+  });
   const schemaFile = join(repository.root, 'bad.schema.json');
 
   writeFileSync(schemaFile, JSON.stringify({ type: 'no-such-type' }));
 
   assert.throws(
-    () => loadInventory({ inventoryFile: repository.inventoryFile, schemaFile }),
+    () =>
+      loadInventory({
+        inventoryFile: repository.inventoryFile,
+        schemaFile,
+      }),
     /bad\.schema\.json is not a valid JSON Schema/,
   );
 });
 
-test('a schema named by a URL is rejected, with the way out', (context) => {
+test('a schema named by a URL is rejected, with the way out', (context: TestContext) => {
   const repository = writeFixtureRepository({
     context,
-    inventory: { $schema: 'https://example.com/ALL_TESTS.schema.json', 'test-a': fixtureTest() },
+    inventory: {
+      $schema: 'https://example.com/ALL_TESTS.schema.json',
+      'test-a': fixtureTest(),
+    },
   });
 
   assert.throws(
-    () => loadInventory({ inventoryFile: repository.inventoryFile, schemaFile: undefined }),
+    () =>
+      loadInventory({
+        inventoryFile: repository.inventoryFile,
+        schemaFile: undefined,
+      }),
     /names its schema by a URL.*Pass --schema/,
   );
 });
 
-test('a command that names the RPC URL variable of a live chain the test does not declare is rejected', (context) => {
-  const mainnetFork = { chainid: 1, fhevm: 'mainnet', runtime: 'forge-fork' };
+test('a command that names the RPC URL variable of a live chain the test does not declare is rejected', (context: TestContext) => {
+  const mainnetFork = {
+    chainid: 1,
+    fhevm: 'mainnet',
+    runtime: 'forge-fork',
+  };
   const repository = writeFixtureRepository({
     context,
     inventory: {
       $schema: './ALL_TESTS.schema.json',
       // Needs Arbitrum, and declares mainnet only.
-      'test-a': fixtureTest({ command: 'ARBITRUM_RPC_URL=${ARBITRUM_RPC_URL:?} run', chains: [mainnetFork] as never }),
+      'test-a': fixtureTest({
+        command: 'ARBITRUM_RPC_URL=${ARBITRUM_RPC_URL:?} run',
+        chains: [mainnetFork] as never,
+      }),
       // Declares the chain, but as a local node: not a live chain.
-      'test-b': fixtureTest({ command: 'run $SEPOLIA_RPC_URL', chains: [{ ...ANVIL_CHAIN, chainid: 11155111 }] }),
+      'test-b': fixtureTest({
+        command: 'run $SEPOLIA_RPC_URL',
+        chains: [
+          {
+            ...ANVIL_CHAIN,
+            chainid: 11155111,
+          },
+        ],
+      }),
       // Declares the chain it names.
-      'test-c': fixtureTest({ command: 'run $MAINNET_RPC_URL', chains: [mainnetFork] as never }),
+      'test-c': fixtureTest({
+        command: 'run $MAINNET_RPC_URL',
+        chains: [mainnetFork] as never,
+      }),
       // Names a longer variable, which is another one.
       'test-d': fixtureTest({ command: 'run $MY_SEPOLIA_RPC_URL_2' }),
     },
   });
 
   assert.throws(
-    () => loadInventory({ inventoryFile: repository.inventoryFile, schemaFile: undefined }),
+    () =>
+      loadInventory({
+        inventoryFile: repository.inventoryFile,
+        schemaFile: undefined,
+      }),
     (error: Error) => {
       assert.match(error.message, /2 command\(s\) that need a live chain the test does not declare/);
       assert.match(error.message, /test-a: the command names ARBITRUM_RPC_URL, and the test declares no chain 42161 /);
@@ -146,7 +243,8 @@ test('a command that names the RPC URL variable of a live chain the test does no
   );
 });
 
-test('a test that forks one chain at two different blocks is rejected', (context) => {
+test('a test that forks one chain at two different blocks is rejected', (context: TestContext) => {
+  // eslint-disable-next-line fhevm-devex/no-null-type
   const at = (block: number | null | undefined) => ({
     chainid: 1,
     fhevm: 'mainnet',
@@ -168,7 +266,11 @@ test('a test that forks one chain at two different blocks is rejected', (context
   });
 
   assert.throws(
-    () => loadInventory({ inventoryFile: repository.inventoryFile, schemaFile: undefined }),
+    () =>
+      loadInventory({
+        inventoryFile: repository.inventoryFile,
+        schemaFile: undefined,
+      }),
     (error: Error) => {
       assert.match(error.message, /2 test\(s\) that fork one chain at more than one block/);
       assert.match(error.message, /test-a: forks chain 1 at blocks 100 and 200/);
@@ -179,14 +281,20 @@ test('a test that forks one chain at two different blocks is rejected', (context
   );
 });
 
-test('a CI test that reaches a live chain at its latest block is rejected, with why', (context) => {
+test('a CI test that reaches a live chain at its latest block is rejected, with why', (context: TestContext) => {
+  // eslint-disable-next-line fhevm-devex/no-null-type
   const fork = (block?: number | null) => ({
     chainid: 1,
     fhevm: 'mainnet',
     runtime: 'forge-fork',
     ...(block === undefined ? {} : { block }),
   });
-  const remote = { chainid: 11155111, fhevm: 'testnet', runtime: 'remote', wallet: false };
+  const remote = {
+    chainid: 11155111,
+    fhevm: 'testnet',
+    runtime: 'remote',
+    wallet: false,
+  };
   const repository = writeFixtureRepository({
     context,
     inventory: {
@@ -197,12 +305,19 @@ test('a CI test that reaches a live chain at its latest block is rejected, with 
       // Accepted: pinned forks only, no live chain, or a latest chain in a test that CI does not run.
       'test-pinned': fixtureTest({ chains: [fork(100)] as never }),
       'test-plain': fixtureTest(),
-      'test-nightly': fixtureTest({ ci: false, chains: [fork(), remote] as never }),
+      'test-nightly': fixtureTest({
+        ci: false,
+        chains: [fork(), remote] as never,
+      }),
     },
   });
 
   assert.throws(
-    () => loadInventory({ inventoryFile: repository.inventoryFile, schemaFile: undefined }),
+    () =>
+      loadInventory({
+        inventoryFile: repository.inventoryFile,
+        schemaFile: undefined,
+      }),
     (error: Error) => {
       assert.match(error.message, /3 test\(s\) with "ci": true that reach a live chain at its latest block/);
       assert.match(error.message, /test-unpinned: chain 1 is a fork with no pinned block\./);

@@ -1,17 +1,26 @@
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import { sortPackageJson, validatePackageJson } from '../base/checks/package-json.ts';
 import { loadedPackage } from './helpers.ts';
 
-const inventory = { kind: 'shared-helper', name: '@scope/feature-dev', private: true, member: true } as const;
+const inventory = {
+  kind: 'shared-helper',
+  name: '@scope/feature-dev',
+  private: true,
+  member: true,
+} as const;
 
 test('accepts a package.json without a comment entry', () => {
   const violations = validatePackageJson([
-    loadedPackage('./feature', inventory, { name: '@scope/feature-dev', private: true, type: 'module' }),
+    loadedPackage('./feature', inventory, {
+      name: '@scope/feature-dev',
+      private: true,
+      type: 'module',
+    }),
   ]);
   assert.deepEqual(violations, []);
 });
@@ -109,7 +118,11 @@ test('sorts top-level entries and scripts, but never the workspaces order', () =
         name: '@scope/feature-dev',
         private: true,
         type: 'module',
-        scripts: { test: 'node --test', build: 'tsc', lint: 'eslint .' },
+        scripts: {
+          test: 'node --test',
+          build: 'tsc',
+          lint: 'eslint .',
+        },
         workspaces: ['zebra', 'alpha'],
       }),
       directory,
@@ -125,9 +138,20 @@ test('sorts top-level entries and scripts, but never the workspaces order', () =
     assert.deepEqual(Object.keys(sorted.scripts), ['build', 'lint', 'test']);
     // Written order preserved: --sort moves the FIELD, never the entries inside it.
     assert.deepEqual(sorted.workspaces, ['zebra', 'alpha']);
-    assert.deepEqual(sortPackageJson([{ ...pkg, packageJson: sorted }]), []);
+    assert.deepEqual(
+      sortPackageJson([
+        {
+          ...pkg,
+          packageJson: sorted,
+        },
+      ]),
+      [],
+    );
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -149,7 +173,10 @@ test('sorts a package whose nested fields are already ordered', () => {
     const sorted = JSON.parse(readFileSync(packageJsonFile, 'utf8')) as Record<string, unknown>;
     assert.deepEqual(Object.keys(sorted), ['name', 'type', 'dependencies']);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -157,22 +184,42 @@ test("requires an explicit package type and enforces each test-consumer director
   const missing = loadedPackage('./missing', inventory, {});
   const validCjs = loadedPackage(
     './library/test-consumer/cjs',
-    { kind: 'standalone', name: 'library-consumer-cjs', private: true, member: false },
+    {
+      kind: 'standalone',
+      name: 'library-consumer-cjs',
+      private: true,
+      member: false,
+    },
     { type: 'commonjs' },
   );
   const invalidCjs = loadedPackage(
     './invalid/test-consumer/cjs',
-    { kind: 'standalone', name: 'invalid-consumer-cjs', private: true, member: false },
+    {
+      kind: 'standalone',
+      name: 'invalid-consumer-cjs',
+      private: true,
+      member: false,
+    },
     { type: 'module' },
   );
   const validEsm = loadedPackage(
     './library/test-consumer/esm',
-    { kind: 'standalone', name: 'library-consumer-esm', private: true, member: false },
+    {
+      kind: 'standalone',
+      name: 'library-consumer-esm',
+      private: true,
+      member: false,
+    },
     { type: 'module' },
   );
   const missingEsmType = loadedPackage(
     './missing/test-consumer/esm',
-    { kind: 'standalone', name: 'missing-consumer-esm', private: true, member: false },
+    {
+      kind: 'standalone',
+      name: 'missing-consumer-esm',
+      private: true,
+      member: false,
+    },
     {},
   );
 
@@ -198,7 +245,11 @@ test("requires an explicit package type and enforces each test-consumer director
 test('requires configured metadata and forbids private on published packages', () => {
   const published = loadedPackage(
     './library/pkg',
-    { kind: 'published', name: '@scope/library', member: true },
+    {
+      kind: 'published',
+      name: '@scope/library',
+      member: true,
+    },
     {
       name: '@scope/library',
       version: '1.2.3',
@@ -212,7 +263,10 @@ test('requires configured metadata and forbids private on published packages', (
     validatePackageJson(
       [published],
       {
-        published: { required: ['name', 'version', 'description', 'license'], excluded: ['private'] },
+        published: {
+          required: ['name', 'version', 'description', 'license'],
+          excluded: ['private'],
+        },
       },
       () => true,
     ),
@@ -236,7 +290,11 @@ test('requires configured metadata and forbids private on published packages', (
 test("requires the published license value and an exact root 'LICENSE' file", () => {
   const published = loadedPackage(
     './library/pkg',
-    { kind: 'published', name: '@scope/library', member: true },
+    {
+      kind: 'published',
+      name: '@scope/library',
+      member: true,
+    },
     {
       name: '@scope/library',
       version: '1.2.3',
@@ -265,7 +323,11 @@ test("requires the published license value and an exact root 'LICENSE' file", ()
 test('forbids devDependencies in npm-distributed published packages but permits them in mirror-only projects', () => {
   const npmPackage = loadedPackage(
     './library/pkg',
-    { kind: 'published', name: '@scope/library', member: false },
+    {
+      kind: 'published',
+      name: '@scope/library',
+      member: false,
+    },
     {
       name: '@scope/library',
       version: '1.2.3',
@@ -276,7 +338,12 @@ test('forbids devDependencies in npm-distributed published packages but permits 
   );
   const mirrorPackage = loadedPackage(
     './mirror/pkg',
-    { kind: 'published', name: 'mirror', member: false, distribution: ['mirror'] },
+    {
+      kind: 'published',
+      name: 'mirror',
+      member: false,
+      distribution: ['mirror'],
+    },
     {
       name: 'mirror',
       version: '1.2.3',
@@ -287,7 +354,9 @@ test('forbids devDependencies in npm-distributed published packages but permits 
   );
 
   assert.deepEqual(
-    validatePackageJson([npmPackage, mirrorPackage], {}, () => true).filter((violation) => violation.rule === 'NR-03'),
+    validatePackageJson([npmPackage, mirrorPackage], {}, () => true).filter(
+      (violation: Violation) => violation.rule === 'NR-03',
+    ),
     [
       {
         rule: 'NR-03',
@@ -336,7 +405,14 @@ test("requires the '@types/node' major to match the minimum 'engines.node' major
 });
 
 test("requires the manifest's cjs, esm or dual type to match package.json entry points", () => {
-  const mismatched = loadedPackage('./library', { ...inventory, type: 'dual' }, { type: 'module' });
+  const mismatched = loadedPackage(
+    './library',
+    {
+      ...inventory,
+      type: 'dual',
+    },
+    { type: 'module' },
+  );
 
   assert.deepEqual(validatePackageJson([mismatched]), [
     {

@@ -12,14 +12,15 @@
 // Every declaration of a name under the same spec gets the same target (one registry answer), so the specs that
 // rule NR-31 requires to match the root's still match after the update.
 
+import type { NpmManifest } from '../manifest.ts';
+import type { DependencyField, LoadedPackage, PackageJson } from './npm.ts';
+import type { FloorRange, Packument } from './registry-age.ts';
+import type { PinnedEdit } from './sync-pinned.ts';
 import { existsSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-
-import type { NpmManifest } from '../manifest.ts';
-import { type DependencyField, type LoadedPackage, type PackageJson, dependencyFields } from './npm.ts';
-import { type FloorRange, type Packument, parseFloorRange, pickBefore } from './registry-age.ts';
+import { dependencyFields } from './npm.ts';
+import { parseFloorRange, pickBefore } from './registry-age.ts';
 import { compareVersions, parseVersion } from './semver.ts';
-import type { PinnedEdit } from './sync-pinned.ts';
 
 /** One package.json the update may edit, with the lockfile that locks it. */
 export type UpdateTarget = {
@@ -33,7 +34,10 @@ export type UpdateTarget = {
   readonly isolatedConsumer: boolean;
 };
 
-export type FloorEdit = PinnedEdit & { readonly lockRoot: string; readonly isolatedConsumer: boolean };
+export type FloorEdit = PinnedEdit & {
+  readonly lockRoot: string;
+  readonly isolatedConsumer: boolean;
+};
 
 /** A floor the update leaves alone although it is in scope, and why. */
 export type HeldFloor = {
@@ -44,7 +48,10 @@ export type HeldFloor = {
   readonly reason: string;
 };
 
-export type UpdatePlan = { readonly edits: readonly FloorEdit[]; readonly held: readonly HeldFloor[] };
+export type UpdatePlan = {
+  readonly edits: readonly FloorEdit[];
+  readonly held: readonly HeldFloor[];
+};
 
 /**
  * Every manifest package a lockfile covers, plus fhevm-npm's own root (an installation root the manifest does not
@@ -52,9 +59,12 @@ export type UpdatePlan = { readonly edits: readonly FloorEdit[]; readonly held: 
  */
 export function updateTargets(
   packages: readonly LoadedPackage[],
-  toolPackage?: { readonly directory: string; readonly packageJson: PackageJson },
+  toolPackage?: {
+    readonly directory: string;
+    readonly packageJson: PackageJson;
+  },
 ): readonly UpdateTarget[] {
-  const targets = packages.flatMap((pkg): UpdateTarget[] => {
+  const targets = packages.flatMap((pkg: LoadedPackage): UpdateTarget[] => {
     const own = existsSync(join(pkg.directory, 'package-lock.json'));
     const lockRootKey =
       pkg.inventory.kind === 'workspace-root'
@@ -65,7 +75,8 @@ export function updateTargets(
             ? pkg.key
             : undefined;
     if (lockRootKey === undefined) return [];
-    const lockRoot = packages.find((candidate) => candidate.key === lockRootKey)?.directory ?? pkg.directory;
+    const lockRoot =
+      packages.find((candidate: LoadedPackage) => candidate.key === lockRootKey)?.directory ?? pkg.directory;
     return [
       {
         key: pkg.key,
@@ -90,13 +101,17 @@ export function updateTargets(
   ];
 }
 
-/** The fields the update may move in one package; see the header. */
+/**
+ * The fields the update may move in one package; see the header.
+ */
 export function updatableFields(target: UpdateTarget): readonly DependencyField[] {
   if (target.published) return ['devDependencies'];
-  return dependencyFields.filter((field) => field !== 'peerDependencies');
+  return dependencyFields.filter((field: DependencyField) => field !== 'peerDependencies');
 }
 
-/** Every in-scope floor, by name: what the registry must be asked. */
+/**
+ * Every in-scope floor, by name: what the registry must be asked.
+ */
 export function updatableNames(manifest: NpmManifest, targets: readonly UpdateTarget[]): readonly string[] {
   const pinned = new Set(Object.keys(manifest.dependencies?.pinned ?? {}));
   const names = new Set<string>();
@@ -110,12 +125,16 @@ export function updatableNames(manifest: NpmManifest, targets: readonly UpdateTa
   return [...names].sort();
 }
 
-export function planFloorUpdates(
-  manifest: NpmManifest,
-  targets: readonly UpdateTarget[],
-  packuments: ReadonlyMap<string, Packument | undefined>,
-  cutoff: Date,
-): UpdatePlan {
+export type PlanFloorUpdatesParameters = {
+  readonly manifest: NpmManifest;
+  readonly targets: readonly UpdateTarget[];
+  readonly packuments: ReadonlyMap<string, Packument | undefined>;
+  readonly cutoff: Date;
+};
+
+export function planFloorUpdates(params: PlanFloorUpdatesParameters): UpdatePlan {
+  const { manifest, targets, packuments, cutoff } = params;
+
   const pinned = new Set(Object.keys(manifest.dependencies?.pinned ?? {}));
   const edits: FloorEdit[] = [];
   const held: HeldFloor[] = [];
@@ -127,7 +146,13 @@ export function planFloorUpdates(
         if (pinned.has(name) || range === undefined) continue;
         const packument = packuments.get(name);
         const hold = (reason: string): void => {
-          held.push({ packageKey, field, name, spec, reason });
+          held.push({
+            packageKey,
+            field,
+            name,
+            spec,
+            reason,
+          });
         };
         if (packument === undefined) {
           hold('registry.npmjs.org does not know this name');
@@ -138,7 +163,7 @@ export function planFloorUpdates(
           hold(`no version in range was published before ${cutoff.toISOString()}`);
           continue;
         }
-        if (!isAboveFloor(picked, range)) continue;
+        if (!_isAboveFloor(picked, range)) continue;
         edits.push({
           file: join(target.directory, 'package.json'),
           packageKey,
@@ -152,7 +177,10 @@ export function planFloorUpdates(
       }
     }
   }
-  return { edits, held };
+  return {
+    edits,
+    held,
+  };
 }
 
 /** An in-scope floor whose lockfile resolves another version: the package.json does not say what is installed. */
@@ -183,15 +211,22 @@ export function floorLockMismatches(
       for (const [name, spec] of Object.entries(target.packageJson[field] ?? {})) {
         const range = parseFloorRange(spec);
         if (pinned.has(name) || range === undefined) continue;
-        const locked = lockedVersion(entries, relative(target.lockRoot, target.directory), name);
-        if (locked !== undefined && locked !== range.text) mismatches.push({ packageKey, field, name, spec, locked });
+        const locked = _lockedVersion(entries, relative(target.lockRoot, target.directory), name);
+        if (locked !== undefined && locked !== range.text)
+          mismatches.push({
+            packageKey,
+            field,
+            name,
+            spec,
+            locked,
+          });
       }
     }
   }
   return mismatches;
 }
 
-function lockedVersion(
+function _lockedVersion(
   entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
   packagePath: string,
   name: string,
@@ -204,7 +239,7 @@ function lockedVersion(
   }
 }
 
-function isAboveFloor(version: string, range: FloorRange): boolean {
+function _isAboveFloor(version: string, range: FloorRange): boolean {
   const parsed = parseVersion(version);
   return parsed !== undefined && compareVersions(parsed, range.floor) > 0;
 }

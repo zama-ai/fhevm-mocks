@@ -1,20 +1,23 @@
+import type { Downloader } from '../base/vendored-download.ts';
+import type { BumpedEntry } from '../base/bump-vendored.ts';
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import { bumpVendored, editPinnedSources, normalizeRepository, resolveTag } from '../base/bump-vendored.ts';
-import type { Downloader } from '../base/vendored-download.ts';
 
 const REPOSITORY = 'https://github.com/zama-ai/fhevm';
 const OLD = '07fb05fb75f0aa6cea934088640ddb4539d0b1b9';
 const NEW = '096ad11a3ac3aff466f2a5cf03788eae655311ca';
 const OTHER = 'https://github.com/zama-ai/other';
 
-/** A downloader answering per commit, each with a GitHub-shaped tarball; nothing reaches the network. */
-function serving(trees: Readonly<Record<string, Readonly<Record<string, string>>>>): Downloader {
+/**
+ * A downloader answering per commit, each with a GitHub-shaped tarball; nothing reaches the network.
+ */
+function _serving(trees: Readonly<Record<string, Readonly<Record<string, string>>>>): Downloader {
   const archives = new Map<string, string>();
   for (const [commit, files] of Object.entries(trees)) {
     const staging = mkdtempSync(join(tmpdir(), 'fhevm-npm-bump-archive-'));
@@ -27,7 +30,7 @@ function serving(trees: Readonly<Record<string, Readonly<Record<string, string>>
     execFileSync('tar', ['-czf', archive, '-C', staging, root]);
     archives.set(commit, archive);
   }
-  return (url, destination) => {
+  return (url: string, destination: string) => {
     const commit = url.slice(url.lastIndexOf('/') + 1);
     const archive = archives.get(commit);
     if (archive === undefined) throw new Error(`no archive prepared for ${url}`);
@@ -35,19 +38,28 @@ function serving(trees: Readonly<Record<string, Readonly<Record<string, string>>
   };
 }
 
-const remoteRefs = (_repository: string, tag: string): string =>
+const _remoteRefs = (_repository: string, tag: string): string =>
   tag === 'v0.13.6' ? `deadbeef\trefs/tags/v0.13.6\n${NEW}\trefs/tags/v0.13.6^{}\n` : '';
 
-/** Copies on disk are stored as `forge fmt` writes them, so the fixture must be too or it reads as drift. */
-function fmt(source: string): string {
-  return execFileSync('forge', ['fmt', '--raw', '-'], { encoding: 'utf8', input: source });
+/**
+ * Copies on disk are stored as `forge fmt` writes them, so the fixture must be too or it reads as drift.
+ */
+function _fmt(source: string): string {
+  return execFileSync('forge', ['fmt', '--raw', '-'], {
+    encoding: 'utf8',
+    input: source,
+  });
 }
 
 const ACL_OLD = 'pragma solidity ^0.8.24;\ncontract ACL { uint256 x; }\n';
 const ACL_NEW = 'pragma solidity ^0.8.24;\ncontract ACL { uint256 x; uint256 y; }\n';
 const CONFIG = 'pragma solidity ^0.8.24;\nlibrary ZamaConfig { uint256 constant A = 1; }\n';
 
-function workspace(): { root: string; manifestFile: string; cacheRoot: string } {
+function _workspace(): {
+  root: string;
+  manifestFile: string;
+  cacheRoot: string;
+} {
   const root = mkdtempSync(join(process.cwd(), '.tmp-bump-vendored-'));
   // Building the fixture runs `forge fmt`; if that fails, the test's own cleanup never starts.
   try {
@@ -57,8 +69,8 @@ function workspace(): { root: string; manifestFile: string; cacheRoot: string } 
     writeFileSync(join(root, 'gen', 'package.json'), '{"name":"gen-dev","private":true}\n');
     writeFileSync(join(root, 'gen', 'pkg', 'package.json'), '{"name":"gen"}\n');
     writeFileSync(join(root, 'lib', 'pkg', 'package.json'), '{"name":"lib"}\n');
-    writeFileSync(join(root, 'gen', 'pkg', 'src', 'contracts', 'ACL.sol'), fmt(ACL_OLD));
-    writeFileSync(join(root, 'gen', 'internal', 'zama-config', 'ZamaConfig.sol'), fmt(CONFIG));
+    writeFileSync(join(root, 'gen', 'pkg', 'src', 'contracts', 'ACL.sol'), _fmt(ACL_OLD));
+    writeFileSync(join(root, 'gen', 'internal', 'zama-config', 'ZamaConfig.sol'), _fmt(CONFIG));
     writeFileSync(join(root, 'lib', 'pkg', 'src', 'other', 'Other.sol'), 'pragma solidity ^0.8.24;\n');
     writeFileSync(join(root, '.prettierrc'), '{ "printWidth": 120 }\n');
     writeFileSync(join(root, 'package.json'), '{"name":"workspace","private":true}\n');
@@ -71,9 +83,21 @@ function workspace(): { root: string; manifestFile: string; cacheRoot: string } 
       from,
     });
     const manifest = {
-      packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+      packageJson: {
+        published: {
+          required: ['name', 'version'],
+          excluded: ['private'],
+        },
+      },
       packages: {
-        '.': { kind: 'workspace-root', type: 'esm', browser: false, name: 'workspace', private: true, member: false },
+        '.': {
+          kind: 'workspace-root',
+          type: 'esm',
+          browser: false,
+          name: 'workspace',
+          private: true,
+          member: false,
+        },
         './gen': {
           kind: 'dev',
           type: 'esm',
@@ -83,7 +107,11 @@ function workspace(): { root: string; manifestFile: string; cacheRoot: string } 
           member: true,
           publishedRelPath: './gen/pkg',
           vendored: [
-            { relPath: './internal/zama-config', source: pin('library-solidity/config', 'sha256-old1'), reason: 'r' },
+            {
+              relPath: './internal/zama-config',
+              source: pin('library-solidity/config', 'sha256-old1'),
+              reason: 'r',
+            },
           ],
         },
         './gen/pkg': {
@@ -93,7 +121,11 @@ function workspace(): { root: string; manifestFile: string; cacheRoot: string } 
           name: 'gen',
           member: false,
           vendored: [
-            { relPath: './src/contracts', source: pin('host-contracts/contracts', 'sha256-old2'), reason: 'r' },
+            {
+              relPath: './src/contracts',
+              source: pin('host-contracts/contracts', 'sha256-old2'),
+              reason: 'r',
+            },
           ],
         },
         './lib/pkg': {
@@ -105,7 +137,13 @@ function workspace(): { root: string; manifestFile: string; cacheRoot: string } 
           vendored: [
             {
               relPath: './src/other',
-              source: { repository: OTHER, tag: 'v1', commit: OLD, digest: 'sha256-other', from: 'x' },
+              source: {
+                repository: OTHER,
+                tag: 'v1',
+                commit: OLD,
+                digest: 'sha256-other',
+                from: 'x',
+              },
               reason: 'r',
             },
           ],
@@ -115,9 +153,16 @@ function workspace(): { root: string; manifestFile: string; cacheRoot: string } 
     const manifestFile = join(root, 'npm-manifest.json');
     writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
     const cacheRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-bump-cache-'));
-    return { root, manifestFile, cacheRoot };
+    return {
+      root,
+      manifestFile,
+      cacheRoot,
+    };
   } catch (error) {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
     throw error;
   }
 }
@@ -131,17 +176,17 @@ const trees = {
 };
 
 test('the tag resolves to its peeled commit, and a lightweight tag to the plain ref', () => {
-  assert.equal(resolveTag(REPOSITORY, 'v0.13.6', remoteRefs), NEW);
+  assert.equal(resolveTag(REPOSITORY, 'v0.13.6', _remoteRefs), NEW);
   assert.equal(
     resolveTag(REPOSITORY, 'light', () => `${OLD}\trefs/tags/light\n`),
     OLD,
   );
-  assert.throws(() => resolveTag(REPOSITORY, 'nope', remoteRefs), /has no tag 'nope'/);
+  assert.throws(() => resolveTag(REPOSITORY, 'nope', _remoteRefs), /has no tag 'nope'/);
   assert.equal(normalizeRepository('https://github.com/zama-ai/fhevm.git/'), REPOSITORY);
 });
 
 test('every pin from the repository moves together; another repository is untouched', async () => {
-  const { root, manifestFile, cacheRoot } = workspace();
+  const { root, manifestFile, cacheRoot } = _workspace();
   process.env['FHEVM_NPM_TEST_CACHE'] = cacheRoot;
   try {
     const result = await bumpVendored({
@@ -151,20 +196,31 @@ test('every pin from the repository moves together; another repository is untouc
       repository: `${REPOSITORY}.git`,
       tag: 'v0.13.6',
       check: false,
-      download: serving(trees),
-      remoteRefs,
+      download: _serving(trees),
+      remoteRefs: _remoteRefs,
       cacheRoot,
     });
     assert.equal(result.commit, NEW);
     assert.deepEqual(result.violations, []);
-    assert.deepEqual(result.entries.map((entry) => `${entry.packageKey} ${entry.relPath}`).sort(), [
+    assert.deepEqual(result.entries.map((entry: BumpedEntry) => `${entry.packageKey} ${entry.relPath}`).sort(), [
       './gen ./internal/zama-config',
       './gen/pkg ./src/contracts',
     ]);
 
     // The manifest: both fhevm pins moved with fresh digests, the other repository's did not.
     const manifest = JSON.parse(readFileSync(manifestFile, 'utf8')) as {
-      packages: Record<string, { vendored: Array<{ source: { tag: string; commit: string; digest: string } }> }>;
+      packages: Record<
+        string,
+        {
+          vendored: Array<{
+            source: {
+              tag: string;
+              commit: string;
+              digest: string;
+            };
+          }>;
+        }
+      >;
     };
     for (const key of ['./gen', './gen/pkg']) {
       const source = manifest.packages[key]!.vendored[0]!.source;
@@ -182,13 +238,18 @@ test('every pin from the repository moves together; another repository is untouc
     assert.match(acl, /uint256 y;/);
     assert.ok(existsSync(join(root, 'gen', 'pkg', 'src', 'contracts', 'shared', 'New.sol')));
     const written = result.sync?.written ?? [];
-    assert.ok(written.some((path) => path.endsWith('src/contracts/ACL.sol')));
-    assert.ok(!written.some((path) => path.includes('zama-config')), 'config bytes did not change');
+    assert.ok(written.some((path: string) => path.endsWith('src/contracts/ACL.sol')));
+    assert.ok(!written.some((path: string) => path.includes('zama-config')), 'config bytes did not change');
 
     // The provenance block in each owning package.json follows.
     for (const dir of [join(root, 'gen'), join(root, 'gen', 'pkg')]) {
       const packageJson = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
-        fhevm: { vendoredFrom: { tag: string; commit: string } };
+        fhevm: {
+          vendoredFrom: {
+            tag: string;
+            commit: string;
+          };
+        };
       };
       assert.equal(packageJson.fhevm.vendoredFrom.tag, 'v0.13.6');
       assert.equal(packageJson.fhevm.vendoredFrom.commit, NEW);
@@ -207,21 +268,27 @@ test('every pin from the repository moves together; another repository is untouc
       selector: './gen',
       tag: 'v0.13.6',
       check: true,
-      download: serving(trees),
-      remoteRefs,
+      download: _serving(trees),
+      remoteRefs: _remoteRefs,
       cacheRoot,
     });
     assert.deepEqual(again.violations, []);
-    assert.ok(again.entries.every((entry) => !entry.copiesChange));
+    assert.ok(again.entries.every((entry: BumpedEntry) => !entry.copiesChange));
     assert.equal(again.manifestWritten, false);
   } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(cacheRoot, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
+    rmSync(cacheRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('--check writes nothing and names what would move', async () => {
-  const { root, manifestFile, cacheRoot } = workspace();
+  const { root, manifestFile, cacheRoot } = _workspace();
   try {
     const before = readFileSync(manifestFile, 'utf8');
     const result = await bumpVendored({
@@ -230,45 +297,75 @@ test('--check writes nothing and names what would move', async () => {
       selector: './gen/',
       tag: 'v0.13.6',
       check: true,
-      download: serving(trees),
-      remoteRefs,
+      download: _serving(trees),
+      remoteRefs: _remoteRefs,
       cacheRoot,
     });
     assert.equal(readFileSync(manifestFile, 'utf8'), before);
     // The contracts tree differs upstream, the config tree does not — said per entry, without writing.
-    const byPath = new Map(result.entries.map((entry) => [entry.relPath, entry.copiesChange]));
+    const byPath = new Map(result.entries.map((entry: BumpedEntry) => [entry.relPath, entry.copiesChange]));
     assert.equal(byPath.get('./src/contracts'), true);
     assert.equal(byPath.get('./internal/zama-config'), false);
-    assert.equal(readFileSync(join(root, 'gen', 'pkg', 'src', 'contracts', 'ACL.sol'), 'utf8'), fmt(ACL_OLD));
-    assert.ok(result.violations.some((v) => v.rule === 'vendored-bump' && /v0\.13\.2 → v0\.13\.6/.test(v.message)));
+    assert.equal(readFileSync(join(root, 'gen', 'pkg', 'src', 'contracts', 'ACL.sol'), 'utf8'), _fmt(ACL_OLD));
+    assert.ok(
+      result.violations.some((v: Violation) => v.rule === 'vendored-bump' && /v0\.13\.2 → v0\.13\.6/.test(v.message)),
+    );
   } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(cacheRoot, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
+    rmSync(cacheRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('a selection that pins nothing, or several repositories without --repository, is refused', async () => {
-  const { root, manifestFile, cacheRoot } = workspace();
+  const { root, manifestFile, cacheRoot } = _workspace();
   const common = {
     workspaceRoot: root,
     manifestFile,
     tag: 'v1',
     commit: NEW,
     check: true,
-    download: serving(trees),
-    remoteRefs,
+    download: _serving(trees),
+    remoteRefs: _remoteRefs,
   };
   try {
-    await assert.rejects(bumpVendored({ ...common, selector: './nothing' }), /is pinned/);
     await assert.rejects(
-      bumpVendored({ ...common, selector: './gen', repository: 'https://github.com/zama-ai/nothing' }),
+      bumpVendored({
+        ...common,
+        selector: './nothing',
+      }),
+      /is pinned/,
+    );
+    await assert.rejects(
+      bumpVendored({
+        ...common,
+        selector: './gen',
+        repository: 'https://github.com/zama-ai/nothing',
+      }),
       /pins https:\/\/github\.com\/zama-ai\/nothing/,
     );
     // `.` covers every package, and the workspace pins two upstreams: ambiguous without --repository.
-    await assert.rejects(bumpVendored({ ...common, selector: '.' }), /pins 2 repositories.*pass --repository/);
+    await assert.rejects(
+      bumpVendored({
+        ...common,
+        selector: '.',
+      }),
+      /pins 2 repositories.*pass --repository/,
+    );
   } finally {
-    rmSync(root, { recursive: true, force: true });
-    rmSync(cacheRoot, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
+    rmSync(cacheRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 

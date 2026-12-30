@@ -1,7 +1,7 @@
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import { inspectInventory } from '../base/checks/inventory.ts';
-import type { CheckCommand } from '../base/command.ts';
 
-export const checkManifestCoverage: CheckCommand = (context) => {
+export const checkManifestCoverage: CheckCommand = (context: CommandContext) => {
   const inspection = inspectInventory(context.workspaceRoot, context.manifest);
   return {
     command: 'check manifest-coverage',

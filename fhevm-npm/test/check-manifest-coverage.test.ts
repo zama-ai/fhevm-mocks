@@ -4,7 +4,6 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import { discoverPackageKeys, validateInventoryPaths, validateInventorySets } from '../base/checks/inventory.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
@@ -12,26 +11,40 @@ test('manifest coverage excludes configured trees and the autonomous validator p
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-inventory-'));
   try {
     execFileSync('git', ['init', '--quiet', workspace]);
-    writePackageJson(workspace);
-    writePackageJson(join(workspace, 'tracked'));
-    writePackageJson(join(workspace, 'deleted'));
-    writePackageJson(join(workspace, 'untracked'));
-    writePackageJson(join(workspace, 'ignored'));
-    writePackageJson(join(workspace, 'standalone'));
-    writePackageJson(join(workspace, 'validator'));
-    writePackageJson(join(workspace, 'validator', 'fixture'));
-    writePackageJson(join(workspace, 'excluded'));
-    writePackageJson(join(workspace, 'excluded', 'nested'));
+    _writePackageJson(workspace);
+    _writePackageJson(join(workspace, 'tracked'));
+    _writePackageJson(join(workspace, 'deleted'));
+    _writePackageJson(join(workspace, 'untracked'));
+    _writePackageJson(join(workspace, 'ignored'));
+    _writePackageJson(join(workspace, 'standalone'));
+    _writePackageJson(join(workspace, 'validator'));
+    _writePackageJson(join(workspace, 'validator', 'fixture'));
+    _writePackageJson(join(workspace, 'excluded'));
+    _writePackageJson(join(workspace, 'excluded', 'nested'));
     writeFileSync(join(workspace, '.gitignore'), 'ignored/\nstandalone/\n');
     execFileSync('git', ['-C', workspace, 'add', 'tracked/package.json', 'deleted/package.json']);
     rmSync(join(workspace, 'deleted/package.json'));
 
     const manifest = parseTestNpmManifest({
       inventory: { exclude: ['./excluded'] },
-      packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+      packageJson: {
+        published: {
+          required: ['name', 'version'],
+          excluded: ['private'],
+        },
+      },
       packages: {
-        '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-        './standalone': { kind: 'standalone', name: 'consumer', member: false },
+        '.': {
+          kind: 'workspace-root',
+          name: 'workspace',
+          private: true,
+          member: false,
+        },
+        './standalone': {
+          kind: 'standalone',
+          name: 'consumer',
+          member: false,
+        },
       },
     });
     assert.deepEqual(discoverPackageKeys(workspace, manifest, [join(workspace, 'validator')]), [
@@ -41,16 +54,32 @@ test('manifest coverage excludes configured trees and the autonomous validator p
       './untracked',
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('reports both missing and stale inventory entries', () => {
   const manifest = parseTestNpmManifest({
-    packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name', 'version'],
+        excluded: ['private'],
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-      './stale': { kind: 'non-package', member: false },
+      '.': {
+        kind: 'workspace-root',
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
+      './stale': {
+        kind: 'non-package',
+        member: false,
+      },
     },
   });
   assert.deepEqual(validateInventorySets(manifest, ['.', './missing']), [
@@ -74,14 +103,27 @@ test('rejects a manifest package directory symlink escaping the workspace', () =
   try {
     mkdirSync(workspace);
     mkdirSync(outside);
-    writePackageJson(workspace);
-    writePackageJson(outside);
+    _writePackageJson(workspace);
+    _writePackageJson(outside);
     symlinkSync(outside, join(workspace, 'escaped'), 'dir');
     const manifest = parseTestNpmManifest({
-      packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+      packageJson: {
+        published: {
+          required: ['name', 'version'],
+          excluded: ['private'],
+        },
+      },
       packages: {
-        '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-        './escaped': { kind: 'non-package', member: false },
+        '.': {
+          kind: 'workspace-root',
+          name: 'workspace',
+          private: true,
+          member: false,
+        },
+        './escaped': {
+          kind: 'non-package',
+          member: false,
+        },
       },
     });
 
@@ -90,11 +132,14 @@ test('rejects a manifest package directory symlink escaping the workspace', () =
     assert.equal(violations[0]?.rule, 'NR-73');
     assert.equal(violations[0]?.packageKey, './escaped');
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
-function writePackageJson(directory: string): void {
+function _writePackageJson(directory: string): void {
   mkdirSync(directory, { recursive: true });
   writeFileSync(join(directory, 'package.json'), '{}\n');
 }

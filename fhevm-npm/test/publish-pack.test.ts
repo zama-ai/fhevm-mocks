@@ -1,24 +1,44 @@
+import type { Packer } from '../base/publish-pack.ts';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-
-import { type Packer, publishPack, stagePayload } from '../base/publish-pack.ts';
+import { publishPack, stagePayload } from '../base/publish-pack.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
 const manifest = parseTestNpmManifest({
   tarballs: { relPath: './tarballs' },
-  packageJson: { published: { required: [], excluded: [] } },
+  packageJson: {
+    published: {
+      required: [],
+      excluded: [],
+    },
+  },
   packages: {
-    '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-    './library/pkg': { kind: 'published', name: '@scope/library', member: true },
-    './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true },
+    '.': {
+      kind: 'workspace-root',
+      name: 'workspace',
+      private: true,
+      member: false,
+    },
+    './library/pkg': {
+      kind: 'published',
+      name: '@scope/library',
+      member: true,
+    },
+    './plugin/pkg': {
+      kind: 'published',
+      name: '@scope/plugin',
+      member: true,
+    },
   },
 });
 
-/** A workspace whose plugin links the library and carries a node_modules that must not ship. */
-function workspace(): string {
+/**
+ * A workspace whose plugin links the library and carries a node_modules that must not ship.
+ */
+function _workspace(): string {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-pack-test-'));
   const write = (rel: string, text: string) => {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
@@ -47,15 +67,26 @@ function workspace(): string {
     JSON.stringify({
       $schema: './fhevm-npm/schemas/versions.schema.json',
       schemaVersion: 1,
-      packages: { './library/pkg': '0.13.4', './plugin/pkg': '0.13.0' },
+      packages: {
+        './library/pkg': '0.13.4',
+        './plugin/pkg': '0.13.0',
+      },
     }),
   );
   return root;
 }
 
-/** Stands in for `npm pack`: records the staged directory and what it held, and writes a marker "tarball". */
-function recordingPacker(seen: { staged?: { directory: string; packageJson: string; entries: string[] } }): Packer {
-  return (staged, outDir) => {
+/**
+ * Stands in for `npm pack`: records the staged directory and what it held, and writes a marker "tarball".
+ */
+function _recordingPacker(seen: {
+  staged?: {
+    directory: string;
+    packageJson: string;
+    entries: string[];
+  };
+}): Packer {
+  return (staged: string, outDir: string) => {
     seen.staged = {
       directory: staged,
       packageJson: readFileSync(join(staged, 'package.json'), 'utf8'),
@@ -68,10 +99,21 @@ function recordingPacker(seen: { staged?: { directory: string; packageJson: stri
 }
 
 test('publish pack stages a node_modules-free copy with the rendered package.json, packs it, and cleans up', () => {
-  const root = workspace();
+  const root = _workspace();
   try {
-    const seen: { staged?: { directory: string; packageJson: string; entries: string[] } } = {};
-    const tarball = publishPack(root, manifest, './plugin/pkg', { pack: recordingPacker(seen) });
+    const seen: {
+      staged?: {
+        directory: string;
+        packageJson: string;
+        entries: string[];
+      };
+    } = {};
+    const tarball = publishPack({
+      workspaceRoot: root,
+      manifest,
+      selector: './plugin/pkg',
+      options: { pack: _recordingPacker(seen) },
+    });
     assert.equal(tarball, join(root, 'tarballs', 'scope-plugin-0.13.0.tgz'));
     assert.ok(existsSync(tarball));
     // The staged manifest is the rendered one: the link became a tilde on the library's central version.
@@ -85,27 +127,47 @@ test('publish pack stages a node_modules-free copy with the rendered package.jso
     assert.ok(seen.staged !== undefined);
     assert.equal(existsSync(seen.staged.directory), false);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('--out-dir overrides the manifest tarballs directory; a mirror-only or unknown payload is refused before staging', () => {
-  const root = workspace();
+  const root = _workspace();
   try {
     const elsewhere = join(root, 'elsewhere');
-    const tarball = publishPack(root, manifest, 'plugin/pkg', { outDir: elsewhere, pack: recordingPacker({}) });
+    const tarball = publishPack({
+      workspaceRoot: root,
+      manifest,
+      selector: 'plugin/pkg',
+      options: {
+        outDir: elsewhere,
+        pack: _recordingPacker({}),
+      },
+    });
     assert.equal(dirname(tarball), elsewhere);
     assert.throws(
-      () => publishPack(root, manifest, './nowhere', { pack: recordingPacker({}) }),
+      () =>
+        publishPack({
+          workspaceRoot: root,
+          manifest,
+          selector: './nowhere',
+          options: { pack: _recordingPacker({}) },
+        }),
       /No npm-distributed payload/,
     );
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('stagePayload copies into a fresh temp directory the caller owns', () => {
-  const root = workspace();
+  const root = _workspace();
   try {
     const staged = stagePayload(join(root, 'plugin', 'pkg'));
     try {
@@ -113,9 +175,15 @@ test('stagePayload copies into a fresh temp directory the caller owns', () => {
       assert.equal(existsSync(join(staged, 'node_modules')), false);
       assert.ok(existsSync(join(staged, 'src', 'index.js')));
     } finally {
-      rmSync(staged, { recursive: true, force: true });
+      rmSync(staged, {
+        recursive: true,
+        force: true,
+      });
     }
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 });

@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { formatDuration, linePrefixer } from '../base/test-engine/output.ts';
 import { formatElapsed } from '../base/test-engine/progress.ts';
 
-function prefixed(chunks: readonly Buffer[]): readonly string[] {
+function _prefixed(chunks: readonly Buffer[]): readonly string[] {
   const lines: string[] = [];
-  const prefixer = linePrefixer({ prefix: '> ', write: (line) => lines.push(line) });
+  const prefixer = linePrefixer({
+    prefix: '> ',
+    write: (line: string) => lines.push(line),
+  });
 
   for (const chunk of chunks) prefixer.push(chunk);
 
@@ -16,18 +18,18 @@ function prefixed(chunks: readonly Buffer[]): readonly string[] {
 }
 
 test('a line split over chunks comes out whole, with one prefix', () => {
-  assert.deepEqual(prefixed([Buffer.from('one\ntw'), Buffer.from('o\nthree\n')]), ['> one', '> two', '> three']);
+  assert.deepEqual(_prefixed([Buffer.from('one\ntw'), Buffer.from('o\nthree\n')]), ['> one', '> two', '> three']);
 });
 
 test('output that ends without a newline comes out on flush', () => {
-  assert.deepEqual(prefixed([Buffer.from('one\nlast')]), ['> one', '> last']);
-  assert.deepEqual(prefixed([Buffer.from('one\n')]), ['> one']);
+  assert.deepEqual(_prefixed([Buffer.from('one\nlast')]), ['> one', '> last']);
+  assert.deepEqual(_prefixed([Buffer.from('one\n')]), ['> one']);
 });
 
 test('a character split over chunks comes out whole', () => {
   const bytes = Buffer.from('é\n');
 
-  assert.deepEqual(prefixed([bytes.subarray(0, 1), bytes.subarray(1)]), ['> é']);
+  assert.deepEqual(_prefixed([bytes.subarray(0, 1), bytes.subarray(1)]), ['> é']);
 });
 
 test('formatDuration shows seconds with one decimal', () => {

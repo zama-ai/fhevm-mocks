@@ -86,12 +86,21 @@ export const ENFORCED_RULES: Readonly<Record<string, readonly RuleId[]>> = {
  * answers yes for such a rule only then, and a checked-by naming that command names the `given` ones.
  */
 export const REQUIRED_OPTIONS: Readonly<Record<string, Readonly<Partial<Record<RuleId, RequiredOptions>>>>> = {
-  'check deployments': { 'NR-84': { given: ['base'] }, 'NR-85': { given: ['base'] } },
+  'check deployments': {
+    'NR-84': { given: ['base'] },
+    'NR-85': { given: ['base'] },
+  },
   // --digest prints the upstream digest instead of checking the copies. NR-42d needs the fetch that --check
   // skips, and --ci leaves the private upstream unread.
   'sync vendored': {
-    'NR-42a': { given: ['check'], absent: ['digest'] },
-    'NR-42d': { given: [], absent: ['check', 'digest', 'ci'] },
+    'NR-42a': {
+      given: ['check'],
+      absent: ['digest'],
+    },
+    'NR-42d': {
+      given: [],
+      absent: ['check', 'digest', 'ci'],
+    },
   },
   'sync pinned': { 'NR-21': { given: ['check'] } },
   'generate cleartext-config': { 'NR-90': { given: ['check'] } },
@@ -107,7 +116,10 @@ export const REQUIRED_OPTIONS: Readonly<Record<string, Readonly<Partial<Record<R
   },
 };
 
-export type RequiredOptions = { readonly given: readonly string[]; readonly absent?: readonly string[] };
+export type RequiredOptions = {
+  readonly given: readonly string[];
+  readonly absent?: readonly string[];
+};
 
 /**
  * The ID of a rule of rules/fhevm-npm/rules/, as `NR-01` or `NR-42a`, of rules/forge-fhevm-std/rules/, as
@@ -164,7 +176,7 @@ export function missingRuleFiles(
   commandPath: string,
   stateOf: (id: RuleId) => RuleFileState = ruleFileState,
 ): string | undefined {
-  const problems = (ENFORCED_RULES[commandPath] ?? []).flatMap((id) => {
+  const problems = (ENFORCED_RULES[commandPath] ?? []).flatMap((id: RuleId) => {
     const state = stateOf(id);
     return state === 'live'
       ? []

@@ -1,8 +1,7 @@
+import type { PackageJson } from '../base/npm.ts';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
-
-import type { PackageJson } from '../base/npm.ts';
 import {
   classifyDeclarationTrace,
   classifyResolvedEntryPoint,
@@ -27,7 +26,12 @@ const dual = {
 const esmOnly = {
   name: '@scope/esm',
   type: 'module',
-  exports: { '.': { types: './_types/index.d.ts', import: './_esm/index.js' } },
+  exports: {
+    '.': {
+      types: './_types/index.d.ts',
+      import: './_esm/index.js',
+    },
+  },
 } as unknown as PackageJson;
 
 test('only the module kinds the consumer uses AND the installed package exposes are probed', () => {
@@ -43,7 +47,11 @@ test('a resolved file is accepted only when it is inside the installed package a
   const root = join('/tmp', 'consumer', 'node_modules', '@scope', 'dual');
 
   const declared = classifyResolvedEntryPoint(root, join(root, '_cjs', 'index.js'), dual);
-  assert.deepEqual(declared, { relPath: '_cjs/index.js', inside: true, declared: true });
+  assert.deepEqual(declared, {
+    relPath: '_cjs/index.js',
+    inside: true,
+    declared: true,
+  });
 
   // Inside the package but not an entry point its own package.json names.
   const undeclaredPath = classifyResolvedEntryPoint(root, join(root, 'src', 'index.ts'), dual);
@@ -61,7 +69,10 @@ test('a subpath-only package is not probed for a root entry point', () => {
   assert.equal(declaresRootEntryPoint({ exports: { './*': './src/*' } } as unknown as PackageJson), false);
   assert.equal(
     declaresRootEntryPoint({
-      exports: { './*': './src/*', './package.json': './package.json' },
+      exports: {
+        './*': './src/*',
+        './package.json': './package.json',
+      },
     } as unknown as PackageJson),
     false,
   );
@@ -80,7 +91,10 @@ test('type entry points are collected from types, typings and every exports cond
   assert.deepEqual(
     declaredTypeEntryPoints({
       typings: './legacy.d.ts',
-      exports: { '.': { require: { types: './_types-cjs/index.d.ts' } }, './ts': { types: './ts/index.d.ts' } },
+      exports: {
+        '.': { require: { types: './_types-cjs/index.d.ts' } },
+        './ts': { types: './ts/index.d.ts' },
+      },
     } as unknown as PackageJson),
     ['_types-cjs/index.d.ts', 'legacy.d.ts', 'ts/index.d.ts'],
   );
@@ -94,7 +108,12 @@ test('a trace that reaches the installed declarations passes', () => {
     `File '${join(root, '_types', 'index.d.ts')}' exist - use it as a name resolution result.`,
   ].join('\n');
 
-  const verdict = classifyDeclarationTrace(trace, root, ['_types/index.d.ts'], join('/tmp', 'workspace', 'plugin'));
+  const verdict = classifyDeclarationTrace({
+    trace,
+    installedRoot: root,
+    declarations: ['_types/index.d.ts'],
+    forbiddenSourceDirectory: join('/tmp', 'workspace', 'plugin'),
+  });
   assert.equal(verdict.reachedDeclared, true);
   assert.equal(verdict.escapedTo, undefined);
 });
@@ -107,7 +126,12 @@ test('a trace that resolves the payload sources in the workspace is an escape', 
     `File '${join(source, 'src', 'index.ts')}' exist - use it as a name resolution result.`,
   ].join('\n');
 
-  const verdict = classifyDeclarationTrace(trace, root, ['_types/index.d.ts'], source);
+  const verdict = classifyDeclarationTrace({
+    trace,
+    installedRoot: root,
+    declarations: ['_types/index.d.ts'],
+    forbiddenSourceDirectory: source,
+  });
   assert.ok(verdict.escapedTo !== undefined, 'resolving a .ts under the payload directory must be reported');
   assert.equal(verdict.reachedDeclared, false);
 });
@@ -121,7 +145,12 @@ test('merely mentioning the payload directory is not an escape', () => {
     `File '${join(root, '_types', 'index.d.ts')}' exist - use it as a name resolution result.`,
   ].join('\n');
 
-  const verdict = classifyDeclarationTrace(trace, root, ['_types/index.d.ts'], source);
+  const verdict = classifyDeclarationTrace({
+    trace,
+    installedRoot: root,
+    declarations: ['_types/index.d.ts'],
+    forbiddenSourceDirectory: source,
+  });
   assert.equal(verdict.escapedTo, undefined);
   assert.equal(verdict.reachedDeclared, true);
 });

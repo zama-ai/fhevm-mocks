@@ -1,9 +1,9 @@
 import type { Violation } from '../diagnostics.ts';
-import { packageJsonPath } from './package-names.ts';
 import type { LoadedPackage } from '../npm.ts';
+import { packageJsonPath } from './package-names.ts';
 
 export function validateOwnership(packages: readonly LoadedPackage[]): readonly Violation[] {
-  const byKey = new Map(packages.map((pkg) => [pkg.key, pkg] as const));
+  const byKey = new Map(packages.map((pkg: LoadedPackage) => [pkg.key, pkg] as const));
   const ownersByPublishedKey = new Map<string, LoadedPackage[]>();
   const violations: Violation[] = [];
 
@@ -51,7 +51,7 @@ export function validateOwnership(packages: readonly LoadedPackage[]): readonly 
     ownersByPublishedKey.set(targetKey, owners);
   }
 
-  for (const published of packages.filter((pkg) => pkg.inventory.kind === 'published')) {
+  for (const published of packages.filter((pkg: LoadedPackage) => pkg.inventory.kind === 'published')) {
     const owners = ownersByPublishedKey.get(published.key) ?? [];
     if (owners.length === 1) continue;
     violations.push({
@@ -61,7 +61,7 @@ export function validateOwnership(packages: readonly LoadedPackage[]): readonly 
         owners.length === 0
           ? `published package has no dev owner`
           : `published package has ${owners.length} dev owners: ${owners
-              .map((owner) => owner.key)
+              .map((owner: LoadedPackage) => owner.key)
               .sort()
               .join(', ')}`,
     });

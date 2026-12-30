@@ -28,7 +28,7 @@ export async function checkFhetestDeployments(input: CheckFhetestDeploymentsInpu
   const deployments = readFhetestDeployments(input.workspaceRoot).filter(
     (deployment: FhetestDeployment) =>
       input.chain === undefined ||
-      matchesChain({
+      _matchesChain({
         key: deployment.key,
         chain: input.chain,
       }),
@@ -78,6 +78,6 @@ type MatchesChainInput = {
   readonly chain: string;
 };
 
-function matchesChain(input: MatchesChainInput): boolean {
+function _matchesChain(input: MatchesChainInput): boolean {
   return input.key === input.chain || input.key.endsWith(`.${input.chain}`);
 }

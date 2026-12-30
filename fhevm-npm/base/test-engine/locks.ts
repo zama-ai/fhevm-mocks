@@ -1,5 +1,5 @@
-import { TestEngineError } from './errors.ts';
 import type { Inventory, InventoryEntry, Test } from './inventory.ts';
+import { TestEngineError } from './errors.ts';
 
 /**
  * The resources that a test names in the inventory, by their names. The engine does not interpret a
@@ -14,7 +14,10 @@ export type ResourcesOfTest = {
 };
 
 export function resourcesOfTest(test: Test): ResourcesOfTest {
-  return { read: test.read ?? [], write: test.write ?? [] };
+  return {
+    read: test.read ?? [],
+    write: test.write ?? [],
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -27,9 +30,17 @@ export function resourcesOfTest(test: Test): ResourcesOfTest {
  * name protects nothing, and is most often a typing mistake.
  */
 export function checkResources(inventory: Inventory): void {
-  const entries = [...inventory.tests].map(([id, test]) => ({ id, test }));
-  const written = new Set(entries.flatMap((entry) => resourcesOfTest(entry.test).write));
-  const problems = entries.flatMap((entry) => resourceProblems({ entry, written }));
+  const entries = [...inventory.tests].map(([id, test]: [string, Test]) => ({
+    id,
+    test,
+  }));
+  const written = new Set(entries.flatMap((entry: InventoryEntry) => resourcesOfTest(entry.test).write));
+  const problems = entries.flatMap((entry: InventoryEntry) =>
+    _resourceProblems({
+      entry,
+      written,
+    }),
+  );
 
   if (problems.length === 0) return;
 
@@ -42,17 +53,18 @@ type ResourceProblemsInput = {
   readonly written: ReadonlySet<string>;
 };
 
-function resourceProblems(input: ResourceProblemsInput): readonly string[] {
+function _resourceProblems(input: ResourceProblemsInput): readonly string[] {
   const { id, test } = input.entry;
   const { read, write } = resourcesOfTest(test);
-  const both = read.filter((name) => write.includes(name));
-  const neverWritten = read.filter((name) => !input.written.has(name));
+  const both = read.filter((name: string) => write.includes(name));
+  const neverWritten = read.filter((name: string) => !input.written.has(name));
 
   return [
     ...both.map(
-      (name) => `${id}: "${name}" is in "read" and in "write". A test that writes a resource names it in "write" only.`,
+      (name: string) =>
+        `${id}: "${name}" is in "read" and in "write". A test that writes a resource names it in "write" only.`,
     ),
-    ...neverWritten.map((name) => `${id}: reads "${name}", which no test writes.`),
+    ...neverWritten.map((name: string) => `${id}: reads "${name}", which no test writes.`),
   ];
 }
 
@@ -107,7 +119,10 @@ export function createLocks(): Locks {
   const waiting: Waiter[] = [];
 
   const stateOf = (name: string): Held => {
-    const state = held.get(name) ?? { readers: new Set<string>(), writer: undefined };
+    const state = held.get(name) ?? {
+      readers: new Set<string>(),
+      writer: undefined,
+    };
 
     held.set(name, state);
 
@@ -116,8 +131,8 @@ export function createLocks(): Locks {
 
   /** The tests that hold a resource in a way that keeps the given test from having its own. */
   const holdersAgainst = (resources: ResourcesOfTest): readonly string[] => {
-    const againstRead = resources.read.flatMap((name) => stateOf(name).writer ?? []);
-    const againstWrite = resources.write.flatMap((name) => {
+    const againstRead = resources.read.flatMap((name: string) => stateOf(name).writer ?? []);
+    const againstWrite = resources.write.flatMap((name: string) => {
       const state = stateOf(name);
 
       return [...state.readers, ...(state.writer === undefined ? [] : [state.writer])];
@@ -130,7 +145,12 @@ export function createLocks(): Locks {
   const waitsBehind = (waiter: Waiter): boolean => {
     const earlier = waiting.slice(0, waiting.indexOf(waiter));
 
-    return earlier.some((other) => excludeEachOther({ first: other.resources, second: waiter.resources }));
+    return earlier.some((other: Waiter) =>
+      excludeEachOther({
+        first: other.resources,
+        second: waiter.resources,
+      }),
+    );
   };
 
   const take = (waiter: AcquireInput): Release => {
@@ -161,21 +181,28 @@ export function createLocks(): Locks {
   };
 
   return {
-    acquire: (input) => {
+    acquire: (input: AcquireInput) => {
       const heldBy = holdersAgainst(input.resources);
-      const earlier = waiting.filter((other) => excludeEachOther({ first: other.resources, second: input.resources }));
+      const earlier = waiting.filter((other: Waiter) =>
+        excludeEachOther({
+          first: other.resources,
+          second: input.resources,
+        }),
+      );
 
       if (input.interruption.aborted) return Promise.resolve(() => undefined);
       if (heldBy.length === 0 && earlier.length === 0) return Promise.resolve(take(input));
 
-      input.onWait([...new Set([...heldBy, ...earlier.map((other) => other.id)])]);
+      input.onWait([...new Set([...heldBy, ...earlier.map((other: Waiter) => other.id)])]);
 
-      return new Promise<Release>((resolve) => {
+      return new Promise<Release>((resolve: (value: Release | PromiseLike<Release>) => void) => {
         const leave = (): void => {
           waiting.splice(waiting.indexOf(waiter), 1);
           input.interruption.removeEventListener('abort', giveUp);
         };
-        // An interrupted run starts no more command: the test goes on without its resources, and ends at once.
+        /**
+         * An interrupted run starts no more command: the test goes on without its resources, and ends at once.
+         */
         const giveUp = (): void => {
           leave();
           resolve(() => undefined);
@@ -196,16 +223,21 @@ export function createLocks(): Locks {
   };
 }
 
-type TwoTests = {
+export type TwoTests = {
   readonly first: ResourcesOfTest;
   readonly second: ResourcesOfTest;
 };
 
-/** True when the two tests name a common resource that at least one of them writes. */
+/**
+ * True when the two tests name a common resource that at least one of them writes.
+ */
 export function excludeEachOther(input: TwoTests): boolean {
   const { first, second } = input;
   const usedBySecond = new Set([...second.read, ...second.write]);
   const usedByFirst = new Set([...first.read, ...first.write]);
 
-  return first.write.some((name) => usedBySecond.has(name)) || second.write.some((name) => usedByFirst.has(name));
+  return (
+    first.write.some((name: string) => usedBySecond.has(name)) ||
+    second.write.some((name: string) => usedByFirst.has(name))
+  );
 }

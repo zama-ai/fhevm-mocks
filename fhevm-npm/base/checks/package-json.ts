@@ -1,16 +1,16 @@
+import type { NpmManifest } from '../../manifest.ts';
+import type { Violation } from '../diagnostics.ts';
+import type { LoadedPackage, DependencyDeclaration } from '../npm.ts';
 import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-import type { NpmManifest } from '../../manifest.ts';
 import { sortPackageJsonFields } from '../../package-json-order.ts';
-import type { Violation } from '../diagnostics.ts';
 import { consumerModuleKinds } from '../module-kind.ts';
-import { type LoadedPackage, dependencyDeclarations } from '../npm.ts';
+import { dependencyDeclarations } from '../npm.ts';
 
 export function validatePackageJson(
   packages: readonly LoadedPackage[],
   policies: NpmManifest['packageJson'] = {},
-  isFile: (file: string) => boolean = existingFile,
+  isFile: (file: string) => boolean = _existingFile,
 ): readonly Violation[] {
   const violations: Violation[] = [];
 
@@ -18,7 +18,7 @@ export function validatePackageJson(
     const packageJsonKey = pkg.key === '.' ? './package.json' : `${pkg.key}/package.json`;
     const actualFields = Object.keys(pkg.packageJson);
     const expectedFields = sortPackageJsonFields(actualFields);
-    if (actualFields.some((field, index) => field !== expectedFields[index])) {
+    if (actualFields.some((field: string, index: number) => field !== expectedFields[index])) {
       violations.push({
         rule: 'NR-11',
         packageKey: packageJsonKey,
@@ -34,7 +34,7 @@ export function validatePackageJson(
       });
     }
 
-    const expectedConsumerType = consumerPackageType(pkg.key);
+    const expectedConsumerType = _consumerPackageType(pkg.key);
     if (pkg.packageJson.type === undefined) {
       violations.push({
         rule: 'NR-08',
@@ -63,7 +63,7 @@ export function validatePackageJson(
     }
 
     if (pkg.inventory.kind === 'published') {
-      if (isNpmDistributed(pkg) && Object.hasOwn(pkg.packageJson, 'devDependencies')) {
+      if (_isNpmDistributed(pkg) && Object.hasOwn(pkg.packageJson, 'devDependencies')) {
         violations.push({
           rule: 'NR-03',
           packageKey: packageJsonKey,
@@ -89,7 +89,7 @@ export function validatePackageJson(
       }
     }
 
-    violations.push(...validateNodeTypesVersion(packageJsonKey, pkg));
+    violations.push(..._validateNodeTypesVersion(packageJsonKey, pkg));
 
     const policy = policies[pkg.inventory.kind];
     if (policy !== undefined) {
@@ -114,7 +114,7 @@ export function validatePackageJson(
 
     const actualScripts = Object.keys(pkg.packageJson.scripts ?? {});
     const sortedScripts = [...actualScripts].sort();
-    if (actualScripts.some((script, index) => script !== sortedScripts[index])) {
+    if (actualScripts.some((script: string, index: number) => script !== sortedScripts[index])) {
       violations.push({
         rule: 'scripts-order',
         packageKey: packageJsonKey,
@@ -131,18 +131,18 @@ export function validatePackageJson(
   return violations;
 }
 
-function isNpmDistributed(pkg: LoadedPackage): boolean {
+function _isNpmDistributed(pkg: LoadedPackage): boolean {
   return (pkg.inventory.distribution ?? ['npm']).includes('npm');
 }
 
-function validateNodeTypesVersion(packageJsonKey: string, pkg: LoadedPackage): readonly Violation[] {
+function _validateNodeTypesVersion(packageJsonKey: string, pkg: LoadedPackage): readonly Violation[] {
   const declarations = dependencyDeclarations(pkg.packageJson).filter(
-    (declaration) => declaration.name === '@types/node',
+    (declaration: DependencyDeclaration) => declaration.name === '@types/node',
   );
   if (declarations.length === 0) return [];
 
   const engine = pkg.packageJson.engines?.node;
-  const engineMajor = engine === undefined ? undefined : minimumNodeMajor(engine);
+  const engineMajor = engine === undefined ? undefined : _minimumNodeMajor(engine);
   if (engineMajor === undefined) {
     return [
       {
@@ -158,7 +158,7 @@ function validateNodeTypesVersion(packageJsonKey: string, pkg: LoadedPackage): r
 
   const violations: Violation[] = [];
   for (const declaration of declarations) {
-    const typesMajor = nodeTypesMajor(declaration.spec);
+    const typesMajor = _nodeTypesMajor(declaration.spec);
     if (typesMajor === engineMajor) continue;
     violations.push({
       rule: 'NR-13',
@@ -172,17 +172,17 @@ function validateNodeTypesVersion(packageJsonKey: string, pkg: LoadedPackage): r
   return violations;
 }
 
-function minimumNodeMajor(engine: string): number | undefined {
+function _minimumNodeMajor(engine: string): number | undefined {
   const match = /^>=\s*(\d+)(?:\.\d+){0,2}$/.exec(engine);
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }
 
-function nodeTypesMajor(version: string): number | undefined {
+function _nodeTypesMajor(version: string): number | undefined {
   const match = /^[~^]?(\d+)(?:\.\d+){0,2}$/.exec(version);
   return match?.[1] === undefined ? undefined : Number(match[1]);
 }
 
-function existingFile(file: string): boolean {
+function _existingFile(file: string): boolean {
   try {
     return statSync(file).isFile();
   } catch {
@@ -190,11 +190,22 @@ function existingFile(file: string): boolean {
   }
 }
 
-function consumerPackageType(
-  packageKey: string,
-): { readonly label: 'CJS' | 'ESM'; readonly type: 'commonjs' | 'module' } | undefined {
-  if (packageKey.endsWith('/test-consumer/cjs')) return { label: 'CJS', type: 'commonjs' };
-  if (packageKey.endsWith('/test-consumer/esm')) return { label: 'ESM', type: 'module' };
+function _consumerPackageType(packageKey: string):
+  | {
+      readonly label: 'CJS' | 'ESM';
+      readonly type: 'commonjs' | 'module';
+    }
+  | undefined {
+  if (packageKey.endsWith('/test-consumer/cjs'))
+    return {
+      label: 'CJS',
+      type: 'commonjs',
+    };
+  if (packageKey.endsWith('/test-consumer/esm'))
+    return {
+      label: 'ESM',
+      type: 'module',
+    };
   return undefined;
 }
 
@@ -207,17 +218,17 @@ export function sortPackageJson(packages: readonly LoadedPackage[]): readonly st
     const scripts = pkg.packageJson.scripts;
     const actualScripts = Object.keys(scripts ?? {});
     const sortedScripts = [...actualScripts].sort();
-    const scriptsChanged = actualScripts.some((script, index) => script !== sortedScripts[index]);
-    const fieldsChanged = actualFields.some((field, index) => field !== sortedFields[index]);
+    const scriptsChanged = actualScripts.some((script: string, index: number) => script !== sortedScripts[index]);
+    const fieldsChanged = actualFields.some((field: string, index: number) => field !== sortedFields[index]);
     if (!fieldsChanged && !scriptsChanged) continue;
 
     const packageJsonFile = join(pkg.directory, 'package.json');
     const packageJson = JSON.parse(readFileSync(packageJsonFile, 'utf8')) as Record<string, unknown>;
     if (scriptsChanged && scripts !== undefined) {
-      packageJson.scripts = Object.fromEntries(sortedScripts.map((script) => [script, scripts[script]!]));
+      packageJson.scripts = Object.fromEntries(sortedScripts.map((script: string) => [script, scripts[script]!]));
     }
     // `workspaces` is left exactly as written — it encodes build order. See the check above.
-    const sortedPackageJson = Object.fromEntries(sortedFields.map((field) => [field, packageJson[field]]));
+    const sortedPackageJson = Object.fromEntries(sortedFields.map((field: string) => [field, packageJson[field]]));
     writeFileSync(packageJsonFile, `${JSON.stringify(sortedPackageJson, null, 2)}\n`);
     sortedFiles.push(pkg.key === '.' ? './package.json' : `${pkg.key}/package.json`);
   }

@@ -1,5 +1,5 @@
 import type { LockfileContent } from '../base/checks/lockfile-registry.ts';
-import type { CheckCommand } from '../base/command.ts';
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import type { LoadedPackage } from '../base/npm.ts';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -8,10 +8,10 @@ import { validateLockfileRegistry } from '../base/checks/lockfile-registry.ts';
 import { validateLockfiles } from '../base/checks/lockfiles.ts';
 import { loadPackages } from '../base/npm.ts';
 
-export const checkLockfiles: CheckCommand = (context) => {
+export const checkLockfiles: CheckCommand = (context: CommandContext) => {
   const packages = loadPackages(context.workspaceRoot, context.manifest);
-  const tracked = gitLockfiles(context.workspaceRoot);
-  const lockfiles = lockfilesOf({
+  const tracked = _gitLockfiles(context.workspaceRoot);
+  const lockfiles = _lockfilesOf({
     workspaceRoot: context.workspaceRoot,
     packages,
     tracked: tracked ?? [],
@@ -47,7 +47,7 @@ type LockfilesOfInput = {
  * ignore, such as fhevm-npm's own or a doc site's, which belong to no package of the manifest. A lockfile that is not
  * valid JSON is left to npm, which fails on it with its own message.
  */
-function lockfilesOf(input: LockfilesOfInput): readonly LockfileContent[] {
+function _lockfilesOf(input: LockfilesOfInput): readonly LockfileContent[] {
   const files = new Set<string>([
     ...input.packages.map((pkg: LoadedPackage) => join(pkg.directory, 'package-lock.json')),
     ...input.tracked,
@@ -74,7 +74,7 @@ function lockfilesOf(input: LockfilesOfInput): readonly LockfileContent[] {
  * The package-lock.json files that git tracks or would track, as absolute paths. Undefined when git cannot list
  * them, outside a git repository for one: the caller says so in a note, so that a partial scan never reads as a pass.
  */
-function gitLockfiles(workspaceRoot: string): readonly string[] | undefined {
+function _gitLockfiles(workspaceRoot: string): readonly string[] | undefined {
   const result = spawnSync(
     'git',
     ['ls-files', '--cached', '--others', '--exclude-standard', '-z', '--', '*package-lock.json'],

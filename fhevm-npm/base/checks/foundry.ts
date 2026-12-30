@@ -1,11 +1,11 @@
+import type { NpmManifest } from '../../manifest.ts';
+import type { Violation } from '../diagnostics.ts';
+import type { ForgeConfigReader } from '../forge-config.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-
-import type { NpmManifest } from '../../manifest.ts';
-import type { Violation } from '../diagnostics.ts';
 import { fileInPackage, packageJsonPath } from './package-names.ts';
-import { type ForgeConfigReader, forgeFmtSettings, memoizedForgeConfigReader } from '../forge-config.ts';
+import { forgeFmtSettings, memoizedForgeConfigReader } from '../forge-config.ts';
 import { packageDirectory } from '../paths.ts';
 
 export type FoundryInspection = {
@@ -16,18 +16,27 @@ export type FoundryInspection = {
 
 export type ForgeVersionReader = () => string;
 
-export function inspectFoundry(
-  workspaceRoot: string,
-  manifest: NpmManifest,
-  readForgeVersion: ForgeVersionReader = installedForgeVersion,
-  readForgeConfig: ForgeConfigReader = memoizedForgeConfigReader(),
-): FoundryInspection {
+export type InspectFoundryParameters = {
+  readonly workspaceRoot: string;
+  readonly manifest: NpmManifest;
+  readonly readForgeVersion?: ForgeVersionReader;
+  readonly readForgeConfig?: ForgeConfigReader;
+};
+
+export function inspectFoundry(params: InspectFoundryParameters): FoundryInspection {
+  const {
+    workspaceRoot,
+    manifest,
+    readForgeVersion = _installedForgeVersion,
+    readForgeConfig = memoizedForgeConfigReader(),
+  } = params;
+
   const violations: Violation[] = [];
   const expectedVersion = manifest.foundry?.version;
   const fmtPackageKeys = Object.keys(manifest.packages)
     .sort()
     .filter(
-      (key) =>
+      (key: string) =>
         manifest.packages[key]?.kind !== 'published' &&
         existsSync(join(packageDirectory(workspaceRoot, key), 'foundry.toml')),
     );
@@ -36,7 +45,7 @@ export function inspectFoundry(
     const directory = packageDirectory(workspaceRoot, key);
     const packageJsonFile = join(directory, 'package.json');
     for (const script of ['forge:fmt', 'forge:lint'] as const) {
-      if (!declaresScript(packageJsonFile, script) || manifest.packages[key]?.kind !== 'published') continue;
+      if (!_declaresScript(packageJsonFile, script) || manifest.packages[key]?.kind !== 'published') continue;
       violations.push({
         rule: 'NR-03',
         packageKey: packageJsonPath(key),
@@ -44,7 +53,7 @@ export function inspectFoundry(
       });
     }
 
-    if (!declaresScript(packageJsonFile, 'forge:fmt')) continue;
+    if (!_declaresScript(packageJsonFile, 'forge:fmt')) continue;
     if (manifest.packages[key]?.kind === 'published') {
       continue;
     }
@@ -81,9 +90,12 @@ export function inspectFoundry(
     violations.push({
       rule: 'NR-29',
       packageKey: '.',
-      message: `unable to read the installed forge version${expectedVersion === undefined ? '' : ` (expected '${expectedVersion}')`}: ${errorMessage(error)}`,
+      message: `unable to read the installed forge version${expectedVersion === undefined ? '' : ` (expected '${expectedVersion}')`}: ${_errorMessage(error)}`,
     });
-    return { fmtPackageKeys, violations };
+    return {
+      fmtPackageKeys,
+      violations,
+    };
   }
 
   if (expectedVersion !== undefined && actualVersion !== expectedVersion) {
@@ -94,18 +106,32 @@ export function inspectFoundry(
     });
   }
 
-  validateForgeFmtConfig(workspaceRoot, manifest, fmtPackageKeys, violations, readForgeConfig);
+  _validateForgeFmtConfig({
+    workspaceRoot,
+    manifest,
+    packageKeys: fmtPackageKeys,
+    violations,
+    readForgeConfig,
+  });
 
-  return { actualVersion, fmtPackageKeys, violations };
+  return {
+    actualVersion,
+    fmtPackageKeys,
+    violations,
+  };
 }
 
-function validateForgeFmtConfig(
-  workspaceRoot: string,
-  manifest: NpmManifest,
-  packageKeys: readonly string[],
-  violations: Violation[],
-  readForgeConfig: ForgeConfigReader,
-): void {
+type ValidateForgeFmtConfigParameters = {
+  readonly workspaceRoot: string;
+  readonly manifest: NpmManifest;
+  readonly packageKeys: readonly string[];
+  readonly violations: Violation[];
+  readonly readForgeConfig: ForgeConfigReader;
+};
+
+function _validateForgeFmtConfig(params: ValidateForgeFmtConfigParameters): void {
+  const { workspaceRoot, manifest, packageKeys, violations, readForgeConfig } = params;
+
   if (packageKeys.length === 0) return;
 
   const sharedFile = join(workspaceRoot, 'foundry.base.toml');
@@ -127,7 +153,7 @@ function validateForgeFmtConfig(
     violations.push({
       rule: 'NR-30',
       packageKey: './foundry.base.toml',
-      message: `unable to resolve through forge: ${errorMessage(error)}`,
+      message: `unable to resolve through forge: ${_errorMessage(error)}`,
     });
     return;
   }
@@ -140,7 +166,7 @@ function validateForgeFmtConfig(
     // own, so there is no shared file to extend from where it runs; it restates the policy inline, and
     // the effective-settings comparison below is what holds it to the shared values.
     const standalone = manifest.packages[key]?.kind === 'standalone';
-    if (!standalone && !extendsSharedFoundryConfig(configFile, sharedFile)) {
+    if (!standalone && !_extendsSharedFoundryConfig(configFile, sharedFile)) {
       violations.push({
         rule: 'NR-30',
         packageKey: fileInPackage(key, 'foundry.toml'),
@@ -155,7 +181,7 @@ function validateForgeFmtConfig(
       violations.push({
         rule: 'NR-30',
         packageKey: fileInPackage(key, 'foundry.toml'),
-        message: `unable to read effective Forge configuration: ${errorMessage(error)}`,
+        message: `unable to read effective Forge configuration: ${_errorMessage(error)}`,
       });
       continue;
     }
@@ -182,7 +208,7 @@ function validateForgeFmtConfig(
   }
 }
 
-function declaresScript(packageJsonFile: string, script: string): boolean {
+function _declaresScript(packageJsonFile: string, script: string): boolean {
   if (!existsSync(packageJsonFile)) return false;
   try {
     const parsed = JSON.parse(readFileSync(packageJsonFile, 'utf8')) as { scripts?: unknown };
@@ -196,7 +222,7 @@ function declaresScript(packageJsonFile: string, script: string): boolean {
   }
 }
 
-function extendsSharedFoundryConfig(configFile: string, sharedFile: string): boolean {
+function _extendsSharedFoundryConfig(configFile: string, sharedFile: string): boolean {
   const lines = readFileSync(configFile, 'utf8').split(/\r?\n/);
   let inDefaultProfile = false;
   for (const line of lines) {
@@ -218,11 +244,11 @@ export function parseForgeVersion(output: string): string {
   return match[1];
 }
 
-function installedForgeVersion(): string {
+function _installedForgeVersion(): string {
   return execFileSync('forge', ['--version'], { encoding: 'utf8' });
 }
 
-function errorMessage(error: unknown): string {
+function _errorMessage(error: unknown): string {
   if (error instanceof Error && 'code' in error && error.code === 'ENOENT')
     return "'forge' is not installed or not on PATH";
   return error instanceof Error ? error.message : String(error);

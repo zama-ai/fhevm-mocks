@@ -34,13 +34,13 @@ export type FhetestConsistencyInspection = {
  */
 export function inspectFhetestConsistency(input: InspectFhetestConsistencyInput): FhetestConsistencyInspection {
   const hostViolations = input.deployments.flatMap((deployment: FhetestDeployment) =>
-    entryViolationsOf({
+    _entryViolationsOf({
       deployment,
       chainsConfig: input.chainsConfig,
     }),
   );
   const pinViolations = [...input.tests].flatMap(([id, test]: [string, Test]) =>
-    pinViolationsOf({
+    _pinViolationsOf({
       id,
       test,
       deployments: input.deployments,
@@ -49,26 +49,26 @@ export function inspectFhetestConsistency(input: InspectFhetestConsistencyInput)
 
   return {
     checkedKeys: [
-      ...input.deployments.map((deployment: FhetestDeployment) => keyOf(deployment)),
+      ...input.deployments.map((deployment: FhetestDeployment) => _keyOf(deployment)),
       ...[...input.tests]
-        .filter(([, test]: [string, Test]) => pinsForgeStdFork(test))
+        .filter(([, test]: [string, Test]) => _pinsForgeStdFork(test))
         .map(([id]: [string, Test]) => `./ALL_TESTS.json#${id}`),
     ],
     violations: [...hostViolations, ...pinViolations],
   };
 }
 
-function keyOf(deployment: FhetestDeployment): string {
+function _keyOf(deployment: FhetestDeployment): string {
   return `./${FHETEST_DEPLOYMENTS_FILE}#${deployment.key}`;
 }
 
-function pinsForgeStdFork(test: Test): boolean {
+function _pinsForgeStdFork(test: Test): boolean {
   return (
-    test.package === FHETEST_READER_PACKAGE && test.chains.some((chain: Chain) => pinnedBlockOf(chain) !== undefined)
+    test.package === FHETEST_READER_PACKAGE && test.chains.some((chain: Chain) => _pinnedBlockOf(chain) !== undefined)
   );
 }
 
-function pinnedBlockOf(chain: Chain): number | undefined {
+function _pinnedBlockOf(chain: Chain): number | undefined {
   return chain.runtime === 'forge-fork' && typeof chain.block === 'number' ? chain.block : undefined;
 }
 
@@ -81,12 +81,12 @@ type EntryViolationsInput = {
   readonly chainsConfig: unknown;
 };
 
-function entryViolationsOf(input: EntryViolationsInput): readonly Violation[] {
+function _entryViolationsOf(input: EntryViolationsInput): readonly Violation[] {
   const { deployment } = input;
   const violation = (message: string): readonly Violation[] => [
     {
       rule: 'NR-112',
-      packageKey: keyOf(deployment),
+      packageKey: _keyOf(deployment),
       message,
     },
   ];
@@ -129,13 +129,13 @@ type PinViolationsInput = {
   readonly deployments: readonly FhetestDeployment[];
 };
 
-function pinViolationsOf(input: PinViolationsInput): readonly Violation[] {
-  if (!pinsForgeStdFork(input.test)) return [];
+function _pinViolationsOf(input: PinViolationsInput): readonly Violation[] {
+  if (!_pinsForgeStdFork(input.test)) return [];
 
   const violations: Violation[] = [];
 
   for (const chain of input.test.chains) {
-    const block = pinnedBlockOf(chain);
+    const block = _pinnedBlockOf(chain);
     const deployment = input.deployments.find(
       (candidate: FhetestDeployment) => candidate.group === chain.fhevm && candidate.chainId === chain.chainid,
     );

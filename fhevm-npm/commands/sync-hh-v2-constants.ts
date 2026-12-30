@@ -19,7 +19,6 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
-
 import { loadVersions, VERSIONS_FILE } from '../base/versions.ts';
 
 export const HH_V2_PLUGIN_DIR = 'hardhat/v2/plugin/pkg';
@@ -42,13 +41,15 @@ export type HhV2ConstantsStatus = {
   readonly status: 'identical' | 'different';
 };
 
-const escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-const commentPattern = (packageName: string): RegExp =>
-  new RegExp(`^([ \\t]*\\/\\/ ${escape(packageName)}@)([^\\s]+)[ \\t]*$`, 'gm');
-const versionFieldPattern = (block: string): RegExp =>
-  new RegExp(`(${escape(block)}:[ \\t]*\\{[ \\t]*\\r?\\n[ \\t]*version:[ \\t]*')([^']*)(')`, 'g');
+const _escape = (text: string): string => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+const _commentPattern = (packageName: string): RegExp =>
+  new RegExp(`^([ \\t]*\\/\\/ ${_escape(packageName)}@)([^\\s]+)[ \\t]*$`, 'gm');
+const _versionFieldPattern = (block: string): RegExp =>
+  new RegExp(`(${_escape(block)}:[ \\t]*\\{[ \\t]*\\r?\\n[ \\t]*version:[ \\t]*')([^']*)(')`, 'g');
 
-/** The version versions.json gives the host-contracts-cleartext package the plugin depends on. */
+/**
+ * The version versions.json gives the host-contracts-cleartext package the plugin depends on.
+ */
 export function hhV2HostContractsVersion(workspaceRoot: string): string {
   const pluginDir = join(workspaceRoot, HH_V2_PLUGIN_DIR);
   const packageJson = JSON.parse(readFileSync(join(pluginDir, 'package.json'), 'utf8')) as {
@@ -72,7 +73,9 @@ export function hhV2HostContractsVersion(workspaceRoot: string): string {
   return version;
 }
 
-/** The floor of the workspace's pin of @fhevm/solidity: `^0.13.4`, `~0.13.4` and `0.13.4` all give `0.13.4`. */
+/**
+ * The floor of the workspace's pin of @fhevm/solidity: `^0.13.4`, `~0.13.4` and `0.13.4` all give `0.13.4`.
+ */
 export function hhV2SolidityVersion(workspaceRoot: string): string {
   const manifest = JSON.parse(readFileSync(join(workspaceRoot, MANIFEST_FILE), 'utf8')) as {
     readonly dependencies?: { readonly pinned?: Readonly<Record<string, string>> };
@@ -87,7 +90,9 @@ export function hhV2SolidityVersion(workspaceRoot: string): string {
   return floor;
 }
 
-/** What constants.ts must record, read from the workspace. */
+/**
+ * What constants.ts must record, read from the workspace.
+ */
 export function hhV2ConstantsEntries(workspaceRoot: string): readonly HhV2ConstantsEntry[] {
   return [
     {
@@ -105,12 +110,14 @@ export function hhV2ConstantsEntries(workspaceRoot: string): readonly HhV2Consta
   ];
 }
 
-/** Pure: constants.ts text in, the same text with every entry's two version spots set out. */
+/**
+ * Pure: constants.ts text in, the same text with every entry's two version spots set out.
+ */
 export function renderHhV2Constants(text: string, entries: readonly HhV2ConstantsEntry[]): string {
   let output = text;
   for (const { packageName, block, version } of entries) {
-    const comment = commentPattern(packageName);
-    const field = versionFieldPattern(block);
+    const comment = _commentPattern(packageName);
+    const field = _versionFieldPattern(block);
     for (const [pattern, what] of [
       [comment, `'// ${packageName}@<version>' comment`],
       [field, `'version' field opening ${block}`],
@@ -119,13 +126,15 @@ export function renderHhV2Constants(text: string, entries: readonly HhV2Constant
       if (count !== 1) throw new Error(`${HH_V2_CONSTANTS_FILE}: expected exactly one ${what}, found ${count}`);
     }
     output = output
-      .replace(comment, (_match, head: string) => `${head}${version}`)
-      .replace(field, (_match, head: string, _old: string, tail: string) => `${head}${version}${tail}`);
+      .replace(comment, (_match: string, head: string) => `${head}${version}`)
+      .replace(field, (_match: string, head: string, _old: string, tail: string) => `${head}${version}${tail}`);
   }
   return output;
 }
 
-/** Rewrites constants.ts (or, with `check`, only compares it against what it would write). */
+/**
+ * Rewrites constants.ts (or, with `check`, only compares it against what it would write).
+ */
 export function syncHhV2Constants(options: {
   readonly workspaceRoot: string;
   readonly check: boolean;
@@ -141,15 +150,26 @@ export function syncHhV2Constants(options: {
   const entries = hhV2ConstantsEntries(options.workspaceRoot);
   const current = readFileSync(path, 'utf8');
   const next = renderHhV2Constants(current, entries);
-  if (next === current) return { path, entries, status: 'identical' };
+  if (next === current)
+    return {
+      path,
+      entries,
+      status: 'identical',
+    };
   if (!options.check) writeFileSync(path, next);
-  return { path, entries, status: options.check ? 'different' : 'identical' };
+  return {
+    path,
+    entries,
+    status: options.check ? 'different' : 'identical',
+  };
 }
 
 export function syncHhV2ConstantsCommand(options: { readonly workspaceRoot: string; readonly check: boolean }): void {
   const output = syncHhV2Constants(options);
   const display = relative(process.cwd(), output.path) || '.';
-  const summary = output.entries.map(({ packageName, version }) => `${packageName}@${version}`).join(', ');
+  const summary = output.entries
+    .map(({ packageName, version }: HhV2ConstantsEntry) => `${packageName}@${version}`)
+    .join(', ');
   if (!options.check) {
     console.log(`✅ ${display} records ${summary}`);
     return;

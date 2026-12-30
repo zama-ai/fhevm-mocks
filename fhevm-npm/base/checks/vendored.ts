@@ -1,16 +1,19 @@
+import type { NpmManifest, VendoredEntry } from '../../manifest.ts';
+import type { Violation, ViolationTag } from '../diagnostics.ts';
+import type { LoadedPackage } from '../npm.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
-
-import type { NpmManifest, NpmManifestEntry } from '../../manifest.ts';
-import type { Violation, ViolationTag } from '../diagnostics.ts';
 import { vendoredDigest } from '../vendored-digest.ts';
-import { type LoadedPackage, loadPackages } from '../npm.ts';
+import { loadPackages } from '../npm.ts';
 
-type VendoredEntry = NonNullable<NpmManifestEntry['vendored']>[number];
 type LocalVendoredEntry = VendoredEntry & { readonly source: string };
 type PinnedVendoredEntry = VendoredEntry & { readonly source: Exclude<VendoredEntry['source'], string> };
+type IndexedEntry<Entry extends VendoredEntry> = {
+  readonly entry: Entry;
+  readonly entryIndex: number;
+};
 
 const rewriteSchema = z
   .object({
@@ -53,7 +56,9 @@ export type CommonVendoredManifest = z.infer<typeof commonVendoredManifestSchema
 export type Rewrite = z.infer<typeof rewriteSchema>;
 export type CommonDestination = z.infer<typeof destinationSchema>;
 
-/** The name a destination file has in the source directory: its own, unless the entry renames it. */
+/**
+ * The name a destination file has in the source directory: its own, unless the entry renames it.
+ */
 export function sourceFileName(mapping: Pick<CommonDestination, 'renamed'>, file: string): string {
   return mapping.renamed?.[file] ?? file;
 }
@@ -80,7 +85,12 @@ export type VendoredCheckResult = {
 };
 
 export function emptySpend(): SpendTotals {
-  return { gitMilliseconds: 0, gitCalls: 0, formatMilliseconds: 0, formatCalls: 0 };
+  return {
+    gitMilliseconds: 0,
+    gitCalls: 0,
+    formatMilliseconds: 0,
+    formatCalls: 0,
+  };
 }
 
 export function addSpend(into: SpendTotals, from: SpendTotals): void {
@@ -90,8 +100,10 @@ export function addSpend(into: SpendTotals, from: SpendTotals): void {
   into.formatCalls += from.formatCalls;
 }
 
-/** Runs `run`, adding its wall-clock cost to the named counters. */
-function measure<Result>(spend: SpendTotals, kind: 'git' | 'format', run: () => Result): Result {
+/**
+ * Runs `run`, adding its wall-clock cost to the named counters.
+ */
+function _measure<Result>(spend: SpendTotals, kind: 'git' | 'format', run: () => Result): Result {
   const startedAt = performance.now();
   try {
     return run();
@@ -108,7 +120,12 @@ function measure<Result>(spend: SpendTotals, kind: 'git' | 'format', run: () => 
 }
 
 /** What a destination should hold, or why it could not be produced. Never both. */
-export type ExpectedContent = { readonly content: string; readonly error?: undefined } | { readonly error: string };
+export type ExpectedContent =
+  | {
+      readonly content: string;
+      readonly error?: undefined;
+    }
+  | { readonly error: string };
 
 /**
  * The content a destination file must hold: the source verbatim, plus any rewrites it declares.
@@ -157,19 +174,24 @@ export type PinnedVendoredTarget = {
   readonly entryIndex: number;
 };
 
-/** Every pinned vendored destination in the workspace — what `sync-vendored` writes and this file checks. */
+/**
+ * Every pinned vendored destination in the workspace — what `sync-vendored` writes and this file checks.
+ */
 export function pinnedVendoredTargets(workspaceRoot: string, manifest: NpmManifest): readonly PinnedVendoredTarget[] {
-  return loadPackages(workspaceRoot, manifest).flatMap((pkg) =>
+  return loadPackages(workspaceRoot, manifest).flatMap((pkg: LoadedPackage) =>
     (pkg.inventory.vendored ?? [])
-      .map((entry, entryIndex) => ({ entry, entryIndex }))
+      .map((entry: VendoredEntry, entryIndex: number) => ({
+        entry,
+        entryIndex,
+      }))
       .filter(
-        (element): element is { entry: PinnedVendoredEntry; entryIndex: number } =>
+        (element: IndexedEntry<VendoredEntry>): element is IndexedEntry<PinnedVendoredEntry> =>
           typeof element.entry.source !== 'string',
       )
-      .map(({ entry, entryIndex }) => ({
+      .map(({ entry, entryIndex }: IndexedEntry<PinnedVendoredEntry>) => ({
         packageKey: pkg.key,
         packageDirectory: pkg.directory,
-        directory: safeResolve(pkg.directory, entry.relPath, 'vendored destination'),
+        directory: _safeResolve(pkg.directory, entry.relPath, 'vendored destination'),
         relPath: entry.relPath,
         source: entry.source,
         deployed: entry.deployed,
@@ -179,7 +201,9 @@ export function pinnedVendoredTargets(workspaceRoot: string, manifest: NpmManife
   );
 }
 
-/** The `.sol` files the pinned tree holds at its commit, relative to `source.from`. */
+/**
+ * The `.sol` files the pinned tree holds at its commit, relative to `source.from`.
+ */
 export function upstreamVendoredFiles(
   repositoryRoot: string,
   source: PinnedVendoredTarget['source'],
@@ -189,12 +213,14 @@ export function upstreamVendoredFiles(
     encoding: 'utf8',
   })
     .split('\n')
-    .filter((file) => file.endsWith('.sol'))
-    .map((file) => file.slice(source.from.length + 1))
+    .filter((file: string) => file.endsWith('.sol'))
+    .map((file: string) => file.slice(source.from.length + 1))
     .sort();
 }
 
-/** One upstream file, normalized the way the destination stores it. */
+/**
+ * One upstream file, normalized the way the destination stores it.
+ */
 export function upstreamVendoredContent(
   repositoryRoot: string,
   source: PinnedVendoredTarget['source'],
@@ -203,13 +229,16 @@ export function upstreamVendoredContent(
   const upstream = execFileSync('git', ['-C', repositoryRoot, 'show', `${source.commit}:${source.from}/${file}`], {
     encoding: 'utf8',
   });
-  return execFileSync('forge', ['fmt', '--raw', '-'], { encoding: 'utf8', input: upstream });
+  return execFileSync('forge', ['fmt', '--raw', '-'], {
+    encoding: 'utf8',
+    input: upstream,
+  });
 }
 
 export function vendoredPackageKeys(workspaceRoot: string, manifest: NpmManifest): readonly string[] {
   return loadPackages(workspaceRoot, manifest)
-    .filter((entry) => (entry.inventory.vendored ?? []).length > 0)
-    .map((entry) => entry.key);
+    .filter((entry: LoadedPackage) => (entry.inventory.vendored ?? []).length > 0)
+    .map((entry: LoadedPackage) => entry.key);
 }
 
 /**
@@ -224,14 +253,16 @@ export function validateVendoredPackages(
   selector: string,
 ): readonly VendoredCheckResult[] {
   const packages = loadPackages(workspaceRoot, manifest);
-  const selected = selectVendoredPackages(packages, selector);
+  const selected = _selectVendoredPackages(packages, selector);
   if (selected.length === 0) {
     throw new Error(`Package '${selector}' does not declare vendored content in npm-manifest.json`);
   }
-  return selected.map((pkg) => validateLoadedPackage(workspaceRoot, pkg));
+  return selected.map((pkg: LoadedPackage) => _validateLoadedPackage(workspaceRoot, pkg));
 }
 
-/** `validateVendoredPackages` for a selector that denotes exactly one package. */
+/**
+ * `validateVendoredPackages` for a selector that denotes exactly one package.
+ */
 export function validateVendoredPackage(
   workspaceRoot: string,
   manifest: NpmManifest,
@@ -241,14 +272,14 @@ export function validateVendoredPackage(
   if (results.length !== 1) {
     throw new Error(
       `Vendored package selector '${selector}' denotes ${String(results.length)} packages: ${results
-        .map((result) => result.packageKey)
+        .map((result: VendoredCheckResult) => result.packageKey)
         .join(', ')}`,
     );
   }
   return results[0]!;
 }
 
-function validateLoadedPackage(workspaceRoot: string, published: LoadedPackage): VendoredCheckResult {
+function _validateLoadedPackage(workspaceRoot: string, published: LoadedPackage): VendoredCheckResult {
   const entries = published.inventory.vendored ?? [];
 
   const startedAt = performance.now();
@@ -260,18 +291,35 @@ function validateLoadedPackage(workspaceRoot: string, published: LoadedPackage):
   const spend = emptySpend();
 
   for (const message of validateVendoredMetadata(published.packageJson, entries)) {
-    violation({ successes, violations, spend }, published.key, message);
+    _violation({
+      output: {
+        successes,
+        violations,
+        spend,
+      },
+      packageKey: published.key,
+      message,
+    });
   }
 
   for (const entry of entries) {
     if (typeof entry.source === 'string') {
-      validateLocalEntry(workspaceRoot, published, entry as LocalVendoredEntry, {
+      _validateLocalEntry({
+        workspaceRoot,
+        published,
+        entry: entry as LocalVendoredEntry,
+        output: {
+          successes,
+          violations,
+          spend,
+        },
+      });
+    } else {
+      _validatePinnedEntry(published, entry as PinnedVendoredEntry, {
         successes,
         violations,
         spend,
       });
-    } else {
-      validatePinnedEntry(published, entry as PinnedVendoredEntry, { successes, violations, spend });
     }
   }
 
@@ -288,7 +336,9 @@ export function validateVendoredMetadata(
   packageJson: LoadedPackage['packageJson'],
   entries: readonly VendoredEntry[],
 ): readonly string[] {
-  const pinnedEntries = entries.filter((entry): entry is PinnedVendoredEntry => typeof entry.source !== 'string');
+  const pinnedEntries = entries.filter(
+    (entry: VendoredEntry): entry is PinnedVendoredEntry => typeof entry.source !== 'string',
+  );
   const fhevm = packageJson.fhevm;
   const declared =
     typeof fhevm === 'object' && fhevm !== null && 'vendoredFrom' in fhevm
@@ -323,9 +373,9 @@ export function validateVendoredMetadata(
     to: entry.relPath.slice(2),
   };
   const mismatches = Object.entries(expected)
-    .filter(([field, value]) => parsed.data[field as keyof typeof expected] !== value)
+    .filter(([field, value]: [string, string]) => parsed.data[field as keyof typeof expected] !== value)
     .map(
-      ([field, value]) =>
+      ([field, value]: [string, string]) =>
         `${field}=${JSON.stringify(parsed.data[field as keyof typeof expected])} (expected ${JSON.stringify(value)})`,
     );
   return mismatches.length === 0
@@ -333,13 +383,14 @@ export function validateVendoredMetadata(
     : [`package.json#fhevm.vendoredFrom differs from npm-manifest.json: ${mismatches.join(', ')}`];
 }
 
-function selectVendoredPackages(packages: readonly LoadedPackage[], selector: string): readonly LoadedPackage[] {
+function _selectVendoredPackages(packages: readonly LoadedPackage[], selector: string): readonly LoadedPackage[] {
   const normalized = selector === '.' || selector.startsWith('./') ? selector : `./${selector.replace(/^\//, '')}`;
-  const direct = packages.find((pkg) => pkg.key === normalized);
-  const candidates = direct === undefined ? packages.filter((pkg) => pkg.packageJson.name === selector) : [direct];
+  const direct = packages.find((pkg: LoadedPackage) => pkg.key === normalized);
+  const candidates =
+    direct === undefined ? packages.filter((pkg: LoadedPackage) => pkg.packageJson.name === selector) : [direct];
   if (candidates.length > 1) {
     throw new Error(
-      `Vendored package selector '${selector}' is ambiguous; use a package path: ${candidates.map((pkg) => pkg.key).join(', ')}`,
+      `Vendored package selector '${selector}' is ambiguous; use a package path: ${candidates.map((pkg: LoadedPackage) => pkg.key).join(', ')}`,
     );
   }
   const candidate = candidates[0];
@@ -351,9 +402,10 @@ function selectVendoredPackages(packages: readonly LoadedPackage[], selector: st
   if (candidate.inventory.kind !== 'dev') {
     throw new Error(`No published package or dev owner matches '${selector}'`);
   }
-  const payload = packages.find((pkg) => pkg.key === candidate.inventory.publishedRelPath);
+  const payload = packages.find((pkg: LoadedPackage) => pkg.key === candidate.inventory.publishedRelPath);
   return [candidate, payload].filter(
-    (pkg): pkg is LoadedPackage => pkg !== undefined && (pkg.inventory.vendored ?? []).length > 0,
+    (pkg: LoadedPackage | undefined): pkg is LoadedPackage =>
+      pkg !== undefined && (pkg.inventory.vendored ?? []).length > 0,
   );
 }
 
@@ -365,10 +417,15 @@ function selectVendoredPackages(packages: readonly LoadedPackage[], selector: st
  * moves that verification to `sync vendored`, the one command that reaches the network, and leaves this
  * one able to run on a copied tree with no git and no upstream at all.
  */
-function validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntry, output: MutableOutput): void {
-  const destination = safeResolve(published.directory, entry.relPath, 'vendored destination');
-  if (!isDirectory(destination)) {
-    violation(output, published.key, `${entry.relPath}: vendored destination directory does not exist`, 'NR-42a');
+function _validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntry, output: MutableOutput): void {
+  const destination = _safeResolve(published.directory, entry.relPath, 'vendored destination');
+  if (!_isDirectory(destination)) {
+    _violation({
+      output,
+      packageKey: published.key,
+      message: `${entry.relPath}: vendored destination directory does not exist`,
+      rule: 'NR-42a',
+    });
     return;
   }
 
@@ -376,33 +433,47 @@ function validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntr
   try {
     actual = vendoredDigest(destination);
   } catch (error) {
-    violation(output, published.key, `${entry.relPath}: ${errorMessage(error)}`, 'NR-42a');
+    _violation({
+      output,
+      packageKey: published.key,
+      message: `${entry.relPath}: ${_errorMessage(error)}`,
+      rule: 'NR-42a',
+    });
     return;
   }
 
   if (entry.source.digest === undefined) {
-    violation(
+    _violation({
       output,
-      published.key,
-      `${entry.relPath}: no digest recorded in npm-manifest.json, so the copies are unverified — ` +
+      packageKey: published.key,
+      message:
+        `${entry.relPath}: no digest recorded in npm-manifest.json, so the copies are unverified — ` +
         `run 'fhevm-npm sync vendored --digest' and record the value it prints`,
-      'NR-42a',
-    );
+      rule: 'NR-42a',
+    });
     return;
   }
   if (entry.source.digest !== actual) {
-    violation(
+    _violation({
       output,
-      published.key,
-      `${entry.relPath}: content is ${actual}, but npm-manifest.json records ${entry.source.digest}. ` +
+      packageKey: published.key,
+      message:
+        `${entry.relPath}: content is ${actual}, but npm-manifest.json records ${entry.source.digest}. ` +
         `The copies were edited, or the pin moved — run 'fhevm-npm sync vendored' to rewrite them from ${entry.source.tag}.`,
-      'NR-42a',
-    );
+      rule: 'NR-42a',
+    });
     return;
   }
 
   output.successes.push(`${published.key} ${entry.relPath}: matches the recorded digest of ${entry.source.tag}`);
 }
+
+type ValidateLocalEntryParameters = {
+  readonly workspaceRoot: string;
+  readonly published: LoadedPackage;
+  readonly entry: LocalVendoredEntry;
+  readonly output: MutableOutput;
+};
 
 /**
  * Compares one package's local copies with the directory they came from.
@@ -412,30 +483,48 @@ function validatePinnedEntry(published: LoadedPackage, entry: PinnedVendoredEntr
  * rewrites. What used to fail here was the two manifests disagreeing — a problem that no longer
  * exists, rather than one that is now unchecked.
  */
-function validateLocalEntry(
-  workspaceRoot: string,
-  published: LoadedPackage,
-  entry: LocalVendoredEntry,
-  output: MutableOutput,
-): void {
+function _validateLocalEntry(params: ValidateLocalEntryParameters): void {
+  const { workspaceRoot, published, entry, output } = params;
+
   const violationsBefore = output.violations.length;
-  const destination = safeResolve(published.directory, entry.relPath, 'vendored destination');
-  const sourceDirectory = safeResolve(workspaceRoot, entry.source, 'vendored source');
+  const destination = _safeResolve(published.directory, entry.relPath, 'vendored destination');
+  const sourceDirectory = _safeResolve(workspaceRoot, entry.source, 'vendored source');
 
   if (!existsSync(sourceDirectory)) {
-    violation(output, published.key, `${entry.relPath}: source '${entry.source}' does not exist`);
+    _violation({
+      output,
+      packageKey: published.key,
+      message: `${entry.relPath}: source '${entry.source}' does not exist`,
+    });
     return;
   }
 
   const files = [...(entry.files ?? [])].sort();
   if (files.length === 0) {
-    violation(output, published.key, `${entry.relPath}: names no files to compare`);
+    _violation({
+      output,
+      packageKey: published.key,
+      message: `${entry.relPath}: names no files to compare`,
+    });
     return;
   }
 
-  const mapping: CommonDestination = { to: [entry.relPath], files, rewrites: entry.rewrites, renamed: entry.renamed };
+  const mapping: CommonDestination = {
+    to: [entry.relPath],
+    files,
+    rewrites: entry.rewrites,
+    renamed: entry.renamed,
+  };
   for (const file of files) {
-    compareLocalFile(workspaceRoot, published, sourceDirectory, destination, mapping, file, output);
+    _compareLocalFile({
+      workspaceRoot,
+      published,
+      sourceDirectory,
+      destination,
+      mapping,
+      file,
+      output,
+    });
   }
 
   if (output.violations.length === violationsBefore) {
@@ -443,39 +532,55 @@ function validateLocalEntry(
   }
 }
 
-function compareLocalFile(
-  workspaceRoot: string,
-  published: LoadedPackage,
-  sourceDirectory: string,
-  destination: string,
-  mapping: CommonDestination,
-  file: string,
-  output: MutableOutput,
-): void {
-  const sourceFile = safeResolve(sourceDirectory, sourceFileName(mapping, file), 'common-vendored file');
-  const destinationFile = safeResolve(destination, file, 'vendored destination file');
+type CompareLocalFileParameters = {
+  readonly workspaceRoot: string;
+  readonly published: LoadedPackage;
+  readonly sourceDirectory: string;
+  readonly destination: string;
+  readonly mapping: CommonDestination;
+  readonly file: string;
+  readonly output: MutableOutput;
+};
+
+function _compareLocalFile(params: CompareLocalFileParameters): void {
+  const { workspaceRoot, published, sourceDirectory, destination, mapping, file, output } = params;
+
+  const sourceFile = _safeResolve(sourceDirectory, sourceFileName(mapping, file), 'common-vendored file');
+  const destinationFile = _safeResolve(destination, file, 'vendored destination file');
   if (!existsSync(sourceFile)) {
-    violation(output, published.key, `${workspacePath(workspaceRoot, destinationFile)}: source file is missing`);
+    _violation({
+      output,
+      packageKey: published.key,
+      message: `${_workspacePath(workspaceRoot, destinationFile)}: source file is missing`,
+    });
     return;
   }
   if (!existsSync(destinationFile)) {
-    violation(output, published.key, `${workspacePath(workspaceRoot, destinationFile)}: vendored file is missing`);
+    _violation({
+      output,
+      packageKey: published.key,
+      message: `${_workspacePath(workspaceRoot, destinationFile)}: vendored file is missing`,
+    });
     return;
   }
 
   const expectation = expectedVendoredContent(readFileSync(sourceFile, 'utf8'), mapping, file);
   if (expectation.error !== undefined) {
-    violation(output, published.key, `${workspacePath(workspaceRoot, destinationFile)}: ${expectation.error}`);
+    _violation({
+      output,
+      packageKey: published.key,
+      message: `${_workspacePath(workspaceRoot, destinationFile)}: ${expectation.error}`,
+    });
     return;
   }
   const expected = expectation.content;
 
   if (readFileSync(destinationFile, 'utf8') !== expected) {
-    violation(
+    _violation({
       output,
-      published.key,
-      `${workspacePath(workspaceRoot, destinationFile)}: differs from ${workspacePath(workspaceRoot, sourceFile)}`,
-    );
+      packageKey: published.key,
+      message: `${_workspacePath(workspaceRoot, destinationFile)}: differs from ${_workspacePath(workspaceRoot, sourceFile)}`,
+    });
   }
 }
 
@@ -494,7 +599,12 @@ function compareLocalFile(
 export function localVendoredManifest(manifest: NpmManifest): CommonVendoredManifest {
   const grouped = new Map<
     string,
-    { to: string[]; files: string[]; rewrites?: Rewrite[]; renamed?: Record<string, string> }
+    {
+      to: string[];
+      files: string[];
+      rewrites?: Rewrite[];
+      renamed?: Record<string, string>;
+    }
   >();
   const sources = new Set<string>();
 
@@ -512,7 +622,13 @@ export function localVendoredManifest(manifest: NpmManifest): CommonVendoredMani
       const groupKey = JSON.stringify([files, rewrites ?? null, renamed ?? null]);
       const to = `${key === '.' ? '' : `${key.slice(2)}/`}${element.relPath.slice(2)}`;
       const existing = grouped.get(groupKey);
-      if (existing === undefined) grouped.set(groupKey, { to: [to], files, rewrites, renamed });
+      if (existing === undefined)
+        grouped.set(groupKey, {
+          to: [to],
+          files,
+          rewrites,
+          renamed,
+        });
       else existing.to.push(to);
     }
   }
@@ -535,22 +651,22 @@ export function gitRepositoryRoot(workspaceRoot: string): string {
   try {
     return execFileSync('git', ['-C', workspaceRoot, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
   } catch (error) {
-    throw new Error(`Unable to locate the Git repository containing ${workspaceRoot}: ${errorMessage(error)}`);
+    throw new Error(`Unable to locate the Git repository containing ${workspaceRoot}: ${_errorMessage(error)}`);
   }
 }
 
-function listFiles(root: string, extension: string, current = root): string[] {
+function _listFiles(root: string, extension: string, current = root): string[] {
   const result: string[] = [];
   for (const entry of readdirSync(current, { withFileTypes: true })) {
     const absolute = join(current, entry.name);
-    if (entry.isDirectory()) result.push(...listFiles(root, extension, absolute));
+    if (entry.isDirectory()) result.push(..._listFiles(root, extension, absolute));
     else if (entry.isFile() && entry.name.endsWith(extension))
       result.push(relative(root, absolute).split(sep).join('/'));
   }
   return result.sort();
 }
 
-function safeResolve(root: string, value: string, label: string): string {
+function _safeResolve(root: string, value: string, label: string): string {
   const candidate = resolve(root, value);
   const rel = relative(resolve(root), candidate);
   if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
@@ -559,12 +675,12 @@ function safeResolve(root: string, value: string, label: string): string {
   return candidate;
 }
 
-function workspacePath(workspaceRoot: string, file: string): string {
+function _workspacePath(workspaceRoot: string, file: string): string {
   const rel = relative(workspaceRoot, file).split(sep).join('/');
   return rel === '' ? '.' : `./${rel}`;
 }
 
-function isDirectory(directory: string): boolean {
+function _isDirectory(directory: string): boolean {
   try {
     return statSync(directory).isDirectory();
   } catch {
@@ -572,17 +688,29 @@ function isDirectory(directory: string): boolean {
   }
 }
 
-type MutableOutput = { readonly successes: string[]; readonly violations: Violation[]; readonly spend: SpendTotals };
+type MutableOutput = {
+  readonly successes: string[];
+  readonly violations: Violation[];
+  readonly spend: SpendTotals;
+};
 
-function violation(
-  output: MutableOutput,
-  packageKey: string,
-  message: string,
-  rule: ViolationTag = 'vendored-origin',
-): void {
-  output.violations.push({ rule, packageKey, message });
+type ViolationParameters = {
+  readonly output: MutableOutput;
+  readonly packageKey: string;
+  readonly message: string;
+  readonly rule?: ViolationTag;
+};
+
+function _violation(params: ViolationParameters): void {
+  const { output, packageKey, message, rule = 'vendored-origin' } = params;
+
+  output.violations.push({
+    rule,
+    packageKey,
+    message,
+  });
 }
 
-function errorMessage(error: unknown): string {
+function _errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

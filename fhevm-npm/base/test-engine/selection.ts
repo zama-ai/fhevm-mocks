@@ -1,7 +1,9 @@
-import { TestEngineError } from './errors.ts';
 import type { Inventory, InventoryEntry, Test } from './inventory.ts';
-import { type Environment, missingRpcVariables } from './live-chains.ts';
-import { type EntryPredicate, type SelectionFilters, filterPredicates } from './filters.ts';
+import type { Environment } from './live-chains.ts';
+import type { EntryPredicate, SelectionFilters } from './filters.ts';
+import { TestEngineError } from './errors.ts';
+import { missingRpcVariables } from './live-chains.ts';
+import { filterPredicates } from './filters.ts';
 
 /** What a run is asked for. An empty request selects every test. A test must match every part. */
 export type SelectionRequest = {
@@ -36,18 +38,35 @@ export type ResolveSelectionInput = {
   readonly environment: Environment;
 };
 
-/** Gives every test of the inventory its selection state, in the order of the inventory. */
+/**
+ * Gives every test of the inventory its selection state, in the order of the inventory.
+ */
 export function resolveSelection(input: ResolveSelectionInput): readonly ResolvedTest[] {
   const { inventory, request } = input;
 
-  rejectUnknownIds({ inventory, ids: request.ids });
+  _rejectUnknownIds({
+    inventory,
+    ids: request.ids,
+  });
 
-  const predicates = [...requestPredicates(request), ...filterPredicates(request.filters)];
+  const predicates = [..._requestPredicates(request), ...filterPredicates(request.filters)];
 
-  return [...inventory.tests].map(([id, test]) => {
-    const isInSelection = predicates.every((predicate) => predicate({ id, test }));
+  return [...inventory.tests].map(([id, test]: [string, Test]) => {
+    const isInSelection = predicates.every((predicate: EntryPredicate) =>
+      predicate({
+        id,
+        test,
+      }),
+    );
 
-    return resolvedTest({ entry: { id, test }, isInSelection, environment: input.environment });
+    return _resolvedTest({
+      entry: {
+        id,
+        test,
+      },
+      isInSelection,
+      environment: input.environment,
+    });
   });
 }
 
@@ -56,26 +75,28 @@ type UnknownIdsInput = {
   readonly ids: readonly string[];
 };
 
-function rejectUnknownIds(input: UnknownIdsInput): void {
-  const unknown = input.ids.filter((id) => !input.inventory.tests.has(id));
+function _rejectUnknownIds(input: UnknownIdsInput): void {
+  const unknown = input.ids.filter((id: string) => !input.inventory.tests.has(id));
 
   if (unknown.length > 0) {
     throw new TestEngineError(
-      `${input.inventory.file} holds no test with ID ${unknown.map((id) => `'${id}'`).join(', ')}.`,
+      `${input.inventory.file} holds no test with ID ${unknown.map((id: string) => `'${id}'`).join(', ')}.`,
     );
   }
 }
 
-/** The parts of a request that are no filter: exact IDs, and the CI selection. */
-function requestPredicates(request: SelectionRequest): readonly EntryPredicate[] {
+/**
+ * The parts of a request that are no filter: exact IDs, and the CI selection.
+ */
+function _requestPredicates(request: SelectionRequest): readonly EntryPredicate[] {
   const predicates: EntryPredicate[] = [];
 
   if (request.ids.length > 0) {
     const ids = new Set(request.ids);
-    predicates.push(({ id }) => ids.has(id));
+    predicates.push(({ id }: InventoryEntry) => ids.has(id));
   }
 
-  if (request.ci) predicates.push(({ test }) => test.ci);
+  if (request.ci) predicates.push(({ test }: InventoryEntry) => test.ci);
 
   return predicates;
 }
@@ -86,22 +107,41 @@ type ResolvedTestInput = {
   readonly environment: Environment;
 };
 
-function resolvedTest(input: ResolvedTestInput): ResolvedTest {
+function _resolvedTest(input: ResolvedTestInput): ResolvedTest {
   const { entry } = input;
 
   // Not selected comes first: for this run the test does not exist, so there is nothing to skip.
-  if (!input.isInSelection) return { ...entry, state: 'not-selected' };
+  if (!input.isInSelection)
+    return {
+      ...entry,
+      state: 'not-selected',
+    };
 
   // Skipped comes before unavailable: the run would not run the test, whatever its chains.
-  if (isSkipped(entry.test)) return { ...entry, state: 'skipped' };
+  if (_isSkipped(entry.test))
+    return {
+      ...entry,
+      state: 'skipped',
+    };
 
-  const missingVariables = missingRpcVariables({ entry, environment: input.environment });
+  const missingVariables = missingRpcVariables({
+    entry,
+    environment: input.environment,
+  });
 
-  if (missingVariables.length > 0) return { ...entry, state: 'unavailable', missingVariables };
+  if (missingVariables.length > 0)
+    return {
+      ...entry,
+      state: 'unavailable',
+      missingVariables,
+    };
 
-  return { ...entry, state: 'selected' };
+  return {
+    ...entry,
+    state: 'selected',
+  };
 }
 
-function isSkipped(test: Test): boolean {
+function _isSkipped(test: Test): boolean {
   return test.skipped === true;
 }

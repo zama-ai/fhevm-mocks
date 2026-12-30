@@ -1,9 +1,9 @@
+import type { LoadedPackage } from '../base/npm.ts';
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import { validateConsumerLockfiles } from '../base/checks/consumer-lockfiles.ts';
-import type { LoadedPackage } from '../base/npm.ts';
 import { loadedPackage } from './helpers.ts';
 
 // A workspace shaped like ours, in memory: a plugin payload depending on one of two same-named host payloads,
@@ -19,29 +19,53 @@ const VERSIONS = {
   },
 } as const;
 
-function packages(): LoadedPackage[] {
+function _packages(): LoadedPackage[] {
   const published = (key: string, name: string, extra: Record<string, unknown> = {}): LoadedPackage =>
-    loadedPackage(key, { kind: 'published', name, member: false, ...extra }, { name });
+    loadedPackage(
+      key,
+      {
+        kind: 'published',
+        name,
+        member: false,
+        ...extra,
+      },
+      { name },
+    );
   return [
     published('./host/v13/pkg', '@scope/host'),
     published('./host/v14/pkg', '@scope/host'),
     published('./plugin/pkg', '@scope/plugin', { consumerTests: { esm: ['./plugin/test-consumer/esm'] } }),
     loadedPackage(
       './plugin/test-consumer/esm',
-      { kind: 'standalone', name: 'plugin-consumer', member: false },
+      {
+        kind: 'standalone',
+        name: 'plugin-consumer',
+        member: false,
+      },
       { name: 'plugin-consumer' },
     ),
   ];
 }
 
-/** The consumer lock npm would write for `plugin/pkg` depending on `host/<gen>/pkg`, at the given versions. */
-function lock(gen: 'v13' | 'v14', pluginVersion: string, hostVersion: string): string {
+/**
+ * The consumer lock npm would write for `plugin/pkg` depending on `host/<gen>/pkg`, at the given versions.
+ */
+function _lock(gen: 'v13' | 'v14', pluginVersion: string, hostVersion: string): string {
   return JSON.stringify({
     lockfileVersion: 3,
     packages: {
-      '': { name: 'plugin-consumer', devDependencies: { '@scope/plugin': 'file:../../pkg' } },
-      'node_modules/@scope/plugin': { version: pluginVersion, resolved: 'file:../../pkg' },
-      'node_modules/@scope/host': { version: hostVersion, resolved: `file:../../../host/${gen}/pkg` },
+      '': {
+        name: 'plugin-consumer',
+        devDependencies: { '@scope/plugin': 'file:../../pkg' },
+      },
+      'node_modules/@scope/plugin': {
+        version: pluginVersion,
+        resolved: 'file:../../pkg',
+      },
+      'node_modules/@scope/host': {
+        version: hostVersion,
+        resolved: `file:../../../host/${gen}/pkg`,
+      },
       'node_modules/left-pad': {
         version: '1.3.0',
         resolved: 'https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz',
@@ -50,12 +74,15 @@ function lock(gen: 'v13' | 'v14', pluginVersion: string, hostVersion: string): s
   });
 }
 
-function files(lockText: string, pluginDependsOn: 'v13' | 'v14' = 'v14'): Map<string, string> {
+function _files(lockText: string, pluginDependsOn: 'v13' | 'v14' = 'v14'): Map<string, string> {
   return new Map([
     [join(WORKSPACE, 'plugin/test-consumer/esm/package-lock.json'), lockText],
     [
       join(WORKSPACE, 'plugin/test-consumer/esm/package.json'),
-      JSON.stringify({ name: 'plugin-consumer', devDependencies: { '@scope/plugin': 'file:../../pkg' } }),
+      JSON.stringify({
+        name: 'plugin-consumer',
+        devDependencies: { '@scope/plugin': 'file:../../pkg' },
+      }),
     ],
     [
       join(WORKSPACE, 'plugin/pkg/package.json'),
@@ -69,15 +96,20 @@ function files(lockText: string, pluginDependsOn: 'v13' | 'v14' = 'v14'): Map<st
   ]);
 }
 
-const run = (fs: Map<string, string>) =>
-  validateConsumerLockfiles(WORKSPACE, packages(), VERSIONS, (file) => fs.get(file));
+const _run = (fs: Map<string, string>) =>
+  validateConsumerLockfiles({
+    workspaceRoot: WORKSPACE,
+    packages: _packages(),
+    versions: VERSIONS,
+    readFile: (file: string) => fs.get(file),
+  });
 
 test('a lock pinning every payload at its versions.json version, on the declared paths, is clean', () => {
-  assert.deepEqual(run(files(lock('v14', '0.14.0-0', '0.14.0-0'))), []);
+  assert.deepEqual(_run(_files(_lock('v14', '0.14.0-0', '0.14.0-0'))), []);
 });
 
 test('a published node whose version disagrees with versions.json is reported with the fix', () => {
-  const violations = run(files(lock('v14', '0.13.0', '0.14.0-0')));
+  const violations = _run(_files(_lock('v14', '0.13.0', '0.14.0-0')));
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.rule, 'NR-66');
   assert.equal(violations[0]?.packageKey, './plugin/test-consumer/esm/package-lock.json');
@@ -91,7 +123,7 @@ test('a published node whose version disagrees with versions.json is reported wi
 test('a same-named payload resolved to the generation the depender no longer names is reported, even at its own right version', () => {
   // Exactly the shape found in hardhat/v3/plugin/test-consumer/esm: 0.13.0 IS `host/v13/pkg`'s version, so the
   // version assertion alone is silent; the path assertion is what speaks.
-  const violations = run(files(lock('v13', '0.14.0-0', '0.13.0'), 'v14'));
+  const violations = _run(_files(_lock('v13', '0.14.0-0', '0.13.0'), 'v14'));
   assert.equal(violations.length, 1);
   assert.match(
     violations[0]?.message ?? '',
@@ -108,57 +140,87 @@ test('a lock resolving a published name outside the workspace payloads, or missi
         version: '0.14.0-0',
         resolved: 'https://registry.npmjs.org/@scope/plugin/-/plugin-0.14.0-0.tgz',
       },
-      'node_modules/@scope/host': { version: '0.14.0-0', resolved: 'file:../../../elsewhere/pkg' },
+      'node_modules/@scope/host': {
+        version: '0.14.0-0',
+        resolved: 'file:../../../elsewhere/pkg',
+      },
     },
   });
-  const violations = run(files(foreign));
-  const messages = violations.map((v) => v.message);
+  const violations = _run(_files(foreign));
+  const messages = violations.map((v: Violation) => v.message);
   // The registry-resolved plugin is matched by name (unique) and its version is right: no complaint about it.
-  assert.equal(messages.filter((m) => m.includes('@scope/plugin')).length, 0);
+  assert.equal(messages.filter((m: string) => m.includes('@scope/plugin')).length, 0);
   assert.ok(
-    messages.some((m) =>
+    messages.some((m: string) =>
       /resolves @scope\/host to 'file:\.\.\/\.\.\/\.\.\/elsewhere\/pkg', which is not a published payload/.test(m),
     ),
   );
 
   const missing = JSON.stringify({
     lockfileVersion: 3,
-    packages: { '': {}, 'node_modules/@scope/plugin': { version: '0.14.0-0', resolved: 'file:../../pkg' } },
+    packages: {
+      '': {},
+      'node_modules/@scope/plugin': {
+        version: '0.14.0-0',
+        resolved: 'file:../../pkg',
+      },
+    },
   });
-  const gone = run(files(missing));
+  const gone = _run(_files(missing));
   assert.equal(gone.length, 1);
   assert.match(gone[0]?.message ?? '', /has no node for @scope\/host, which \.\/plugin\/pkg\/package\.json depends on/);
 });
 
 test('a member consumer, a missing lock, and workspace links are left to other rules', () => {
-  const fs = files(lock('v14', '0.14.0-0', '0.14.0-0'));
+  const fs = _files(_lock('v14', '0.14.0-0', '0.14.0-0'));
   fs.delete(join(WORKSPACE, 'plugin/test-consumer/esm/package-lock.json'));
-  assert.deepEqual(run(fs), [], 'a missing lock is rule NR-64, not this one');
+  assert.deepEqual(_run(fs), [], 'a missing lock is rule NR-64, not this one');
 
-  // A workspace-link node carries no version: the linked target does, and is graded through the link.
+  /**
+   * A workspace-link node carries no version: the linked target does, and is graded through the link.
+   */
   const linked = (targetVersion: string): string =>
     JSON.stringify({
       lockfileVersion: 3,
       packages: {
         '': {},
-        'node_modules/@scope/plugin': { resolved: '../../pkg', link: true },
+        'node_modules/@scope/plugin': {
+          resolved: '../../pkg',
+          link: true,
+        },
         '../../pkg': { version: targetVersion },
-        'node_modules/@scope/host': { version: '0.14.0-0', resolved: 'file:../../../host/v14/pkg' },
+        'node_modules/@scope/host': {
+          version: '0.14.0-0',
+          resolved: 'file:../../../host/v14/pkg',
+        },
       },
     });
-  assert.deepEqual(run(files(linked('0.14.0-0'))), [], 'a link to a payload at the right version is clean');
-  const stale = run(files(linked('0.0.1')));
+  assert.deepEqual(_run(_files(linked('0.14.0-0'))), [], 'a link to a payload at the right version is clean');
+  const stale = _run(_files(linked('0.0.1')));
   assert.equal(stale.length, 1);
   assert.match(
     stale[0]?.message ?? '',
     /node_modules\/@scope\/plugin → \.\.\/\.\.\/pkg: pins @scope\/plugin@0\.0\.1, but versions\.json says/,
   );
 
-  const member = packages().map((pkg) =>
-    pkg.key === './plugin/test-consumer/esm' ? { ...pkg, inventory: { ...pkg.inventory, member: true } } : pkg,
+  const member = _packages().map((pkg: LoadedPackage) =>
+    pkg.key === './plugin/test-consumer/esm'
+      ? {
+          ...pkg,
+          inventory: {
+            ...pkg.inventory,
+            member: true,
+          },
+        }
+      : pkg,
   );
   assert.deepEqual(
-    validateConsumerLockfiles(WORKSPACE, member, VERSIONS, (file) => files(lock('v13', '0.13.0', '0.13.0')).get(file)),
+    validateConsumerLockfiles({
+      workspaceRoot: WORKSPACE,
+      packages: member,
+      versions: VERSIONS,
+      readFile: (file: string) => _files(_lock('v13', '0.13.0', '0.13.0')).get(file),
+    }),
     [],
     'a member consumer is covered by its installation root',
   );

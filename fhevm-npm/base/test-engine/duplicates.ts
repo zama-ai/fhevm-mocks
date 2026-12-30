@@ -1,7 +1,6 @@
-import { spawnSync } from 'node:child_process';
-
-import { TestEngineError } from './errors.ts';
 import type { InventoryEntry } from './inventory.ts';
+import { spawnSync } from 'node:child_process';
+import { TestEngineError } from './errors.ts';
 import { formatDuration } from './output.ts';
 
 /**
@@ -45,11 +44,22 @@ export function listCases(input: ListCasesInput): readonly ListedTest[] {
     if (test.list === undefined) continue;
 
     const startedAt = performance.now();
-    const cases = casesOfListCommand({ id, command: test.list, root: input.root });
+    const cases = _casesOfListCommand({
+      id,
+      command: test.list,
+      root: input.root,
+    });
     const durationMilliseconds = performance.now() - startedAt;
 
-    input.onListed({ id, cases, durationMilliseconds });
-    listed.push({ id, cases });
+    input.onListed({
+      id,
+      cases,
+      durationMilliseconds,
+    });
+    listed.push({
+      id,
+      cases,
+    });
   }
 
   return listed;
@@ -61,8 +71,10 @@ type ListCommandInput = {
   readonly root: string;
 };
 
-/** The lines that a list command prints, without empty lines and without repeats. */
-function casesOfListCommand(input: ListCommandInput): readonly string[] {
+/**
+ * The lines that a list command prints, without empty lines and without repeats.
+ */
+function _casesOfListCommand(input: ListCommandInput): readonly string[] {
   const result = spawnSync(input.command, {
     shell: true,
     cwd: input.root,
@@ -84,12 +96,14 @@ function casesOfListCommand(input: ListCommandInput): readonly string[] {
     );
   }
 
-  const lines = result.stdout.split('\n').map((line) => line.trim());
+  const lines = result.stdout.split('\n').map((line: string) => line.trim());
 
-  return [...new Set(lines.filter((line) => line !== ''))];
+  return [...new Set(lines.filter((line: string) => line !== ''))];
 }
 
-/** Each case that more than one test lists, sorted by case, with the tests in the order of the inventory. */
+/**
+ * Each case that more than one test lists, sorted by case, with the tests in the order of the inventory.
+ */
 export function duplicateCases(listed: readonly ListedTest[]): readonly DuplicateCase[] {
   const testsOfCase = new Map<string, string[]>();
 
@@ -98,12 +112,17 @@ export function duplicateCases(listed: readonly ListedTest[]): readonly Duplicat
   }
 
   return [...testsOfCase]
-    .filter(([, ids]) => ids.length > 1)
-    .map(([testCase, ids]) => ({ testCase, ids }))
-    .sort((a, b) => a.testCase.localeCompare(b.testCase));
+    .filter(([, ids]: [string, string[]]) => ids.length > 1)
+    .map(([testCase, ids]: [string, string[]]) => ({
+      testCase,
+      ids,
+    }))
+    .sort((a: DuplicateCase, b: DuplicateCase) => a.testCase.localeCompare(b.testCase));
 }
 
-/** The line that a check prints for a test once its list command has ended. */
+/**
+ * The line that a check prints for a test once its list command has ended.
+ */
 export function listedLine(listed: ListedTest & { readonly durationMilliseconds: number }): string {
   return `listed  ${listed.id}  ${listed.cases.length} case(s)  ${formatDuration(listed.durationMilliseconds)}`;
 }

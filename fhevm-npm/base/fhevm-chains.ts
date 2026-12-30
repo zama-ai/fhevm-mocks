@@ -50,7 +50,9 @@ export type HostRename = {
 
 const HOST_KEY = /^[a-z][a-z0-9_]*$/;
 
-/** The groups' source of truth, validated: every group in NETWORK_GROUPS, nothing else. */
+/**
+ * The groups' source of truth, validated: every group in NETWORK_GROUPS, nothing else.
+ */
 export function loadNetworkGroups(workspaceRoot: string): Readonly<Record<NetworkGroup, NetworkGroupConfig>> {
   const path = join(workspaceRoot, NETWORK_GROUPS_CONFIG_FILE);
   if (!existsSync(path)) throw new Error(`${NETWORK_GROUPS_CONFIG_FILE} is missing from ${workspaceRoot}`);
@@ -63,7 +65,7 @@ export function loadNetworkGroups(workspaceRoot: string): Readonly<Record<Networ
       );
     }
   }
-  const entries = NETWORK_GROUPS.map((name) => {
+  const entries = NETWORK_GROUPS.map((name: NetworkGroup) => {
     const group = groups[name];
     if (group === undefined) throw new Error(`${NETWORK_GROUPS_CONFIG_FILE}#groups: missing group '${name}'`);
     if (typeof group.registryFile !== 'string' || !/^dist\/[a-z0-9_-]+\.json$/.test(group.registryFile)) {
@@ -131,7 +133,10 @@ export const GATEWAY_CONTRACTS = [
   ['PAUSER_SET_GATEWAY', 'pauserSet', 'required'],
 ] as const;
 
-type RegistryContract = { readonly address?: string; readonly chain?: string };
+type RegistryContract = {
+  readonly address?: string;
+  readonly chain?: string;
+};
 type Registry = {
   readonly chains?: Record<string, { readonly chain_id?: number }>;
   readonly contracts?: Record<string, RegistryContract>;
@@ -146,7 +151,10 @@ export type RegistryReader = {
 export function githubRegistryReader(): RegistryReader {
   const gh = (args: readonly string[]): string => {
     try {
-      return execFileSync('gh', [...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      return execFileSync('gh', [...args], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
     } catch (error) {
       throw new Error(
         `cannot read ${REGISTRY_GITHUB_PATH} via \`gh\` — it is a private repository, so an authenticated ` +
@@ -155,7 +163,7 @@ export function githubRegistryReader(): RegistryReader {
     }
   };
   return {
-    fetchFile: (path, ref) =>
+    fetchFile: (path: string, ref: string) =>
       gh([
         'api',
         '-H',
@@ -170,7 +178,9 @@ export function chainsConfigPath(workspaceRoot: string): string {
   return join(workspaceRoot, CHAINS_CONFIG_FILE);
 }
 
-/** The pin recorded in the committed file, or undefined when the file does not exist yet. */
+/**
+ * The pin recorded in the committed file, or undefined when the file does not exist yet.
+ */
 export function pinnedCommit(workspaceRoot: string): string | undefined {
   const path = chainsConfigPath(workspaceRoot);
   if (!existsSync(path)) return undefined;
@@ -182,23 +192,27 @@ export function pinnedCommit(workspaceRoot: string): string | undefined {
   return commit;
 }
 
+export type RenderChainsConfigParameters = {
+  readonly workspaceRoot: string;
+  readonly reader: RegistryReader;
+  readonly fetchRef: string;
+  readonly sourceCommit?: string;
+};
+
 /**
  * The full file text, prettier-formatted with the destination's own config. Registry files are fetched
  * at `fetchRef`; `sourceCommit` (default: `fetchRef`) is what the `source.commit` field records — the
  * check passes the committed pin there so that comparing against a fresh HEAD render flags ADDRESS
  * drift only, not every unrelated registry commit.
  */
-export async function renderChainsConfig(
-  workspaceRoot: string,
-  reader: RegistryReader,
-  fetchRef: string,
-  sourceCommit: string = fetchRef,
-): Promise<string> {
+export async function renderChainsConfig(params: RenderChainsConfigParameters): Promise<string> {
+  const { workspaceRoot, reader, fetchRef, sourceCommit = fetchRef } = params;
+
   const groups = loadNetworkGroups(workspaceRoot);
   const networks = Object.fromEntries(
-    NETWORK_GROUPS.map((group) => {
+    NETWORK_GROUPS.map((group: NetworkGroup) => {
       const registry = JSON.parse(reader.fetchFile(groups[group].registryFile, fetchRef)) as Registry;
-      return [group, renderNetwork(group, registry, groups[group])];
+      return [group, _renderNetwork(group, registry, groups[group])];
     }),
   );
 
@@ -223,27 +237,38 @@ export async function renderChainsConfig(
     source: {
       repository: REGISTRY_REPOSITORY,
       commit: sourceCommit,
-      files: NETWORK_GROUPS.map((group) => groups[group].registryFile),
+      files: NETWORK_GROUPS.map((group: NetworkGroup) => groups[group].registryFile),
     },
     networks,
   };
   const path = chainsConfigPath(workspaceRoot);
   const prettierConfig = (await resolveConfig(path)) ?? {};
-  return format(JSON.stringify(config), { ...prettierConfig, filepath: path });
+  return format(JSON.stringify(config), {
+    ...prettierConfig,
+    filepath: path,
+  });
 }
 
 type AddressFace = { readonly address: string };
-type ChainFace = { readonly id: number; readonly contracts: Record<string, AddressFace> };
+type ChainFace = {
+  readonly id: number;
+  readonly contracts: Record<string, AddressFace>;
+};
 
-function renderNetwork(
+function _renderNetwork(
   network: NetworkGroup,
   registry: Registry,
   group: NetworkGroupConfig,
-): { relayerUrl: string; canonicalHost: string; gateway: ChainFace; hosts: Record<string, ChainFace> } {
+): {
+  relayerUrl: string;
+  canonicalHost: string;
+  gateway: ChainFace;
+  hosts: Record<string, ChainFace>;
+} {
   const contracts = registry.contracts ?? {};
-  const hosts = renameHosts(
+  const hosts = _renameHosts(
     network,
-    hostPrefixes(contracts).map((prefix) => renderHost(network, registry, prefix)),
+    _hostPrefixes(contracts).map((prefix: string) => _renderHost(network, registry, prefix)),
     group.hostRenames,
   );
   // A group has exactly one canonical chain, and it is one of its hosts (D-14).
@@ -255,7 +280,7 @@ function renderNetwork(
   return {
     relayerUrl: group.relayerUrl,
     canonicalHost: group.canonicalHost,
-    gateway: renderGateway(network, registry),
+    gateway: _renderGateway(network, registry),
     hosts,
   };
 }
@@ -264,12 +289,12 @@ function renderNetwork(
  * The hosts, in registry order, with each exception of `hostRenames` applied in place. Every rename is
  * printed, every run: an exception is a debt to the registry, not a setting.
  */
-function renameHosts(
+function _renameHosts(
   network: NetworkGroup,
   hosts: ReadonlyArray<[string, ChainFace]>,
   renames: Readonly<Record<string, HostRename>>,
 ): Record<string, ChainFace> {
-  const keys = new Set(hosts.map(([key]) => key));
+  const keys = new Set(hosts.map(([key]: [string, ChainFace]) => key));
   for (const [from, { to, issue }] of Object.entries(renames)) {
     if (!keys.has(from)) {
       throw new Error(
@@ -281,7 +306,7 @@ function renameHosts(
     }
   }
   return Object.fromEntries(
-    hosts.map(([key, face]) => {
+    hosts.map(([key, face]: [string, ChainFace]) => {
       const rename = renames[key];
       if (rename === undefined) return [key, face];
       console.warn(
@@ -297,8 +322,8 @@ function renameHosts(
   );
 }
 
-function renderGateway(network: NetworkGroup, registry: Registry): ChainFace {
-  const decryption = entry(network, registry, 'DECRYPTION');
+function _renderGateway(network: NetworkGroup, registry: Registry): ChainFace {
+  const decryption = _entry(network, registry, 'DECRYPTION');
   const chainKey = decryption.chain ?? '';
   const faces: Record<string, AddressFace> = {};
   for (const [name, face, presence] of GATEWAY_CONTRACTS) {
@@ -310,23 +335,29 @@ function renderGateway(network: NetworkGroup, registry: Registry): ChainFace {
     if (contract.chain !== chainKey) {
       throw new Error(`${network}: ${name} is on chain '${contract.chain ?? ''}', expected gateway '${chainKey}'`);
     }
-    faces[face] = { address: address(network, name, contract) };
+    faces[face] = { address: _address(network, name, contract) };
   }
-  return { id: chainId(network, registry, chainKey), contracts: faces };
+  return {
+    id: _chainId(network, registry, chainKey),
+    contracts: faces,
+  };
 }
 
-/** '' for the unprefixed host, else the 'POLYGON'/'AMOY'-style prefix, sorted with '' first. */
-function hostPrefixes(contracts: Record<string, RegistryContract>): readonly string[] {
+/**
+ * '' for the unprefixed host, else the 'POLYGON'/'AMOY'-style prefix, sorted with '' first.
+ */
+function _hostPrefixes(contracts: Record<string, RegistryContract>): readonly string[] {
   const prefixes = Object.keys(contracts)
-    .map((key) => /^(?:([A-Z0-9]+)_)?ACL_HOST$/.exec(key))
-    .filter((match) => match !== null)
-    .map((match) => match[1] ?? '');
+    .map((key: string) => /^(?:([A-Z0-9]+)_)?ACL_HOST$/.exec(key))
+    // eslint-disable-next-line fhevm-devex/no-null-type
+    .filter((match: RegExpExecArray | null) => match !== null)
+    .map((match: RegExpExecArray) => match[1] ?? '');
   return [...prefixes].sort();
 }
 
-function renderHost(network: NetworkGroup, registry: Registry, prefix: string): [string, ChainFace] {
+function _renderHost(network: NetworkGroup, registry: Registry, prefix: string): [string, ChainFace] {
   const registryName = (suffix: string): string => (prefix === '' ? suffix : `${prefix}_${suffix}`);
-  const chainKey = entry(network, registry, registryName('ACL_HOST')).chain ?? '';
+  const chainKey = _entry(network, registry, registryName('ACL_HOST')).chain ?? '';
   const faces: Record<string, AddressFace> = {};
   for (const [suffix, face, presence] of HOST_CONTRACTS) {
     const name = registryName(suffix);
@@ -338,18 +369,24 @@ function renderHost(network: NetworkGroup, registry: Registry, prefix: string): 
     if (contract.chain !== chainKey) {
       throw new Error(`${network}: ${name} is on chain '${contract.chain ?? ''}', expected '${chainKey}'`);
     }
-    faces[face] = { address: address(network, name, contract) };
+    faces[face] = { address: _address(network, name, contract) };
   }
-  return [chainKey, { id: chainId(network, registry, chainKey), contracts: faces }];
+  return [
+    chainKey,
+    {
+      id: _chainId(network, registry, chainKey),
+      contracts: faces,
+    },
+  ];
 }
 
-function entry(network: NetworkGroup, registry: Registry, name: string): RegistryContract {
+function _entry(network: NetworkGroup, registry: Registry, name: string): RegistryContract {
   const contract = (registry.contracts ?? {})[name];
   if (contract === undefined) throw new Error(`${network}: registry declares no contract ${name}`);
   return contract;
 }
 
-function address(network: NetworkGroup, name: string, contract: RegistryContract): string {
+function _address(network: NetworkGroup, name: string, contract: RegistryContract): string {
   const value = contract.address ?? '';
   if (!/^0x[0-9a-fA-F]{40}$/.test(value)) {
     throw new Error(`${network}: ${name} has no plausible EVM address (got '${value}')`);
@@ -357,7 +394,7 @@ function address(network: NetworkGroup, name: string, contract: RegistryContract
   return value;
 }
 
-function chainId(network: NetworkGroup, registry: Registry, chainKey: string): number {
+function _chainId(network: NetworkGroup, registry: Registry, chainKey: string): number {
   const id = (registry.chains ?? {})[chainKey]?.chain_id;
   if (typeof id !== 'number') throw new Error(`${network}: registry declares no chain_id for '${chainKey}'`);
   return id;

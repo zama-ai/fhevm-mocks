@@ -1,6 +1,8 @@
 import { syncErrorPages } from '../base/error-pages.ts';
 
-/** Writes, or with `--check` compares, the error pages of @fhevm/forge (NR-107). */
+/**
+ * Writes, or with `--check` compares, the error pages of @fhevm/forge (NR-107).
+ */
 export function syncErrorPagesCommand(input: { readonly workspaceRoot: string; readonly check: boolean }): void {
   const result = syncErrorPages(input);
   if (!input.check) for (const page of result.changed) console.log(`✏️ ${page}`);

@@ -1,6 +1,5 @@
-import { posix } from 'node:path';
-
 import type { NpmManifest } from '../../manifest.ts';
+import { posix } from 'node:path';
 import { generationFamilies } from '../checks/generations.ts';
 import { loadVersions } from '../versions.ts';
 
@@ -15,15 +14,15 @@ const CLEARTEXT_PAYLOAD_NAME = '@fhevm/host-contracts-cleartext';
  * versions.json and the committed mirror both said 0.13.0. Field order matches the upstream template's,
  * so a field this patch has to ADD lands where it did before.
  */
-function identityFields(workspaceRoot: string): Readonly<Record<string, string>> {
+function _identityFields(workspaceRoot: string): Readonly<Record<string, string>> {
   return {
     name: 'fhevm-hardhat-template-v2',
-    version: templateVersion(workspaceRoot),
+    version: _templateVersion(workspaceRoot),
     description: 'Hardhat v2 based template for developing FHEVM Solidity smart contracts',
   };
 }
 
-function templateVersion(workspaceRoot: string): string {
+function _templateVersion(workspaceRoot: string): string {
   const version = loadVersions(workspaceRoot).packages[hardhatTemplateV2PackageKey];
   if (version === undefined) {
     throw new Error(`versions.json does not version '${hardhatTemplateV2PackageKey}', which the mirror renders`);
@@ -43,8 +42,10 @@ const addedDevDependencies: Readonly<Record<string, string>> = {
   '@fhevm/hardhat-plugin': 'file:../../plugin/pkg',
 };
 
-/** A spec from npm-manifest.json#dependencies.pinned, the one place a shared external pin is declared. */
-function pinnedSpec(npmManifest: NpmManifest, name: string): string {
+/**
+ * A spec from npm-manifest.json#dependencies.pinned, the one place a shared external pin is declared.
+ */
+function _pinnedSpec(npmManifest: NpmManifest, name: string): string {
   const spec = npmManifest.dependencies?.pinned?.[name];
   if (spec === undefined) {
     throw new Error(`npm-manifest.json#dependencies.pinned does not pin ${name}, which the mirror injects`);
@@ -52,8 +53,8 @@ function pinnedSpec(npmManifest: NpmManifest, name: string): string {
   return spec;
 }
 
-function pinnedAdditions(npmManifest: NpmManifest, names: readonly string[]): Record<string, string> {
-  return Object.fromEntries(names.map((name) => [name, pinnedSpec(npmManifest, name)]));
+function _pinnedAdditions(npmManifest: NpmManifest, names: readonly string[]): Record<string, string> {
+  return Object.fromEntries(names.map((name: string) => [name, _pinnedSpec(npmManifest, name)]));
 }
 
 /**
@@ -80,32 +81,36 @@ export function cleartextPayloadSpec(npmManifest: NpmManifest): string {
 
 export type JsonObject = Record<string, unknown>;
 
-export function patchHardhatTemplateV2Manifest(
-  source: JsonObject,
-  workspaceRoot: string,
-  npmManifest: NpmManifest,
-  log: (message: string) => void = () => undefined,
-): JsonObject {
+export type PatchHardhatTemplateV2ManifestParameters = {
+  readonly source: JsonObject;
+  readonly workspaceRoot: string;
+  readonly npmManifest: NpmManifest;
+  readonly log?: (message: string) => void;
+};
+
+export function patchHardhatTemplateV2Manifest(params: PatchHardhatTemplateV2ManifestParameters): JsonObject {
+  const { source, workspaceRoot, npmManifest, log = () => undefined } = params;
+
   const manifest = structuredClone(source);
-  for (const [field, value] of Object.entries(identityFields(workspaceRoot))) {
+  for (const [field, value] of Object.entries(_identityFields(workspaceRoot))) {
     log(`~ ${field.padEnd(33)} ${JSON.stringify(manifest[field])} → ${JSON.stringify(value)}`);
     manifest[field] = value;
   }
 
-  const dependencies = dependencyMap(manifest, 'dependencies');
-  const devDependencies = dependencyMap(manifest, 'devDependencies');
+  const dependencies = _dependencyMap(manifest, 'dependencies');
+  const devDependencies = _dependencyMap(manifest, 'devDependencies');
   for (const name of removedDependencies) {
-    const maps = [dependencies, devDependencies].filter((map) => name in map);
+    const maps = [dependencies, devDependencies].filter((map: Record<string, string>) => name in map);
     for (const map of maps) delete map[name];
     log(`${maps.length === 0 ? '·' : '−'} ${name}${maps.length === 0 ? ' (not declared)' : ''}`);
   }
   for (const [target, additions] of [
-    [dependencies, pinnedAdditions(npmManifest, addedPinnedDependencies)],
+    [dependencies, _pinnedAdditions(npmManifest, addedPinnedDependencies)],
     [
       devDependencies,
       {
         ...addedDevDependencies,
-        ...pinnedAdditions(npmManifest, addedPinnedDevDependencies),
+        ..._pinnedAdditions(npmManifest, addedPinnedDevDependencies),
         [CLEARTEXT_PAYLOAD_NAME]: cleartextPayloadSpec(npmManifest),
       },
     ],
@@ -116,27 +121,29 @@ export function patchHardhatTemplateV2Manifest(
     }
   }
 
-  manifest.dependencies = sortKeys(dependencies);
-  manifest.devDependencies = sortKeys(devDependencies);
-  const scripts = dependencyMap(manifest, 'scripts');
+  manifest.dependencies = _sortKeys(dependencies);
+  manifest.devDependencies = _sortKeys(devDependencies);
+  const scripts = _dependencyMap(manifest, 'scripts');
   scripts['check:mirror'] = 'node ../../../fhevm-npm/fhevm-npm.ts check mirror ./hardhat/v2/fhevm-hardhat-template';
-  manifest.scripts = sortKeys(scripts);
+  manifest.scripts = _sortKeys(scripts);
   return manifest;
 }
 
-function dependencyMap(manifest: JsonObject, field: string): Record<string, string> {
+function _dependencyMap(manifest: JsonObject, field: string): Record<string, string> {
   const value = manifest[field];
   if (value === undefined) return {};
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error(`package.json: "${field}" is not an object`);
   }
   const entries = Object.entries(value);
-  if (entries.some(([, item]) => typeof item !== 'string')) {
+  if (entries.some(([, item]: [string, unknown]) => typeof item !== 'string')) {
     throw new Error(`package.json: "${field}" contains a non-string value`);
   }
   return Object.fromEntries(entries) as Record<string, string>;
 }
 
-function sortKeys(entries: Readonly<Record<string, string>>): Record<string, string> {
-  return Object.fromEntries(Object.entries(entries).sort(([left], [right]) => left.localeCompare(right)));
+function _sortKeys(entries: Readonly<Record<string, string>>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(entries).sort(([left]: [string, string], [right]: [string, string]) => left.localeCompare(right)),
+  );
 }

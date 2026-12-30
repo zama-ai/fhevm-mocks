@@ -1,8 +1,9 @@
-import { consumerModuleKinds } from '../base/module-kind.ts';
 import type { LoadedPackage, PackageJson } from '../base/npm.ts';
-import { type NpmManifest, type NpmManifestEntry, parseNpmManifest } from '../manifest.ts';
+import type { NpmManifest, NpmManifestEntry } from '../manifest.ts';
+import { consumerModuleKinds } from '../base/module-kind.ts';
+import { parseNpmManifest } from '../manifest.ts';
 
-type TestManifestEntry = Omit<NpmManifestEntry, 'type' | 'browser'> &
+export type TestManifestEntry = Omit<NpmManifestEntry, 'type' | 'browser'> &
   Partial<Pick<NpmManifestEntry, 'type' | 'browser'>>;
 
 export function loadedPackage(key: string, inventory: TestManifestEntry, packageJson: PackageJson): LoadedPackage {
@@ -25,7 +26,14 @@ export function parseTestNpmManifest(
   return parseNpmManifest({
     ...value,
     packages: Object.fromEntries(
-      Object.entries(value.packages).map(([key, entry]) => [key, { type: 'esm', browser: false, ...entry }]),
+      Object.entries(value.packages).map(([key, entry]: [string, Record<string, unknown>]) => [
+        key,
+        {
+          type: 'esm',
+          browser: false,
+          ...entry,
+        },
+      ]),
     ),
   });
 }

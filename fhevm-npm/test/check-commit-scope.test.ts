@@ -1,6 +1,6 @@
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { inspectCommitScope, pathsOfPorcelainLine } from '../base/checks/commit-scope.ts';
 
 test('flags every pending change outside the sdk workspace, both sides of a rename included', () => {
@@ -21,7 +21,7 @@ test('flags every pending change outside the sdk workspace, both sides of a rena
 
   assert.equal(inspection.checkedFileKeys.length, 7);
   assert.deepEqual(
-    inspection.violations.map((violation) => violation.packageKey),
+    inspection.violations.map((violation: Violation) => violation.packageKey),
     ['./relayer/src/main.rs', './host-contracts/new.ts'],
   );
   assert.match(inspection.violations[0]?.message ?? '', /outside the sdk workspace \('sdk\/'\)/);

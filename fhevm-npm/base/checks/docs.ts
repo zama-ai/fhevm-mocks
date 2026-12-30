@@ -1,9 +1,9 @@
+import type { Dirent } from 'node:fs';
+import type { NpmManifest } from '../../manifest.ts';
+import type { Violation } from '../diagnostics.ts';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, join, posix, relative, sep } from 'node:path';
-
-import type { NpmManifest } from '../../manifest.ts';
-import type { Violation } from '../diagnostics.ts';
 import { DOCS_DIRECTORY, DOCS_SKILLS_DIRECTORY } from '../paths.ts';
 
 /** The sections of the pages of a product, in their order (NR-99). A section with no page is left out. */
@@ -29,7 +29,11 @@ const PROTOCOL_DOCS_SITE = 'https://docs.zama.org/';
 const PROBE = join(import.meta.dirname, 'docs-tool-probe.ts');
 const SCAN_EXCLUSIONS = new Set(['.git', 'node_modules', 'dependencies', 'out', 'cache', 'broadcast', 'tarballs']);
 
-export type ToolReads = { readonly file: string; readonly prettier: boolean; readonly eslint: boolean };
+export type ToolReads = {
+  readonly file: string;
+  readonly prettier: boolean;
+  readonly eslint: boolean;
+};
 
 /** What the check asks of the outside world, injectable so the tests need neither git, Prettier nor ESLint. */
 export type DocsTools = {
@@ -57,11 +61,15 @@ export function inspectDocs(
   manifest: NpmManifest,
   tools: DocsTools = defaultTools,
 ): DocsInspection {
-  const packageFolders = publishedPackageFolders(manifest);
+  const packageFolders = _publishedPackageFolders(manifest);
   const checkedPaths: string[] = [];
   const violations: Violation[] = [];
   const fail = (path: string, message: string): void => {
-    violations.push({ rule: 'R-09', packageKey: `./${path}`, message });
+    violations.push({
+      rule: 'R-09',
+      packageKey: `./${path}`,
+      message,
+    });
   };
 
   for (const docsFolder of tools.findDocsFolders(workspaceRoot)) {
@@ -81,8 +89,22 @@ export function inspectDocs(
       fail(docsFolder, 'git ignores it, and a docs folder is committed');
     }
     const files = tools.listFiles(workspaceRoot, packageFolder, docsFolder);
-    violations.push(...inspectPages(workspaceRoot, packageFolder, files, tools.readFile));
-    violations.push(...inspectExportMap(workspaceRoot, packageFolder, files, tools));
+    violations.push(
+      ..._inspectPages({
+        workspaceRoot,
+        packageFolder,
+        files,
+        readFile: tools.readFile,
+      }),
+    );
+    violations.push(
+      ..._inspectExportMap({
+        workspaceRoot,
+        packageFolder,
+        files,
+        tools,
+      }),
+    );
     if (files.length === 0) continue;
     for (const reads of tools.toolReads(join(workspaceRoot, packageFolder), files)) {
       if (reads.prettier)
@@ -91,27 +113,40 @@ export function inspectDocs(
         fail(`${packageFolder}/${reads.file}`, 'ESLint reads it: docs/** must stay in the ignores of eslint.base.mjs');
     }
   }
-  return { checkedPaths, violations };
+  return {
+    checkedPaths,
+    violations,
+  };
 }
+
+type InspectPagesParameters = {
+  readonly workspaceRoot: string;
+  readonly packageFolder: string;
+  readonly files: readonly string[];
+  readonly readFile: (path: string) => string;
+};
 
 /**
  * NR-99: the pages of a docs folder, every .md file outside skills/, are those that SUMMARY.md lists, each once,
  * under the headings of the sections of NR-99, in their order. A docs folder with no page has nothing to check.
  * `files` are relative to the package folder, as `docs/index.md`.
  */
-function inspectPages(
-  workspaceRoot: string,
-  packageFolder: string,
-  files: readonly string[],
-  readFile: (path: string) => string,
-): Violation[] {
+function _inspectPages(params: InspectPagesParameters): Violation[] {
+  const { workspaceRoot, packageFolder, files, readFile } = params;
+
   const violations: Violation[] = [];
   const fail = (path: string, message: string): void => {
-    violations.push({ rule: 'NR-99', packageKey: `./${packageFolder}/${path}`, message });
+    violations.push({
+      rule: 'NR-99',
+      packageKey: `./${packageFolder}/${path}`,
+      message,
+    });
   };
   const docs = `${DOCS_DIRECTORY}/`;
   const isPage = (file: string) => file.endsWith('.md') && !file.startsWith(`${docs}${DOCS_SKILLS_DIRECTORY}/`);
-  const pages = files.filter((file) => file.startsWith(docs) && isPage(file)).map((file) => file.slice(docs.length));
+  const pages = files
+    .filter((file: string) => file.startsWith(docs) && isPage(file))
+    .map((file: string) => file.slice(docs.length));
   if (pages.length === 0) return violations;
   if (!pages.includes(DOCS_SUMMARY)) {
     fail(DOCS_DIRECTORY, `it has pages but no ${DOCS_SUMMARY}`);
@@ -124,7 +159,7 @@ function inspectPages(
   const seenSections = new Set<string>();
   readFile(join(workspaceRoot, packageFolder, summary))
     .split('\n')
-    .forEach((line, index) => {
+    .forEach((line: string, index: number) => {
       const at = (message: string) => fail(summary, `${index + 1}: ${message}`);
       const heading = /^## (.+)$/.exec(line)?.[1]?.trim();
       if (heading !== undefined) {
@@ -158,13 +193,15 @@ function inspectPages(
   return violations;
 }
 
-/** The pages of a docs folder, relative to the folder: every `.md` file outside `skills/`, SUMMARY.md included. */
-function pagesOf(files: readonly string[]): readonly string[] {
+/**
+ * The pages of a docs folder, relative to the folder: every `.md` file outside `skills/`, SUMMARY.md included.
+ */
+function _pagesOf(files: readonly string[]): readonly string[] {
   const docs = `${DOCS_DIRECTORY}/`;
   return files
-    .filter((file) => file.startsWith(docs) && file.endsWith('.md'))
-    .map((file) => file.slice(docs.length))
-    .filter((page) => !page.startsWith(`${DOCS_SKILLS_DIRECTORY}/`));
+    .filter((file: string) => file.startsWith(docs) && file.endsWith('.md'))
+    .map((file: string) => file.slice(docs.length))
+    .filter((page: string) => !page.startsWith(`${DOCS_SKILLS_DIRECTORY}/`));
 }
 
 type ExportMap = {
@@ -176,33 +213,42 @@ type ExportMap = {
   readonly outside?: unknown;
 };
 
-const isStringRecord = (value: unknown): value is Readonly<Record<string, string>> =>
+const _isStringRecord = (value: unknown): value is Readonly<Record<string, string>> =>
   typeof value === 'object' &&
   value !== null &&
   !Array.isArray(value) &&
-  Object.values(value).every((entry) => typeof entry === 'string');
+  Object.values(value).every((entry: unknown) => typeof entry === 'string');
 
 /** A target is a page of the space: a relative `.md` path that stays inside the folder of the space. */
-const isSpacePath = (path: string): boolean =>
+const _isSpacePath = (path: string): boolean =>
   path.endsWith('.md') && !path.startsWith('/') && !posix.normalize(path).startsWith('..');
+
+type InspectExportMapParameters = {
+  readonly workspaceRoot: string;
+  readonly packageFolder: string;
+  readonly files: readonly string[];
+  readonly tools: DocsTools;
+};
 
 /**
  * NR-106: every page of a docs folder, SUMMARY.md aside, has one target page in zama-ai/fhevm, and so has every group
  * of the reference of the product. Every target lands under `root`, the one folder of the space that holds the whole
- * doc of the product: a link to anything else is a relative path of the target tree, computed by the export. No two sources share a target. The `outside` table names the pages that only
- * zama-ai/fhevm has, by their file in the docs of zama-ai/fhevm, with their public URL.
+ * doc of the product: a link to anything else is a relative path of the target tree, computed by the export. No two
+ * sources share a target. The `outside` table names the pages that only zama-ai/fhevm has, by their file in the docs
+ * of zama-ai/fhevm, with their public URL.
  */
-function inspectExportMap(
-  workspaceRoot: string,
-  packageFolder: string,
-  files: readonly string[],
-  tools: DocsTools,
-): Violation[] {
+function _inspectExportMap(params: InspectExportMapParameters): Violation[] {
+  const { workspaceRoot, packageFolder, files, tools } = params;
+
   const violations: Violation[] = [];
   const fail = (path: string, message: string): void => {
-    violations.push({ rule: 'NR-106', packageKey: `./${packageFolder}/${path}`, message });
+    violations.push({
+      rule: 'NR-106',
+      packageKey: `./${packageFolder}/${path}`,
+      message,
+    });
   };
-  const pages = pagesOf(files);
+  const pages = _pagesOf(files);
   if (pages.length === 0) return violations;
   const mapFile = `${DOCS_DIRECTORY}/${DOCS_EXPORT_MAP}`;
   if (!files.includes(mapFile)) {
@@ -225,17 +271,17 @@ function inspectExportMap(
   if (root === undefined) {
     atMap('root: the folder of the space that holds the whole doc of the product, as foundry, is missing');
   }
-  const mapped = isStringRecord(map.pages) ? map.pages : {};
-  if (!isStringRecord(map.pages)) atMap('pages: an object from each page to its target');
-  const reference = map.reference === undefined ? {} : isStringRecord(map.reference) ? map.reference : {};
-  if (map.reference !== undefined && !isStringRecord(map.reference))
+  const mapped = _isStringRecord(map.pages) ? map.pages : {};
+  if (!_isStringRecord(map.pages)) atMap('pages: an object from each page to its target');
+  const reference = map.reference === undefined ? {} : _isStringRecord(map.reference) ? map.reference : {};
+  if (map.reference !== undefined && !_isStringRecord(map.reference))
     atMap('reference: an object from each group to its target');
-  const outside = isStringRecord(map.outside) ? map.outside : {};
-  if (!isStringRecord(map.outside)) atMap('outside: an object from each file of zama-ai/fhevm to its public URL');
+  const outside = _isStringRecord(map.outside) ? map.outside : {};
+  if (!_isStringRecord(map.outside)) atMap('outside: an object from each file of zama-ai/fhevm to its public URL');
 
   const sourceOf = new Map<string, string>();
   const claim = (field: string, source: string, target: string): void => {
-    if (!isSpacePath(target)) {
+    if (!_isSpacePath(target)) {
       atMap(`${field}: ${target} is not a relative .md path inside the space`);
       return;
     }
@@ -270,8 +316,10 @@ function inspectExportMap(
   return violations;
 }
 
-/** The folders that hold a published `pkg/`, as `hardhat/v3/plugin`. */
-function publishedPackageFolders(manifest: NpmManifest): ReadonlySet<string> {
+/**
+ * The folders that hold a published `pkg/`, as `hardhat/v3/plugin`.
+ */
+function _publishedPackageFolders(manifest: NpmManifest): ReadonlySet<string> {
   const folders = new Set<string>();
   for (const [key, entry] of Object.entries(manifest.packages)) {
     if (entry.kind !== 'published') continue;
@@ -282,7 +330,7 @@ function publishedPackageFolders(manifest: NpmManifest): ReadonlySet<string> {
 }
 
 const defaultTools: DocsTools = {
-  findDocsFolders(workspaceRoot) {
+  findDocsFolders(workspaceRoot: string) {
     const found: string[] = [];
     const walk = (folder: string): void => {
       for (const entry of readdirSync(folder, { withFileTypes: true })) {
@@ -295,7 +343,7 @@ const defaultTools: DocsTools = {
     walk(workspaceRoot);
     return found.sort();
   },
-  listFiles(workspaceRoot, packageFolder, docsFolder) {
+  listFiles(workspaceRoot: string, packageFolder: string, docsFolder: string) {
     const files: string[] = [];
     const walk = (folder: string): void => {
       for (const entry of readdirSync(folder, { withFileTypes: true })) {
@@ -307,10 +355,10 @@ const defaultTools: DocsTools = {
     walk(join(workspaceRoot, docsFolder));
     return files.sort();
   },
-  isDirectory(path) {
+  isDirectory(path: string) {
     return existsSync(path) && statSync(path).isDirectory();
   },
-  gitIgnores(workspaceRoot, path) {
+  gitIgnores(workspaceRoot: string, path: string) {
     try {
       execFileSync('git', ['-C', workspaceRoot, 'check-ignore', '-q', path], { stdio: 'ignore' });
       return true;
@@ -318,19 +366,22 @@ const defaultTools: DocsTools = {
       return false;
     }
   },
-  readFile(path) {
+  readFile(path: string) {
     return readFileSync(path, 'utf8');
   },
-  listReferenceGroups(workspaceRoot, packageFolder) {
+  listReferenceGroups(workspaceRoot: string, packageFolder: string) {
     const reference = join(workspaceRoot, packageFolder, 'reference');
     if (!existsSync(reference)) return [];
     return readdirSync(reference, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name)
+      .filter((entry: Dirent<string>) => entry.isDirectory())
+      .map((entry: Dirent<string>) => entry.name)
       .sort();
   },
-  toolReads(packageFolder, files) {
-    const run = spawnSync(process.execPath, [PROBE, ...files], { cwd: packageFolder, encoding: 'utf8' });
+  toolReads(packageFolder: string, files: readonly string[]) {
+    const run = spawnSync(process.execPath, [PROBE, ...files], {
+      cwd: packageFolder,
+      encoding: 'utf8',
+    });
     if (run.status !== 0) {
       throw new Error(`check docs: the Prettier and ESLint probe failed in ${packageFolder}: ${run.stderr.trim()}`);
     }

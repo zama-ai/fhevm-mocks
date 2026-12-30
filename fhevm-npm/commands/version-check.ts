@@ -1,8 +1,8 @@
-import type { CheckCommand } from '../base/command.ts';
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import { inspectVersions } from '../base/version-check.ts';
 
 /** `version check`: sdk/versions.json is valid and every derived version agrees with it. Read-only. */
-export const versionCheck: CheckCommand = (context) => {
+export const versionCheck: CheckCommand = (context: CommandContext) => {
   const inspection = inspectVersions(context.workspaceRoot, context.manifest);
   return {
     command: 'version check',

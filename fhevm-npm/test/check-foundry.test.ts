@@ -3,7 +3,6 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import { inspectFoundry, parseForgeVersion } from '../base/checks/foundry.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
@@ -17,11 +16,18 @@ test('parses the version reported by forge', () => {
 test('accepts the centrally pinned Foundry version', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-foundry-'));
   try {
-    const inspection = inspectFoundry(workspace, manifest('1.5.1-stable'), () => 'forge Version: 1.5.1-stable\n');
+    const inspection = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
+    });
     assert.equal(inspection.actualVersion, '1.5.1-stable');
     assert.deepEqual(inspection.violations, []);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -30,7 +36,11 @@ test('reports a version mismatch and package-local pins', () => {
   try {
     mkdirSync(join(workspace, 'member'), { recursive: true });
     writeFileSync(join(workspace, 'member', '.foundry-version'), '1.4.0-stable\n');
-    const inspection = inspectFoundry(workspace, manifest('1.5.1-stable'), () => 'forge Version: 1.4.0-stable\n');
+    const inspection = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable'),
+      readForgeVersion: () => 'forge Version: 1.4.0-stable\n',
+    });
     assert.deepEqual(inspection.violations, [
       {
         rule: 'NR-29',
@@ -45,7 +55,10 @@ test('reports a version mismatch and package-local pins', () => {
       },
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -56,26 +69,36 @@ test('checks effective Forge fmt settings against foundry.base.toml', () => {
     writeFileSync(join(workspace, 'foundry.base.toml'), '[fmt]\nline_length = 120\nignore = ["shared"]\n');
     writeFileSync(join(workspace, 'member', 'foundry.toml'), '[profile.default]\nextends = "../foundry.base.toml"\n');
 
-    const inspection = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable'),
-      () => 'forge Version: 1.5.1-stable\n',
+    const inspection = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
       // configFile set = the shared base resolved through FOUNDRY_CONFIG; unset = the package itself.
-      (_directory, configFile) =>
+      readForgeConfig: (_directory: string, configFile: string | undefined) =>
         configFile === undefined
-          ? { fmt: { line_length: 120, ignore: ['local'] } }
-          : { fmt: { line_length: 120, ignore: ['shared'] } },
-    );
+          ? {
+              fmt: {
+                line_length: 120,
+                ignore: ['local'],
+              },
+            }
+          : {
+              fmt: {
+                line_length: 120,
+                ignore: ['shared'],
+              },
+            },
+    });
     assert.deepEqual(inspection.fmtPackageKeys, ['./member']);
     assert.deepEqual(inspection.violations, []);
 
-    const drift = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable'),
-      () => 'forge Version: 1.5.1-stable\n',
-      (_directory, configFile) =>
+    const drift = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
+      readForgeConfig: (_directory: string, configFile: string | undefined) =>
         configFile === undefined ? { fmt: { line_length: 100 } } : { fmt: { line_length: 120 } },
-    );
+    });
     assert.deepEqual(drift.violations, [
       {
         rule: 'NR-30',
@@ -84,7 +107,10 @@ test('checks effective Forge fmt settings against foundry.base.toml', () => {
       },
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -94,7 +120,11 @@ test("requires a package declaring 'forge:fmt' to own foundry.toml", () => {
     mkdirSync(join(workspace, 'member'), { recursive: true });
     writeFileSync(join(workspace, 'member', 'package.json'), '{"scripts":{"forge:fmt":"forge fmt"}}\n');
 
-    const inspection = inspectFoundry(workspace, manifest('1.5.1-stable'), () => 'forge Version: 1.5.1-stable\n');
+    const inspection = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
+    });
     assert.deepEqual(inspection.violations, [
       {
         rule: 'NR-30',
@@ -103,7 +133,10 @@ test("requires a package declaring 'forge:fmt' to own foundry.toml", () => {
       },
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -113,11 +146,11 @@ test("forbids 'forge:fmt' in a published package", () => {
     mkdirSync(join(workspace, 'member'), { recursive: true });
     writeFileSync(join(workspace, 'member', 'package.json'), '{"scripts":{"forge:fmt":"forge fmt"}}\n');
 
-    const inspection = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable', 'published'),
-      () => 'forge Version: 1.5.1-stable\n',
-    );
+    const inspection = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable', 'published'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
+    });
     assert.deepEqual(inspection.violations, [
       {
         rule: 'NR-03',
@@ -126,7 +159,10 @@ test("forbids 'forge:fmt' in a published package", () => {
       },
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -136,11 +172,11 @@ test("forbids 'forge:lint' in a published package", () => {
     mkdirSync(join(workspace, 'member'), { recursive: true });
     writeFileSync(join(workspace, 'member', 'package.json'), '{"scripts":{"forge:lint":"forge lint"}}\n');
 
-    const inspection = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable', 'published'),
-      () => 'forge Version: 1.5.1-stable\n',
-    );
+    const inspection = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable', 'published'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
+    });
     assert.deepEqual(inspection.violations, [
       {
         rule: 'NR-03',
@@ -149,7 +185,10 @@ test("forbids 'forge:lint' in a published package", () => {
       },
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -160,13 +199,13 @@ test('requires foundry.toml to explicitly extend the workspace base', () => {
     writeFileSync(join(workspace, 'foundry.base.toml'), '[fmt]\nline_length = 120\n');
     writeFileSync(join(workspace, 'member', 'foundry.toml'), '[profile.default]\nsrc = "src"\n');
 
-    const inspection = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable'),
-      () => 'forge Version: 1.5.1-stable\n',
-      (_directory, configFile) =>
+    const inspection = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
+      readForgeConfig: (_directory: string, configFile: string | undefined) =>
         configFile === undefined ? { fmt: { line_length: 120 } } : { fmt: { line_length: 120 } },
-    );
+    });
     assert.deepEqual(inspection.violations, [
       {
         rule: 'NR-30',
@@ -175,7 +214,10 @@ test('requires foundry.toml to explicitly extend the workspace base', () => {
       },
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -189,26 +231,29 @@ test('a standalone project restates the policy inline instead of extending: copi
       '[profile.default]\nsrc = "src"\n[fmt]\nline_length = 120\n',
     );
 
-    const agreeing = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable', 'standalone'),
-      () => 'forge Version: 1.5.1-stable\n',
-      () => ({ fmt: { line_length: 120 } }),
-    );
+    const agreeing = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable', 'standalone'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
+      readForgeConfig: () => ({ fmt: { line_length: 120 } }),
+    });
     assert.deepEqual(agreeing.violations, [], 'no extends demanded of a standalone project');
 
     // The exemption is from `extends`, not from the policy: a value that drifts is still a violation.
-    const drifting = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable', 'standalone'),
-      () => 'forge Version: 1.5.1-stable\n',
-      (_directory, configFile) =>
+    const drifting = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable', 'standalone'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
+      readForgeConfig: (_directory: string, configFile: string | undefined) =>
         configFile === undefined ? { fmt: { line_length: 100 } } : { fmt: { line_length: 120 } },
-    );
+    });
     assert.equal(drifting.violations.length, 1);
     assert.match(drifting.violations[0]!.message, /line_length/);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -219,18 +264,31 @@ test('ignores the per-package [fmt].ignore rather than demanding it match the sh
     writeFileSync(join(workspace, 'foundry.base.toml'), '[fmt]\nline_length = 120\n');
     writeFileSync(join(workspace, 'member', 'foundry.toml'), '[profile.default]\nextends = "../foundry.base.toml"\n');
 
-    const inspection = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable'),
-      () => 'forge Version: 1.5.1-stable\n',
-      (_directory, configFile) =>
+    const inspection = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
+      readForgeConfig: (_directory: string, configFile: string | undefined) =>
         configFile === undefined
-          ? { fmt: { line_length: 120, ignore: ['pkg/src/contracts'] } }
-          : { fmt: { line_length: 120, ignore: [] } },
-    );
+          ? {
+              fmt: {
+                line_length: 120,
+                ignore: ['pkg/src/contracts'],
+              },
+            }
+          : {
+              fmt: {
+                line_length: 120,
+                ignore: [],
+              },
+            },
+    });
     assert.deepEqual(inspection.violations, []);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -244,24 +302,37 @@ test('ignores foundry.toml in a published package: it ships outside the workspac
       '[profile.default]\nsrc = "src"\nlibs = []\nremappings = ["@member/=src/"]\n',
     );
 
-    const inspection = inspectFoundry(
-      workspace,
-      manifest('1.5.1-stable', 'published'),
-      () => 'forge Version: 1.5.1-stable\n',
-    );
+    const inspection = inspectFoundry({
+      workspaceRoot: workspace,
+      manifest: _manifest('1.5.1-stable', 'published'),
+      readForgeVersion: () => 'forge Version: 1.5.1-stable\n',
+    });
     assert.deepEqual(inspection.fmtPackageKeys, []);
     assert.deepEqual(inspection.violations, []);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
-function manifest(version: string, memberKind: 'shared-helper' | 'published' | 'standalone' = 'shared-helper') {
+function _manifest(version: string, memberKind: 'shared-helper' | 'published' | 'standalone' = 'shared-helper') {
   return parseTestNpmManifest({
     foundry: { version },
-    packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name', 'version'],
+        excluded: ['private'],
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+      '.': {
+        kind: 'workspace-root',
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
       './member': {
         kind: memberKind,
         name: memberKind === 'published' ? 'member' : 'member-dev',

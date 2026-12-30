@@ -1,8 +1,11 @@
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import { inspectFoundry } from '../base/checks/foundry.ts';
-import type { CheckCommand } from '../base/command.ts';
 
-export const checkFoundry: CheckCommand = (context) => {
-  const inspection = inspectFoundry(context.workspaceRoot, context.manifest);
+export const checkFoundry: CheckCommand = (context: CommandContext) => {
+  const inspection = inspectFoundry({
+    workspaceRoot: context.workspaceRoot,
+    manifest: context.manifest,
+  });
   return {
     command: 'check foundry',
     checkedPackageKeys: ['.'],

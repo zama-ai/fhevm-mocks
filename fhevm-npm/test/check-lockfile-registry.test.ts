@@ -14,7 +14,7 @@ type LockfileInput = Readonly<Record<string, string | undefined>>;
 /**
  * A lockfile whose `packages` hold one entry per path, with the given `resolved`.
  */
-function lockfile(resolvedByPath: LockfileInput): unknown {
+function _lockfile(resolvedByPath: LockfileInput): unknown {
   return {
     lockfileVersion: 3,
     packages: Object.fromEntries(
@@ -30,18 +30,18 @@ function lockfile(resolvedByPath: LockfileInput): unknown {
   };
 }
 
-function validate(resolvedByPath: LockfileInput): readonly Violation[] {
+function _validate(resolvedByPath: LockfileInput): readonly Violation[] {
   return validateLockfileRegistry([
     {
       key: './package-lock.json',
-      lockfile: lockfile(resolvedByPath),
+      lockfile: _lockfile(resolvedByPath),
     },
   ]);
 }
 
 void test('the npm registry, local paths, file: and git+ URLs pass', () => {
   assert.deepEqual(
-    validate({
+    _validate({
       '': undefined,
       'node_modules/viem': 'https://registry.npmjs.org/viem/-/viem-2.55.19.tgz',
       'plugin/pkg': '../plugin/pkg',
@@ -54,7 +54,7 @@ void test('the npm registry, local paths, file: and git+ URLs pass', () => {
 });
 
 void test('the Socket firewall proxy fails', () => {
-  const violations = validate({
+  const violations = _validate({
     'node_modules/@fhevm/sdk': 'https://zama.firewall.socket.dev/npm/@fhevm/sdk/-/sdk-0.14.9.tgz',
   });
 
@@ -70,7 +70,7 @@ void test('another registry, plain http, and a lookalike host fail', () => {
     'https://registry.npmjs.org.evil.example/viem/-/viem-2.55.19.tgz',
   ]) {
     assert.equal(
-      validate({
+      _validate({
         'node_modules/viem': resolved,
       }).length,
       1,
@@ -86,7 +86,7 @@ void test('one violation per lockfile, naming five entries and the count of the 
     entries[`node_modules/p${String(index)}`] = `https://zama.firewall.socket.dev/npm/p${String(index)}/-/p-1.0.0.tgz`;
   }
 
-  const violations = validate(entries);
+  const violations = _validate(entries);
 
   assert.equal(violations.length, 1);
   assert.match(violations[0]!.message, /^7 package\(s\) resolved outside/);
@@ -110,14 +110,14 @@ type WorkspaceInput = {
  * A workspace whose only lockfile, tools/package-lock.json, belongs to no package of the manifest and resolves
  * a package from the firewall proxy. Removed by the caller.
  */
-function workspaceWithProxyLockfile(input: WorkspaceInput): string {
+function _workspaceWithProxyLockfile(input: WorkspaceInput): string {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-check-lockfiles-'));
 
   mkdirSync(join(root, 'tools'));
   writeFileSync(
     join(root, 'tools', 'package-lock.json'),
     JSON.stringify(
-      lockfile({
+      _lockfile({
         'node_modules/a': 'https://zama.firewall.socket.dev/npm/a/-/a-1.0.0.tgz',
       }),
     ),
@@ -135,7 +135,7 @@ function workspaceWithProxyLockfile(input: WorkspaceInput): string {
 }
 
 void test('command: a lockfile of no package, that git would track, is read', () => {
-  const root = workspaceWithProxyLockfile({
+  const root = _workspaceWithProxyLockfile({
     git: true,
   });
 
@@ -159,7 +159,7 @@ void test('command: a lockfile of no package, that git would track, is read', ()
 });
 
 void test('command: outside a git repository, a note says which lockfiles were not read', () => {
-  const root = workspaceWithProxyLockfile({
+  const root = _workspaceWithProxyLockfile({
     git: false,
   });
 

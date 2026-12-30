@@ -44,10 +44,12 @@ export const packageJsonFieldOrder = [
   'fhevm',
 ] as const;
 
-const fieldPositions = new Map<string, number>(packageJsonFieldOrder.map((field, index) => [field, index]));
+const fieldPositions = new Map<string, number>(
+  packageJsonFieldOrder.map((field: string, index: number) => [field, index]),
+);
 
 export function sortPackageJsonFields(fields: readonly string[]): readonly string[] {
-  return [...fields].sort((left, right) => {
+  return [...fields].sort((left: string, right: string) => {
     const leftPosition = fieldPositions.get(left);
     const rightPosition = fieldPositions.get(right);
     if (leftPosition !== undefined && rightPosition !== undefined) return leftPosition - rightPosition;

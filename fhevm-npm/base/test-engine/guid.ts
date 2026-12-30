@@ -11,7 +11,9 @@ const UUID_SOURCE = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 /** A whole GUID of the engine, and nothing else. A value that was cut off never matches. */
 const GUID_PATTERN = new RegExp(`^${GUID_PREFIX}-${UUID_SOURCE}$`);
 
-/** A new GUID, unique to one node. */
+/**
+ * A new GUID, unique to one node.
+ */
 export function newGuid(): string {
   return `${GUID_PREFIX}-${randomUUID()}`;
 }
@@ -26,7 +28,7 @@ export function isEngineGuid(value: string): boolean {
  */
 export function engineGuidAmong(entries: readonly string[]): string | undefined {
   const start = `${GUID_VARIABLE}=`;
-  const entry = entries.find((candidate) => candidate.startsWith(start));
+  const entry = entries.find((candidate: string) => candidate.startsWith(start));
   const value = entry?.slice(start.length);
 
   return value !== undefined && isEngineGuid(value) ? value : undefined;

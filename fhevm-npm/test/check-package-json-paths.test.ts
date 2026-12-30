@@ -1,11 +1,10 @@
+import type { LoadedPackage } from '../base/npm.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import { inspectPackageJsonPaths } from '../base/checks/package-json-paths.ts';
-import type { LoadedPackage } from '../base/npm.ts';
 
 test('checks exact and wildcard package.json entrypoint paths recursively', () => {
   const directory = mkdtempSync(join(tmpdir(), 'fhevm-npm-package-json-paths-'));
@@ -15,12 +14,21 @@ test('checks exact and wildcard package.json entrypoint paths recursively', () =
     const pkg: LoadedPackage = {
       key: './library',
       directory,
-      inventory: { kind: 'published', type: 'dual', browser: false, name: '@scope/library', member: true },
+      inventory: {
+        kind: 'published',
+        type: 'dual',
+        browser: false,
+        name: '@scope/library',
+        member: true,
+      },
       packageJson: {
         main: './index.js',
         module: './missing.mjs',
         exports: {
-          '.': { import: './index.js', types: './missing.d.ts' },
+          '.': {
+            import: './index.js',
+            types: './missing.d.ts',
+          },
           './feature/*': './src/*',
         },
         imports: {
@@ -54,6 +62,9 @@ test('checks exact and wildcard package.json entrypoint paths recursively', () =
       './library [exports["./feature/*"]] ./src/*',
     ]);
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    rmSync(directory, {
+      recursive: true,
+      force: true,
+    });
   }
 });

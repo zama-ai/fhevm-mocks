@@ -34,11 +34,10 @@
 // resolve FAILS rather than skips: the skip above is for a branch that was never created, whereas a
 // ref someone typed is a ref they expect to exist.
 
-import { execFileSync } from 'node:child_process';
-import { relative, resolve, sep } from 'node:path';
-
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
+import { execFileSync } from 'node:child_process';
+import { relative, resolve, sep } from 'node:path';
 import {
   generationNameFromEnvSuffix,
   generationVersionLabel,
@@ -84,8 +83,12 @@ export function parityRefOverrides(env: Readonly<Record<string, string | undefin
   return overrides;
 }
 
-function runGit(args: readonly string[], cwd: string): string {
-  return execFileSync('git', [...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+function _runGit(args: readonly string[], cwd: string): string {
+  return execFileSync('git', [...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 }
 
 /**
@@ -95,8 +98,10 @@ function runGit(args: readonly string[], cwd: string): string {
  */
 export { releaseBranchOf };
 
-/** The local branch if it exists, else the remote-tracking copy, else undefined. */
-function resolveRef(git: GitRunner, repoRoot: string, branch: string): string | undefined {
+/**
+ * The local branch if it exists, else the remote-tracking copy, else undefined.
+ */
+function _resolveRef(git: GitRunner, repoRoot: string, branch: string): string | undefined {
   for (const ref of [branch, `origin/${branch}`]) {
     try {
       git(['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], repoRoot);
@@ -108,14 +113,18 @@ function resolveRef(git: GitRunner, repoRoot: string, branch: string): string | 
   return undefined;
 }
 
-const lines = (output: string): readonly string[] => output.split('\n').filter((line) => line !== '');
+const _lines = (output: string): readonly string[] => output.split('\n').filter((line: string) => line !== '');
 
-export function inspectGenerationParity(
-  workspaceRoot: string,
-  manifest: NpmManifest,
-  git: GitRunner = runGit,
-  refOverrides: Readonly<Record<string, string>> = {},
-): GenerationParityInspection {
+export type InspectGenerationParityParameters = {
+  readonly workspaceRoot: string;
+  readonly manifest: NpmManifest;
+  readonly git?: GitRunner;
+  readonly refOverrides?: Readonly<Record<string, string>>;
+};
+
+export function inspectGenerationParity(params: InspectGenerationParityParameters): GenerationParityInspection {
+  const { workspaceRoot, manifest, git = _runGit, refOverrides = {} } = params;
+
   const repoRoot = git(['rev-parse', '--show-toplevel'], workspaceRoot).trim();
 
   const checkedKeys: string[] = [];
@@ -151,7 +160,7 @@ export function inspectGenerationParity(
       continue;
     }
 
-    const ref = resolveRef(git, repoRoot, branch);
+    const ref = _resolveRef(git, repoRoot, branch);
     if (ref === undefined) {
       // A ref someone typed is a ref they expect to exist; only the DERIVED one may quietly not.
       if (override !== undefined) {
@@ -181,7 +190,7 @@ export function inspectGenerationParity(
     checkedKeys.push(key);
 
     const pathspec = relative(repoRoot, resolve(workspaceRoot, key)).split(sep).join('/');
-    const tracked = lines(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', pathspec], repoRoot));
+    const tracked = _lines(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', pathspec], repoRoot));
     // The generation's own package.json is the one file a rotation is REQUIRED to edit in place, so
     // byte-identity cannot apply to it: NR-26 says <vN-1> must not declare `test:upgrade`, and
     // NR-22 says it must not depend on the generation it upgraded from. Both lines are still present
@@ -191,7 +200,7 @@ export function inspectGenerationParity(
 
     // One diff rather than a blob read per file. `--no-renames` so a move reports as a deletion plus an
     // addition: the deletion is the exempt direction, the addition is a path the branch never had.
-    for (const line of lines(git(['diff', '--name-status', '--no-renames', ref, 'HEAD', '--', pathspec], repoRoot))) {
+    for (const line of _lines(git(['diff', '--name-status', '--no-renames', ref, 'HEAD', '--', pathspec], repoRoot))) {
       const tab = line.indexOf('\t');
       const status = line.slice(0, tab);
       const path = line.slice(tab + 1);
@@ -215,5 +224,11 @@ export function inspectGenerationParity(
     successes.push(`${key}: ${String(tracked.length)} tracked file(s) compared with ${ref}`);
   }
 
-  return { checkedKeys, successes, skipped, overridden, violations };
+  return {
+    checkedKeys,
+    successes,
+    skipped,
+    overridden,
+    violations,
+  };
 }

@@ -1,20 +1,14 @@
-import { builtinModules } from 'node:module';
-import { relative, resolve } from 'node:path';
-
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
+import type { DependencyField, LoadedPackage, DependencyDeclaration } from '../npm.ts';
+import type { ScriptPackageUses } from '../script-dependencies.ts';
+import { builtinModules } from 'node:module';
+import { relative, resolve } from 'node:path';
 import { packageJsonPath } from './package-names.ts';
 import { collectPackageImports } from '../imports.ts';
-import {
-  type DependencyField,
-  type LoadedPackage,
-  declarationsByName,
-  dependencyDeclarations,
-  dependencyFields,
-  isExactVersion,
-} from '../npm.ts';
+import { declarationsByName, dependencyDeclarations, dependencyFields, isExactVersion } from '../npm.ts';
 import { listOwnedSourceFiles } from '../paths.ts';
-import { type ScriptPackageUses, collectScriptPackageUses, rootDependencyBinaryIndex } from '../script-dependencies.ts';
+import { collectScriptPackageUses, rootDependencyBinaryIndex } from '../script-dependencies.ts';
 
 const PRIVATE_PACKAGE_KINDS = new Set(['dev', 'shared-helper', 'internal-consumer']);
 
@@ -23,7 +17,7 @@ export function validateDependencies(
   manifest: NpmManifest,
   packages: readonly LoadedPackage[],
 ): readonly Violation[] {
-  const root = packages.find((pkg) => pkg.key === '.');
+  const root = packages.find((pkg: LoadedPackage) => pkg.key === '.');
   if (root === undefined) throw new Error('The loaded inventory has no workspace root package');
   const binaryPackages = rootDependencyBinaryIndex(workspaceRoot, root);
   const usesByPackage = new Map<string, ReadonlySet<string>>();
@@ -45,7 +39,10 @@ export function validateDependencies(
     ...validateDependencyOrder(packages),
     ...validateDevDependencyPlacement(packages),
     ...validateWorkspaceMemberSpecs(packages),
-    ...validateSourceImportDeclarations({ packages, sourceUsesByPackage }),
+    ...validateSourceImportDeclarations({
+      packages,
+      sourceUsesByPackage,
+    }),
     ...validatePrivateRootPins(packages, usesByPackage),
     ...validatePublishedRootPinFloors(packages),
     ...validateScriptDependencyDeclarations(packages, scriptUsesByPackage),
@@ -62,9 +59,9 @@ const NODE_BUILTINS = new Set(builtinModules);
  * the root resolves through hoisting alone, and fails the day the package is installed on its own.
  */
 export type SourceImportDeclarationsInput = {
-  packages: readonly LoadedPackage[];
+  readonly packages: readonly LoadedPackage[];
   /** Package names each private package's own sources import, keyed by package key. */
-  sourceUsesByPackage: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly sourceUsesByPackage: ReadonlyMap<string, ReadonlySet<string>>;
 };
 
 export function validateSourceImportDeclarations({
@@ -92,7 +89,7 @@ export function validateScriptDependencyDeclarations(
   packages: readonly LoadedPackage[],
   scriptUsesByPackage: ReadonlyMap<string, ScriptPackageUses>,
 ): readonly Violation[] {
-  const root = packages.find((pkg) => pkg.key === '.');
+  const root = packages.find((pkg: LoadedPackage) => pkg.key === '.');
   if (root === undefined) throw new Error('The loaded inventory has no workspace root package');
   const rootDeclarations = declarationsByName(root.packageJson);
   const violations: Violation[] = [];
@@ -105,7 +102,7 @@ export function validateScriptDependencyDeclarations(
       if (rootDeclaration === undefined) continue;
       const binaries = [...binaryNames]
         .sort()
-        .map((name) => `'${name}'`)
+        .map((name: string) => `'${name}'`)
         .join(', ');
       const declarations = declared.get(packageName) ?? [];
       if (declarations.length === 0) {
@@ -149,7 +146,7 @@ export function validateForbiddenDependencies(
       });
     }
     for (const exception of exceptions) {
-      if (declarations.some((declaration) => declaration.name === exception)) continue;
+      if (declarations.some((declaration: DependencyDeclaration) => declaration.name === exception)) continue;
       violations.push({
         rule: 'NR-20',
         packageKey: packageJsonPath(pkg.key),
@@ -187,7 +184,7 @@ export function validateDependencyOrder(packages: readonly LoadedPackage[]): rea
     for (const field of dependencyFields) {
       const actual = Object.keys(pkg.packageJson[field] ?? {});
       const expected = [...actual].sort();
-      if (actual.some((name, index) => name !== expected[index])) {
+      if (actual.some((name: string, index: number) => name !== expected[index])) {
         violations.push({
           rule: 'dependencies-order',
           packageKey: packageJsonPath(pkg.key),
@@ -200,24 +197,33 @@ export function validateDependencyOrder(packages: readonly LoadedPackage[]): rea
   return violations;
 }
 
-// A member depending on another member uses a relative `file:` link to that member's directory, whatever
-// installation root each lives in. npm links the directory, so bumping the target's version changes no
-// dependency spec and no lockfile edge; the publish layer maps the link to a registry range. An
-// npm-distributed source may link only an npm-published target — linking a private helper would ship an
-// unresolvable specifier.
+/**
+ * Checks that a member depends on another member with a relative `file:` link, and that an npm-distributed package
+ * links only npm-distributed packages.
+ */
 export function validateWorkspaceMemberSpecs(packages: readonly LoadedPackage[]): readonly Violation[] {
+  // A member depending on another member uses a relative `file:` link to that member's directory, whatever
+  // installation root each lives in. npm links the directory, so bumping the target's version changes no
+  // dependency spec and no lockfile edge; the publish layer maps the link to a registry range. An
+  // npm-distributed source may link only an npm-published target — linking a private helper would ship an
+  // unresolvable specifier.
   const violations: Violation[] = [];
   const members = new Set(
     packages
-      .filter((pkg) => pkg.inventory.member && pkg.packageJson.name !== undefined)
-      .map((pkg) => pkg.packageJson.name),
+      .filter((pkg: LoadedPackage) => pkg.inventory.member && pkg.packageJson.name !== undefined)
+      .map((pkg: LoadedPackage) => pkg.packageJson.name),
   );
 
   for (const source of packages) {
     if (!source.inventory.member) continue;
     for (const declaration of dependencyDeclarations(source.packageJson)) {
       if (declaration.spec.startsWith('file:')) {
-        validateFileSpec(source, declaration, packages, violations);
+        _validateFileSpec({
+          source,
+          declaration,
+          packages,
+          violations,
+        });
       } else if (members.has(declaration.name)) {
         violations.push({
           rule: 'NR-15',
@@ -233,12 +239,20 @@ export function validateWorkspaceMemberSpecs(packages: readonly LoadedPackage[])
   return violations;
 }
 
-function validateFileSpec(
-  source: LoadedPackage,
-  declaration: { readonly name: string; readonly field: DependencyField; readonly spec: string },
-  packages: readonly LoadedPackage[],
-  violations: Violation[],
-): void {
+type ValidateFileSpecParameters = {
+  readonly source: LoadedPackage;
+  readonly declaration: {
+    readonly name: string;
+    readonly field: DependencyField;
+    readonly spec: string;
+  };
+  readonly packages: readonly LoadedPackage[];
+  readonly violations: Violation[];
+};
+
+function _validateFileSpec(params: ValidateFileSpecParameters): void {
+  const { source, declaration, packages, violations } = params;
+
   if (declaration.spec.endsWith('.tgz')) {
     violations.push({
       rule: 'NR-16',
@@ -249,7 +263,7 @@ function validateFileSpec(
   }
 
   const linkedTarget = packages.find(
-    (candidate) => resolve(candidate.directory) === resolve(source.directory, declaration.spec.slice(5)),
+    (candidate: LoadedPackage) => resolve(candidate.directory) === resolve(source.directory, declaration.spec.slice(5)),
   );
   if (linkedTarget === undefined || linkedTarget.packageJson.name !== declaration.name) {
     violations.push({
@@ -260,8 +274,8 @@ function validateFileSpec(
     return;
   }
 
-  const targetIsPublishable = linkedTarget.inventory.kind === 'published' && isNpmDistributed(linkedTarget);
-  if (source.inventory.kind === 'published' && isNpmDistributed(source) && !targetIsPublishable) {
+  const targetIsPublishable = linkedTarget.inventory.kind === 'published' && _isNpmDistributed(linkedTarget);
+  if (source.inventory.kind === 'published' && _isNpmDistributed(source) && !targetIsPublishable) {
     violations.push({
       rule: 'NR-15',
       packageKey: packageJsonPath(source.key),
@@ -272,7 +286,7 @@ function validateFileSpec(
   }
 }
 
-function isNpmDistributed(pkg: LoadedPackage): boolean {
+function _isNpmDistributed(pkg: LoadedPackage): boolean {
   return (pkg.inventory.distribution ?? ['npm']).includes('npm');
 }
 
@@ -280,11 +294,13 @@ export function validatePrivateRootPins(
   packages: readonly LoadedPackage[],
   importsByPackage: ReadonlyMap<string, ReadonlySet<string>>,
 ): readonly Violation[] {
-  const root = packages.find((pkg) => pkg.key === '.');
+  const root = packages.find((pkg: LoadedPackage) => pkg.key === '.');
   if (root === undefined) throw new Error('The loaded inventory has no workspace root package');
 
   const rootPins = new Map(
-    dependencyDeclarations(root.packageJson).map((declaration) => [declaration.name, declaration.spec] as const),
+    dependencyDeclarations(root.packageJson).map(
+      (declaration: DependencyDeclaration) => [declaration.name, declaration.spec] as const,
+    ),
   );
   const violations: Violation[] = [];
 
@@ -294,7 +310,7 @@ export function validatePrivateRootPins(
     if ((!checksUsage && !privateStandalone) || pkg.inventory.distribution?.includes('mirror')) continue;
     const imported = importsByPackage.get(pkg.key) ?? new Set<string>();
     const declared = declarationsByName(pkg.packageJson);
-    const requiredField = requiredPrivateDependencyField(pkg.inventory.kind);
+    const requiredField = _requiredPrivateDependencyField(pkg.inventory.kind);
 
     for (const [name, pin] of rootPins) {
       const declarations = declared.get(name) ?? [];
@@ -339,13 +355,13 @@ export function validatePrivateRootPins(
 }
 
 export function validatePublishedRootPinFloors(packages: readonly LoadedPackage[]): readonly Violation[] {
-  const root = packages.find((pkg) => pkg.key === '.');
+  const root = packages.find((pkg: LoadedPackage) => pkg.key === '.');
   if (root === undefined) throw new Error('The loaded inventory has no workspace root package');
 
   const rootPins = new Map(
     dependencyDeclarations(root.packageJson)
-      .filter((declaration) => isExactVersion(declaration.spec))
-      .map((declaration) => [declaration.name, declaration.spec] as const),
+      .filter((declaration: DependencyDeclaration) => isExactVersion(declaration.spec))
+      .map((declaration: DependencyDeclaration) => [declaration.name, declaration.spec] as const),
   );
   const violations: Violation[] = [];
 
@@ -355,7 +371,7 @@ export function validatePublishedRootPinFloors(packages: readonly LoadedPackage[
       for (const [name, spec] of Object.entries(pkg.packageJson[field] ?? {})) {
         const rootPin = rootPins.get(name);
         if (rootPin === undefined) continue;
-        const floor = dependencyRangeFloor(spec);
+        const floor = _dependencyRangeFloor(spec);
         if (floor === rootPin) continue;
 
         violations.push({
@@ -373,17 +389,17 @@ export function validatePublishedRootPinFloors(packages: readonly LoadedPackage[
   return violations;
 }
 
-function dependencyRangeFloor(spec: string): string | undefined {
+function _dependencyRangeFloor(spec: string): string | undefined {
   const match = /^[~^]?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)$/.exec(spec);
   return match?.[1];
 }
 
-function requiredPrivateDependencyField(kind: string): DependencyField {
+function _requiredPrivateDependencyField(kind: string): DependencyField {
   return kind === 'shared-helper' ? 'dependencies' : 'devDependencies';
 }
 
 export function validateDependencyGroupPlacement(packages: readonly LoadedPackage[]): readonly Violation[] {
-  const root = packages.find((pkg) => pkg.key === '.');
+  const root = packages.find((pkg: LoadedPackage) => pkg.key === '.');
   if (root === undefined) throw new Error('The loaded inventory has no workspace root package');
 
   const rootDeclarations = declarationsByName(root.packageJson);
@@ -407,17 +423,22 @@ export function validateDependencyGroupPlacement(packages: readonly LoadedPackag
   for (const [name, byDependencyGroup] of specsByDependency) {
     if (byDependencyGroup.size < 2) continue;
     const specs = new Set(
-      [...byDependencyGroup.values()].flatMap((byPackage) => [...byPackage.values()].flatMap((values) => [...values])),
+      [...byDependencyGroup.values()].flatMap((byPackage: Map<string, Set<string>>) =>
+        [...byPackage.values()].flatMap((values: Set<string>) => [...values]),
+      ),
     );
     const rootDependencyDeclarations = rootDeclarations.get(name);
     if (specs.size > 1 && rootDependencyDeclarations !== undefined) {
       const rootSummary = rootDependencyDeclarations
-        .map((declaration) => `"${declaration.spec}" in sdk/package.json field '${declaration.field}'`)
+        .map(
+          (declaration: DependencyDeclaration) =>
+            `"${declaration.spec}" in sdk/package.json field '${declaration.field}'`,
+        )
         .sort()
         .join(', ');
       const packageSummary = [...byDependencyGroup.values()]
-        .flatMap((byPackage) => [...byPackage])
-        .map(([packageKey, values]) => `${packageKey}=${[...values].sort().join('|')}`)
+        .flatMap((byPackage: Map<string, Set<string>>) => [...byPackage])
+        .map(([packageKey, values]: [string, Set<string>]) => `${packageKey}=${[...values].sort().join('|')}`)
         .sort()
         .join(', ');
       violations.push({
@@ -440,7 +461,7 @@ export function validateSiblingRanges(packages: readonly LoadedPackage[]): reado
     byDependencyGroup.set(dependencyGroup, siblings);
   }
 
-  const workspaceRoot = packages.find((pkg) => pkg.key === '.')?.directory;
+  const workspaceRoot = packages.find((pkg: LoadedPackage) => pkg.key === '.')?.directory;
   const violations: Violation[] = [];
   for (const [dependencyGroup, siblings] of byDependencyGroup) {
     const byDependency = new Map<string, Map<string, Set<string>>>();
@@ -448,7 +469,7 @@ export function validateSiblingRanges(packages: readonly LoadedPackage[]): reado
       for (const declaration of dependencyDeclarations(sibling.packageJson)) {
         const byPackage = byDependency.get(declaration.name) ?? new Map<string, Set<string>>();
         const specs = byPackage.get(sibling.key) ?? new Set<string>();
-        specs.add(comparableSpec(sibling, declaration.spec, workspaceRoot));
+        specs.add(_comparableSpec(sibling, declaration.spec, workspaceRoot));
         byPackage.set(sibling.key, specs);
         byDependency.set(declaration.name, byPackage);
       }
@@ -456,10 +477,10 @@ export function validateSiblingRanges(packages: readonly LoadedPackage[]): reado
 
     for (const [name, byPackage] of byDependency) {
       if (byPackage.size < 2) continue;
-      const allSpecs = new Set([...byPackage.values()].flatMap((specs) => [...specs]));
+      const allSpecs = new Set([...byPackage.values()].flatMap((specs: Set<string>) => [...specs]));
       if (allSpecs.size < 2) continue;
       const summary = [...byPackage]
-        .map(([key, specs]) => `${key}=${[...specs].sort().join('|')}`)
+        .map(([key, specs]: [string, Set<string>]) => `${key}=${[...specs].sort().join('|')}`)
         .sort()
         .join(', ');
       for (const packageKey of byPackage.keys()) {
@@ -474,9 +495,11 @@ export function validateSiblingRanges(packages: readonly LoadedPackage[]): reado
   return violations;
 }
 
-// Two relative `file:` links written from different depths still name one directory (rule NR-15), so
-// siblings are compared on the directory they link, shown workspace-relative, not on the text.
-function comparableSpec(pkg: LoadedPackage, spec: string, workspaceRoot: string | undefined): string {
+/**
+ * Two relative `file:` links written from different depths still name one directory (rule NR-15), so
+ * siblings are compared on the directory they link, shown workspace-relative, not on the text.
+ */
+function _comparableSpec(pkg: LoadedPackage, spec: string, workspaceRoot: string | undefined): string {
   if (!spec.startsWith('file:')) return spec;
   const target = resolve(pkg.directory, spec.slice(5));
   return `file:${workspaceRoot === undefined ? target : `./${relative(workspaceRoot, target)}`}`;

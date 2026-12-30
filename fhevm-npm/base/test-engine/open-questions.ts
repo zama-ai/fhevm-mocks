@@ -3,7 +3,7 @@
  * here. The function logs that the behavior is to be implemented, and does the least that lets the run
  * continue. No other file of the engine answers an open question.
  */
-function logToBeImplemented(question: string): void {
+function _logToBeImplemented(question: string): void {
   console.warn(`🚧 To be implemented: ${question}`);
 }
 
@@ -13,7 +13,7 @@ function logToBeImplemented(question: string): void {
  * limit in milliseconds, or undefined when the run has none.
  */
 export function timeLimitOfATest(runLimitSeconds: number | undefined): number | undefined {
-  logToBeImplemented('a time limit for each test. One limit applies to every test of the run for now.');
+  _logToBeImplemented('a time limit for each test. One limit applies to every test of the run for now.');
 
   return runLimitSeconds === undefined ? undefined : runLimitSeconds * 1000;
 }
@@ -24,7 +24,7 @@ export function timeLimitOfATest(runLimitSeconds: number | undefined): number | 
  * reads the field for one thing only: the weight of a test, when it builds the lanes.
  */
 export function measuredDurationsAndTheDurationField(): void {
-  logToBeImplemented(
+  _logToBeImplemented(
     "how the measured durations relate to the inventory's 'duration' field. The engine reads the field to build the lanes only, for now.",
   );
 }
@@ -35,7 +35,7 @@ export function measuredDurationsAndTheDurationField(): void {
  * live chains as one resource, which a run uses in as many shares as it says.
  */
 export function resourcesThatIsolationNeeds(): void {
-  logToBeImplemented(
+  _logToBeImplemented(
     'how to tell the engine that two live chains have two RPC providers. The engine takes the live chains as one resource, for now.',
   );
 }
@@ -46,7 +46,7 @@ export function resourcesThatIsolationNeeds(): void {
  * command, lets each test end as failed, and writes the report as for any run.
  */
 export function interruptedRun(): void {
-  logToBeImplemented(
+  _logToBeImplemented(
     'what happens to an interrupted run. The engine stops every command, and each stopped test is failed, for now.',
   );
 }

@@ -1,5 +1,4 @@
 import { relative } from 'node:path';
-
 import { syncForgeStdDoc } from '../base/forge-std-doc.ts';
 
 /**

@@ -1,13 +1,14 @@
+import type {
+  DummyPreamble,
+  DummyValue,
+  ExportBlock,
+  ExportEntry,
+  ExportManifest,
+  ValueKind,
+} from './export-manifest.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, relative, resolve, sep } from 'node:path';
-
-import {
-  type ExportBlock,
-  type ExportEntry,
-  type ExportManifest,
-  type ValueKind,
-  loadExportManifest,
-} from './export-manifest.ts';
+import { loadExportManifest } from './export-manifest.ts';
 
 export type GeneratedExportStatus = {
   readonly path: string;
@@ -19,7 +20,10 @@ export type GenerateExportsOptions = {
   readonly check: boolean;
 };
 
-type RenderedOutput = { readonly path: string; readonly content: string };
+export type RenderedOutput = {
+  readonly path: string;
+  readonly content: string;
+};
 
 /**
  * Which test framework the output is written for.
@@ -41,29 +45,32 @@ type RunnerDialect = {
 const dialects: Readonly<Record<Runner, RunnerDialect>> = {
   node: {
     imports: `import assert from 'node:assert/strict';\nimport test from 'node:test';`,
-    declare: (title) => `void test('${title}', () => {`,
-    typeOf: (target, expected) => `  assert.equal(typeof ${target}, '${expected}');`,
-    isArray: (target) => `  assert.ok(Array.isArray(${target}), '${target} must be an array');`,
-    defined: (target) => `    assert.notEqual(${target}, undefined);`,
+    declare: (title: string) => `void test('${title}', () => {`,
+    typeOf: (target: string, expected: string) => `  assert.equal(typeof ${target}, '${expected}');`,
+    isArray: (target: string) => `  assert.ok(Array.isArray(${target}), '${target} must be an array');`,
+    defined: (target: string) => `    assert.notEqual(${target}, undefined);`,
   },
   vitest: {
     imports: `import { expect, test } from 'vitest';`,
-    declare: (title) => `test('${title}', () => {`,
-    typeOf: (target, expected) => `  expect(typeof ${target}).toBe('${expected}');`,
-    isArray: (target) => `  expect(Array.isArray(${target}), '${target} must be an array').toBe(true);`,
-    defined: (target) => `    expect(${target}).toBeDefined();`,
+    declare: (title: string) => `test('${title}', () => {`,
+    typeOf: (target: string, expected: string) => `  expect(typeof ${target}).toBe('${expected}');`,
+    isArray: (target: string) => `  expect(Array.isArray(${target}), '${target} must be an array').toBe(true);`,
+    defined: (target: string) => `    expect(${target}).toBeDefined();`,
   },
 };
 
 export function generateExports(options: GenerateExportsOptions): readonly GeneratedExportStatus[] {
   const outputs = renderExportManifest(options.manifestFile);
-  if (options.check) return compareOutputs(outputs);
+  if (options.check) return _compareOutputs(outputs);
 
   for (const output of outputs) {
     mkdirSync(dirname(output.path), { recursive: true });
     writeFileSync(output.path, output.content);
   }
-  return outputs.map((output) => ({ path: output.path, status: 'identical' as const }));
+  return outputs.map((output: RenderedOutput) => ({
+    path: output.path,
+    status: 'identical' as const,
+  }));
 }
 
 export function renderExportManifest(manifestFile: string): readonly RenderedOutput[] {
@@ -72,33 +79,40 @@ export function renderExportManifest(manifestFile: string): readonly RenderedOut
   const root = dirname(absoluteManifestFile);
   const outputs: RenderedOutput[] = [];
 
-  const exportPath = resolveOutputPath(root, manifest.outputs.exports);
-  outputs.push({ path: exportPath, content: renderIndex(manifest, header(absoluteManifestFile, exportPath)) });
+  const exportPath = _resolveOutputPath(root, manifest.outputs.exports);
+  outputs.push({
+    path: exportPath,
+    content: _renderIndex(manifest, _header(absoluteManifestFile, exportPath)),
+  });
 
   for (const moduleSystem of ['cjs', 'esm'] as const) {
     const configuredPath = manifest.outputs.testConsumers[moduleSystem];
     if (configuredPath === undefined) continue;
-    const outputPath = resolveOutputPath(root, configuredPath);
+    const outputPath = _resolveOutputPath(root, configuredPath);
     outputs.push({
       path: outputPath,
-      content: renderTest(manifest, 'node', header(absoluteManifestFile, outputPath)),
+      content: _renderTest(manifest, 'node', _header(absoluteManifestFile, outputPath)),
     });
   }
 
   if (manifest.outputs.test !== undefined) {
-    const outputPath = resolveOutputPath(root, manifest.outputs.test);
+    const outputPath = _resolveOutputPath(root, manifest.outputs.test);
     outputs.push({
       path: outputPath,
-      content: renderTest(manifest, 'vitest', header(absoluteManifestFile, outputPath)),
+      content: _renderTest(manifest, 'vitest', _header(absoluteManifestFile, outputPath)),
     });
   }
 
   return outputs;
 }
 
-function compareOutputs(outputs: readonly RenderedOutput[]): readonly GeneratedExportStatus[] {
-  return outputs.map((output) => {
-    if (!existsSync(output.path)) return { path: output.path, status: 'missing' as const };
+function _compareOutputs(outputs: readonly RenderedOutput[]): readonly GeneratedExportStatus[] {
+  return outputs.map((output: RenderedOutput) => {
+    if (!existsSync(output.path))
+      return {
+        path: output.path,
+        status: 'missing' as const,
+      };
     return {
       path: output.path,
       status: readFileSync(output.path, 'utf8') === output.content ? ('identical' as const) : ('different' as const),
@@ -106,7 +120,7 @@ function compareOutputs(outputs: readonly RenderedOutput[]): readonly GeneratedE
   });
 }
 
-function resolveOutputPath(root: string, configuredPath: string): string {
+function _resolveOutputPath(root: string, configuredPath: string): string {
   const output = resolve(root, configuredPath);
   const relativePath = relative(root, output);
   if (relativePath === '..' || relativePath.startsWith(`..${sep}`)) {
@@ -115,44 +129,59 @@ function resolveOutputPath(root: string, configuredPath: string): string {
   return output;
 }
 
-function header(manifestFile: string, outputFile: string): string {
-  const source = displayRelative(dirname(outputFile), manifestFile);
+function _header(manifestFile: string, outputFile: string): string {
+  const source = _displayRelative(dirname(outputFile), manifestFile);
   return (
     `// AUTOGENERATED by \`fhevm-npm generate exports\` from ${source}.\n` +
     `// DO NOT EDIT — your changes will be overwritten.`
   );
 }
 
-function displayRelative(from: string, to: string): string {
+function _displayRelative(from: string, to: string): string {
   const path = relative(from, to).split(sep).join('/');
   return path.startsWith('.') ? path : `./${path}`;
 }
 
-function valueExports(manifest: ExportManifest): readonly ExportEntry[] {
-  return manifest.blocks.filter((block) => !block.typeOnly).flatMap((block) => block.exports);
+function _valueExports(manifest: ExportManifest): readonly ExportEntry[] {
+  return manifest.blocks
+    .filter((block: ExportBlock) => !block.typeOnly)
+    .flatMap((block: Extract<ExportBlock, { typeOnly: false }>) => block.exports);
 }
 
-function renderExportStatement(block: ExportBlock, printWidth: number): string {
+function _renderExportStatement(block: ExportBlock, printWidth: number): string {
   const keyword = block.typeOnly ? 'export type' : 'export';
-  const names = block.exports.map((entry) => entry.name);
+  const names = block.exports.map((entry: ExportEntry) => entry.name);
   const singleLine = `${keyword} { ${names.join(', ')} } from '${block.module}';`;
-  const inlineComments = block.exports.some((entry) => entry.comment !== undefined);
+  const inlineComments = block.exports.some((entry: ExportEntry) => entry.comment !== undefined);
   if (!inlineComments && singleLine.length <= printWidth) return singleLine;
 
-  const body = block.exports.flatMap((entry) => [
-    ...(entry.comment ?? []).map((line) => `  // ${line}`),
+  const body = block.exports.flatMap((entry: ExportEntry) => [
+    ...(entry.comment ?? []).map((line: string) => `  // ${line}`),
     `  ${entry.name},`,
   ]);
   return [`${keyword} {`, ...body, `} from '${block.module}';`].join('\n');
 }
 
-function renderIndex(manifest: ExportManifest, generatedHeader: string): string {
-  const blocks = manifest.blocks.map((block) => {
-    const statement = renderExportStatement(block, manifest.printWidth);
-    const comment = (block.comment ?? []).map((line) => `// ${line}`);
-    return { text: [...comment, statement].join('\n'), wrapped: statement.includes('\n') };
+function _renderIndex(manifest: ExportManifest, generatedHeader: string): string {
+  const blocks = manifest.blocks.map((block: ExportBlock) => {
+    const statement = _renderExportStatement(block, manifest.printWidth);
+    const comment = (block.comment ?? []).map((line: string) => `// ${line}`);
+    return {
+      text: [...comment, statement].join('\n'),
+      wrapped: statement.includes('\n'),
+    };
   });
-  const body = blocks.map((block, index) => (block.wrapped && index > 0 ? `\n${block.text}` : block.text)).join('\n');
+  const body = blocks
+    .map(
+      (
+        block: {
+          readonly text: string;
+          readonly wrapped: boolean;
+        },
+        index: number,
+      ) => (block.wrapped && index > 0 ? `\n${block.text}` : block.text),
+    )
+    .join('\n');
   return `${generatedHeader}\n\n${body}\n`;
 }
 
@@ -165,25 +194,25 @@ function renderIndex(manifest: ExportManifest, generatedHeader: string): string 
  * source, and a CommonJS consumer now writes the same plain `import` an ESM one does. Keeping the
  * workaround here would have hidden the packaging defect instead of surfacing it.
  */
-function renderImports(manifest: ExportManifest, dialect: RunnerDialect): string {
-  const names = manifest.blocks.flatMap((block) =>
-    block.exports.map((entry) => `  ${block.typeOnly ? 'type ' : ''}${entry.name},`),
+function _renderImports(manifest: ExportManifest, dialect: RunnerDialect): string {
+  const names = manifest.blocks.flatMap((block: ExportBlock) =>
+    block.exports.map((entry: ExportEntry) => `  ${block.typeOnly ? 'type ' : ''}${entry.name},`),
   );
   return `import {\n${names.join('\n')}\n} from '${manifest.packageSpecifier}';\n${dialect.imports}`;
 }
 
-function renderTest(manifest: ExportManifest, runner: Runner, generatedHeader: string): string {
+function _renderTest(manifest: ExportManifest, runner: Runner, generatedHeader: string): string {
   const dialect = dialects[runner];
-  const preamble = manifest.dummies.preamble.flatMap((entry) =>
-    renderBinding(`const ${entry.name}: ${entry.type}`, entry.expression),
+  const preamble = manifest.dummies.preamble.flatMap((entry: DummyPreamble) =>
+    _renderBinding(`const ${entry.name}: ${entry.type}`, entry.expression),
   );
-  const samples = manifest.dummies.values.flatMap((value) =>
-    renderBinding(`const ${dummyName(value.type)}: ${value.type}`, value.dummy),
+  const samples = manifest.dummies.values.flatMap((value: DummyValue) =>
+    _renderBinding(`const ${_dummyName(value.type)}: ${value.type}`, value.dummy),
   );
 
   return `${generatedHeader}
 
-${renderImports(manifest, dialect)}
+${_renderImports(manifest, dialect)}
 
 ${preamble.join('\n')}
 
@@ -195,13 +224,13 @@ ${preamble.join('\n')}
 ${samples.join('\n')}
 
 const SAMPLES: readonly unknown[] = [
-${manifest.dummies.values.map((value) => `  ${dummyName(value.type)},`).join('\n')}
+${manifest.dummies.values.map((value: DummyValue) => `  ${_dummyName(value.type)},`).join('\n')}
 ];
 
 ////////////////////////////////////////////////////////////////////////////////
 
 ${dialect.declare('every value export arrives with the type a consumer relies on')}
-${valueAssertions(manifest, dialect).join('\n')}
+${_valueAssertions(manifest, dialect).join('\n')}
 });
 
 ${dialect.declare('every type export still describes its sample value')}
@@ -213,8 +242,8 @@ ${dialect.defined('sample')}
 `;
 }
 
-function valueAssertions(manifest: ExportManifest, dialect: RunnerDialect): readonly string[] {
-  return valueExports(manifest).flatMap((entry) => {
+function _valueAssertions(manifest: ExportManifest, dialect: RunnerDialect): readonly string[] {
+  return _valueExports(manifest).flatMap((entry: ExportEntry) => {
     if (!('kind' in entry)) throw new Error(`Value export '${entry.name}' has no runtime kind`);
     if (entry.kind === 'array') {
       return [
@@ -222,22 +251,22 @@ function valueAssertions(manifest: ExportManifest, dialect: RunnerDialect): read
         ...(entry.element === undefined ? [] : [dialect.typeOf(`${entry.name}[0]`, entry.element)]),
       ];
     }
-    const members = Object.entries(entry.member ?? {}).map(([member, kind]) =>
+    const members = Object.entries(entry.member ?? {}).map(([member, kind]: [string, ValueKind]) =>
       dialect.typeOf(`${entry.name}.${member}`, kind),
     );
     return [dialect.typeOf(entry.name, entry.kind), ...members];
   });
 }
 
-function dummyName(typeName: string): string {
+function _dummyName(typeName: string): string {
   return `dummy${typeName}`;
 }
 
-function renderBinding(declaration: string, body: string | readonly string[]): readonly string[] {
+function _renderBinding(declaration: string, body: string | readonly string[]): readonly string[] {
   const sourceLines = typeof body === 'string' ? [body] : body;
   const [first, ...rest] = sourceLines;
   const lines = [`${declaration} = ${first ?? ''}`, ...rest];
-  return lines.map((line, index) => (index === lines.length - 1 ? `${line};` : line));
+  return lines.map((line: string, index: number) => (index === lines.length - 1 ? `${line};` : line));
 }
 
 export function valueKind(value: ValueKind): ValueKind {

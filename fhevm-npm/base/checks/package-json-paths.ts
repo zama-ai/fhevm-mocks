@@ -1,13 +1,12 @@
+import type { Violation } from '../diagnostics.ts';
+import type { LoadedPackage, PackageJson } from '../npm.ts';
 import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-
-import type { Violation } from '../diagnostics.ts';
 import { packageJsonPath } from './package-names.ts';
-import type { LoadedPackage, PackageJson } from '../npm.ts';
 
 const DIRECT_PATH_FIELDS = ['main', 'module', 'types', 'typings'] as const;
 
-type PathClaim = {
+export type PathClaim = {
   readonly field: string;
   readonly target: string;
 };
@@ -24,7 +23,7 @@ export function inspectPackageJsonPaths(packages: readonly LoadedPackage[]): Pac
 
   for (const pkg of packages) {
     for (const claim of collectPackageJsonPathClaims(pkg.packageJson)) {
-      const missing = missingTarget(pkg.directory, claim.target);
+      const missing = _missingTarget(pkg.directory, claim.target);
       if (missing === undefined) {
         successfulClaims.push(`${pkg.key} [${claim.field}] ${claim.target}`);
       } else {
@@ -38,7 +37,7 @@ export function inspectPackageJsonPaths(packages: readonly LoadedPackage[]): Pac
   }
 
   return {
-    checkedPackageKeys: packages.map((pkg) => pkg.key),
+    checkedPackageKeys: packages.map((pkg: LoadedPackage) => pkg.key),
     successfulClaims,
     violations,
   };
@@ -48,29 +47,68 @@ export function collectPackageJsonPathClaims(packageJson: PackageJson): readonly
   const claims: PathClaim[] = [];
   for (const field of DIRECT_PATH_FIELDS) {
     const target = packageJson[field];
-    if (target !== undefined) claims.push({ field, target });
+    if (target !== undefined)
+      claims.push({
+        field,
+        target,
+      });
   }
-  collectTargetClaims(packageJson.exports, 'exports', false, claims);
-  collectTargetClaims(packageJson.imports, 'imports', true, claims);
+  _collectTargetClaims({
+    value: packageJson.exports,
+    field: 'exports',
+    allowExternal: false,
+    claims,
+  });
+  _collectTargetClaims({
+    value: packageJson.imports,
+    field: 'imports',
+    allowExternal: true,
+    claims,
+  });
   return claims;
 }
 
-function collectTargetClaims(value: unknown, field: string, allowExternal: boolean, claims: PathClaim[]): void {
+type CollectTargetClaimsParameters = {
+  readonly value: unknown;
+  readonly field: string;
+  readonly allowExternal: boolean;
+  readonly claims: PathClaim[];
+};
+
+function _collectTargetClaims(params: CollectTargetClaimsParameters): void {
+  const { value, field, allowExternal, claims } = params;
+
   if (typeof value === 'string') {
-    if (!allowExternal || value.startsWith('.')) claims.push({ field, target: value });
+    if (!allowExternal || value.startsWith('.'))
+      claims.push({
+        field,
+        target: value,
+      });
     return;
   }
   if (Array.isArray(value)) {
-    value.forEach((entry, index) => collectTargetClaims(entry, `${field}[${index}]`, allowExternal, claims));
+    value.forEach((entry: unknown, index: number) =>
+      _collectTargetClaims({
+        value: entry,
+        field: `${field}[${index}]`,
+        allowExternal,
+        claims,
+      }),
+    );
     return;
   }
-  if (!isRecord(value)) return;
+  if (!_isRecord(value)) return;
   for (const [key, target] of Object.entries(value)) {
-    collectTargetClaims(target, `${field}[${JSON.stringify(key)}]`, allowExternal, claims);
+    _collectTargetClaims({
+      value: target,
+      field: `${field}[${JSON.stringify(key)}]`,
+      allowExternal,
+      claims,
+    });
   }
 }
 
-function missingTarget(packageDirectory: string, target: string): string | undefined {
+function _missingTarget(packageDirectory: string, target: string): string | undefined {
   const wildcard = target.search(/[?*]/);
   if (wildcard === -1) {
     return existsSync(resolve(packageDirectory, target)) ? undefined : 'does not exist';
@@ -83,6 +121,6 @@ function missingTarget(packageDirectory: string, target: string): string | undef
     : `has a missing wildcard directory '${directory}'`;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function _isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

@@ -1,7 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parseEnv } from 'node:util';
-
 import { TestEngineError } from './errors.ts';
 import { errorMessage } from './utils.ts';
 
@@ -43,29 +42,37 @@ export function applyEnvFile(input: ApplyEnvFileInput): AppliedEnvFile | undefin
     throw new TestEngineError(`The env file ${file} does not exist.`);
   }
 
-  const variables = Object.entries(readEnvFile(file));
+  const variables = Object.entries(_readEnvFile(file));
   const isSet = (name: string): boolean => (input.environment[name] ?? '') !== '';
-  const kept = variables.filter(([name]) => isSet(name)).map(([name]) => name);
-  const toSet = variables.filter(([name]) => !isSet(name));
+  const kept = variables.filter(([name]: [string, string]) => isSet(name)).map(([name]: [string, string]) => name);
+  const toSet = variables.filter(([name]: [string, string]) => !isSet(name));
 
   for (const [name, value] of toSet) input.environment[name] = value;
 
-  return { file, set: toSet.map(([name]) => name), kept };
+  return {
+    file,
+    set: toSet.map(([name]: [string, string]) => name),
+    kept,
+  };
 }
 
-function readEnvFile(file: string): Readonly<Record<string, string>> {
+function _readEnvFile(file: string): Readonly<Record<string, string>> {
   try {
     return Object.fromEntries(
-      Object.entries(parseEnv(readFileSync(file, 'utf8'))).filter((entry): entry is [string, string] => {
-        return entry[1] !== undefined && entry[1] !== '';
-      }),
+      Object.entries(parseEnv(readFileSync(file, 'utf8'))).filter(
+        (entry: [string, string | undefined]): entry is [string, string] => {
+          return entry[1] !== undefined && entry[1] !== '';
+        },
+      ),
     );
   } catch (error) {
     throw new TestEngineError(`The env file ${file} cannot be read: ${errorMessage(error)}`);
   }
 }
 
-/** What the engine says about an env file it read. It names the variables, and never prints a value. */
+/**
+ * What the engine says about an env file it read. It names the variables, and never prints a value.
+ */
 export function envFileLines(applied: AppliedEnvFile): readonly string[] {
   const { file, set, kept } = applied;
 

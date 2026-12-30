@@ -52,15 +52,33 @@ type Pattern = {
 ////////////////////////////////////////////////////////////////////////////////
 
 const SCRIPT_PATTERNS: readonly Pattern[] = [
-  { kind: 'read', expression: new RegExp(`process\\.env\\.(${NAME})\\b`, 'g') },
-  { kind: 'read', expression: new RegExp(`process\\.env\\[\\s*['"](${NAME})['"]\\s*\\]`, 'g') },
+  {
+    kind: 'read',
+    expression: new RegExp(`process\\.env\\.(${NAME})\\b`, 'g'),
+  },
+  {
+    kind: 'read',
+    expression: new RegExp(`process\\.env\\[\\s*['"](${NAME})['"]\\s*\\]`, 'g'),
+  },
   // An environment that a function receives, under its two usual names.
-  { kind: 'read', expression: new RegExp(`(?<![.\\w])(?:env|environment)\\.(${NAME})\\b`, 'g') },
-  { kind: 'read', expression: new RegExp(`(?<![.\\w])(?:env|environment)\\[\\s*['"](${NAME})['"]\\s*\\]`, 'g') },
+  {
+    kind: 'read',
+    expression: new RegExp(`(?<![.\\w])(?:env|environment)\\.(${NAME})\\b`, 'g'),
+  },
+  {
+    kind: 'read',
+    expression: new RegExp(`(?<![.\\w])(?:env|environment)\\[\\s*['"](${NAME})['"]\\s*\\]`, 'g'),
+  },
   // A Hardhat variable: Hardhat takes it from its store, or from the environment.
-  { kind: 'read', expression: new RegExp(`(?:vars\\.(?:get|has)|configVariable)\\(\\s*['"](${NAME})['"]`, 'g') },
+  {
+    kind: 'read',
+    expression: new RegExp(`(?:vars\\.(?:get|has)|configVariable)\\(\\s*['"](${NAME})['"]`, 'g'),
+  },
   // A reader that takes the name of the variable as a field, as the Hardhat plugin does.
-  { kind: 'read', expression: new RegExp(`\\bget(?:Optional)?Env\\w*\\(\\s*\\{\\s*name:\\s*['"](${NAME})['"]`, 'g') },
+  {
+    kind: 'read',
+    expression: new RegExp(`\\bget(?:Optional)?Env\\w*\\(\\s*\\{\\s*name:\\s*['"](${NAME})['"]`, 'g'),
+  },
 ];
 
 const SOLIDITY_PATTERNS: readonly Pattern[] = [
@@ -68,57 +86,99 @@ const SOLIDITY_PATTERNS: readonly Pattern[] = [
     kind: 'read',
     expression: new RegExp(`\\benv(?:Or|String|Uint|Int|Bool|Address|Bytes32|Bytes|Exists)?\\(\\s*"(${NAME})"`, 'g'),
   },
-  { kind: 'declared', expression: new RegExp(`constant\\s+\\w*VAR\\w*\\s*=\\s*"(${NAME})"`, 'g') },
+  {
+    kind: 'declared',
+    expression: new RegExp(`constant\\s+\\w*VAR\\w*\\s*=\\s*"(${NAME})"`, 'g'),
+  },
 ];
 
-const TOML_PATTERNS: readonly Pattern[] = [{ kind: 'read', expression: new RegExp(`\\$\\{(${NAME})\\}`, 'g') }];
+const TOML_PATTERNS: readonly Pattern[] = [
+  {
+    kind: 'read',
+    expression: new RegExp(`\\$\\{(${NAME})\\}`, 'g'),
+  },
+];
 
 const MAKEFILE_PATTERNS: readonly Pattern[] = [
   // A make variable with a default: make takes its value from the environment.
-  { kind: 'declared', expression: new RegExp(`^(?:[\\w-]+:\\s*)?(?:export\\s+)?(${NAME})\\s*\\?=`, 'gm') },
+  {
+    kind: 'declared',
+    expression: new RegExp(`^(?:[\\w-]+:\\s*)?(?:export\\s+)?(${NAME})\\s*\\?=`, 'gm'),
+  },
   // A variable of the shell of a recipe, read with a default or a requirement.
-  { kind: 'read', expression: new RegExp(`\\$\\$\\{(${NAME}):?[-=?+]`, 'g') },
+  {
+    kind: 'read',
+    expression: new RegExp(`\\$\\$\\{(${NAME}):?[-=?+]`, 'g'),
+  },
   // A variable given to one command of a recipe, as `NAME=value $(MAKE) target`.
-  { kind: 'set', expression: new RegExp(`(?<![\\w$({])(${NAME})=\\S+\\s+\\$\\((?:MAKE|call)\\b`, 'g') },
+  {
+    kind: 'set',
+    expression: new RegExp(`(?<![\\w$({])(${NAME})=\\S+\\s+\\$\\((?:MAKE|call)\\b`, 'g'),
+  },
 ];
 
-const ENV_EXAMPLE_PATTERNS: readonly Pattern[] = [{ kind: 'declared', expression: new RegExp(`^(${NAME})=`, 'gm') }];
+const ENV_EXAMPLE_PATTERNS: readonly Pattern[] = [
+  {
+    kind: 'declared',
+    expression: new RegExp(`^(${NAME})=`, 'gm'),
+  },
+];
 
 const NPM_SCRIPT_PATTERNS: readonly Pattern[] = [
   // A variable given to one command of an npm script, as `NAME=value command`.
-  { kind: 'set', expression: new RegExp(`(?<![\\w$])(${NAME})=[^\\s=&|;"]+\\s`, 'g') },
+  {
+    kind: 'set',
+    expression: new RegExp(`(?<![\\w$])(${NAME})=[^\\s=&|;"]+\\s`, 'g'),
+  },
 ];
 
 ////////////////////////////////////////////////////////////////////////////////
 // One file
 ////////////////////////////////////////////////////////////////////////////////
 
-/** The uses of environment variables in one file, in the order of the file. */
+/**
+ * The uses of environment variables in one file, in the order of the file.
+ */
 export function envVarUsesOfFile(file: SourceFile): readonly EnvVarUse[] {
-  const uses = [...usesOfKindOfFile(file)];
+  const uses = [..._usesOfKindOfFile(file)];
 
-  return uses.sort((a, b) => a.line - b.line);
+  return uses.sort((a: EnvVarUse, b: EnvVarUse) => a.line - b.line);
 }
 
-function usesOfKindOfFile(file: SourceFile): readonly EnvVarUse[] {
+function _usesOfKindOfFile(file: SourceFile): readonly EnvVarUse[] {
   const name = basename(file.path);
   const extension = extname(name);
 
-  if (SCRIPT_EXTENSIONS.has(extension)) return scriptUses(withoutComments(file));
+  if (SCRIPT_EXTENSIONS.has(extension)) return _scriptUses(_withoutComments(file));
 
   if (extension === '.sol' || name.endsWith('.sol.template')) {
-    return patternUses({ file: withoutComments(file), patterns: SOLIDITY_PATTERNS });
+    return _patternUses({
+      file: _withoutComments(file),
+      patterns: SOLIDITY_PATTERNS,
+    });
   }
 
-  if (extension === '.toml') return patternUses({ file, patterns: TOML_PATTERNS });
+  if (extension === '.toml')
+    return _patternUses({
+      file,
+      patterns: TOML_PATTERNS,
+    });
 
-  if (extension === '.yml' || extension === '.yaml') return workflowUses(file);
+  if (extension === '.yml' || extension === '.yaml') return _workflowUses(file);
 
-  if (name === 'Makefile') return patternUses({ file, patterns: MAKEFILE_PATTERNS });
+  if (name === 'Makefile')
+    return _patternUses({
+      file,
+      patterns: MAKEFILE_PATTERNS,
+    });
 
-  if (name === 'package.json') return npmScriptUses(file);
+  if (name === 'package.json') return _npmScriptUses(file);
 
-  if (name === '.env.example' || name === '.env.sample') return patternUses({ file, patterns: ENV_EXAMPLE_PATTERNS });
+  if (name === '.env.example' || name === '.env.sample')
+    return _patternUses({
+      file,
+      patterns: ENV_EXAMPLE_PATTERNS,
+    });
 
   return [];
 }
@@ -128,13 +188,16 @@ function usesOfKindOfFile(file: SourceFile): readonly EnvVarUse[] {
  * use, and every offset stays the one of the file. What stands in a text is kept as it is: a `//` or
  * a `/*` between quotes starts no comment, as in a URL or in a glob.
  */
-function withoutComments(file: SourceFile): SourceFile {
+function _withoutComments(file: SourceFile): SourceFile {
   const { text } = file;
   const kept: string[] = [];
   let index = 0;
 
   while (index < text.length) {
-    const end = endOfTextOrComment({ text, index });
+    const end = _endOfTextOrComment({
+      text,
+      index,
+    });
 
     if (end === undefined) {
       kept.push(text[index] ?? '');
@@ -147,7 +210,10 @@ function withoutComments(file: SourceFile): SourceFile {
     }
   }
 
-  return { path: file.path, text: kept.join('') };
+  return {
+    path: file.path,
+    text: kept.join(''),
+  };
 }
 
 type TextPosition = {
@@ -159,19 +225,33 @@ type TextPosition = {
  * Where the text between quotes, or the comment, that starts at a position ends. Undefined when
  * neither starts there.
  */
-function endOfTextOrComment(
-  position: TextPosition,
-): { readonly index: number; readonly isComment: boolean } | undefined {
+function _endOfTextOrComment(position: TextPosition):
+  | {
+      readonly index: number;
+      readonly isComment: boolean;
+    }
+  | undefined {
   const { text, index } = position;
   const two = text.slice(index, index + 2);
   const quote = text[index];
 
-  if (two === '//') return { index: endOrLength(text, text.indexOf('\n', index)), isComment: true };
+  if (two === '//')
+    return {
+      index: _endOrLength(text, text.indexOf('\n', index)),
+      isComment: true,
+    };
 
-  if (two === '/*') return { index: endOrLength(text, text.indexOf('*/', index + 2), 2), isComment: true };
+  if (two === '/*')
+    return {
+      index: _endOrLength(text, text.indexOf('*/', index + 2), 2),
+      isComment: true,
+    };
 
-  if (quote === '/' && startsRegularExpression(position))
-    return { index: endOfRegularExpression(position), isComment: false };
+  if (quote === '/' && _startsRegularExpression(position))
+    return {
+      index: _endOfRegularExpression(position),
+      isComment: false,
+    };
 
   if (quote !== "'" && quote !== '"' && quote !== '`') return undefined;
 
@@ -180,7 +260,10 @@ function endOfTextOrComment(
   // A quote that a backslash escapes does not end the text.
   while (end < text.length && text[end] !== quote) end += text[end] === '\\' ? 2 : 1;
 
-  return { index: Math.min(end + 1, text.length), isComment: false };
+  return {
+    index: Math.min(end + 1, text.length),
+    isComment: false,
+  };
 }
 
 /**
@@ -188,14 +271,16 @@ function endOfTextOrComment(
  * expression follows an opening bracket, an operator or a separator, never a value. A quote inside a
  * regular expression starts no text, so the expression is skipped as a whole.
  */
-function startsRegularExpression(position: TextPosition): boolean {
+function _startsRegularExpression(position: TextPosition): boolean {
   const before = position.text.slice(0, position.index).trimEnd();
 
   return before === '' || /[(,=:[!&|?{};]$/.test(before) || /\breturn$/.test(before);
 }
 
-/** The position after the regular expression that starts at a position. A slash inside `[...]` does not end it. */
-function endOfRegularExpression(position: TextPosition): number {
+/**
+ * The position after the regular expression that starts at a position. A slash inside `[...]` does not end it.
+ */
+function _endOfRegularExpression(position: TextPosition): number {
   const { text } = position;
   let end = position.index + 1;
   let inClass = false;
@@ -211,8 +296,10 @@ function endOfRegularExpression(position: TextPosition): number {
   return Math.min(end + 1, text.length);
 }
 
-/** The position after what was found, or the end of the text when it was not found. */
-function endOrLength(text: string, found: number, length = 0): number {
+/**
+ * The position after what was found, or the end of the text when it was not found.
+ */
+function _endOrLength(text: string, found: number, length = 0): number {
   return found === -1 ? text.length : found + length;
 }
 
@@ -223,15 +310,24 @@ type PatternUsesInput = {
   readonly text?: string | undefined;
 };
 
-function patternUses(input: PatternUsesInput): EnvVarUse[] {
+function _patternUses(input: PatternUsesInput): EnvVarUse[] {
   const { file, patterns } = input;
   const text = input.text ?? file.text;
 
-  return patterns.flatMap(({ kind, expression }) => {
-    return [...text.matchAll(expression)].flatMap((match) => {
+  return patterns.flatMap(({ kind, expression }: Pattern) => {
+    return [...text.matchAll(expression)].flatMap((match: RegExpExecArray) => {
       const name = match[1];
 
-      return name === undefined ? [] : [useAt({ file, name, kind, offset: match.index })];
+      return name === undefined
+        ? []
+        : [
+            _useAt({
+              file,
+              name,
+              kind,
+              offset: match.index,
+            }),
+          ];
     });
   });
 }
@@ -244,18 +340,31 @@ type UseAtInput = {
   readonly isPrefix?: boolean;
 };
 
-function useAt(input: UseAtInput): EnvVarUse {
+function _useAt(input: UseAtInput): EnvVarUse {
   const line = input.file.text.slice(0, input.offset).split('\n').length;
 
-  return { name: input.name, kind: input.kind, file: input.file.path, line, isPrefix: input.isPrefix ?? false };
+  return {
+    name: input.name,
+    kind: input.kind,
+    file: input.file.path,
+    line,
+    isPrefix: input.isPrefix ?? false,
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // TypeScript and JavaScript
 ////////////////////////////////////////////////////////////////////////////////
 
-function scriptUses(file: SourceFile): EnvVarUse[] {
-  return [...patternUses({ file, patterns: SCRIPT_PATTERNS }), ...declaredInConstants(file), ...setForAChild(file)];
+function _scriptUses(file: SourceFile): EnvVarUse[] {
+  return [
+    ..._patternUses({
+      file,
+      patterns: SCRIPT_PATTERNS,
+    }),
+    ..._declaredInConstants(file),
+    ..._setForAChild(file),
+  ];
 }
 
 /**
@@ -264,10 +373,10 @@ function scriptUses(file: SourceFile): EnvVarUse[] {
  * `const RPC_VARIABLE_OF_CHAIN_ID = new Map([[1, 'MAINNET_RPC_URL']])`. A constant whose identifier
  * also says `PREFIX` holds the start of a family of names.
  */
-function declaredInConstants(file: SourceFile): EnvVarUse[] {
+function _declaredInConstants(file: SourceFile): EnvVarUse[] {
   const declaration = /\bconst\s+([A-Z][A-Z0-9_]*)\b[^=;]*=([^;]*);/g;
 
-  return [...file.text.matchAll(declaration)].flatMap((match) => {
+  return [...file.text.matchAll(declaration)].flatMap((match: RegExpExecArray) => {
     const [, identifier = '', value = ''] = match;
 
     if (!VARIABLE_IDENTIFIER.test(identifier)) return [];
@@ -275,27 +384,48 @@ function declaredInConstants(file: SourceFile): EnvVarUse[] {
     const isPrefix = /(?:^|_)PREFIX(?:_|$)/.test(identifier);
     const expected = isPrefix ? DECLARED_PREFIX : DECLARED_NAME;
 
-    return [...value.matchAll(/['"]([A-Z][A-Z0-9_]*)['"]/g)].flatMap((literal) => {
+    return [...value.matchAll(/['"]([A-Z][A-Z0-9_]*)['"]/g)].flatMap((literal: RegExpExecArray) => {
       const name = literal[1] ?? '';
       const offset = match.index + match[0].indexOf(literal[0]);
 
-      return expected.test(name) ? [useAt({ file, name, kind: 'declared', offset, isPrefix })] : [];
+      return expected.test(name)
+        ? [
+            _useAt({
+              file,
+              name,
+              kind: 'declared',
+              offset,
+              isPrefix,
+            }),
+          ]
+        : [];
     });
   });
 }
 
-/** The names that a file sets in the environment of a process it starts, as `env: { ...process.env, NAME: value }`. */
-function setForAChild(file: SourceFile): EnvVarUse[] {
+/**
+ * The names that a file sets in the environment of a process it starts, as `env: { ...process.env, NAME: value }`.
+ */
+function _setForAChild(file: SourceFile): EnvVarUse[] {
   const environment = /\benv\s*:\s*\{([^}]*)\}/g;
 
-  return [...file.text.matchAll(environment)].flatMap((match) => {
+  return [...file.text.matchAll(environment)].flatMap((match: RegExpExecArray) => {
     const body = match[1] ?? '';
     const bodyOffset = match.index + match[0].indexOf(body);
 
-    return [...body.matchAll(new RegExp(`(?<![\\w.'"\\[])(${NAME})\\s*:`, 'g'))].flatMap((key) => {
+    return [...body.matchAll(new RegExp(`(?<![\\w.'"\\[])(${NAME})\\s*:`, 'g'))].flatMap((key: RegExpExecArray) => {
       const name = key[1];
 
-      return name === undefined ? [] : [useAt({ file, name, kind: 'set', offset: bodyOffset + key.index })];
+      return name === undefined
+        ? []
+        : [
+            _useAt({
+              file,
+              name,
+              kind: 'set',
+              offset: bodyOffset + key.index,
+            }),
+          ];
     });
   });
 }
@@ -303,17 +433,24 @@ function setForAChild(file: SourceFile): EnvVarUse[] {
 /**
  * The places where a script reads `process.env` with a name that is not written there: `process.env[x]`.
  * A constant whose identifier says that it holds the name of a variable is accepted, since
- * `declaredInConstants` finds the name where the constant is declared.
+ * `_declaredInConstants` finds the name where the constant is declared.
  */
 export function computedEnvReads(file: SourceFile): readonly ComputedEnvRead[] {
-  const { text } = withoutComments(file);
+  const { text } = _withoutComments(file);
   const computed = /process\.env\[\s*([^\]'"\s][^\]]*?)\s*\]/g;
 
-  return [...text.matchAll(computed)].flatMap((match) => {
+  return [...text.matchAll(computed)].flatMap((match: RegExpExecArray) => {
     const expression = match[1] ?? '';
     const isNamedConstant = /^[A-Z][A-Z0-9_]*$/.test(expression) && VARIABLE_IDENTIFIER.test(expression);
 
-    return isNamedConstant ? [] : [{ line: text.slice(0, match.index).split('\n').length, expression }];
+    return isNamedConstant
+      ? []
+      : [
+          {
+            line: text.slice(0, match.index).split('\n').length,
+            expression,
+          },
+        ];
   });
 }
 
@@ -328,32 +465,45 @@ export type ComputedEnvRead = {
 // npm scripts and GitHub workflows
 ////////////////////////////////////////////////////////////////////////////////
 
-/** The variables that the scripts of a package.json give to a command. Nothing else of the file is read. */
-function npmScriptUses(file: SourceFile): EnvVarUse[] {
-  return Object.entries(scriptsOfPackageJson(file.text)).flatMap(([script, command]) => {
+/**
+ * The variables that the scripts of a package.json give to a command. Nothing else of the file is read.
+ */
+function _npmScriptUses(file: SourceFile): EnvVarUse[] {
+  return Object.entries(_scriptsOfPackageJson(file.text)).flatMap(([script, command]: [string, string]) => {
     // The line of the script in the file: its key is written once, at the start of its line.
     const offset = Math.max(0, file.text.indexOf(`"${script}":`));
 
-    return patternUses({ file, patterns: NPM_SCRIPT_PATTERNS, text: `${command} ` }).map((use) => {
-      return { ...use, line: file.text.slice(0, offset).split('\n').length };
+    return _patternUses({
+      file,
+      patterns: NPM_SCRIPT_PATTERNS,
+      text: `${command} `,
+    }).map((use: EnvVarUse) => {
+      return {
+        ...use,
+        line: file.text.slice(0, offset).split('\n').length,
+      };
     });
   });
 }
 
-function scriptsOfPackageJson(text: string): Readonly<Record<string, string>> {
+function _scriptsOfPackageJson(text: string): Readonly<Record<string, string>> {
   try {
     const scripts: unknown = (JSON.parse(text) as { scripts?: unknown }).scripts;
     const entries = typeof scripts === 'object' && scripts !== null ? Object.entries(scripts) : [];
 
-    return Object.fromEntries(entries.filter((entry): entry is [string, string] => typeof entry[1] === 'string'));
+    return Object.fromEntries(
+      entries.filter((entry: [string, unknown]): entry is [string, string] => typeof entry[1] === 'string'),
+    );
   } catch {
     // Another check reports a package.json that is no JSON.
     return {};
   }
 }
 
-/** The keys under each `env:` of a workflow: the variables that a job or a step sets. */
-function workflowUses(file: SourceFile): EnvVarUse[] {
+/**
+ * The keys under each `env:` of a workflow: the variables that a job or a step sets.
+ */
+function _workflowUses(file: SourceFile): EnvVarUse[] {
   const lines = file.text.split('\n');
   const uses: EnvVarUse[] = [];
   let envIndent: number | undefined;
@@ -375,7 +525,14 @@ function workflowUses(file: SourceFile): EnvVarUse[] {
 
     const key = new RegExp(`^\\s+(${NAME}):`).exec(line)?.[1];
 
-    if (key !== undefined) uses.push({ name: key, kind: 'set', file: file.path, line: index + 1, isPrefix: false });
+    if (key !== undefined)
+      uses.push({
+        name: key,
+        kind: 'set',
+        file: file.path,
+        line: index + 1,
+        isPrefix: false,
+      });
   }
 
   return uses;
@@ -385,7 +542,9 @@ function workflowUses(file: SourceFile): EnvVarUse[] {
 // Shell scripts
 ////////////////////////////////////////////////////////////////////////////////
 
-/** True for a shell script: by its extension, or by its first line. */
+/**
+ * True for a shell script: by its extension, or by its first line.
+ */
 export function isShellScript(file: SourceFile): boolean {
   return extname(file.path) === '.sh' || SHELL_SHEBANG.test(file.text.slice(0, 80));
 }
@@ -405,41 +564,56 @@ export function shellEnvVarUses(scripts: readonly SourceFile[]): readonly EnvVar
     const folder = dirname(script.path);
     const assigned = assignedInFolder.get(folder) ?? new Set<string>();
 
-    for (const name of assignedInShell(withoutShellComments(script.text))) assigned.add(name);
+    for (const name of _assignedInShell(_withoutShellComments(script.text))) assigned.add(name);
 
     assignedInFolder.set(folder, assigned);
   }
 
-  return scripts.flatMap((file) => {
+  return scripts.flatMap((file: SourceFile) => {
     const assigned = assignedInFolder.get(dirname(file.path)) ?? new Set<string>();
-    const reads = patternUses({
+    const reads = _patternUses({
       file,
-      patterns: [{ kind: 'read', expression: new RegExp(`\\$\\{(${NAME}):?[-=?+]`, 'g') }],
+      patterns: [
+        {
+          kind: 'read',
+          expression: new RegExp(`\\$\\{(${NAME}):?[-=?+]`, 'g'),
+        },
+      ],
     });
-    const exports = patternUses({
+    const exports = _patternUses({
       file,
-      patterns: [{ kind: 'set', expression: new RegExp(`^\\s*export\\s+(${NAME})=`, 'gm') }],
+      patterns: [
+        {
+          kind: 'set',
+          expression: new RegExp(`^\\s*export\\s+(${NAME})=`, 'gm'),
+        },
+      ],
     });
 
-    return [...reads.filter((use) => !assigned.has(use.name)), ...exports];
+    return [...reads.filter((use: EnvVarUse) => !assigned.has(use.name)), ...exports];
   });
 }
 
-/** The script with each line that is a comment emptied: a usage line such as `# NAME=value ./script.sh` assigns nothing. */
-function withoutShellComments(text: string): string {
+/**
+ * The script with each line that is a comment emptied: a usage line such as `# NAME=value ./script.sh` assigns
+ * nothing.
+ */
+function _withoutShellComments(text: string): string {
   return text.replace(/^\s*#.*$/gm, '');
 }
 
-/** The variables that a shell script assigns itself, by a plain assignment, a `for`, or a `read`. */
-function assignedInShell(text: string): readonly string[] {
+/**
+ * The variables that a shell script assigns itself, by a plain assignment, a `for`, or a `read`.
+ */
+function _assignedInShell(text: string): readonly string[] {
   // An exported assignment is not counted: `export NAME=value` gives the variable to what the script starts.
   const assignments = [...text.matchAll(new RegExp(`(?<![\\w$\{])(?<!export\\s)(${NAME})=`, 'g'))];
   const loops = [...text.matchAll(new RegExp(`\\bfor\\s+(${NAME})\\s+in\\b`, 'g'))];
   const reads = [...text.matchAll(new RegExp(`\\bread\\s+(?:-\\w+\\s+)*((?:${NAME}\\s*)+)`, 'g'))];
 
   return [
-    ...assignments.map((match) => match[1] ?? ''),
-    ...loops.map((match) => match[1] ?? ''),
-    ...reads.flatMap((match) => (match[1] ?? '').trim().split(/\s+/)),
+    ...assignments.map((match: RegExpExecArray) => match[1] ?? ''),
+    ...loops.map((match: RegExpExecArray) => match[1] ?? ''),
+    ...reads.flatMap((match: RegExpExecArray) => (match[1] ?? '').trim().split(/\s+/)),
   ];
 }

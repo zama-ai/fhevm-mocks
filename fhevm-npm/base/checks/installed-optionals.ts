@@ -15,17 +15,20 @@
 // An installation root with no `node_modules` has not been installed, so there is nothing to check; it
 // is skipped rather than failed, which keeps the check usable on a tree that is only partly installed.
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import type { Violation } from '../diagnostics.ts';
 import type { LoadedPackage } from '../npm.ts';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { lockfilePath } from './package-names.ts';
 
 export const RULE = 'NR-93';
 
 /** The machine an install is checked against: `process.platform`, `process.arch`, and on Linux its libc. */
-export type Platform = { readonly os: string; readonly cpu: string; readonly libc?: 'glibc' | 'musl' };
+export type Platform = {
+  readonly os: string;
+  readonly cpu: string;
+  readonly libc?: 'glibc' | 'musl';
+};
 
 export type InstallReader = {
   /** The text of a file, or undefined when there is none. */
@@ -35,15 +38,23 @@ export type InstallReader = {
 };
 
 const DISK: InstallReader = {
-  read: (file) => (existsSync(file) ? readFileSync(file, 'utf8') : undefined),
+  read: (file: string) => (existsSync(file) ? readFileSync(file, 'utf8') : undefined),
   exists: existsSync,
 };
 
 export function currentPlatform(): Platform {
-  if (process.platform !== 'linux') return { os: process.platform, cpu: process.arch };
+  if (process.platform !== 'linux')
+    return {
+      os: process.platform,
+      cpu: process.arch,
+    };
   // The same test npm uses: a glibc runtime reports its version, musl reports none.
   const header = (process.report.getReport() as { header?: { glibcVersionRuntime?: string } }).header;
-  return { os: process.platform, cpu: process.arch, libc: header?.glibcVersionRuntime ? 'glibc' : 'musl' };
+  return {
+    os: process.platform,
+    cpu: process.arch,
+    libc: header?.glibcVersionRuntime ? 'glibc' : 'musl',
+  };
 }
 
 /**
@@ -53,13 +64,13 @@ export function currentPlatform(): Platform {
 export function fits(list: unknown, value: string | undefined): boolean {
   if (!Array.isArray(list) || list.length === 0) return true;
   if (value === undefined) return true;
-  const entries = list.filter((entry): entry is string => typeof entry === 'string');
+  const entries = list.filter((entry: unknown): entry is string => typeof entry === 'string');
   if (entries.includes(`!${value}`)) return false;
-  const positive = entries.filter((entry) => !entry.startsWith('!'));
+  const positive = entries.filter((entry: string) => !entry.startsWith('!'));
   return positive.length === 0 || positive.includes(value);
 }
 
-type LockNode = {
+export type LockNode = {
   readonly optional?: unknown;
   readonly devOptional?: unknown;
   readonly link?: unknown;
@@ -92,8 +103,8 @@ export function missingOptionals(
   return missing.sort();
 }
 
-function describe(platform: Platform): string {
-  return [platform.os, platform.cpu, platform.libc].filter((part) => part !== undefined).join('/');
+function _describe(platform: Platform): string {
+  return [platform.os, platform.cpu, platform.libc].filter((part: string | undefined) => part !== undefined).join('/');
 }
 
 export function validateInstalledOptionals(
@@ -121,6 +132,7 @@ export function validateInstalledOptionals(
       continue;
     }
 
+    // eslint-disable-next-line fhevm-devex/no-null-type
     const lockPackages = (parsed as { packages?: unknown } | null)?.packages;
     if (typeof lockPackages !== 'object' || lockPackages === null) {
       // lockfileVersion 1 has no `packages`, and no os/cpu per node: the check would pass vacuously.
@@ -132,14 +144,14 @@ export function validateInstalledOptionals(
       continue;
     }
 
-    for (const node of missingOptionals(lockPackages as Record<string, LockNode>, platform, (path) =>
+    for (const node of missingOptionals(lockPackages as Record<string, LockNode>, platform, (path: string) =>
       reader.exists(join(pkg.directory, path)),
     )) {
       violations.push({
         rule: RULE,
         packageKey: key,
         message:
-          `'${node}' is optional and fits ${describe(platform)}, but it is not installed. npm leaves out an ` +
+          `'${node}' is optional and fits ${_describe(platform)}, but it is not installed. npm leaves out an ` +
           `optional package whose download or install script failed, and still exits 0, so the install ` +
           `looked fine. Install again from the lockfile: 'npm ci' in ${pkg.key}`,
       });

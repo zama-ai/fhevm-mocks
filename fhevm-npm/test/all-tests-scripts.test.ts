@@ -19,13 +19,12 @@
 //    may stay uncalled: after a rotation, no test calls it any more.
 // 7. A script, with the scripts it runs, names the RPC variable of a chain only when its test declares
 //    that chain. `validate` checks the command of a test, and cannot see inside a script.
+import type { Test } from '../base/test-engine/inventory.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-
-import type { Test } from '../base/test-engine/inventory.ts';
 import { undeclaredRpcVariableLines } from '../base/test-engine/live-chains.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -44,6 +43,7 @@ const PREVIOUS_GENERATION = 'test-cleartext-v-prev';
 const CURRENT_GENERATION = 'test-cleartext-v-cur';
 
 type InventoryTest = Test;
+type NamedTest = InventoryTest & { readonly id: string };
 
 type ScriptCall = {
   readonly script: string;
@@ -58,31 +58,59 @@ type ScriptOwner = {
   readonly scripts: Readonly<Record<string, string>>;
 };
 
-function readJson<T>(path: string): T {
+function _readJson<T>(path: string): T {
   return JSON.parse(readFileSync(path, 'utf8')) as T;
 }
 
-const inventory = readJson<Record<string, InventoryTest | string>>(join(ROOT, 'ALL_TESTS.json'));
-const tests = Object.entries(inventory).flatMap(([id, entry]) => (typeof entry === 'string' ? [] : [{ id, ...entry }]));
+const inventory = _readJson<Record<string, InventoryTest | string>>(join(ROOT, 'ALL_TESTS.json'));
+const tests = Object.entries(inventory).flatMap(([id, entry]: [string, string | Test]) =>
+  typeof entry === 'string'
+    ? []
+    : [
+        {
+          id,
+          ...entry,
+        },
+      ],
+);
 
-/** Every package.json of the workspace, the root included. */
-function allPackages(): readonly ScriptOwner[] {
-  const root = readJson<{ workspaces: readonly string[]; scripts: Record<string, string> }>(join(ROOT, 'package.json'));
-  const members = root.workspaces.map((folder) => {
-    const packageJson = readJson<{ name: string; scripts?: Record<string, string> }>(
-      join(ROOT, folder, 'package.json'),
-    );
+/**
+ * Every package.json of the workspace, the root included.
+ */
+function _allPackages(): readonly ScriptOwner[] {
+  const root = _readJson<{
+    workspaces: readonly string[];
+    scripts: Record<string, string>;
+  }>(join(ROOT, 'package.json'));
+  const members = root.workspaces.map((folder: string) => {
+    const packageJson = _readJson<{
+      name: string;
+      scripts?: Record<string, string>;
+    }>(join(ROOT, folder, 'package.json'));
 
-    return { key: packageJson.name, workspace: packageJson.name, scripts: packageJson.scripts ?? {} };
+    return {
+      key: packageJson.name,
+      workspace: packageJson.name,
+      scripts: packageJson.scripts ?? {},
+    };
   });
 
-  return [{ key: '(root)', workspace: undefined, scripts: root.scripts }, ...members];
+  return [
+    {
+      key: '(root)',
+      workspace: undefined,
+      scripts: root.scripts,
+    },
+    ...members,
+  ];
 }
 
-const packages = allPackages();
+const packages = _allPackages();
 
 /** The package.json files that have a script of the test engine. */
-const owners = packages.filter((owner) => Object.keys(owner.scripts).some((script) => script.startsWith(PREFIX)));
+const owners = packages.filter((owner: ScriptOwner) =>
+  Object.keys(owner.scripts).some((script: string) => script.startsWith(PREFIX)),
+);
 
 type ExpandInput = {
   readonly owner: ScriptOwner;
@@ -91,8 +119,10 @@ type ExpandInput = {
   readonly seen: Set<string>;
 };
 
-/** The text of a script, followed by the text of each script it runs with `npm run`, in any package. */
-function expandedScript(input: ExpandInput): string {
+/**
+ * The text of a script, followed by the text of each script it runs with `npm run`, in any package.
+ */
+function _expandedScript(input: ExpandInput): string {
   const body = input.owner.scripts[input.script];
   const key = `${input.owner.key}\0${input.script}`;
 
@@ -100,31 +130,50 @@ function expandedScript(input: ExpandInput): string {
 
   input.seen.add(key);
 
-  const nested = [...body.matchAll(/npm run (?:--silent )?(\S+)(?: -w (\S+))?/g)].map((match) => {
-    const owner = match[2] === undefined ? input.owner : packages.find((one) => one.workspace === match[2]);
+  const nested = [...body.matchAll(/npm run (?:--silent )?(\S+)(?: -w (\S+))?/g)].map((match: RegExpExecArray) => {
+    const owner =
+      match[2] === undefined ? input.owner : packages.find((one: ScriptOwner) => one.workspace === match[2]);
 
-    return owner === undefined ? '' : expandedScript({ owner, script: match[1]!, seen: input.seen });
+    return owner === undefined
+      ? ''
+      : _expandedScript({
+          owner,
+          script: match[1]!,
+          seen: input.seen,
+        });
   });
 
   return [body, ...nested].join('\n');
 }
 
-/** The script that a command calls, if it is a call of the convention. */
-function scriptCall(input: { readonly command: string; readonly listed: boolean }): ScriptCall | undefined {
+/**
+ * The script that a command calls, if it is a call of the convention.
+ */
+function _scriptCall(input: { readonly command: string; readonly listed: boolean }): ScriptCall | undefined {
   const head = input.listed ? `${LIST_VARIABLE} ` : '';
   const match = new RegExp(`^${head}npm run --silent (${PREFIX}\\S+)(?: -w (\\S+))?$`).exec(input.command);
 
-  return match === null ? undefined : { script: match[1]!, workspace: match[2] };
+  return match === null
+    ? undefined
+    : {
+        script: match[1]!,
+        workspace: match[2],
+      };
 }
 
-function ownerOf(workspace: string | undefined): ScriptOwner | undefined {
-  return owners.find((owner) => owner.workspace === workspace);
+function _ownerOf(workspace: string | undefined): ScriptOwner | undefined {
+  return owners.find((owner: ScriptOwner) => owner.workspace === workspace);
 }
 
-/** The ID of the main test of each owner: the test that calls its `suite` script. */
-function mainTestOf(owner: ScriptOwner): string | undefined {
-  const main = tests.find((one) => {
-    const call = scriptCall({ command: one.command, listed: false });
+/**
+ * The ID of the main test of each owner: the test that calls its `suite` script.
+ */
+function _mainTestOf(owner: ScriptOwner): string | undefined {
+  const main = tests.find((one: NamedTest) => {
+    const call = _scriptCall({
+      command: one.command,
+      listed: false,
+    });
 
     return call !== undefined && call.workspace === owner.workspace && call.script === `${PREFIX}${SUITE}`;
   });
@@ -135,23 +184,29 @@ function mainTestOf(owner: ScriptOwner): string | undefined {
 ////////////////////////////////////////////////////////////////////////////////
 
 test('each owner of scripts of the test engine has a main test, which calls its suite script', () => {
-  assert.ok(owners.length >= 3, `found ${owners.map((owner) => owner.key).join(', ')}`);
+  assert.ok(owners.length >= 3, `found ${owners.map((owner: ScriptOwner) => owner.key).join(', ')}`);
 
-  for (const owner of owners) assert.notEqual(mainTestOf(owner), undefined, owner.key);
+  for (const owner of owners) assert.notEqual(_mainTestOf(owner), undefined, owner.key);
 });
 
 test('every test of a package with a suite script calls one script, named after its ID', () => {
   for (const owner of owners) {
-    const main = mainTestOf(owner)!;
-    const ofPackage = tests.filter((one) => one.id === main || one.id.startsWith(`${main}-`));
+    const main = _mainTestOf(owner)!;
+    const ofPackage = tests.filter((one: NamedTest) => one.id === main || one.id.startsWith(`${main}-`));
 
     for (const one of ofPackage) {
       const name = one.id === main ? SUITE : one.id.slice(main.length + 1);
-      const call = scriptCall({ command: one.command, listed: false });
+      const call = _scriptCall({
+        command: one.command,
+        listed: false,
+      });
 
       assert.deepEqual(
         call,
-        { script: `${PREFIX}${name}`, workspace: owner.workspace },
+        {
+          script: `${PREFIX}${name}`,
+          workspace: owner.workspace,
+        },
         `${one.id}: its command must be 'npm run --silent ${PREFIX}${name}${owner.workspace === undefined ? '' : ` -w ${owner.workspace}`}'`,
       );
       assert.ok(owner.scripts[call.script] !== undefined, `${one.id}: ${owner.key} has no script ${call.script}`);
@@ -161,17 +216,26 @@ test('every test of a package with a suite script calls one script, named after 
 
 test('the list command of a test calls the same script, or its forge part, with FHEVM_TEST_LIST=1', () => {
   for (const one of tests) {
-    const call = scriptCall({ command: one.command, listed: false });
+    const call = _scriptCall({
+      command: one.command,
+      listed: false,
+    });
 
     if (call === undefined || one.list === undefined) continue;
 
-    const owner = ownerOf(call.workspace)!;
+    const owner = _ownerOf(call.workspace)!;
     const forgePart = `${call.script}${FORGE_PART}`;
     const expected = owner.scripts[forgePart] === undefined ? call.script : forgePart;
 
     assert.deepEqual(
-      scriptCall({ command: one.list, listed: true }),
-      { script: expected, workspace: call.workspace },
+      _scriptCall({
+        command: one.list,
+        listed: true,
+      }),
+      {
+        script: expected,
+        workspace: call.workspace,
+      },
       one.id,
     );
   }
@@ -180,8 +244,11 @@ test('the list command of a test calls the same script, or its forge part, with 
 test('a forge part is called by its script, and every script of the test engine is called by a test', () => {
   for (const owner of owners) {
     const called = new Set(
-      tests.flatMap((one) => {
-        const call = scriptCall({ command: one.command, listed: false });
+      tests.flatMap((one: NamedTest) => {
+        const call = _scriptCall({
+          command: one.command,
+          listed: false,
+        });
 
         return call !== undefined && call.workspace === owner.workspace ? [call.script] : [];
       }),
@@ -191,7 +258,7 @@ test('a forge part is called by its script, and every script of the test engine 
       if (!script.startsWith(PREFIX)) continue;
 
       // After a rotation, the upgrade script of the previous generation stays, and no test calls it.
-      if (script === UPGRADE && mainTestOf(owner) === PREVIOUS_GENERATION) continue;
+      if (script === UPGRADE && _mainTestOf(owner) === PREVIOUS_GENERATION) continue;
 
       if (script.endsWith(FORGE_PART)) {
         const whole = script.slice(0, -FORGE_PART.length);
@@ -209,30 +276,48 @@ test('a forge part is called by its script, and every script of the test engine 
 // chain has left that generation: it will not come back, and such a run could only fail.
 test('the previous generation has, in the root package.json, the script names of the current generation, upgrade and -latest apart', () => {
   const namesOf = (main: string): readonly string[] => {
-    const owner = owners.find((one) => mainTestOf(one) === main);
+    const owner = owners.find((one: ScriptOwner) => _mainTestOf(one) === main);
 
     assert.ok(owner !== undefined, `no package has the main test ${main}`);
 
     return Object.keys(owner.scripts)
-      .filter((script) => script.startsWith(PREFIX) && script !== UPGRADE && !script.endsWith(LATEST_SUFFIX))
+      .filter((script: string) => script.startsWith(PREFIX) && script !== UPGRADE && !script.endsWith(LATEST_SUFFIX))
       .sort();
   };
 
-  assert.equal(owners.find((owner) => mainTestOf(owner) === PREVIOUS_GENERATION)?.workspace, undefined);
+  assert.equal(owners.find((owner: ScriptOwner) => _mainTestOf(owner) === PREVIOUS_GENERATION)?.workspace, undefined);
   assert.deepEqual(namesOf(PREVIOUS_GENERATION), namesOf(CURRENT_GENERATION));
-  assert.ok(owners.some((owner) => mainTestOf(owner) === CURRENT_GENERATION && owner.scripts[UPGRADE] !== undefined));
+  assert.ok(
+    owners.some(
+      (owner: ScriptOwner) => _mainTestOf(owner) === CURRENT_GENERATION && owner.scripts[UPGRADE] !== undefined,
+    ),
+  );
 });
 
 test('a script names the RPC variable of a chain only when its test declares that chain', () => {
-  const lines = tests.flatMap((one) => {
-    const call = scriptCall({ command: one.command, listed: false });
-    const owner = call === undefined ? undefined : packages.find((pkg) => pkg.workspace === call.workspace);
+  const lines = tests.flatMap((one: NamedTest) => {
+    const call = _scriptCall({
+      command: one.command,
+      listed: false,
+    });
+    const owner =
+      call === undefined ? undefined : packages.find((pkg: ScriptOwner) => pkg.workspace === call.workspace);
 
     if (call === undefined || owner === undefined) return [];
 
-    const text = expandedScript({ owner, script: call.script, seen: new Set() });
+    const text = _expandedScript({
+      owner,
+      script: call.script,
+      seen: new Set(),
+    });
 
-    return undeclaredRpcVariableLines({ id: one.id, test: { ...one, command: text } });
+    return undeclaredRpcVariableLines({
+      id: one.id,
+      test: {
+        ...one,
+        command: text,
+      },
+    });
   });
 
   assert.deepEqual(lines, []);

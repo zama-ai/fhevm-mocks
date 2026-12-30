@@ -1,6 +1,9 @@
 import { createServer } from 'node:net';
 
-/** The ports this engine process already gave to a node. A port is given once, so two nodes of a run never get the same one. */
+/**
+ * The ports this engine process already gave to a node. A port is given once, so two nodes of a run never get the
+ * same one.
+ */
 const givenPorts = new Set<number>();
 
 /**
@@ -13,7 +16,7 @@ const givenPorts = new Set<number>();
  */
 export async function freePort(host: string): Promise<number> {
   for (;;) {
-    const port = await portFromTheSystem(host);
+    const port = await _portFromTheSystem(host);
 
     if (!givenPorts.has(port)) {
       givenPorts.add(port);
@@ -23,18 +26,26 @@ export async function freePort(host: string): Promise<number> {
   }
 }
 
-function portFromTheSystem(host: string): Promise<number> {
-  return new Promise((resolvePort, rejectPort) => {
-    const server = createServer();
+function _portFromTheSystem(host: string): Promise<number> {
+  return new Promise(
+    (resolvePort: (value: number | PromiseLike<number>) => void, rejectPort: (reason: unknown) => void) => {
+      const server = createServer();
 
-    server.once('error', rejectPort);
-    server.listen({ port: 0, host }, () => {
-      const address = server.address();
+      server.once('error', rejectPort);
+      server.listen(
+        {
+          port: 0,
+          host,
+        },
+        () => {
+          const address = server.address();
 
-      server.close(() => {
-        if (typeof address === 'object' && address !== null) resolvePort(address.port);
-        else rejectPort(new Error('The operating system gave no port.'));
-      });
-    });
-  });
+          server.close(() => {
+            if (typeof address === 'object' && address !== null) resolvePort(address.port);
+            else rejectPort(new Error('The operating system gave no port.'));
+          });
+        },
+      );
+    },
+  );
 }

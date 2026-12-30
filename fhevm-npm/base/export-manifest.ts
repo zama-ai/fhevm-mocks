@@ -12,7 +12,11 @@ const valueKindSchema = z.enum(valueKinds);
 const comments = { '//': commentSchema.optional() };
 
 const typeExportEntrySchema = z
-  .object({ ...comments, name: z.string().regex(IDENTIFIER), comment: z.array(z.string()).optional() })
+  .object({
+    ...comments,
+    name: z.string().regex(IDENTIFIER),
+    comment: z.array(z.string()).optional(),
+  })
   .strict();
 
 const valueExportEntrySchema = z
@@ -25,12 +29,20 @@ const valueExportEntrySchema = z
     comment: z.array(z.string()).optional(),
   })
   .strict()
-  .superRefine((entry, context) => {
+  .superRefine((entry: ValueExportEntry, context: z.RefinementCtx<ValueExportEntry>) => {
     if (entry.kind !== 'array' && entry.element !== undefined) {
-      context.addIssue({ code: 'custom', path: ['element'], message: "is valid only when kind is 'array'" });
+      context.addIssue({
+        code: 'custom',
+        path: ['element'],
+        message: "is valid only when kind is 'array'",
+      });
     }
     if (entry.kind === 'array' && entry.member !== undefined) {
-      context.addIssue({ code: 'custom', path: ['member'], message: "cannot be combined with kind 'array'" });
+      context.addIssue({
+        code: 'custom',
+        path: ['member'],
+        message: "cannot be combined with kind 'array'",
+      });
     }
   });
 
@@ -70,9 +82,13 @@ const exportManifestSchema = z
             esm: z.string().regex(OUTPUT_PATH, 'must be a safe path relative to the export manifest').optional(),
           })
           .strict()
-          .refine((tests) => tests.cjs !== undefined || tests.esm !== undefined, {
-            message: 'must define at least one of cjs or esm',
-          }),
+          .refine(
+            (tests: { readonly cjs?: string | undefined; readonly esm?: string | undefined }) =>
+              tests.cjs !== undefined || tests.esm !== undefined,
+            {
+              message: 'must define at least one of cjs or esm',
+            },
+          ),
         // The package's own harness test project, which runs vitest rather than node:test — so this
         // output is emitted in vitest's dialect. Optional: a package need not have one.
         test: z.string().regex(OUTPUT_PATH, 'must be a safe path relative to the export manifest').optional(),
@@ -93,32 +109,54 @@ const exportManifestSchema = z
               })
               .strict(),
           )
-          .superRefine(uniqueBy('name')),
+          .superRefine(_uniqueBy('name')),
         values: z
-          .array(z.object({ ...comments, type: z.string().regex(IDENTIFIER), dummy: linesSchema }).strict())
-          .superRefine(uniqueBy('type')),
+          .array(
+            z
+              .object({
+                ...comments,
+                type: z.string().regex(IDENTIFIER),
+                dummy: linesSchema,
+              })
+              .strict(),
+          )
+          .superRefine(_uniqueBy('type')),
       })
       .strict(),
   })
   .strict()
-  .superRefine((manifest, context) => {
-    const exports = manifest.blocks.flatMap((block) => block.exports.map((entry) => entry.name));
-    addDuplicates(exports, context, ['blocks'], 'export names must be unique across all blocks');
+  .superRefine((manifest: ExportManifest, context: z.RefinementCtx<ExportManifest>) => {
+    const exports = manifest.blocks.flatMap((block: ExportBlock) =>
+      block.exports.map((entry: ExportEntry) => entry.name),
+    );
+    _addDuplicates({
+      values: exports,
+      context,
+      path: ['blocks'],
+      message: 'export names must be unique across all blocks',
+    });
 
     const outputPaths = [
       manifest.outputs.exports,
       manifest.outputs.testConsumers.cjs,
       manifest.outputs.testConsumers.esm,
       manifest.outputs.test,
-    ].filter((path): path is string => path !== undefined);
-    addDuplicates(outputPaths, context, ['outputs'], 'output paths must be unique');
+    ].filter((path: string | undefined): path is string => path !== undefined);
+    _addDuplicates({
+      values: outputPaths,
+      context,
+      path: ['outputs'],
+      message: 'output paths must be unique',
+    });
 
     const declaredTypes = manifest.blocks
-      .filter((block) => block.typeOnly)
-      .flatMap((block) => block.exports.map((entry) => entry.name));
-    const sampledTypes = manifest.dummies.values.map((value) => value.type);
-    const missing = declaredTypes.filter((name) => !sampledTypes.includes(name));
-    const orphaned = sampledTypes.filter((name) => !declaredTypes.includes(name));
+      .filter((block: ExportBlock) => block.typeOnly)
+      .flatMap((block: Extract<ExportBlock, { typeOnly: true }>) =>
+        block.exports.map((entry: TypeExportEntry) => entry.name),
+      );
+    const sampledTypes = manifest.dummies.values.map((value: DummyValue) => value.type);
+    const missing = declaredTypes.filter((name: string) => !sampledTypes.includes(name));
+    const orphaned = sampledTypes.filter((name: string) => !declaredTypes.includes(name));
     if (missing.length > 0) {
       context.addIssue({
         code: 'custom',
@@ -139,6 +177,10 @@ export type ValueKind = (typeof valueKinds)[number];
 export type ExportManifest = z.infer<typeof exportManifestSchema>;
 export type ExportBlock = ExportManifest['blocks'][number];
 export type ExportEntry = ExportBlock['exports'][number];
+export type DummyPreamble = ExportManifest['dummies']['preamble'][number];
+export type DummyValue = ExportManifest['dummies']['values'][number];
+type TypeExportEntry = z.infer<typeof typeExportEntrySchema>;
+type ValueExportEntry = z.infer<typeof valueExportEntrySchema>;
 
 export class ExportManifestValidationError extends Error {
   constructor(file: string, message: string) {
@@ -158,31 +200,40 @@ export function loadExportManifest(file: string): ExportManifest {
   try {
     value = JSON.parse(readFileSync(file, 'utf8')) as unknown;
   } catch (error) {
-    throw new ExportManifestValidationError(file, `unable to parse JSON: ${errorMessage(error)}`);
+    throw new ExportManifestValidationError(file, `unable to parse JSON: ${_errorMessage(error)}`);
   }
   return parseExportManifest(value, file);
 }
 
-function uniqueBy<Key extends string>(key: Key) {
+function _uniqueBy<Key extends string>(key: Key) {
   return (values: readonly Record<Key, string>[], context: z.RefinementCtx): void => {
-    addDuplicates(
-      values.map((value) => value[key]),
+    _addDuplicates({
+      values: values.map((value: Record<Key, string>) => value[key]),
       context,
-      [],
-      `must not contain duplicate '${key}' values`,
-    );
+      path: [],
+      message: `must not contain duplicate '${key}' values`,
+    });
   };
 }
 
-function addDuplicates(
-  values: readonly string[],
-  context: z.RefinementCtx,
-  path: readonly PropertyKey[],
-  message: string,
-): void {
-  if (new Set(values).size !== values.length) context.addIssue({ code: 'custom', path: [...path], message });
+type AddDuplicatesParameters = {
+  readonly values: readonly string[];
+  readonly context: z.RefinementCtx;
+  readonly path: readonly PropertyKey[];
+  readonly message: string;
+};
+
+function _addDuplicates(params: AddDuplicatesParameters): void {
+  const { values, context, path, message } = params;
+
+  if (new Set(values).size !== values.length)
+    context.addIssue({
+      code: 'custom',
+      path: [...path],
+      message,
+    });
 }
 
-function errorMessage(error: unknown): string {
+function _errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

@@ -1,17 +1,11 @@
-import { resolve } from 'node:path';
-
-import type { NpmManifest } from '../../manifest.ts';
+import type { GenerationPair, NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
+import type { DependencyDeclaration, DependencyMap, LoadedPackage } from '../npm.ts';
+import { resolve } from 'node:path';
 import { packageJsonPath } from './package-names.ts';
 import { CLEARTEXT_CONFIG_FILE } from '../generate-cleartext-config.ts';
 import { GENERATION_NAME_SOURCE } from '../generation-names.ts';
-import {
-  type DependencyDeclaration,
-  type DependencyMap,
-  type LoadedPackage,
-  dependencyDeclarations,
-  isExactVersion,
-} from '../npm.ts';
+import { dependencyDeclarations, isExactVersion } from '../npm.ts';
 
 /**
  * Which generation of a family an inventory key belongs to, if any.
@@ -29,22 +23,26 @@ export type GenerationFamily = {
 };
 
 export function generationFamilies(manifest: NpmManifest): readonly GenerationFamily[] {
-  return Object.entries(manifest.generations ?? {}).map(([family, pair]) => ({
+  return Object.entries(manifest.generations ?? {}).map(([family, pair]: [string, GenerationPair]) => ({
     family,
     current: pair.current,
     previous: pair.previous,
   }));
 }
 
-/** The generation `key` belongs to within `family`, or undefined when it is not a family package at all. */
+/**
+ * The generation `key` belongs to within `family`, or undefined when it is not a family package at all.
+ */
 export function generationOf(family: GenerationFamily, key: string): Generation | undefined {
-  if (isAtOrBelow(key, family.current)) return 'current';
-  if (family.previous !== undefined && isAtOrBelow(key, family.previous)) return 'previous';
+  if (_isAtOrBelow(key, family.current)) return 'current';
+  if (family.previous !== undefined && _isAtOrBelow(key, family.previous)) return 'previous';
   if (key.startsWith(`./${family.family}/`)) return 'other';
   return undefined;
 }
 
-/** The directory basenames of a family's live generations: `<vN>`, and `<vN-1>` when there is one. */
+/**
+ * The directory basenames of a family's live generations: `<vN>`, and `<vN-1>` when there is one.
+ */
 export function liveGenerationNames(family: GenerationFamily): readonly string[] {
   const basename = (key: string): string => key.slice(key.lastIndexOf('/') + 1);
   return family.previous === undefined
@@ -69,28 +67,42 @@ export function validateGenerationDependencies(
 ): readonly Violation[] {
   const violations: Violation[] = [];
   for (const family of generationFamilies(manifest)) {
-    const familyPackages = packages.filter((pkg) => generationOf(family, pkg.key) !== undefined);
+    const familyPackages = packages.filter((pkg: LoadedPackage) => generationOf(family, pkg.key) !== undefined);
     if (familyPackages.length === 0) continue;
     for (const source of packages) {
-      validateSourceEdges(source, dependencyDeclarations(source.packageJson), familyPackages, family, '', violations);
+      _validateSourceEdges({
+        source,
+        declarations: dependencyDeclarations(source.packageJson),
+        familyPackages,
+        family,
+        prefix: '',
+        violations,
+      });
     }
   }
   return violations;
 }
+
+export type ValidateGenerationMirrorPatchParameters = {
+  readonly manifest: NpmManifest;
+  readonly packages: readonly LoadedPackage[];
+  readonly templateKey: string;
+  readonly injected: {
+    readonly dependencies?: DependencyMap;
+    readonly devDependencies?: DependencyMap;
+  };
+  readonly patchLabel: string;
+};
 
 /**
  * Rule NR-22, for a dependency that is not in any committed package.json: the spec a mirror patch
  * INJECTS into a rendered manifest. The patch's output is resolved as if it were declared by the
  * template package it targets, so a pin left on <vN-1> fails here rather than in the published mirror.
  */
-export function validateGenerationMirrorPatch(
-  manifest: NpmManifest,
-  packages: readonly LoadedPackage[],
-  templateKey: string,
-  injected: { readonly dependencies?: DependencyMap; readonly devDependencies?: DependencyMap },
-  patchLabel: string,
-): readonly Violation[] {
-  const template = packages.find((pkg) => pkg.key === templateKey);
+export function validateGenerationMirrorPatch(params: ValidateGenerationMirrorPatchParameters): readonly Violation[] {
+  const { manifest, packages, templateKey, injected, patchLabel } = params;
+
+  const template = packages.find((pkg: LoadedPackage) => pkg.key === templateKey);
   if (template === undefined) {
     return [
       {
@@ -101,12 +113,12 @@ export function validateGenerationMirrorPatch(
     ];
   }
   const declarations: DependencyDeclaration[] = [
-    ...Object.entries(injected.dependencies ?? {}).map(([name, spec]) => ({
+    ...Object.entries(injected.dependencies ?? {}).map(([name, spec]: [string, string]) => ({
       field: 'dependencies' as const,
       name,
       spec,
     })),
-    ...Object.entries(injected.devDependencies ?? {}).map(([name, spec]) => ({
+    ...Object.entries(injected.devDependencies ?? {}).map(([name, spec]: [string, string]) => ({
       field: 'devDependencies' as const,
       name,
       spec,
@@ -114,9 +126,16 @@ export function validateGenerationMirrorPatch(
   ];
   const violations: Violation[] = [];
   for (const family of generationFamilies(manifest)) {
-    const familyPackages = packages.filter((pkg) => generationOf(family, pkg.key) !== undefined);
+    const familyPackages = packages.filter((pkg: LoadedPackage) => generationOf(family, pkg.key) !== undefined);
     if (familyPackages.length === 0) continue;
-    validateSourceEdges(template, declarations, familyPackages, family, `${patchLabel}: `, violations);
+    _validateSourceEdges({
+      source: template,
+      declarations,
+      familyPackages,
+      family,
+      prefix: `${patchLabel}: `,
+      violations,
+    });
   }
   return violations;
 }
@@ -153,8 +172,8 @@ export function validateGenerationVendoredDestinations(
   const violations: Violation[] = [];
   for (const family of generationFamilies(manifest)) {
     for (const destination of destinations) {
-      const targets = destination.to.flatMap((to) => {
-        const parsed = parseFamilyDestination(family, to);
+      const targets = destination.to.flatMap((to: string) => {
+        const parsed = _parseFamilyDestination(family, to);
         return parsed === undefined ? [] : [parsed];
       });
       if (targets.length === 0) continue;
@@ -166,16 +185,16 @@ export function validateGenerationVendoredDestinations(
           packageKey: './npm-manifest.json',
           message:
             `vendored destination '${target.to}' is under ${family.family} ` +
-            `but not under ${liveDescription(family)}; retarget it to a live generation`,
+            `but not under ${_liveDescription(family)}; retarget it to a live generation`,
         });
       }
 
       // An entry whose family targets are ALL retired is already fully reported above: 'retarget it to a
       // live generation' says everything, and demanding each live generation of it too would triple the
       // noise for one stale line.
-      if (!targets.some((target) => target.generation !== 'other')) continue;
+      if (!targets.some((target: FamilyDestination) => target.generation !== 'other')) continue;
 
-      const faces = [...new Set(targets.map((target) => target.face))].sort();
+      const faces = [...new Set(targets.map((target: FamilyDestination) => target.face))].sort();
       if (faces.length > 1) {
         violations.push({
           rule: 'NR-23',
@@ -191,8 +210,8 @@ export function validateGenerationVendoredDestinations(
       if (face === undefined) continue;
 
       // Judged by SOURCE names: a renamed copy lands under a stable name, and the generation is in the source.
-      const sources = (destination.files ?? []).map((file) => destination.renamed?.[file] ?? file);
-      const scoped = scopedGenerations(family, sources);
+      const sources = (destination.files ?? []).map((file: string) => destination.renamed?.[file] ?? file);
+      const scoped = _scopedGenerations(family, sources);
       if (scoped.size > 1 || (scoped.size === 1 && sources.length > scoped.values().next().value!.length)) {
         violations.push({
           rule: 'NR-23',
@@ -215,7 +234,7 @@ export function validateGenerationVendoredDestinations(
               `a face named for a generation is copied into that generation alone`,
           });
         }
-        if (!targets.some((target) => target.generationKey === scopedTo)) {
+        if (!targets.some((target: FamilyDestination) => target.generationKey === scopedTo)) {
           violations.push({
             rule: 'NR-23',
             packageKey: './npm-manifest.json',
@@ -227,14 +246,14 @@ export function validateGenerationVendoredDestinations(
         continue;
       }
 
-      for (const generationKey of liveGenerationKeys(family)) {
-        if (targets.some((target) => target.generationKey === generationKey)) continue;
+      for (const generationKey of _liveGenerationKeys(family)) {
+        if (targets.some((target: FamilyDestination) => target.generationKey === generationKey)) continue;
         violations.push({
           rule: 'NR-23',
           packageKey: './npm-manifest.json',
           message:
             `no vendored destination '${generationKey.slice(2)}/${face}'; ` +
-            `${roleOf(family, generationKey)} receives no copy of that face and no byte comparison, ` +
+            `${_roleOf(family, generationKey)} receives no copy of that face and no byte comparison, ` +
             `so its committed copy would drift unnoticed`,
         });
       }
@@ -251,7 +270,7 @@ const SCOPED_FILE = new RegExp(`-(${GENERATION_NAME_SOURCE})\\.[^.]+$`);
  * files that name none are not in the map. `cleartext-config-v14.ts` → `./host-contracts-cleartext/v14`, and
  * `cleartext-config-v1.0.ts` → `./host-contracts-cleartext/v1.0`.
  */
-function scopedGenerations(family: GenerationFamily, files: readonly string[]): Map<string, string[]> {
+function _scopedGenerations(family: GenerationFamily, files: readonly string[]): Map<string, string[]> {
   const scoped = new Map<string, string[]>();
   for (const file of files) {
     const match = SCOPED_FILE.exec(file);
@@ -270,22 +289,29 @@ type FamilyDestination = {
   readonly face: string;
 };
 
-function parseFamilyDestination(family: GenerationFamily, to: string): FamilyDestination | undefined {
+function _parseFamilyDestination(family: GenerationFamily, to: string): FamilyDestination | undefined {
   const key = `./${to}`;
   const generation = generationOf(family, key);
   if (generation === undefined) return undefined;
   const prefix = `./${family.family}/`;
   const [directory, ...rest] = key.slice(prefix.length).split('/');
   if (directory === undefined || rest.length === 0) return undefined;
-  return { to, generation, generationKey: `${prefix}${directory}`, face: rest.join('/') };
+  return {
+    to,
+    generation,
+    generationKey: `${prefix}${directory}`,
+    face: rest.join('/'),
+  };
 }
 
-/** The live generations' keys, <vN> first. */
-function liveGenerationKeys(family: GenerationFamily): readonly string[] {
+/**
+ * The live generations' keys, <vN> first.
+ */
+function _liveGenerationKeys(family: GenerationFamily): readonly string[] {
   return family.previous === undefined ? [family.current] : [family.current, family.previous];
 }
 
-function roleOf(family: GenerationFamily, generationKey: string): string {
+function _roleOf(family: GenerationFamily, generationKey: string): string {
   return generationKey === family.current ? `V(N) '${family.current}'` : `V(N-1) '${generationKey}'`;
 }
 
@@ -304,7 +330,7 @@ export function validateGenerationCleartextConfig(
   family: string,
   generations: readonly string[],
 ): readonly Violation[] {
-  const target = generationFamilies(manifest).find((candidate) => candidate.family === family);
+  const target = generationFamilies(manifest).find((candidate: GenerationFamily) => candidate.family === family);
   if (target === undefined) return [];
   const live = liveGenerationNames(target);
   const violations: Violation[] = [];
@@ -339,21 +365,37 @@ export function validateGenerationCleartextConfig(
 export function validateGenerationMemberFlags(manifest: NpmManifest): readonly Violation[] {
   const violations: Violation[] = [];
   for (const family of generationFamilies(manifest)) {
-    validatePayloadMembership(manifest, family, family.current, true, violations);
+    _validatePayloadMembership({
+      manifest,
+      family,
+      generationKey: family.current,
+      expected: true,
+      violations,
+    });
     if (family.previous !== undefined) {
-      validatePayloadMembership(manifest, family, family.previous, false, violations);
+      _validatePayloadMembership({
+        manifest,
+        family,
+        generationKey: family.previous,
+        expected: false,
+        violations,
+      });
     }
   }
   return violations;
 }
 
-function validatePayloadMembership(
-  manifest: NpmManifest,
-  family: GenerationFamily,
-  generationKey: string,
-  expected: boolean,
-  violations: Violation[],
-): void {
+type ValidatePayloadMembershipParameters = {
+  readonly manifest: NpmManifest;
+  readonly family: GenerationFamily;
+  readonly generationKey: string;
+  readonly expected: boolean;
+  readonly violations: Violation[];
+};
+
+function _validatePayloadMembership(params: ValidatePayloadMembershipParameters): void {
+  const { manifest, family, generationKey, expected, violations } = params;
+
   const payloadKey = manifest.packages[generationKey]?.publishedRelPath;
   if (payloadKey === undefined) return;
   const payload = manifest.packages[payloadKey];
@@ -402,9 +444,9 @@ export function validateGenerationUpgradeSuite(
   const violations: Violation[] = [];
   for (const family of generationFamilies(manifest)) {
     if (family.previous === undefined) continue;
-    const current = packages.find((pkg) => pkg.key === family.current);
-    const previous = packages.find((pkg) => pkg.key === family.previous);
-    if (current !== undefined && !hasUpgradeSuite(current)) {
+    const current = packages.find((pkg: LoadedPackage) => pkg.key === family.current);
+    const previous = packages.find((pkg: LoadedPackage) => pkg.key === family.previous);
+    if (current !== undefined && !_hasUpgradeSuite(current)) {
       violations.push({
         rule: 'NR-26',
         packageKey: packageJsonPath(current.key),
@@ -413,7 +455,7 @@ export function validateGenerationUpgradeSuite(
           `upgrades a live V(N-1) '${family.previous}' stack, and only V(N) has a V(N-1) to run it against`,
       });
     }
-    if (previous !== undefined && hasUpgradeSuite(previous)) {
+    if (previous !== undefined && _hasUpgradeSuite(previous)) {
       violations.push({
         rule: 'NR-26',
         packageKey: packageJsonPath(previous.key),
@@ -426,42 +468,69 @@ export function validateGenerationUpgradeSuite(
   return violations;
 }
 
-function hasUpgradeSuite(pkg: LoadedPackage): boolean {
+function _hasUpgradeSuite(pkg: LoadedPackage): boolean {
   return (pkg.packageJson.scripts?.['test:upgrade'] ?? '').trim() !== '';
 }
 
-function validateSourceEdges(
-  source: LoadedPackage,
-  declarations: readonly DependencyDeclaration[],
-  familyPackages: readonly LoadedPackage[],
-  family: GenerationFamily,
-  prefix: string,
-  violations: Violation[],
-): void {
+type ValidateSourceEdgesParameters = {
+  readonly source: LoadedPackage;
+  readonly declarations: readonly DependencyDeclaration[];
+  readonly familyPackages: readonly LoadedPackage[];
+  readonly family: GenerationFamily;
+  readonly prefix: string;
+  readonly violations: Violation[];
+};
+
+function _validateSourceEdges(params: ValidateSourceEdgesParameters): void {
+  const { source, declarations, familyPackages, family, prefix, violations } = params;
+
   for (const declaration of declarations) {
-    const target = resolveTarget(source, declaration, familyPackages, family, prefix, violations);
+    const target = _resolveTarget({
+      source,
+      declaration,
+      familyPackages,
+      family,
+      prefix,
+      violations,
+    });
     if (target === undefined) continue;
-    checkEdge(source, declaration, target, family, prefix, violations);
+    _checkEdge({
+      source,
+      declaration,
+      target,
+      family,
+      prefix,
+      violations,
+    });
   }
 }
 
-function checkEdge(
-  source: LoadedPackage,
-  declaration: DependencyDeclaration,
-  target: LoadedPackage,
-  family: GenerationFamily,
-  prefix: string,
-  violations: Violation[],
-): void {
+type CheckEdgeParameters = {
+  readonly source: LoadedPackage;
+  readonly declaration: DependencyDeclaration;
+  readonly target: LoadedPackage;
+  readonly family: GenerationFamily;
+  readonly prefix: string;
+  readonly violations: Violation[];
+};
+
+function _checkEdge(params: CheckEdgeParameters): void {
+  const { source, declaration, target, family, prefix, violations } = params;
+
   const targetGeneration = generationOf(family, target.key);
   if (targetGeneration === undefined) return;
   // A generation may always depend on itself, live or retired.
-  if (generationOf(family, source.key) !== undefined && sameGenerationDirectory(family, source, target)) return;
+  if (generationOf(family, source.key) !== undefined && _sameGenerationDirectory(family, source, target)) return;
   if (targetGeneration === 'current') return;
 
   const reason =
     targetGeneration === 'previous'
-      ? upgradeTestEdgeViolation(source, declaration, target, family)
+      ? _upgradeTestEdgeViolation({
+          source,
+          declaration,
+          target,
+          family,
+        })
       : `${target.key} is a generation of ${family.family} that is neither V(N) nor V(N-1); ` +
         `only V(N) '${family.current}' may be depended on from outside its own generation`;
   if (reason === undefined) return;
@@ -472,6 +541,13 @@ function checkEdge(
   });
 }
 
+type UpgradeTestEdgeViolationParameters = {
+  readonly source: LoadedPackage;
+  readonly declaration: DependencyDeclaration;
+  readonly target: LoadedPackage;
+  readonly family: GenerationFamily;
+};
+
 /**
  * The single edge that may cross from <vN> into <vN-1>: the <vN> dev package's own `devDependencies`
  * entry on the <vN-1> DEV package, which is what its upgrade tests build against. Anything else — a
@@ -479,12 +555,9 @@ function checkEdge(
  * its dev root — would put <vN-1> on a shipping path, and <vN-1> exists only to be tested against.
  * Returns undefined when the edge is that one, or the reason it is not.
  */
-function upgradeTestEdgeViolation(
-  source: LoadedPackage,
-  declaration: DependencyDeclaration,
-  target: LoadedPackage,
-  family: GenerationFamily,
-): string | undefined {
+function _upgradeTestEdgeViolation(params: UpgradeTestEdgeViolationParameters): string | undefined {
+  const { source, declaration, target, family } = params;
+
   const previous = family.previous ?? '';
   const intro = `targets ${target.key}, V(N-1) '${previous}' of ${family.family}`;
   if (source.key !== family.current) {
@@ -505,28 +578,34 @@ function upgradeTestEdgeViolation(
   return undefined;
 }
 
-function resolveTarget(
-  source: LoadedPackage,
-  declaration: DependencyDeclaration,
-  familyPackages: readonly LoadedPackage[],
-  family: GenerationFamily,
-  prefix: string,
-  violations: Violation[],
-): LoadedPackage | undefined {
+type ResolveTargetParameters = {
+  readonly source: LoadedPackage;
+  readonly declaration: DependencyDeclaration;
+  readonly familyPackages: readonly LoadedPackage[];
+  readonly family: GenerationFamily;
+  readonly prefix: string;
+  readonly violations: Violation[];
+};
+
+function _resolveTarget(params: ResolveTargetParameters): LoadedPackage | undefined {
+  const { source, declaration, familyPackages, family, prefix, violations } = params;
+
   if (declaration.spec.startsWith('file:')) {
     // Unresolvable links and tarballs are NR-15's and NR-16's business; here only a link INTO the family matters.
     if (declaration.spec.endsWith('.tgz')) return undefined;
     const linked = resolve(source.directory, declaration.spec.slice('file:'.length));
-    return familyPackages.find((candidate) => resolve(candidate.directory) === linked);
+    return familyPackages.find((candidate: LoadedPackage) => resolve(candidate.directory) === linked);
   }
 
-  const candidates = familyPackages.filter((candidate) => candidate.packageJson.name === declaration.name);
+  const candidates = familyPackages.filter(
+    (candidate: LoadedPackage) => candidate.packageJson.name === declaration.name,
+  );
   if (candidates.length === 0) return undefined;
   if (candidates.length === 1) return candidates[0];
 
   // One published name, several generations: only an exact version singles one out.
   const exact = isExactVersion(declaration.spec)
-    ? candidates.filter((candidate) => candidate.packageJson.version === declaration.spec)
+    ? candidates.filter((candidate: LoadedPackage) => candidate.packageJson.version === declaration.spec)
     : [];
   if (exact.length === 1) return exact[0];
 
@@ -536,24 +615,26 @@ function resolveTarget(
     packageKey: packageJsonPath(source.key),
     message:
       `${prefix}package '${declaration.name}' in '${declaration.field}' is "${declaration.spec}", a name shared by ` +
-      `${candidates.length} generations of ${family.family} (${candidates.map((pkg) => pkg.key).join(', ')}); ` +
+      `${candidates.length} generations of ${family.family} (${candidates.map((pkg: LoadedPackage) => pkg.key).join(', ')}); ` +
       `use a file: path to V(N) '${family.current}'`,
   });
   return undefined;
 }
 
-function liveDescription(family: GenerationFamily): string {
+function _liveDescription(family: GenerationFamily): string {
   return family.previous === undefined
     ? `V(N) '${family.current}'`
     : `V(N) '${family.current}' or V(N-1) '${family.previous}'`;
 }
 
-function isAtOrBelow(key: string, generationKey: string): boolean {
+function _isAtOrBelow(key: string, generationKey: string): boolean {
   return key === generationKey || key.startsWith(`${generationKey}/`);
 }
 
-/** Two 'other' packages share a generation when their first path segment below the family directory agrees. */
-function sameGenerationDirectory(family: GenerationFamily, left: LoadedPackage, right: LoadedPackage): boolean {
+/**
+ * Two 'other' packages share a generation when their first path segment below the family directory agrees.
+ */
+function _sameGenerationDirectory(family: GenerationFamily, left: LoadedPackage, right: LoadedPackage): boolean {
   const prefix = `./${family.family}/`;
   const segment = (key: string): string => key.slice(prefix.length).split('/')[0] ?? '';
   return segment(left.key) === segment(right.key);

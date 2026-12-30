@@ -19,15 +19,14 @@
 //
 // Generation-free on purpose: it parses integers out of names and fields, and never knows what a generation is.
 
+import type { Violation } from '../diagnostics.ts';
+import type { GenerationVersion } from '../generation-names.ts';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-
 import { CHAINS_CONFIG_FILE } from '../fhevm-chains.ts';
-import type { Violation } from '../diagnostics.ts';
 import {
-  type GenerationVersion,
   generationName,
   generationVersionLabel,
   nextGenerations,
@@ -67,19 +66,40 @@ export const EVENT_NAME = /^(\d{2})-(deploy|upgrade|hotfix)-v(\d+)\.(\d+)(?:\.(\
 /** `<YYYY-MM-DD>-<kind>-<release>-<n>`, under `aborted/` */
 export const ATTEMPT_NAME = /^(\d{4}-\d{2}-\d{2})-(deploy|upgrade|hotfix)-v(\d+)\.(\d+)(?:\.(\d+))?-(\d+)$/;
 
-/** The generation and patch a `<release>` spells: two numbers below 1.0 (`13.0`), three from 1.0 on (`1.0.0`). */
-function releaseOf(
+/**
+ * The generation and patch a `<release>` spells: two numbers below 1.0 (`13.0`), three from 1.0 on (`1.0.0`).
+ */
+function _releaseOf(
   first: string,
   second: string,
   third: string | undefined,
-): { readonly generation: GenerationVersion; readonly patch: number } | undefined {
-  if (third === undefined) return { generation: { major: 0, minor: Number(first) }, patch: Number(second) };
+):
+  | {
+      readonly generation: GenerationVersion;
+      readonly patch: number;
+    }
+  | undefined {
+  if (third === undefined)
+    return {
+      generation: {
+        major: 0,
+        minor: Number(first),
+      },
+      patch: Number(second),
+    };
   if (Number(first) === 0) return undefined; // below 1.0 the name is `v<minor>.<patch>`
-  return { generation: { major: Number(first), minor: Number(second) }, patch: Number(third) };
+  return {
+    generation: {
+      major: Number(first),
+      minor: Number(second),
+    },
+    patch: Number(third),
+  };
 }
 
 /** `v13.0`, `v1.0.0`: a generation and a patch, as a record name spells them. */
-const releaseLabel = (generation: GenerationVersion, patch: number): string => `${generationName(generation)}.${patch}`;
+const _releaseLabel = (generation: GenerationVersion, patch: number): string =>
+  `${generationName(generation)}.${patch}`;
 
 /** The config each kind of event is run with. The legacy flat record uses the deploy one. */
 export const configFileOf = (kind: EventKind): string => `${kind}.config.json`;
@@ -97,16 +117,16 @@ export type DeploymentsInspection = {
   readonly notes?: readonly string[];
 };
 
-const isDirectory = (path: string): boolean => existsSync(path) && statSync(path).isDirectory();
+const _isDirectory = (path: string): boolean => existsSync(path) && statSync(path).isDirectory();
 /** `path` lies strictly inside `dir`. Lexical, like every path comparison here. */
-const isWithin = (dir: string, path: string): boolean => {
+const _isWithin = (dir: string, path: string): boolean => {
   const rel = relative(dir, path);
   return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
 };
 /** Two absolute paths name the same file. Lexical, like every path comparison here. */
-const sameFile = (a: string, b: string): boolean => resolve(a) === resolve(b);
-const toPosix = (path: string): string => path.split(sep).join('/');
-const keyOf = (workspaceRoot: string, dir: string): string => `./${toPosix(relative(workspaceRoot, dir))}`;
+const _sameFile = (a: string, b: string): boolean => resolve(a) === resolve(b);
+const _toPosix = (path: string): string => path.split(sep).join('/');
+const _keyOf = (workspaceRoot: string, dir: string): string => `./${_toPosix(relative(workspaceRoot, dir))}`;
 
 /**
  * Host chain name -> chain id, across every network group of fhevm-chains.config.json (`networks.<group>.
@@ -130,7 +150,7 @@ export function knownHostChains(workspaceRoot: string): ReadonlyMap<string, numb
   return chains;
 }
 
-function readJsonObject(path: string): Record<string, unknown> | string {
+function _readJsonObject(path: string): Record<string, unknown> | string {
   try {
     const value = JSON.parse(readFileSync(path, 'utf8')) as unknown;
     if (value === null || typeof value !== 'object' || Array.isArray(value)) return 'is not a JSON object';
@@ -140,22 +160,24 @@ function readJsonObject(path: string): Record<string, unknown> | string {
   }
 }
 
-const asObject = (value: unknown): Record<string, unknown> | undefined =>
+const _asObject = (value: unknown): Record<string, unknown> | undefined =>
   value !== null && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : undefined;
 
-const sha256Of = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex');
+const _sha256Of = (path: string): string => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 /** The UTC day of a unix timestamp in seconds, as `YYYY-MM-DD`. */
 export const utcDay = (seconds: number): string => new Date(seconds * 1000).toISOString().slice(0, 10);
 
-/** Every transaction the journal records with a hash and a block: hash (lower case) -> block. */
-function journalBlocks(path: string): ReadonlyMap<string, number> {
+/**
+ * Every transaction the journal records with a hash and a block: hash (lower case) -> block.
+ */
+function _journalBlocks(path: string): ReadonlyMap<string, number> {
   const blocks = new Map<string, number>();
   if (!existsSync(path)) return blocks;
   for (const line of readFileSync(path, 'utf8').split('\n')) {
     if (line.trim() === '') continue;
     try {
-      const row = asObject(JSON.parse(line));
+      const row = _asObject(JSON.parse(line));
       if (typeof row?.['hash'] === 'string' && typeof row['block'] === 'number')
         blocks.set(row['hash'].toLowerCase(), row['block']);
     } catch {
@@ -170,8 +192,15 @@ function journalBlocks(path: string): ReadonlyMap<string, number> {
 ////////////////////////////////////////////////////////////////////////////////
 
 type FolderRole =
-  | { readonly type: 'event'; readonly kind: EventKind; readonly seq: number }
-  | { readonly type: 'attempt'; readonly kind: EventKind }
+  | {
+      readonly type: 'event';
+      readonly kind: EventKind;
+      readonly seq: number;
+    }
+  | {
+      readonly type: 'attempt';
+      readonly kind: EventKind;
+    }
   | { readonly type: 'legacy' };
 
 /** What the chain checks need from a folder that passed its own checks far enough to be read. */
@@ -182,23 +211,30 @@ type FolderReading = {
   readonly manifest: Record<string, unknown>;
   readonly config: Record<string, unknown>;
   /** `event.json#defining`, when the folder has a valid one. */
-  readonly defining?: { readonly block: number; readonly day: string };
+  readonly defining?: {
+    readonly block: number;
+    readonly day: string;
+  };
 };
 
 type Report = (message: string) => void;
+
+type InspectFolderParameters = {
+  readonly dir: string;
+  readonly role: FolderRole;
+  readonly stack: string;
+  readonly chainId: number | undefined;
+  readonly fail: Report;
+};
 
 /**
  * The checks every record folder gets, whatever its place in the history: the files are there, agree with each
  * other and with the chain folder, and the tools left no scratch. Returns what the chain checks need, or
  * undefined when the folder is too broken to read further (the reason is already reported).
  */
-function inspectFolder(
-  dir: string,
-  role: FolderRole,
-  stack: string,
-  chainId: number | undefined,
-  fail: Report,
-): FolderReading | undefined {
+function _inspectFolder(params: InspectFolderParameters): FolderReading | undefined {
+  const { dir, role, stack, chainId, fail } = params;
+
   if (existsSync(join(dir, '.git'))) {
     fail('holds a .git folder: a nested repository is committed as a bare pointer, without its files');
   }
@@ -215,7 +251,7 @@ function inspectFolder(
   }
 
   const configFile = role.type === 'legacy' ? LEGACY_CONFIG_FILE : configFileOf(role.kind);
-  const config = existsSync(join(dir, configFile)) ? readJsonObject(join(dir, configFile)) : 'is missing';
+  const config = existsSync(join(dir, configFile)) ? _readJsonObject(join(dir, configFile)) : 'is missing';
   if (typeof config === 'string') {
     fail(`${configFile} ${config}`);
     return undefined;
@@ -236,11 +272,11 @@ function inspectFolder(
     fail(`${configFile}: outDir '${outDir}' leaves the record folder`);
     return undefined;
   }
-  if (!isDirectory(out)) {
+  if (!_isDirectory(out)) {
     fail(`${configFile}: outDir '${outDir}' does not exist`);
     return undefined;
   }
-  const shown = toPosix(outRelative);
+  const shown = _toPosix(outRelative);
   const required: string[] = [...RECORD_SEAL_FILES];
   if (role.type === 'event' && role.kind !== 'deploy') required.push(...RECORD_UPGRADE_FILES);
   for (const file of required) {
@@ -260,7 +296,7 @@ function inspectFolder(
 
   const manifestPath = join(out, 'manifest.json');
   if (!existsSync(manifestPath)) return undefined;
-  const manifest = readJsonObject(manifestPath);
+  const manifest = _readJsonObject(manifestPath);
   if (typeof manifest === 'string') {
     fail(`manifest.json ${manifest}`);
     return undefined;
@@ -292,24 +328,57 @@ function inspectFolder(
   const eventPath = join(out, RECORD_EVENT_FILE);
   if (!existsSync(eventPath)) {
     if (role.type === 'legacy' || (role.type === 'event' && role.kind === 'deploy')) {
-      return { dir, manifestPath, manifest, config };
+      return {
+        dir,
+        manifestPath,
+        manifest,
+        config,
+      };
     }
     fail(`missing ${shown}/${RECORD_EVENT_FILE} (the transactions that date the record, written by the tool)`);
-    return { dir, manifestPath, manifest, config };
+    return {
+      dir,
+      manifestPath,
+      manifest,
+      config,
+    };
   }
-  const defining = inspectEventFile(eventPath, join(out, 'journal.jsonl'), role, `${shown}/${RECORD_EVENT_FILE}`, fail);
-  return { dir, manifestPath, manifest, config, ...(defining === undefined ? {} : { defining }) };
+  const defining = _inspectEventFile({
+    path: eventPath,
+    journalPath: join(out, 'journal.jsonl'),
+    role,
+    shown: `${shown}/${RECORD_EVENT_FILE}`,
+    fail,
+  });
+  return {
+    dir,
+    manifestPath,
+    manifest,
+    config,
+    ...(defining === undefined ? {} : { defining }),
+  };
 }
 
-/** `event.json`: its kind, its three transactions, all in the journal at the blocks it claims. */
-function inspectEventFile(
-  path: string,
-  journalPath: string,
-  role: FolderRole,
-  shown: string,
-  fail: Report,
-): { readonly block: number; readonly day: string } | undefined {
-  const event = readJsonObject(path);
+type InspectEventFileParameters = {
+  readonly path: string;
+  readonly journalPath: string;
+  readonly role: FolderRole;
+  readonly shown: string;
+  readonly fail: Report;
+};
+
+/**
+ * `event.json`: its kind, its three transactions, all in the journal at the blocks it claims.
+ */
+function _inspectEventFile(params: InspectEventFileParameters):
+  | {
+      readonly block: number;
+      readonly day: string;
+    }
+  | undefined {
+  const { path, journalPath, role, shown, fail } = params;
+
+  const event = _readJsonObject(path);
   if (typeof event === 'string') {
     fail(`${shown} ${event}`);
     return undefined;
@@ -317,10 +386,17 @@ function inspectEventFile(
   const expectedKind = role.type === 'attempt' ? 'aborted' : role.type === 'event' ? role.kind : 'deploy';
   if (event['kind'] !== expectedKind) fail(`${shown}: kind is '${String(event['kind'])}', expected '${expectedKind}'`);
 
-  const journal = journalBlocks(journalPath);
-  const txs: Record<string, { hash: string; block: number; blockTimestamp: number }> = {};
+  const journal = _journalBlocks(journalPath);
+  const txs: Record<
+    string,
+    {
+      hash: string;
+      block: number;
+      blockTimestamp: number;
+    }
+  > = {};
   for (const name of ['defining', 'first', 'last'] as const) {
-    const tx = asObject(event[name]);
+    const tx = _asObject(event[name]);
     const hash = tx?.['hash'];
     const block = tx?.['block'];
     const blockTimestamp = tx?.['blockTimestamp'];
@@ -333,7 +409,11 @@ function inspectEventFile(
       fail(`${shown}: '${name}' must be { hash: 0x + 64 hex, block: integer, blockTimestamp: integer seconds }`);
       return undefined;
     }
-    txs[name] = { hash, block: block as number, blockTimestamp: blockTimestamp as number };
+    txs[name] = {
+      hash,
+      block: block as number,
+      blockTimestamp: blockTimestamp as number,
+    };
     const recorded = journal.get(hash.toLowerCase());
     if (recorded === undefined) fail(`${shown}: the '${name}' transaction ${hash} is not in journal.jsonl`);
     else if (recorded !== block)
@@ -341,7 +421,11 @@ function inspectEventFile(
   }
   const { defining, first, last } = txs as Record<
     'defining' | 'first' | 'last',
-    { hash: string; block: number; blockTimestamp: number }
+    {
+      hash: string;
+      block: number;
+      blockTimestamp: number;
+    }
   >;
   if (!(first.block <= defining.block && defining.block <= last.block)) {
     fail(
@@ -354,7 +438,10 @@ function inspectEventFile(
   if (role.type === 'event' && role.kind === 'deploy' && defining.hash.toLowerCase() !== last.hash.toLowerCase()) {
     fail(`${shown}: a deploy is dated by its last transaction, so 'defining' must be 'last'`);
   }
-  return { block: defining.block, day: utcDay(defining.blockTimestamp) };
+  return {
+    block: defining.block,
+    day: utcDay(defining.blockTimestamp),
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -370,16 +457,24 @@ type ParsedEvent = {
   readonly day: string;
 };
 
-function parseEvent(name: string): ParsedEvent | undefined {
+function _parseEvent(name: string): ParsedEvent | undefined {
   const m = EVENT_NAME.exec(name);
   if (m === null) return undefined;
-  const release = releaseOf(m[3] ?? '', m[4] ?? '', m[5]);
+  const release = _releaseOf(m[3] ?? '', m[4] ?? '', m[5]);
   if (release === undefined) return undefined;
-  return { name, seq: Number(m[1]), kind: m[2] as EventKind, ...release, day: m[6] ?? '' };
+  return {
+    name,
+    seq: Number(m[1]),
+    kind: m[2] as EventKind,
+    ...release,
+    day: m[6] ?? '',
+  };
 }
 
-/** The manifest's own versions agree with the folder name. A legacy deploy may lack `packageVersion`. */
-function checkVersions(manifest: Record<string, unknown>, event: ParsedEvent, fail: Report): void {
+/**
+ * The manifest's own versions agree with the folder name. A legacy deploy may lack `packageVersion`.
+ */
+function _checkVersions(manifest: Record<string, unknown>, event: ParsedEvent, fail: Report): void {
   const generation = parseGenerationVersion(String(manifest['version']));
   if (generation === undefined || !sameGeneration(generation, event.generation)) {
     fail(
@@ -395,24 +490,39 @@ function checkVersions(manifest: Record<string, unknown>, event: ParsedEvent, fa
   const parsed = PACKAGE_VERSION.exec(String(packageVersion));
   const matches =
     parsed !== null &&
-    sameGeneration({ major: Number(parsed[1]), minor: Number(parsed[2]) }, event.generation) &&
+    sameGeneration(
+      {
+        major: Number(parsed[1]),
+        minor: Number(parsed[2]),
+      },
+      event.generation,
+    ) &&
     Number(parsed[3]) === event.patch;
   if (!matches) {
     fail(
       `manifest.json: packageVersion is '${String(packageVersion)}', the folder name says ` +
-        `${releaseLabel(event.generation, event.patch)}`,
+        `${_releaseLabel(event.generation, event.patch)}`,
     );
   }
 }
 
-/** What a manifest's `previous` must say about the record it starts from. */
-function checkPrevious(
-  reading: FolderReading,
-  target: { readonly reading: FolderReading; readonly event?: ParsedEvent },
-  stack: string,
-  fail: Report,
-): void {
-  const previous = asObject(reading.manifest['previous']);
+type CheckPreviousParameters = {
+  readonly reading: FolderReading;
+  readonly target: {
+    readonly reading: FolderReading;
+    readonly event?: ParsedEvent;
+  };
+  readonly stack: string;
+  readonly fail: Report;
+};
+
+/**
+ * What a manifest's `previous` must say about the record it starts from.
+ */
+function _checkPrevious(params: CheckPreviousParameters): void {
+  const { reading, target, stack, fail } = params;
+
+  const previous = _asObject(reading.manifest['previous']);
   if (previous === undefined) {
     fail('manifest.json: previous is missing (the path and sha256 of the record this one starts from)');
     return;
@@ -429,13 +539,13 @@ function checkPrevious(
   // could otherwise never be archived. The copy counts only when its bytes are the previous record's, byte for
   // byte; the sha256 check below then holds for both files at once.
   const sealedAt = resolve(dirname(reading.manifestPath), path);
-  const beforeSha = sha256Of(target.reading.manifestPath);
+  const beforeSha = _sha256Of(target.reading.manifestPath);
   const keptCopy =
     sealedAt !== target.reading.manifestPath &&
-    isWithin(reading.dir, sealedAt) &&
+    _isWithin(reading.dir, sealedAt) &&
     existsSync(sealedAt) &&
     statSync(sealedAt).isFile() &&
-    sha256Of(sealedAt) === beforeSha;
+    _sha256Of(sealedAt) === beforeSha;
   if (sealedAt !== target.reading.manifestPath && !keptCopy) {
     fail(
       `manifest.json: previous.path '${path}' does not resolve to the manifest of the record before it, ` +
@@ -449,14 +559,14 @@ function checkPrevious(
   if (
     configured !== undefined &&
     configured !== path &&
-    !sameFile(resolve(reading.dir, String(configured)), sealedAt)
+    !_sameFile(resolve(reading.dir, String(configured)), sealedAt)
   ) {
     fail(`the config's previousManifest '${String(configured)}' differs from the sealed previous.path '${path}'`);
   }
   const sha = previous['sha256'];
   if (typeof sha !== 'string' || !SHA256.test(sha)) {
     fail(`manifest.json: previous.sha256 must be 64 lower-case hex, found ${JSON.stringify(sha)}`);
-  } else if (sha !== sha256Of(target.reading.manifestPath)) {
+  } else if (sha !== _sha256Of(target.reading.manifestPath)) {
     fail(`manifest.json: previous.sha256 does not match the bytes of ${path}: the record it starts from changed`);
   }
   const before = target.reading.manifest;
@@ -488,21 +598,29 @@ function checkPrevious(
   }
 }
 
-function inspectStack(
-  workspaceRoot: string,
-  chain: string,
-  stack: string,
-  chainId: number | undefined,
-  violations: Violation[],
-  notes: string[],
-  checked: string[],
-): void {
+type InspectStackParameters = {
+  readonly workspaceRoot: string;
+  readonly chain: string;
+  readonly stack: string;
+  readonly chainId: number | undefined;
+  readonly violations: Violation[];
+  readonly notes: string[];
+  readonly checked: string[];
+};
+
+function _inspectStack(params: InspectStackParameters): void {
+  const { workspaceRoot, chain, stack, chainId, violations, notes, checked } = params;
+
   const stackDir = join(workspaceRoot, DEPLOYMENTS_DIR, chain, stack);
-  const stackKey = keyOf(workspaceRoot, stackDir);
+  const stackKey = _keyOf(workspaceRoot, stackDir);
   const failAt =
     (key: string): Report =>
-    (message) => {
-      violations.push({ rule: RULE, packageKey: key, message });
+    (message: string) => {
+      violations.push({
+        rule: RULE,
+        packageKey: key,
+        message,
+      });
     };
   const failStack = failAt(stackKey);
   const entries = readdirSync(stackDir).sort();
@@ -510,11 +628,17 @@ function inspectStack(
   // The layout before events had folders: the stack folder IS the deploy record.
   if (entries.includes(LEGACY_CONFIG_FILE)) {
     checked.push(stackKey);
-    const events = entries.filter((entry) => EVENT_NAME.test(entry) || entry === ABORTED_DIR);
+    const events = entries.filter((entry: string) => EVENT_NAME.test(entry) || entry === ABORTED_DIR);
     if (events.length > 0) {
       failStack(`mixes a legacy flat record with event folders (${events.join(', ')}): relocate the flat record first`);
     }
-    inspectFolder(stackDir, { type: 'legacy' }, stack, chainId, failStack);
+    _inspectFolder({
+      dir: stackDir,
+      role: { type: 'legacy' },
+      stack,
+      chainId,
+      fail: failStack,
+    });
     notes.push(
       `${stackKey} is a legacy flat record: relocate it, as a pure move, into ${stackKey}/00-deploy-v<release>-<YYYY-MM-DD>/ ` +
         "(the date is the UTC day of the deploy's last transaction's block)",
@@ -525,9 +649,9 @@ function inspectStack(
   const events: ParsedEvent[] = [];
   for (const entry of entries) {
     const path = join(stackDir, entry);
-    if (entry === README_FILE && !isDirectory(path)) continue;
-    if (entry === ABORTED_DIR && isDirectory(path)) continue;
-    const event = isDirectory(path) ? parseEvent(entry) : undefined;
+    if (entry === README_FILE && !_isDirectory(path)) continue;
+    if (entry === ABORTED_DIR && _isDirectory(path)) continue;
+    const event = _isDirectory(path) ? _parseEvent(entry) : undefined;
     if (event === undefined) {
       failStack(
         `'${entry}' is not an event folder (<seq>-<deploy|upgrade|hotfix>-v<release>-<YYYY-MM-DD>), '${ABORTED_DIR}/' or ${README_FILE}`,
@@ -536,11 +660,11 @@ function inspectStack(
     }
     events.push(event);
   }
-  events.sort((a, b) => a.seq - b.seq);
+  events.sort((a: ParsedEvent, b: ParsedEvent) => a.seq - b.seq);
 
   // The sequence: 00 is the one deploy, then contiguous, no duplicates.
   if (events.length === 0) failStack('holds no event folder: a stack starts with 00-deploy-…');
-  events.forEach((event, index) => {
+  events.forEach((event: ParsedEvent, index: number) => {
     if (event.seq !== index) {
       failStack(
         `event '${event.name}' has sequence ${event.seq}, expected ${index}: the sequence is contiguous from 00`,
@@ -557,16 +681,26 @@ function inspectStack(
 
   // Each event on its own, then against the one before it.
   const readings: (FolderReading | undefined)[] = [];
-  events.forEach((event, index) => {
+  events.forEach((event: ParsedEvent, index: number) => {
     const dir = join(stackDir, event.name);
-    const key = keyOf(workspaceRoot, dir);
+    const key = _keyOf(workspaceRoot, dir);
     checked.push(key);
     const fail = failAt(key);
-    const reading = inspectFolder(dir, { type: 'event', kind: event.kind, seq: event.seq }, stack, chainId, fail);
+    const reading = _inspectFolder({
+      dir,
+      role: {
+        type: 'event',
+        kind: event.kind,
+        seq: event.seq,
+      },
+      stack,
+      chainId,
+      fail,
+    });
     readings.push(reading);
     if (reading === undefined) return;
 
-    checkVersions(reading.manifest, event, fail);
+    _checkVersions(reading.manifest, event, fail);
     if (reading.defining !== undefined && reading.defining.day !== event.day) {
       fail(`the folder is dated ${event.day}, its defining transaction's block is from ${reading.defining.day} (UTC)`);
     }
@@ -579,7 +713,7 @@ function inspectStack(
     }
     if (
       event.kind === 'upgrade' &&
-      !nextGenerations(before.generation).some((next) => sameGeneration(next, event.generation))
+      !nextGenerations(before.generation).some((next: GenerationVersion) => sameGeneration(next, event.generation))
     ) {
       fail(
         `an upgrade moves exactly one generation up: ${generationName(before.generation)} -> ` +
@@ -591,8 +725,8 @@ function inspectStack(
       (!sameGeneration(event.generation, before.generation) || event.patch <= before.patch)
     ) {
       fail(
-        `a hotfix stays in its generation with a higher patch: ${releaseLabel(before.generation, before.patch)} -> ` +
-          `${releaseLabel(event.generation, event.patch)}`,
+        `a hotfix stays in its generation with a higher patch: ${_releaseLabel(before.generation, before.patch)} -> ` +
+          `${_releaseLabel(event.generation, event.patch)}`,
       );
     }
     if (event.day < before.day) fail(`dated ${event.day}, before the event it follows (${before.day})`);
@@ -601,7 +735,15 @@ function inspectStack(
       fail(`cannot check the link to '${before.name}': that record is unreadable`);
       return;
     }
-    checkPrevious(reading, { reading: beforeReading, event: before }, stack, fail);
+    _checkPrevious({
+      reading,
+      target: {
+        reading: beforeReading,
+        event: before,
+      },
+      stack,
+      fail,
+    });
     if (
       reading.defining !== undefined &&
       beforeReading.defining !== undefined &&
@@ -615,11 +757,11 @@ function inspectStack(
 
   // Attempts: outside the sequence, never a previous, but linked to the event they started from.
   const abortedDir = join(stackDir, ABORTED_DIR);
-  if (!isDirectory(abortedDir)) return;
+  if (!_isDirectory(abortedDir)) return;
   for (const entry of readdirSync(abortedDir).sort()) {
     const dir = join(abortedDir, entry);
-    if (entry === README_FILE && !isDirectory(dir)) continue;
-    const m = isDirectory(dir) ? ATTEMPT_NAME.exec(entry) : null;
+    if (entry === README_FILE && !_isDirectory(dir)) continue;
+    const m = _isDirectory(dir) ? ATTEMPT_NAME.exec(entry) : null;
     if (m === null) {
       failStack(
         `'${ABORTED_DIR}/${entry}' is not an attempt folder (<YYYY-MM-DD>-<kind>-<release>-<n>, <release> as ` +
@@ -627,11 +769,20 @@ function inspectStack(
       );
       continue;
     }
-    const key = keyOf(workspaceRoot, dir);
+    const key = _keyOf(workspaceRoot, dir);
     checked.push(key);
     const fail = failAt(key);
     const kind = m[2] as EventKind;
-    const reading = inspectFolder(dir, { type: 'attempt', kind }, stack, chainId, fail);
+    const reading = _inspectFolder({
+      dir,
+      role: {
+        type: 'attempt',
+        kind,
+      },
+      stack,
+      chainId,
+      fail,
+    });
     if (reading === undefined) continue;
     if (reading.defining !== undefined && reading.defining.day !== m[1]) {
       fail(`the folder is dated ${m[1] ?? ''}, its first transaction's block is from ${reading.defining.day} (UTC)`);
@@ -641,61 +792,84 @@ function inspectStack(
         fail('manifest.json: a deploy attempt starts nothing, so it has no previous');
       continue;
     }
-    const path = asObject(reading.manifest['previous'])?.['path'];
+    const path = _asObject(reading.manifest['previous'])?.['path'];
     const target =
       typeof path === 'string'
-        ? events.findIndex((_, i) => readings[i]?.manifestPath === resolve(dirname(reading.manifestPath), path))
+        ? events.findIndex(
+            (_: ParsedEvent, i: number) => readings[i]?.manifestPath === resolve(dirname(reading.manifestPath), path),
+          )
         : -1;
     const targetReading = target < 0 ? undefined : readings[target];
     if (targetReading === undefined) {
       fail(`manifest.json: previous.path ${JSON.stringify(path)} does not resolve to an event of this stack`);
       continue;
     }
-    checkPrevious(
+    _checkPrevious({
       reading,
-      { reading: targetReading, ...(events[target] === undefined ? {} : { event: events[target] }) },
+      target: {
+        reading: targetReading,
+        ...(events[target] === undefined ? {} : { event: events[target] }),
+      },
       stack,
       fail,
-    );
+    });
   }
 }
 
-/** Consistency of every record on disk. Needs no git. */
+/**
+ * Consistency of every record on disk. Needs no git.
+ */
 export function inspectDeploymentRecords(workspaceRoot: string): DeploymentsInspection {
   const violations: Violation[] = [];
   const notes: string[] = [];
   const checked: string[] = [];
   const root = join(workspaceRoot, DEPLOYMENTS_DIR);
-  if (!isDirectory(root)) return { checkedRecordKeys: [], violations };
+  if (!_isDirectory(root))
+    return {
+      checkedRecordKeys: [],
+      violations,
+    };
   const chains = knownHostChains(workspaceRoot);
 
   for (const chain of readdirSync(root).sort()) {
     const chainDir = join(root, chain);
-    if (!isDirectory(chainDir)) continue;
+    if (!_isDirectory(chainDir)) continue;
     const chainId = chains.get(chain);
     if (chainId === undefined) {
       violations.push({
         rule: RULE,
-        packageKey: keyOf(workspaceRoot, chainDir),
+        packageKey: _keyOf(workspaceRoot, chainDir),
         message:
           `the chain folder '${chain}' is not a host chain of ${CHAINS_CONFIG_FILE}` +
           (chains.size > 0 ? ` (known: ${[...chains.keys()].sort().join(', ')})` : ''),
       });
     }
     for (const stack of readdirSync(chainDir).sort()) {
-      if (isDirectory(join(chainDir, stack))) {
-        inspectStack(workspaceRoot, chain, stack, chainId, violations, notes, checked);
+      if (_isDirectory(join(chainDir, stack))) {
+        _inspectStack({
+          workspaceRoot,
+          chain,
+          stack,
+          chainId,
+          violations,
+          notes,
+          checked,
+        });
       } else if (stack !== README_FILE) {
         violations.push({
           rule: RULE,
-          packageKey: keyOf(workspaceRoot, chainDir),
+          packageKey: _keyOf(workspaceRoot, chainDir),
           message: `'${stack}' is neither a stack folder nor ${README_FILE}`,
         });
       }
     }
   }
 
-  return { checkedRecordKeys: checked, violations, ...(notes.length > 0 ? { notes } : {}) };
+  return {
+    checkedRecordKeys: checked,
+    violations,
+    ...(notes.length > 0 ? { notes } : {}),
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -723,15 +897,19 @@ export type DeploymentsGit = {
 
 export function realDeploymentsGit(workspaceRoot: string): DeploymentsGit {
   const git = (args: readonly string[]): string =>
-    execFileSync('git', [...args], { cwd: workspaceRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    execFileSync('git', [...args], {
+      cwd: workspaceRoot,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
   return {
-    mergeBase: (base) => git(['merge-base', base, 'HEAD']).trim(),
-    filesAt: (revision) =>
+    mergeBase: (base: string) => git(['merge-base', base, 'HEAD']).trim(),
+    filesAt: (revision: string) =>
       git(['ls-tree', '-r', '-z', '--name-only', revision, '--', DEPLOYMENTS_DIR]).split('\0').filter(Boolean),
     // Against the worktree, not HEAD: an uncommitted edit of a record is caught locally too. Untracked
     // files are not listed, and need not be: a new file is an addition, judged the same once committed.
     // Renames are detected only at 100% similarity: the relocation is accepted as a pure move and nothing else.
-    changesSince: (revision) => {
+    changesSince: (revision: string) => {
       const fields = git(['diff', '--name-status', '-M100%', '-z', '--relative', revision, '--', DEPLOYMENTS_DIR])
         .split('\0')
         .filter(Boolean);
@@ -739,10 +917,17 @@ export function realDeploymentsGit(workspaceRoot: string): DeploymentsGit {
       for (let i = 0; i < fields.length;) {
         const status = fields[i] ?? '';
         if (status.startsWith('R') || status.startsWith('C')) {
-          changes.push({ status, from: fields[i + 1] ?? '', path: fields[i + 2] ?? '' });
+          changes.push({
+            status,
+            from: fields[i + 1] ?? '',
+            path: fields[i + 2] ?? '',
+          });
           i += 3;
         } else {
-          changes.push({ status, path: fields[i + 1] ?? '' });
+          changes.push({
+            status,
+            path: fields[i + 1] ?? '',
+          });
           i += 2;
         }
       }
@@ -776,19 +961,25 @@ const STATUS_WORDS: Readonly<Record<string, string>> = {
 
 const FROZEN_HINT = 'A record never changes after it lands; record a later on-chain event in a new folder';
 
+type InspectRelocationParameters = {
+  readonly stack: string;
+  readonly baseFiles: readonly string[];
+  readonly changes: readonly DeploymentsChange[];
+  readonly fail: Report;
+};
+
 /**
  * The one exception to frozen records: a legacy flat record relocated into `<stack>/00-deploy-…/`. Accepted only
  * when EVERY file of the flat record is renamed, byte for byte (R100), to the same relative path under one
  * `00-deploy-*` folder, and nothing is added to that folder. New event folders beside it are not this record.
  */
-function inspectRelocation(
-  stack: string,
-  baseFiles: readonly string[],
-  changes: readonly DeploymentsChange[],
-  fail: Report,
-): void {
-  const moved = changes.filter((change) => change.from?.startsWith(`${stack}/`) === true);
-  const touchingBase = changes.filter((change) => change.from === undefined && baseFiles.includes(change.path));
+function _inspectRelocation(params: InspectRelocationParameters): void {
+  const { stack, baseFiles, changes, fail } = params;
+
+  const moved = changes.filter((change: DeploymentsChange) => change.from?.startsWith(`${stack}/`) === true);
+  const touchingBase = changes.filter(
+    (change: DeploymentsChange) => change.from === undefined && baseFiles.includes(change.path),
+  );
   if (moved.length === 0) {
     for (const change of touchingBase) {
       fail(
@@ -811,7 +1002,7 @@ function inspectRelocation(
     const from = (change.from ?? '').slice(stack.length + 1);
     const to = change.path.startsWith(`${stack}/`) ? change.path.slice(stack.length + 1) : change.path;
     const [target, ...rest] = to.split('/');
-    const event = target === undefined ? undefined : parseEvent(target);
+    const event = target === undefined ? undefined : _parseEvent(target);
     if (
       change.status !== 'R100' ||
       event === undefined ||
@@ -829,7 +1020,7 @@ function inspectRelocation(
   }
   if (targets.size > 1)
     fail(`the flat record is split across ${[...targets].sort().join(', ')}: move it into one folder`);
-  const movedFrom = new Set(moved.map((change) => change.from));
+  const movedFrom = new Set(moved.map((change: DeploymentsChange) => change.from));
   for (const file of baseFiles) {
     if (!movedFrom.has(file)) fail(`${file.slice(stack.length + 1)} was left behind: relocate the whole flat record`);
   }
@@ -849,7 +1040,9 @@ function inspectRelocation(
   }
 }
 
-/** Frozen records: nothing under a record that exists at the merge base with `base` may change. */
+/**
+ * Frozen records: nothing under a record that exists at the merge base with `base` may change.
+ */
 export function inspectFrozenRecords(
   base: string,
   git: DeploymentsGit,
@@ -868,24 +1061,33 @@ export function inspectFrozenRecords(
   const baseFiles = git.filesAt(mergeBase);
   const legacyStacks = new Set(
     baseFiles
-      .filter((path) => path.split('/').length === 4 && path.endsWith(`/${LEGACY_CONFIG_FILE}`))
-      .map((path) => path.split('/').slice(0, 3).join('/')),
+      .filter((path: string) => path.split('/').length === 4 && path.endsWith(`/${LEGACY_CONFIG_FILE}`))
+      .map((path: string) => path.split('/').slice(0, 3).join('/')),
   );
   const frozen = new Set(
-    baseFiles.map((path) => recordFolderOf(path, legacyStacks)).filter((folder) => folder !== undefined),
+    baseFiles
+      .map((path: string) => recordFolderOf(path, legacyStacks))
+      .filter((folder: string | undefined) => folder !== undefined),
   );
   const changes = git.changesSince(mergeBase);
   const violations: Violation[] = [];
 
   for (const stack of [...legacyStacks].sort()) {
-    inspectRelocation(
+    _inspectRelocation({
       stack,
-      baseFiles.filter((path) => path.startsWith(`${stack}/`)),
-      changes.filter((change) => change.path.startsWith(`${stack}/`) || change.from?.startsWith(`${stack}/`) === true),
-      (message) => {
-        violations.push({ rule: RULE, packageKey: `./${stack}`, message });
+      baseFiles: baseFiles.filter((path: string) => path.startsWith(`${stack}/`)),
+      changes: changes.filter(
+        (change: DeploymentsChange) =>
+          change.path.startsWith(`${stack}/`) || change.from?.startsWith(`${stack}/`) === true,
+      ),
+      fail: (message: string) => {
+        violations.push({
+          rule: RULE,
+          packageKey: `./${stack}`,
+          message,
+        });
       },
-    );
+    });
   }
 
   for (const change of changes) {
@@ -902,5 +1104,9 @@ export function inspectFrozenRecords(
       break;
     }
   }
-  return { checkedRecordKeys: [...frozen].sort().map((folder) => `./${folder}`), violations, mergeBase };
+  return {
+    checkedRecordKeys: [...frozen].sort().map((folder: string) => `./${folder}`),
+    violations,
+    mergeBase,
+  };
 }

@@ -1,12 +1,8 @@
+import type { GitRunner } from '../base/checks/generation-parity.ts';
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
-import {
-  type GitRunner,
-  inspectGenerationParity,
-  parityRefOverrides,
-  releaseBranchOf,
-} from '../base/checks/generation-parity.ts';
+import { inspectGenerationParity, parityRefOverrides, releaseBranchOf } from '../base/checks/generation-parity.ts';
 import { printReport } from '../base/diagnostics.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
@@ -18,7 +14,7 @@ const WORKSPACE_ROOT = '/repo/sdk';
 /** Where <vN-1> sits from the repository root — what git speaks, workspace prefix included. */
 const PREFIX = `sdk/${FAMILY}/v13`;
 
-const dev = (gen: string) => ({
+const _dev = (gen: string) => ({
   kind: 'dev',
   name: `@fhevm/${FAMILY}-${gen}-dev`,
   private: true,
@@ -26,18 +22,34 @@ const dev = (gen: string) => ({
   publishedRelPath: `./${FAMILY}/${gen}/pkg`,
 });
 
-function manifest(
-  generations: Record<string, unknown> | null = { [FAMILY]: { current: CURRENT, previous: PREVIOUS } },
+function _manifest(
+  // eslint-disable-next-line fhevm-devex/no-null-type
+  generations: Record<string, unknown> | null = {
+    [FAMILY]: {
+      current: CURRENT,
+      previous: PREVIOUS,
+    },
+  },
 ) {
   return parseTestNpmManifest({
     ...(generations === null ? {} : { generations }),
-    packageJson: { published: { required: ['name'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name'],
+        excluded: ['private'],
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-      [PREVIOUS]: dev('v13'),
-      [CURRENT]: dev('v14'),
+      '.': {
+        kind: 'workspace-root',
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
+      [PREVIOUS]: _dev('v13'),
+      [CURRENT]: _dev('v14'),
       // Registered so the schema accepts it as a `previous`; its NAME is what the check rejects.
-      [`./${FAMILY}/legacy`]: dev('legacy'),
+      [`./${FAMILY}/legacy`]: _dev('legacy'),
     },
   });
 }
@@ -47,7 +59,7 @@ function manifest(
  * what the diff against the release branch reports. Anything unscripted throws, so a test cannot pass
  * by accident on a call the check was not supposed to make.
  */
-function fakeGit(options: {
+function _fakeGit(options: {
   readonly refs?: readonly string[];
   readonly tracked?: readonly string[];
   readonly diff?: readonly string[];
@@ -84,22 +96,33 @@ test('the release branch comes from the generation number, so a rotation needs n
 });
 
 test('a previous generation matching its release branch passes, and says how much it compared', () => {
-  const git = fakeGit({ tracked: [`${PREFIX}/package.json`, `${PREFIX}/pkg/ts/index.ts`], diff: [] });
-  const inspection = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git);
+  const git = _fakeGit({
+    tracked: [`${PREFIX}/package.json`, `${PREFIX}/pkg/ts/index.ts`],
+    diff: [],
+  });
+  const inspection = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+  });
 
   assert.deepEqual(inspection.violations, []);
   assert.deepEqual(inspection.checkedKeys, [PREVIOUS]);
   assert.deepEqual(inspection.successes, [`${PREVIOUS}: 2 tracked file(s) compared with release/0.13.x`]);
   // It compared <vN-1> only: <vN>'s release branch is the branch you are on, so it proves nothing.
   assert.equal(
-    inspection.successes.some((line) => line.includes('v14')),
+    inspection.successes.some((line: string) => line.includes('v14')),
     false,
   );
 });
 
 test('a file that differs from the release branch is a violation', () => {
-  const git = fakeGit({ diff: [`M\t${PREFIX}/pkg/ts/deploy.ts`] });
-  const [violation, ...rest] = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git).violations;
+  const git = _fakeGit({ diff: [`M\t${PREFIX}/pkg/ts/deploy.ts`] });
+  const [violation, ...rest] = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+  }).violations;
 
   assert.deepEqual(rest, []);
   assert.equal(violation?.rule, 'NR-27');
@@ -109,8 +132,12 @@ test('a file that differs from the release branch is a violation', () => {
 });
 
 test('a file here that the release branch never had is a violation — <vN-1> may only lose files', () => {
-  const git = fakeGit({ diff: [`A\t${PREFIX}/pkg/ts/invented.ts`] });
-  const [violation, ...rest] = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git).violations;
+  const git = _fakeGit({ diff: [`A\t${PREFIX}/pkg/ts/invented.ts`] });
+  const [violation, ...rest] = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+  }).violations;
 
   assert.deepEqual(rest, []);
   assert.equal(violation?.packageKey, `./${PREFIX}/pkg/ts/invented.ts`);
@@ -119,7 +146,7 @@ test('a file here that the release branch never had is a violation — <vN-1> ma
 
 test('the rule is one-directional: files the release branch has and this branch does not are fine', () => {
   // Exactly what a rotation leaves behind — ROTATION.md deletes <vN-1>'s six `upgrade` folders.
-  const git = fakeGit({
+  const git = _fakeGit({
     diff: [
       `D\t${PREFIX}/create2-deploy/upgrade/RUNBOOK.md`,
       `D\t${PREFIX}/internal/upgrade/runUpgradeE2e.ts`,
@@ -127,15 +154,26 @@ test('the rule is one-directional: files the release branch has and this branch 
     ],
   });
 
-  assert.deepEqual(inspectGenerationParity(WORKSPACE_ROOT, manifest(), git).violations, []);
+  assert.deepEqual(
+    inspectGenerationParity({
+      workspaceRoot: WORKSPACE_ROOT,
+      manifest: _manifest(),
+      git,
+    }).violations,
+    [],
+  );
 });
 
 test('a rename reports as a deletion plus an addition, so only the new path is a violation', () => {
-  const git = fakeGit({ diff: [`D\t${PREFIX}/internal/old.ts`, `A\t${PREFIX}/internal/new.ts`] });
-  const violations = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git).violations;
+  const git = _fakeGit({ diff: [`D\t${PREFIX}/internal/old.ts`, `A\t${PREFIX}/internal/new.ts`] });
+  const violations = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+  }).violations;
 
   assert.deepEqual(
-    violations.map((violation) => violation.packageKey),
+    violations.map((violation: Violation) => violation.packageKey),
     [`./${PREFIX}/internal/new.ts`],
   );
 });
@@ -143,20 +181,31 @@ test('a rename reports as a deletion plus an addition, so only the new path is a
 test("the generation's own package.json is exempt, but a nested one is not", () => {
   // A rotation MUST edit it: NR-26 forbids `test:upgrade` on <vN-1> and NR-22 forbids the
   // dependency on the generation it upgraded from, and both are still present on the release branch.
-  const git = fakeGit({
+  const git = _fakeGit({
     diff: [`M\t${PREFIX}/package.json`, `M\t${PREFIX}/pkg/package.json`, `M\t${PREFIX}/test-consumer/esm/package.json`],
   });
-  const violations = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git).violations;
+  const violations = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+  }).violations;
 
   assert.deepEqual(
-    violations.map((violation) => violation.packageKey),
+    violations.map((violation: Violation) => violation.packageKey),
     [`./${PREFIX}/pkg/package.json`, `./${PREFIX}/test-consumer/esm/package.json`],
   );
 });
 
 test('the remote-tracking copy is used when the local branch is absent', () => {
-  const git = fakeGit({ refs: ['origin/release/0.13.x'], diff: [`M\t${PREFIX}/a.ts`] });
-  const [violation] = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git).violations;
+  const git = _fakeGit({
+    refs: ['origin/release/0.13.x'],
+    diff: [`M\t${PREFIX}/a.ts`],
+  });
+  const [violation] = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+  }).violations;
 
   assert.match(violation?.message ?? '', /differs from origin\/release\/0\.13\.x/);
 });
@@ -164,8 +213,12 @@ test('the remote-tracking copy is used when the local branch is absent', () => {
 test('a release branch that resolves neither way is skipped out loud, not failed', () => {
   // `v12` never got a release/0.12.x — the practice began later. Failing would make this
   // file impossible to keep identical across branches, which is the one thing fhevm-npm must be.
-  const git = fakeGit({ refs: [] });
-  const inspection = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git);
+  const git = _fakeGit({ refs: [] });
+  const inspection = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+  });
 
   assert.deepEqual(inspection.violations, []);
   // Not counted as checked: nothing about it was verified, and the summary must not imply otherwise.
@@ -175,23 +228,36 @@ test('a release branch that resolves neither way is skipped out loud, not failed
   assert.match(inspection.skipped[0] ?? '', /git fetch origin release\/0\.13\.x/);
   // It stopped there rather than diffing against a ref it does not have.
   assert.equal(
-    git.calls.some((call) => call[0] === 'diff'),
+    git.calls.some((call: string[]) => call[0] === 'diff'),
     false,
   );
 });
 
 test('a family with no previous generation has nothing older to hold still', () => {
-  const git = fakeGit({});
-  const inspection = inspectGenerationParity(WORKSPACE_ROOT, manifest({ [FAMILY]: { current: CURRENT } }), git);
+  const git = _fakeGit({});
+  const inspection = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest({ [FAMILY]: { current: CURRENT } }),
+    git,
+  });
 
   assert.deepEqual(inspection.violations, []);
   assert.deepEqual(inspection.checkedKeys, []);
 });
 
 test('a generation directory that names no version is a violation, not a silent skip', () => {
-  const git = fakeGit({});
-  const generations = { [FAMILY]: { current: CURRENT, previous: `./${FAMILY}/legacy` } };
-  const [violation, ...rest] = inspectGenerationParity(WORKSPACE_ROOT, manifest(generations), git).violations;
+  const git = _fakeGit({});
+  const generations = {
+    [FAMILY]: {
+      current: CURRENT,
+      previous: `./${FAMILY}/legacy`,
+    },
+  };
+  const [violation, ...rest] = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(generations),
+    git,
+  }).violations;
 
   assert.deepEqual(rest, []);
   assert.equal(violation?.packageKey, './npm-manifest.json');
@@ -199,7 +265,14 @@ test('a generation directory that names no version is a violation, not a silent 
 });
 
 test('no generations block at all checks nothing', () => {
-  assert.deepEqual(inspectGenerationParity(WORKSPACE_ROOT, manifest(null), fakeGit({})).checkedKeys, []);
+  assert.deepEqual(
+    inspectGenerationParity({
+      workspaceRoot: WORKSPACE_ROOT,
+      manifest: _manifest(null),
+      git: _fakeGit({}),
+    }).checkedKeys,
+    [],
+  );
 });
 
 test('a skip is never silent: notes print even at the quietest verbosity, and do not fail the run', () => {
@@ -242,7 +315,10 @@ test('only FHEVM_PARITY_REF_* is read, and an empty value is not an override', (
       PATH: '/usr/bin',
     }),
     // Lowercased, because that is how `npm-manifest.json#generations` names the directories.
-    { v13: TOPIC, v9: 'release/0.9.x' },
+    {
+      v13: TOPIC,
+      v9: 'release/0.9.x',
+    },
   );
   // A variable name cannot hold a dot: `V1_0` spells `v1.0`.
   assert.deepEqual(parityRefOverrides({ FHEVM_PARITY_REF_V1_0: TOPIC }), { 'v1.0': TOPIC });
@@ -250,22 +326,39 @@ test('only FHEVM_PARITY_REF_* is read, and an empty value is not an override', (
 });
 
 test('an override compares against the named ref instead of the derived release branch', () => {
-  const git = fakeGit({ refs: [TOPIC], tracked: [`${PREFIX}/pkg/ts/index.ts`], diff: [] });
-  const inspection = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git, { v13: TOPIC });
+  const git = _fakeGit({
+    refs: [TOPIC],
+    tracked: [`${PREFIX}/pkg/ts/index.ts`],
+    diff: [],
+  });
+  const inspection = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+    refOverrides: { v13: TOPIC },
+  });
 
   assert.deepEqual(inspection.violations, []);
   assert.deepEqual(inspection.checkedKeys, [PREVIOUS]);
   assert.deepEqual(inspection.successes, [`${PREVIOUS}: 1 tracked file(s) compared with ${TOPIC}`]);
   // The release branch was never consulted: it is not among the refs this git knows.
   assert.equal(
-    git.calls.some((call) => call.join(' ').includes('release/0.13.x')),
+    git.calls.some((call: string[]) => call.join(' ').includes('release/0.13.x')),
     false,
   );
 });
 
 test('an override is reported on every run, so a green result cannot read as parity with the branch', () => {
-  const git = fakeGit({ refs: [TOPIC], diff: [] });
-  const inspection = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git, { v13: TOPIC });
+  const git = _fakeGit({
+    refs: [TOPIC],
+    diff: [],
+  });
+  const inspection = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+    refOverrides: { v13: TOPIC },
+  });
 
   assert.equal(inspection.overridden.length, 1);
   assert.match(inspection.overridden[0] ?? '', /FHEVM_PARITY_REF_V13 is set/);
@@ -276,8 +369,13 @@ test('an override is reported on every run, so a green result cannot read as par
 });
 
 test('an override that does not resolve FAILS, unlike a release branch that was never created', () => {
-  const git = fakeGit({ refs: [] });
-  const inspection = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git, { v13: 'typo/branch' });
+  const git = _fakeGit({ refs: [] });
+  const inspection = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+    refOverrides: { v13: 'typo/branch' },
+  });
 
   assert.deepEqual(inspection.skipped, []);
   assert.deepEqual(inspection.checkedKeys, []);
@@ -289,9 +387,22 @@ test('an override that does not resolve FAILS, unlike a release branch that was 
 });
 
 test('an override also answers for a generation whose name derives no branch', () => {
-  const legacy = manifest({ [FAMILY]: { current: CURRENT, previous: `./${FAMILY}/legacy` } });
-  const git = fakeGit({ refs: [TOPIC], diff: [] });
-  const inspection = inspectGenerationParity(WORKSPACE_ROOT, legacy, git, { legacy: TOPIC });
+  const legacy = _manifest({
+    [FAMILY]: {
+      current: CURRENT,
+      previous: `./${FAMILY}/legacy`,
+    },
+  });
+  const git = _fakeGit({
+    refs: [TOPIC],
+    diff: [],
+  });
+  const inspection = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: legacy,
+    git,
+    refOverrides: { legacy: TOPIC },
+  });
 
   assert.deepEqual(inspection.violations, []);
   assert.deepEqual(inspection.checkedKeys, [`./${FAMILY}/legacy`]);
@@ -299,8 +410,16 @@ test('an override also answers for a generation whose name derives no branch', (
 });
 
 test('an override for another generation leaves this one on its release branch', () => {
-  const git = fakeGit({ refs: ['release/0.13.x'], diff: [] });
-  const inspection = inspectGenerationParity(WORKSPACE_ROOT, manifest(), git, { v12: TOPIC });
+  const git = _fakeGit({
+    refs: ['release/0.13.x'],
+    diff: [],
+  });
+  const inspection = inspectGenerationParity({
+    workspaceRoot: WORKSPACE_ROOT,
+    manifest: _manifest(),
+    git,
+    refOverrides: { v12: TOPIC },
+  });
 
   assert.deepEqual(inspection.overridden, []);
   assert.deepEqual(inspection.successes, [`${PREVIOUS}: 0 tracked file(s) compared with release/0.13.x`]);

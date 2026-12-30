@@ -1,5 +1,5 @@
+import type { GeneratedCleartextConfigStatus } from '../base/generate-cleartext-config.ts';
 import { relative } from 'node:path';
-
 import { generateCleartextConfig } from '../base/generate-cleartext-config.ts';
 
 export function generateCleartextConfigCommand(options: {
@@ -14,7 +14,7 @@ export function generateCleartextConfigCommand(options: {
     return;
   }
 
-  const stale = statuses.filter((output) => output.status !== 'identical');
+  const stale = statuses.filter((output: GeneratedCleartextConfigStatus) => output.status !== 'identical');
   if (stale.length > 0) {
     for (const output of stale) console.error(`❌ ${display(output.path)} (${output.status})`);
     throw new Error('Generated cleartext-config faces do not match sdk/cleartext-config.json');

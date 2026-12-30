@@ -1,4 +1,8 @@
-import { type ChildProcess, spawn } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import type { TestContext } from 'node:test';
+import type { Chain, Inventory, NodeChain, Test } from '../base/test-engine/inventory.ts';
+import type { Report, ReportEntry } from '../base/test-engine/report.ts';
+import { spawn } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -11,17 +15,8 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
-import type { TestContext } from 'node:test';
 import { setTimeout as sleep } from 'node:timers/promises';
-
-import {
-  CHAIN_RUNTIMES,
-  type Chain,
-  type Inventory,
-  type NodeChain,
-  type Test,
-} from '../base/test-engine/inventory.ts';
-import type { Report } from '../base/test-engine/report.ts';
+import { CHAIN_RUNTIMES } from '../base/test-engine/inventory.ts';
 import { testEngineCommand } from '../commands/test-engine.ts';
 
 /**
@@ -39,21 +34,45 @@ export const FIXTURE_SCHEMA = {
     required: ['command', 'package', 'ci', 'chains'],
     additionalProperties: false,
     properties: {
-      command: { type: 'string', minLength: 1 },
-      package: { type: 'string', minLength: 1 },
+      command: {
+        type: 'string',
+        minLength: 1,
+      },
+      package: {
+        type: 'string',
+        minLength: 1,
+      },
       duration: { enum: ['fast', 'slow', 'very-slow'] },
       ci: { type: 'boolean' },
       skipped: { const: true },
-      read: { type: 'array', items: { type: 'string', minLength: 1 } },
-      write: { type: 'array', items: { type: 'string', minLength: 1 } },
-      list: { type: 'string', minLength: 1 },
+      read: {
+        type: 'array',
+        items: {
+          type: 'string',
+          minLength: 1,
+        },
+      },
+      write: {
+        type: 'array',
+        items: {
+          type: 'string',
+          minLength: 1,
+        },
+      },
+      list: {
+        type: 'string',
+        minLength: 1,
+      },
       chains: {
         type: 'array',
         items: {
           type: 'object',
           required: ['chainid', 'fhevm', 'runtime'],
           properties: {
-            chainid: { type: 'integer', minimum: 1 },
+            chainid: {
+              type: 'integer',
+              minimum: 1,
+            },
             runtime: { enum: CHAIN_RUNTIMES },
             port: { type: ['integer', 'string'] },
           },
@@ -75,23 +94,42 @@ export type FixtureRepositoryInput = {
   readonly inventory: Readonly<Record<string, unknown>>;
 };
 
-/** Writes an inventory and the fixture schema to a new temporary directory. */
+/**
+ * Writes an inventory and the fixture schema to a new temporary directory.
+ */
 export function writeFixtureRepository(input: FixtureRepositoryInput): FixtureRepository {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-test-engine-'));
   const inventoryFile = join(root, 'ALL_TESTS.json');
   const schemaFile = join(root, 'ALL_TESTS.schema.json');
 
-  input.context.after(() => rmSync(root, { recursive: true, force: true }));
+  input.context.after(() =>
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    }),
+  );
 
   writeFileSync(schemaFile, JSON.stringify(FIXTURE_SCHEMA));
   writeFileSync(inventoryFile, JSON.stringify(input.inventory));
 
-  return { root, inventoryFile, schemaFile };
+  return {
+    root,
+    inventoryFile,
+    schemaFile,
+  };
 }
 
-/** A test entry that passes the schema, with the given fields replaced. */
+/**
+ * A test entry that passes the schema, with the given fields replaced.
+ */
 export function fixtureTest(overrides: Partial<Test> = {}): Test {
-  return { command: 'true', package: 'fixture', ci: true, chains: [], ...overrides };
+  return {
+    command: 'true',
+    package: 'fixture',
+    ci: true,
+    chains: [],
+    ...overrides,
+  };
 }
 
 export const ANVIL_CHAIN: NodeChain = {
@@ -104,11 +142,22 @@ export const ANVIL_CHAIN: NodeChain = {
   port: 0,
 };
 
-export const SEPOLIA_CHAIN: Chain = { chainid: 11155111, fhevm: 'testnet', runtime: 'remote', wallet: false };
+export const SEPOLIA_CHAIN: Chain = {
+  chainid: 11155111,
+  fhevm: 'testnet',
+  runtime: 'remote',
+  wallet: false,
+};
 
-/** An inventory built in memory, for the tests that need no file. */
+/**
+ * An inventory built in memory, for the tests that need no file.
+ */
 export function fixtureInventory(tests: Readonly<Record<string, Test>>): Inventory {
-  return { file: 'ALL_TESTS.json', schemaFile: 'ALL_TESTS.schema.json', tests: new Map(Object.entries(tests)) };
+  return {
+    file: 'ALL_TESTS.json',
+    schemaFile: 'ALL_TESTS.schema.json',
+    tests: new Map(Object.entries(tests)),
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -133,7 +182,9 @@ export type CapturedEngine = {
   readonly stderr: string;
 };
 
-/** Runs the engine in this process, with its output captured instead of printed. */
+/**
+ * Runs the engine in this process, with its output captured instead of printed.
+ */
 export async function captureEngine(input: EngineInput): Promise<CapturedEngine> {
   const stdout: string[] = [];
   const stderr: string[] = [];
@@ -147,7 +198,11 @@ export async function captureEngine(input: EngineInput): Promise<CapturedEngine>
   try {
     const status = await testEngineCommand(input.argv);
 
-    return { status, stdout, stderr: stderr.join('\n') };
+    return {
+      status,
+      stdout,
+      stderr: stderr.join('\n'),
+    };
   } finally {
     mock.restoreAll();
   }
@@ -156,6 +211,7 @@ export async function captureEngine(input: EngineInput): Promise<CapturedEngine>
 export type SpawnedEngine = {
   readonly process: ChildProcess;
   /** Resolves with the exit status, or with the name of the signal that ended the engine. */
+  // eslint-disable-next-line fhevm-devex/no-null-type
   readonly exited: Promise<number | NodeJS.Signals | null>;
   /** Everything the engine printed so far, for a failure message. */
   readonly output: () => string;
@@ -180,7 +236,11 @@ export function spawnEngine(input: EngineInput): SpawnedEngine {
 
   return {
     process: engine,
-    exited: new Promise((resolveExit) => engine.once('close', (code, signal) => resolveExit(code ?? signal))),
+    // eslint-disable-next-line fhevm-devex/no-null-type
+    exited: new Promise((resolveExit: (exit: number | NodeJS.Signals | null) => void) =>
+      // eslint-disable-next-line fhevm-devex/no-null-type
+      engine.once('close', (code: number | null, signal: NodeJS.Signals | null) => resolveExit(code ?? signal)),
+    ),
     output: () => chunks.join(''),
   };
 }
@@ -193,7 +253,9 @@ export type WaitUntilInput = {
   readonly details?: (() => string) | undefined;
 };
 
-/** Waits until the condition holds. Fails when it does not hold within the limit: it never hangs. */
+/**
+ * Waits until the condition holds. Fails when it does not hold within the limit: it never hangs.
+ */
 export async function waitUntil(input: WaitUntilInput): Promise<void> {
   const deadline = performance.now() + WAIT_LIMIT_MILLISECONDS;
 
@@ -206,7 +268,9 @@ export async function waitUntil(input: WaitUntilInput): Promise<void> {
   }
 }
 
-/** True when a process with this ID exists. */
+/**
+ * True when a process with this ID exists.
+ */
 export function processExists(pid: number): boolean {
   try {
     process.kill(pid, 0);
@@ -223,7 +287,9 @@ export type ReadPidInput = {
   readonly file: string;
 };
 
-/** The process ID that a test command wrote to a file, or undefined while the file is missing or empty. */
+/**
+ * The process ID that a test command wrote to a file, or undefined while the file is missing or empty.
+ */
 export function readPid(input: ReadPidInput): number | undefined {
   const path = join(input.repository.root, input.file);
   const text = existsSync(path) ? readFileSync(path, 'utf8').trim() : '';
@@ -246,13 +312,22 @@ export type EngineRun = CapturedEngine & {
   readonly states: Readonly<Record<string, string>>;
 };
 
-/** Runs `run` on a fixture repository in this process, and reads the report it wrote at the default place. */
+/**
+ * Runs `run` on a fixture repository in this process, and reads the report it wrote at the default place.
+ */
 export async function runEngine(input: RepositoryInput & { readonly argv?: readonly string[] }): Promise<EngineRun> {
   const argv = ['run', '--max-lanes', '4', '--root', input.repository.root, ...(input.argv ?? [])];
-  const captured = await captureEngine({ context: input.context, argv });
+  const captured = await captureEngine({
+    context: input.context,
+    argv,
+  });
   const report = readReport(input.repository);
 
-  return { ...captured, report, states: reportStates(report) };
+  return {
+    ...captured,
+    report,
+    states: reportStates(report),
+  };
 }
 
 export function reportFileOf(repository: FixtureRepository): string {
@@ -264,7 +339,9 @@ export function readReport(repository: FixtureRepository): Report {
 }
 
 export function reportStates(report: Report): Readonly<Record<string, string>> {
-  return Object.fromEntries(Object.entries(report.tests).map(([id, entry]) => [id, entry.state]));
+  return Object.fromEntries(
+    Object.entries(report.tests).map(([id, entry]: [string, ReportEntry]) => [id, entry.state]),
+  );
 }
 
 export type ReadLogInput = {
@@ -272,12 +349,16 @@ export type ReadLogInput = {
   readonly id: string;
 };
 
-/** The log of one test, at the default place. */
+/**
+ * The log of one test, at the default place.
+ */
 export function readLog(input: ReadLogInput): string {
   return readFileSync(join(input.repository.root, 'test-logs', `${input.id}.log`), 'utf8');
 }
 
-/** The log of the node that the engine started for one test, at the default place. */
+/**
+ * The log of the node that the engine started for one test, at the default place.
+ */
 export function readNodeLog(input: ReadLogInput): string {
   return readFileSync(join(input.repository.root, 'test-logs', `${input.id}.node.log`), 'utf8');
 }
@@ -287,7 +368,9 @@ export type EnvironmentInput = {
   readonly variables: Readonly<Record<string, string>>;
 };
 
-/** Sets environment variables of this process for the rest of the test, and restores them after. */
+/**
+ * Sets environment variables of this process for the rest of the test, and restores them after.
+ */
 export function withEnvironment(input: EnvironmentInput): void {
   for (const [name, value] of Object.entries(input.variables)) {
     const before = process.env[name];
@@ -390,13 +473,22 @@ export type FakeNodeRecord = {
   readonly guid: string | undefined;
 };
 
-/** The record of every stand-in node that started from the root of the repository. */
+/**
+ * The record of every stand-in node that started from the root of the repository.
+ */
 export function fakeNodeRecords(repository: FixtureRepository): readonly FakeNodeRecord[] {
-  return readdirSync(repository.root).flatMap((name) => {
+  return readdirSync(repository.root).flatMap((name: string) => {
     const port = /^node-(\d+)\.json$/.exec(name)?.[1];
     const text = port === undefined ? '' : readFileSync(join(repository.root, name), 'utf8');
 
     // A record that its node is still writing is read at the next look.
-    return text === '' ? [] : [{ port: Number(port), ...(JSON.parse(text) as Omit<FakeNodeRecord, 'port'>) }];
+    return text === ''
+      ? []
+      : [
+          {
+            port: Number(port),
+            ...(JSON.parse(text) as Omit<FakeNodeRecord, 'port'>),
+          },
+        ];
   });
 }

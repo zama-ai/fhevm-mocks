@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import type { CheckCommand } from './base/command.ts';
+import type { CommandName, ParsedRun } from './cli-options.ts';
 import { printReport } from './base/diagnostics.ts';
 import { hasDetailedOutput } from './base/verbosity.ts';
-import { type CommandName, type ParsedRun, parseCli } from './cli-options.ts';
+import { parseCli } from './cli-options.ts';
 import { checkWithoutRule, missingRuleFiles } from './enforced-rules.ts';
 import { checkDependencies } from './commands/check-dependencies.ts';
 import { checkFoundry } from './commands/check-foundry.ts';
@@ -102,42 +103,65 @@ const commands: Readonly<Record<CommandName, CheckCommand>> = {
   docs: checkDocs,
 };
 
-async function run(options: ParsedRun): Promise<void> {
+// eslint-disable-next-line max-lines-per-function
+async function _run(options: ParsedRun): Promise<void> {
   // Before the workspace manifest is loaded: this one is driven by a package's own export manifest and
   // needs nothing from npm-manifest.json.
   if (options.command === 'generate-exports') {
-    generateExportsCommand({ manifestFile: options.exportManifestFile, check: options.check });
+    generateExportsCommand({
+      manifestFile: options.exportManifestFile,
+      check: options.check,
+    });
     return;
   }
   // Also manifest-free: it reads sdk/cleartext-config.json and writes the faces generated from it.
   if (options.command === 'generate-cleartext-config') {
-    generateCleartextConfigCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
+    generateCleartextConfigCommand({
+      workspaceRoot: options.workspaceRoot,
+      check: options.check,
+    });
     return;
   }
   if (options.command === 'generate-chain-constants') {
-    generateChainConstantsCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
+    generateChainConstantsCommand({
+      workspaceRoot: options.workspaceRoot,
+      check: options.check,
+    });
     return;
   }
   // Both are manifest-free: they speak to the protocol registry and the workspace-root chains file.
   if (options.command === 'sync-fhevm-chains') {
-    await syncFhevmChains({ workspaceRoot: options.workspaceRoot, commit: options.commit, latest: options.latest });
+    await syncFhevmChains({
+      workspaceRoot: options.workspaceRoot,
+      commit: options.commit,
+      latest: options.latest,
+    });
     return;
   }
   // hh-v2-constants: Hardhat 2 only, delete with hardhat/v2. Manifest-free: versions.json and one plugin file.
   if (options.command === 'sync-hh-v2-constants') {
-    syncHhV2ConstantsCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
+    syncHhV2ConstantsCommand({
+      workspaceRoot: options.workspaceRoot,
+      check: options.check,
+    });
     return;
   }
   // Manifest-free: deployment records, the chains config and, with --base, git history.
   if (options.command === 'check-deployments') {
-    const report = checkDeployments({ workspaceRoot: options.workspaceRoot, base: options.base });
+    const report = checkDeployments({
+      workspaceRoot: options.workspaceRoot,
+      base: options.base,
+    });
     printReport(report, options.verbosity);
     if (report.violations.length > 0) process.exitCode = 1;
     return;
   }
   // Manifest-free: every .md file git does not ignore, checked by the external mlc binary.
   if (options.command === 'check-md-links') {
-    const report = checkMdLinks({ workspaceRoot: options.workspaceRoot, offline: options.offline });
+    const report = checkMdLinks({
+      workspaceRoot: options.workspaceRoot,
+      offline: options.offline,
+    });
     printReport(report, options.verbosity);
     if (report.violations.length > 0) process.exitCode = 1;
     return;
@@ -193,7 +217,11 @@ async function run(options: ParsedRun): Promise<void> {
   }
   const manifest = loadNpmManifest(options.manifestFile);
   if (options.command === 'sync-pinned') {
-    const report = syncPinnedCommand({ workspaceRoot: options.workspaceRoot, manifest, check: options.check });
+    const report = syncPinnedCommand({
+      workspaceRoot: options.workspaceRoot,
+      manifest,
+      check: options.check,
+    });
     printReport(report, options.verbosity);
     if (report.violations.length > 0) process.exitCode = 1;
     return;
@@ -221,11 +249,17 @@ async function run(options: ParsedRun): Promise<void> {
     return;
   }
   if (options.command === 'sync-error-pages') {
-    syncErrorPagesCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
+    syncErrorPagesCommand({
+      workspaceRoot: options.workspaceRoot,
+      check: options.check,
+    });
     return;
   }
   if (options.command === 'sync-doc-versions') {
-    syncDocVersionsCommand({ workspaceRoot: options.workspaceRoot, check: options.check });
+    syncDocVersionsCommand({
+      workspaceRoot: options.workspaceRoot,
+      check: options.check,
+    });
     return;
   }
   if (options.command === 'sync-forge-std-doc') {
@@ -296,11 +330,17 @@ async function run(options: ParsedRun): Promise<void> {
     return;
   }
   if (options.command === 'publish-pack') {
-    publishPack(options.workspaceRoot, manifest, { payload: options.payload, outDir: options.outDir });
+    publishPack(options.workspaceRoot, manifest, {
+      payload: options.payload,
+      outDir: options.outDir,
+    });
     return;
   }
   if (options.command === 'publish-render') {
-    publishRender(options.workspaceRoot, manifest, { payload: options.payload, json: options.json });
+    publishRender(options.workspaceRoot, manifest, {
+      payload: options.payload,
+      json: options.json,
+    });
     return;
   }
   if (options.command === 'version-apply') {
@@ -312,23 +352,41 @@ async function run(options: ParsedRun): Promise<void> {
     return;
   }
   if (options.command === 'version-check') {
-    const report = versionCheck({ workspaceRoot: options.workspaceRoot, manifest });
+    const report = versionCheck({
+      workspaceRoot: options.workspaceRoot,
+      manifest,
+    });
     printReport(report, options.verbosity);
     if (report.violations.length > 0) process.exitCode = 1;
     return;
   }
   if (options.command === 'version-list') {
-    await versionList(options.workspaceRoot, manifest, { checkNpmjs: options.checkNpmjs, json: options.json });
+    await versionList(options.workspaceRoot, manifest, {
+      checkNpmjs: options.checkNpmjs,
+      json: options.json,
+    });
     return;
   }
   if (options.command === 'check-mirror') {
-    const report = checkMirror({ workspaceRoot: options.workspaceRoot, manifest }, options.packageSelector);
+    const report = checkMirror(
+      {
+        workspaceRoot: options.workspaceRoot,
+        manifest,
+      },
+      options.packageSelector,
+    );
     printReport(report, options.verbosity);
     if (report.violations.length > 0) process.exitCode = 1;
     return;
   }
   if (options.command === 'check-vendored-origin') {
-    const report = checkVendoredOrigin({ workspaceRoot: options.workspaceRoot, manifest }, options.packageSelector);
+    const report = checkVendoredOrigin(
+      {
+        workspaceRoot: options.workspaceRoot,
+        manifest,
+      },
+      options.packageSelector,
+    );
     printReport(report, options.verbosity);
     if (report.violations.length > 0) process.exitCode = 1;
     return;
@@ -387,7 +445,7 @@ async function run(options: ParsedRun): Promise<void> {
   if (report.violations.length > 0) process.exitCode = 1;
 }
 
-async function main(): Promise<void> {
+async function _main(): Promise<void> {
   const argv = process.argv.slice(2);
   // The test engine parses its own command line: it shares no option with the commands below, not even
   // --root, and it reads neither npm-manifest.json nor the rule books.
@@ -401,7 +459,7 @@ async function main(): Promise<void> {
     process.exitCode = parsed.enforced ? 0 : 1;
     return;
   }
-  await run(parsed);
+  await _run(parsed);
   // After the check, so its findings print first; then a check that no rule names fails anyway.
   const unruled = checkWithoutRule(parsed.commandPath, 'check' in parsed && parsed.check === true);
   const unreadable = missingRuleFiles(parsed.commandPath);
@@ -413,7 +471,7 @@ async function main(): Promise<void> {
 }
 
 try {
-  await main();
+  await _main();
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));
   process.exitCode = 2;

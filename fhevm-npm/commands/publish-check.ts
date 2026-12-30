@@ -13,7 +13,10 @@ export type PublishCheckOptions = {
   readonly auditLevel?: AuditLevel;
 };
 
-/** `publish check <payload>`: the packed tarball carries only registry specs and the central version; with --check-npmjs, the registry agrees; with --audit, what it brings is free of known advisories. */
+/**
+ * `publish check <payload>`: the packed tarball carries only registry specs and the central version; with
+ * --check-npmjs, the registry agrees; with --audit, what it brings is free of known advisories.
+ */
 export async function publishCheck(
   workspaceRoot: string,
   manifest: NpmManifest,
@@ -25,13 +28,19 @@ export async function publishCheck(
           fetchRegistry: (url: string) => fetch(url, { signal: AbortSignal.timeout(15_000) }),
           retries: options.retries,
           retryDelayMs: options.retryDelaySeconds * 1000,
-          sleep: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)),
+          sleep: (ms: number) =>
+            new Promise<void>((resolve: (value: void | PromiseLike<void>) => void) => setTimeout(resolve, ms)),
         }
       : undefined;
-  const inspection = await inspectPublishedTarball(workspaceRoot, manifest, options.payload, {
-    outDir: options.outDir,
-    registry,
-    ...(options.auditLevel === undefined ? {} : { audit: { level: options.auditLevel } }),
+  const inspection = await inspectPublishedTarball({
+    workspaceRoot,
+    manifest,
+    selector: options.payload,
+    options: {
+      outDir: options.outDir,
+      registry,
+      ...(options.auditLevel === undefined ? {} : { audit: { level: options.auditLevel } }),
+    },
   });
   return {
     command: 'publish check',

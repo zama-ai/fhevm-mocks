@@ -1,12 +1,11 @@
-import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname } from 'node:path';
-
 import type { BuildOutcome } from './build.ts';
 import type { Inventory } from './inventory.ts';
 import type { Shard } from './lanes.ts';
 import type { ResolvedTest } from './selection.ts';
 import type { TestOutcome } from './test-lifecycle.ts';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 export const REPORT_VERSION = 1;
 
@@ -73,7 +72,12 @@ export type Report = {
   readonly dryRun: boolean;
   readonly run: RunSettings;
   /** The build of the run, when the engine was given a build command and ran it. */
-  readonly build?: { readonly command: string; readonly durationMilliseconds: number } | undefined;
+  readonly build?:
+    | {
+        readonly command: string;
+        readonly durationMilliseconds: number;
+      }
+    | undefined;
   /** How long the run took. Present for a run that ran its tests, and absent for a dry run. */
   readonly timing?: RunTiming | undefined;
   /** Every test of the inventory by ID, in the order of the inventory. */
@@ -99,23 +103,39 @@ export type BuildReportInput = {
 };
 
 export function buildReport(input: BuildReportInput): Report {
-  const tests = input.resolved.map((entry) => [entry.id, reportEntry({ ...input, entry })] as const);
+  const tests = input.resolved.map(
+    (entry: ResolvedTest) =>
+      [
+        entry.id,
+        _reportEntry({
+          ...input,
+          entry,
+        }),
+      ] as const,
+  );
 
   return {
     version: REPORT_VERSION,
     inventory: input.inventory.file,
     dryRun: input.dryRun,
     run: {
-      inventoryFingerprint: fingerprintOf(input.inventory.file),
-      selected: input.resolved.filter((entry) => entry.state === 'selected').map((entry) => entry.id),
+      inventoryFingerprint: _fingerprintOf(input.inventory.file),
+      selected: input.resolved
+        .filter((entry: ResolvedTest) => entry.state === 'selected')
+        .map((entry: ResolvedTest) => entry.id),
       maximumLanes: input.maximumLanes,
       liveChainLanes: input.liveChainLanes,
       shard: input.shard,
     },
-    ...(input.build === undefined ? {} : { build: roundedBuild(input.build) }),
+    ...(input.build === undefined ? {} : { build: _roundedBuild(input.build) }),
     ...(input.testsMilliseconds === undefined
       ? {}
-      : { timing: timingOf({ ...input, testsMilliseconds: input.testsMilliseconds }) }),
+      : {
+          timing: _timingOf({
+            ...input,
+            testsMilliseconds: input.testsMilliseconds,
+          }),
+        }),
     tests: Object.fromEntries(tests),
   };
 }
@@ -124,11 +144,15 @@ type TimingInput = Pick<BuildReportInput, 'outcomes' | 'build'> & {
   readonly testsMilliseconds: number;
 };
 
-function timingOf(input: TimingInput): RunTiming {
-  const byLane = new Map<number, { tests: number; durationMilliseconds: number; waitedMilliseconds: number }>();
+function _timingOf(input: TimingInput): RunTiming {
+  const byLane = new Map<number, Omit<LaneTiming, 'lane'>>();
 
   for (const outcome of input.outcomes.values()) {
-    const lane = byLane.get(outcome.lane) ?? { tests: 0, durationMilliseconds: 0, waitedMilliseconds: 0 };
+    const lane = byLane.get(outcome.lane) ?? {
+      tests: 0,
+      durationMilliseconds: 0,
+      waitedMilliseconds: 0,
+    };
 
     byLane.set(outcome.lane, {
       tests: lane.tests + 1,
@@ -139,14 +163,14 @@ function timingOf(input: TimingInput): RunTiming {
 
   // The total is the sum of the two rounded times, so that the report adds up as it reads.
   const testsMilliseconds = Math.round(input.testsMilliseconds);
-  const buildMilliseconds = input.build === undefined ? 0 : roundedBuild(input.build).durationMilliseconds;
+  const buildMilliseconds = input.build === undefined ? 0 : _roundedBuild(input.build).durationMilliseconds;
 
   return {
     testsMilliseconds,
     totalMilliseconds: testsMilliseconds + buildMilliseconds,
     lanes: [...byLane]
-      .sort(([a], [b]) => a - b)
-      .map(([lane, timing]) => ({
+      .sort(([a]: [number, Omit<LaneTiming, 'lane'>], [b]: [number, Omit<LaneTiming, 'lane'>]) => a - b)
+      .map(([lane, timing]: [number, Omit<LaneTiming, 'lane'>]) => ({
         lane,
         tests: timing.tests,
         durationMilliseconds: Math.round(timing.durationMilliseconds),
@@ -155,22 +179,29 @@ function timingOf(input: TimingInput): RunTiming {
   };
 }
 
-function fingerprintOf(file: string): string {
+function _fingerprintOf(file: string): string {
   return createHash('sha256').update(readFileSync(file)).digest('hex');
 }
 
-function roundedBuild(build: BuildOutcome): BuildOutcome {
-  return { command: build.command, durationMilliseconds: Math.round(build.durationMilliseconds) };
+function _roundedBuild(build: BuildOutcome): BuildOutcome {
+  return {
+    command: build.command,
+    durationMilliseconds: Math.round(build.durationMilliseconds),
+  };
 }
 
 type ReportEntryInput = Pick<BuildReportInput, 'dryRun' | 'outcomes' | 'shard' | 'shardOf'> & {
   readonly entry: ResolvedTest;
 };
 
-function reportEntry(input: ReportEntryInput): ReportEntry {
+function _reportEntry(input: ReportEntryInput): ReportEntry {
   const { entry } = input;
 
-  if (entry.state === 'unavailable') return { state: entry.state, missingVariables: entry.missingVariables ?? [] };
+  if (entry.state === 'unavailable')
+    return {
+      state: entry.state,
+      missingVariables: entry.missingVariables ?? [],
+    };
 
   if (entry.state !== 'selected') return { state: entry.state };
 
@@ -178,7 +209,10 @@ function reportEntry(input: ReportEntryInput): ReportEntry {
 
   // Another shard runs the test: for this run it is not selected, and the report says which shard has it.
   if (shardOfEntry !== undefined && shardOfEntry !== input.shard.number) {
-    return { state: 'not-selected', shard: shardOfEntry };
+    return {
+      state: 'not-selected',
+      shard: shardOfEntry,
+    };
   }
 
   // In a dry run, passed means that the run selected the test and would run it.
@@ -207,9 +241,17 @@ export function writeReport(input: WriteReportInput): void {
   writeFileSync(input.file, `${JSON.stringify(input.report, undefined, 2)}\n`);
 }
 
-/** How many tests of a report are in each state. */
+/**
+ * How many tests of a report are in each state.
+ */
 export function countStates(report: Report): Readonly<Record<ReportState, number>> {
-  const counts: Record<ReportState, number> = { passed: 0, failed: 0, skipped: 0, unavailable: 0, 'not-selected': 0 };
+  const counts: Record<ReportState, number> = {
+    passed: 0,
+    failed: 0,
+    skipped: 0,
+    unavailable: 0,
+    'not-selected': 0,
+  };
 
   for (const entry of Object.values(report.tests)) counts[entry.state] += 1;
 

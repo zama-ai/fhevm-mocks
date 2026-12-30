@@ -1,5 +1,4 @@
 import { existsSync, readFileSync } from 'node:fs';
-
 import { TestEngineError } from './errors.ts';
 import { errorMessage } from './utils.ts';
 
@@ -9,7 +8,9 @@ export function isPlainObject(value: unknown): value is Record<string, unknown> 
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Reads a JSON file whose root is an object. Fails with the path when the file is missing or is not one. */
+/**
+ * Reads a JSON file whose root is an object. Fails with the path when the file is missing or is not one.
+ */
 export function readJsonObject(path: string): JsonObject {
   if (!existsSync(path)) throw new TestEngineError(`${path} does not exist.`);
 

@@ -1,17 +1,24 @@
+import type { TestContext } from 'node:test';
+import type { EnvVarUse } from '../base/checks/env-var-uses.ts';
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import test, { type TestContext } from 'node:test';
-
+import test from 'node:test';
 import { computedEnvReads, envVarUsesOfFile, shellEnvVarUses } from '../base/checks/env-var-uses.ts';
 import { inspectEnvVars } from '../base/checks/env-vars.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
-/** The uses of one file, as `<kind> <name>`, with `<...>` after the start of a family of names. */
-function usesOf(path: string, text: string): readonly string[] {
-  return envVarUsesOfFile({ path, text }).map((use) => `${use.kind} ${use.name}${use.isPrefix ? '<...>' : ''}`);
+/**
+ * The uses of one file, as `<kind> <name>`, with `<...>` after the start of a family of names.
+ */
+function _usesOf(path: string, text: string): readonly string[] {
+  return envVarUsesOfFile({
+    path,
+    text,
+  }).map((use: EnvVarUse) => `${use.kind} ${use.name}${use.isPrefix ? '<...>' : ''}`);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -28,7 +35,7 @@ test('a script reads a variable through process.env, an environment it receives,
     'const notOne = options.env.lowercase + something.THETA;',
   ].join('\n');
 
-  assert.deepEqual(usesOf('pkg/src/a.ts', text), [
+  assert.deepEqual(_usesOf('pkg/src/a.ts', text), [
     'read ALPHA_ONE',
     'read BETA_TWO',
     'read GAMMA_THREE',
@@ -48,7 +55,7 @@ test('a constant whose identifier says VARIABLE names its variables, and one tha
     "const VARIANT = 'ALSO_NOT_ONE';",
   ].join('\n');
 
-  assert.deepEqual(usesOf('pkg/src/a.ts', text), [
+  assert.deepEqual(_usesOf('pkg/src/a.ts', text), [
     'declared ALPHA_REPORT',
     'declared ALPHA_RPC_URL',
     'declared BETA_RPC_URL',
@@ -59,7 +66,7 @@ test('a constant whose identifier says VARIABLE names its variables, and one tha
 test('a script sets the variables of the environment it gives to a process it starts', () => {
   const text = "spawn('forge', [], { env: { ...process.env, ALPHA_URL: url, BETA_FLAG: 'true', [KEY]: value } });";
 
-  assert.deepEqual(usesOf('pkg/src/a.ts', text), ['set ALPHA_URL', 'set BETA_FLAG']);
+  assert.deepEqual(_usesOf('pkg/src/a.ts', text), ['set ALPHA_URL', 'set BETA_FLAG']);
 });
 
 test('a name in a comment is no use, and a name after a URL or a glob in a text still is', () => {
@@ -71,7 +78,7 @@ test('a name in a comment is no use, and a name after a URL or a glob in a text 
     'const pattern = /[\'"]quoted[\'"]/; const c = process.env.AFTER_A_PATTERN; // a comment',
   ].join('\n');
 
-  assert.deepEqual(usesOf('pkg/src/a.ts', text), ['read AFTER_A_URL', 'read AFTER_A_GLOB', 'read AFTER_A_PATTERN']);
+  assert.deepEqual(_usesOf('pkg/src/a.ts', text), ['read AFTER_A_URL', 'read AFTER_A_GLOB', 'read AFTER_A_PATTERN']);
 });
 
 test('Solidity reads a variable with a cheatcode, or names it in a constant', () => {
@@ -83,33 +90,38 @@ test('Solidity reads a variable with a cheatcode, or names it in a constant', ()
     'string memory built = VM.envOr(string.concat(alias, "_RPC_URL"), string(""));',
   ].join('\n');
 
-  assert.deepEqual(usesOf('pkg/test/A.t.sol', text), ['read ALPHA_RPC_URL', 'read BETA_KEY', 'declared GAMMA_SKIP']);
+  assert.deepEqual(_usesOf('pkg/test/A.t.sol', text), ['read ALPHA_RPC_URL', 'read BETA_KEY', 'declared GAMMA_SKIP']);
 });
 
 test('a foundry.toml, a Makefile, a workflow, an npm script and an env example each have their forms', () => {
-  assert.deepEqual(usesOf('pkg/foundry.toml', 'needs_env = "${ALPHA_UNSET}"\n'), ['read ALPHA_UNSET']);
+  assert.deepEqual(_usesOf('pkg/foundry.toml', 'needs_env = "${ALPHA_UNSET}"\n'), ['read ALPHA_UNSET']);
   assert.deepEqual(
-    usesOf(
+    _usesOf(
       'Makefile',
       'ALPHA_LOG ?= out.log\nci: export BETA_LOG ?= x\nt:\n\tGAMMA_FLOOR=$$floor $(MAKE) ci\n\trm "$${DELTA_TMP:-/tmp}/x"\n',
     ),
     ['declared ALPHA_LOG', 'declared BETA_LOG', 'set GAMMA_FLOOR', 'read DELTA_TMP'],
   );
   assert.deepEqual(
-    usesOf(
+    _usesOf(
       '.github/workflows/a.yml',
       'jobs:\n  a:\n    env:\n      ALPHA_TOKEN: x\n      # BETA_COMMENT: y\n    steps:\n      - run: echo\n        with:\n          GAMMA_INPUT: z\n',
     ),
     ['set ALPHA_TOKEN'],
   );
   assert.deepEqual(
-    usesOf(
+    _usesOf(
       'pkg/package.json',
-      JSON.stringify({ scripts: { test: 'ALPHA_PROFILE=debug forge test', fmt: 'prettier "**/*.{js,ts}"' } }),
+      JSON.stringify({
+        scripts: {
+          test: 'ALPHA_PROFILE=debug forge test',
+          fmt: 'prettier "**/*.{js,ts}"',
+        },
+      }),
     ),
     ['set ALPHA_PROFILE'],
   );
-  assert.deepEqual(usesOf('.env.example', '# A comment\nALPHA_URL=\nBETA_URL=\n'), [
+  assert.deepEqual(_usesOf('.env.example', '# A comment\nALPHA_URL=\nBETA_URL=\n'), [
     'declared ALPHA_URL',
     'declared BETA_URL',
   ]);
@@ -121,12 +133,18 @@ test('a shell script reads a variable that no script of its folder assigns, and 
       path: 'scripts/a.sh',
       text: '# usage: ALPHA_KEY=0x1 ./a.sh\nurl="${ALPHA_URL:-https://x}"\n: "${ALPHA_KEY:?set it}"\necho "${LOCAL_ONE:-}" "${OTHER_FILE:-}"\nexport BETA_DEPTH=1\nLOCAL_ONE=1\n',
     },
-    { path: 'scripts/b.sh', text: 'OTHER_FILE=2\n' },
-    { path: 'elsewhere/c.sh', text: 'echo "${OTHER_FILE:-}"\n' },
+    {
+      path: 'scripts/b.sh',
+      text: 'OTHER_FILE=2\n',
+    },
+    {
+      path: 'elsewhere/c.sh',
+      text: 'echo "${OTHER_FILE:-}"\n',
+    },
   ]);
 
   assert.deepEqual(
-    uses.map((use) => `${use.file} ${use.kind} ${use.name}`),
+    uses.map((use: EnvVarUse) => `${use.file} ${use.kind} ${use.name}`),
     [
       'scripts/a.sh read ALPHA_URL',
       'scripts/a.sh read ALPHA_KEY',
@@ -139,7 +157,18 @@ test('a shell script reads a variable that no script of its folder assigns, and 
 test('a read of process.env by a computed name is found, unless a constant that names the variable gives it', () => {
   const text = 'const a = process.env[name];\nconst b = process.env[REPORT_VARIABLE];\n// process.env[inAComment]\n';
 
-  assert.deepEqual(computedEnvReads({ path: 'fhevm-npm/a.ts', text }), [{ line: 1, expression: 'name' }]);
+  assert.deepEqual(
+    computedEnvReads({
+      path: 'fhevm-npm/a.ts',
+      text,
+    }),
+    [
+      {
+        line: 1,
+        expression: 'name',
+      },
+    ],
+  );
 });
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -156,11 +185,18 @@ type Workspace = Lists & {
   readonly sources: Readonly<Record<string, string>>;
 };
 
-/** The messages of the check on a workspace made of the given sources and lists, each with its file. */
-function violationsOf(workspace: Workspace): readonly string[] {
+/**
+ * The messages of the check on a workspace made of the given sources and lists, each with its file.
+ */
+function _violationsOf(workspace: Workspace): readonly string[] {
   const root = mkdtempSync(join(tmpdir(), 'check-env-vars-'));
 
-  workspace.context.after(() => rmSync(root, { recursive: true, force: true }));
+  workspace.context.after(() =>
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    }),
+  );
   // The check asks git for the files of the workspace.
   execFileSync('git', ['init', '--quiet', root]);
 
@@ -172,11 +208,26 @@ function violationsOf(workspace: Workspace): readonly string[] {
   const manifest = parseTestNpmManifest({
     envVarNames: workspace.envVarNames ?? [],
     toolEnvVarNames: workspace.toolEnvVarNames ?? [],
-    packageJson: { published: { required: ['name'], excluded: ['private'] } },
-    packages: { '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false } },
+    packageJson: {
+      published: {
+        required: ['name'],
+        excluded: ['private'],
+      },
+    },
+    packages: {
+      '.': {
+        kind: 'workspace-root',
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
+    },
   });
 
-  return inspectEnvVars({ workspaceRoot: root, manifest }).violations.map((violation) => {
+  return inspectEnvVars({
+    workspaceRoot: root,
+    manifest,
+  }).violations.map((violation: Violation) => {
     return `${violation.packageKey}: ${violation.message}`;
   });
 }
@@ -186,14 +237,29 @@ const SOURCES = {
   'pkg/test/A.t.sol': 'contract A { function f() public { vm.envOr("BETA_KEY", uint256(0)); } }\n',
   'pkg/package.json': JSON.stringify({ scripts: { test: 'TOOL_PROFILE=debug forge test' } }),
 };
-const LISTS = { envVarNames: ['ALPHA_RPC_URL', 'BETA_KEY'], toolEnvVarNames: ['TOOL_PROFILE'] };
+const LISTS = {
+  envVarNames: ['ALPHA_RPC_URL', 'BETA_KEY'],
+  toolEnvVarNames: ['TOOL_PROFILE'],
+};
 
-test('a workspace whose every variable is listed, and whose every listed variable is used, has no violation', (context) => {
-  assert.deepEqual(violationsOf({ context, sources: SOURCES, ...LISTS }), []);
+test('a workspace whose every variable is listed, and whose every listed variable is used, has no violation', (context: TestContext) => {
+  assert.deepEqual(
+    _violationsOf({
+      context,
+      sources: SOURCES,
+      ...LISTS,
+    }),
+    [],
+  );
 });
 
-test('a variable that a file reads or sets, and that no list holds, is a violation of that file', (context) => {
-  const violations = violationsOf({ context, sources: SOURCES, envVarNames: ['BETA_KEY'], toolEnvVarNames: [] });
+test('a variable that a file reads or sets, and that no list holds, is a violation of that file', (context: TestContext) => {
+  const violations = _violationsOf({
+    context,
+    sources: SOURCES,
+    envVarNames: ['BETA_KEY'],
+    toolEnvVarNames: [],
+  });
 
   assert.equal(violations.length, 2);
   assert.match(
@@ -206,8 +272,8 @@ test('a variable that a file reads or sets, and that no list holds, is a violati
   );
 });
 
-test('a listed variable that no file uses is a violation of the manifest', (context) => {
-  const violations = violationsOf({
+test('a listed variable that no file uses is a violation of the manifest', (context: TestContext) => {
+  const violations = _violationsOf({
     context,
     sources: SOURCES,
     ...LISTS,
@@ -219,7 +285,7 @@ test('a listed variable that no file uses is a violation of the manifest', (cont
   ]);
 });
 
-test('a name with a placeholder lists every name it stands for, and is not asked to be used', (context) => {
+test('a name with a placeholder lists every name it stands for, and is not asked to be used', (context: TestContext) => {
   const sources = {
     ...SOURCES,
     'pkg/src/more.ts':
@@ -227,11 +293,19 @@ test('a name with a placeholder lists every name it stands for, and is not asked
   };
   const envVarNames = ['<ALIAS>_RPC_URL', 'BETA_KEY', 'DELTA_REF_<GENERATION>', 'NEVER_<READ>'];
 
-  assert.deepEqual(violationsOf({ context, sources, envVarNames, toolEnvVarNames: ['TOOL_PROFILE'] }), []);
+  assert.deepEqual(
+    _violationsOf({
+      context,
+      sources,
+      envVarNames,
+      toolEnvVarNames: ['TOOL_PROFILE'],
+    }),
+    [],
+  );
 });
 
-test('a list is sorted, holds each name once and in one list only, and holds names only', (context) => {
-  const violations = violationsOf({
+test('a list is sorted, holds each name once and in one list only, and holds names only', (context: TestContext) => {
+  const violations = _violationsOf({
     context,
     sources: SOURCES,
     envVarNames: ['BETA_KEY', 'ALPHA_RPC_URL', 'TOOL_PROFILE'],
@@ -247,13 +321,16 @@ test('a list is sorted, holds each name once and in one list only, and holds nam
   ]);
 });
 
-test('fhevm-npm reads no variable by a computed name, outside its tests', (context) => {
+test('fhevm-npm reads no variable by a computed name, outside its tests', (context: TestContext) => {
   const sources = {
     'fhevm-npm/base/a.ts': 'export const a = process.env[name];\n',
     'fhevm-npm/test/a.test.ts': 'const before = process.env[name];\n',
     'pkg/src/a.ts': 'export const b = process.env[name];\n',
   };
-  const violations = violationsOf({ context, sources });
+  const violations = _violationsOf({
+    context,
+    sources,
+  });
 
   assert.equal(violations.length, 1);
   assert.match(
@@ -262,7 +339,7 @@ test('fhevm-npm reads no variable by a computed name, outside its tests', (conte
   );
 });
 
-test('the check does not read what another repository owns, the prose, or the records', (context) => {
+test('the check does not read what another repository owns, the prose, or the records', (context: TestContext) => {
   const read = 'export const a = process.env.NEVER_LISTED;\n';
   const sources = {
     'pkg/node_modules/x/a.ts': read,
@@ -273,5 +350,11 @@ test('the check does not read what another repository owns, the prose, or the re
     'deployments/a.ts': read,
   };
 
-  assert.deepEqual(violationsOf({ context, sources }), []);
+  assert.deepEqual(
+    _violationsOf({
+      context,
+      sources,
+    }),
+    [],
+  );
 });

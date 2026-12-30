@@ -1,5 +1,5 @@
-import { writeFileSync } from 'node:fs';
 import type { Readable } from 'node:stream';
+import { writeFileSync } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
 
 /** How many lines of a node's output the engine keeps, when the run names no other number. */
@@ -47,7 +47,11 @@ export function openNodeLog(input: OpenNodeLogInput): NodeLog {
 
   return {
     file,
-    attach: (stream) => keepLinesOf({ stream, keep }),
+    attach: (stream: Readable) =>
+      _keepLinesOf({
+        stream,
+        keep,
+      }),
     close: () => {
       const header =
         dropped === 0
@@ -70,8 +74,10 @@ type KeepLinesInput = {
   readonly keep: (line: string) => void;
 };
 
-/** Hands on the output of one stream, one whole line at a time. Each stream keeps its own unfinished line. */
-function keepLinesOf(input: KeepLinesInput): void {
+/**
+ * Hands on the output of one stream, one whole line at a time. Each stream keeps its own unfinished line.
+ */
+function _keepLinesOf(input: KeepLinesInput): void {
   const decoder = new StringDecoder('utf8');
   let pending = '';
 

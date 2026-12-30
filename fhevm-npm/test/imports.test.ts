@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { collectModuleSpecifiers, packageNameFromSpecifier } from '../base/imports.ts';
 
 test('collects module specifiers from supported JavaScript and TypeScript forms', () => {

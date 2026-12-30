@@ -1,15 +1,14 @@
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import { inspectGenerationParity, parityRefOverrides } from '../base/checks/generation-parity.ts';
-import type { CheckCommand } from '../base/command.ts';
 
-export const checkGenerationParity: CheckCommand = (context) => {
+export const checkGenerationParity: CheckCommand = (context: CommandContext) => {
   // The one thing this command reads from the environment; the check itself stays pure, so a test
   // supplies overrides directly instead of mutating `process.env`.
-  const inspection = inspectGenerationParity(
-    context.workspaceRoot,
-    context.manifest,
-    undefined,
-    parityRefOverrides(process.env),
-  );
+  const inspection = inspectGenerationParity({
+    workspaceRoot: context.workspaceRoot,
+    manifest: context.manifest,
+    refOverrides: parityRefOverrides(process.env),
+  });
   return {
     command: 'check generation-parity',
     checkedPackageKeys: inspection.checkedKeys,

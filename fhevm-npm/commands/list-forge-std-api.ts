@@ -8,7 +8,16 @@ import { forgeStdApi } from '../base/forge-std-api.ts';
 export function listForgeStdApi(workspaceRoot: string): void {
   const api = forgeStdApi(workspaceRoot);
 
-  console.log(JSON.stringify({ package: api.package, contracts: api.contracts }, undefined, 2));
+  console.log(
+    JSON.stringify(
+      {
+        package: api.package,
+        contracts: api.contracts,
+      },
+      undefined,
+      2,
+    ),
+  );
 
   for (const violation of api.violations) console.error(`❌ ${violation}`);
   if (api.violations.length > 0) process.exitCode = 1;

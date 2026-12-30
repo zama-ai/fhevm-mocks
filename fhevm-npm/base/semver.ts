@@ -13,7 +13,9 @@ export type ParsedVersion = {
 // Canonical: three numbers without leading zeros, an optional prerelease, no build metadata.
 const CANONICAL = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 
-/** The parsed version, or undefined when the text is not canonical SemVer. */
+/**
+ * The parsed version, or undefined when the text is not canonical SemVer.
+ */
 export function parseVersion(value: string): ParsedVersion | undefined {
   const match = CANONICAL.exec(value);
   if (match === null) return undefined;
@@ -43,17 +45,21 @@ export function isPrerelease(version: ParsedVersion): boolean {
   return version.prerelease.length > 0;
 }
 
-/** Negative, zero or positive as `left` is older than, equal to or newer than `right` (SemVer §11). */
+/**
+ * Negative, zero or positive as `left` is older than, equal to or newer than `right` (SemVer §11).
+ */
 export function compareVersions(left: ParsedVersion, right: ParsedVersion): number {
   const core = left.major - right.major || left.minor - right.minor || left.patch - right.patch;
   if (core !== 0) return core;
   // A release outranks any prerelease of the same core.
   if (isPrerelease(left) !== isPrerelease(right)) return isPrerelease(left) ? -1 : 1;
-  return comparePrerelease(left.prerelease, right.prerelease);
+  return _comparePrerelease(left.prerelease, right.prerelease);
 }
 
-// Identifier by identifier: numeric before alphanumeric, numerics by value, the shorter list first.
-function comparePrerelease(left: readonly string[], right: readonly string[]): number {
+/**
+ * Identifier by identifier: numeric before alphanumeric, numerics by value, the shorter list first.
+ */
+function _comparePrerelease(left: readonly string[], right: readonly string[]): number {
   for (let index = 0; index < Math.max(left.length, right.length); index += 1) {
     const [a, b] = [left[index], right[index]];
     if (a === undefined) return -1;

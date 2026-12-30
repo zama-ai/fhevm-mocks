@@ -1,3 +1,4 @@
+import type { Dirent } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, posix, sep } from 'node:path';
@@ -24,21 +25,25 @@ export function vendoredDigest(directory: string): string {
     // its neighbour would go unnoticed.
     hash.update(file, 'utf8');
     hash.update('\0');
-    hash.update(fileDigest(join(directory, ...file.split(posix.sep))));
+    hash.update(_fileDigest(join(directory, ...file.split(posix.sep))));
   }
   return `sha256-${hash.digest('base64')}`;
 }
 
-// Bytes, never a decoded string: `readFileSync(…, 'utf8')` turns every invalid sequence into U+FFFD, so
-// two files differing only in undecodable bytes would hash the same.
-function fileDigest(path: string): Buffer {
+/**
+ * Bytes, never a decoded string: `readFileSync(…, 'utf8')` turns every invalid sequence into U+FFFD, so
+ * two files differing only in undecodable bytes would hash the same.
+ */
+function _fileDigest(path: string): Buffer {
   return createHash('sha256')
-    .update(withoutCarriageReturns(readFileSync(path)))
+    .update(_withoutCarriageReturns(readFileSync(path)))
     .digest();
 }
 
-/** CRLF folded to LF so a Windows checkout digests as a Unix one; a lone CR is content and stays. */
-function withoutCarriageReturns(bytes: Buffer): Buffer {
+/**
+ * CRLF folded to LF so a Windows checkout digests as a Unix one; a lone CR is content and stays.
+ */
+function _withoutCarriageReturns(bytes: Buffer): Buffer {
   const CR = 0x0d;
   const LF = 0x0a;
   const out = Buffer.allocUnsafe(bytes.length);
@@ -57,7 +62,7 @@ function withoutCarriageReturns(bytes: Buffer): Buffer {
  */
 export function listRelativeFiles(directory: string): readonly string[] {
   const walk = (current: string, prefix: string): string[] =>
-    readdirSync(current, { withFileTypes: true }).flatMap((entry) => {
+    readdirSync(current, { withFileTypes: true }).flatMap((entry: Dirent<string>) => {
       const relative = prefix === '' ? entry.name : `${prefix}${posix.sep}${entry.name}`;
       if (entry.isDirectory()) return walk(join(current, entry.name), relative);
       if (entry.isFile()) return [relative];
@@ -67,6 +72,6 @@ export function listRelativeFiles(directory: string): readonly string[] {
     });
   // Sorted once, globally: a per-level sort would order './b' before './a/z'.
   return walk(directory, '')
-    .map((file) => file.split(sep).join(posix.sep))
-    .sort((left, right) => Buffer.compare(Buffer.from(left, 'utf8'), Buffer.from(right, 'utf8')));
+    .map((file: string) => file.split(sep).join(posix.sep))
+    .sort((left: string, right: string) => Buffer.compare(Buffer.from(left, 'utf8'), Buffer.from(right, 'utf8')));
 }

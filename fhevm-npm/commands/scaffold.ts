@@ -1,5 +1,5 @@
-import { scaffold } from '../base/scaffold.ts';
 import type { NpmManifest } from '../manifest.ts';
+import { scaffold } from '../base/scaffold.ts';
 
 export type ScaffoldCommandOptions = {
   readonly workspaceRoot: string;

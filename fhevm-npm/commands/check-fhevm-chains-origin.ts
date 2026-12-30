@@ -1,29 +1,37 @@
-import { existsSync, readFileSync } from 'node:fs';
-
 import type { CommandReport } from '../base/diagnostics.ts';
+import type { RegistryReader } from '../base/fhevm-chains.ts';
+import { existsSync, readFileSync } from 'node:fs';
 import {
   CHAINS_CONFIG_FILE,
-  type RegistryReader,
   chainsConfigPath,
   githubRegistryReader,
   pinnedCommit,
   renderChainsConfig,
 } from '../base/fhevm-chains.ts';
 
-// Read-only currency check: does the committed fhevm-chains.config.json still say what the registry's
-// CURRENT main head says? Deliberately head-based, not pin-based — a registry release that changed an
-// fhevm address must turn this red until `sync fhevm-chains --latest` catches up. The comparison embeds
-// the committed pin into the fresh render, so unrelated registry commits (staking, tokens) stay green.
+/**
+ * Checks that the committed `fhevm-chains.config.json` still matches the registry's main branch. Writes nothing.
+ */
 export async function checkFhevmChainsOrigin(options: {
   readonly workspaceRoot: string;
   readonly reader?: RegistryReader;
 }): Promise<CommandReport> {
+  // Read-only currency check: does the committed fhevm-chains.config.json still say what the registry's
+  // CURRENT main head says? Deliberately head-based, not pin-based — a registry release that changed an
+  // fhevm address must turn this red until `sync fhevm-chains --latest` catches up. The comparison embeds
+  // the committed pin into the fresh render, so unrelated registry commits (staking, tokens) stay green.
   const path = chainsConfigPath(options.workspaceRoot);
   const violation = (message: string): CommandReport => ({
     command: 'check fhevm-chains-origin',
     checkedPackageKeys: [`./${CHAINS_CONFIG_FILE}`],
     checkedItemLabel: 'chains config file(s)',
-    violations: [{ rule: 'NR-95', packageKey: `./${CHAINS_CONFIG_FILE}`, message }],
+    violations: [
+      {
+        rule: 'NR-95',
+        packageKey: `./${CHAINS_CONFIG_FILE}`,
+        message,
+      },
+    ],
   });
 
   if (!existsSync(path)) {
@@ -34,7 +42,12 @@ export async function checkFhevmChainsOrigin(options: {
 
   const reader = options.reader ?? githubRegistryReader();
   const head = reader.resolveHead();
-  const rendered = await renderChainsConfig(options.workspaceRoot, reader, head, pinned);
+  const rendered = await renderChainsConfig({
+    workspaceRoot: options.workspaceRoot,
+    reader,
+    fetchRef: head,
+    sourceCommit: pinned,
+  });
   if (readFileSync(path, 'utf8') !== rendered) {
     return violation(
       `differs from what the registry's main head (${head.slice(0, 12)}) renders — the addresses have ` +

@@ -1,7 +1,7 @@
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import { inspectForgeStdParity } from '../base/checks/forge-fhevm-std-parity.ts';
-import type { CheckCommand } from '../base/command.ts';
 
-export const checkForgeFhevmStdParity: CheckCommand = (context) => {
+export const checkForgeFhevmStdParity: CheckCommand = (context: CommandContext) => {
   const inspection = inspectForgeStdParity(context.workspaceRoot);
   return {
     command: 'check forge-fhevm-std-parity',

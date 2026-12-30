@@ -1,3 +1,7 @@
+import type { NpmManifest } from '../manifest.ts';
+import type { ModuleKind } from './module-kind.ts';
+import type { DependencyDeclaration, LoadedPackage, PackageJson } from './npm.ts';
+import type { Verbosity } from './verbosity.ts';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   cpSync,
@@ -15,19 +19,11 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-
-import { type NpmManifest, registeredConsumers } from '../manifest.ts';
-import { type ModuleKind, consumerModuleKinds } from './module-kind.ts';
+import { registeredConsumers } from '../manifest.ts';
+import { consumerModuleKinds } from './module-kind.ts';
 import { declaredEntryPoints } from './publish-check.ts';
-import {
-  type DependencyDeclaration,
-  type LoadedPackage,
-  type PackageJson,
-  dependencyDeclarations,
-  loadPackages,
-  readPackageJson,
-} from './npm.ts';
-import { type Verbosity, hasDetailedOutput, hasProgress, npmVerbosityArguments } from './verbosity.ts';
+import { dependencyDeclarations, loadPackages, readPackageJson } from './npm.ts';
+import { hasDetailedOutput, hasProgress, npmVerbosityArguments } from './verbosity.ts';
 
 /**
  * One `consumerTests` entry, resolved: `published` registers the consumer for `moduleKind`, and `owner` is
@@ -73,10 +69,20 @@ export function consumerInstallMode(
   source: Pick<LoadedPackage, 'directory' | 'inventory'>,
   fileExists: (file: string) => boolean = existsSync,
 ): ConsumerInstallMode {
-  if (source.inventory.member) return { mode: 'fresh', reason: 'workspace member' };
+  if (source.inventory.member)
+    return {
+      mode: 'fresh',
+      reason: 'workspace member',
+    };
   if (fileExists(join(source.directory, 'package-lock.json')))
-    return { mode: 'committed', reason: 'committed lockfile' };
-  return { mode: 'fresh', reason: 'no lockfile' };
+    return {
+      mode: 'committed',
+      reason: 'committed lockfile',
+    };
+  return {
+    mode: 'fresh',
+    reason: 'no lockfile',
+  };
 }
 
 export function describeInstallMode(install: ConsumerInstallMode): string {
@@ -119,10 +125,15 @@ export function prepareTestConsumer(options: PrepareTestConsumerOptions): void {
   const packages = loadPackages(options.workspaceRoot, options.manifest);
   const targets = resolveTestConsumerTargets(options.workspaceRoot, packages);
   if (options.list) {
-    printTargets(targets);
+    _printTargets(targets);
     return;
   }
-  const selected = selectTargetsToRun(targets, options.packageSelector, options.all, packages);
+  const selected = selectTargetsToRun({
+    targets,
+    selector: options.packageSelector,
+    all: options.all,
+    packages,
+  });
   for (const target of selected) {
     const testScript = target.source.packageJson.scripts?.test;
     if (testScript === undefined || testScript.trim() === '') {
@@ -148,7 +159,7 @@ export function prepareTestConsumer(options: PrepareTestConsumerOptions): void {
   if (options.testFile !== undefined && selected[0]?.source.packageJson.scripts?.['test:file'] === undefined) {
     throw new Error(`Consumer '${selected[0]?.source.key}' does not define a 'test:file' script`);
   }
-  const planned = selected.map((target) => {
+  const planned = selected.map((target: TestConsumerTarget) => {
     // Several suites may share a format, so a multi-consumer output fans out by SOURCE, never by format.
     const output =
       options.output === undefined || selected.length === 1
@@ -161,24 +172,28 @@ export function prepareTestConsumer(options: PrepareTestConsumerOptions): void {
     const testFileLabel =
       testFile === undefined
         ? undefined
-        : workspaceRelativeDisplayPath(options.workspaceRoot, join(target.source.directory, testFile));
+        : _workspaceRelativeDisplayPath(options.workspaceRoot, join(target.source.directory, testFile));
     return {
       target,
       testFile,
       testFileLabel,
       install: consumerInstallMode(target.source),
-      ...resolveDestination(output, target.source.key, target.moduleKind),
+      ..._resolveDestination(output, target.source.key, target.moduleKind),
     };
   });
   for (const { destination, managed } of planned) {
-    if (managed) removeExistingManagedDestination(destination);
+    if (managed) _removeExistingManagedDestination(destination);
   }
   if (options.buildLinkedDependencies) {
     const owners = linkedDependencyBuildOrder(
       packages,
-      selected.flatMap((target) => target.linkedDependencies),
+      selected.flatMap((target: TestConsumerTarget) => target.linkedDependencies),
     );
-    buildLinkedDependenciesWithMake(options.workspaceRoot, owners, options.verbosity);
+    buildLinkedDependenciesWithMake({
+      workspaceRoot: options.workspaceRoot,
+      owners,
+      verbosity: options.verbosity,
+    });
   }
 
   for (const [index, { target, testFile, testFileLabel, install, destination, managed }] of planned.entries()) {
@@ -186,34 +201,59 @@ export function prepareTestConsumer(options: PrepareTestConsumerOptions): void {
     const startedAt = Date.now();
     let succeeded = false;
     try {
-      printConsumerStartBanner(target, destination, testFileLabel, install, serialIndex, planned.length, options.run);
-      prepareDestination(destination, options.force, managed);
-      copyFixture(target.source.directory, destination);
+      _printConsumerStartBanner({
+        target,
+        destination,
+        testFile: testFileLabel,
+        install,
+        serialIndex,
+        serialTotal: planned.length,
+        run: options.run,
+      });
+      _prepareDestination(destination, options.force, managed);
+      _copyFixture(target.source.directory, destination);
       writeFileSync(
         join(destination, outputMarker),
         `${JSON.stringify(
           {
             consumer: target.source.key,
             moduleKind: target.moduleKind,
-            registeredBy: target.registrations.map((registration) => registration.published.key),
-            linkedDependencies: target.linkedDependencies.map((dependency) => dependency.package.key),
+            registeredBy: target.registrations.map(
+              (registration: TestConsumerRegistration) => registration.published.key,
+            ),
+            linkedDependencies: target.linkedDependencies.map((dependency: LinkedDependency) => dependency.package.key),
           },
           null,
           2,
         )}\n`,
       );
       const useCommittedLock = install.mode === 'committed';
-      patchLocalDependencies(destination, target.source.directory, target.linkedDependencies, useCommittedLock);
+      _patchLocalDependencies({
+        destination,
+        sourceDirectory: target.source.directory,
+        linkedDependencies: target.linkedDependencies,
+        useCommittedLock,
+      });
       runNpm(destination, consumerInstallArguments(useCommittedLock), options.verbosity);
       for (const dependency of target.linkedDependencies) {
-        verifyPhysicalInstallation(destination, dependency.package);
+        _verifyPhysicalInstallation(destination, dependency.package);
         // Entry-point and declaration resolution are properties of a PUBLISHED artifact. The linked set
         // also carries workspace dev packages — a fixture links them as devDependencies, and the top
         // level deliberately reads those (a payload under test is a devDependency in some fixtures) —
         // but nothing ships them, so there is no published surface of theirs to hold to its own manifest.
         if (dependency.package.inventory.kind !== 'published') continue;
-        verifyResolvedEntryPoints(destination, dependency.package, target.moduleKind, options.verbosity);
-        verifyDeclarationResolution(destination, dependency.package, target.moduleKind, options.verbosity);
+        _verifyResolvedEntryPoints({
+          destination,
+          published: dependency.package,
+          consumerModuleKind: target.moduleKind,
+          verbosity: options.verbosity,
+        });
+        _verifyDeclarationResolution({
+          destination,
+          published: dependency.package,
+          consumerModuleKind: target.moduleKind,
+          verbosity: options.verbosity,
+        });
       }
 
       if (options.run) {
@@ -222,13 +262,13 @@ export function prepareTestConsumer(options: PrepareTestConsumerOptions): void {
           testFile === undefined ? ['test'] : ['run', 'test:file', '--', testFile],
           options.verbosity,
         );
-        console.log(`✅ ${target.moduleKind.toUpperCase()} consumer test passed: ${consumerName(target)}`);
+        console.log(`✅ ${target.moduleKind.toUpperCase()} consumer test passed: ${_consumerName(target)}`);
       } else {
         console.log(`✅ Installed linked dependencies for ${target.moduleKind.toUpperCase()} inspection`);
         console.log(`Consumer directory: ${destination}`);
         console.log(
-          `Run manually: cd ${shellQuote(destination)} && ${
-            testFile === undefined ? 'npm test' : `npm run test:file -- ${shellQuote(testFile)}`
+          `Run manually: cd ${_shellQuote(destination)} && ${
+            testFile === undefined ? 'npm test' : `npm run test:file -- ${_shellQuote(testFile)}`
           }`,
         );
       }
@@ -237,38 +277,42 @@ export function prepareTestConsumer(options: PrepareTestConsumerOptions): void {
       let cleanupSucceeded = true;
       try {
         if (options.run && managed) {
-          removeOwnedDestination(destination);
+          _removeOwnedDestination(destination);
           console.log(`Cleaned consumer directory: ${destination}`);
         }
       } catch (error) {
         cleanupSucceeded = false;
         throw error;
       } finally {
-        printConsumerEndBanner(
+        _printConsumerEndBanner({
           target,
           destination,
           serialIndex,
-          planned.length,
-          succeeded && cleanupSucceeded,
-          Date.now() - startedAt,
-          options.run,
-        );
+          serialTotal: planned.length,
+          succeeded: succeeded && cleanupSucceeded,
+          elapsedMilliseconds: Date.now() - startedAt,
+          run: options.run,
+        });
       }
     }
   }
 }
 
-function printConsumerStartBanner(
-  target: TestConsumerTarget,
-  destination: string,
-  testFile: string | undefined,
-  install: ConsumerInstallMode,
-  serialIndex: number,
-  serialTotal: number,
-  run: boolean,
-): void {
+type PrintConsumerStartBannerParameters = {
+  readonly target: TestConsumerTarget;
+  readonly destination: string;
+  readonly testFile: string | undefined;
+  readonly install: ConsumerInstallMode;
+  readonly serialIndex: number;
+  readonly serialTotal: number;
+  readonly run: boolean;
+};
+
+function _printConsumerStartBanner(params: PrintConsumerStartBannerParameters): void {
+  const { target, destination, testFile, install, serialIndex, serialTotal, run } = params;
+
   const separator = '================================================================================';
-  const testName = consumerName(target);
+  const testName = _consumerName(target);
   // Nothing is executed without --run, so the run banner's ceremony would announce a test session that
   // never happens. An install says so in one line.
   if (!run) {
@@ -277,7 +321,7 @@ function printConsumerStartBanner(
     return;
   }
   const dependencies = target.linkedDependencies
-    .map((dependency) => {
+    .map((dependency: LinkedDependency) => {
       const origin = dependency.direct ? 'direct' : `transitive via ${dependency.declaredBy.packageJson.name}`;
       return `  - ${dependency.declaration.name} -> ${dependency.package.key} (${origin})`;
     })
@@ -295,18 +339,22 @@ ${testFile === undefined ? '' : `🎯 TEST FILE: ${testFile}\n`}🔒 INSTALL MOD
 `);
 }
 
-function printConsumerEndBanner(
-  target: TestConsumerTarget,
-  destination: string,
-  serialIndex: number,
-  serialTotal: number,
-  succeeded: boolean,
-  elapsedMilliseconds: number,
-  run: boolean,
-): void {
+type PrintConsumerEndBannerParameters = {
+  readonly target: TestConsumerTarget;
+  readonly destination: string;
+  readonly serialIndex: number;
+  readonly serialTotal: number;
+  readonly succeeded: boolean;
+  readonly elapsedMilliseconds: number;
+  readonly run: boolean;
+};
+
+function _printConsumerEndBanner(params: PrintConsumerEndBannerParameters): void {
+  const { target, destination, serialIndex, serialTotal, succeeded, elapsedMilliseconds, run } = params;
+
   const separator = '================================================================================';
   const color = succeeded ? '🟩' : '🟥';
-  const testName = consumerName(target);
+  const testName = _consumerName(target);
   // The install path already reports the directory and the command to run by hand, and a PASSED verdict
   // here would describe a test suite that never ran.
   if (!run) {
@@ -339,10 +387,10 @@ export function regenerateTestConsumerPackageLocks(
 
   // A workspace member is locked by its installation root and must not carry its own lockfile (rule
   // NR-64). An explicit request for one is a mistake to explain; a bulk run skips it and says so.
-  const [members, isolated] = partition(selected, (target) => target.source.inventory.member);
+  const [members, isolated] = _partition(selected, (target: TestConsumerTarget) => target.source.inventory.member);
   if (options.packageSelector !== undefined && members.length > 0) {
     throw new Error(
-      `Consumer '${members.map((target) => target.source.key).join("', '")}' is a workspace member: its ` +
+      `Consumer '${members.map((target: TestConsumerTarget) => target.source.key).join("', '")}' is a workspace member: its ` +
         'dependencies are locked by its installation root, and a lockfile of its own is forbidden by rule NR-64',
     );
   }
@@ -351,23 +399,31 @@ export function regenerateTestConsumerPackageLocks(
   }
 
   for (const target of isolated) {
-    regenerateFixturePackageLock(
-      target.source.directory,
+    regenerateFixturePackageLock({
+      fixtureDirectory: target.source.directory,
       runner,
-      target.linkedDependencies,
-      options.verbosity,
-      options.fresh ?? false,
-    );
+      linkedDependencies: target.linkedDependencies,
+      verbosity: options.verbosity,
+      fresh: options.fresh ?? false,
+    });
     console.log(`✅ Regenerated ${target.source.key}/package-lock.json (${target.moduleKind.toUpperCase()})`);
   }
 }
 
-function partition<T>(values: readonly T[], predicate: (value: T) => boolean): [readonly T[], readonly T[]] {
+function _partition<T>(values: readonly T[], predicate: (value: T) => boolean): [readonly T[], readonly T[]] {
   const matching: T[] = [];
   const rest: T[] = [];
   for (const value of values) (predicate(value) ? matching : rest).push(value);
   return [matching, rest];
 }
+
+export type RegenerateFixturePackageLockParameters = {
+  readonly fixtureDirectory: string;
+  readonly runner?: NpmRunner;
+  readonly linkedDependencies?: readonly LinkedDependency[];
+  readonly verbosity?: Verbosity;
+  readonly fresh?: boolean;
+};
 
 /**
  * Regenerates one fixture's lockfile in a staging copy beside it, validates it, and swaps it in atomically.
@@ -379,27 +435,23 @@ function partition<T>(values: readonly T[], predicate: (value: T) => boolean): [
  * its lock entry following is not trusted to npm either way: the validation below refuses a lock that records it
  * at another version, so a stale entry fails loudly instead of being committed.
  */
-export function regenerateFixturePackageLock(
-  fixtureDirectory: string,
-  runner: NpmRunner = runNpm,
-  linkedDependencies: readonly LinkedDependency[] = [],
-  verbosity: Verbosity = 0,
-  fresh = false,
-): void {
+export function regenerateFixturePackageLock(params: RegenerateFixturePackageLockParameters): void {
+  const { fixtureDirectory, runner = runNpm, linkedDependencies = [], verbosity = 0, fresh = false } = params;
+
   const stagingDirectory = mkdtempSync(join(dirname(fixtureDirectory), '.fhevm-npm-lock-'));
   try {
-    copyFixture(fixtureDirectory, stagingDirectory);
+    _copyFixture(fixtureDirectory, stagingDirectory);
     if (fresh) rmSync(join(stagingDirectory, 'package-lock.json'), { force: true });
-    const injected = injectTransitiveDependencies(stagingDirectory, linkedDependencies);
+    const injected = _injectTransitiveDependencies(stagingDirectory, linkedDependencies);
     runner(
       stagingDirectory,
       ['install', '--install-links', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'],
       verbosity,
     );
-    validateGeneratedPackageLock(stagingDirectory);
+    _validateGeneratedPackageLock(stagingDirectory);
     runner(stagingDirectory, ['ci', '--install-links', '--ignore-scripts', '--no-audit', '--no-fund'], verbosity);
     runner(stagingDirectory, ['ls', '--all', '--install-links'], verbosity);
-    removeInjectedRootLockDeclarations(stagingDirectory, injected);
+    _removeInjectedRootLockDeclarations(stagingDirectory, injected);
 
     const generatedLock = join(stagingDirectory, 'package-lock.json');
     const destinationLock = join(fixtureDirectory, 'package-lock.json');
@@ -411,7 +463,10 @@ export function regenerateFixturePackageLock(
       rmSync(pendingLock, { force: true });
     }
   } finally {
-    rmSync(stagingDirectory, { recursive: true, force: true });
+    rmSync(stagingDirectory, {
+      recursive: true,
+      force: true,
+    });
   }
 }
 
@@ -420,7 +475,7 @@ type InjectedRootDependency = {
   readonly originalSpec?: string;
 };
 
-function injectTransitiveDependencies(
+function _injectTransitiveDependencies(
   stagingDirectory: string,
   linkedDependencies: readonly LinkedDependency[],
 ): readonly InjectedRootDependency[] {
@@ -430,7 +485,7 @@ function injectTransitiveDependencies(
   for (const dependency of linkedDependencies) {
     if (dependency.direct) continue;
     const existing = dependencyDeclarations(packageJson).filter(
-      (declaration) => declaration.name === dependency.declaration.name,
+      (declaration: DependencyDeclaration) => declaration.name === dependency.declaration.name,
     );
     if (existing.length > 1) {
       throw new Error(
@@ -438,19 +493,27 @@ function injectTransitiveDependencies(
       );
     }
     const rootDeclaration =
-      existing[0] ?? ({ field: 'devDependencies', name: dependency.declaration.name, spec: '' } as const);
+      existing[0] ??
+      ({
+        field: 'devDependencies',
+        name: dependency.declaration.name,
+        spec: '',
+      } as const);
     packageJson[rootDeclaration.field] ??= {};
-    packageJson[rootDeclaration.field]![dependency.declaration.name] = relativeFileSpec(
+    packageJson[rootDeclaration.field]![dependency.declaration.name] = _relativeFileSpec(
       stagingDirectory,
       dependency.package.directory,
     );
-    injected.push({ declaration: rootDeclaration, originalSpec: existing[0]?.spec });
+    injected.push({
+      declaration: rootDeclaration,
+      originalSpec: existing[0]?.spec,
+    });
   }
   writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`);
   return injected;
 }
 
-function removeInjectedRootLockDeclarations(
+function _removeInjectedRootLockDeclarations(
   stagingDirectory: string,
   injected: readonly InjectedRootDependency[],
 ): void {
@@ -480,7 +543,7 @@ function removeInjectedRootLockDeclarations(
   writeFileSync(packageLockPath, `${JSON.stringify(packageLock, null, 2)}\n`);
 }
 
-function validateGeneratedPackageLock(stagingDirectory: string): void {
+function _validateGeneratedPackageLock(stagingDirectory: string): void {
   const packageJson = readPackageJson(join(stagingDirectory, 'package.json'));
   const packageLockPath = join(stagingDirectory, 'package-lock.json');
   if (!existsSync(packageLockPath)) throw new Error(`npm did not generate ${packageLockPath}`);
@@ -538,7 +601,7 @@ export function resolveTestConsumerTargets(
   workspaceRoot: string,
   packages: readonly LoadedPackage[],
 ): readonly TestConsumerTarget[] {
-  const byKey = new Map(packages.map((pkg) => [pkg.key, pkg]));
+  const byKey = new Map(packages.map((pkg: LoadedPackage) => [pkg.key, pkg]));
   const ownersByPayload = new Map<string, LoadedPackage[]>();
   for (const pkg of packages) {
     if (pkg.inventory.kind !== 'dev' || pkg.inventory.publishedRelPath === undefined) continue;
@@ -564,7 +627,11 @@ export function resolveTestConsumerTargets(
         );
       }
       const registrations = registrationsBySource.get(consumerKey) ?? [];
-      registrations.push({ published, owner, moduleKind });
+      registrations.push({
+        published,
+        owner,
+        moduleKind,
+      });
       registrationsBySource.set(consumerKey, registrations);
     }
   }
@@ -573,7 +640,7 @@ export function resolveTestConsumerTargets(
   for (const [sourceKey, registrations] of registrationsBySource) {
     const source = byKey.get(sourceKey);
     if (source === undefined) throw new Error('unreachable');
-    const moduleKinds = new Set(registrations.map((registration) => registration.moduleKind));
+    const moduleKinds = new Set(registrations.map((registration: TestConsumerRegistration) => registration.moduleKind));
     const moduleKind = [...moduleKinds][0];
     if (moduleKind === undefined || moduleKinds.size !== 1) {
       throw new Error(
@@ -584,20 +651,24 @@ export function resolveTestConsumerTargets(
     targets.push({
       source,
       moduleKind,
-      registrations: [...registrations].sort((left, right) => left.published.key.localeCompare(right.published.key)),
-      linkedDependencies: resolveLinkedDependencies(workspaceRoot, source, packages),
+      registrations: [...registrations].sort((left: TestConsumerRegistration, right: TestConsumerRegistration) =>
+        left.published.key.localeCompare(right.published.key),
+      ),
+      linkedDependencies: _resolveLinkedDependencies(workspaceRoot, source, packages),
     });
   }
-  return targets.sort((left, right) => left.source.key.localeCompare(right.source.key));
+  return targets.sort((left: TestConsumerTarget, right: TestConsumerTarget) =>
+    left.source.key.localeCompare(right.source.key),
+  );
 }
 
-function resolveLinkedDependencies(
+function _resolveLinkedDependencies(
   workspaceRoot: string,
   consumer: LoadedPackage,
   packages: readonly LoadedPackage[],
 ): readonly LinkedDependency[] {
-  assertInsideDirectory(workspaceRoot, consumer.directory, `Consumer '${consumer.key}'`);
-  const packagesByDirectory = new Map(packages.map((pkg) => [realpathSync(pkg.directory), pkg]));
+  _assertInsideDirectory(workspaceRoot, consumer.directory, `Consumer '${consumer.key}'`);
+  const packagesByDirectory = new Map(packages.map((pkg: LoadedPackage) => [realpathSync(pkg.directory), pkg]));
   const publishedByNameAndVersion = new Map<string, LoadedPackage[]>();
   const publishedByName = new Map<string, LoadedPackage[]>();
   for (const pkg of packages) {
@@ -642,7 +713,12 @@ function resolveLinkedDependencies(
       declaration,
       declaredBy: consumer,
       direct: true,
-      package: resolveFileDependency(workspaceRoot, consumer, declaration, packagesByDirectory),
+      package: _resolveFileDependency({
+        workspaceRoot,
+        declaringPackage: consumer,
+        declaration,
+        packagesByDirectory,
+      }),
     });
   }
   if (queue.length === 0) {
@@ -652,16 +728,21 @@ function resolveLinkedDependencies(
   for (let index = 0; index < queue.length; index += 1) {
     const parent = queue[index];
     if (parent === undefined) throw new Error('unreachable');
-    for (const declaration of runtimeDependencyDeclarations(parent.package)) {
+    for (const declaration of _runtimeDependencyDeclarations(parent.package)) {
       let candidate: LoadedPackage | undefined;
       if (declaration.spec.startsWith('file:')) {
-        candidate = resolveFileDependency(workspaceRoot, parent.package, declaration, packagesByDirectory);
+        candidate = _resolveFileDependency({
+          workspaceRoot,
+          declaringPackage: parent.package,
+          declaration,
+          packagesByDirectory,
+        });
       } else {
         const matches = publishedByNameAndVersion.get(`${declaration.name}@${declaration.spec}`) ?? [];
         if (matches.length > 1) {
           throw new Error(
             `Dependency '${declaration.name}@${declaration.spec}' from '${parent.package.key}' matches multiple ` +
-              `published candidates: ${matches.map((pkg) => pkg.key).join(', ')}`,
+              `published candidates: ${matches.map((pkg: LoadedPackage) => pkg.key).join(', ')}`,
           );
         }
         candidate = matches[0];
@@ -671,40 +752,52 @@ function resolveLinkedDependencies(
             throw new Error(
               `Dependency '${declaration.name}' from '${parent.package.key}' uses '${declaration.spec}', which does not ` +
                 `exactly identify a manifest candidate (${localVersions
-                  .map((pkg) => `${pkg.key}=${String(pkg.packageJson.version)}`)
+                  .map((pkg: LoadedPackage) => `${pkg.key}=${String(pkg.packageJson.version)}`)
                   .join(', ')})`,
             );
           }
         }
       }
       if (candidate !== undefined) {
-        add({ declaration, declaredBy: parent.package, direct: false, package: candidate });
+        add({
+          declaration,
+          declaredBy: parent.package,
+          direct: false,
+          package: candidate,
+        });
       }
     }
   }
 
-  return [...selectedByName.values()].sort((left, right) => left.package.key.localeCompare(right.package.key));
-}
-
-function runtimeDependencyDeclarations(pkg: LoadedPackage): readonly DependencyDeclaration[] {
-  return dependencyDeclarations(pkg.packageJson).filter(
-    (declaration) => declaration.field === 'dependencies' || declaration.field === 'optionalDependencies',
+  return [...selectedByName.values()].sort((left: LinkedDependency, right: LinkedDependency) =>
+    left.package.key.localeCompare(right.package.key),
   );
 }
 
-function resolveFileDependency(
-  workspaceRoot: string,
-  declaringPackage: LoadedPackage,
-  declaration: DependencyDeclaration,
-  packagesByDirectory: ReadonlyMap<string, LoadedPackage>,
-): LoadedPackage {
+function _runtimeDependencyDeclarations(pkg: LoadedPackage): readonly DependencyDeclaration[] {
+  return dependencyDeclarations(pkg.packageJson).filter(
+    (declaration: DependencyDeclaration) =>
+      declaration.field === 'dependencies' || declaration.field === 'optionalDependencies',
+  );
+}
+
+type ResolveFileDependencyParameters = {
+  readonly workspaceRoot: string;
+  readonly declaringPackage: LoadedPackage;
+  readonly declaration: DependencyDeclaration;
+  readonly packagesByDirectory: ReadonlyMap<string, LoadedPackage>;
+};
+
+function _resolveFileDependency(params: ResolveFileDependencyParameters): LoadedPackage {
+  const { workspaceRoot, declaringPackage, declaration, packagesByDirectory } = params;
+
   const target = resolve(declaringPackage.directory, declaration.spec.slice('file:'.length));
   if (!existsSync(target)) {
     throw new Error(
       `Package '${declaringPackage.key}' declares '${declaration.name}' as '${declaration.spec}', but ${target} does not exist`,
     );
   }
-  assertInsideDirectory(workspaceRoot, target, `Linked dependency '${declaration.name}'`);
+  _assertInsideDirectory(workspaceRoot, target, `Linked dependency '${declaration.name}'`);
   const pkg = packagesByDirectory.get(realpathSync(target));
   if (pkg === undefined) {
     throw new Error(
@@ -720,16 +813,20 @@ function resolveFileDependency(
   return pkg;
 }
 
+export type SelectTargetsToRunParameters = {
+  readonly targets: readonly TestConsumerTarget[];
+  readonly selector: string | undefined;
+  readonly all: boolean;
+  readonly packages?: readonly LoadedPackage[];
+};
+
 /**
  * `--all` means every registered consumer, which the registry makes well defined: there is no longer a
  * discovered set whose stragglers a run-all would have to filter out. It is exclusive with a selector.
  */
-export function selectTargetsToRun(
-  targets: readonly TestConsumerTarget[],
-  selector: string | undefined,
-  all: boolean,
-  packages: readonly LoadedPackage[] = [],
-): readonly TestConsumerTarget[] {
+export function selectTargetsToRun(params: SelectTargetsToRunParameters): readonly TestConsumerTarget[] {
+  const { targets, selector, all, packages = [] } = params;
+
   if (all && selector !== undefined) {
     throw new Error(`'--all' runs every registered consumer; drop the selector '${selector}' or drop '--all'`);
   }
@@ -754,10 +851,12 @@ export function selectTestConsumerTargets(
   selector: string,
   packages: readonly LoadedPackage[] = [],
 ): readonly TestConsumerTarget[] {
-  const normalized = normalizeSelector(selector);
-  const matches = targets.filter((target) => targetSelectors(target).has(normalized));
+  const normalized = _normalizeSelector(selector);
+  const matches = targets.filter((target: TestConsumerTarget) => _targetSelectors(target).has(normalized));
   if (matches.length === 0) {
-    const unregistered = packages.find((pkg) => selectors(pkg.key, pkg.packageJson.name).has(normalized));
+    const unregistered = packages.find((pkg: LoadedPackage) =>
+      _selectors(pkg.key, pkg.packageJson.name).has(normalized),
+    );
     if (unregistered !== undefined) {
       throw new Error(
         `'${unregistered.key}' is a manifest package but no payload registers it as a consumer test; add it to ` +
@@ -772,9 +871,9 @@ export function selectTestConsumerTargets(
   // registrations under two different owners could mean either.
   const owners = new Set<string>();
   for (const target of matches) {
-    if (selectors(target.source.key, target.source.packageJson.name).has(normalized)) continue;
+    if (_selectors(target.source.key, target.source.packageJson.name).has(normalized)) continue;
     for (const registration of target.registrations) {
-      if (registrationSelectors(registration).has(normalized)) owners.add(registration.owner.key);
+      if (_registrationSelectors(registration).has(normalized)) owners.add(registration.owner.key);
     }
   }
   if (owners.size > 1) {
@@ -782,7 +881,9 @@ export function selectTestConsumerTargets(
       `Test consumer selector '${selector}' is ambiguous; use an owner or consumer path: ${[...owners].sort().join(', ')}`,
     );
   }
-  return matches.sort((left, right) => left.source.key.localeCompare(right.source.key));
+  return matches.sort((left: TestConsumerTarget, right: TestConsumerTarget) =>
+    left.source.key.localeCompare(right.source.key),
+  );
 }
 
 export function resolveConsumerTestFile(testFile: string, workspaceRoot: string, fixtureDirectory: string): string {
@@ -790,7 +891,7 @@ export function resolveConsumerTestFile(testFile: string, workspaceRoot: string,
   const candidates = isAbsolute(testFile)
     ? [resolve(testFile)]
     : [resolve(workspaceRoot, testFile), resolve(fixtureDirectory, testFile)];
-  const existing = [...new Set(candidates.filter((candidate) => existsSync(candidate)))];
+  const existing = [...new Set(candidates.filter((candidate: string) => existsSync(candidate)))];
   if (existing.length === 0) {
     throw new Error(`Consumer test file does not exist: ${testFile}`);
   }
@@ -816,15 +917,17 @@ export function resolveConsumerTestFile(testFile: string, workspaceRoot: string,
   return relativeFile.split(sep).join('/');
 }
 
-function targetSelectors(target: TestConsumerTarget): ReadonlySet<string> {
+function _targetSelectors(target: TestConsumerTarget): ReadonlySet<string> {
   return new Set([
-    ...selectors(target.source.key, target.source.packageJson.name),
-    ...target.registrations.flatMap((registration) => [...registrationSelectors(registration)]),
+    ..._selectors(target.source.key, target.source.packageJson.name),
+    ...target.registrations.flatMap((registration: TestConsumerRegistration) => [
+      ..._registrationSelectors(registration),
+    ]),
   ]);
 }
 
-function registrationSelectors(registration: TestConsumerRegistration): ReadonlySet<string> {
-  return selectors(
+function _registrationSelectors(registration: TestConsumerRegistration): ReadonlySet<string> {
+  return _selectors(
     registration.owner.key,
     registration.owner.packageJson.name,
     registration.published.key,
@@ -832,27 +935,33 @@ function registrationSelectors(registration: TestConsumerRegistration): Readonly
   );
 }
 
-function selectors(...values: readonly (string | undefined)[]): ReadonlySet<string> {
+function _selectors(...values: readonly (string | undefined)[]): ReadonlySet<string> {
   return new Set(
     values
-      .filter((value): value is string => value !== undefined)
-      .flatMap((value) => [normalizeSelector(value), normalizeSelector(value.replace(/^\.\//, ''))]),
+      .filter((value: string | undefined): value is string => value !== undefined)
+      .flatMap((value: string) => [_normalizeSelector(value), _normalizeSelector(value.replace(/^\.\//, ''))]),
   );
 }
 
-function normalizeSelector(selector: string): string {
+function _normalizeSelector(selector: string): string {
   return selector.replace(/\/$/, '');
 }
 
-function printTargets(targets: readonly TestConsumerTarget[]): void {
+function _printTargets(targets: readonly TestConsumerTarget[]): void {
   if (targets.length === 0) {
     console.log('No consumer tests are registered in npm-manifest.json#consumerTests.');
     return;
   }
   for (const target of targets) {
-    const payloads = target.registrations.map((registration) => registration.published.key).join(', ');
-    const owners = [...new Set(target.registrations.map((registration) => registration.owner.key))].join(', ');
-    const dependencies = target.linkedDependencies.map((dependency) => dependency.package.key).join(', ');
+    const payloads = target.registrations
+      .map((registration: TestConsumerRegistration) => registration.published.key)
+      .join(', ');
+    const owners = [
+      ...new Set(target.registrations.map((registration: TestConsumerRegistration) => registration.owner.key)),
+    ].join(', ');
+    const dependencies = target.linkedDependencies
+      .map((dependency: LinkedDependency) => dependency.package.key)
+      .join(', ');
     console.log(
       `${target.source.key} [${target.moduleKind.toUpperCase()}] payload: ${payloads}; owner: ${owners}; ` +
         `lock: ${describeInstallMode(consumerInstallMode(target.source))}; links: ${dependencies}`,
@@ -871,7 +980,13 @@ export function linkedDependencyBuildOrder(
     }
   }
 
-  const nodes = new Map<string, { readonly owner: LoadedPackage; readonly payload: LoadedPackage }>();
+  const nodes = new Map<
+    string,
+    {
+      readonly owner: LoadedPackage;
+      readonly payload: LoadedPackage;
+    }
+  >();
   for (const dependency of dependencies) {
     const payload = dependency.package;
     if (payload.inventory.kind !== 'published') continue;
@@ -883,7 +998,10 @@ export function linkedDependencyBuildOrder(
     if (compile === undefined || compile.trim() === '') {
       throw new Error(`Dev owner '${owner.key}' must define a non-empty 'compile' script`);
     }
-    nodes.set(owner.key, { owner, payload });
+    nodes.set(owner.key, {
+      owner,
+      payload,
+    });
   }
 
   const ownerByPackageName = new Map<string, string>();
@@ -893,8 +1011,10 @@ export function linkedDependencyBuildOrder(
   const dependenciesByOwner = new Map<string, readonly string[]>();
   for (const [ownerKey, { payload }] of nodes) {
     const requiredOwners = dependencyDeclarations(payload.packageJson)
-      .map((declaration) => ownerByPackageName.get(declaration.name))
-      .filter((candidate): candidate is string => candidate !== undefined && candidate !== ownerKey);
+      .map((declaration: DependencyDeclaration) => ownerByPackageName.get(declaration.name))
+      .filter(
+        (candidate: string | undefined): candidate is string => candidate !== undefined && candidate !== ownerKey,
+      );
     dependenciesByOwner.set(ownerKey, [...new Set(requiredOwners)].sort());
   }
 
@@ -917,13 +1037,17 @@ export function linkedDependencyBuildOrder(
   return ordered;
 }
 
-export function buildLinkedDependenciesWithMake(
-  workspaceRoot: string,
-  owners: readonly LoadedPackage[],
-  verbosity: Verbosity,
-  runner: MakeBuildRunner = runMakeBuildPackage,
-  log: (message: string) => void = console.log,
-): void {
+export type BuildLinkedDependenciesWithMakeParameters = {
+  readonly workspaceRoot: string;
+  readonly owners: readonly LoadedPackage[];
+  readonly verbosity: Verbosity;
+  readonly runner?: MakeBuildRunner;
+  readonly log?: (message: string) => void;
+};
+
+export function buildLinkedDependenciesWithMake(params: BuildLinkedDependenciesWithMakeParameters): void {
+  const { workspaceRoot, owners, verbosity, runner = _runMakeBuildPackage, log = console.log } = params;
+
   log('\n🎃 Building linked dependencies once before the serial consumer runs.\n');
   for (const owner of owners) {
     log(`  - ${owner.key} (${owner.packageJson.name ?? 'unnamed'})`);
@@ -937,35 +1061,47 @@ export function buildLinkedDependenciesWithMake(
   }
 }
 
-function consumerName(target: TestConsumerTarget): string {
+function _consumerName(target: TestConsumerTarget): string {
   return target.source.packageJson.name ?? target.source.key;
 }
 
-function assertInsideDirectory(root: string, candidate: string, label: string): void {
+function _assertInsideDirectory(root: string, candidate: string, label: string): void {
   const rel = relative(realpathSync(root), realpathSync(candidate));
   if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
     throw new Error(`${label} resolves outside the sdk workspace: ${candidate}`);
   }
 }
 
-function resolveDestination(
+function _resolveDestination(
   output: string | undefined,
   sourceKey: string,
   moduleKind: ModuleKind,
-): { readonly destination: string; readonly managed: boolean } {
-  if (output !== undefined) return { destination: resolve(output), managed: false };
-  prepareManagedRoot();
+): {
+  readonly destination: string;
+  readonly managed: boolean;
+} {
+  if (output !== undefined)
+    return {
+      destination: resolve(output),
+      managed: false,
+    };
+  _prepareManagedRoot();
   // The format leaf carries no identity (the source key is already unique); it keeps the marked directory
   // one level below the source-named one, which is where every earlier layout put its marker too.
-  return { destination: join(managedOutputRoot, destinationDirectoryName(sourceKey), moduleKind), managed: true };
+  return {
+    destination: join(managedOutputRoot, destinationDirectoryName(sourceKey), moduleKind),
+    managed: true,
+  };
 }
 
-/** The destination identity of a consumer is its SOURCE key, so two suites of one format never collide. */
+/**
+ * The destination identity of a consumer is its SOURCE key, so two suites of one format never collide.
+ */
 export function destinationDirectoryName(sourceKey: string): string {
   return sourceKey.replace(/^\.\//, '').replaceAll('/', '-');
 }
 
-function prepareManagedRoot(): void {
+function _prepareManagedRoot(): void {
   if (existsSync(managedOutputRoot)) {
     if (lstatSync(managedOutputRoot).isSymbolicLink()) {
       throw new Error(`Refusing symlinked test-consumer root: ${managedOutputRoot}`);
@@ -979,50 +1115,56 @@ function prepareManagedRoot(): void {
   writeFileSync(join(managedOutputRoot, managedRootMarker), `${JSON.stringify({ managedBy: 'fhevm-npm' }, null, 2)}\n`);
 }
 
-function prepareDestination(destination: string, force: boolean, managed: boolean): void {
+function _prepareDestination(destination: string, force: boolean, managed: boolean): void {
   if (!existsSync(destination)) {
     mkdirSync(destination, { recursive: true });
-    if (managed) assertManagedDestination(destination);
+    if (managed) _assertManagedDestination(destination);
     writeFileSync(join(destination, outputMarker), `${JSON.stringify({ managedBy: 'fhevm-npm' }, null, 2)}\n`);
     return;
   }
-  if (managed) assertManagedDestination(destination);
+  if (managed) _assertManagedDestination(destination);
   if (readdirSync(destination).length === 0) {
     writeFileSync(join(destination, outputMarker), `${JSON.stringify({ managedBy: 'fhevm-npm' }, null, 2)}\n`);
     return;
   }
   if (!managed && !force)
     throw new Error(`Output directory already exists: ${destination}. Pass '--force' to replace it.`);
-  assertSafeOutput(destination);
+  _assertSafeOutput(destination);
   if (!existsSync(join(destination, outputMarker))) {
     throw new Error(`Refusing to replace an unmarked directory: ${destination}`);
   }
-  rmSync(destination, { recursive: true, force: true });
+  rmSync(destination, {
+    recursive: true,
+    force: true,
+  });
   mkdirSync(destination, { recursive: true });
   writeFileSync(join(destination, outputMarker), `${JSON.stringify({ managedBy: 'fhevm-npm' }, null, 2)}\n`);
 }
 
-function assertSafeOutput(destination: string): void {
+function _assertSafeOutput(destination: string): void {
   const parsed = resolve(destination);
   if (parsed === dirname(parsed)) throw new Error(`Refusing to replace filesystem root: ${destination}`);
 }
 
-function removeOwnedDestination(destination: string): void {
-  assertSafeOutput(destination);
-  assertManagedDestination(destination);
+function _removeOwnedDestination(destination: string): void {
+  _assertSafeOutput(destination);
+  _assertManagedDestination(destination);
   if (!existsSync(join(destination, outputMarker))) {
     throw new Error(`Refusing to remove an unmarked directory: ${destination}`);
   }
-  rmSync(destination, { recursive: true, force: true });
+  rmSync(destination, {
+    recursive: true,
+    force: true,
+  });
 }
 
-function removeExistingManagedDestination(destination: string): void {
+function _removeExistingManagedDestination(destination: string): void {
   if (!existsSync(destination)) return;
-  removeOwnedDestination(destination);
+  _removeOwnedDestination(destination);
   console.log(`Removed previous consumer directory: ${destination}`);
 }
 
-function assertManagedDestination(destination: string): void {
+function _assertManagedDestination(destination: string): void {
   if (lstatSync(destination).isSymbolicLink()) {
     throw new Error(`Refusing symlinked test-consumer directory: ${destination}`);
   }
@@ -1032,10 +1174,10 @@ function assertManagedDestination(destination: string): void {
   }
 }
 
-function copyFixture(source: string, destination: string): void {
+function _copyFixture(source: string, destination: string): void {
   cpSync(source, destination, {
     recursive: true,
-    filter: (candidate) => {
+    filter: (candidate: string) => {
       const topLevel = relative(source, candidate).split(sep)[0];
       return topLevel === undefined || topLevel === '' || !excludedFixtureRoots.has(topLevel);
     },
@@ -1046,12 +1188,16 @@ export function consumerInstallArguments(ci: boolean): readonly string[] {
   return [ci ? 'ci' : 'install', '--install-links', '--no-audit', '--no-fund'];
 }
 
-function patchLocalDependencies(
-  destination: string,
-  sourceDirectory: string,
-  linkedDependencies: readonly LinkedDependency[],
-  useCommittedLock: boolean,
-): void {
+type PatchLocalDependenciesParameters = {
+  readonly destination: string;
+  readonly sourceDirectory: string;
+  readonly linkedDependencies: readonly LinkedDependency[];
+  readonly useCommittedLock: boolean;
+};
+
+function _patchLocalDependencies(params: PatchLocalDependenciesParameters): void {
+  const { destination, sourceDirectory, linkedDependencies, useCommittedLock } = params;
+
   const packageJsonPath = join(destination, 'package.json');
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf8')) as {
     dependencies?: Record<string, string>;
@@ -1072,22 +1218,27 @@ function patchLocalDependencies(
   for (const dependency of linkedDependencies) {
     const { declaration, package: linkedPackage } = dependency;
     const rootDeclarations = dependencyDeclarations(packageJson).filter(
-      (candidate) => candidate.name === declaration.name,
+      (candidate: DependencyDeclaration) => candidate.name === declaration.name,
     );
     if (rootDeclarations.length > 1) {
       throw new Error(
-        `${selectedManifestLabel(packageJsonPath)} declares '${declaration.name}' in multiple dependency fields`,
+        `${_selectedManifestLabel(packageJsonPath)} declares '${declaration.name}' in multiple dependency fields`,
       );
     }
     const originalRootDeclaration = rootDeclarations[0];
     if (dependency.direct && originalRootDeclaration?.spec !== declaration.spec) {
       throw new Error(
-        `${selectedManifestLabel(packageJsonPath)} changed '${declaration.name}' in '${declaration.field}' ` +
+        `${_selectedManifestLabel(packageJsonPath)} changed '${declaration.name}' in '${declaration.field}' ` +
           `from '${declaration.spec}' to '${String(originalRootDeclaration?.spec)}' while staging`,
       );
     }
     const installDeclaration =
-      originalRootDeclaration ?? ({ field: 'devDependencies', name: declaration.name, spec: '' } as const);
+      originalRootDeclaration ??
+      ({
+        field: 'devDependencies',
+        name: declaration.name,
+        spec: '',
+      } as const);
     const absoluteSpec = pathToFileURL(linkedPackage.directory).href;
     packageJson[installDeclaration.field] ??= {};
     packageJson[installDeclaration.field]![declaration.name] = absoluteSpec;
@@ -1097,19 +1248,19 @@ function patchLocalDependencies(
       originalRootSpec: originalRootDeclaration?.spec,
       expectedLockedResolved: dependency.direct
         ? declaration.spec
-        : relativeFileSpec(sourceDirectory, linkedPackage.directory),
+        : _relativeFileSpec(sourceDirectory, linkedPackage.directory),
       absoluteSpec,
     });
   }
   writeFileSync(packageJsonPath, `${JSON.stringify(packageJson, null, 2)}\n`);
   if (useCommittedLock) {
-    patchLocalDependencyLock(destination, rewritten);
+    _patchLocalDependencyLock(destination, rewritten);
   } else {
     rmSync(join(destination, 'package-lock.json'), { force: true });
   }
 }
 
-function patchLocalDependencyLock(
+function _patchLocalDependencyLock(
   destination: string,
   rewritten: ReadonlyMap<
     string,
@@ -1179,16 +1330,16 @@ function patchLocalDependencyLock(
   writeFileSync(packageLockPath, `${JSON.stringify(packageLock, null, 2)}\n`);
 }
 
-function relativeFileSpec(fromDirectory: string, packageDirectory: string): string {
+function _relativeFileSpec(fromDirectory: string, packageDirectory: string): string {
   const rel = relative(fromDirectory, packageDirectory).split(sep).join('/');
   return `file:${rel.startsWith('.') ? rel : `./${rel}`}`;
 }
 
-function selectedManifestLabel(packageJsonPath: string): string {
+function _selectedManifestLabel(packageJsonPath: string): string {
   return `Consumer manifest ${packageJsonPath}`;
 }
 
-function verifyPhysicalInstallation(destination: string, published: LoadedPackage): void {
+function _verifyPhysicalInstallation(destination: string, published: LoadedPackage): void {
   const packageName = published.packageJson.name;
   if (packageName === undefined) throw new Error(`Published package '${published.key}' has no name`);
   const installed = join(destination, 'node_modules', ...packageName.split('/'));
@@ -1199,17 +1350,21 @@ function verifyPhysicalInstallation(destination: string, published: LoadedPackag
   }
 }
 
+type VerifyResolvedEntryPointsParameters = {
+  readonly destination: string;
+  readonly published: LoadedPackage;
+  readonly consumerModuleKind: ModuleKind | 'dual';
+  readonly verbosity?: Verbosity;
+};
+
 /**
  * Does the INSTALLED package resolve to the entry points it declares? Rule NR-63 proves the tarball
  * CONTAINS them; this proves a real consumer reaches them. Everything is derived from the installed
  * `package.json` — never from a package name — so every payload is checked the same way.
  */
-function verifyResolvedEntryPoints(
-  destination: string,
-  published: LoadedPackage,
-  consumerModuleKind: ModuleKind | 'dual',
-  verbosity: Verbosity = 0,
-): void {
+function _verifyResolvedEntryPoints(params: VerifyResolvedEntryPointsParameters): void {
+  const { destination, published, consumerModuleKind, verbosity = 0 } = params;
+
   const packageName = published.packageJson.name;
   if (packageName === undefined) throw new Error(`Published package '${published.key}' has no name`);
   const installedRoot = join(destination, 'node_modules', ...packageName.split('/'));
@@ -1224,7 +1379,7 @@ function verifyResolvedEntryPoints(
   }
 
   for (const moduleKind of probedModuleKinds(consumerModuleKind, installed)) {
-    const resolved = resolveFromConsumer(destination, packageName, moduleKind);
+    const resolved = _resolveFromConsumer(destination, packageName, moduleKind);
     const verdict = classifyResolvedEntryPoint(installedRoot, resolved, installed);
     if (!verdict.inside) {
       throw new Error(
@@ -1257,38 +1412,50 @@ export function declaresRootEntryPoint(installed: PackageJson): boolean {
   // `"exports": "./index.js"` and `"exports": ["./a.js"]` are both sugar for the root.
   if (typeof exportsField === 'string' || Array.isArray(exportsField)) return true;
   if (typeof exportsField !== 'object') return false;
-  return Object.keys(exportsField).some((key) => key === '.' || !key.startsWith('.'));
+  return Object.keys(exportsField).some((key: string) => key === '.' || !key.startsWith('.'));
 }
 
-/** The kinds worth probing: those the consumer itself uses AND the installed package exposes. */
+/**
+ * The kinds worth probing: those the consumer itself uses AND the installed package exposes.
+ */
 export function probedModuleKinds(
   consumerModuleKind: ModuleKind | 'dual',
   installed: PackageJson,
 ): readonly ModuleKind[] {
   const exposed = new Set(consumerModuleKinds(installed));
   const wanted: readonly ModuleKind[] = consumerModuleKind === 'dual' ? ['cjs', 'esm'] : [consumerModuleKind];
-  return wanted.filter((kind) => exposed.has(kind));
+  return wanted.filter((kind: ModuleKind) => exposed.has(kind));
 }
 
-/** Where the resolved file sits relative to the installed package, and whether that path is declared. */
+/**
+ * Where the resolved file sits relative to the installed package, and whether that path is declared.
+ */
 export function classifyResolvedEntryPoint(
   installedRoot: string,
   resolvedPath: string,
   installed: PackageJson,
-): { readonly relPath: string; readonly inside: boolean; readonly declared: boolean } {
+): {
+  readonly relPath: string;
+  readonly inside: boolean;
+  readonly declared: boolean;
+} {
   // Both sides through realpath: a consumer under a symlinked temp root (macOS /var -> /private/var)
   // resolves to the real path, and comparing that against the symlinked root reads as an escape.
-  const rel = relative(realpathIfPossible(installedRoot), realpathIfPossible(resolvedPath));
+  const rel = relative(_realpathIfPossible(installedRoot), _realpathIfPossible(resolvedPath));
   const inside = rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
   const relPath = rel.split(sep).join('/');
-  return { relPath, inside, declared: inside && declaredEntryPoints(installed).includes(relPath) };
+  return {
+    relPath,
+    inside,
+    declared: inside && declaredEntryPoints(installed).includes(relPath),
+  };
 }
 
 /**
  * Resolve a bare specifier the way the consumer's own module system would: `require.resolve` for CJS,
  * `import.meta.resolve` for ESM, both rooted at the consumer directory so its node_modules is used.
  */
-function resolveFromConsumer(destination: string, packageName: string, moduleKind: ModuleKind): string {
+function _resolveFromConsumer(destination: string, packageName: string, moduleKind: ModuleKind): string {
   const script =
     moduleKind === 'cjs'
       ? 'process.stdout.write(require.resolve(process.argv[1]))'
@@ -1296,7 +1463,10 @@ function resolveFromConsumer(destination: string, packageName: string, moduleKin
   const args = moduleKind === 'cjs' ? ['-e', script, packageName] : ['--input-type=module', '-e', script, packageName];
   let output: string;
   try {
-    output = execFileSync(process.execPath, args, { cwd: destination, encoding: 'utf8' }).trim();
+    output = execFileSync(process.execPath, args, {
+      cwd: destination,
+      encoding: 'utf8',
+    }).trim();
   } catch (error) {
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(
@@ -1306,18 +1476,22 @@ function resolveFromConsumer(destination: string, packageName: string, moduleKin
   return output.startsWith('file:') ? fileURLToPath(output) : output;
 }
 
+type VerifyDeclarationResolutionParameters = {
+  readonly destination: string;
+  readonly published: LoadedPackage;
+  readonly consumerModuleKind: ModuleKind | 'dual';
+  readonly verbosity?: Verbosity;
+};
+
 /**
  * Does TypeScript reach the INSTALLED declarations, rather than escaping to the payload's sources in the
  * workspace? `publint`/`attw` inspect the payload directory, so nothing else covers this. Skipped when
  * the consumer has no TypeScript of its own: this must never install a compiler the consumer did not ask
  * for. The forbidden directory is the payload's own workspace path, so no package is named here either.
  */
-function verifyDeclarationResolution(
-  destination: string,
-  published: LoadedPackage,
-  consumerModuleKind: ModuleKind | 'dual',
-  verbosity: Verbosity = 0,
-): void {
+function _verifyDeclarationResolution(params: VerifyDeclarationResolutionParameters): void {
+  const { destination, published, consumerModuleKind, verbosity = 0 } = params;
+
   const packageName = published.packageJson.name;
   if (packageName === undefined) throw new Error(`Published package '${published.key}' has no name`);
   if (!existsSync(join(destination, 'node_modules', 'typescript', 'package.json'))) {
@@ -1344,8 +1518,18 @@ function verifyDeclarationResolution(
   }
 
   for (const moduleKind of probedModuleKinds(consumerModuleKind, installed)) {
-    const trace = traceDeclarationResolution(destination, packageName, moduleKind, verbosity);
-    const verdict = classifyDeclarationTrace(trace, installedRoot, declarations, published.directory);
+    const trace = _traceDeclarationResolution({
+      destination,
+      packageName,
+      moduleKind,
+      verbosity,
+    });
+    const verdict = classifyDeclarationTrace({
+      trace,
+      installedRoot,
+      declarations,
+      forbiddenSourceDirectory: published.directory,
+    });
     if (verdict.escapedTo !== undefined) {
       throw new Error(
         `TypeScript resolved ${packageName} for ${moduleKind.toUpperCase()} to the workspace sources at ` +
@@ -1364,46 +1548,65 @@ function verifyDeclarationResolution(
   }
 }
 
-/** `types`, `typings`, and every `types` condition inside `exports`. */
+/**
+ * `types`, `typings`, and every `types` condition inside `exports`.
+ */
 export function declaredTypeEntryPoints(installed: PackageJson): readonly string[] {
   const record = installed as unknown as Record<string, unknown>;
   const fields = [record['types'], record['typings']];
-  const paths = [...fields, ...typesConditionTargets(record['exports'])]
-    .filter((value): value is string => typeof value === 'string' && value.startsWith('./'))
-    .map((value) => value.slice('./'.length));
+  const paths = [...fields, ..._typesConditionTargets(record['exports'])]
+    .filter((value: unknown): value is string => typeof value === 'string' && value.startsWith('./'))
+    .map((value: string) => value.slice('./'.length));
   return [...new Set(paths)].sort();
 }
 
-function typesConditionTargets(value: unknown, result: string[] = []): readonly string[] {
+function _typesConditionTargets(value: unknown, result: string[] = []): readonly string[] {
   if (typeof value !== 'object' || value === null) return result;
   for (const [key, nested] of Object.entries(value)) {
     if (key === 'types' && typeof nested === 'string') result.push(nested);
-    typesConditionTargets(nested, result);
+    _typesConditionTargets(nested, result);
   }
   return result;
 }
 
-/** Did the trace reach a declared declaration under the installed root, or escape to the payload's sources? */
-export function classifyDeclarationTrace(
-  trace: string,
-  installedRoot: string,
-  declarations: readonly string[],
-  forbiddenSourceDirectory: string,
-): { readonly reachedDeclared: boolean; readonly escapedTo?: string } {
+export type ClassifyDeclarationTraceParameters = {
+  readonly trace: string;
+  readonly installedRoot: string;
+  readonly declarations: readonly string[];
+  readonly forbiddenSourceDirectory: string;
+};
+
+/**
+ * Did the trace reach a declared declaration under the installed root, or escape to the payload's sources?
+ */
+export function classifyDeclarationTrace(params: ClassifyDeclarationTraceParameters): {
+  readonly reachedDeclared: boolean;
+  readonly escapedTo?: string;
+} {
+  const { trace, installedRoot, declarations, forbiddenSourceDirectory } = params;
+
   const normalized = trace.split(sep).join('/');
-  const forbidden = `${realpathIfPossible(forbiddenSourceDirectory).split(sep).join('/')}/`;
+  const forbidden = `${_realpathIfPossible(forbiddenSourceDirectory).split(sep).join('/')}/`;
   // Only a source file counts as an escape: the trace legitimately mentions the payload directory while
   // walking `file:` links, so the check is whether a MODULE was resolved from there.
   const escapedTo = normalized
     .split('\n')
-    .map((line) => line.trim())
-    .find((line) => /^File '.*' exist|^Resolved .* to /.test(line) && line.includes(forbidden) && line.includes('.ts'));
-  const root = realpathIfPossible(installedRoot).split(sep).join('/');
-  const reachedDeclared = declarations.some((declaration) => normalized.includes(`${root}/${declaration}`));
-  return escapedTo === undefined ? { reachedDeclared } : { reachedDeclared, escapedTo };
+    .map((line: string) => line.trim())
+    .find(
+      (line: string) =>
+        /^File '.*' exist|^Resolved .* to /.test(line) && line.includes(forbidden) && line.includes('.ts'),
+    );
+  const root = _realpathIfPossible(installedRoot).split(sep).join('/');
+  const reachedDeclared = declarations.some((declaration: string) => normalized.includes(`${root}/${declaration}`));
+  return escapedTo === undefined
+    ? { reachedDeclared }
+    : {
+        reachedDeclared,
+        escapedTo,
+      };
 }
 
-function realpathIfPossible(directory: string): string {
+function _realpathIfPossible(directory: string): string {
   try {
     return realpathSync(directory);
   } catch {
@@ -1411,26 +1614,41 @@ function realpathIfPossible(directory: string): string {
   }
 }
 
-/** One `tsc --traceResolution` run on a throwaway file, cleaned up afterwards. */
-function traceDeclarationResolution(
-  destination: string,
-  packageName: string,
-  moduleKind: ModuleKind,
-  verbosity: Verbosity,
-): string {
+type TraceDeclarationResolutionParameters = {
+  readonly destination: string;
+  readonly packageName: string;
+  readonly moduleKind: ModuleKind;
+  readonly verbosity: Verbosity;
+};
+
+/**
+ * One `tsc --traceResolution` run on a throwaway file, cleaned up afterwards.
+ */
+function _traceDeclarationResolution(params: TraceDeclarationResolutionParameters): string {
+  const { destination, packageName, moduleKind, verbosity } = params;
+
   // The probe's EXTENSION picks the module system, not a compiler option: .cts is always CommonJS and
   // .mts always ESM, so `nodenext` honors the matching `exports` condition for each. Selecting it with
   // `moduleResolution: node10` instead would be more faithful to an old consumer, but that option is
   // deprecated from TypeScript 6 and its opt-out value differs per major, which no generic check can pin.
   const entry = join(destination, `fhevm-resolution.${moduleKind}.${moduleKind === 'cjs' ? 'cts' : 'mts'}`);
   const config = join(destination, `tsconfig.fhevm-resolution.${moduleKind}.json`);
-  const compilerOptions = { module: 'nodenext', moduleResolution: 'nodenext' };
+  const compilerOptions = {
+    module: 'nodenext',
+    moduleResolution: 'nodenext',
+  };
   writeFileSync(entry, `import '${packageName}';\n`);
   writeFileSync(
     config,
     `${JSON.stringify(
       {
-        compilerOptions: { ...compilerOptions, noEmit: true, skipLibCheck: true, target: 'es2022', types: [] },
+        compilerOptions: {
+          ...compilerOptions,
+          noEmit: true,
+          skipLibCheck: true,
+          target: 'es2022',
+          types: [],
+        },
         files: [`./${relative(destination, entry).split(sep).join('/')}`],
       },
       null,
@@ -1441,14 +1659,18 @@ function traceDeclarationResolution(
     const result = spawnSync(
       'npm',
       ['exec', '--offline', '--', 'tsc', '--project', relative(destination, config), '--traceResolution'],
-      { cwd: destination, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
+      {
+        cwd: destination,
+        encoding: 'utf8',
+        maxBuffer: 32 * 1024 * 1024,
+      },
     );
     if (result.error !== undefined) throw result.error;
     const trace = `${result.stdout ?? ''}${result.stderr ?? ''}`;
     if (result.status !== 0) {
       const diagnostics = trace
         .split('\n')
-        .filter((line) => /error TS\d+:/.test(line))
+        .filter((line: string) => /error TS\d+:/.test(line))
         .join('\n');
       throw new Error(
         `TypeScript failed to compile a bare import of ${packageName} in the consumer` +
@@ -1474,7 +1696,10 @@ export function runNpm(directory: string, args: readonly string[], verbosity: Ve
     });
   } catch (error) {
     if (!hasDetailedOutput(verbosity) && typeof error === 'object' && error !== null) {
-      const processError = error as { stdout?: string | Buffer; stderr?: string | Buffer };
+      const processError = error as {
+        stdout?: string | Buffer;
+        stderr?: string | Buffer;
+      };
       if (processError.stdout !== undefined && processError.stdout.length > 0)
         process.stdout.write(processError.stdout);
       if (processError.stderr !== undefined && processError.stderr.length > 0)
@@ -1484,7 +1709,7 @@ export function runNpm(directory: string, args: readonly string[], verbosity: Ve
   }
 }
 
-function runMakeBuildPackage(workspaceRoot: string, packageKey: string, verbosity: Verbosity = 0): void {
+function _runMakeBuildPackage(workspaceRoot: string, packageKey: string, verbosity: Verbosity = 0): void {
   const makeArgs = ['--no-print-directory'];
   if (!hasDetailedOutput(verbosity)) makeArgs.push('--silent');
   makeArgs.push('compile-package', `PACKAGE=${packageKey}`);
@@ -1496,7 +1721,10 @@ function runMakeBuildPackage(workspaceRoot: string, packageKey: string, verbosit
     });
   } catch (error) {
     if (!hasDetailedOutput(verbosity) && typeof error === 'object' && error !== null) {
-      const processError = error as { stdout?: string | Buffer; stderr?: string | Buffer };
+      const processError = error as {
+        stdout?: string | Buffer;
+        stderr?: string | Buffer;
+      };
       if (processError.stdout !== undefined && processError.stdout.length > 0)
         process.stdout.write(processError.stdout);
       if (processError.stderr !== undefined && processError.stderr.length > 0)
@@ -1506,11 +1734,11 @@ function runMakeBuildPackage(workspaceRoot: string, packageKey: string, verbosit
   }
 }
 
-function shellQuote(value: string): string {
+function _shellQuote(value: string): string {
   return `'${value.replaceAll("'", `'\\''`)}'`;
 }
 
-function workspaceRelativeDisplayPath(workspaceRoot: string, absolutePath: string): string {
+function _workspaceRelativeDisplayPath(workspaceRoot: string, absolutePath: string): string {
   const relativePath = relative(workspaceRoot, absolutePath).split(sep).join('/');
   return relativePath.startsWith('.') ? relativePath : `./${relativePath}`;
 }

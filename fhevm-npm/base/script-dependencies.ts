@@ -1,7 +1,6 @@
+import type { LoadedPackage } from './npm.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-
-import type { LoadedPackage } from './npm.ts';
 
 export type ScriptPackageUses = ReadonlyMap<string, ReadonlySet<string>>;
 
@@ -12,12 +11,12 @@ const KNOWN_BIN_ALIASES: Readonly<Record<string, readonly string[]>> = {
 
 export function rootDependencyBinaryIndex(workspaceRoot: string, root: LoadedPackage): ReadonlyMap<string, string> {
   const result = new Map<string, string>();
-  for (const packageName of rootDependencyNames(root)) {
+  for (const packageName of _rootDependencyNames(root)) {
     const packageJsonFile = join(workspaceRoot, 'node_modules', packageName, 'package.json');
     const binaryNames = new Set<string>(KNOWN_BIN_ALIASES[packageName] ?? []);
 
     if (existsSync(packageJsonFile)) {
-      for (const binaryName of readInstalledBinaryNames(packageJsonFile, packageName)) binaryNames.add(binaryName);
+      for (const binaryName of _readInstalledBinaryNames(packageJsonFile, packageName)) binaryNames.add(binaryName);
     } else if (!packageName.startsWith('@')) {
       // Most unscoped CLI packages expose a binary with their package name. This fallback keeps the
       // check useful before installation while avoiding false mappings such as @types/node -> node.
@@ -53,7 +52,7 @@ export function commandInvokesBinary(command: string, binaryName: string): boole
   return new RegExp(`${commandBoundary}${environmentAssignments}${runner}${escaped}(?=$|[\\s;&|)])`).test(command);
 }
 
-function rootDependencyNames(root: LoadedPackage): readonly string[] {
+function _rootDependencyNames(root: LoadedPackage): readonly string[] {
   return [
     ...Object.keys(root.packageJson.dependencies ?? {}),
     ...Object.keys(root.packageJson.devDependencies ?? {}),
@@ -61,10 +60,10 @@ function rootDependencyNames(root: LoadedPackage): readonly string[] {
   ].sort();
 }
 
-function readInstalledBinaryNames(packageJsonFile: string, packageName: string): readonly string[] {
+function _readInstalledBinaryNames(packageJsonFile: string, packageName: string): readonly string[] {
   try {
     const value = JSON.parse(readFileSync(packageJsonFile, 'utf8')) as { readonly bin?: unknown };
-    if (typeof value.bin === 'string') return [unscopedPackageName(packageName)];
+    if (typeof value.bin === 'string') return [_unscopedPackageName(packageName)];
     if (value.bin !== null && typeof value.bin === 'object' && !Array.isArray(value.bin)) {
       return Object.keys(value.bin as Record<string, unknown>);
     }
@@ -74,6 +73,6 @@ function readInstalledBinaryNames(packageJsonFile: string, packageName: string):
   return [];
 }
 
-function unscopedPackageName(packageName: string): string {
+function _unscopedPackageName(packageName: string): string {
   return packageName.startsWith('@') ? (packageName.split('/')[1] ?? packageName) : packageName;
 }

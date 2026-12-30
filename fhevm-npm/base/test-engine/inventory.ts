@@ -1,12 +1,12 @@
+import type { ErrorObject, ValidateFunction } from 'ajv/dist/2020.js';
+import type { JsonObject } from './json.ts';
+import type { PortSpec } from './port-spec.ts';
 import { dirname, resolve } from 'node:path';
-
-import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
-
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import { TestEngineError } from './errors.ts';
-import { type JsonObject, readJsonObject } from './json.ts';
+import { readJsonObject } from './json.ts';
 import { checkCiIsNotLatest, checkForkBlocks, checkRpcVariablesOfCommands } from './live-chains.ts';
 import { checkResources } from './locks.ts';
-import type { PortSpec } from './port-spec.ts';
 import { errorMessage } from './utils.ts';
 
 /** The key of an inventory that names its schema. It is not a test. */
@@ -49,6 +49,7 @@ export type RemoteChain = ChainBase & {
 export type ForkChain = ChainBase & {
   readonly runtime: 'forge-fork';
   /** `null` comes from the inventory format: the test needs a fixed block whose number is still to find. */
+  // eslint-disable-next-line fhevm-devex/no-null-type
   readonly block?: number | null | undefined;
 };
 
@@ -103,9 +104,18 @@ export type LoadInventoryInput = {
  */
 export function loadInventory(input: LoadInventoryInput): Inventory {
   const document = readJsonObject(input.inventoryFile);
-  const schemaFile = input.schemaFile ?? referencedSchemaFile({ document, inventoryFile: input.inventoryFile });
+  const schemaFile =
+    input.schemaFile ??
+    _referencedSchemaFile({
+      document,
+      inventoryFile: input.inventoryFile,
+    });
 
-  validateAgainstSchema({ document, inventoryFile: input.inventoryFile, schemaFile });
+  _validateAgainstSchema({
+    document,
+    inventoryFile: input.inventoryFile,
+    schemaFile,
+  });
 
   // The schema accepted the document, so each value other than `$schema` is a test.
   const tests = new Map<string, Test>();
@@ -114,7 +124,11 @@ export function loadInventory(input: LoadInventoryInput): Inventory {
     if (id !== SCHEMA_KEY) tests.set(id, value as Test);
   }
 
-  const inventory = { file: input.inventoryFile, schemaFile, tests };
+  const inventory = {
+    file: input.inventoryFile,
+    schemaFile,
+    tests,
+  };
 
   checkRpcVariablesOfCommands(inventory);
   checkForkBlocks(inventory);
@@ -129,7 +143,7 @@ type SchemaReferenceInput = {
   readonly inventoryFile: string;
 };
 
-function referencedSchemaFile(input: SchemaReferenceInput): string {
+function _referencedSchemaFile(input: SchemaReferenceInput): string {
   const reference = input.document[SCHEMA_KEY];
 
   if (typeof reference !== 'string' || reference.length === 0) {
@@ -153,26 +167,35 @@ type ValidationInput = {
   readonly schemaFile: string;
 };
 
-function validateAgainstSchema(input: ValidationInput): void {
-  const validate = compileSchema(input.schemaFile);
+function _validateAgainstSchema(input: ValidationInput): void {
+  const validate = _compileSchema(input.schemaFile);
 
   if (validate(input.document)) return;
 
-  const violations = (validate.errors ?? []).filter(isOwnViolation).map((error) => `  ${formatViolation(error)}`);
+  const violations = (validate.errors ?? [])
+    .filter(_isOwnViolation)
+    .map((error: ErrorObject) => `  ${_formatViolation(error)}`);
 
   throw new TestEngineError(
     [`${input.inventoryFile} does not match ${input.schemaFile}:`, ...new Set(violations)].join('\n'),
   );
 }
 
-// compileSchema and formatViolation resemble private code of commands/check-json-schemas.ts. The copy is
-// deliberate: that command is outside the engine, and the engine changes no other code of fhevm-npm.
-function compileSchema(schemaFile: string): ValidateFunction<unknown> {
+/**
+ * _compileSchema and _formatViolation resemble private code of commands/check-json-schemas.ts. The copy is
+ * deliberate: that command is outside the engine, and the engine changes no other code of fhevm-npm.
+ */
+function _compileSchema(schemaFile: string): ValidateFunction<unknown> {
   const schema = readJsonObject(schemaFile);
 
   // `required` inside `if` and `not` refers to properties that the enclosing object declares. That is
   // valid JSON Schema, but Ajv's strictRequired and strictTypes checks reject it.
-  const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false, strictTypes: false });
+  const ajv = new Ajv2020({
+    allErrors: true,
+    strict: true,
+    strictRequired: false,
+    strictTypes: false,
+  });
 
   try {
     return ajv.compile(schema);
@@ -185,13 +208,13 @@ function compileSchema(schemaFile: string): ValidateFunction<unknown> {
  * False for an error that only repeats another one: Ajv reports a failed `if` branch next to the error
  * of the branch, and a rejected key next to the `propertyNames` error that names the key.
  */
-function isOwnViolation(error: ErrorObject): boolean {
+function _isOwnViolation(error: ErrorObject): boolean {
   if (error.keyword === 'if') return false;
 
   return error.propertyName === undefined || error.keyword === 'propertyNames';
 }
 
-function formatViolation(error: ErrorObject): string {
+function _formatViolation(error: ErrorObject): string {
   const path = error.instancePath === '' ? '/' : error.instancePath;
 
   if (error.keyword === 'required') {

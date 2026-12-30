@@ -3,7 +3,7 @@ import type { PackageJson } from './npm.ts';
 export type ModuleKind = 'cjs' | 'esm';
 
 export function consumerModuleKinds(packageJson: PackageJson): readonly ModuleKind[] {
-  const conditions = exportConditions(packageJson.exports);
+  const conditions = _exportConditions(packageJson.exports);
   const hasEsmEntry = conditions.has('import') || packageJson.module !== undefined;
   const hasCjsEntry =
     conditions.has('require') || (packageJson.main !== undefined && (hasEsmEntry || packageJson.type !== 'module'));
@@ -15,15 +15,15 @@ export function consumerModuleKinds(packageJson: PackageJson): readonly ModuleKi
   return kinds;
 }
 
-function exportConditions(value: unknown, result = new Set<string>()): ReadonlySet<string> {
+function _exportConditions(value: unknown, result = new Set<string>()): ReadonlySet<string> {
   if (Array.isArray(value)) {
-    for (const element of value) exportConditions(element, result);
+    for (const element of value) _exportConditions(element, result);
     return result;
   }
   if (typeof value !== 'object' || value === null) return result;
   for (const [key, nested] of Object.entries(value)) {
     if (key === 'import' || key === 'require') result.add(key);
-    exportConditions(nested, result);
+    _exportConditions(nested, result);
   }
   return result;
 }

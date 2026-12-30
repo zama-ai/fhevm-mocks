@@ -3,31 +3,52 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-
 import { inspectTsconfigPaths } from '../base/checks/tsconfig-paths.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
 test('checks literal paths in root, member, and non-package tsconfigs', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-tsconfig-paths-'));
   try {
-    writeJson(join(workspace, 'tsconfig.json'), {
+    _writeJson(join(workspace, 'tsconfig.json'), {
       include: ['./existing.ts', './optional/**/*.ts'],
       exclude: ['./node_modules'],
       files: ['./missing.ts'],
     });
     writeFileSync(join(workspace, 'existing.ts'), '');
-    writeJson(join(workspace, 'member', 'tsconfig.json'), { references: [{ path: '../reference' }] });
-    writeJson(join(workspace, 'reference', 'tsconfig.json'), {});
-    writeJson(join(workspace, 'scripts', 'tsconfig.build.json'), { extends: './missing-base.json' });
-    writeJson(join(workspace, 'standalone', 'tsconfig.json'), { files: ['./missing-but-out-of-scope.ts'] });
+    _writeJson(join(workspace, 'member', 'tsconfig.json'), { references: [{ path: '../reference' }] });
+    _writeJson(join(workspace, 'reference', 'tsconfig.json'), {});
+    _writeJson(join(workspace, 'scripts', 'tsconfig.build.json'), { extends: './missing-base.json' });
+    _writeJson(join(workspace, 'standalone', 'tsconfig.json'), { files: ['./missing-but-out-of-scope.ts'] });
 
     const manifest = parseTestNpmManifest({
-      packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+      packageJson: {
+        published: {
+          required: ['name', 'version'],
+          excluded: ['private'],
+        },
+      },
       packages: {
-        '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-        './member': { kind: 'shared-helper', name: 'member-dev', private: true, member: true },
-        './scripts': { kind: 'non-package', member: false },
-        './standalone': { kind: 'standalone', name: 'consumer', member: false },
+        '.': {
+          kind: 'workspace-root',
+          name: 'workspace',
+          private: true,
+          member: false,
+        },
+        './member': {
+          kind: 'shared-helper',
+          name: 'member-dev',
+          private: true,
+          member: true,
+        },
+        './scripts': {
+          kind: 'non-package',
+          member: false,
+        },
+        './standalone': {
+          kind: 'standalone',
+          name: 'consumer',
+          member: false,
+        },
       },
     });
 
@@ -50,11 +71,14 @@ test('checks literal paths in root, member, and non-package tsconfigs', () => {
       },
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
-function writeJson(file: string, value: unknown): void {
+function _writeJson(file: string, value: unknown): void {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }

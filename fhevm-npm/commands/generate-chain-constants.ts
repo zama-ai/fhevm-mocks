@@ -1,5 +1,4 @@
 import { relative } from 'node:path';
-
 import { generateChainConstants } from '../base/generate-chain-constants.ts';
 
 export function generateChainConstantsCommand(options: {

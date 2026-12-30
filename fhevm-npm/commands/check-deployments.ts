@@ -1,17 +1,16 @@
-import {
-  type DeploymentsGit,
-  inspectDeploymentRecords,
-  inspectFrozenRecords,
-  realDeploymentsGit,
-} from '../base/checks/deployments.ts';
+import type { DeploymentsGit } from '../base/checks/deployments.ts';
 import type { CommandReport } from '../base/diagnostics.ts';
+import { inspectDeploymentRecords, inspectFrozenRecords, realDeploymentsGit } from '../base/checks/deployments.ts';
 
-// Manifest-free: it reads deployments/, fhevm-chains.config.json and, with a base, git history.
+/**
+ * Checks the records in `deployments/` and, with a `base`, what changed since that commit.
+ */
 export function checkDeployments(options: {
   readonly workspaceRoot: string;
   readonly base?: string;
   readonly git?: DeploymentsGit;
 }): CommandReport {
+  // Manifest-free: it reads deployments/, fhevm-chains.config.json and, with a base, git history.
   const consistency = inspectDeploymentRecords(options.workspaceRoot);
   if (options.base === undefined) {
     return {

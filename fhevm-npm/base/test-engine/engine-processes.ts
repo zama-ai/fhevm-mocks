@@ -1,5 +1,6 @@
+import type { EngineProcess } from './process-reader.ts';
 import { stopProcessGroup } from './process.ts';
-import { type EngineProcess, processReader } from './process-reader.ts';
+import { processReader } from './process-reader.ts';
 
 // The GUID is the engine's memory of its nodes when its own handles are lost, after a crash and for the
 // `ps` and `kill` subcommands, and its proof that the process on a node's port is the node.
@@ -11,19 +12,32 @@ export type EngineNode = {
   readonly pids: readonly number[];
 };
 
-/** The running nodes of the engine. The engine's own process is never one of them. */
+/**
+ * The running nodes of the engine. The engine's own process is never one of them.
+ */
 export async function listEngineNodes(): Promise<readonly EngineNode[]> {
-  return nodesOf(await processReader().list());
+  return _nodesOf(await processReader().list());
 }
 
-function nodesOf(processes: readonly EngineProcess[]): readonly EngineNode[] {
-  const nodes = new Map<string, { guid: string; groupId: number; pids: number[] }>();
+function _nodesOf(processes: readonly EngineProcess[]): readonly EngineNode[] {
+  const nodes = new Map<
+    string,
+    {
+      guid: string;
+      groupId: number;
+      pids: number[];
+    }
+  >();
 
   for (const { pid, groupId, guid } of processes) {
     if (pid === process.pid) continue;
 
     const key = `${guid} ${groupId}`;
-    const node = nodes.get(key) ?? { guid, groupId, pids: [] };
+    const node = nodes.get(key) ?? {
+      guid,
+      groupId,
+      pids: [],
+    };
 
     node.pids.push(pid);
     nodes.set(key, node);
@@ -61,9 +75,9 @@ export type PortListener = 'the-node' | 'another-process' | 'unknown';
 export async function portListener(input: PortListenerInput): Promise<PortListener> {
   const reader = processReader();
   const listeners = await reader.listenersOn(input.port);
-  const ofTheNode = (await reader.list()).filter((candidate) => candidate.guid === input.guid);
+  const ofTheNode = (await reader.list()).filter((candidate: EngineProcess) => candidate.guid === input.guid);
 
-  if (ofTheNode.some((candidate) => listeners.includes(candidate.pid))) return 'the-node';
+  if (ofTheNode.some((candidate: EngineProcess) => listeners.includes(candidate.pid))) return 'the-node';
 
   return listeners.length > 0 && ofTheNode.length > 0 ? 'another-process' : 'unknown';
 }
@@ -85,11 +99,11 @@ export type StopEngineNodesInput = {
 export async function stopEngineNodes(input: StopEngineNodesInput): Promise<ReadonlySet<string>> {
   const reader = processReader();
   const wanted = new Set(input.guids);
-  const nodes = nodesOf(await reader.list()).filter((node) => wanted.has(node.guid));
+  const nodes = _nodesOf(await reader.list()).filter((node: EngineNode) => wanted.has(node.guid));
 
   const stopped = await Promise.all(
-    nodes.map(async (node) => {
-      const guids = await Promise.all(node.pids.map((pid) => reader.guidOf(pid)));
+    nodes.map(async (node: EngineNode) => {
+      const guids = await Promise.all(node.pids.map((pid: number) => reader.guidOf(pid)));
 
       if (!guids.includes(node.guid)) return undefined;
 
@@ -99,5 +113,5 @@ export async function stopEngineNodes(input: StopEngineNodesInput): Promise<Read
     }),
   );
 
-  return new Set(stopped.filter((guid) => guid !== undefined));
+  return new Set(stopped.filter((guid: string | undefined) => guid !== undefined));
 }

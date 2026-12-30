@@ -1,8 +1,8 @@
-import { type ChildProcessByStdio, spawn } from 'node:child_process';
+import type { ChildProcessByStdio } from 'node:child_process';
 import type { Readable } from 'node:stream';
+import { spawn } from 'node:child_process';
 import { finished } from 'node:stream/promises';
 import { setTimeout as sleep } from 'node:timers/promises';
-
 import { environmentWithoutGuid } from './guid.ts';
 
 /** How long a process group gets to end after SIGTERM, before SIGKILL. */
@@ -87,14 +87,14 @@ export function startInGroup(input: StartInGroupInput): GroupProcess {
   // An interruption that came before the start still stops the command.
   if (input.interruption.aborted) onInterruption();
 
-  const exited = commandExit(child);
-  const ended = exited.then(async (exit) => {
+  const exited = _commandExit(child);
+  const ended = exited.then(async (exit: ExitResult) => {
     input.interruption.removeEventListener('abort', onInterruption);
 
     await stopGroup();
     released = true;
 
-    await outputRead(child);
+    await _outputRead(child);
 
     return exit;
   });
@@ -103,21 +103,41 @@ export function startInGroup(input: StartInGroupInput): GroupProcess {
     await ended;
   };
 
-  return { exited, ended, stop };
+  return {
+    exited,
+    ended,
+    stop,
+  };
 }
 
-/** Resolves when the command's own process has exited, or could not start. */
-function commandExit(child: GroupChild): Promise<ExitResult> {
-  return new Promise((resolveExit) => {
-    child.once('error', (error) => resolveExit({ code: undefined, signal: undefined, error }));
-    child.once('exit', (code, signal) => resolveExit({ code: code ?? undefined, signal: signal ?? undefined }));
+/**
+ * Resolves when the command's own process has exited, or could not start.
+ */
+function _commandExit(child: GroupChild): Promise<ExitResult> {
+  return new Promise((resolveExit: (value: ExitResult | PromiseLike<ExitResult>) => void) => {
+    child.once('error', (error: Error) =>
+      resolveExit({
+        code: undefined,
+        signal: undefined,
+        error,
+      }),
+    );
+    // eslint-disable-next-line fhevm-devex/no-null-type
+    child.once('exit', (code: number | null, signal: NodeJS.Signals | null) =>
+      resolveExit({
+        code: code ?? undefined,
+        signal: signal ?? undefined,
+      }),
+    );
   });
 }
 
-/** Waits for the output to close, within the drain time, then stops reading it. */
-async function outputRead(child: GroupChild): Promise<void> {
+/**
+ * Waits for the output to close, within the drain time, then stops reading it.
+ */
+async function _outputRead(child: GroupChild): Promise<void> {
   const streams = [child.stdout, child.stderr];
-  const closed = Promise.all(streams.map((stream) => finished(stream).catch(() => undefined)));
+  const closed = Promise.all(streams.map((stream: Readable) => finished(stream).catch(() => undefined)));
   const drain = new AbortController();
 
   await Promise.race([closed, sleep(DRAIN_MILLISECONDS, undefined, { signal: drain.signal }).catch(() => undefined)]);
@@ -137,7 +157,9 @@ export type DescribeExitInput = {
   readonly subject: string;
 };
 
-/** One sentence that says how a process ended, for a log. */
+/**
+ * One sentence that says how a process ended, for a log.
+ */
 export function describeExit(input: DescribeExitInput): string {
   const { exit, subject } = input;
 
@@ -157,13 +179,31 @@ export function describeExit(input: DescribeExitInput): string {
  * still there after the grace period. Does nothing when the group does not exist.
  */
 export async function stopProcessGroup(groupId: number): Promise<void> {
-  if (!signalProcessGroup({ groupId, signal: 'SIGTERM' })) return;
+  if (
+    !_signalProcessGroup({
+      groupId,
+      signal: 'SIGTERM',
+    })
+  )
+    return;
 
-  if (await processGroupIsGone({ groupId, withinMilliseconds: STOP_GRACE_MILLISECONDS })) return;
+  if (
+    await _processGroupIsGone({
+      groupId,
+      withinMilliseconds: STOP_GRACE_MILLISECONDS,
+    })
+  )
+    return;
 
-  signalProcessGroup({ groupId, signal: 'SIGKILL' });
+  _signalProcessGroup({
+    groupId,
+    signal: 'SIGKILL',
+  });
 
-  await processGroupIsGone({ groupId, withinMilliseconds: KILL_WAIT_MILLISECONDS });
+  await _processGroupIsGone({
+    groupId,
+    withinMilliseconds: KILL_WAIT_MILLISECONDS,
+  });
 }
 
 type SignalGroupInput = {
@@ -176,7 +216,7 @@ type SignalGroupInput = {
  * Sends a signal to a whole process group. Returns false when the group took no signal: it no longer
  * exists, or it holds only processes that have already ended.
  */
-function signalProcessGroup(input: SignalGroupInput): boolean {
+function _signalProcessGroup(input: SignalGroupInput): boolean {
   try {
     process.kill(-input.groupId, input.signal);
 
@@ -191,11 +231,18 @@ type GroupIsGoneInput = {
   readonly withinMilliseconds: number;
 };
 
-/** Waits until the group no longer exists. Returns false when it still exists after the given time. */
-async function processGroupIsGone(input: GroupIsGoneInput): Promise<boolean> {
+/**
+ * Waits until the group no longer exists. Returns false when it still exists after the given time.
+ */
+async function _processGroupIsGone(input: GroupIsGoneInput): Promise<boolean> {
   const deadline = performance.now() + input.withinMilliseconds;
 
-  while (signalProcessGroup({ groupId: input.groupId, signal: 0 })) {
+  while (
+    _signalProcessGroup({
+      groupId: input.groupId,
+      signal: 0,
+    })
+  ) {
     if (performance.now() >= deadline) return false;
 
     await sleep(POLL_MILLISECONDS);

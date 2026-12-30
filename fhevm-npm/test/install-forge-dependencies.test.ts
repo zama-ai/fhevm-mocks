@@ -1,28 +1,41 @@
+import type { ForgeCommandRunner, ForgeDependencyProject } from '../base/forge-dependencies.ts';
+import type { NpmManifest } from '../manifest.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import {
-  type ForgeCommandRunner,
-  type ForgeDependencyProject,
   discoverForgeDependencyProjects,
   forgeDependencyDirectories,
   selectForgeDependencyProjects,
 } from '../base/forge-dependencies.ts';
-import type { NpmManifest } from '../manifest.ts';
 
 test('discovers manifest packages with effective Forge dependencies', () => {
   const workspaceRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-forge-dependencies-'));
   try {
-    createPackage(workspaceRoot, 'with-dependencies', 'with-dependencies-dev', true);
-    createPackage(workspaceRoot, 'without-dependencies', 'without-dependencies-dev', true);
-    createPackage(workspaceRoot, 'without-foundry', 'without-foundry-dev', false);
+    _createPackage({
+      workspaceRoot,
+      key: 'with-dependencies',
+      name: 'with-dependencies-dev',
+      foundry: true,
+    });
+    _createPackage({
+      workspaceRoot,
+      key: 'without-dependencies',
+      name: 'without-dependencies-dev',
+      foundry: true,
+    });
+    _createPackage({
+      workspaceRoot,
+      key: 'without-foundry',
+      name: 'without-foundry-dev',
+      foundry: false,
+    });
 
-    const manifest = manifestFor(['with-dependencies', 'without-dependencies', 'without-foundry']);
+    const manifest = _manifestFor(['with-dependencies', 'without-dependencies', 'without-foundry']);
     const runner: ForgeCommandRunner = {
-      readConfig(directory) {
+      readConfig(directory: string) {
         return {
           dependencies: directory.endsWith('/with-dependencies') ? { 'forge-std': '1.11.0' } : null,
         };
@@ -34,11 +47,22 @@ test('discovers manifest packages with effective Forge dependencies', () => {
 
     const projects = discoverForgeDependencyProjects(workspaceRoot, manifest, runner);
     assert.deepEqual(
-      projects.map(({ packageKey, dependencies }) => ({ packageKey, dependencies })),
-      [{ packageKey: './with-dependencies', dependencies: { 'forge-std': '1.11.0' } }],
+      projects.map(({ packageKey, dependencies }: ForgeDependencyProject) => ({
+        packageKey,
+        dependencies,
+      })),
+      [
+        {
+          packageKey: './with-dependencies',
+          dependencies: { 'forge-std': '1.11.0' },
+        },
+      ],
     );
   } finally {
-    rmSync(workspaceRoot, { recursive: true, force: true });
+    rmSync(workspaceRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -79,22 +103,53 @@ test('derives Forge dependency directories from forge config libs, never by name
     assert.deepEqual(forgeDependencyDirectories({ libs: 'not-an-array' }, workspace), []);
     assert.deepEqual(forgeDependencyDirectories(undefined, workspace), []);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
-function createPackage(workspaceRoot: string, key: string, name: string, foundry: boolean): void {
+type CreatePackageParameters = {
+  readonly workspaceRoot: string;
+  readonly key: string;
+  readonly name: string;
+  readonly foundry: boolean;
+};
+
+function _createPackage(params: CreatePackageParameters): void {
+  const { workspaceRoot, key, name, foundry } = params;
+
   const directory = join(workspaceRoot, key);
   mkdirSync(directory, { recursive: true });
-  writeFileSync(join(directory, 'package.json'), `${JSON.stringify({ name, private: true })}\n`);
+  writeFileSync(
+    join(directory, 'package.json'),
+    `${JSON.stringify({
+      name,
+      private: true,
+    })}\n`,
+  );
   if (foundry) writeFileSync(join(directory, 'foundry.toml'), '[profile.default]\n');
 }
 
-function manifestFor(keys: readonly string[]): NpmManifest {
+function _manifestFor(keys: readonly string[]): NpmManifest {
   return {
-    packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name', 'version'],
+        excluded: ['private'],
+      },
+    },
     packages: Object.fromEntries(
-      keys.map((key) => [`./${key}`, { kind: 'shared-helper', name: `${key}-dev`, private: true, member: true }]),
+      keys.map((key: string) => [
+        `./${key}`,
+        {
+          kind: 'shared-helper',
+          name: `${key}-dev`,
+          private: true,
+          member: true,
+        },
+      ]),
     ),
   } as NpmManifest;
 }

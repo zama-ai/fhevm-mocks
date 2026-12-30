@@ -1,9 +1,10 @@
+import type { GenerationFamily } from '../base/checks/generations.ts';
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-
 import { generationFamilies, liveGenerationNames } from '../base/checks/generations.ts';
 import { checkJsonSchemas } from '../commands/check-json-schemas.ts';
 import { loadNpmManifest } from '../manifest.ts';
@@ -21,11 +22,11 @@ const ROOT_JSON_FILES = [
 ] as const;
 // Derived from npm-manifest.json#generations, never spelled out: a rotation retires a generation
 // directory, and a literal generation name here turns that into an ENOENT in a test that is about schemas.
-const EXPORT_MANIFESTS = generationFamilies(MANIFEST).flatMap((family) =>
-  liveGenerationNames(family).map((name) => join(family.family, name, 'export.manifest.json')),
+const EXPORT_MANIFESTS = generationFamilies(MANIFEST).flatMap((family: GenerationFamily) =>
+  liveGenerationNames(family).map((name: string) => join(family.family, name, 'export.manifest.json')),
 );
 
-function makeWorkspace(): string {
+function _makeWorkspace(): string {
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-json-schemas-'));
   for (const file of ROOT_JSON_FILES) cpSync(join(SOURCE_WORKSPACE, file), join(workspace, file));
   cpSync(join(SOURCE_WORKSPACE, 'fhevm-npm', 'schemas'), join(workspace, 'fhevm-npm', 'schemas'), {
@@ -38,23 +39,29 @@ function makeWorkspace(): string {
   return workspace;
 }
 
-function report(workspaceRoot: string) {
-  return checkJsonSchemas({ workspaceRoot, manifest: MANIFEST });
+function _report(workspaceRoot: string) {
+  return checkJsonSchemas({
+    workspaceRoot,
+    manifest: MANIFEST,
+  });
 }
 
 test('validates every real central schema and JSON configuration file', () => {
-  const workspace = makeWorkspace();
+  const workspace = _makeWorkspace();
   try {
-    const result = report(workspace);
+    const result = _report(workspace);
     assert.deepEqual(result.violations, []);
     assert.equal(result.checkedPackageKeys.length, 17);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('reports the JSON file and precise instance path for a schema violation', () => {
-  const workspace = makeWorkspace();
+  const workspace = _makeWorkspace();
   try {
     const path = join(workspace, 'fhevm-network-groups.config.json');
     const config = JSON.parse(readFileSync(path, 'utf8')) as {
@@ -64,46 +71,53 @@ test('reports the JSON file and precise instance path for a schema violation', (
     writeFileSync(path, JSON.stringify(config));
 
     assert.ok(
-      report(workspace).violations.some(
-        (violation) =>
+      _report(workspace).violations.some(
+        (violation: Violation) =>
           violation.rule === 'NR-74' &&
           violation.packageKey === './fhevm-network-groups.config.json' &&
           violation.message.includes('/groups/devnet/relayerUrl'),
       ),
     );
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('requires local schema references and rejects orphan schemas', () => {
-  const workspace = makeWorkspace();
+  const workspace = _makeWorkspace();
   try {
     const path = join(workspace, 'cleartext-config.json');
     const config = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
     delete config.$schema;
     writeFileSync(path, JSON.stringify(config));
 
-    const violations = report(workspace).violations;
+    const violations = _report(workspace).violations;
     assert.ok(
       violations.some(
-        (violation) => violation.rule === 'json-schema-reference' && violation.packageKey === './cleartext-config.json',
+        (violation: Violation) =>
+          violation.rule === 'json-schema-reference' && violation.packageKey === './cleartext-config.json',
       ),
     );
     assert.ok(
       violations.some(
-        (violation) =>
+        (violation: Violation) =>
           violation.rule === 'json-schema-coverage' &&
           violation.packageKey === './fhevm-npm/schemas/cleartext-config.schema.json',
       ),
     );
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('validates every discovered export manifest', () => {
-  const workspace = makeWorkspace();
+  const workspace = _makeWorkspace();
   try {
     const relPath = join('host-contracts-cleartext', 'v13', 'export.manifest.json');
     const path = join(workspace, relPath);
@@ -112,20 +126,23 @@ test('validates every discovered export manifest', () => {
     writeFileSync(path, JSON.stringify(manifest));
 
     assert.ok(
-      report(workspace).violations.some(
-        (violation) =>
+      _report(workspace).violations.some(
+        (violation: Violation) =>
           violation.rule === 'NR-74' &&
           violation.packageKey === `./${relPath}` &&
           violation.message.includes('/packageSpecifier'),
       ),
     );
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('rejects a malformed schema document', () => {
-  const workspace = makeWorkspace();
+  const workspace = _makeWorkspace();
   try {
     const path = join(workspace, 'fhevm-npm', 'schemas', 'fhevm-chains.config.schema.json');
     const schema = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
@@ -133,14 +150,17 @@ test('rejects a malformed schema document', () => {
     writeFileSync(path, JSON.stringify(schema));
 
     assert.ok(
-      report(workspace).violations.some(
-        (violation) =>
+      _report(workspace).violations.some(
+        (violation: Violation) =>
           violation.rule === 'json-schema-document' &&
           violation.packageKey === './fhevm-npm/schemas/fhevm-chains.config.schema.json' &&
           violation.message.includes('unknown keyword'),
       ),
     );
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });

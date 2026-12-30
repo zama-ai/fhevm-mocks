@@ -1,8 +1,9 @@
+import type { NpmManifest } from '../manifest.ts';
+import type { VendoredCheckResult } from '../base/checks/vendored.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import {
   expectedVendoredContent,
   validateVendoredMetadata,
@@ -10,7 +11,6 @@ import {
   validateVendoredPackages,
   vendoredPackageKeys,
 } from '../base/checks/vendored.ts';
-import type { NpmManifest } from '../manifest.ts';
 
 test('checks a manifest-selected local vendored copy with its declared rewrite', () => {
   const workspaceRoot = mkdtempSync(join(process.cwd(), '.tmp-check-vendored-origin-'));
@@ -26,7 +26,12 @@ test('checks a manifest-selected local vendored copy with its declared rewrite',
     writeFileSync(join(destinationDirectory, 'adapter.ts'), "export { value } from 'types-package';\n");
 
     const manifest = {
-      packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+      packageJson: {
+        published: {
+          required: ['name', 'version'],
+          excluded: ['private'],
+        },
+      },
       packages: {
         './library': {
           kind: 'dev',
@@ -48,7 +53,13 @@ test('checks a manifest-selected local vendored copy with its declared rewrite',
               relPath: './vendored',
               files: ['adapter.ts'],
               source: './common-vendored/src',
-              rewrites: [{ file: 'adapter.ts', from: "'./types.ts'", to: "'types-package'" }],
+              rewrites: [
+                {
+                  file: 'adapter.ts',
+                  from: "'./types.ts'",
+                  to: "'types-package'",
+                },
+              ],
               reason: 'The published package cannot import the private source package.',
             },
           ],
@@ -65,7 +76,10 @@ test('checks a manifest-selected local vendored copy with its declared rewrite',
     assert.equal(drifted.violations.length, 1);
     assert.match(drifted.violations[0]!.message, /differs from/);
   } finally {
-    rmSync(workspaceRoot, { recursive: true, force: true });
+    rmSync(workspaceRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -82,7 +96,12 @@ test('a renamed local copy is compared against the source file it was renamed fr
     writeFileSync(join(destinationDirectory, 'cleartext-config.ts'), 'export const A = 1;\n');
 
     const manifest = {
-      packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+      packageJson: {
+        published: {
+          required: ['name', 'version'],
+          excluded: ['private'],
+        },
+      },
       packages: {
         './gen/pkg': {
           kind: 'published',
@@ -110,7 +129,10 @@ test('a renamed local copy is compared against the source file it was renamed fr
     assert.equal(drifted.violations.length, 1);
     assert.match(drifted.violations[0]!.message, /cleartext-config\.ts: differs from .*cleartext-config-v14\.ts/);
   } finally {
-    rmSync(workspaceRoot, { recursive: true, force: true });
+    rmSync(workspaceRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -137,9 +159,20 @@ test('requires package.json fhevm.vendoredFrom to match the pinned manifest sour
   assert.deepEqual(validateVendoredMetadata({}, [entry]), [
     'package.json must define fhevm.vendoredFrom for its pinned vendored source',
   ]);
-  assert.deepEqual(validateVendoredMetadata({ fhevm: { vendoredFrom: { ...valid, tag: 'v9.9.9' } } }, [entry]), [
-    'package.json#fhevm.vendoredFrom differs from npm-manifest.json: tag="v9.9.9" (expected "v1.2.3")',
-  ]);
+  assert.deepEqual(
+    validateVendoredMetadata(
+      {
+        fhevm: {
+          vendoredFrom: {
+            ...valid,
+            tag: 'v9.9.9',
+          },
+        },
+      },
+      [entry],
+    ),
+    ['package.json#fhevm.vendoredFrom differs from npm-manifest.json: tag="v9.9.9" (expected "v1.2.3")'],
+  );
 });
 
 test('rejects stale fhevm.vendoredFrom metadata for a package with only local vendored sources', () => {
@@ -157,18 +190,42 @@ test('rejects stale fhevm.vendoredFrom metadata for a package with only local ve
 
 test('with no selector, enumerates every package that declares vendored content', () => {
   const manifest = {
-    packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name', 'version'],
+        excluded: ['private'],
+      },
+    },
     packages: {
-      './library': { kind: 'dev', type: 'esm', browser: false, name: 'library-dev', private: true, member: true },
+      './library': {
+        kind: 'dev',
+        type: 'esm',
+        browser: false,
+        name: 'library-dev',
+        private: true,
+        member: true,
+      },
       './library/pkg': {
         kind: 'published',
         type: 'esm',
         browser: false,
         name: 'library',
         member: false,
-        vendored: [{ relPath: './vendored', source: './common-vendored/src', reason: 'reason' }],
+        vendored: [
+          {
+            relPath: './vendored',
+            source: './common-vendored/src',
+            reason: 'reason',
+          },
+        ],
       },
-      './plain': { kind: 'published', type: 'esm', browser: false, name: 'plain', member: false },
+      './plain': {
+        kind: 'published',
+        type: 'esm',
+        browser: false,
+        name: 'plain',
+        member: false,
+      },
     },
   } satisfies NpmManifest;
 
@@ -184,7 +241,10 @@ test('with no selector, enumerates every package that declares vendored content'
     // simply not a subject of this check.
     assert.deepEqual(vendoredPackageKeys(workspaceRoot, manifest), ['./library/pkg']);
   } finally {
-    rmSync(workspaceRoot, { recursive: true, force: true });
+    rmSync(workspaceRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -192,7 +252,13 @@ test('expectedVendoredContent applies declared rewrites and fails loudly when on
   const mapping = {
     to: ['destination'],
     files: ['adapter.ts'],
-    rewrites: [{ file: 'adapter.ts', from: "'./types.ts'", to: "'types-package'" }],
+    rewrites: [
+      {
+        file: 'adapter.ts',
+        from: "'./types.ts'",
+        to: "'types-package'",
+      },
+    ],
   };
 
   const rewritten = expectedVendoredContent("export { value } from './types.ts';\n", mapping, 'adapter.ts');
@@ -229,7 +295,12 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
       JSON.stringify({
         name: 'library-dev',
         private: true,
-        fhevm: { vendoredFrom: { ...pinned, to: 'internal/zama-config' } },
+        fhevm: {
+          vendoredFrom: {
+            ...pinned,
+            to: 'internal/zama-config',
+          },
+        },
       }),
     );
     writeFileSync(join(workspaceRoot, 'library', 'pkg', 'package.json'), '{"name":"library"}\n');
@@ -238,7 +309,12 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
     writeFileSync(join(devDestination, 'ZamaConfig.sol'), 'contract ZamaConfig {}\n');
 
     const manifest = {
-      packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+      packageJson: {
+        published: {
+          required: ['name', 'version'],
+          excluded: ['private'],
+        },
+      },
       packages: {
         './library': {
           kind: 'dev',
@@ -276,7 +352,7 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
 
     const results = validateVendoredPackages(workspaceRoot, manifest, './library');
     assert.deepEqual(
-      results.map((result) => result.packageKey),
+      results.map((result: VendoredCheckResult) => result.packageKey),
       ['./library', './library/pkg'],
     );
     // The dev entry records no digest yet, which is the violation that proves it was graded at all.
@@ -289,6 +365,9 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
     assert.equal(validateVendoredPackage(workspaceRoot, manifest, './library/pkg').packageKey, './library/pkg');
     assert.throws(() => validateVendoredPackage(workspaceRoot, manifest, './library'), /denotes 2 packages/);
   } finally {
-    rmSync(workspaceRoot, { recursive: true, force: true });
+    rmSync(workspaceRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 });

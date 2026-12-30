@@ -1,13 +1,14 @@
+import type { NpmManifest } from '../manifest.ts';
+import type { DocsTools, ToolReads } from '../base/checks/docs.ts';
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
-import type { NpmManifest } from '../manifest.ts';
-import { type DocsTools, type ToolReads, inspectDocs } from '../base/checks/docs.ts';
+import { inspectDocs } from '../base/checks/docs.ts';
 
 const ROOT = '/repo';
 const manifest = { packages: { './lib/plugin/pkg': { kind: 'published' } } } as unknown as NpmManifest;
 
-function tools(overrides: Partial<DocsTools> & { folders: readonly string[] }): DocsTools {
+function _tools(overrides: Partial<DocsTools> & { readonly folders: readonly string[] }): DocsTools {
   return {
     findDocsFolders: () => overrides.folders,
     listFiles: overrides.listFiles ?? (() => ['docs/skills/setup/SKILL.md']),
@@ -15,23 +16,30 @@ function tools(overrides: Partial<DocsTools> & { folders: readonly string[] }): 
     gitIgnores: overrides.gitIgnores ?? (() => false),
     toolReads:
       overrides.toolReads ??
-      ((_folder, files): readonly ToolReads[] => files.map((file) => ({ file, prettier: false, eslint: false }))),
+      ((_folder: string, files: readonly string[]): readonly ToolReads[] =>
+        files.map((file: string) => ({
+          file,
+          prettier: false,
+          eslint: false,
+        }))),
     readFile:
       overrides.readFile ??
-      ((path) => {
+      ((path: string) => {
         throw new Error(`unexpected read of ${path}`);
       }),
     listReferenceGroups: overrides.listReferenceGroups ?? (() => []),
   };
 }
 
-/** A docs folder with pages: the files of `pages`, written with these contents, next to one skill. */
-function withPages(pages: Readonly<Record<string, string>>, groups: readonly string[] = []): DocsTools {
-  return tools({
+/**
+ * A docs folder with pages: the files of `pages`, written with these contents, next to one skill.
+ */
+function _withPages(pages: Readonly<Record<string, string>>, groups: readonly string[] = []): DocsTools {
+  return _tools({
     folders: ['lib/plugin/docs'],
     listReferenceGroups: () => groups,
-    listFiles: () => ['docs/skills/setup/SKILL.md', ...Object.keys(pages).map((page) => `docs/${page}`)].sort(),
-    readFile: (path) => {
+    listFiles: () => ['docs/skills/setup/SKILL.md', ...Object.keys(pages).map((page: string) => `docs/${page}`)].sort(),
+    readFile: (path: string) => {
       const page = path.replace(/^\/repo\/lib\/plugin\/docs\//, '');
       const text = pages[page];
       if (text === undefined) throw new Error(`unexpected read of ${path}`);
@@ -40,24 +48,24 @@ function withPages(pages: Readonly<Record<string, string>>, groups: readonly str
   });
 }
 
-const nr99 = (inspection: ReturnType<typeof inspectDocs>) =>
+const _nr99 = (inspection: ReturnType<typeof inspectDocs>) =>
   inspection.violations
-    .filter((violation) => violation.rule === 'NR-99')
-    .map(({ packageKey, message }) => [packageKey, message]);
+    .filter((violation: Violation) => violation.rule === 'NR-99')
+    .map(({ packageKey, message }: Violation) => [packageKey, message]);
 
 test('check docs: a docs folder next to a published pkg/, with skills/, that no tool reads, passes', () => {
-  const inspection = inspectDocs(ROOT, manifest, tools({ folders: ['lib/plugin/docs'] }));
+  const inspection = inspectDocs(ROOT, manifest, _tools({ folders: ['lib/plugin/docs'] }));
   assert.deepEqual(inspection.violations, []);
   assert.deepEqual(inspection.checkedPaths, ['lib/plugin/docs']);
 });
 
 test('check docs: a docs folder anywhere else is refused', () => {
-  const inspection = inspectDocs(ROOT, manifest, tools({ folders: ['lib/plugin/test/docs', 'lib/docs'] }));
+  const inspection = inspectDocs(ROOT, manifest, _tools({ folders: ['lib/plugin/test/docs', 'lib/docs'] }));
   assert.deepEqual(
-    inspection.violations.map((violation) => violation.packageKey),
+    inspection.violations.map((violation: Violation) => violation.packageKey),
     ['./lib/plugin/test/docs', './lib/docs'],
   );
-  assert.ok(inspection.violations.every((violation) => violation.rule === 'R-09'));
+  assert.ok(inspection.violations.every((violation: Violation) => violation.rule === 'R-09'));
   assert.match(inspection.violations[0]?.message ?? '', /only at the root of a package, next to its published pkg\//);
 });
 
@@ -65,17 +73,35 @@ test('check docs: a docs folder without skills/ is refused', () => {
   const inspection = inspectDocs(
     ROOT,
     manifest,
-    tools({ folders: ['lib/plugin/docs'], isDirectory: (path) => !path.endsWith('/skills') }),
+    _tools({
+      folders: ['lib/plugin/docs'],
+      isDirectory: (path: string) => !path.endsWith('/skills'),
+    }),
   );
   assert.deepEqual(inspection.violations, [
-    { rule: 'R-09', packageKey: './lib/plugin/docs', message: 'it has no skills/ folder' },
+    {
+      rule: 'R-09',
+      packageKey: './lib/plugin/docs',
+      message: 'it has no skills/ folder',
+    },
   ]);
 });
 
 test('check docs: a docs folder that git ignores is refused', () => {
-  const inspection = inspectDocs(ROOT, manifest, tools({ folders: ['lib/plugin/docs'], gitIgnores: () => true }));
+  const inspection = inspectDocs(
+    ROOT,
+    manifest,
+    _tools({
+      folders: ['lib/plugin/docs'],
+      gitIgnores: () => true,
+    }),
+  );
   assert.deepEqual(inspection.violations, [
-    { rule: 'R-09', packageKey: './lib/plugin/docs', message: 'git ignores it, and a docs folder is committed' },
+    {
+      rule: 'R-09',
+      packageKey: './lib/plugin/docs',
+      message: 'git ignores it, and a docs folder is committed',
+    },
   ]);
 });
 
@@ -84,21 +110,29 @@ test('check docs: a file that Prettier or ESLint reads is refused, and the tools
   const inspection = inspectDocs(
     ROOT,
     manifest,
-    tools({
+    _tools({
       folders: ['lib/plugin/docs'],
       listFiles: () => ['docs/skills/setup/SKILL.md', 'docs/skills/setup/files/hardhat.config.ts'],
-      toolReads: (folder, files) => {
+      toolReads: (folder: string, files: readonly string[]) => {
         asked.push(folder);
         return [
-          { file: files[0] ?? '', prettier: true, eslint: false },
-          { file: files[1] ?? '', prettier: false, eslint: true },
+          {
+            file: files[0] ?? '',
+            prettier: true,
+            eslint: false,
+          },
+          {
+            file: files[1] ?? '',
+            prettier: false,
+            eslint: true,
+          },
         ];
       },
     }),
   );
   assert.deepEqual(asked, ['/repo/lib/plugin']);
   assert.deepEqual(
-    inspection.violations.map((violation) => [violation.packageKey, violation.message.split(':')[0]]),
+    inspection.violations.map((violation: Violation) => [violation.packageKey, violation.message.split(':')[0]]),
     [
       ['./lib/plugin/docs/skills/setup/SKILL.md', 'Prettier reads it'],
       ['./lib/plugin/docs/skills/setup/files/hardhat.config.ts', 'ESLint reads it'],
@@ -110,7 +144,7 @@ test('check docs: pages that SUMMARY.md lists, under sections of NR-99 in their 
   const inspection = inspectDocs(
     ROOT,
     manifest,
-    withPages({
+    _withPages({
       'SUMMARY.md': [
         '# Summary',
         '',
@@ -133,7 +167,10 @@ test('check docs: pages that SUMMARY.md lists, under sections of NR-99 in their 
       'export-map.json': JSON.stringify({
         target: 'docs/solidity-guides',
         root: 'plugin',
-        pages: { 'index.md': 'plugin/README.md', 'guides/encrypt-inputs.md': 'plugin/guides/encrypt-inputs.md' },
+        pages: {
+          'index.md': 'plugin/README.md',
+          'guides/encrypt-inputs.md': 'plugin/guides/encrypt-inputs.md',
+        },
         outside: {},
       }),
     }),
@@ -142,11 +179,11 @@ test('check docs: pages that SUMMARY.md lists, under sections of NR-99 in their 
 });
 
 test('check docs: a docs folder with only skills/ has no SUMMARY.md to check', () => {
-  assert.deepEqual(inspectDocs(ROOT, manifest, tools({ folders: ['lib/plugin/docs'] })).violations, []);
+  assert.deepEqual(inspectDocs(ROOT, manifest, _tools({ folders: ['lib/plugin/docs'] })).violations, []);
 });
 
 test('check docs: pages without SUMMARY.md are refused', () => {
-  assert.deepEqual(nr99(inspectDocs(ROOT, manifest, withPages({ 'index.md': '# Overview\n' }))), [
+  assert.deepEqual(_nr99(inspectDocs(ROOT, manifest, _withPages({ 'index.md': '# Overview\n' }))), [
     ['./lib/plugin/docs', 'it has pages but no SUMMARY.md'],
   ]);
 });
@@ -155,12 +192,12 @@ test('check docs: a section heading outside NR-99, twice, or out of its order is
   const inspection = inspectDocs(
     ROOT,
     manifest,
-    withPages({
+    _withPages({
       'SUMMARY.md': ['## Guides', '## Introduction', '## Recipes', '## Guides', '- [Overview](index.md)'].join('\n'),
       'index.md': '# Overview\n',
     }),
   );
-  assert.deepEqual(nr99(inspection), [
+  assert.deepEqual(_nr99(inspection), [
     ['./lib/plugin/docs/SUMMARY.md', '2: the section Introduction comes after Guides, against the order of NR-99'],
     ['./lib/plugin/docs/SUMMARY.md', '3: Recipes is not a section of NR-99'],
     ['./lib/plugin/docs/SUMMARY.md', '4: the section Guides comes twice'],
@@ -171,7 +208,7 @@ test('check docs: a page that SUMMARY.md does not list, lists twice, lists befor
   const inspection = inspectDocs(
     ROOT,
     manifest,
-    withPages({
+    _withPages({
       'SUMMARY.md': [
         '- [Early](early.md)',
         '## Introduction',
@@ -185,7 +222,7 @@ test('check docs: a page that SUMMARY.md does not list, lists twice, lists befor
       'orphan.md': '# Orphan\n',
     }),
   );
-  assert.deepEqual(nr99(inspection), [
+  assert.deepEqual(_nr99(inspection), [
     ['./lib/plugin/docs/SUMMARY.md', '1: early.md is listed before the first section heading'],
     ['./lib/plugin/docs/SUMMARY.md', '4: index.md is listed twice'],
     ['./lib/plugin/docs/SUMMARY.md', '5: gone.md does not exist'],
@@ -194,10 +231,10 @@ test('check docs: a page that SUMMARY.md does not list, lists twice, lists befor
   ]);
 });
 
-const nr106 = (inspection: ReturnType<typeof inspectDocs>) =>
+const _nr106 = (inspection: ReturnType<typeof inspectDocs>) =>
   inspection.violations
-    .filter((violation) => violation.rule === 'NR-106')
-    .map(({ packageKey, message }) => [packageKey, message]);
+    .filter((violation: Violation) => violation.rule === 'NR-106')
+    .map(({ packageKey, message }: Violation) => [packageKey, message]);
 
 const SUMMARY = ['## Introduction', '- [Overview](index.md)', '## Guides', '- [Guide](guides/guide.md)'].join('\n');
 
@@ -205,16 +242,20 @@ test('check docs: pages without export-map.json are refused', () => {
   const inspection = inspectDocs(
     ROOT,
     manifest,
-    withPages({ 'SUMMARY.md': SUMMARY, 'index.md': '# O\n', 'guides/guide.md': '# G\n' }),
+    _withPages({
+      'SUMMARY.md': SUMMARY,
+      'index.md': '# O\n',
+      'guides/guide.md': '# G\n',
+    }),
   );
-  assert.deepEqual(nr106(inspection), [['./lib/plugin/docs', 'it has pages but no export-map.json']]);
+  assert.deepEqual(_nr106(inspection), [['./lib/plugin/docs', 'it has pages but no export-map.json']]);
 });
 
 test('check docs: a complete export map, with the reference and the outside pages, passes', () => {
   const inspection = inspectDocs(
     ROOT,
     manifest,
-    withPages(
+    _withPages(
       {
         'SUMMARY.md': SUMMARY,
         'index.md': '# O\n',
@@ -222,7 +263,10 @@ test('check docs: a complete export map, with the reference and the outside page
         'export-map.json': JSON.stringify({
           target: 'docs/solidity-guides',
           root: 'plugin',
-          pages: { 'index.md': 'plugin/README.md', 'guides/guide.md': 'plugin/guides/guide.md' },
+          pages: {
+            'index.md': 'plugin/README.md',
+            'guides/guide.md': 'plugin/guides/guide.md',
+          },
           reference: { decrypt: 'plugin/reference/api/decrypt.md' },
           referenceOverview: 'plugin/reference/api/README.md',
           outside: {
@@ -240,7 +284,7 @@ test('check docs: a page with no target, a target that is no page, a bad target,
   const inspection = inspectDocs(
     ROOT,
     manifest,
-    withPages(
+    _withPages(
       {
         'SUMMARY.md': SUMMARY,
         'index.md': '# O\n',
@@ -248,7 +292,11 @@ test('check docs: a page with no target, a target that is no page, a bad target,
         'export-map.json': JSON.stringify({
           target: 'docs/solidity-guides',
           root: 'plugin',
-          pages: { 'index.md': 'plugin/README.md', 'gone.md': 'plugin/README.md', 'SUMMARY.md': '../out.md' },
+          pages: {
+            'index.md': 'plugin/README.md',
+            'gone.md': 'plugin/README.md',
+            'SUMMARY.md': '../out.md',
+          },
           reference: { encrypt: 'plugin/api.txt' },
           outside: { 'handles.md': 'http://example.com/handles' },
         }),
@@ -256,7 +304,7 @@ test('check docs: a page with no target, a target that is no page, a bad target,
       ['decrypt', 'encrypt'],
     ),
   );
-  assert.deepEqual(nr106(inspection), [
+  assert.deepEqual(_nr106(inspection), [
     ['./lib/plugin/docs/export-map.json', 'pages: gone.md is not a page of the docs folder'],
     ['./lib/plugin/docs/export-map.json', 'plugin/README.md is the target of index.md and gone.md'],
     ['./lib/plugin/docs/export-map.json', 'pages: SUMMARY.md is not a page of the docs folder'],
@@ -276,20 +324,29 @@ test('check docs: an export map that is not JSON, or has no target folder, is re
   const broken = inspectDocs(
     ROOT,
     manifest,
-    withPages({ 'SUMMARY.md': SUMMARY, 'index.md': '# O\n', 'guides/guide.md': '# G\n', 'export-map.json': '{' }),
-  );
-  assert.equal(nr106(broken)[0]?.[1]?.startsWith('export-map.json is not JSON'), true);
-  const noTarget = inspectDocs(
-    ROOT,
-    manifest,
-    withPages({
+    _withPages({
       'SUMMARY.md': SUMMARY,
       'index.md': '# O\n',
       'guides/guide.md': '# G\n',
-      'export-map.json': JSON.stringify({ root: 'plugin', pages: {}, outside: {} }),
+      'export-map.json': '{',
     }),
   );
-  assert.deepEqual(nr106(noTarget)[0], [
+  assert.equal(_nr106(broken)[0]?.[1]?.startsWith('export-map.json is not JSON'), true);
+  const noTarget = inspectDocs(
+    ROOT,
+    manifest,
+    _withPages({
+      'SUMMARY.md': SUMMARY,
+      'index.md': '# O\n',
+      'guides/guide.md': '# G\n',
+      'export-map.json': JSON.stringify({
+        root: 'plugin',
+        pages: {},
+        outside: {},
+      }),
+    }),
+  );
+  assert.deepEqual(_nr106(noTarget)[0], [
     './lib/plugin/docs/export-map.json',
     'target: the folder of the space in zama-ai/fhevm, as docs/solidity-guides, is missing',
   ]);
@@ -299,7 +356,7 @@ test('check docs: every target lands under the root of the product, and the map 
   const outsideRoot = inspectDocs(
     ROOT,
     manifest,
-    withPages(
+    _withPages(
       {
         'SUMMARY.md': SUMMARY,
         'index.md': '# O\n',
@@ -307,7 +364,10 @@ test('check docs: every target lands under the root of the product, and the map 
         'export-map.json': JSON.stringify({
           target: 'docs/solidity-guides',
           root: 'plugin',
-          pages: { 'index.md': 'plugin/README.md', 'guides/guide.md': 'getting-started/guide.md' },
+          pages: {
+            'index.md': 'plugin/README.md',
+            'guides/guide.md': 'getting-started/guide.md',
+          },
           reference: { decrypt: 'other/decrypt.md' },
           outside: {},
         }),
@@ -315,25 +375,28 @@ test('check docs: every target lands under the root of the product, and the map 
       ['decrypt'],
     ),
   );
-  assert.deepEqual(nr106(outsideRoot), [
+  assert.deepEqual(_nr106(outsideRoot), [
     ['./lib/plugin/docs/export-map.json', 'pages: getting-started/guide.md is outside the root plugin/'],
     ['./lib/plugin/docs/export-map.json', 'reference: other/decrypt.md is outside the root plugin/'],
   ]);
   const noRoot = inspectDocs(
     ROOT,
     manifest,
-    withPages({
+    _withPages({
       'SUMMARY.md': SUMMARY,
       'index.md': '# O\n',
       'guides/guide.md': '# G\n',
       'export-map.json': JSON.stringify({
         target: 'docs/solidity-guides',
-        pages: { 'index.md': 'plugin/README.md', 'guides/guide.md': 'plugin/guides/guide.md' },
+        pages: {
+          'index.md': 'plugin/README.md',
+          'guides/guide.md': 'plugin/guides/guide.md',
+        },
         outside: {},
       }),
     }),
   );
-  assert.deepEqual(nr106(noRoot), [
+  assert.deepEqual(_nr106(noRoot), [
     [
       './lib/plugin/docs/export-map.json',
       'root: the folder of the space that holds the whole doc of the product, as foundry, is missing',

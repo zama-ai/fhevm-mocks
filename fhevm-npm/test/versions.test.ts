@@ -1,25 +1,39 @@
+import type { VersionsFile } from '../base/versions.ts';
+import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import {
   VERSIONS_FILE,
   VERSIONS_SCHEMA_REFERENCE,
-  type VersionsFile,
   loadVersions,
   publishedPayloadKeys,
   validateVersionGraph,
 } from '../base/versions.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
-const manifest = () =>
+const _manifest = () =>
   parseTestNpmManifest({
-    packageJson: { published: { required: [], excluded: [] } },
+    packageJson: {
+      published: {
+        required: [],
+        excluded: [],
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-      './library/pkg': { kind: 'published', name: '@scope/library', member: true },
+      '.': {
+        kind: 'workspace-root',
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
+      './library/pkg': {
+        kind: 'published',
+        name: '@scope/library',
+        member: true,
+      },
       './library': {
         kind: 'dev',
         name: '@scope/library-dev',
@@ -27,26 +41,36 @@ const manifest = () =>
         member: true,
         publishedRelPath: './library/pkg',
       },
-      './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true },
+      './plugin/pkg': {
+        kind: 'published',
+        name: '@scope/plugin',
+        member: true,
+      },
     },
   });
 
-const versions = (packages: Record<string, string>): VersionsFile => ({
+const _versions = (packages: Record<string, string>): VersionsFile => ({
   $schema: VERSIONS_SCHEMA_REFERENCE,
   schemaVersion: 1 as const,
   packages,
 });
 
 test('every kind: published payload needs a central version, in manifest order', () => {
-  assert.deepEqual(publishedPayloadKeys(manifest()), ['./library/pkg', './plugin/pkg']);
+  assert.deepEqual(publishedPayloadKeys(_manifest()), ['./library/pkg', './plugin/pkg']);
   assert.deepEqual(
-    validateVersionGraph(manifest(), versions({ './library/pkg': '1.2.3', './plugin/pkg': '0.4.0' })),
+    validateVersionGraph(
+      _manifest(),
+      _versions({
+        './library/pkg': '1.2.3',
+        './plugin/pkg': '0.4.0',
+      }),
+    ),
     [],
   );
 });
 
 test('coverage is checked both ways: a payload without an entry, an entry without a payload', () => {
-  const missing = validateVersionGraph(manifest(), versions({ './library/pkg': '1.2.3' }));
+  const missing = validateVersionGraph(_manifest(), _versions({ './library/pkg': '1.2.3' }));
   assert.deepEqual(missing, [
     {
       rule: 'NR-36',
@@ -55,11 +79,15 @@ test('coverage is checked both ways: a payload without an entry, an entry withou
     },
   ]);
   const extra = validateVersionGraph(
-    manifest(),
-    versions({ './library/pkg': '1.2.3', './plugin/pkg': '0.4.0', './library': '0.0.0' }),
+    _manifest(),
+    _versions({
+      './library/pkg': '1.2.3',
+      './plugin/pkg': '0.4.0',
+      './library': '0.0.0',
+    }),
   );
   assert.deepEqual(
-    extra.map((violation) => [violation.rule, violation.packageKey]),
+    extra.map((violation: Violation) => [violation.rule, violation.packageKey]),
     [['NR-36', `./${VERSIONS_FILE}`]],
   );
   // NR-36 also covers SemVer and order: the message says this one is the coverage violation.
@@ -67,13 +95,25 @@ test('coverage is checked both ways: a payload without an entry, an entry withou
 });
 
 test('values must be canonical SemVer; the order must follow the manifest', () => {
-  const ranged = validateVersionGraph(manifest(), versions({ './library/pkg': '^1.2.3', './plugin/pkg': '0.4.0' }));
+  const ranged = validateVersionGraph(
+    _manifest(),
+    _versions({
+      './library/pkg': '^1.2.3',
+      './plugin/pkg': '0.4.0',
+    }),
+  );
   assert.deepEqual(
-    ranged.map((violation) => violation.rule),
+    ranged.map((violation: Violation) => violation.rule),
     ['NR-36'],
   );
   assert.match(ranged[0]?.message ?? '', /not canonical SemVer/);
-  const reordered = validateVersionGraph(manifest(), versions({ './plugin/pkg': '0.4.0', './library/pkg': '1.2.3' }));
+  const reordered = validateVersionGraph(
+    _manifest(),
+    _versions({
+      './plugin/pkg': '0.4.0',
+      './library/pkg': '1.2.3',
+    }),
+  );
   assert.deepEqual(reordered, [
     {
       rule: 'NR-36',
@@ -92,22 +132,53 @@ test('a generation has its own major.minor, and every other payload has the vers
     publishedRelPath,
   });
   const generations = parseTestNpmManifest({
-    packageJson: { published: { required: [], excluded: [] } },
-    generations: { host: { current: './host/v14', previous: './host/v13' } },
+    packageJson: {
+      published: {
+        required: [],
+        excluded: [],
+      },
+    },
+    generations: {
+      host: {
+        current: './host/v14',
+        previous: './host/v13',
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-      './host/v13/pkg': { kind: 'published', name: '@scope/host', member: false },
+      '.': {
+        kind: 'workspace-root',
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
+      './host/v13/pkg': {
+        kind: 'published',
+        name: '@scope/host',
+        member: false,
+      },
       './host/v13': dev('host-v13', './host/v13/pkg'),
-      './host/v14/pkg': { kind: 'published', name: '@scope/host', member: true },
+      './host/v14/pkg': {
+        kind: 'published',
+        name: '@scope/host',
+        member: true,
+      },
       './host/v14': dev('host-v14', './host/v14/pkg'),
-      './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true },
+      './plugin/pkg': {
+        kind: 'published',
+        name: '@scope/plugin',
+        member: true,
+      },
     },
   });
   const messages = (previous: string, current: string, plugin: string) =>
     validateVersionGraph(
       generations,
-      versions({ './host/v13/pkg': previous, './host/v14/pkg': current, './plugin/pkg': plugin }),
-    ).map((violation) => violation.message);
+      _versions({
+        './host/v13/pkg': previous,
+        './host/v14/pkg': current,
+        './plugin/pkg': plugin,
+      }),
+    ).map((violation: Violation) => violation.message);
 
   assert.deepEqual(messages('0.13.1', '0.14.3', '0.14.3'), []);
   assert.deepEqual(messages('0.13.1', '0.14.3-0', '0.14.3-0'), []);
@@ -132,11 +203,20 @@ test('loadVersions reads the file at the workspace root and rejects a wrong shap
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-versions-'));
   try {
     assert.throws(() => loadVersions(root), /is missing at the workspace root/);
-    writeFileSync(join(root, VERSIONS_FILE), JSON.stringify({ schemaVersion: 1, packages: {} }));
+    writeFileSync(
+      join(root, VERSIONS_FILE),
+      JSON.stringify({
+        schemaVersion: 1,
+        packages: {},
+      }),
+    );
     assert.throws(() => loadVersions(root), new RegExp(VERSIONS_FILE));
-    writeFileSync(join(root, VERSIONS_FILE), JSON.stringify(versions({ './plugin/pkg': '0.4.0' })));
+    writeFileSync(join(root, VERSIONS_FILE), JSON.stringify(_versions({ './plugin/pkg': '0.4.0' })));
     assert.deepEqual(loadVersions(root).packages, { './plugin/pkg': '0.4.0' });
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 });

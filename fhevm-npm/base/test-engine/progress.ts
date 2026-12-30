@@ -27,6 +27,12 @@ export type Progress = {
   readonly stop: () => void;
 };
 
+/** When a test started to run or to wait, and the lane it is in. */
+type StartedAt = {
+  readonly lane: number;
+  readonly startedAt: number;
+};
+
 export type WatchProgressInput = {
   /** How often to print the running tests. Undefined: never. */
   readonly intervalMilliseconds: number | undefined;
@@ -41,18 +47,31 @@ export type WatchProgressInput = {
  * too, since a build prints nothing on the terminal for minutes.
  */
 export function watchProgress(input: WatchProgressInput): Progress {
-  const running = new Map<string, { readonly lane: number; readonly startedAt: number }>();
-  const waiting = new Map<string, { readonly lane: number; readonly startedAt: number }>();
-  let build: { readonly logFile: string; readonly startedAt: number } | undefined;
+  const running = new Map<string, StartedAt>();
+  const waiting = new Map<string, StartedAt>();
+  let build:
+    | {
+        readonly logFile: string;
+        readonly startedAt: number;
+      }
+    | undefined;
   const printRunning = (): void => {
     if (build !== undefined) {
       input.write(`⏳ building  ${formatElapsed(performance.now() - build.startedAt)}  log: ${build.logFile}`);
     }
 
     const lines = [
-      ...[...running].map(([id, test]) => ({ id, ...test, label: '⏳ running' })),
-      ...[...waiting].map(([id, test]) => ({ id, ...test, label: '⏸ waiting' })),
-    ].sort((a, b) => a.lane - b.lane);
+      ...[...running].map(([id, test]: [string, StartedAt]) => ({
+        id,
+        ...test,
+        label: '⏳ running',
+      })),
+      ...[...waiting].map(([id, test]: [string, StartedAt]) => ({
+        id,
+        ...test,
+        label: '⏸ waiting',
+      })),
+    ].sort((a: StartedAt, b: StartedAt) => a.lane - b.lane);
 
     for (const { id, lane, startedAt, label } of lines) {
       input.write(`${label}  lane ${lane}  ${id}  ${formatElapsed(performance.now() - startedAt)}`);
@@ -65,24 +84,33 @@ export function watchProgress(input: WatchProgressInput): Progress {
   timer?.unref();
 
   return {
-    buildStarted: (logFile) => {
-      build = { logFile, startedAt: performance.now() };
+    buildStarted: (logFile: string) => {
+      build = {
+        logFile,
+        startedAt: performance.now(),
+      };
     },
     buildEnded: () => {
       build = undefined;
     },
-    waiting: ({ id, lane, heldBy }) => {
-      waiting.set(id, { lane, startedAt: performance.now() });
+    waiting: ({ id, lane, heldBy }: WaitingTest) => {
+      waiting.set(id, {
+        lane,
+        startedAt: performance.now(),
+      });
       input.write(
         `⏸ waiting  lane ${lane}  ${id}  for a resource that ${heldBy.join(', ')} ${heldBy.length === 1 ? 'uses' : 'use'}`,
       );
     },
-    started: ({ id, lane }) => {
+    started: ({ id, lane }: StartedTest) => {
       waiting.delete(id);
-      running.set(id, { lane, startedAt: performance.now() });
+      running.set(id, {
+        lane,
+        startedAt: performance.now(),
+      });
       input.write(`▶ started  lane ${lane}  ${id}`);
     },
-    ended: (id) => running.delete(id),
+    ended: (id: string) => running.delete(id),
     stop: () => clearInterval(timer),
   };
 }

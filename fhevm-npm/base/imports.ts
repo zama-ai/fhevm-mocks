@@ -13,7 +13,7 @@ export function collectPackageImports(files: readonly string[]): ReadonlySet<str
 }
 
 export function collectModuleSpecifiers(source: string, fileName = 'source.ts'): ReadonlySet<string> {
-  const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, scriptKind(fileName));
+  const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, _scriptKind(fileName));
   const specifiers = new Set<string>();
 
   function addLiteral(node: ts.Expression | ts.TypeNode | undefined): void {
@@ -29,7 +29,7 @@ export function collectModuleSpecifiers(source: string, fileName = 'source.ts'):
       addLiteral(node.moduleReference.expression);
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       addLiteral(node.argument.literal);
-    } else if (ts.isCallExpression(node) && isModuleLoadingCall(node.expression)) {
+    } else if (ts.isCallExpression(node) && _isModuleLoadingCall(node.expression)) {
       addLiteral(node.arguments[0]);
     }
     ts.forEachChild(node, visit);
@@ -56,7 +56,7 @@ export function packageNameFromSpecifier(specifier: string): string | undefined 
   return parts[0] || undefined;
 }
 
-function isModuleLoadingCall(expression: ts.LeftHandSideExpression): boolean {
+function _isModuleLoadingCall(expression: ts.LeftHandSideExpression): boolean {
   if (expression.kind === ts.SyntaxKind.ImportKeyword) return true;
   if (ts.isIdentifier(expression) && expression.text === 'require') return true;
   return (
@@ -67,7 +67,7 @@ function isModuleLoadingCall(expression: ts.LeftHandSideExpression): boolean {
   );
 }
 
-function scriptKind(fileName: string): ts.ScriptKind {
+function _scriptKind(fileName: string): ts.ScriptKind {
   if (/\.tsx$/i.test(fileName)) return ts.ScriptKind.TSX;
   if (/\.jsx$/i.test(fileName)) return ts.ScriptKind.JSX;
   if (/\.(?:m|c)?js$/i.test(fileName)) return ts.ScriptKind.JS;

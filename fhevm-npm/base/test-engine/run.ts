@@ -1,12 +1,17 @@
+import type { BuildOutcome } from './build.ts';
+import type { Inventory } from './inventory.ts';
+import type { RunPlan, Shard, Lane } from './lanes.ts';
+import type { Locations } from './locations.ts';
+import type { Progress } from './progress.ts';
+import type { BuildReportInput, Report, LaneTiming } from './report.ts';
+import type { ResolvedTest } from './selection.ts';
+import type { TestOutcome } from './test-lifecycle.ts';
 import { accessSync, constants, mkdirSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-
-import { type BuildOutcome, runBuild } from './build.ts';
-
+import { runBuild } from './build.ts';
 import { TestEngineError } from './errors.ts';
-import type { Inventory } from './inventory.ts';
-import { type RunPlan, type Shard, planRun } from './lanes.ts';
-import { type Locations, outputFilesIn } from './locations.ts';
+import { planRun } from './lanes.ts';
+import { outputFilesIn } from './locations.ts';
 import { createLocks } from './locks.ts';
 import { environmentOfTest } from './nodes.ts';
 import {
@@ -16,10 +21,9 @@ import {
   timeLimitOfATest,
 } from './open-questions.ts';
 import { formatDuration } from './output.ts';
-import { type Progress, formatElapsed, watchProgress } from './progress.ts';
-import { type BuildReportInput, type Report, buildReport, countStates, writeReport } from './report.ts';
-import type { ResolvedTest } from './selection.ts';
-import { type TestOutcome, runTests } from './test-lifecycle.ts';
+import { formatElapsed, watchProgress } from './progress.ts';
+import { buildReport, countStates, writeReport } from './report.ts';
+import { runTests } from './test-lifecycle.ts';
 import { reportRunWarnings } from './warnings.ts';
 import { errorMessage } from './utils.ts';
 
@@ -52,29 +56,35 @@ export type RunSelectionInput = {
   readonly progressIntervalSeconds: number | undefined;
 };
 
-/** Builds the workspace when the run was given a build command, runs the selected tests, then writes the final report. */
+/**
+ * Builds the workspace when the run was given a build command, runs the selected tests, then writes the final report.
+ */
 export async function runSelection(input: RunSelectionInput): Promise<Report> {
   const { locations } = input;
-  const plan = planOfRun(input);
+  const plan = _planOfRun(input);
   const { lanes } = plan;
-  const entries = lanes.flatMap((lane) => lane.entries);
+  const entries = lanes.flatMap((lane: Lane) => lane.entries);
 
-  requireRoot(locations);
-  prepareLogsDirectory(locations.logsDirectory);
+  _requireRoot(locations);
+  _prepareLogsDirectory(locations.logsDirectory);
 
-  const interruption = watchForInterruption();
-  const closedOutput = tolerateClosedOutput();
+  const interruption = _watchForInterruption();
+  const closedOutput = _tolerateClosedOutput();
   const progress = watchProgress({
     intervalMilliseconds:
       input.progressIntervalSeconds === undefined ? undefined : input.progressIntervalSeconds * 1000,
-    write: (line) => console.log(line),
+    write: (line: string) => console.log(line),
   });
 
   try {
-    const build = await buildOfRun({ ...input, interruption: interruption.signal, progress });
+    const build = await _buildOfRun({
+      ...input,
+      interruption: interruption.signal,
+      progress,
+    });
 
     console.log(
-      `▶ Running ${entries.length} test(s) in ${lanes.length} lane(s)${describeShard(input.shard)}, from ${locations.root}.`,
+      `▶ Running ${entries.length} test(s) in ${lanes.length} lane(s)${_describeShard(input.shard)}, from ${locations.root}.`,
     );
 
     resourcesThatIsolationNeeds();
@@ -92,18 +102,21 @@ export async function runSelection(input: RunSelectionInput): Promise<Report> {
       locks: createLocks(),
       onWait: progress.waiting,
       onStart: progress.started,
-      onOutcome: (outcome) => {
+      onOutcome: (outcome: TestOutcome) => {
         progress.ended(outcome.id);
-        printOutcome(outcome);
+        _printOutcome(outcome);
       },
     });
 
     measuredDurationsAndTheDurationField();
 
-    return finishRun({
+    return _finishRun({
       locations,
       report: buildReport({
-        ...reportInput({ input, plan }),
+        ..._reportInput({
+          input,
+          plan,
+        }),
         dryRun: false,
         outcomes,
         build,
@@ -122,8 +135,10 @@ type BuildOfRunInput = RunSelectionInput & {
   readonly progress: Progress;
 };
 
-/** Builds the workspace once, before any test, when the run was given a build command. */
-async function buildOfRun(input: BuildOfRunInput): Promise<BuildOutcome | undefined> {
+/**
+ * Builds the workspace once, before any test, when the run was given a build command.
+ */
+async function _buildOfRun(input: BuildOfRunInput): Promise<BuildOutcome | undefined> {
   if (input.buildCommand === undefined) return undefined;
 
   return runBuild({
@@ -141,9 +156,9 @@ async function buildOfRun(input: BuildOfRunInput): Promise<BuildOutcome | undefi
  * The shards of the selection and the lanes of the run, known before anything starts. Reports what the
  * engine finds doubtful in the selection, and fails there when the run is strict.
  */
-function planOfRun(input: RunSelectionInput): RunPlan {
-  const entries = input.resolved.filter((entry) => entry.state === 'selected');
-  const unavailable = input.resolved.filter((entry) => entry.state === 'unavailable');
+function _planOfRun(input: RunSelectionInput): RunPlan {
+  const entries = input.resolved.filter((entry: ResolvedTest) => entry.state === 'selected');
+  const unavailable = input.resolved.filter((entry: ResolvedTest) => entry.state === 'unavailable');
   const plan = planRun({
     entries,
     maximum: input.maximumLanes,
@@ -152,7 +167,11 @@ function planOfRun(input: RunSelectionInput): RunPlan {
   });
 
   // The whole selection is judged, not the shard: a shard that got no test is valid.
-  reportRunWarnings({ selectedCount: entries.length, unavailable, strict: input.strict });
+  reportRunWarnings({
+    selectedCount: entries.length,
+    unavailable,
+    strict: input.strict,
+  });
 
   return plan;
 }
@@ -162,8 +181,10 @@ type ReportInputInput = {
   readonly plan: RunPlan;
 };
 
-/** What a report holds of a run, whether the run was a dry run or not. */
-function reportInput(
+/**
+ * What a report holds of a run, whether the run was a dry run or not.
+ */
+function _reportInput(
   given: ReportInputInput,
 ): Pick<BuildReportInput, 'inventory' | 'resolved' | 'maximumLanes' | 'liveChainLanes' | 'shard' | 'shardOf'> {
   const { input, plan } = given;
@@ -178,18 +199,22 @@ function reportInput(
   };
 }
 
-/** The shard of a run, for a person to read. Nothing for a run that is the whole selection. */
-function describeShard(shard: Shard): string {
+/**
+ * The shard of a run, for a person to read. Nothing for a run that is the whole selection.
+ */
+function _describeShard(shard: Shard): string {
   return shard.count === 1 ? '' : `, shard ${shard.number} of ${shard.count}`;
 }
 
-/** Prints what a run would run, lane by lane, runs no test, and writes the final report. */
+/**
+ * Prints what a run would run, lane by lane, runs no test, and writes the final report.
+ */
 export function dryRunSelection(input: RunSelectionInput): Report {
   const { locations } = input;
-  const plan = planOfRun(input);
+  const plan = _planOfRun(input);
   const { lanes } = plan;
 
-  requireRoot(locations);
+  _requireRoot(locations);
 
   // A dry run builds nothing: it only says what the run would build.
   if (input.buildCommand !== undefined) console.log(`would build  $ ${input.buildCommand}`);
@@ -199,9 +224,17 @@ export function dryRunSelection(input: RunSelectionInput): Report {
       console.log(`would run  lane ${lane.number}  ${entry.id}  $ ${entry.test.command}`);
   }
 
-  return finishRun({
+  return _finishRun({
     locations,
-    report: buildReport({ ...reportInput({ input, plan }), dryRun: true, outcomes: new Map(), build: undefined }),
+    report: buildReport({
+      ..._reportInput({
+        input,
+        plan,
+      }),
+      dryRun: true,
+      outcomes: new Map(),
+      build: undefined,
+    }),
   });
 }
 
@@ -221,14 +254,16 @@ export function removeEarlierReport(locations: Locations): void {
   }
 }
 
-/** Checks what every test needs, so that a problem of the run fails the run and not each test. */
-function requireRoot(locations: Locations): void {
+/**
+ * Checks what every test needs, so that a problem of the run fails the run and not each test.
+ */
+function _requireRoot(locations: Locations): void {
   if (statSync(locations.root, { throwIfNoEntry: false })?.isDirectory() !== true) {
     throw new TestEngineError(`The root ${locations.root} is not a directory.`);
   }
 }
 
-function prepareLogsDirectory(directory: string): void {
+function _prepareLogsDirectory(directory: string): void {
   try {
     mkdirSync(directory, { recursive: true });
     accessSync(directory, constants.W_OK | constants.X_OK);
@@ -250,7 +285,7 @@ type Interruption = {
  * Turns the first interruption signal that the engine receives into an abort of the run. Later signals
  * change nothing: stopping the commands takes a bounded time, and the engine then writes its report.
  */
-function watchForInterruption(): Interruption {
+function _watchForInterruption(): Interruption {
   const controller = new AbortController();
   const onSignal = (): void => {
     if (controller.signal.aborted) return;
@@ -277,7 +312,7 @@ type ClosedOutputTolerance = {
  * Keeps the run alive when nobody reads the engine's output any more, as in `run | head`. The tests
  * still end, and the report is still written.
  */
-function tolerateClosedOutput(): ClosedOutputTolerance {
+function _tolerateClosedOutput(): ClosedOutputTolerance {
   const streams = [process.stdout, process.stderr];
   const ignoreClosedPipe = (error: NodeJS.ErrnoException): void => {
     if (error.code !== 'EPIPE') throw error;
@@ -292,7 +327,7 @@ function tolerateClosedOutput(): ClosedOutputTolerance {
   };
 }
 
-function printOutcome(outcome: TestOutcome): void {
+function _printOutcome(outcome: TestOutcome): void {
   const duration = formatDuration(outcome.durationMilliseconds);
 
   if (outcome.state === 'passed') {
@@ -311,13 +346,13 @@ function printOutcome(outcome: TestOutcome): void {
  * run one after the other, and the lanes side by side, so the tests take as long as the longest lane.
  * Nothing for a dry run, which ran no test.
  */
-function timingLines(report: Report): readonly string[] {
+function _timingLines(report: Report): readonly string[] {
   const { timing, build } = report;
 
   if (timing === undefined) return [];
 
-  const width = Math.max(0, ...timing.lanes.map((lane) => String(lane.tests).length));
-  const lanes = timing.lanes.map((lane) => {
+  const width = Math.max(0, ...timing.lanes.map((lane: LaneTiming) => String(lane.tests).length));
+  const lanes = timing.lanes.map((lane: LaneTiming) => {
     const waited = formatElapsed(lane.waitedMilliseconds);
     // A wait that rounds to no second says nothing.
     const wait = waited === '0s' ? '' : `, and waited ${waited}`;
@@ -331,7 +366,10 @@ function timingLines(report: Report): readonly string[] {
   ];
   const [first = '', ...rest] = parts;
 
-  return [...lanes, `${first.charAt(0).toUpperCase()}${first.slice(1)}${rest.map((part) => `, ${part}`).join('')}.`];
+  return [
+    ...lanes,
+    `${first.charAt(0).toUpperCase()}${first.slice(1)}${rest.map((part: string) => `, ${part}`).join('')}.`,
+  ];
 }
 
 type FinishRunInput = {
@@ -339,13 +377,16 @@ type FinishRunInput = {
   readonly report: Report;
 };
 
-function finishRun(input: FinishRunInput): Report {
+function _finishRun(input: FinishRunInput): Report {
   const { locations, report } = input;
   const counts = countStates(report);
 
-  writeReport({ report, file: locations.reportFile });
+  writeReport({
+    report,
+    file: locations.reportFile,
+  });
 
-  for (const line of timingLines(report)) console.log(line);
+  for (const line of _timingLines(report)) console.log(line);
 
   console.log(
     `${report.dryRun ? 'Dry run' : 'Run'}: ${counts.passed} passed, ${counts.failed} failed, ` +

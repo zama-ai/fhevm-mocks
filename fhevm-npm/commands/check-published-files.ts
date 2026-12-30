@@ -1,7 +1,7 @@
+import type { CheckCommand, CommandContext } from '../base/command.ts';
 import { inspectPublishedFiles } from '../base/checks/published-files.ts';
-import type { CheckCommand } from '../base/command.ts';
 
-export const checkPublishedFiles: CheckCommand = (context) => {
+export const checkPublishedFiles: CheckCommand = (context: CommandContext) => {
   const inspection = inspectPublishedFiles(context.workspaceRoot, context.manifest);
   return {
     command: 'check published-files',

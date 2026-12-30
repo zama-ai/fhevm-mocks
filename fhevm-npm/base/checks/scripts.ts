@@ -1,23 +1,26 @@
+import type { Dirent } from 'node:fs';
+import type { ConsumerModuleKind } from '../../manifest.ts';
+import type { Violation, ViolationTag } from '../diagnostics.ts';
+import type { LoadedPackage, DependencyDeclaration } from '../npm.ts';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
-
-import { type ConsumerModuleKind, registeredConsumerKeys } from '../../manifest.ts';
-import type { Violation, ViolationTag } from '../diagnostics.ts';
+import { registeredConsumerKeys } from '../../manifest.ts';
 import { packageJsonPath } from './package-names.ts';
 import { forgeArtifactDirectories, memoizedForgeConfigReader } from '../forge-config.ts';
 import { collectModuleSpecifiers, packageNameFromSpecifier } from '../imports.ts';
 import { consumerModuleKinds } from '../module-kind.ts';
-import { type LoadedPackage, dependencyDeclarations } from '../npm.ts';
+import { dependencyDeclarations } from '../npm.ts';
 import { DOCS_DIRECTORY } from '../paths.ts';
 
 const sharedForgeConfigReader = memoizedForgeConfigReader();
 
+// eslint-disable-next-line max-lines-per-function
 export function validateScripts(
   packages: readonly LoadedPackage[],
   hasSolidityFiles?: (pkg: LoadedPackage) => boolean,
-  isFile: (file: string) => boolean = existingFile,
+  isFile: (file: string) => boolean = _existingFile,
 ): readonly Violation[] {
-  const packagesByKey = new Map(packages.map((pkg) => [pkg.key, pkg]));
+  const packagesByKey = new Map(packages.map((pkg: LoadedPackage) => [pkg.key, pkg]));
   const ownersByPublishedKey = new Map<string, LoadedPackage[]>();
   for (const pkg of packages) {
     if (pkg.inventory.kind !== 'dev' || pkg.inventory.publishedRelPath === undefined) continue;
@@ -43,7 +46,7 @@ export function validateScripts(
   };
 
   for (const pkg of packages) {
-    if (pkg.inventory.kind !== 'published' || !isNpmDistributed(pkg)) continue;
+    if (pkg.inventory.kind !== 'published' || !_isNpmDistributed(pkg)) continue;
     if (Object.keys(pkg.packageJson.scripts ?? {}).length === 0) continue;
     violations.push({
       rule: 'NR-03',
@@ -52,28 +55,28 @@ export function validateScripts(
     });
   }
 
-  for (const owner of packages.filter((pkg) => pkg.inventory.kind === 'dev')) {
+  for (const owner of packages.filter((pkg: LoadedPackage) => pkg.inventory.kind === 'dev')) {
     requireScript(owner, 'compile', 'NR-43a', `published payload '${owner.inventory.publishedRelPath}'`);
     requireScript(owner, 'clean', 'NR-43c', `published payload '${owner.inventory.publishedRelPath}'`);
     requireScript(owner, 'lint', 'NR-43', `published payload '${owner.inventory.publishedRelPath}'`);
     const payload =
       owner.inventory.publishedRelPath === undefined ? undefined : packagesByKey.get(owner.inventory.publishedRelPath);
-    if (payload !== undefined && isNpmDistributed(payload)) {
+    if (payload !== undefined && _isNpmDistributed(payload)) {
       requireScript(owner, 'pack:tarball', 'NR-03', `npm-distributed payload '${payload.key}'`);
     }
     requireScript(owner, 'prettier:check', 'NR-43', `published payload '${owner.inventory.publishedRelPath}'`);
     requireScript(owner, 'prettier:write', 'NR-43', `published payload '${owner.inventory.publishedRelPath}'`);
-    if (payload !== undefined && isNpmDistributed(payload)) {
+    if (payload !== undefined && _isNpmDistributed(payload)) {
       requireScript(owner, 'check', 'NR-47', `npm-distributed payload '${payload.key}'`);
       requireScript(owner, 'check:publint', 'NR-47', `npm-distributed payload '${payload.key}'`);
       requireScript(owner, 'test:consumer', 'NR-54', `npm-distributed payload '${payload.key}'`);
     }
   }
 
-  for (const pkg of packages.filter((candidate) =>
+  for (const pkg of packages.filter((candidate: LoadedPackage) =>
     ['dev', 'shared-helper', 'internal-consumer'].includes(candidate.inventory.kind),
   )) {
-    const formatOwner = adjacentDevOwnerOf(pkg, packagesByKey) ?? pkg;
+    const formatOwner = _adjacentDevOwnerOf(pkg, packagesByKey) ?? pkg;
     requireScript(formatOwner, 'fmt', 'NR-43', 'private workspace hygiene');
     requireScript(formatOwner, 'fmt:check', 'NR-43', 'private workspace hygiene');
     requireScript(pkg, 'lint', 'NR-43', 'private workspace hygiene');
@@ -87,7 +90,7 @@ export function validateScripts(
   // 'generate:*' scripts rather than listed, and checked in both directions — leaves without the
   // aggregates cannot round-trip, and aggregates without leaves are dead wiring.
   for (const pkg of packages) {
-    if (hasGenerateLeaf(pkg)) {
+    if (_hasGenerateLeaf(pkg)) {
       requireScript(pkg, 'generate', 'NR-43b', "the 'generate:*' scripts it defines");
       requireScript(pkg, 'clean:generated', 'NR-43b', "the 'generate:*' scripts it defines");
       continue;
@@ -111,7 +114,7 @@ export function validateScripts(
     // Exempt: generate:genesis (stateful anvil deploy) and generate:patch-sites (committed baseline a
     // test compares against; auto-regenerating it would make that test unfalsifiable).
     if (scripts.generate !== undefined) {
-      const reachable = reachableScriptNames(scripts, 'generate');
+      const reachable = _reachableScriptNames(scripts, 'generate');
       for (const script of Object.keys(scripts)) {
         if (!script.startsWith('generate:') || GENERATE_GATE_EXEMPT.has(script)) continue;
         if (reachable.has(script)) continue;
@@ -127,7 +130,7 @@ export function validateScripts(
     // upstream — a network dependency `check` must not acquire) and generator `--check` conveniences
     // (subsumed by the regeneration gate).
     if (scripts.check !== undefined) {
-      const reachable = reachableScriptNames(scripts, 'check');
+      const reachable = _reachableScriptNames(scripts, 'check');
       for (const [script, command] of Object.entries(scripts)) {
         if (!script.startsWith('check:') || script === 'check:mirror') continue;
         if (/(^|\s)--check(\s|$)/.test(command)) continue;
@@ -144,7 +147,7 @@ export function validateScripts(
     // compile, in lifecycle order. Only in-contract source-owning kinds — a mirror payload's `build`
     // is upstream's business, and the workspace root delegates to make.
     if (['dev', 'shared-helper', 'internal-consumer'].includes(pkg.inventory.kind) && scripts.build !== undefined) {
-      const reachable = reachableScriptNames(scripts, 'build');
+      const reachable = _reachableScriptNames(scripts, 'build');
       for (const member of ['fmt:check', 'lint', 'compile'] as const) {
         if (reachable.has(member)) continue;
         violations.push({
@@ -161,8 +164,8 @@ export function validateScripts(
     const cleanGenerated = scripts['clean:generated'];
     if (cleanGenerated !== undefined) {
       const expanded = expandNpmRunReferences(scripts, cleanGenerated, new Set(['clean:generated']));
-      for (const output of readExportManifestOutputs(pkg)) {
-        if (cleanRemoves(expanded, output.replace(/^\.\//, ''))) continue;
+      for (const output of _readExportManifestOutputs(pkg)) {
+        if (_cleanRemoves(expanded, output.replace(/^\.\//, ''))) continue;
         violations.push({
           rule: 'NR-43b',
           packageKey: packageJsonPath(pkg.key),
@@ -180,17 +183,17 @@ export function validateScripts(
   // Forge project leaves the directories `forge config --json` reports. Those directory names are asked
   // for, never assumed — `hardhat/v2/e2e` uses `cache-forge`, not `cache`, so any guess is already wrong
   // for one project in three.
-  for (const pkg of packages.filter((candidate) =>
+  for (const pkg of packages.filter((candidate: LoadedPackage) =>
     ['dev', 'shared-helper', 'internal-consumer'].includes(candidate.inventory.kind),
   )) {
-    if (isMirrorOnlyOwner(pkg, packages)) continue;
+    if (_isMirrorOnlyOwner(pkg, packages)) continue;
     requireScript(pkg, 'clean', 'NR-43c', 'removing its own build output');
 
     const cleanScript = pkg.packageJson.scripts?.clean;
     if (cleanScript === undefined || cleanScript.trim() === '') continue;
     const clean = expandNpmRunReferences(pkg.packageJson.scripts ?? {}, cleanScript, new Set(['clean']));
 
-    if (runsTypeScriptCompiler(pkg) && !clean.includes('.tsbuildinfo')) {
+    if (_runsTypeScriptCompiler(pkg) && !clean.includes('.tsbuildinfo')) {
       violations.push({
         rule: 'NR-43c',
         packageKey: packageJsonPath(pkg.key),
@@ -200,8 +203,8 @@ export function validateScripts(
       });
     }
 
-    for (const directory of forgeArtifactDirectoriesOf(pkg)) {
-      if (cleanRemoves(clean, directory)) continue;
+    for (const directory of _forgeArtifactDirectoriesOf(pkg)) {
+      if (_cleanRemoves(clean, directory)) continue;
       violations.push({
         rule: 'NR-43c',
         packageKey: packageJsonPath(pkg.key),
@@ -211,7 +214,7 @@ export function validateScripts(
   }
 
   for (const pkg of packages) {
-    if (isMirrorOnly(pkg)) continue;
+    if (_isMirrorOnly(pkg)) continue;
     for (const script of ['prettier:check', 'prettier:write'] as const) {
       const command = pkg.packageJson.scripts?.[script];
       if (command === undefined || !prettierTargetsSolidity(command)) continue;
@@ -223,12 +226,12 @@ export function validateScripts(
     }
   }
 
-  const ownsSolidity = hasSolidityFiles ?? ((pkg: LoadedPackage) => containsOwnedSolidityFiles(pkg, packages));
+  const ownsSolidity = hasSolidityFiles ?? ((pkg: LoadedPackage) => _containsOwnedSolidityFiles(pkg, packages));
   for (const pkg of packages) {
     if (
       pkg.inventory.kind === 'workspace-root' ||
       pkg.inventory.kind === 'non-package' ||
-      isMirrorOnly(pkg) ||
+      _isMirrorOnly(pkg) ||
       !ownsSolidity(pkg)
     )
       continue;
@@ -241,14 +244,16 @@ export function validateScripts(
       // A workspace-native template can exist before its distribution channel and mirror destination
       // are known. Its adjacent -dev package still owns repository tooling, exactly like a published
       // payload's dev owner; do not force Forge scripts into the template users will eventually receive.
-      owner = adjacentDevOwnerOf(pkg, packagesByKey) ?? pkg;
+      owner = _adjacentDevOwnerOf(pkg, packagesByKey) ?? pkg;
     }
     requireScript(owner, 'forge:fmt', 'forge-scripts', `package '${pkg.key}' containing Solidity`);
     requireScript(owner, 'forge:fmt:check', 'forge-scripts', `package '${pkg.key}' containing Solidity`);
     requireScript(owner, 'forge:lint', 'forge-scripts', `package '${pkg.key}' containing Solidity`);
   }
 
-  for (const published of packages.filter((pkg) => pkg.inventory.kind === 'published' && isNpmDistributed(pkg))) {
+  for (const published of packages.filter(
+    (pkg: LoadedPackage) => pkg.inventory.kind === 'published' && _isNpmDistributed(pkg),
+  )) {
     for (const moduleKind of consumerModuleKinds(published.packageJson)) {
       // `consumerTests` is the SOLE registry of consumer suites: a sibling `test-consumer/<format>`
       // directory registers nothing by existing, and a payload that exposes a format without registering
@@ -272,7 +277,13 @@ export function validateScripts(
           });
           continue;
         }
-        validateConsumer(registeredConsumer, published, moduleKind, violations, isFile);
+        _validateConsumer({
+          consumer: registeredConsumer,
+          published,
+          moduleKind,
+          violations,
+          isFile,
+        });
       }
     }
   }
@@ -320,6 +331,14 @@ export function validateScripts(
   return violations;
 }
 
+type ValidateConsumerParameters = {
+  readonly consumer: LoadedPackage;
+  readonly published: LoadedPackage;
+  readonly moduleKind: ConsumerModuleKind;
+  readonly violations: Violation[];
+  readonly isFile: (file: string) => boolean;
+};
+
 /**
  * The ONE set of properties a consumer test of `published` must have, whether it was reached through a
  * `consumerTests` registration or through the conventional sibling directory. Properties of the consumer
@@ -329,17 +348,13 @@ export function validateScripts(
  * `internal-consumer`, or a mirror-only `published` template that consumes the payload the way a user
  * project would. A consumer that is not itself a payload must be private so it can never be published.
  */
-function validateConsumer(
-  consumer: LoadedPackage,
-  published: LoadedPackage,
-  moduleKind: ConsumerModuleKind,
-  violations: Violation[],
-  isFile: (file: string) => boolean,
-): void {
+function _validateConsumer(params: ValidateConsumerParameters): void {
+  const { consumer, published, moduleKind, violations, isFile } = params;
+
   const { kind, member } = consumer.inventory;
   const isolatedFixture = !member && kind === 'standalone';
   const memberConsumer =
-    member && (kind === 'internal-consumer' || (kind === 'published' && !isNpmDistributed(consumer)));
+    member && (kind === 'internal-consumer' || (kind === 'published' && !_isNpmDistributed(consumer)));
   if (!isolatedFixture && !memberConsumer) {
     violations.push({
       rule: 'NR-54',
@@ -364,13 +379,13 @@ function validateConsumer(
     });
   }
 
-  validateRunnableConsumer(consumer, violations);
+  _validateRunnableConsumer(consumer, violations);
 
   const packageName = published.packageJson.name;
   const linksCandidate =
     packageName !== undefined &&
     dependencyDeclarations(consumer.packageJson).some(
-      (declaration) =>
+      (declaration: DependencyDeclaration) =>
         declaration.name === packageName &&
         declaration.spec.startsWith('file:') &&
         !declaration.spec.endsWith('.tgz') &&
@@ -395,18 +410,20 @@ function validateConsumer(
   }
 }
 
-function isNpmDistributed(pkg: LoadedPackage): boolean {
+function _isNpmDistributed(pkg: LoadedPackage): boolean {
   return (pkg.inventory.distribution ?? ['npm']).includes('npm');
 }
 
-function hasGenerateLeaf(pkg: LoadedPackage): boolean {
-  return Object.keys(pkg.packageJson.scripts ?? {}).some((script) => script.startsWith('generate:'));
+function _hasGenerateLeaf(pkg: LoadedPackage): boolean {
+  return Object.keys(pkg.packageJson.scripts ?? {}).some((script: string) => script.startsWith('generate:'));
 }
 
 const GENERATE_GATE_EXEMPT = new Set(['generate:genesis', 'generate:patch-sites']);
 
-/** Every same-package script name a verb reaches through `npm run` references, the verb included. */
-function reachableScriptNames(scripts: Readonly<Record<string, string>>, verb: string): ReadonlySet<string> {
+/**
+ * Every same-package script name a verb reaches through `npm run` references, the verb included.
+ */
+function _reachableScriptNames(scripts: Readonly<Record<string, string>>, verb: string): ReadonlySet<string> {
   const seen = new Set<string>([verb]);
   const command = scripts[verb];
   if (command !== undefined) expandNpmRunReferences(scripts, command, seen);
@@ -415,25 +432,25 @@ function reachableScriptNames(scripts: Readonly<Record<string, string>>, verb: s
 
 /** Every output path the package's export manifest declares; empty when there is no manifest. The
  * manifest's own validity is generate-exports' concern, so unreadable content reports nothing here. */
-function readExportManifestOutputs(pkg: LoadedPackage): readonly string[] {
-  const contents = existingTextFile(join(pkg.directory, 'export.manifest.json'));
+function _readExportManifestOutputs(pkg: LoadedPackage): readonly string[] {
+  const contents = _existingTextFile(join(pkg.directory, 'export.manifest.json'));
   if (contents === undefined) return [];
   try {
     const outputs = (JSON.parse(contents) as { outputs?: unknown }).outputs;
-    return collectStrings(outputs);
+    return _collectStrings(outputs);
   } catch {
     return [];
   }
 }
 
-function collectStrings(value: unknown): readonly string[] {
+function _collectStrings(value: unknown): readonly string[] {
   if (typeof value === 'string') return [value];
   if (typeof value !== 'object' || value === null) return [];
-  return Object.values(value).flatMap(collectStrings);
+  return Object.values(value).flatMap(_collectStrings);
 }
 
-function runsTypeScriptCompiler(pkg: LoadedPackage): boolean {
-  return Object.values(pkg.packageJson.scripts ?? {}).some((command) => /(^|[\s&|;])tsc(\s|$)/.test(command));
+function _runsTypeScriptCompiler(pkg: LoadedPackage): boolean {
+  return Object.values(pkg.packageJson.scripts ?? {}).some((command: string) => /(^|[\s&|;])tsc(\s|$)/.test(command));
 }
 
 /**
@@ -441,8 +458,8 @@ function runsTypeScriptCompiler(pkg: LoadedPackage): boolean {
  * not run for it; if forge is missing or the call fails, this reports nothing rather than inventing a
  * violation — `check-foundry` already owns "is forge installed and the right version".
  */
-function forgeArtifactDirectoriesOf(pkg: LoadedPackage): readonly string[] {
-  if (!existingFile(join(pkg.directory, 'foundry.toml'))) return [];
+function _forgeArtifactDirectoriesOf(pkg: LoadedPackage): readonly string[] {
+  if (!_existingFile(join(pkg.directory, 'foundry.toml'))) return [];
   try {
     return forgeArtifactDirectories(sharedForgeConfigReader(pkg.directory));
   } catch {
@@ -461,17 +478,17 @@ export function expandNpmRunReferences(
 ): string {
   return command
     .split(/(&&|\|\||;)/)
-    .map((segment) => expandNpmRunSegment(scripts, segment, seen))
+    .map((segment: string) => _expandNpmRunSegment(scripts, segment, seen))
     .join('');
 }
 
 const CROSS_PACKAGE_FLAGS_RE = /^(--prefix|-w|--workspace|--workspaces)(=|$)/;
 
-function expandNpmRunSegment(scripts: Readonly<Record<string, string>>, segment: string, seen: Set<string>): string {
+function _expandNpmRunSegment(scripts: Readonly<Record<string, string>>, segment: string, seen: Set<string>): string {
   const tokens = segment.trim().split(/\s+/);
-  const runIndex = tokens.findIndex((token, index) => token === 'run' && tokens[index - 1] === 'npm');
+  const runIndex = tokens.findIndex((token: string, index: number) => token === 'run' && tokens[index - 1] === 'npm');
   if (runIndex === -1) return segment;
-  if (tokens.some((token) => CROSS_PACKAGE_FLAGS_RE.test(token))) return segment;
+  if (tokens.some((token: string) => CROSS_PACKAGE_FLAGS_RE.test(token))) return segment;
 
   let nameIndex = runIndex + 1;
   while (nameIndex < tokens.length && (tokens[nameIndex]?.startsWith('-') ?? false)) nameIndex += 1;
@@ -486,27 +503,29 @@ function expandNpmRunSegment(scripts: Readonly<Record<string, string>>, segment:
   return ` ${[...before, expandNpmRunReferences(scripts, target, seen), ...after].join(' ')} `;
 }
 
-/** `rm -rf out cache` and `rimraf ./out` both count; a substring match would also accept `outdated`. */
-function cleanRemoves(command: string, directory: string): boolean {
-  return new RegExp(String.raw`(^|[\s'"])\.?/?${escapeForRegExp(directory)}(/|[\s'"]|$)`).test(command);
+/**
+ * `rm -rf out cache` and `rimraf ./out` both count; a substring match would also accept `outdated`.
+ */
+function _cleanRemoves(command: string, directory: string): boolean {
+  return new RegExp(String.raw`(^|[\s'"])\.?/?${_escapeForRegExp(directory)}(/|[\s'"]|$)`).test(command);
 }
 
-function escapeForRegExp(value: string): string {
+function _escapeForRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function isMirrorOnly(pkg: LoadedPackage): boolean {
+function _isMirrorOnly(pkg: LoadedPackage): boolean {
   const distribution = pkg.inventory.distribution ?? ['npm'];
   return distribution.length === 1 && distribution[0] === 'mirror';
 }
 
-function isMirrorOnlyOwner(pkg: LoadedPackage, packages: readonly LoadedPackage[]): boolean {
+function _isMirrorOnlyOwner(pkg: LoadedPackage, packages: readonly LoadedPackage[]): boolean {
   if (pkg.inventory.kind !== 'dev' || pkg.inventory.publishedRelPath === undefined) return false;
-  const payload = packages.find((candidate) => candidate.key === pkg.inventory.publishedRelPath);
-  return payload !== undefined && isMirrorOnly(payload);
+  const payload = packages.find((candidate: LoadedPackage) => candidate.key === pkg.inventory.publishedRelPath);
+  return payload !== undefined && _isMirrorOnly(payload);
 }
 
-function adjacentDevOwnerOf(
+function _adjacentDevOwnerOf(
   pkg: LoadedPackage,
   packagesByKey: ReadonlyMap<string, LoadedPackage>,
 ): LoadedPackage | undefined {
@@ -515,21 +534,31 @@ function adjacentDevOwnerOf(
   return candidate?.packageJson.name?.endsWith('-dev') === true ? candidate : undefined;
 }
 
-export function validatePrettierConfigs(
-  workspaceRoot: string,
-  packages: readonly LoadedPackage[],
-  readTextFile: (file: string) => string | undefined = existingTextFile,
-  listFiles: (directory: string) => readonly string[] = directoryFileNames,
-  listDirectories: (directory: string) => readonly string[] = directoryDirectoryNames,
-): readonly Violation[] {
+export type ValidatePrettierConfigsParameters = {
+  readonly workspaceRoot: string;
+  readonly packages: readonly LoadedPackage[];
+  readonly readTextFile?: (file: string) => string | undefined;
+  readonly listFiles?: (directory: string) => readonly string[];
+  readonly listDirectories?: (directory: string) => readonly string[];
+};
+
+export function validatePrettierConfigs(params: ValidatePrettierConfigsParameters): readonly Violation[] {
+  const {
+    workspaceRoot,
+    packages,
+    readTextFile = _existingTextFile,
+    listFiles = _directoryFileNames,
+    listDirectories = _directoryDirectoryNames,
+  } = params;
+
   const violations: Violation[] = [];
-  const packagesByKey = new Map(packages.map((pkg) => [pkg.key, pkg]));
+  const packagesByKey = new Map(packages.map((pkg: LoadedPackage) => [pkg.key, pkg]));
 
   for (const pkg of packages) {
     const scripts = pkg.packageJson.scripts ?? {};
     const usesPrettier = scripts['prettier:check'] !== undefined || scripts['prettier:write'] !== undefined;
     const files = listFiles(pkg.directory);
-    const configFiles = files.filter(isPrettierConfigFileName).sort();
+    const configFiles = files.filter(_isPrettierConfigFileName).sort();
     const isSdkRoot = pkg.inventory.kind === 'workspace-root' && pkg.key === '.';
     // The sdk root is the sole package allowed two Prettier configs, and the only exception to one config
     // per package: `prettier.base.mjs` is the shared base every other package re-exports, and Prettier does
@@ -538,9 +567,9 @@ export function validatePrettierConfigs(
     const acceptedConfigNames = isSdkRoot
       ? ['prettier.base.mjs', 'prettier.config.js']
       : [pkg.inventory.kind === 'workspace-root' ? 'prettier.base.mjs' : 'prettier.config.js'];
-    const acceptedList = acceptedConfigNames.map((name) => `'${name}'`).join(' or ');
+    const acceptedList = acceptedConfigNames.map((name: string) => `'${name}'`).join(' or ');
 
-    if (isPayloadOnlyDevOwner(pkg, files, listDirectories(pkg.directory))) {
+    if (_isPayloadOnlyDevOwner(pkg, files, listDirectories(pkg.directory))) {
       for (const configFile of configFiles) {
         violations.push({
           rule: 'NR-45',
@@ -571,7 +600,7 @@ export function validatePrettierConfigs(
             message: "workspace root must contain 'prettier.base.mjs'",
           });
         }
-        violations.push(...rootPrettierConfigViolations(pkg, configFiles, readTextFile));
+        violations.push(..._rootPrettierConfigViolations(pkg, configFiles, readTextFile));
       }
       if (pkg.key !== '.') {
         for (const configFile of configFiles) {
@@ -585,9 +614,9 @@ export function validatePrettierConfigs(
       continue;
     }
 
-    if (!usesPrettier || pkg.inventory.kind === 'published' || isMirrorOnlyOwner(pkg, packages)) continue;
+    if (!usesPrettier || pkg.inventory.kind === 'published' || _isMirrorOnlyOwner(pkg, packages)) continue;
 
-    if (adjacentDevOwnerOf(pkg, packagesByKey) !== undefined) {
+    if (_adjacentDevOwnerOf(pkg, packagesByKey) !== undefined) {
       const configFile = join(pkg.directory, 'prettier.config.js');
       const contents = readTextFile(configFile);
       if (contents === undefined) {
@@ -614,7 +643,7 @@ export function validatePrettierConfigs(
       continue;
     }
 
-    if (!isPrettierBaseReference(contents, normalizedImport, pkg.packageJson.type === 'commonjs')) {
+    if (!_isPrettierBaseReference(contents, normalizedImport, pkg.packageJson.type === 'commonjs')) {
       const expectedStatement =
         pkg.packageJson.type === 'commonjs'
           ? `module.exports = import('${normalizedImport}').then((module) => module.default);`
@@ -632,24 +661,26 @@ export function validatePrettierConfigs(
 
 export function validateConfigContainment(
   packages: readonly LoadedPackage[],
-  readTextFile: (file: string) => string | undefined = existingTextFile,
-  listFiles: (directory: string) => readonly string[] = directoryFileNames,
+  readTextFile: (file: string) => string | undefined = _existingTextFile,
+  listFiles: (directory: string) => readonly string[] = _directoryFileNames,
 ): readonly Violation[] {
   const violations: Violation[] = [];
-  const packagesByKey = new Map(packages.map((pkg) => [pkg.key, pkg]));
+  const packagesByKey = new Map(packages.map((pkg: LoadedPackage) => [pkg.key, pkg]));
   const workspacePackageNames = new Set(
     packages
-      .filter((pkg) => ['dev', 'shared-helper', 'internal-consumer', 'workspace-root'].includes(pkg.inventory.kind))
-      .map((pkg) => pkg.packageJson.name)
-      .filter((name): name is string => name !== undefined),
+      .filter((pkg: LoadedPackage) =>
+        ['dev', 'shared-helper', 'internal-consumer', 'workspace-root'].includes(pkg.inventory.kind),
+      )
+      .map((pkg: LoadedPackage) => pkg.packageJson.name)
+      .filter((name: string | undefined): name is string => name !== undefined),
   );
 
   for (const pkg of packages) {
-    const portablePayload = pkg.inventory.kind === 'published' || adjacentDevOwnerOf(pkg, packagesByKey) !== undefined;
+    const portablePayload = pkg.inventory.kind === 'published' || _adjacentDevOwnerOf(pkg, packagesByKey) !== undefined;
     if (!portablePayload) continue;
 
     const configFiles = listFiles(pkg.directory)
-      .filter((file) => isPrettierConfigFileName(file) || isEslintConfigFileName(file))
+      .filter((file: string) => _isPrettierConfigFileName(file) || _isEslintConfigFileName(file))
       .sort();
     for (const configFile of configFiles) {
       const absoluteConfigFile = join(pkg.directory, configFile);
@@ -685,17 +716,17 @@ export function validateConfigContainment(
 
 export function validateEslintConfigs(
   packages: readonly LoadedPackage[],
-  listFiles: (directory: string) => readonly string[] = directoryFileNames,
-  listDirectories: (directory: string) => readonly string[] = directoryDirectoryNames,
+  listFiles: (directory: string) => readonly string[] = _directoryFileNames,
+  listDirectories: (directory: string) => readonly string[] = _directoryDirectoryNames,
 ): readonly Violation[] {
   const violations: Violation[] = [];
 
   for (const pkg of packages) {
     const files = listFiles(pkg.directory);
-    const configFiles = files.filter(isEslintConfigFileName).sort();
+    const configFiles = files.filter(_isEslintConfigFileName).sort();
     const expectedConfigName = pkg.inventory.kind === 'workspace-root' ? 'eslint.base.mjs' : 'eslint.config.js';
 
-    if (isPayloadOnlyDevOwner(pkg, files, listDirectories(pkg.directory))) {
+    if (_isPayloadOnlyDevOwner(pkg, files, listDirectories(pkg.directory))) {
       for (const configFile of configFiles) {
         violations.push({
           rule: 'NR-46',
@@ -738,7 +769,7 @@ export function validateEslintConfigs(
 
     if (
       pkg.inventory.kind !== 'published' &&
-      !isMirrorOnlyOwner(pkg, packages) &&
+      !_isMirrorOnlyOwner(pkg, packages) &&
       pkg.packageJson.scripts?.lint !== undefined &&
       !configFiles.includes('eslint.config.js')
     ) {
@@ -762,14 +793,14 @@ export function validateEslintConfigs(
  * its import of the base, at least two importers below it, and no rule settings of its own.
  */
 export type EslintLayoutModulesInput = {
-  workspaceRoot: string;
-  packages: readonly LoadedPackage[];
+  readonly workspaceRoot: string;
+  readonly packages: readonly LoadedPackage[];
   /** Files git shows in the workspace, relative to `workspaceRoot`. */
-  visibleFiles: readonly string[];
+  readonly visibleFiles: readonly string[];
   /** Trees left out, as in the inventory: the tool's own tree and `inventory.exclude`. */
-  excludedRoots?: readonly string[] | undefined;
-  readTextFile?: ((file: string) => string | undefined) | undefined;
-  listFiles?: ((directory: string) => readonly string[]) | undefined;
+  readonly excludedRoots?: readonly string[] | undefined;
+  readonly readTextFile?: ((file: string) => string | undefined) | undefined;
+  readonly listFiles?: ((directory: string) => readonly string[]) | undefined;
 };
 
 export function validateEslintLayoutModules({
@@ -777,25 +808,25 @@ export function validateEslintLayoutModules({
   packages,
   visibleFiles,
   excludedRoots = [],
-  readTextFile = existingTextFile,
-  listFiles = directoryFileNames,
+  readTextFile = _existingTextFile,
+  listFiles = _directoryFileNames,
 }: EslintLayoutModulesInput): readonly Violation[] {
   const violations: Violation[] = [];
   const root = resolve(workspaceRoot);
   const base = join(root, 'eslint.base.mjs');
   const packageDirectories = packages
-    .filter((pkg) => pkg.inventory.kind !== 'workspace-root')
-    .map((pkg) => resolve(pkg.directory));
+    .filter((pkg: LoadedPackage) => pkg.inventory.kind !== 'workspace-root')
+    .map((pkg: LoadedPackage) => resolve(pkg.directory));
 
   const modules = visibleFiles
-    .map((file) => resolve(root, file))
-    .filter((file) => isEslintLayoutModuleCandidate(file, base))
-    .filter((file) => !excludedRoots.some((excluded) => isWithin(resolve(excluded), file)))
+    .map((file: string) => resolve(root, file))
+    .filter((file: string) => _isEslintLayoutModuleCandidate(file, base))
+    .filter((file: string) => !excludedRoots.some((excluded: string) => _isWithin(resolve(excluded), file)))
     .sort();
   if (modules.length === 0) return violations;
 
   // Which package entry configs import which module.
-  const importers = new Map<string, string[]>(modules.map((module) => [module, []]));
+  const importers = new Map<string, string[]>(modules.map((module: string) => [module, []]));
   for (const pkg of packages) {
     if (!listFiles(pkg.directory).includes('eslint.config.js')) continue;
     const config = join(resolve(pkg.directory), 'eslint.config.js');
@@ -811,7 +842,11 @@ export function validateEslintLayoutModules({
     const label = relative(root, module).split(sep).join('/');
     const directory = dirname(module);
     const report = (message: string): void => {
-      violations.push({ rule: 'NR-46', packageKey: label, message });
+      violations.push({
+        rule: 'NR-46',
+        packageKey: label,
+        message,
+      });
     };
 
     if (directory === root) {
@@ -824,7 +859,7 @@ export function validateEslintLayoutModules({
       report("a shared ESLint layout module is named 'eslint.<name>.mjs', with a lower-case name");
     }
 
-    const owner = packageDirectories.find((packageDirectory) => isWithin(packageDirectory, module));
+    const owner = packageDirectories.find((packageDirectory: string) => _isWithin(packageDirectory, module));
     if (owner !== undefined) {
       report(
         `a shared ESLint layout module sits outside every package, but this one is inside '${relative(root, owner).split(sep).join('/')}'`,
@@ -834,15 +869,15 @@ export function validateEslintLayoutModules({
     const contents = readTextFile(module);
     if (contents === undefined) continue;
     const importsBase = [...collectModuleSpecifiers(contents, module)].some(
-      (specifier) => specifier.startsWith('.') && resolve(directory, specifier) === base,
+      (specifier: string) => specifier.startsWith('.') && resolve(directory, specifier) === base,
     );
     if (!importsBase) report("a shared ESLint layout module imports the workspace root's 'eslint.base.mjs'");
-    if (/\brules\s*:/.test(withoutComments(contents))) {
+    if (/\brules\s*:/.test(_withoutComments(contents))) {
       report('a shared ESLint layout module gives paths only; rule settings belong to eslint.base.mjs');
     }
 
     const users = importers.get(module) ?? [];
-    const outside = users.filter((user) => !isWithin(directory, user));
+    const outside = users.filter((user: string) => !_isWithin(directory, user));
     for (const user of outside) {
       report(
         `imported by '${relative(root, user).split(sep).join('/')}/eslint.config.js', which is not below the module's folder`,
@@ -858,20 +893,20 @@ export function validateEslintLayoutModules({
   return violations;
 }
 
-function isEslintLayoutModuleCandidate(file: string, base: string): boolean {
+function _isEslintLayoutModuleCandidate(file: string, base: string): boolean {
   if (file === base) return false;
   const name = basename(file);
-  return /^eslint\..+\.(?:c|m)?[jt]s$/.test(name) && !isEslintConfigFileName(name);
+  return /^eslint\..+\.(?:c|m)?[jt]s$/.test(name) && !_isEslintConfigFileName(name);
 }
 
-function isWithin(directory: string, file: string): boolean {
+function _isWithin(directory: string, file: string): boolean {
   const relativePath = relative(directory, file);
   return (
     relativePath !== '' && relativePath !== '..' && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath)
   );
 }
 
-function validateRunnableConsumer(fixture: LoadedPackage, violations: Violation[]): void {
+function _validateRunnableConsumer(fixture: LoadedPackage, violations: Violation[]): void {
   const testScript = fixture.packageJson.scripts?.test;
   if (testScript === undefined || testScript.trim() === '') {
     violations.push({
@@ -879,7 +914,7 @@ function validateRunnableConsumer(fixture: LoadedPackage, violations: Violation[
       packageKey: packageJsonPath(fixture.key),
       message: `consumer fixture must define a non-empty 'test' script`,
     });
-  } else if (invokesNodeTest(testScript) && !/(?:^|\s)--test-concurrency(?:=|\s+)1(?:\s|$)/.test(testScript)) {
+  } else if (_invokesNodeTest(testScript) && !/(?:^|\s)--test-concurrency(?:=|\s+)1(?:\s|$)/.test(testScript)) {
     violations.push({
       rule: 'NR-62',
       packageKey: packageJsonPath(fixture.key),
@@ -888,17 +923,17 @@ function validateRunnableConsumer(fixture: LoadedPackage, violations: Violation[
   }
 }
 
-function invokesNodeTest(command: string): boolean {
+function _invokesNodeTest(command: string): boolean {
   // Scan each shell segment separately so an operator ('&', '|', ';', newline)
   // ends the current command; linear in the length of `command`.
-  return command.split(/[&|;\n]/).some((segment) => {
-    const tokens = segment.split(/\s+/).filter((token) => token !== '');
+  return command.split(/[&|;\n]/).some((segment: string) => {
+    const tokens = segment.split(/\s+/).filter((token: string) => token !== '');
     const nodeIndex = tokens.indexOf('node');
     return nodeIndex !== -1 && tokens.indexOf('--test', nodeIndex + 1) !== -1;
   });
 }
 
-function existingFile(file: string): boolean {
+function _existingFile(file: string): boolean {
   try {
     return statSync(file).isFile();
   } catch {
@@ -906,7 +941,7 @@ function existingFile(file: string): boolean {
   }
 }
 
-function existingTextFile(file: string): string | undefined {
+function _existingTextFile(file: string): string | undefined {
   try {
     return readFileSync(file, 'utf8');
   } catch {
@@ -914,30 +949,30 @@ function existingTextFile(file: string): string | undefined {
   }
 }
 
-function directoryFileNames(directory: string): readonly string[] {
+function _directoryFileNames(directory: string): readonly string[] {
   try {
     return readdirSync(directory, { withFileTypes: true })
-      .filter((entry) => entry.isFile())
-      .map((entry) => entry.name);
+      .filter((entry: Dirent<string>) => entry.isFile())
+      .map((entry: Dirent<string>) => entry.name);
   } catch {
     return [];
   }
 }
 
-function directoryDirectoryNames(directory: string): readonly string[] {
+function _directoryDirectoryNames(directory: string): readonly string[] {
   try {
     return readdirSync(directory, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => entry.name);
+      .filter((entry: Dirent<string>) => entry.isDirectory())
+      .map((entry: Dirent<string>) => entry.name);
   } catch {
     return [];
   }
 }
 
-function isPayloadOnlyDevOwner(pkg: LoadedPackage, files: readonly string[], directories: readonly string[]): boolean {
+function _isPayloadOnlyDevOwner(pkg: LoadedPackage, files: readonly string[], directories: readonly string[]): boolean {
   if (pkg.inventory.kind !== 'dev' || pkg.inventory.publishedRelPath !== `${pkg.key}/pkg`) return false;
   const nonConfigFiles = files.filter(
-    (fileName) => !isPrettierConfigFileName(fileName) && !isEslintConfigFileName(fileName),
+    (fileName: string) => !_isPrettierConfigFileName(fileName) && !_isEslintConfigFileName(fileName),
   );
   return (
     nonConfigFiles.length === 1 &&
@@ -947,14 +982,16 @@ function isPayloadOnlyDevOwner(pkg: LoadedPackage, files: readonly string[], dir
   );
 }
 
-function isEslintConfigFileName(fileName: string): boolean {
+function _isEslintConfigFileName(fileName: string): boolean {
   return (
     fileName === 'eslint.base.mjs' || /^eslint\.config\..+$/.test(fileName) || /^\.eslintrc(?:\..+)?$/.test(fileName)
   );
 }
 
-/** The sdk root's own `prettier.config.js`: required, and a re-export of the base rather than a fork of it. */
-function rootPrettierConfigViolations(
+/**
+ * The sdk root's own `prettier.config.js`: required, and a re-export of the base rather than a fork of it.
+ */
+function _rootPrettierConfigViolations(
   pkg: LoadedPackage,
   configFiles: readonly string[],
   readTextFile: (file: string) => string | undefined,
@@ -970,7 +1007,7 @@ function rootPrettierConfigViolations(
     ];
   }
   const contents = readTextFile(join(pkg.directory, 'prettier.config.js'));
-  if (contents === undefined || isPrettierBaseReference(contents, './prettier.base.mjs', commonjs)) return [];
+  if (contents === undefined || _isPrettierBaseReference(contents, './prettier.base.mjs', commonjs)) return [];
   const expectedStatement = commonjs
     ? "module.exports = import('./prettier.base.mjs').then((module) => module.default);"
     : "export { default } from './prettier.base.mjs';";
@@ -983,7 +1020,7 @@ function rootPrettierConfigViolations(
   ];
 }
 
-function isPrettierConfigFileName(fileName: string): boolean {
+function _isPrettierConfigFileName(fileName: string): boolean {
   return (
     fileName === 'prettier.base.mjs' ||
     /^prettier\.config\..+$/.test(fileName) ||
@@ -991,17 +1028,19 @@ function isPrettierConfigFileName(fileName: string): boolean {
   );
 }
 
-/** Whole-line `//` comments and block comments: prose about a config is not a second source of truth. */
-function withoutComments(contents: string): string {
+/**
+ * Whole-line `//` comments and block comments: prose about a config is not a second source of truth.
+ */
+function _withoutComments(contents: string): string {
   return contents
     .replace(/\/\*[\s\S]*?\*\//g, '')
     .split('\n')
-    .filter((line) => !/^\s*\/\//.test(line))
+    .filter((line: string) => !/^\s*\/\//.test(line))
     .join('\n');
 }
 
-function isPrettierBaseReference(rawContents: string, expectedImport: string, commonjs: boolean): boolean {
-  const contents = withoutComments(rawContents);
+function _isPrettierBaseReference(rawContents: string, expectedImport: string, commonjs: boolean): boolean {
+  const contents = _withoutComments(rawContents);
   const escapedImport = expectedImport.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   if (commonjs) {
     return new RegExp(
@@ -1015,22 +1054,25 @@ function isPrettierBaseReference(rawContents: string, expectedImport: string, co
 
 export function prettierTargetsSolidity(command: string): boolean {
   if (/\.sol(?:\b|$)/i.test(command)) return true;
-  return [...command.matchAll(/\{([^{}]+)\}/g)].some((match) =>
+  return [...command.matchAll(/\{([^{}]+)\}/g)].some((match: RegExpExecArray) =>
     (match[1] ?? '')
       .split(',')
-      .map((extension) => extension.trim().toLowerCase())
+      .map((extension: string) => extension.trim().toLowerCase())
       .includes('sol'),
   );
 }
 
-function containsOwnedSolidityFiles(pkg: LoadedPackage, packages: readonly LoadedPackage[]): boolean {
+function _containsOwnedSolidityFiles(pkg: LoadedPackage, packages: readonly LoadedPackage[]): boolean {
   const excludedDirectories = packages
-    .filter((candidate) => candidate.key !== pkg.key && isDescendantDirectory(pkg.directory, candidate.directory))
-    .map((candidate) => candidate.directory);
-  return containsSolidityFiles(pkg.directory, excludedDirectories);
+    .filter(
+      (candidate: LoadedPackage) =>
+        candidate.key !== pkg.key && _isDescendantDirectory(pkg.directory, candidate.directory),
+    )
+    .map((candidate: LoadedPackage) => candidate.directory);
+  return _containsSolidityFiles(pkg.directory, excludedDirectories);
 }
 
-function containsSolidityFiles(directory: string, excludedDirectories: readonly string[]): boolean {
+function _containsSolidityFiles(directory: string, excludedDirectories: readonly string[]): boolean {
   try {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const child = join(directory, entry.name);
@@ -1038,7 +1080,7 @@ function containsSolidityFiles(directory: string, excludedDirectories: readonly 
       if (entry.isFile() && entry.name.endsWith('.sol')) return true;
       // No tool of the workspace reads a docs folder (R-09).
       if (entry.isDirectory() && entry.name === DOCS_DIRECTORY) continue;
-      if (entry.isDirectory() && entry.name !== 'node_modules' && containsSolidityFiles(child, excludedDirectories)) {
+      if (entry.isDirectory() && entry.name !== 'node_modules' && _containsSolidityFiles(child, excludedDirectories)) {
         return true;
       }
     }
@@ -1048,7 +1090,7 @@ function containsSolidityFiles(directory: string, excludedDirectories: readonly 
   }
 }
 
-function isDescendantDirectory(parent: string, candidate: string): boolean {
+function _isDescendantDirectory(parent: string, candidate: string): boolean {
   const rel = relative(parent, candidate);
   return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }

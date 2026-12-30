@@ -8,13 +8,13 @@
 // are the two files npmjs.com renders for every package; npm packs them whatever `files` says, so the
 // listing is not for npm's benefit but the developer's: the whitelist reads as the complete manifest.
 
-import { execFileSync } from 'node:child_process';
-import { matchesGlob } from 'node:path';
-
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
+import type { LoadedPackage } from '../npm.ts';
+import { execFileSync } from 'node:child_process';
+import { matchesGlob } from 'node:path';
 import { packageJsonPath } from './package-names.ts';
-import { type LoadedPackage, loadPackages } from '../npm.ts';
+import { loadPackages } from '../npm.ts';
 import { gitVisibleFiles } from '../repository.ts';
 
 export const RULE = 'NR-52';
@@ -34,76 +34,91 @@ export type PublishedFilesProbes = {
   readonly packedFiles: (directory: string) => readonly string[];
 };
 
-const defaultProbes: PublishedFilesProbes = { visibleFiles: gitVisibleFiles, packedFiles: npmPackedFiles };
+const defaultProbes: PublishedFilesProbes = {
+  visibleFiles: gitVisibleFiles,
+  packedFiles: npmPackedFiles,
+};
 
 export function inspectPublishedFiles(
   workspaceRoot: string,
   manifest: NpmManifest,
   probes: PublishedFilesProbes = defaultProbes,
 ): PublishedFilesInspection {
-  const payloads = loadPackages(workspaceRoot, manifest).filter(isNpmDistributedPayload);
+  const payloads = loadPackages(workspaceRoot, manifest).filter(_isNpmDistributedPayload);
   return {
-    checkedPackageKeys: payloads.map((pkg) => pkg.key),
-    violations: payloads.flatMap((pkg) => [
+    checkedPackageKeys: payloads.map((pkg: LoadedPackage) => pkg.key),
+    violations: payloads.flatMap((pkg: LoadedPackage) => [
       ...validatePublishedFiles(pkg, probes),
       ...validateRequiredPayloadFiles(pkg, probes),
     ]),
   };
 }
 
-/** A mirror-only payload's directory IS the mirror, so its unpublished files are the point, not a defect. */
-function isNpmDistributedPayload(pkg: LoadedPackage): boolean {
+/**
+ * A mirror-only payload's directory IS the mirror, so its unpublished files are the point, not a defect.
+ */
+function _isNpmDistributedPayload(pkg: LoadedPackage): boolean {
   return pkg.inventory.kind === 'published' && (pkg.inventory.distribution ?? ['npm']).includes('npm');
 }
 
 export function validatePublishedFiles(pkg: LoadedPackage, probes: PublishedFilesProbes): readonly Violation[] {
-  const files = filesField(pkg);
+  const files = _filesField(pkg);
   if (files === undefined) {
     return [
-      violation(pkg, 'published package.json must declare "files": without the whitelist, every stray file ships'),
+      _violation(pkg, 'published package.json must declare "files": without the whitelist, every stray file ships'),
     ];
   }
-  const negations = files.filter((entry) => entry.startsWith('!')).map((entry) => entry.slice(1));
+  const negations = files.filter((entry: string) => entry.startsWith('!')).map((entry: string) => entry.slice(1));
   const packed = new Set(probes.packedFiles(pkg.directory));
   return probes
     .visibleFiles(pkg.directory)
-    .filter((file) => !packed.has(file) && !negations.some((pattern) => matchesNegation(file, pattern)))
+    .filter(
+      (file: string) => !packed.has(file) && !negations.some((pattern: string) => _matchesNegation(file, pattern)),
+    )
     .sort()
-    .map((file) =>
-      violation(
+    .map((file: string) =>
+      _violation(
         pkg,
         `'${file}' is neither published (not selected by "files") nor excluded by a "!" pattern in "files"; delete it or declare it`,
       ),
     );
 }
 
-/** Rule NR-53: LICENSE and README.md exist in the payload directory and are named in `files`. */
+/**
+ * Rule NR-53: LICENSE and README.md exist in the payload directory and are named in `files`.
+ */
 export function validateRequiredPayloadFiles(pkg: LoadedPackage, probes: PublishedFilesProbes): readonly Violation[] {
   const visible = new Set(probes.visibleFiles(pkg.directory));
-  const files = filesField(pkg);
-  return REQUIRED_PAYLOAD_FILES.flatMap((required) => [
+  const files = _filesField(pkg);
+  return REQUIRED_PAYLOAD_FILES.flatMap((required: string) => [
     ...(visible.has(required)
       ? []
-      : [requiredFileViolation(pkg, `'${required}' is missing from the payload directory`)]),
+      : [_requiredFileViolation(pkg, `'${required}' is missing from the payload directory`)]),
     // Without `files` there is no list to be in; NR-52 already reports the missing whitelist itself.
     ...(files === undefined || files.includes(required)
       ? []
-      : [requiredFileViolation(pkg, `'${required}' is not listed in "files"; the whitelist must name what ships`)]),
+      : [_requiredFileViolation(pkg, `'${required}' is not listed in "files"; the whitelist must name what ships`)]),
   ]);
 }
 
-/** `files` if it is an array of strings, else undefined — the schema passes the field through untyped. */
-function filesField(pkg: LoadedPackage): readonly string[] | undefined {
+/**
+ * `files` if it is an array of strings, else undefined — the schema passes the field through untyped.
+ */
+function _filesField(pkg: LoadedPackage): readonly string[] | undefined {
   const value = (pkg.packageJson as Record<string, unknown>)['files'];
-  return Array.isArray(value) && value.every((entry) => typeof entry === 'string') ? value : undefined;
+  return Array.isArray(value) && value.every((entry: unknown) => typeof entry === 'string') ? value : undefined;
 }
 
-/** npm's `!` patterns match at any depth when they name no directory, like .gitignore lines do. */
-function matchesNegation(file: string, pattern: string): boolean {
+/**
+ * npm's `!` patterns match at any depth when they name no directory, like .gitignore lines do.
+ */
+function _matchesNegation(file: string, pattern: string): boolean {
   return matchesGlob(file, pattern) || (!pattern.includes('/') && matchesGlob(file, `**/${pattern}`));
 }
 
-/** What npm would put in the tarball, from npm's own dry run; scripts are skipped so nothing is built. */
+/**
+ * What npm would put in the tarball, from npm's own dry run; scripts are skipped so nothing is built.
+ */
 export function npmPackedFiles(directory: string): readonly string[] {
   const stdout = execFileSync('npm', ['pack', '--dry-run', '--json', '--ignore-scripts'], {
     cwd: directory,
@@ -113,13 +128,23 @@ export function npmPackedFiles(directory: string): readonly string[] {
   const parsed = JSON.parse(stdout) as unknown;
   const first = Array.isArray(parsed) ? (parsed[0] as { files?: { path?: unknown }[] } | undefined) : undefined;
   if (first?.files === undefined) throw new Error(`Unexpected npm pack output in ${directory}: ${stdout}`);
-  return first.files.map((entry) => entry.path).filter((path): path is string => typeof path === 'string');
+  return first.files
+    .map((entry: { readonly path?: unknown }) => entry.path)
+    .filter((path: unknown): path is string => typeof path === 'string');
 }
 
-function violation(pkg: LoadedPackage, message: string): Violation {
-  return { rule: RULE, packageKey: packageJsonPath(pkg.key), message };
+function _violation(pkg: LoadedPackage, message: string): Violation {
+  return {
+    rule: RULE,
+    packageKey: packageJsonPath(pkg.key),
+    message,
+  };
 }
 
-function requiredFileViolation(pkg: LoadedPackage, message: string): Violation {
-  return { rule: REQUIRED_FILES_RULE, packageKey: packageJsonPath(pkg.key), message };
+function _requiredFileViolation(pkg: LoadedPackage, message: string): Violation {
+  return {
+    rule: REQUIRED_FILES_RULE,
+    packageKey: packageJsonPath(pkg.key),
+    message,
+  };
 }

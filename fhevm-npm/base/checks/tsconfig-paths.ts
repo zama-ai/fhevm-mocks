@@ -1,9 +1,8 @@
+import type { NpmManifest } from '../../manifest.ts';
+import type { Violation } from '../diagnostics.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import { flattenDiagnosticMessageText, parseConfigFileTextToJson } from 'typescript';
-
-import type { NpmManifest } from '../../manifest.ts';
-import type { Violation } from '../diagnostics.ts';
 import { packageDirectory } from '../paths.ts';
 
 const INTENTIONAL_MISSING = new Set([
@@ -19,7 +18,7 @@ const INTENTIONAL_MISSING = new Set([
 
 const SKIP_DIRECTORIES = new Set(['node_modules', '_cjs', '_esm', '_types', '.next', 'out', 'cache', 'dependencies']);
 
-type TsConfig = {
+export type TsConfig = {
   readonly extends?: unknown;
   readonly include?: unknown;
   readonly exclude?: unknown;
@@ -27,7 +26,7 @@ type TsConfig = {
   readonly references?: unknown;
 };
 
-type PathClaim = {
+export type PathClaim = {
   readonly field: string;
   readonly path: string;
   readonly exists: boolean;
@@ -40,7 +39,7 @@ export type TsconfigPathInspection = {
 };
 
 export function inspectTsconfigPaths(workspaceRoot: string, manifest: NpmManifest): TsconfigPathInspection {
-  const configs = ownedTsconfigs(workspaceRoot, manifest);
+  const configs = _ownedTsconfigs(workspaceRoot, manifest);
   const successfulClaims: string[] = [];
   const violations: Violation[] = [];
 
@@ -53,7 +52,7 @@ export function inspectTsconfigPaths(workspaceRoot: string, manifest: NpmManifes
   }
 
   for (const config of configs) {
-    const configKey = pathKey(workspaceRoot, config);
+    const configKey = _pathKey(workspaceRoot, config);
     const parsed = parseConfigFileTextToJson(config, readFileSync(config, 'utf8'));
     if (parsed.error !== undefined) {
       violations.push({
@@ -65,7 +64,7 @@ export function inspectTsconfigPaths(workspaceRoot: string, manifest: NpmManifes
     }
 
     for (const claim of collectClaims(dirname(config), parsed.config as TsConfig)) {
-      if (claim.exists || isIntentionalMissing(claim.path)) {
+      if (claim.exists || _isIntentionalMissing(claim.path)) {
         const intentional = claim.exists ? '' : ' (intentional build-output path)';
         successfulClaims.push(`${configKey} [${claim.field}] ${claim.path}${intentional}`);
         continue;
@@ -79,7 +78,7 @@ export function inspectTsconfigPaths(workspaceRoot: string, manifest: NpmManifes
   }
 
   return {
-    checkedConfigKeys: configs.map((config) => pathKey(workspaceRoot, config)),
+    checkedConfigKeys: configs.map((config: string) => _pathKey(workspaceRoot, config)),
     successfulClaims,
     violations,
   };
@@ -88,42 +87,54 @@ export function inspectTsconfigPaths(workspaceRoot: string, manifest: NpmManifes
 export function collectClaims(baseDirectory: string, config: TsConfig): readonly PathClaim[] {
   const claims: PathClaim[] = [];
   for (const field of ['include', 'exclude', 'files'] as const) {
-    for (const entry of stringArray(config[field])) {
+    for (const entry of _stringArray(config[field])) {
       if (entry.includes('*') || entry.includes('?')) continue;
-      claims.push({ field, path: entry, exists: existsSync(resolve(baseDirectory, entry)) });
+      claims.push({
+        field,
+        path: entry,
+        exists: existsSync(resolve(baseDirectory, entry)),
+      });
     }
   }
 
   if (Array.isArray(config.references)) {
     for (const reference of config.references) {
-      if (!isRecord(reference) || typeof reference.path !== 'string') continue;
+      if (!_isRecord(reference) || typeof reference.path !== 'string') continue;
       const target = resolve(baseDirectory, reference.path);
-      claims.push({ field: 'references', path: reference.path, exists: referenceExists(target) });
+      claims.push({
+        field: 'references',
+        path: reference.path,
+        exists: _referenceExists(target),
+      });
     }
   }
 
-  const extensions = typeof config.extends === 'string' ? [config.extends] : stringArray(config.extends);
+  const extensions = typeof config.extends === 'string' ? [config.extends] : _stringArray(config.extends);
   for (const entry of extensions) {
     if (!entry.startsWith('.')) continue;
-    claims.push({ field: 'extends', path: entry, exists: existsSync(resolve(baseDirectory, entry)) });
+    claims.push({
+      field: 'extends',
+      path: entry,
+      exists: existsSync(resolve(baseDirectory, entry)),
+    });
   }
   return claims;
 }
 
-function ownedTsconfigs(workspaceRoot: string, manifest: NpmManifest): readonly string[] {
-  const found = tsconfigsUnder(workspaceRoot, [], false);
+function _ownedTsconfigs(workspaceRoot: string, manifest: NpmManifest): readonly string[] {
+  const found = _tsconfigsUnder(workspaceRoot, [], false);
   for (const [key, entry] of Object.entries(manifest.packages)) {
     if (key === '.' || (!entry.member && entry.kind !== 'non-package')) continue;
     const directory = packageDirectory(workspaceRoot, key);
-    if (existsSync(directory)) tsconfigsUnder(directory, found, true);
+    if (existsSync(directory)) _tsconfigsUnder(directory, found, true);
   }
   return [...new Set(found)].sort();
 }
 
-function tsconfigsUnder(directory: string, found: string[], recurse: boolean): string[] {
+function _tsconfigsUnder(directory: string, found: string[], recurse: boolean): string[] {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (recurse && !SKIP_DIRECTORIES.has(entry.name)) tsconfigsUnder(join(directory, entry.name), found, true);
+      if (recurse && !SKIP_DIRECTORIES.has(entry.name)) _tsconfigsUnder(join(directory, entry.name), found, true);
     } else if (/^tsconfig.*\.json$/.test(entry.name)) {
       found.push(join(directory, entry.name));
     }
@@ -131,23 +142,23 @@ function tsconfigsUnder(directory: string, found: string[], recurse: boolean): s
   return found;
 }
 
-function referenceExists(target: string): boolean {
+function _referenceExists(target: string): boolean {
   return existsSync(target) || existsSync(`${target}.json`) || existsSync(join(target, 'tsconfig.json'));
 }
 
-function isIntentionalMissing(path: string): boolean {
+function _isIntentionalMissing(path: string): boolean {
   return INTENTIONAL_MISSING.has(path.replace(/^\.\//, ''));
 }
 
-function stringArray(value: unknown): readonly string[] {
-  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+function _stringArray(value: unknown): readonly string[] {
+  return Array.isArray(value) ? value.filter((entry: unknown): entry is string => typeof entry === 'string') : [];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function _isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function pathKey(workspaceRoot: string, file: string): string {
+function _pathKey(workspaceRoot: string, file: string): string {
   const rel = relative(workspaceRoot, file).split(sep).join(posix.sep);
   return `./${rel}`;
 }

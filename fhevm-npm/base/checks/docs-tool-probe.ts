@@ -6,18 +6,21 @@
 
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
-
 import { ESLint } from 'eslint';
 import { getFileInfo } from 'prettier';
 
-type ToolReads = { readonly file: string; readonly prettier: boolean; readonly eslint: boolean };
+type ToolReads = {
+  readonly file: string;
+  readonly prettier: boolean;
+  readonly eslint: boolean;
+};
 
 const files = process.argv.slice(2);
 const cwd = process.cwd();
 // The ignore files Prettier's CLI reads from its working directory.
 const ignorePath = ['.gitignore', '.prettierignore']
-  .map((name) => resolve(cwd, name))
-  .filter((path) => existsSync(path));
+  .map((name: string) => resolve(cwd, name))
+  .filter((path: string) => existsSync(path));
 const eslint = new ESLint({ cwd });
 
 const results: ToolReads[] = [];
@@ -26,6 +29,10 @@ for (const file of files) {
   // A file Prettier cannot parse is never formatted, ignored or not.
   const prettier = !info.ignored && info.inferredParser !== null;
   const eslintReads = !(await eslint.isPathIgnored(resolve(cwd, file)));
-  results.push({ file, prettier, eslint: eslintReads });
+  results.push({
+    file,
+    prettier,
+    eslint: eslintReads,
+  });
 }
 process.stdout.write(`${JSON.stringify(results)}\n`);

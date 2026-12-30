@@ -1,9 +1,9 @@
+import type { GeneratedCleartextConfigStatus, RenderedOutput } from '../base/generate-cleartext-config.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-
 import { generateCleartextConfig, renderCleartextConfigFaces, tsFacePath } from '../base/generate-cleartext-config.ts';
 
 const LOCALHOST = {
@@ -18,9 +18,14 @@ const LOCALHOST = {
   },
 } as const;
 
-function makeWorkspace(constants: Record<string, unknown>, overrides?: Record<string, unknown>): string {
+function _makeWorkspace(constants: Record<string, unknown>, overrides?: Record<string, unknown>): string {
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-cleartext-config-'));
-  const config = { appliesTo: { generations: ['v13'] }, constants, localhost: LOCALHOST, ...overrides };
+  const config = {
+    appliesTo: { generations: ['v13'] },
+    constants,
+    localhost: LOCALHOST,
+    ...overrides,
+  };
   writeFileSync(join(workspace, 'cleartext-config.json'), JSON.stringify(config));
   return workspace;
 }
@@ -34,18 +39,38 @@ const CONSTANTS = {
     summary: 'The chain id.',
     formula: 'uint48(uint256(keccak256("fhevm.cheat.chainId cleartext gateway")))',
   },
-  PLAIN_COUNT: { value: '4', ts: 'number', solidity: 'uint256', summary: 'A count.' },
-  URL: { value: 'https://relayer.cleartext.foo', ts: 'string', solidity: 'string', summary: 'A URL.' },
-  HD_PATH: { value: "m/44'/60'/0'/2/", ts: 'string', solidity: 'string', summary: 'An HD path.' },
-  URL_ALIAS: { alias: 'URL', ts: 'string', solidity: 'string', summary: 'An alias.' },
+  PLAIN_COUNT: {
+    value: '4',
+    ts: 'number',
+    solidity: 'uint256',
+    summary: 'A count.',
+  },
+  URL: {
+    value: 'https://relayer.cleartext.foo',
+    ts: 'string',
+    solidity: 'string',
+    summary: 'A URL.',
+  },
+  HD_PATH: {
+    value: "m/44'/60'/0'/2/",
+    ts: 'string',
+    solidity: 'string',
+    summary: 'An HD path.',
+  },
+  URL_ALIAS: {
+    alias: 'URL',
+    ts: 'string',
+    solidity: 'string',
+    summary: 'An alias.',
+  },
 } as const;
 
 test('renders the TypeScript face: order, formula comments, literal shapes, quoting, aliases', () => {
-  const workspace = makeWorkspace(CONSTANTS);
+  const workspace = _makeWorkspace(CONSTANTS);
   try {
     const outputs = renderCleartextConfigFaces(workspace);
     assert.deepEqual(
-      outputs.map((output) => output.path),
+      outputs.map((output: RenderedOutput) => output.path),
       [
         join(workspace, 'common-vendored', 'src', 'cleartext-config-v13.ts'),
         join(
@@ -81,7 +106,10 @@ test('renders the TypeScript face: order, formula comments, literal shapes, quot
       ].join('\n'),
     );
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -94,9 +122,14 @@ test('renders the Solidity face: declared types, bare addresses, quoted strings,
       solidity: 'address',
       summary: 'An address.',
     },
-    AN_INDEX: { value: '0', ts: 'number', solidity: 'uint32', summary: 'An index.' },
+    AN_INDEX: {
+      value: '0',
+      ts: 'number',
+      solidity: 'uint32',
+      summary: 'An index.',
+    },
   };
-  const workspace = makeWorkspace(constants);
+  const workspace = _makeWorkspace(constants);
   try {
     const sol = renderCleartextConfigFaces(workspace)[1]?.content ?? '';
     assert.match(sol, /^\/\/ SPDX-License-Identifier: BSD-3-Clause-Clear\npragma solidity \^0\.8\.24;\n/);
@@ -129,12 +162,15 @@ test('renders the Solidity face: declared types, bare addresses, quoted strings,
     ].join('\n');
     assert.equal(sol.slice(sol.indexOf('library LibFhevmCleartextConfig {')), expected);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('renders the shell face: verbatim constants, alias references, deploy recipe, ZamaConfig trio', () => {
-  const workspace = makeWorkspace(CONSTANTS);
+  const workspace = _makeWorkspace(CONSTANTS);
   try {
     const sh = renderCleartextConfigFaces(workspace)[2]?.content ?? '';
     assert.match(sh, /^#!\/usr\/bin\/env bash\n# AUTO-GENERATED/);
@@ -148,55 +184,93 @@ test('renders the shell face: verbatim constants, alias references, deploy recip
     assert.match(sh, /^ZAMA_LOCAL_COPROCESSOR="0xe3a9105a3a932253A70F126eb1E3b589C643dD24"$/m);
     assert.match(sh, /^ZAMA_LOCAL_KMS_VERIFIER="0x901F8942346f7AB3a01F6D7613119Bca447Bb030"$/m);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('write mode creates every face; check mode reports identical, different and missing', () => {
-  const workspace = makeWorkspace(CONSTANTS);
+  const workspace = _makeWorkspace(CONSTANTS);
   const shFace = join(workspace, 'host-contracts-cleartext', 'v13', 'scripts', 'cleartext-config.sh');
   try {
-    const missing = generateCleartextConfig({ workspaceRoot: workspace, check: true });
+    const missing = generateCleartextConfig({
+      workspaceRoot: workspace,
+      check: true,
+    });
     assert.deepEqual(
-      missing.map((output) => output.status),
+      missing.map((output: GeneratedCleartextConfigStatus) => output.status),
       ['missing', 'missing', 'missing'],
     );
 
-    generateCleartextConfig({ workspaceRoot: workspace, check: false });
+    generateCleartextConfig({
+      workspaceRoot: workspace,
+      check: false,
+    });
     assert.match(readFileSync(shFace, 'utf8'), /AUTO-GENERATED by `fhevm-npm generate cleartext-config`/);
-    const identical = generateCleartextConfig({ workspaceRoot: workspace, check: true });
+    const identical = generateCleartextConfig({
+      workspaceRoot: workspace,
+      check: true,
+    });
     assert.deepEqual(
-      identical.map((output) => output.status),
+      identical.map((output: GeneratedCleartextConfigStatus) => output.status),
       ['identical', 'identical', 'identical'],
     );
 
     writeFileSync(shFace, 'CHAIN_ID="1"\n');
-    const drifted = generateCleartextConfig({ workspaceRoot: workspace, check: true });
+    const drifted = generateCleartextConfig({
+      workspaceRoot: workspace,
+      check: true,
+    });
     assert.deepEqual(
-      drifted.map((output) => output.status),
+      drifted.map((output: GeneratedCleartextConfigStatus) => output.status),
       ['identical', 'identical', 'different'],
     );
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('a constant scoped by `generations` reaches only those generations, and every face is complete for its own', () => {
   const constants = {
     ...CONSTANTS,
-    V14_ONLY: { value: 'kms-core-', ts: 'string', solidity: 'string', generations: ['v14'] },
-    V14_ONLY_ALIAS: { alias: 'V14_ONLY', ts: 'string', solidity: 'string', generations: ['v14'] },
+    V14_ONLY: {
+      value: 'kms-core-',
+      ts: 'string',
+      solidity: 'string',
+      generations: ['v14'],
+    },
+    V14_ONLY_ALIAS: {
+      alias: 'V14_ONLY',
+      ts: 'string',
+      solidity: 'string',
+      generations: ['v14'],
+    },
     // An alias may be narrower than its target: URL is everywhere, this alias only in `v14`.
-    NARROW_ALIAS: { alias: 'URL', ts: 'string', solidity: 'string', generations: ['v14'] },
-    BOTH_EXPLICIT: { value: '7', ts: 'number', solidity: 'uint8', generations: ['v13', 'v14'] },
+    NARROW_ALIAS: {
+      alias: 'URL',
+      ts: 'string',
+      solidity: 'string',
+      generations: ['v14'],
+    },
+    BOTH_EXPLICIT: {
+      value: '7',
+      ts: 'number',
+      solidity: 'uint8',
+      generations: ['v13', 'v14'],
+    },
   };
-  const workspace = makeWorkspace(constants, { appliesTo: { generations: ['v13', 'v14'] } });
+  const workspace = _makeWorkspace(constants, { appliesTo: { generations: ['v13', 'v14'] } });
   try {
     const outputs = renderCleartextConfigFaces(workspace);
     const rel = (path: string): string => path.slice(workspace.length + 1);
     // Three faces per generation, the TypeScript one first; no shared file anywhere.
     assert.deepEqual(
-      outputs.map((o) => rel(o.path)),
+      outputs.map((o: RenderedOutput) => rel(o.path)),
       [
         join(...tsFacePath('v13')),
         'host-contracts-cleartext/v13/pkg/src/cleartext/shared/LibFhevmCleartextConfig.sol',
@@ -206,9 +280,11 @@ test('a constant scoped by `generations` reaches only those generations, and eve
         'host-contracts-cleartext/v14/scripts/cleartext-config.sh',
       ],
     );
-    const byPath = new Map(outputs.map((o) => [rel(o.path), o.content]));
+    const byPath = new Map(outputs.map((o: RenderedOutput) => [rel(o.path), o.content]));
     const names = (content: string): string[] =>
-      [...content.matchAll(/(?:export const|internal constant|^)\s*([A-Z][A-Z0-9_]*)\s*=/gm)].map((m) => m[1] ?? '');
+      [...content.matchAll(/(?:export const|internal constant|^)\s*([A-Z][A-Z0-9_]*)\s*=/gm)].map(
+        (m: RegExpExecArray) => m[1] ?? '',
+      );
 
     // `v13`'s faces agree with each other: the unscoped set plus what names `v13`, nothing `v14`-only. (The shell
     // face also carries the deploy recipe, so it is checked for membership rather than for the exact list.)
@@ -245,16 +321,19 @@ test('a constant scoped by `generations` reaches only those generations, and eve
       /^V14_ONLY_ALIAS="\$V14_ONLY"$/m,
     );
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('an unscoped source of truth gives every generation identical faces, differing only by the name in the header', () => {
-  const workspace = makeWorkspace(CONSTANTS, { appliesTo: { generations: ['v13', 'v14'] } });
+  const workspace = _makeWorkspace(CONSTANTS, { appliesTo: { generations: ['v13', 'v14'] } });
   try {
     const outputs = renderCleartextConfigFaces(workspace);
     assert.equal(outputs.length, 6);
-    const [v13Ts, v13Sol, v13Sh, v14Ts, v14Sol, v14Sh] = outputs.map((o) => o.content);
+    const [v13Ts, v13Sol, v13Sh, v14Ts, v14Sol, v14Sh] = outputs.map((o: RenderedOutput) => o.content);
     assert.equal(v13Sol, v14Sol);
     assert.equal(v13Sh, v14Sh);
     const body = (ts: string | undefined): string => (ts ?? '').split('\n\n').slice(1).join('\n\n');
@@ -262,30 +341,118 @@ test('an unscoped source of truth gives every generation identical faces, differ
     assert.notEqual(v13Ts, v14Ts, 'the header names its generation');
     assert.match(body(v13Ts), /export const URL_ALIAS = URL;/);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('rejects a malformed source of truth instead of emitting a wrong face', () => {
-  const entry = { value: '1', ts: 'number', solidity: 'uint256' };
+  const entry = {
+    value: '1',
+    ts: 'number',
+    solidity: 'uint256',
+  };
   const cases: readonly [Record<string, unknown>, Record<string, unknown> | undefined, RegExp][] = [
-    [{ BOTH: { ...entry, alias: 'X' } }, undefined, /exactly one of "value" or "alias"/],
-    [{ DANGLING: { alias: 'MISSING', ts: 'string', solidity: 'string' } }, undefined, /not declared/],
-    [{ WIDE_STRING: { value: 'x', ts: 'string', tsEmit: 'bigint', solidity: 'string' } }, undefined, /only widen/],
-    [{ HEXY: { ...entry, value: '0x10' } }, undefined, /decimal digits/],
+    [
+      {
+        BOTH: {
+          ...entry,
+          alias: 'X',
+        },
+      },
+      undefined,
+      /exactly one of "value" or "alias"/,
+    ],
+    [
+      {
+        DANGLING: {
+          alias: 'MISSING',
+          ts: 'string',
+          solidity: 'string',
+        },
+      },
+      undefined,
+      /not declared/,
+    ],
+    [
+      {
+        WIDE_STRING: {
+          value: 'x',
+          ts: 'string',
+          tsEmit: 'bigint',
+          solidity: 'string',
+        },
+      },
+      undefined,
+      /only widen/,
+    ],
+    [
+      {
+        HEXY: {
+          ...entry,
+          value: '0x10',
+        },
+      },
+      undefined,
+      /decimal digits/,
+    ],
     [{ lower_case: entry }, undefined, /CONSTANT_CASE/],
-    [{ BAD_SOL: { ...entry, solidity: 'function' } }, undefined, /unknown "solidity" type/],
-    [{ EXPANDS: { value: 'has a $dollar', ts: 'string', solidity: 'string' } }, undefined, /cannot emit a shell/],
+    [
+      {
+        BAD_SOL: {
+          ...entry,
+          solidity: 'function',
+        },
+      },
+      undefined,
+      /unknown "solidity" type/,
+    ],
+    [
+      {
+        EXPANDS: {
+          value: 'has a $dollar',
+          ts: 'string',
+          solidity: 'string',
+        },
+      },
+      undefined,
+      /cannot emit a shell/,
+    ],
     [{}, undefined, /declares no "constants"/],
     [{ OK: entry }, { appliesTo: { generations: [] } }, /no "appliesTo.generations"/],
     [{ OK: entry }, { appliesTo: { generations: ['0.13.0'] } }, /not a generation key/],
     // Below 1.0 the name is v<minor>: `v0.15` is not one, and `v15` would be the (never released) 0.15.
     [{ OK: entry }, { appliesTo: { generations: ['v0.15'] } }, /not a generation key like 'v13' or 'v1\.0'/],
     [{ OK: entry }, { localhost: undefined }, /no "localhost" block/],
-    [{ EMPTY_SCOPE: { ...entry, generations: [] } }, undefined, /"generations" is empty/],
-    [{ DUP_SCOPE: { ...entry, generations: ['v13', 'v13'] } }, undefined, /repeats a generation/],
     [
-      { UNKNOWN_SCOPE: { ...entry, generations: ['v14'] } },
+      {
+        EMPTY_SCOPE: {
+          ...entry,
+          generations: [],
+        },
+      },
+      undefined,
+      /"generations" is empty/,
+    ],
+    [
+      {
+        DUP_SCOPE: {
+          ...entry,
+          generations: ['v13', 'v13'],
+        },
+      },
+      undefined,
+      /repeats a generation/,
+    ],
+    [
+      {
+        UNKNOWN_SCOPE: {
+          ...entry,
+          generations: ['v14'],
+        },
+      },
       undefined,
       /scoped to 'v14', which appliesTo\.generations does not list/,
     ],
@@ -293,36 +460,59 @@ test('rejects a malformed source of truth instead of emitting a wrong face', () 
     // dangles everywhere the target is absent. The narrower direction is fine and tested above.
     [
       {
-        TARGET: { ...entry, generations: ['v13'] },
-        SHARED_ALIAS: { alias: 'TARGET', ts: 'number', solidity: 'uint256' },
+        TARGET: {
+          ...entry,
+          generations: ['v13'],
+        },
+        SHARED_ALIAS: {
+          alias: 'TARGET',
+          ts: 'number',
+          solidity: 'uint256',
+        },
       },
       undefined,
       /aliases TARGET, which is not declared everywhere SHARED_ALIAS is/,
     ],
   ];
   for (const [constants, overrides, message] of cases) {
-    const workspace = makeWorkspace(constants, overrides);
+    const workspace = _makeWorkspace(constants, overrides);
     try {
       assert.throws(() => renderCleartextConfigFaces(workspace), message);
     } finally {
-      rmSync(workspace, { recursive: true, force: true });
+      rmSync(workspace, {
+        recursive: true,
+        force: true,
+      });
     }
   }
 });
 
 test('renders the doc page of each product with a docs folder: chain, addresses, deployer, every constant', () => {
-  const workspace = makeWorkspace(CONSTANTS, {
+  const workspace = _makeWorkspace(CONSTANTS, {
     appliesTo: { generations: ['v13', 'v14'] },
     localhost: {
       ...LOCALHOST,
       chainId: { value: '31337' },
-      DEPLOYER_ADDRESS: { ...LOCALHOST.DEPLOYER_ADDRESS, derivation: "the account at m/44'/60'/0'/0/5 of MNEMONIC" },
+      DEPLOYER_ADDRESS: {
+        ...LOCALHOST.DEPLOYER_ADDRESS,
+        derivation: "the account at m/44'/60'/0'/0/5 of MNEMONIC",
+      },
       generations: {
         '0.14.0': {
           nonces: {
-            primary: [{ nonce: 1, address: '0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D', role: 'ACL_ADDRESS' }],
+            primary: [
+              {
+                nonce: 1,
+                address: '0x50157CFfD6bBFA2DECe204a89ec419c23ef5755D',
+                role: 'ACL_ADDRESS',
+              },
+            ],
             secondary: [
-              { nonce: 9, address: '0xded0D2a71268DC12622BdD1b55d68a1CB5662327', role: 'CLEARTEXT_ARITHMETIC_ADDRESS' },
+              {
+                nonce: 9,
+                address: '0xded0D2a71268DC12622BdD1b55d68a1CB5662327',
+                role: 'CLEARTEXT_ARITHMETIC_ADDRESS',
+              },
             ],
           },
         },
@@ -340,8 +530,9 @@ test('renders the doc page of each product with a docs folder: chain, addresses,
     }
     const faces = renderCleartextConfigFaces(workspace);
     const page = (folder: string) =>
-      faces.find((face) => face.path === join(workspace, folder, 'docs', 'reference', 'cleartext-constants.md'))
-        ?.content;
+      faces.find(
+        (face: RenderedOutput) => face.path === join(workspace, folder, 'docs', 'reference', 'cleartext-constants.md'),
+      )?.content;
 
     const forge = page('foundry/forge-fhevm-std');
     assert.ok(forge !== undefined, 'the forge page is a face');
@@ -356,15 +547,25 @@ test('renders the doc page of each product with a docs folder: chain, addresses,
     assert.match(forge, /\| `CHAIN_ID` \| `100733346448153` \| The chain id\. Derived as `uint48\(/);
     assert.match(page('hardhat/v3/plugin') ?? '', /`@fhevm\/hardhat-plugin-v3`/);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('a product with no docs folder gets no doc page', () => {
-  const workspace = makeWorkspace(CONSTANTS);
+  const workspace = _makeWorkspace(CONSTANTS);
   try {
-    assert.ok(renderCleartextConfigFaces(workspace).every((face) => !face.path.endsWith('cleartext-constants.md')));
+    assert.ok(
+      renderCleartextConfigFaces(workspace).every(
+        (face: RenderedOutput) => !face.path.endsWith('cleartext-constants.md'),
+      ),
+    );
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });

@@ -1,17 +1,24 @@
+import type { NpmjsCheckedEntry, PackageVersionEntry } from '../base/package-versions.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { formatPackageVersions, packageVersionEntries, withCentralVersions } from '../base/package-versions.ts';
 import { loadedPackage } from './helpers.ts';
 
 const packages = [
   loadedPackage(
     './b/pkg',
-    { kind: 'published', name: '@fhevm/b', member: true },
+    {
+      kind: 'published',
+      name: '@fhevm/b',
+      member: true,
+    },
     {
       name: '@fhevm/b',
       version: '1.2.3',
-      repository: { type: 'git', url: 'git+https://github.com/zama-ai/b-local.git' },
+      repository: {
+        type: 'git',
+        url: 'git+https://github.com/zama-ai/b-local.git',
+      },
     },
   ),
   loadedPackage(
@@ -23,20 +30,40 @@ const packages = [
       distribution: ['mirror'],
       mirror: { repository: 'https://github.com/zama-ai/template' },
     },
-    { name: 'template', version: '0.0.0' },
+    {
+      name: 'template',
+      version: '0.0.0',
+    },
   ),
   loadedPackage(
     './c/pkg',
-    { kind: 'published', name: '@fhevm/c', member: false, mirror: { repository: 'https://github.com/zama-ai/c' } },
-    { name: '@fhevm/c', version: '0.13.0' },
+    {
+      kind: 'published',
+      name: '@fhevm/c',
+      member: false,
+      mirror: { repository: 'https://github.com/zama-ai/c' },
+    },
+    {
+      name: '@fhevm/c',
+      version: '0.13.0',
+    },
   ),
-  loadedPackage('./a', { kind: 'dev', name: '@fhevm/a-dev', private: true, member: true }, { name: '@fhevm/a-dev' }),
+  loadedPackage(
+    './a',
+    {
+      kind: 'dev',
+      name: '@fhevm/a-dev',
+      private: true,
+      member: true,
+    },
+    { name: '@fhevm/a-dev' },
+  ),
 ];
 
 test('only published payloads are listed, sorted by key, with their channels', () => {
   const entries = packageVersionEntries(packages);
   assert.deepEqual(
-    entries.map((e) => [e.key, e.name, e.version, e.channels.join('+'), e.mirrorRepository]),
+    entries.map((e: PackageVersionEntry) => [e.key, e.name, e.version, e.channels.join('+'), e.mirrorRepository]),
     [
       ['./a/pkg', 'template', '0.0.0', 'mirror', 'https://github.com/zama-ai/template'],
       ['./b/pkg', '@fhevm/b', '1.2.3', 'npm', undefined],
@@ -69,36 +96,62 @@ test('the central column appears beside the derived version once sdk/versions.js
 
 test('--check-npmjs classifies each npm-distributed entry from the registry answer', async () => {
   const { checkNpmjs, formatCheckedPackageVersions, npmjsPackageUrl } = await import('../base/package-versions.ts');
-  const registry: Record<string, { status: number; body: unknown }> = {
+  const registry: Record<
+    string,
+    {
+      status: number;
+      body: unknown;
+    }
+  > = {
     [npmjsPackageUrl('@fhevm/b')]: {
       status: 200,
       body: {
         'dist-tags': { latest: '1.2.3' },
         time: { '1.2.3': '2026-01-31T13:15:05.139Z' },
         versions: {
-          '1.2.3': { gitHead: 'abc123', repository: { type: 'git', url: 'git+https://github.com/zama-ai/b.git' } },
+          '1.2.3': {
+            gitHead: 'abc123',
+            repository: {
+              type: 'git',
+              url: 'git+https://github.com/zama-ai/b.git',
+            },
+          },
         },
       },
     },
     [npmjsPackageUrl('@fhevm/c')]: {
       status: 200,
-      body: { 'dist-tags': { latest: '0.12.0' }, versions: { '0.12.0': {} } },
+      body: {
+        'dist-tags': { latest: '0.12.0' },
+        versions: { '0.12.0': {} },
+      },
     },
   };
   const seen: string[] = [];
-  const fetchRegistry = (url: string): Promise<{ status: number; json: () => Promise<unknown> }> => {
+  const fetchRegistry = (
+    url: string,
+  ): Promise<{
+    status: number;
+    json: () => Promise<unknown>;
+  }> => {
     seen.push(url);
     const answer = registry[url];
     return Promise.resolve(
       answer === undefined
-        ? { status: 404, json: () => Promise.resolve({}) }
-        : { status: answer.status, json: () => Promise.resolve(answer.body) },
+        ? {
+            status: 404,
+            json: () => Promise.resolve({}),
+          }
+        : {
+            status: answer.status,
+            json: () => Promise.resolve(answer.body),
+          },
     );
   };
 
   const checked = await checkNpmjs(packageVersionEntries(packages), fetchRegistry);
   assert.deepEqual(
-    checked.map((e) => [e.key, e.npmjs]),
+    checked.map((e: NpmjsCheckedEntry) => [e.key, e.npmjs]),
     [
       ['./a/pkg', undefined], // mirror-only: not asked
       [
@@ -111,20 +164,49 @@ test('--check-npmjs classifies each npm-distributed entry from the registry answ
           publishedAt: '2026-01-31T13:15:05.139Z',
         },
       ],
-      ['./c/pkg', { kind: 'unpublished', latest: '0.12.0' }],
+      [
+        './c/pkg',
+        {
+          kind: 'unpublished',
+          latest: '0.12.0',
+        },
+      ],
     ],
   );
   // Scoped names are encoded for the registry path; mirror-only payloads never reach it.
   assert.deepEqual(seen, ['https://registry.npmjs.org/%40fhevm%2Fb', 'https://registry.npmjs.org/%40fhevm%2Fc']);
 
-  const unknown = await checkNpmjs([{ key: './x', name: 'nope', version: '1.0.0', channels: ['npm'] }], () =>
-    Promise.resolve({ status: 404, json: () => Promise.resolve({}) }),
+  const unknown = await checkNpmjs(
+    [
+      {
+        key: './x',
+        name: 'nope',
+        version: '1.0.0',
+        channels: ['npm'],
+      },
+    ],
+    () =>
+      Promise.resolve({
+        status: 404,
+        json: () => Promise.resolve({}),
+      }),
   );
   assert.deepEqual(unknown[0]?.npmjs, { kind: 'unknown-package' });
-  const failing = await checkNpmjs([{ key: './x', name: 'nope', version: '1.0.0', channels: ['npm'] }], () =>
-    Promise.reject(new Error('offline')),
+  const failing = await checkNpmjs(
+    [
+      {
+        key: './x',
+        name: 'nope',
+        version: '1.0.0',
+        channels: ['npm'],
+      },
+    ],
+    () => Promise.reject(new Error('offline')),
   );
-  assert.deepEqual(failing[0]?.npmjs, { kind: 'error', detail: 'offline' });
+  assert.deepEqual(failing[0]?.npmjs, {
+    kind: 'error',
+    detail: 'offline',
+  });
 
   const lines = formatCheckedPackageVersions(checked).split('\n');
   assert.match(

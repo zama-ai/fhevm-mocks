@@ -37,7 +37,7 @@ const MAJOR_RE = /MAJOR_VERSION\s*=\s*(\d+)/;
 const MINOR_RE = /MINOR_VERSION\s*=\s*(\d+)/;
 const PATCH_RE = /PATCH_VERSION\s*=\s*(\d+)/;
 
-type ReadVendoredVersionsInput = {
+export type ReadVendoredVersionsInput = {
   readonly workspaceRoot: string;
   /** The vendored contracts directory, absolute. */
   readonly directory: string;
@@ -52,7 +52,7 @@ type ReadVendoredVersionsInput = {
 export function readVendoredVersions(input: ReadVendoredVersionsInput): ReadonlyMap<string, VendoredVersion> {
   const versions = new Map<string, VendoredVersion>();
 
-  for (const path of solFilesUnder(input.directory)) {
+  for (const path of _solFilesUnder(input.directory)) {
     const source = readFileSync(path, 'utf8');
     const name = CONTRACT_NAME_RE.exec(source)?.[1];
 
@@ -107,11 +107,11 @@ export function contractKeyOf(name: string): string {
   return name.charAt(0).toLowerCase() + name.slice(1);
 }
 
-function solFilesUnder(directory: string): readonly string[] {
+function _solFilesUnder(directory: string): readonly string[] {
   return readdirSync(directory).flatMap((entry: string) => {
     const path = join(directory, entry);
 
-    if (statSync(path).isDirectory()) return solFilesUnder(path);
+    if (statSync(path).isDirectory()) return _solFilesUnder(path);
 
     return entry.endsWith('.sol') ? [path] : [];
   });
@@ -166,10 +166,10 @@ export async function inspectHostContractVersions(
   for (const key of input.hosts) {
     const violation = (message: string): Violation => ({
       rule: 'NR-114',
-      packageKey: keyOf(key),
+      packageKey: _keyOf(key),
       message,
     });
-    const host = hostOf({
+    const host = _hostOf({
       key,
       chainsConfig: input.chainsConfig,
     });
@@ -198,7 +198,7 @@ export async function inspectHostContractVersions(
     if (url === undefined) {
       violations.push(
         violation(
-          missingRpcMessage({
+          _missingRpcMessage({
             chainId: host.chainId,
             variable: input.rpcVariableOf(host.chainId),
           }),
@@ -216,7 +216,7 @@ export async function inspectHostContractVersions(
     }
 
     try {
-      const found = await readVersions({
+      const found = await _readVersions({
         host,
         vendored: input.vendored,
         url,
@@ -231,13 +231,13 @@ export async function inspectHostContractVersions(
   }
 
   return {
-    checkedKeys: input.hosts.map(keyOf),
+    checkedKeys: input.hosts.map(_keyOf),
     proofs,
     violations,
   };
 }
 
-function keyOf(key: string): string {
+function _keyOf(key: string): string {
   return `./fhevm-chains.config.json#${key}`;
 }
 
@@ -246,7 +246,7 @@ type MissingRpcMessageInput = {
   readonly variable: string | undefined;
 };
 
-function missingRpcMessage(input: MissingRpcMessageInput): string {
+function _missingRpcMessage(input: MissingRpcMessageInput): string {
   if (input.variable === undefined) {
     return (
       `the test engine knows no RPC URL variable for chain ${String(input.chainId)}: add one to ` +
@@ -272,8 +272,10 @@ type HostOfInput = {
   readonly chainsConfig: unknown;
 };
 
-/** The chain id and the contract addresses of a host of fhevm-chains.config.json, or the reason there are none. */
-function hostOf(input: HostOfInput): Host | string {
+/**
+ * The chain id and the contract addresses of a host of fhevm-chains.config.json, or the reason there are none.
+ */
+function _hostOf(input: HostOfInput): Host | string {
   const [group = '', name = ''] = input.key.split('.');
   const networks = isPlainObject(input.chainsConfig) ? input.chainsConfig.networks : undefined;
   const network = isPlainObject(networks) ? networks[group] : undefined;
@@ -319,7 +321,7 @@ type ReadVersionsResult = {
   readonly problems: readonly string[];
 };
 
-async function readVersions(input: ReadVersionsInput): Promise<ReadVersionsResult> {
+async function _readVersions(input: ReadVersionsInput): Promise<ReadVersionsResult> {
   const { host } = input;
   const chainId = hexToNumber(
     await input.rpc({
@@ -347,12 +349,12 @@ async function readVersions(input: ReadVersionsInput): Promise<ReadVersionsResul
   const problems: string[] = [];
 
   for (const [name, address] of host.addresses) {
-    // hostOf's caller has already failed every contract without a vendored version.
+    // _hostOf's caller has already failed every contract without a vendored version.
     const expected = input.vendored.get(name);
 
     if (expected === undefined) continue;
 
-    const answer = await getVersion({
+    const answer = await _getVersion({
       url: input.url,
       rpc: input.rpc,
       address,
@@ -389,13 +391,18 @@ type GetVersionInput = {
 };
 
 type GetVersionAnswer =
-  { readonly kind: 'version'; readonly version: string } | { readonly kind: 'reverts' } | { readonly kind: 'nothing' };
+  | {
+      readonly kind: 'version';
+      readonly version: string;
+    }
+  | { readonly kind: 'reverts' }
+  | { readonly kind: 'nothing' };
 
 /**
  * One `eth_call` of `getVersion()` at the block. A revert, or an empty answer, is a wrong contract, not an RPC
  * failure: the caller reports it as a problem of the contract.
  */
-async function getVersion(input: GetVersionInput): Promise<GetVersionAnswer> {
+async function _getVersion(input: GetVersionInput): Promise<GetVersionAnswer> {
   let data: unknown;
 
   try {

@@ -3,7 +3,8 @@
 // existed. safe-chain refuses any version younger than its minimum package age (48 hours by default); a version
 // both commands accept is therefore one safe-chain lets through.
 
-import { compareVersions, isPrerelease, parseVersion, type ParsedVersion } from './semver.ts';
+import type { ParsedVersion } from './semver.ts';
+import { compareVersions, isPrerelease, parseVersion } from './semver.ts';
 
 const NPMJS_REGISTRY = 'https://registry.npmjs.org';
 
@@ -29,7 +30,7 @@ export function ageInHours(publishedAt: string, now: Date = new Date()): number 
 }
 
 /** The full packument: the abbreviated one npm installs from carries no publish time. */
-export const fetchPackument: PackumentFetch = async (name) => {
+export const fetchPackument: PackumentFetch = async (name: string) => {
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
@@ -43,21 +44,23 @@ export const fetchPackument: PackumentFetch = async (name) => {
       lastError = error;
     }
   }
-  throw new Error(`registry.npmjs.org: cannot read '${name}': ${errorMessage(lastError)}`);
+  throw new Error(`registry.npmjs.org: cannot read '${name}': ${_errorMessage(lastError)}`);
 };
 
-/** Keeps only what the commands need, so a 15 MB packument is not held whole. */
+/**
+ * Keeps only what the commands need, so a 15 MB packument is not held whole.
+ */
 export function toPackument(name: string, body: unknown): Packument {
   const record = (value: unknown): Record<string, unknown> =>
     typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
   const time = Object.fromEntries(
     Object.entries(record(record(body).time)).filter(
-      (entry): entry is [string, string] => typeof entry[1] === 'string',
+      (entry: [string, unknown]): entry is [string, string] => typeof entry[1] === 'string',
     ),
   );
   const versions = record(record(body).versions);
   const deprecated = new Set(
-    Object.entries(versions).flatMap(([version, meta]) =>
+    Object.entries(versions).flatMap(([version, meta]: [string, unknown]) =>
       typeof record(meta).deprecated === 'string' ? [version] : [],
     ),
   );
@@ -71,7 +74,9 @@ export function toPackument(name: string, body: unknown): Packument {
   };
 }
 
-/** Fetches every name once, at most `concurrency` at a time. A failed fetch rejects the whole batch. */
+/**
+ * Fetches every name once, at most `concurrency` at a time. A failed fetch rejects the whole batch.
+ */
 export async function fetchPackuments(
   names: Iterable<string>,
   fetchOne: PackumentFetch,
@@ -87,16 +92,33 @@ export async function fetchPackuments(
 }
 
 /** A `^x.y.z` or `~x.y.z` spec: the only kind `update dependencies` moves. */
-export type FloorRange = { readonly operator: '^' | '~'; readonly floor: ParsedVersion; readonly text: string };
+export type FloorRange = {
+  readonly operator: '^' | '~';
+  readonly floor: ParsedVersion;
+  readonly text: string;
+};
 
 export function parseFloorRange(spec: string): FloorRange | undefined {
   const match = /^([\^~])(\d+\.\d+\.\d+)$/.exec(spec);
   if (match === null) return undefined;
   const floor = parseVersion(match[2] ?? '');
-  return floor === undefined ? undefined : { operator: match[1] as '^' | '~', floor, text: match[2] ?? '' };
+  return floor === undefined
+    ? undefined
+    : {
+        operator: match[1] as '^' | '~',
+        floor,
+        text: match[2] ?? '',
+      };
 }
 
-/** npm's `^`/`~` semantics: `^1.2.3` <2, `^0.2.3` <0.3, `^0.0.3` <0.0.4, `~1.2.3` <1.3. No prerelease. */
+type ParsedRelease = {
+  readonly version: string;
+  readonly parsed: ParsedVersion;
+};
+
+/**
+ * npm's `^`/`~` semantics: `^1.2.3` <2, `^0.2.3` <0.3, `^0.0.3` <0.0.4, `~1.2.3` <1.3. No prerelease.
+ */
 export function satisfiesFloorRange(candidate: ParsedVersion, range: FloorRange): boolean {
   if (isPrerelease(candidate) || compareVersions(candidate, range.floor) < 0) return false;
   const { floor } = range;
@@ -113,7 +135,7 @@ export function satisfiesFloorRange(candidate: ParsedVersion, range: FloorRange)
  * version in range is older than the cutoff.
  */
 export function pickBefore(packument: Packument, range: FloorRange, cutoff: Date): string | undefined {
-  const inRange = packument.versions.filter((version) => {
+  const inRange = packument.versions.filter((version: string) => {
     const parsed = parseVersion(version);
     const publishedAt = packument.time[version];
     return (
@@ -123,14 +145,17 @@ export function pickBefore(packument: Packument, range: FloorRange, cutoff: Date
       Date.parse(publishedAt) <= cutoff.getTime()
     );
   });
-  const supported = inRange.filter((version) => !packument.deprecated.has(version));
+  const supported = inRange.filter((version: string) => !packument.deprecated.has(version));
   const eligible = supported.length > 0 ? supported : inRange;
   if (packument.latest !== undefined && eligible.includes(packument.latest)) return packument.latest;
   return eligible
-    .map((version) => ({ version, parsed: parseVersion(version) as ParsedVersion }))
-    .sort((left, right) => compareVersions(right.parsed, left.parsed))[0]?.version;
+    .map((version: string) => ({
+      version,
+      parsed: parseVersion(version) as ParsedVersion,
+    }))
+    .sort((left: ParsedRelease, right: ParsedRelease) => compareVersions(right.parsed, left.parsed))[0]?.version;
 }
 
-function errorMessage(error: unknown): string {
+function _errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { parseCliOptions } from '../cli-options.ts';
 
 test('global verbosity counts -v through -vvvv and caps additional flags', () => {

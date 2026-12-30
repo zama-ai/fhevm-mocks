@@ -12,7 +12,9 @@ export type LinePrefixerInput = {
   readonly write: (line: string) => void;
 };
 
-/** One prefixer serves one stream: it keeps the unfinished line, and the unfinished character, of that stream. */
+/**
+ * One prefixer serves one stream: it keeps the unfinished line, and the unfinished character, of that stream.
+ */
 export function linePrefixer(input: LinePrefixerInput): LinePrefixer {
   const decoder = new StringDecoder('utf8');
   let pending = '';
@@ -26,7 +28,7 @@ export function linePrefixer(input: LinePrefixerInput): LinePrefixer {
   };
 
   return {
-    push: (chunk) => takeLines(decoder.write(chunk)),
+    push: (chunk: Buffer<ArrayBufferLike>) => takeLines(decoder.write(chunk)),
     flush: () => {
       takeLines(decoder.end());
 
@@ -37,7 +39,9 @@ export function linePrefixer(input: LinePrefixerInput): LinePrefixer {
   };
 }
 
-/** A duration for a person to read, such as `2.0s`. */
+/**
+ * A duration for a person to read, such as `2.0s`.
+ */
 export function formatDuration(milliseconds: number): string {
   return `${(milliseconds / 1000).toFixed(1)}s`;
 }

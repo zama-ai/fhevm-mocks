@@ -1,6 +1,6 @@
+import type { ApiContract, ApiFunction } from '../base/forge-std-api.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import {
   apiOfSourceUnit,
   commentAbove,
@@ -27,10 +27,10 @@ type FunctionSpec = {
   readonly offset: number;
 };
 
-function parameterList(parameters: readonly (readonly [string, string])[]): object {
+function _parameterList(parameters: readonly (readonly [string, string])[]): object {
   return {
     nodeType: 'ParameterList',
-    parameters: parameters.map(([type, name]) => ({
+    parameters: parameters.map(([type, name]: readonly [string, string]) => ({
       nodeType: 'VariableDeclaration',
       name,
       typeDescriptions: { typeString: type },
@@ -38,31 +38,41 @@ function parameterList(parameters: readonly (readonly [string, string])[]): obje
   };
 }
 
-function functionNode(spec: FunctionSpec): object {
+function _functionNode(spec: FunctionSpec): object {
   return {
     nodeType: 'FunctionDefinition',
     kind: spec.kind ?? 'function',
     name: spec.name,
     visibility: spec.visibility,
     stateMutability: spec.stateMutability ?? 'nonpayable',
-    parameters: parameterList(spec.parameters ?? []),
-    returnParameters: parameterList(spec.returns ?? []),
+    parameters: _parameterList(spec.parameters ?? []),
+    returnParameters: _parameterList(spec.returns ?? []),
     src: `${String(spec.offset)}:10:0`,
   };
 }
 
-function contractNode(name: string, abstract: boolean, functions: readonly FunctionSpec[]): object {
+function _contractNode(name: string, abstract: boolean, functions: readonly FunctionSpec[]): object {
   return {
     nodeType: 'ContractDefinition',
     name,
     abstract,
     contractKind: 'contract',
-    nodes: [{ nodeType: 'StructDefinition', name: 'NotAFunction' }, ...functions.map(functionNode)],
+    nodes: [
+      {
+        nodeType: 'StructDefinition',
+        name: 'NotAFunction',
+      },
+      ...functions.map(_functionNode),
+    ],
   };
 }
 
-function sourceUnit(...contracts: object[]): object {
-  return { nodeType: 'SourceUnit', absolutePath: SOURCE_PATH, nodes: [{ nodeType: 'PragmaDirective' }, ...contracts] };
+function _sourceUnit(...contracts: object[]): object {
+  return {
+    nodeType: 'SourceUnit',
+    absolutePath: SOURCE_PATH,
+    nodes: [{ nodeType: 'PragmaDirective' }, ...contracts],
+  };
 }
 
 /** Three lines: offsets 0, 10 and 20 are on lines 1, 2 and 3. */
@@ -71,8 +81,8 @@ const SOURCE_TEXT = '123456789\n123456789\n123456789\n';
 ////////////////////////////////////////////////////////////////////////////////
 
 test('lists the public and internal functions of each contract, with their types, and no private one', () => {
-  const ast = sourceUnit(
-    contractNode('StdFhevmThing', true, [
+  const ast = _sourceUnit(
+    _contractNode('StdFhevmThing', true, [
       {
         name: 'encryptBool',
         visibility: 'internal',
@@ -83,13 +93,32 @@ test('lists the public and internal functions of each contract, with their types
         returns: [['ebool', 'handle']],
         offset: 0,
       },
-      { name: 'version', visibility: 'public', stateMutability: 'pure', returns: [['string memory', '']], offset: 10 },
-      { name: 'helper', visibility: 'private', offset: 20 },
-      { name: '', kind: 'constructor', visibility: 'internal', offset: 20 },
+      {
+        name: 'version',
+        visibility: 'public',
+        stateMutability: 'pure',
+        returns: [['string memory', '']],
+        offset: 10,
+      },
+      {
+        name: 'helper',
+        visibility: 'private',
+        offset: 20,
+      },
+      {
+        name: '',
+        kind: 'constructor',
+        visibility: 'internal',
+        offset: 20,
+      },
     ]),
   );
 
-  const api = apiOfSourceUnit({ ast, sourcePath: SOURCE_PATH, sourceText: SOURCE_TEXT });
+  const api = apiOfSourceUnit({
+    ast,
+    sourcePath: SOURCE_PATH,
+    sourceText: SOURCE_TEXT,
+  });
 
   assert.deepEqual(api.violations, []);
   assert.deepEqual(api.contracts, [
@@ -105,10 +134,21 @@ test('lists the public and internal functions of each contract, with their types
           visibility: 'internal',
           stateMutability: 'nonpayable',
           parameters: [
-            { name: 'value', type: 'bool' },
-            { name: 'contractAddress', type: 'address' },
+            {
+              name: 'value',
+              type: 'bool',
+            },
+            {
+              name: 'contractAddress',
+              type: 'address',
+            },
           ],
-          returns: [{ name: 'handle', type: 'ebool' }],
+          returns: [
+            {
+              name: 'handle',
+              type: 'ebool',
+            },
+          ],
           line: 1,
           natspec: {},
         },
@@ -119,7 +159,12 @@ test('lists the public and internal functions of each contract, with their types
           visibility: 'public',
           stateMutability: 'pure',
           parameters: [],
-          returns: [{ name: '', type: 'string memory' }],
+          returns: [
+            {
+              name: '',
+              type: 'string memory',
+            },
+          ],
           line: 2,
           natspec: {},
         },
@@ -130,15 +175,35 @@ test('lists the public and internal functions of each contract, with their types
 });
 
 test('groups the functions by contract, each with only the functions it declares', () => {
-  const ast = sourceUnit(
-    contractNode('StdFhevmA', true, [{ name: 'a', visibility: 'internal', offset: 0 }]),
-    contractNode('StdFhevmB', false, [{ name: 'b', visibility: 'external', offset: 10 }]),
+  const ast = _sourceUnit(
+    _contractNode('StdFhevmA', true, [
+      {
+        name: 'a',
+        visibility: 'internal',
+        offset: 0,
+      },
+    ]),
+    _contractNode('StdFhevmB', false, [
+      {
+        name: 'b',
+        visibility: 'external',
+        offset: 10,
+      },
+    ]),
   );
 
-  const api = apiOfSourceUnit({ ast, sourcePath: SOURCE_PATH, sourceText: SOURCE_TEXT });
+  const api = apiOfSourceUnit({
+    ast,
+    sourcePath: SOURCE_PATH,
+    sourceText: SOURCE_TEXT,
+  });
 
   assert.deepEqual(
-    api.contracts.map(({ name, abstract, functions }) => [name, abstract, functions.map((one) => one.name)]),
+    api.contracts.map(({ name, abstract, functions }: ApiContract) => [
+      name,
+      abstract,
+      functions.map((one: ApiFunction) => one.name),
+    ]),
     [
       ['StdFhevmA', true, ['a']],
       ['StdFhevmB', false, ['b']],
@@ -147,17 +212,41 @@ test('groups the functions by contract, each with only the functions it declares
 });
 
 test('a public, external or internal function named with a "_" prefix is a violation: "_" is for private ones', () => {
-  const ast = sourceUnit(
-    contractNode('StdFhevmThing', true, [
-      { name: '_internalHelper', visibility: 'internal', offset: 0 },
-      { name: '_publicHelper', visibility: 'public', offset: 10 },
-      { name: '_externalHelper', visibility: 'external', offset: 10 },
-      { name: '_privateHelper', visibility: 'private', offset: 20 },
-      { name: 'fine', visibility: 'internal', offset: 20 },
+  const ast = _sourceUnit(
+    _contractNode('StdFhevmThing', true, [
+      {
+        name: '_internalHelper',
+        visibility: 'internal',
+        offset: 0,
+      },
+      {
+        name: '_publicHelper',
+        visibility: 'public',
+        offset: 10,
+      },
+      {
+        name: '_externalHelper',
+        visibility: 'external',
+        offset: 10,
+      },
+      {
+        name: '_privateHelper',
+        visibility: 'private',
+        offset: 20,
+      },
+      {
+        name: 'fine',
+        visibility: 'internal',
+        offset: 20,
+      },
     ]),
   );
 
-  const api = apiOfSourceUnit({ ast, sourcePath: SOURCE_PATH, sourceText: SOURCE_TEXT });
+  const api = apiOfSourceUnit({
+    ast,
+    sourcePath: SOURCE_PATH,
+    sourceText: SOURCE_TEXT,
+  });
 
   assert.deepEqual(api.violations, [
     `${SOURCE_PATH}:1 StdFhevmThing._internalHelper is internal and starts with "_": the prefix is for private functions only`,
@@ -176,7 +265,10 @@ test('NatSpec: untagged text is the notice, and @notice, @dev, @param and @retur
     {
       notice: 'Encrypts a bool for a contract.',
       dev: 'Reads the current stack, then the input verifier.',
-      params: { value: 'The cleartext.', contractAddress: 'The contract that receives it.' },
+      params: {
+        value: 'The cleartext.',
+        contractAddress: 'The contract that receives it.',
+      },
       returns: ['handle The external handle.', 'proof The input proof.'],
     },
   );
@@ -184,15 +276,31 @@ test('NatSpec: untagged text is the notice, and @notice, @dev, @param and @retur
 });
 
 test('a function and a contract carry their NatSpec when the source has some', () => {
-  const ast = sourceUnit({
-    ...contractNode('StdFhevmThing', true, [{ name: 'f', visibility: 'internal', offset: 0 }]),
-    documentation: { nodeType: 'StructuredDocumentation', text: ' @notice Encrypt inputs.' },
+  const ast = _sourceUnit({
+    ..._contractNode('StdFhevmThing', true, [
+      {
+        name: 'f',
+        visibility: 'internal',
+        offset: 0,
+      },
+    ]),
+    documentation: {
+      nodeType: 'StructuredDocumentation',
+      text: ' @notice Encrypt inputs.',
+    },
   });
   const withDoc = ast as { nodes: { nodes?: object[] }[] };
   const contract = withDoc.nodes[1] as { nodes: Record<string, unknown>[] };
-  contract.nodes[1]!['documentation'] = { nodeType: 'StructuredDocumentation', text: ' @notice Does f.' };
+  contract.nodes[1]!['documentation'] = {
+    nodeType: 'StructuredDocumentation',
+    text: ' @notice Does f.',
+  };
 
-  const api = apiOfSourceUnit({ ast, sourcePath: SOURCE_PATH, sourceText: SOURCE_TEXT });
+  const api = apiOfSourceUnit({
+    ast,
+    sourcePath: SOURCE_PATH,
+    sourceText: SOURCE_TEXT,
+  });
 
   assert.deepEqual(api.contracts[0]?.natspec, { notice: 'Encrypt inputs.' });
   assert.deepEqual(api.contracts[0]?.functions[0]?.natspec, { notice: 'Does f.' });
@@ -214,21 +322,37 @@ test('the declaration is the source text of the header, without modifiers, on on
   const start = source.indexOf('function f');
   const bodyStart = source.indexOf('{\n        out');
   const end = source.indexOf('    }\n}') + 5;
-  const ast = sourceUnit({
+  const ast = _sourceUnit({
     nodeType: 'ContractDefinition',
     name: 'C',
     abstract: true,
     nodes: [
       {
-        ...functionNode({ name: 'f', visibility: 'internal', offset: start }),
+        ..._functionNode({
+          name: 'f',
+          visibility: 'internal',
+          offset: start,
+        }),
         src: `${String(start)}:${String(end - start)}:0`,
-        body: { nodeType: 'Block', src: `${String(bodyStart)}:${String(end - bodyStart)}:0` },
-        modifiers: [{ nodeType: 'ModifierInvocation', src: `${String(source.indexOf('unmetered'))}:9:0` }],
+        body: {
+          nodeType: 'Block',
+          src: `${String(bodyStart)}:${String(end - bodyStart)}:0`,
+        },
+        modifiers: [
+          {
+            nodeType: 'ModifierInvocation',
+            src: `${String(source.indexOf('unmetered'))}:9:0`,
+          },
+        ],
       },
     ],
   });
 
-  const api = apiOfSourceUnit({ ast, sourcePath: SOURCE_PATH, sourceText: source });
+  const api = apiOfSourceUnit({
+    ast,
+    sourcePath: SOURCE_PATH,
+    sourceText: source,
+  });
 
   assert.equal(
     api.contracts[0]?.functions[0]?.declaration,
@@ -238,7 +362,10 @@ test('the declaration is the source text of the header, without modifiers, on on
 
 test('NatSpec @param splits the name from the text on any run of white space', () => {
   assert.deepEqual(natSpecOf(' @param value  Two  spaces.\n @param other\tA tab.'), {
-    params: { value: 'Two  spaces.', other: 'A tab.' },
+    params: {
+      value: 'Two  spaces.',
+      other: 'A tab.',
+    },
   });
 });
 
@@ -251,30 +378,65 @@ test('a parameter type is its source text, with its data location, when the AST 
     src: `${String(source.indexOf(text))}:${String(text.length)}:0`,
   });
   const node = {
-    ...functionNode({ name: 'f', visibility: 'internal', offset: 0 }),
+    ..._functionNode({
+      name: 'f',
+      visibility: 'internal',
+      offset: 0,
+    }),
     src: `0:${String(source.length)}:0`,
     parameters: {
       nodeType: 'ParameterList',
       parameters: [declaration('TypedValue memory a', 'a', 'struct TypedValue'), declaration('uint256', '', 'uint256')],
     },
-    returnParameters: { nodeType: 'ParameterList', parameters: [declaration('bytes memory out', 'out', 'bytes')] },
+    returnParameters: {
+      nodeType: 'ParameterList',
+      parameters: [declaration('bytes memory out', 'out', 'bytes')],
+    },
   };
-  const ast = sourceUnit({ nodeType: 'ContractDefinition', name: 'C', abstract: true, nodes: [node] });
+  const ast = _sourceUnit({
+    nodeType: 'ContractDefinition',
+    name: 'C',
+    abstract: true,
+    nodes: [node],
+  });
 
-  const fn = apiOfSourceUnit({ ast, sourcePath: SOURCE_PATH, sourceText: source }).contracts[0]?.functions[0];
+  const fn = apiOfSourceUnit({
+    ast,
+    sourcePath: SOURCE_PATH,
+    sourceText: source,
+  }).contracts[0]?.functions[0];
 
   assert.deepEqual(fn?.parameters, [
-    { name: 'a', type: 'TypedValue memory' },
-    { name: '', type: 'uint256' },
+    {
+      name: 'a',
+      type: 'TypedValue memory',
+    },
+    {
+      name: '',
+      type: 'uint256',
+    },
   ]);
-  assert.deepEqual(fn?.returns, [{ name: 'out', type: 'bytes memory' }]);
+  assert.deepEqual(fn?.returns, [
+    {
+      name: 'out',
+      type: 'bytes memory',
+    },
+  ]);
 });
 
 test('the API tag of a function is its `@custom:api <id>`, absent when the function has none', () => {
-  const ast = sourceUnit(
-    contractNode('StdFhevmThing', true, [
-      { name: 'f', visibility: 'internal', offset: 0 },
-      { name: 'g', visibility: 'internal', offset: 10 },
+  const ast = _sourceUnit(
+    _contractNode('StdFhevmThing', true, [
+      {
+        name: 'f',
+        visibility: 'internal',
+        offset: 0,
+      },
+      {
+        name: 'g',
+        visibility: 'internal',
+        offset: 10,
+      },
     ]),
   );
   const contract = (ast as { nodes: { nodes: Record<string, unknown>[] }[] }).nodes[1]!;
@@ -283,7 +445,11 @@ test('the API tag of a function is its `@custom:api <id>`, absent when the funct
     text: ' @custom:api thing.f\n @param x The x.',
   };
 
-  const functions = apiOfSourceUnit({ ast, sourcePath: SOURCE_PATH, sourceText: SOURCE_TEXT }).contracts[0]?.functions;
+  const functions = apiOfSourceUnit({
+    ast,
+    sourcePath: SOURCE_PATH,
+    sourceText: SOURCE_TEXT,
+  }).contracts[0]?.functions;
 
   assert.equal(functions?.[0]?.apiTag, 'thing.f');
   assert.equal(functions?.[1]?.apiTag, undefined);
@@ -295,44 +461,87 @@ test('lists the structs and enums of a source, top-level or in a contract, with 
     nodeType: 'StructDefinition',
     name: 'TypedValue',
     src: '0:10:0',
-    documentation: { nodeType: 'StructuredDocumentation', text: ' @custom:api types.TypedValue' },
+    documentation: {
+      nodeType: 'StructuredDocumentation',
+      text: ' @custom:api types.TypedValue',
+    },
     members: [
-      { nodeType: 'VariableDeclaration', name: '_t', typeDescriptions: { typeString: 'uint8' } },
-      { nodeType: 'VariableDeclaration', name: 'v', typeDescriptions: { typeString: 'uint256' } },
+      {
+        nodeType: 'VariableDeclaration',
+        name: '_t',
+        typeDescriptions: { typeString: 'uint8' },
+      },
+      {
+        nodeType: 'VariableDeclaration',
+        name: 'v',
+        typeDescriptions: { typeString: 'uint256' },
+      },
     ],
   };
   const enumNode = {
     nodeType: 'EnumDefinition',
     name: 'Color',
     src: '10:10:0',
-    members: [{ nodeType: 'EnumValue', name: 'Red' }],
+    members: [
+      {
+        nodeType: 'EnumValue',
+        name: 'Red',
+      },
+    ],
   };
-  const contract = contractNode('StdFhevmThing', true, []) as { nodes: object[] };
+  const contract = _contractNode('StdFhevmThing', true, []) as { nodes: object[] };
   contract.nodes.push(enumNode);
-  const ast = sourceUnit(struct, contract);
+  const ast = _sourceUnit(struct, contract);
 
-  assert.deepEqual(apiOfSourceUnit({ ast, sourcePath: SOURCE_PATH, sourceText: SOURCE_TEXT }).types, [
-    {
-      kind: 'struct',
-      name: 'TypedValue',
-      source: SOURCE_PATH,
-      line: 1,
-      apiTag: 'types.TypedValue',
-      fields: [
-        { name: '_t', type: 'uint8' },
-        { name: 'v', type: 'uint256' },
-      ],
-      members: [],
-    },
-    // The helper's contract declares a struct before its functions.
-    { kind: 'struct', name: 'NotAFunction', source: SOURCE_PATH, line: 1, fields: [], members: [] },
-    { kind: 'enum', name: 'Color', source: SOURCE_PATH, line: 2, fields: [], members: ['Red'] },
-  ]);
+  assert.deepEqual(
+    apiOfSourceUnit({
+      ast,
+      sourcePath: SOURCE_PATH,
+      sourceText: SOURCE_TEXT,
+    }).types,
+    [
+      {
+        kind: 'struct',
+        name: 'TypedValue',
+        source: SOURCE_PATH,
+        line: 1,
+        apiTag: 'types.TypedValue',
+        fields: [
+          {
+            name: '_t',
+            type: 'uint8',
+          },
+          {
+            name: 'v',
+            type: 'uint256',
+          },
+        ],
+        members: [],
+      },
+      // The helper's contract declares a struct before its functions.
+      {
+        kind: 'struct',
+        name: 'NotAFunction',
+        source: SOURCE_PATH,
+        line: 1,
+        fields: [],
+        members: [],
+      },
+      {
+        kind: 'enum',
+        name: 'Color',
+        source: SOURCE_PATH,
+        line: 2,
+        fields: [],
+        members: ['Red'],
+      },
+    ],
+  );
 });
 
 test('a function names the structs and enums its parameters and return values use', () => {
-  const ast = sourceUnit(
-    contractNode('StdFhevmThing', true, [
+  const ast = _sourceUnit(
+    _contractNode('StdFhevmThing', true, [
       {
         name: 'f',
         visibility: 'internal',
@@ -344,11 +553,20 @@ test('a function names the structs and enums its parameters and return values us
         returns: [['struct EncryptedInput memory', '']],
         offset: 0,
       },
-      { name: 'g', visibility: 'internal', parameters: [['uint8', 'x']], offset: 10 },
+      {
+        name: 'g',
+        visibility: 'internal',
+        parameters: [['uint8', 'x']],
+        offset: 10,
+      },
     ]),
   );
 
-  const functions = apiOfSourceUnit({ ast, sourcePath: SOURCE_PATH, sourceText: SOURCE_TEXT }).contracts[0]?.functions;
+  const functions = apiOfSourceUnit({
+    ast,
+    sourcePath: SOURCE_PATH,
+    sourceText: SOURCE_TEXT,
+  }).contracts[0]?.functions;
 
   assert.deepEqual(functions?.[0]?.usesTypes, ['Color', 'EncryptedInput', 'TypedValue']);
   assert.equal(Object.hasOwn(functions?.[1] ?? {}, 'usesTypes'), false, 'no key when it uses none');

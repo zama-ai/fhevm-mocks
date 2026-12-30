@@ -13,13 +13,13 @@ export function validatePackageNames(packages: readonly LoadedPackage[]): readon
 
     if (expectedName === undefined && actualName !== undefined) {
       violations.push(
-        failure(pkg, `package.json name "${actualName}" is forbidden for kind ${pkg.inventory.kind}`, 'package-name'),
+        _failure(pkg, `package.json name "${actualName}" is forbidden for kind ${pkg.inventory.kind}`, 'package-name'),
       );
     } else if (expectedName !== undefined && actualName !== expectedName) {
       violations.push(
-        failure(
+        _failure(
           pkg,
-          `package.json name ${quote(actualName)} does not match manifest name "${expectedName}"`,
+          `package.json name ${_quote(actualName)} does not match manifest name "${expectedName}"`,
           'package-name',
         ),
       );
@@ -27,16 +27,16 @@ export function validatePackageNames(packages: readonly LoadedPackage[]): readon
 
     if (PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind)) {
       if (pkg.packageJson.private !== true) {
-        violations.push(failure(pkg, 'private development packages must set private: true'));
+        violations.push(_failure(pkg, 'private development packages must set private: true'));
       }
       if (actualName === undefined || !actualName.endsWith('-dev')) {
-        violations.push(failure(pkg, `private development package name ${quote(actualName)} must end in -dev`));
+        violations.push(_failure(pkg, `private development package name ${_quote(actualName)} must end in -dev`));
       }
       if (pkg.packageJson.version !== PRIVATE_PACKAGE_VERSION) {
         violations.push(
-          failure(
+          _failure(
             pkg,
-            `private development package version ${quote(pkg.packageJson.version)} must be "${PRIVATE_PACKAGE_VERSION}"`,
+            `private development package version ${_quote(pkg.packageJson.version)} must be "${PRIVATE_PACKAGE_VERSION}"`,
             'NR-01',
           ),
         );
@@ -45,10 +45,10 @@ export function validatePackageNames(packages: readonly LoadedPackage[]): readon
 
     if (pkg.inventory.kind === 'published') {
       if (pkg.packageJson.private === true) {
-        violations.push(failure(pkg, 'a published package cannot set private: true', 'NR-09'));
+        violations.push(_failure(pkg, 'a published package cannot set private: true', 'NR-09'));
       }
       if (actualName?.endsWith('-dev')) {
-        violations.push(failure(pkg, `published package name "${actualName}" cannot end in -dev`));
+        violations.push(_failure(pkg, `published package name "${actualName}" cannot end in -dev`));
       }
     }
   }
@@ -56,8 +56,12 @@ export function validatePackageNames(packages: readonly LoadedPackage[]): readon
   return violations;
 }
 
-function failure(pkg: LoadedPackage, message: string, rule: ViolationTag = 'NR-40'): Violation {
-  return { rule, packageKey: packageJsonKey(pkg), message };
+function _failure(pkg: LoadedPackage, message: string, rule: ViolationTag = 'NR-40'): Violation {
+  return {
+    rule,
+    packageKey: packageJsonKey(pkg),
+    message,
+  };
 }
 
 /**
@@ -81,6 +85,6 @@ export function packageJsonKey(pkg: LoadedPackage): string {
   return packageJsonPath(pkg.key);
 }
 
-function quote(value: string | undefined): string {
+function _quote(value: string | undefined): string {
   return value === undefined ? '<missing>' : `"${value}"`;
 }

@@ -1,7 +1,7 @@
-import { type WriteStream, createWriteStream } from 'node:fs';
+import type { WriteStream } from 'node:fs';
 import type { Readable } from 'node:stream';
+import { createWriteStream } from 'node:fs';
 import { finished } from 'node:stream/promises';
-
 import { linePrefixer } from './output.ts';
 
 /** The log of one test: the output of what the engine starts for it, and what the engine says about it. */
@@ -31,24 +31,36 @@ export function openTestLog(input: OpenTestLogInput): TestLog {
   const sources: Readable[] = [];
   let broken = false;
 
-  file.once('error', (error) => {
+  file.once('error', (error: Error) => {
     broken = true;
     console.error(`⚠️  The log of ${input.id} cannot be written: ${error.message}`);
 
-    for (const source of sources) dropOutput({ source, file });
+    for (const source of sources)
+      _dropOutput({
+        source,
+        file,
+      });
   });
 
   return {
     file: input.file,
-    attach: (stream) => {
+    attach: (stream: Readable) => {
       sources.push(stream);
 
-      if (input.verbose) echoLines({ stream, id: input.id });
+      if (input.verbose)
+        _echoLines({
+          stream,
+          id: input.id,
+        });
 
-      if (broken) dropOutput({ source: stream, file });
+      if (broken)
+        _dropOutput({
+          source: stream,
+          file,
+        });
       else stream.pipe(file, { end: false });
     },
-    line: (text) => {
+    line: (text: string) => {
       if (!broken) file.write(`${text}\n`);
     },
     close: async () => {
@@ -64,8 +76,10 @@ type DropOutputInput = {
   readonly file: WriteStream;
 };
 
-/** Keeps reading a stream without writing it: a process whose output nobody reads would block. */
-function dropOutput(input: DropOutputInput): void {
+/**
+ * Keeps reading a stream without writing it: a process whose output nobody reads would block.
+ */
+function _dropOutput(input: DropOutputInput): void {
   input.source.unpipe(input.file);
   input.source.resume();
 }
@@ -75,8 +89,11 @@ type EchoLinesInput = {
   readonly id: string;
 };
 
-function echoLines(input: EchoLinesInput): void {
-  const echo = linePrefixer({ prefix: `[${input.id}] `, write: (line) => console.log(line) });
+function _echoLines(input: EchoLinesInput): void {
+  const echo = linePrefixer({
+    prefix: `[${input.id}] `,
+    write: (line: string) => console.log(line),
+  });
 
   input.stream.on('data', echo.push);
   input.stream.once('close', echo.flush);

@@ -3,14 +3,13 @@
 // in manifest order, every value canonical SemVer. Package.json versions are derived from it, never read
 // into it — the only exception was the bootstrap commit that created the file.
 
+import type { NpmManifest, NpmManifestEntry } from '../manifest.ts';
+import type { GenerationFamily } from './checks/generations.ts';
+import type { Violation } from './diagnostics.ts';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-
 import { z } from 'zod';
-
-import type { NpmManifest } from '../manifest.ts';
-import { type GenerationFamily, generationFamilies, generationOf } from './checks/generations.ts';
-import type { Violation } from './diagnostics.ts';
+import { generationFamilies, generationOf } from './checks/generations.ts';
 import { generationVersionLabel, parseGenerationName } from './generation-names.ts';
 import { isCanonicalVersion, parseVersion } from './semver.ts';
 
@@ -30,20 +29,25 @@ export function versionsPath(workspaceRoot: string): string {
   return join(workspaceRoot, VERSIONS_FILE);
 }
 
-/** The parsed file; a missing or malformed file is an error, not a violation, because nothing can run without it. */
+/**
+ * The parsed file; a missing or malformed file is an error, not a violation, because nothing can run without it.
+ */
 export function loadVersions(workspaceRoot: string): VersionsFile {
   const file = versionsPath(workspaceRoot);
   if (!existsSync(file)) throw new Error(`${VERSIONS_FILE} is missing at the workspace root: ${file}`);
   const parsed = versionsFileSchema.safeParse(JSON.parse(readFileSync(file, 'utf8')));
-  if (!parsed.success) throw new Error(`${VERSIONS_FILE}: ${parsed.error.issues.map((i) => i.message).join('; ')}`);
+  if (!parsed.success)
+    throw new Error(`${VERSIONS_FILE}: ${parsed.error.issues.map((i: z.core.$ZodIssue) => i.message).join('; ')}`);
   return parsed.data;
 }
 
-/** The manifest keys that must have a central version, in the order the file must list them. */
+/**
+ * The manifest keys that must have a central version, in the order the file must list them.
+ */
 export function publishedPayloadKeys(manifest: NpmManifest): readonly string[] {
   return Object.entries(manifest.packages)
-    .filter(([, entry]) => entry.kind === 'published')
-    .map(([key]) => key);
+    .filter(([, entry]: [string, NpmManifestEntry]) => entry.kind === 'published')
+    .map(([key]: [string, NpmManifestEntry]) => key);
 }
 
 /**
@@ -55,63 +59,73 @@ export function validateVersionGraph(manifest: NpmManifest, versions: VersionsFi
   const actual = Object.keys(versions.packages);
   return [
     ...expected
-      .filter((key) => !actual.includes(key))
-      .map((key) => coverage(key, 'is a published payload with no entry here')),
+      .filter((key: string) => !actual.includes(key))
+      .map((key: string) => _coverage(key, 'is a published payload with no entry here')),
     ...actual
-      .filter((key) => !expected.includes(key))
-      .map((key) => coverage(key, 'is not a published payload; remove this entry')),
-    ...actual.flatMap((key) => canonical(key, versions.packages[key] ?? '')),
-    ...orderViolations(expected, actual),
-    ...generationFamilies(manifest).flatMap((family) => generationViolations(family, versions)),
+      .filter((key: string) => !expected.includes(key))
+      .map((key: string) => _coverage(key, 'is not a published payload; remove this entry')),
+    ...actual.flatMap((key: string) => _canonical(key, versions.packages[key] ?? '')),
+    ..._orderViolations(expected, actual),
+    ...generationFamilies(manifest).flatMap((family: GenerationFamily) => _generationViolations(family, versions)),
   ];
 }
 
 /**
  * Each generation has its own major.minor, and every other payload has the version of the current generation: a user
  * then sees from the numbers alone which packages work together. The previous generation is released from its own
- * branch, so its version is free to differ. A value that is not SemVer is skipped: `canonical` reports it.
+ * branch, so its version is free to differ. A value that is not SemVer is skipped: `_canonical` reports it.
  */
-function generationViolations(family: GenerationFamily, versions: VersionsFile): readonly Violation[] {
-  const entries = Object.entries(versions.packages).filter(([, value]) => isCanonicalVersion(value));
-  const misfits = entries.flatMap(([key, value]) => {
+function _generationViolations(family: GenerationFamily, versions: VersionsFile): readonly Violation[] {
+  const entries = Object.entries(versions.packages).filter(([, value]: [string, string]) => isCanonicalVersion(value));
+  const misfits = entries.flatMap(([key, value]: [string, string]) => {
     const generation = generationOf(family, key);
     const directory = generation === 'current' || generation === 'previous' ? family[generation] : undefined;
     if (directory === undefined) return [];
     const name = generationNameOf(directory);
     const expected = parseGenerationName(name);
-    if (expected === undefined) return [violation(`'${key}': ${name} is not a generation name, such as v14 or v1.0`)];
+    if (expected === undefined) return [_violation(`'${key}': ${name} is not a generation name, such as v14 or v1.0`)];
     const version = parseVersion(value);
     if (version?.major === expected.major && version.minor === expected.minor) return [];
-    return [violation(`'${key}' is "${value}", but ${name} is released as ${generationVersionLabel(expected)}.x`)];
+    return [_violation(`'${key}' is "${value}", but ${name} is released as ${generationVersionLabel(expected)}.x`)];
   });
   // Without a sound version for the current generation, comparing the others with it would only repeat the error.
-  const current = entries.find(([key]) => generationOf(family, key) === 'current');
+  const current = entries.find(([key]: [string, string]) => generationOf(family, key) === 'current');
   if (misfits.length > 0 || current === undefined) return misfits;
   const [currentKey, currentVersion] = current;
   return entries
-    .filter(([key, value]) => generationOf(family, key) === undefined && value !== currentVersion)
-    .map(([key, value]) =>
-      violation(
+    .filter(([key, value]: [string, string]) => generationOf(family, key) === undefined && value !== currentVersion)
+    .map(([key, value]: [string, string]) =>
+      _violation(
         `'${key}' is "${value}", but '${currentKey}' is "${currentVersion}": the packages of a generation are ` +
           'released together, so give them all the same version, even those that did not change',
       ),
     );
 }
 
-/** `./host-contracts-cleartext/v14` → `v14`. */
+/**
+ * `./host-contracts-cleartext/v14` → `v14`.
+ */
 export function generationNameOf(directory: string): string {
   return directory.slice(directory.lastIndexOf('/') + 1);
 }
 
-function violation(message: string): Violation {
-  return { rule: 'NR-36', packageKey: `./${VERSIONS_FILE}`, message };
+function _violation(message: string): Violation {
+  return {
+    rule: 'NR-36',
+    packageKey: `./${VERSIONS_FILE}`,
+    message,
+  };
 }
 
-function coverage(key: string, message: string): Violation {
-  return { rule: 'NR-36', packageKey: `./${VERSIONS_FILE}`, message: `'${key}' ${message}` };
+function _coverage(key: string, message: string): Violation {
+  return {
+    rule: 'NR-36',
+    packageKey: `./${VERSIONS_FILE}`,
+    message: `'${key}' ${message}`,
+  };
 }
 
-function canonical(key: string, value: string): readonly Violation[] {
+function _canonical(key: string, value: string): readonly Violation[] {
   if (isCanonicalVersion(value)) return [];
   return [
     {
@@ -122,10 +136,12 @@ function canonical(key: string, value: string): readonly Violation[] {
   ];
 }
 
-// Only judged on the keys both sides share, so a coverage gap is reported once, not twice.
-function orderViolations(expected: readonly string[], actual: readonly string[]): readonly Violation[] {
-  const shared = actual.filter((key) => expected.includes(key));
-  const inManifestOrder = expected.filter((key) => shared.includes(key));
+/**
+ * Only judged on the keys both sides share, so a coverage gap is reported once, not twice.
+ */
+function _orderViolations(expected: readonly string[], actual: readonly string[]): readonly Violation[] {
+  const shared = actual.filter((key: string) => expected.includes(key));
+  const inManifestOrder = expected.filter((key: string) => shared.includes(key));
   if (shared.join('\n') === inManifestOrder.join('\n')) return [];
   return [
     {

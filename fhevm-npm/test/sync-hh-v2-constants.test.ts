@@ -1,22 +1,21 @@
 // HARDHAT 2 ONLY. Delete with commands/sync-hh-v2-constants.ts when hardhat/v2 goes.
+import type { HhV2ConstantsEntry } from '../commands/sync-hh-v2-constants.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-
 import { parseCliOptions } from '../cli-options.ts';
 import {
   HH_V2_CONSTANTS_FILE,
   HH_V2_PLUGIN_DIR,
-  type HhV2ConstantsEntry,
   hhV2HostContractsVersion,
   hhV2SolidityVersion,
   renderHhV2Constants,
   syncHhV2Constants,
 } from '../commands/sync-hh-v2-constants.ts';
 
-const constants = (host: string, solidity: string): string => `export const constants = {
+const _constants = (host: string, solidity: string): string => `export const constants = {
   // https://www.npmjs.com/package/@fhevm/solidity?activeTab=versions
   // @fhevm/solidity@${solidity}
   FHEVM_SOLIDITY_PACKAGE: {
@@ -36,17 +35,22 @@ const constants = (host: string, solidity: string): string => `export const cons
 };
 `;
 
-const entries = (host: string, solidity: string): readonly HhV2ConstantsEntry[] => [
+const _entries = (host: string, solidity: string): readonly HhV2ConstantsEntry[] => [
   {
     packageName: '@fhevm/host-contracts-cleartext',
     block: 'FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE',
     version: host,
     source: 'versions.json',
   },
-  { packageName: '@fhevm/solidity', block: 'FHEVM_SOLIDITY_PACKAGE', version: solidity, source: 'npm-manifest.json' },
+  {
+    packageName: '@fhevm/solidity',
+    block: 'FHEVM_SOLIDITY_PACKAGE',
+    version: solidity,
+    source: 'npm-manifest.json',
+  },
 ];
 
-function workspace(options: {
+function _workspace(options: {
   readonly versions: Record<string, string>;
   readonly solidityPin?: string;
   readonly recorded: readonly [string, string];
@@ -77,60 +81,66 @@ function workspace(options: {
       dependencies: { '@fhevm/host-contracts-cleartext': 'file:../../../../host-contracts-cleartext/v13/pkg' },
     }),
   );
-  write(HH_V2_CONSTANTS_FILE, constants(...options.recorded));
+  write(HH_V2_CONSTANTS_FILE, _constants(...options.recorded));
   return root;
 }
 
-function withWorkspace(options: Parameters<typeof workspace>[0], body: (root: string) => void): void {
-  const root = workspace(options);
+function _withWorkspace(options: Parameters<typeof _workspace>[0], body: (root: string) => void): void {
+  const root = _workspace(options);
   try {
     body(root);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 }
 
 test('renders both blocks and leaves every other version alone', () => {
   assert.equal(
-    renderHhV2Constants(constants('0.13.0', '0.13.3'), entries('0.13.1', '0.13.4')),
-    constants('0.13.1', '0.13.4'),
+    renderHhV2Constants(_constants('0.13.0', '0.13.3'), _entries('0.13.1', '0.13.4')),
+    _constants('0.13.1', '0.13.4'),
   );
   assert.equal(
-    renderHhV2Constants(constants('0.13.1', '0.13.4'), entries('0.13.1', '0.13.4')),
-    constants('0.13.1', '0.13.4'),
+    renderHhV2Constants(_constants('0.13.1', '0.13.4'), _entries('0.13.1', '0.13.4')),
+    _constants('0.13.1', '0.13.4'),
   );
 });
 
 test('refuses a file where a spot is missing or repeated', () => {
-  const text = constants('0.13.0', '0.13.3');
+  const text = _constants('0.13.0', '0.13.3');
   assert.throws(
-    () => renderHhV2Constants(text.replace(/^ *\/\/ @fhevm\/host-contracts.*\n/m, ''), entries('0.13.1', '0.13.3')),
+    () => renderHhV2Constants(text.replace(/^ *\/\/ @fhevm\/host-contracts.*\n/m, ''), _entries('0.13.1', '0.13.3')),
     /exactly one '\/\/ @fhevm\/host-contracts-cleartext@<version>' comment, found 0/,
   );
   assert.throws(
     () =>
-      renderHhV2Constants(text.replace('FHEVM_SOLIDITY_PACKAGE: {', 'FHEVM_RENAMED: {'), entries('0.13.0', '0.13.3')),
+      renderHhV2Constants(text.replace('FHEVM_SOLIDITY_PACKAGE: {', 'FHEVM_RENAMED: {'), _entries('0.13.0', '0.13.3')),
     /exactly one 'version' field opening FHEVM_SOLIDITY_PACKAGE, found 0/,
   );
-  assert.throws(() => renderHhV2Constants(text + text, entries('0.13.0', '0.13.3')), /found 2/);
+  assert.throws(() => renderHhV2Constants(text + text, _entries('0.13.0', '0.13.3')), /found 2/);
 });
 
 test('reads the host-contracts version at the key the plugin file: dependency points to', () => {
-  withWorkspace(
+  _withWorkspace(
     {
-      versions: { './host-contracts-cleartext/v12/pkg': '0.12.0', './host-contracts-cleartext/v13/pkg': '0.13.1' },
+      versions: {
+        './host-contracts-cleartext/v12/pkg': '0.12.0',
+        './host-contracts-cleartext/v13/pkg': '0.13.1',
+      },
       solidityPin: '^0.13.3',
       recorded: ['0.13.0', '0.13.3'],
     },
-    (root) => assert.equal(hhV2HostContractsVersion(root), '0.13.1'),
+    (root: string) => assert.equal(hhV2HostContractsVersion(root), '0.13.1'),
   );
-  withWorkspace(
+  _withWorkspace(
     {
       versions: { './host-contracts-cleartext/v12/pkg': '0.12.0' },
       solidityPin: '^0.13.3',
       recorded: ['0.13.0', '0.13.3'],
     },
-    (root) =>
+    (root: string) =>
       assert.throws(() => hhV2HostContractsVersion(root), /no entry for \.\/host-contracts-cleartext\/v13\/pkg/),
   );
 });
@@ -141,34 +151,58 @@ test('reads the solidity version as the floor of its manifest pin', () => {
     ['~0.13.4', '0.13.4'],
     ['0.13.4', '0.13.4'],
   ] as const) {
-    withWorkspace({ versions: {}, solidityPin: pin, recorded: ['0.13.0', '0.13.3'] }, (root) =>
-      assert.equal(hhV2SolidityVersion(root), floor),
+    _withWorkspace(
+      {
+        versions: {},
+        solidityPin: pin,
+        recorded: ['0.13.0', '0.13.3'],
+      },
+      (root: string) => assert.equal(hhV2SolidityVersion(root), floor),
     );
   }
-  withWorkspace({ versions: {}, recorded: ['0.13.0', '0.13.3'] }, (root) =>
-    assert.throws(() => hhV2SolidityVersion(root), /pin of @fhevm\/solidity, found undefined/),
+  _withWorkspace(
+    {
+      versions: {},
+      recorded: ['0.13.0', '0.13.3'],
+    },
+    (root: string) => assert.throws(() => hhV2SolidityVersion(root), /pin of @fhevm\/solidity, found undefined/),
   );
 });
 
 test('--check reports a stale solidity pin without writing; a sync writes it; a second check passes', () => {
-  withWorkspace(
+  _withWorkspace(
     {
       versions: { './host-contracts-cleartext/v13/pkg': '0.13.1' },
       solidityPin: '^0.13.4',
       recorded: ['0.13.1', '0.13.3'],
     },
-    (root) => {
+    (root: string) => {
       const file = join(root, HH_V2_CONSTANTS_FILE);
-      assert.equal(syncHhV2Constants({ workspaceRoot: root, check: true }).status, 'different');
-      assert.equal(readFileSync(file, 'utf8'), constants('0.13.1', '0.13.3'));
+      assert.equal(
+        syncHhV2Constants({
+          workspaceRoot: root,
+          check: true,
+        }).status,
+        'different',
+      );
+      assert.equal(readFileSync(file, 'utf8'), _constants('0.13.1', '0.13.3'));
 
-      assert.equal(syncHhV2Constants({ workspaceRoot: root, check: false }).status, 'identical');
-      assert.equal(readFileSync(file, 'utf8'), constants('0.13.1', '0.13.4'));
+      assert.equal(
+        syncHhV2Constants({
+          workspaceRoot: root,
+          check: false,
+        }).status,
+        'identical',
+      );
+      assert.equal(readFileSync(file, 'utf8'), _constants('0.13.1', '0.13.4'));
 
-      const checked = syncHhV2Constants({ workspaceRoot: root, check: true });
+      const checked = syncHhV2Constants({
+        workspaceRoot: root,
+        check: true,
+      });
       assert.equal(checked.status, 'identical');
       assert.deepEqual(
-        checked.entries.map(({ packageName, version }) => `${packageName}@${version}`),
+        checked.entries.map(({ packageName, version }: HhV2ConstantsEntry) => `${packageName}@${version}`),
         ['@fhevm/host-contracts-cleartext@0.13.1', '@fhevm/solidity@0.13.4'],
       );
     },
@@ -180,12 +214,19 @@ test('without hardhat/v2 the sync fails and says to delete the command, with and
   try {
     for (const check of [true, false]) {
       assert.throws(
-        () => syncHhV2Constants({ workspaceRoot: root, check }),
+        () =>
+          syncHhV2Constants({
+            workspaceRoot: root,
+            check,
+          }),
         /hardhat\/v2\/plugin\/pkg\/src\/internal\/constants\.ts is missing.*delete.*hh-v2-constants/s,
       );
     }
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 

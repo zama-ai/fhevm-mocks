@@ -1,9 +1,8 @@
+import type { NpmManifest, NpmManifestEntry } from '../manifest.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-
-import type { NpmManifest } from '../manifest.ts';
 
 const SOURCE_EXTENSION = /\.(?:c|m)?(?:j|t)sx?$/;
 
@@ -16,7 +15,7 @@ export function resolveFrom(baseDir: string, value: string): string {
 
 export function packageDirectory(workspaceRoot: string, packageKey: string): string {
   const directory = packageKey === '.' ? workspaceRoot : resolve(workspaceRoot, packageKey.slice(2));
-  assertInside(workspaceRoot, directory, `manifest package key ${packageKey}`);
+  _assertInside(workspaceRoot, directory, `manifest package key ${packageKey}`);
   return directory;
 }
 
@@ -33,12 +32,16 @@ export const DOCS_DIRECTORY = 'docs';
 /** The folder of skills that every docs folder holds, which no tool of the workspace reads (R-09). */
 export const DOCS_SKILLS_DIRECTORY = 'skills';
 
-/** True when a workspace-relative path, written with `/`, lies inside a docs folder. */
+/**
+ * True when a workspace-relative path, written with `/`, lies inside a docs folder.
+ */
 export function isInDocsFolder(workspaceRelativePath: string): boolean {
   return `/${workspaceRelativePath}/`.includes(`/${DOCS_DIRECTORY}/`);
 }
 
-/** True when a workspace-relative path, written with `/`, lies inside the `skills/` of a docs folder. */
+/**
+ * True when a workspace-relative path, written with `/`, lies inside the `skills/` of a docs folder.
+ */
 export function isInDocsSkillsFolder(workspaceRelativePath: string): boolean {
   return `/${workspaceRelativePath}/`.includes(`/${DOCS_DIRECTORY}/${DOCS_SKILLS_DIRECTORY}/`);
 }
@@ -61,30 +64,30 @@ export function listOwnedSourceFiles(
   const excludedRoots = [
     ...Object.entries(manifest.packages)
       .filter(
-        ([candidateKey, entry]) =>
-          candidateKey !== ownerKey && entry.kind !== 'non-package' && isDescendantKey(ownerKey, candidateKey),
+        ([candidateKey, entry]: [string, NpmManifestEntry]) =>
+          candidateKey !== ownerKey && entry.kind !== 'non-package' && _isDescendantKey(ownerKey, candidateKey),
       )
-      .map(([candidateKey]) => candidateKey),
+      .map(([candidateKey]: [string, NpmManifestEntry]) => candidateKey),
     ...(manifest.inventory?.exclude ?? []),
-  ].map((key) => (key === '.' ? '' : key.slice(2)));
+  ].map((key: string) => (key === '.' ? '' : key.slice(2)));
 
   return output
     .split('\n')
     .filter(Boolean)
-    .filter((file) => SOURCE_EXTENSION.test(file))
-    .filter((file) => !isInDocsFolder(file))
-    .filter((file) => !excludedRoots.some((root) => file === root || file.startsWith(`${root}/`)))
-    .map((file) => resolve(workspaceRoot, file))
+    .filter((file: string) => SOURCE_EXTENSION.test(file))
+    .filter((file: string) => !isInDocsFolder(file))
+    .filter((file: string) => !excludedRoots.some((root: string) => file === root || file.startsWith(`${root}/`)))
+    .map((file: string) => resolve(workspaceRoot, file))
     .filter(existsSync)
     .sort();
 }
 
-function isDescendantKey(parentKey: string, candidateKey: string): boolean {
+function _isDescendantKey(parentKey: string, candidateKey: string): boolean {
   if (parentKey === '.') return candidateKey !== '.';
   return candidateKey.startsWith(`${parentKey}/`);
 }
 
-function assertInside(root: string, candidate: string, label: string): void {
+function _assertInside(root: string, candidate: string, label: string): void {
   const rel = relative(resolve(root), resolve(candidate));
   if (rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) {
     throw new Error(`${label} resolves outside the workspace root`);

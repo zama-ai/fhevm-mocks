@@ -37,7 +37,10 @@ export type Violation = {
 };
 
 /** One measured cost, printed at `-vv` or above so an expensive check can say where its time went. */
-export type Timing = { readonly label: string; readonly milliseconds: number };
+export type Timing = {
+  readonly label: string;
+  readonly milliseconds: number;
+};
 
 export type CommandReport = {
   readonly command: string;
@@ -61,7 +64,7 @@ export type CommandReport = {
 
 export function printReport(report: CommandReport, verbosity: Verbosity): void {
   const violations = [...report.violations].sort(
-    (left, right) =>
+    (left: Violation, right: Violation) =>
       left.packageKey.localeCompare(right.packageKey) ||
       left.rule.localeCompare(right.rule) ||
       left.message.localeCompare(right.message),
@@ -84,7 +87,7 @@ export function printReport(report: CommandReport, verbosity: Verbosity): void {
     if (report.verboseSuccesses !== undefined) {
       for (const success of report.verboseSuccesses) console.log(`✅ ${success}`);
     } else {
-      const failedPackageKeys = new Set(violations.map((violation) => violation.packageKey));
+      const failedPackageKeys = new Set(violations.map((violation: Violation) => violation.packageKey));
       for (const packageKey of report.checkedPackageKeys) {
         if (!failedPackageKeys.has(packageKey)) console.log(`✅ ${packageKey}`);
       }
@@ -101,4 +104,5 @@ export function printReport(report: CommandReport, verbosity: Verbosity): void {
     );
   }
 }
-import { hasDetailedOutput, hasProgress, type Verbosity } from './verbosity.ts';
+import type { Verbosity } from './verbosity.ts';
+import { hasDetailedOutput, hasProgress } from './verbosity.ts';

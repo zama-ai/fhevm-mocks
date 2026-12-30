@@ -1,6 +1,6 @@
-import { validateMirror } from '../base/checks/mirror.ts';
 import type { CommandContext } from '../base/command.ts';
 import type { CommandReport } from '../base/diagnostics.ts';
+import { validateMirror } from '../base/checks/mirror.ts';
 
 export function checkMirror(context: CommandContext, packageSelector: string): CommandReport {
   const result = validateMirror(context.workspaceRoot, context.manifest, packageSelector);

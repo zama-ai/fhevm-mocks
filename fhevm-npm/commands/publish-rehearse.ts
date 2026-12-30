@@ -1,7 +1,8 @@
 import type { CommandReport } from '../base/diagnostics.ts';
 import type { AuditLevel } from '../base/publish-audit.ts';
-import { formatRehearsal, rehearseRelease } from '../base/publish-rehearse.ts';
 import type { NpmManifest } from '../manifest.ts';
+import type { PayloadRehearsal } from '../base/publish-rehearse.ts';
+import { formatRehearsal, rehearseRelease } from '../base/publish-rehearse.ts';
 
 export type PublishRehearseOptions = {
   readonly excludes: readonly string[];
@@ -9,7 +10,9 @@ export type PublishRehearseOptions = {
   readonly outDir?: string;
 };
 
-/** `publish rehearse`: pack, check, ask the registry and audit every payload a release publishes, in one report. */
+/**
+ * `publish rehearse`: pack, check, ask the registry and audit every payload a release publishes, in one report.
+ */
 export async function publishRehearse(
   workspaceRoot: string,
   manifest: NpmManifest,
@@ -31,8 +34,8 @@ export async function publishRehearse(
   console.log(formatRehearsal(payloads));
   return {
     command: 'publish rehearse',
-    checkedPackageKeys: payloads.map((payload) => payload.key),
+    checkedPackageKeys: payloads.map((payload: PayloadRehearsal) => payload.key),
     checkedItemLabel: 'payload(s)',
-    violations: payloads.flatMap((payload) => payload.violations),
+    violations: payloads.flatMap((payload: PayloadRehearsal) => payload.violations),
   };
 }

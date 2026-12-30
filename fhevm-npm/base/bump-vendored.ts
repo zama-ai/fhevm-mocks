@@ -10,22 +10,17 @@
 // at two commits is the drift a hand edit produces. But two GENERATIONS vendor from that same upstream
 // at deliberately different tags, so "every pin from this repository" would drag <vN-1> onto <vN>'s tag.
 // The selector is a package key prefix: `./host-contracts-cleartext/<vN-1>` covers its nested `pkg` too.
+import type { NpmManifest } from '../manifest.ts';
+import type { PinnedVendoredTarget } from './checks/vendored.ts';
+import type { Violation } from './diagnostics.ts';
+import type { DeployedFromOlder, DeployedSource, ProgressLogger, SyncVendoredResult } from './sync-vendored.ts';
+import type { Downloader, PinnedSource } from './vendored-download.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type NpmManifest, parseNpmManifest } from '../manifest.ts';
-import type { PinnedVendoredTarget } from './checks/vendored.ts';
-import type { Violation } from './diagnostics.ts';
-import {
-  type DeployedFromOlder,
-  type DeployedSource,
-  type ProgressLogger,
-  type SyncVendoredResult,
-  syncPinnedVendored,
-  upstreamEntryDigest,
-} from './sync-vendored.ts';
+import { parseNpmManifest } from '../manifest.ts';
+import { syncPinnedVendored, upstreamEntryDigest } from './sync-vendored.ts';
 import { vendoredDigest } from './vendored-digest.ts';
-import { type Downloader, type PinnedSource } from './vendored-download.ts';
 
 const RULE = 'vendored-bump';
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -56,8 +51,16 @@ export type BumpVendoredOptions = {
 export type BumpedEntry = {
   readonly packageKey: string;
   readonly relPath: string;
-  readonly from: { readonly tag: string; readonly commit: string; readonly digest?: string };
-  readonly to: { readonly tag: string; readonly commit: string; readonly digest: string };
+  readonly from: {
+    readonly tag: string;
+    readonly commit: string;
+    readonly digest?: string;
+  };
+  readonly to: {
+    readonly tag: string;
+    readonly commit: string;
+    readonly digest: string;
+  };
   /** Whether the copies on disk differ from what the new pin implies — the signal the checklist keys off. */
   readonly copiesChange: boolean;
 };
@@ -74,9 +77,9 @@ export type BumpVendoredResult = {
 export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVendoredResult> {
   const text = readFileSync(options.manifestFile, 'utf8');
   const json = JSON.parse(text) as ManifestJson;
-  const selected = selectPinned(json, options.selector);
-  const repository = chooseRepository(selected, options);
-  const commit = options.commit ?? resolveTag(repository, options.tag, options.remoteRefs ?? gitLsRemote);
+  const selected = _selectPinned(json, options.selector);
+  const repository = _chooseRepository(selected, options);
+  const commit = options.commit ?? resolveTag(repository, options.tag, options.remoteRefs ?? _gitLsRemote);
   if (!COMMIT.test(commit)) {
     throw new Error(`bump vendored: --commit expects a full 40-hex lowercase sha, got '${commit}'`);
   }
@@ -89,14 +92,22 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
     const source = element.source;
     if (normalizeRepository(source.repository) !== repository) continue;
 
-    const next: PinnedSource = { repository: source.repository, commit, from: source.from };
+    const next: PinnedSource = {
+      repository: source.repository,
+      commit,
+      from: source.from,
+    };
     options.onProgress?.(`→ ${packageKey} ${element.relPath} (${source.from}: ${source.tag} → ${options.tag})`);
     let digest: string;
     try {
       // The whole entry, so an entry whose content comes from a deployed tree gets the digest its copies will have.
       digest = upstreamEntryDigest(
         {
-          source: { ...next, tag: options.tag, exclude: source.exclude },
+          source: {
+            ...next,
+            tag: options.tag,
+            exclude: source.exclude,
+          },
           deployed: element.deployed,
           deployedFromOlder: element.deployedFromOlder,
         },
@@ -116,11 +127,19 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
     entries.push({
       packageKey,
       relPath: element.relPath,
-      from: { tag: source.tag, commit: source.commit, digest: source.digest },
-      to: { tag: options.tag, commit, digest },
+      from: {
+        tag: source.tag,
+        commit: source.commit,
+        digest: source.digest,
+      },
+      to: {
+        tag: options.tag,
+        commit,
+        digest,
+      },
       // Compared against the copies as they are NOW, before anything is written: in check mode nothing
       // ever is, and this is still the answer the operator came for.
-      copiesChange: onDiskDigest(options.workspaceRoot, packageKey, element.relPath) !== digest,
+      copiesChange: _onDiskDigest(options.workspaceRoot, packageKey, element.relPath) !== digest,
     });
     source.tag = options.tag;
     source.commit = commit;
@@ -131,7 +150,14 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
     throw new Error(`bump vendored: nothing under '${options.selector}' pins ${repository}`);
   }
   if (violations.length > 0) {
-    return { repository, commit, entries, manifestWritten: false, sync: undefined, violations };
+    return {
+      repository,
+      commit,
+      entries,
+      manifestWritten: false,
+      sync: undefined,
+      violations,
+    };
   }
 
   const rendered = editPinnedSources(text, json);
@@ -147,14 +173,14 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
       entries,
       manifestWritten: false,
       sync: undefined,
-      violations: manifestChanged ? [manifestViolation(entries)] : [],
+      violations: manifestChanged ? [_manifestViolation(entries)] : [],
     };
   }
 
   // The copies and every owning package.json follow the manifest that was just written — the same
   // writer `sync vendored` is, restricted to the bumped entries so nothing else is touched.
   const manifest: NpmManifest = parseNpmManifest(json);
-  const bumped = new Set(entries.map((entry) => `${entry.packageKey} ${entry.relPath}`));
+  const bumped = new Set(entries.map((entry: BumpedEntry) => `${entry.packageKey} ${entry.relPath}`));
   const sync = syncPinnedVendored({
     workspaceRoot: options.workspaceRoot,
     manifest,
@@ -165,26 +191,45 @@ export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVe
     only: (target: PinnedVendoredTarget) => bumped.has(`${target.packageKey} ${target.relPath}`),
   });
 
-  return { repository, commit, entries, manifestWritten: manifestChanged, sync, violations: sync.violations };
+  return {
+    repository,
+    commit,
+    entries,
+    manifestWritten: manifestChanged,
+    sync,
+    violations: sync.violations,
+  };
 }
 
-type SelectedPin = { readonly packageKey: string; readonly element: PinnedElement };
+type SelectedPin = {
+  readonly packageKey: string;
+  readonly element: PinnedElement;
+};
 
-/** Every pinned entry whose package key is the selector or lies under it. */
-function selectPinned(json: ManifestJson, selector: string): readonly SelectedPin[] {
+/**
+ * Every pinned entry whose package key is the selector or lies under it.
+ */
+function _selectPinned(json: ManifestJson, selector: string): readonly SelectedPin[] {
   const prefix = selector.replace(/\/+$/, '');
   return Object.entries(json.packages)
-    .filter(([key]) => key === prefix || key.startsWith(`${prefix}/`))
-    .flatMap(([packageKey, pkg]) =>
+    .filter(([key]: [string, ManifestPackage]) => key === prefix || key.startsWith(`${prefix}/`))
+    .flatMap(([packageKey, pkg]: [string, ManifestPackage]) =>
       (pkg.vendored ?? [])
-        .filter((element): element is PinnedElement => typeof element.source !== 'string')
-        .map((element) => ({ packageKey, element })),
+        .filter((element: LocalElement | PinnedElement): element is PinnedElement => typeof element.source !== 'string')
+        .map((element: PinnedElement) => ({
+          packageKey,
+          element,
+        })),
     );
 }
 
-/** The one repository the selection pins, or the `--repository` that picks among several. */
-function chooseRepository(selected: readonly SelectedPin[], options: BumpVendoredOptions): string {
-  const repositories = [...new Set(selected.map(({ element }) => normalizeRepository(element.source.repository)))];
+/**
+ * The one repository the selection pins, or the `--repository` that picks among several.
+ */
+function _chooseRepository(selected: readonly SelectedPin[], options: BumpVendoredOptions): string {
+  const repositories = [
+    ...new Set(selected.map(({ element }: SelectedPin) => normalizeRepository(element.source.repository))),
+  ];
   if (options.repository !== undefined) {
     const wanted = normalizeRepository(options.repository);
     if (!repositories.includes(wanted)) {
@@ -201,8 +246,10 @@ function chooseRepository(selected: readonly SelectedPin[], options: BumpVendore
   return repositories[0]!;
 }
 
-/** What the copies hash to today, or undefined when there are none yet (a pin being bootstrapped). */
-function onDiskDigest(workspaceRoot: string, packageKey: string, relPath: string): string | undefined {
+/**
+ * What the copies hash to today, or undefined when there are none yet (a pin being bootstrapped).
+ */
+function _onDiskDigest(workspaceRoot: string, packageKey: string, relPath: string): string | undefined {
   const directory = join(workspaceRoot, packageKey, relPath);
   if (!existsSync(directory)) return undefined;
   try {
@@ -212,10 +259,18 @@ function onDiskDigest(workspaceRoot: string, packageKey: string, relPath: string
   }
 }
 
-/** In check mode a manifest that would change is a finding, named per entry, not a silent no-op. */
-function manifestViolation(entries: readonly BumpedEntry[]): Violation {
-  const moved = entries.map((entry) => `${entry.packageKey} ${entry.relPath}: ${entry.from.tag} → ${entry.to.tag}`);
-  return { rule: RULE, packageKey: './npm-manifest.json', message: `would move ${moved.join('; ')}` };
+/**
+ * In check mode a manifest that would change is a finding, named per entry, not a silent no-op.
+ */
+function _manifestViolation(entries: readonly BumpedEntry[]): Violation {
+  const moved = entries.map(
+    (entry: BumpedEntry) => `${entry.packageKey} ${entry.relPath}: ${entry.from.tag} → ${entry.to.tag}`,
+  );
+  return {
+    rule: RULE,
+    packageKey: './npm-manifest.json',
+    message: `would move ${moved.join('; ')}`,
+  };
 }
 
 /**
@@ -225,11 +280,11 @@ function manifestViolation(entries: readonly BumpedEntry[]): Violation {
 export function resolveTag(repository: string, tag: string, remoteRefs: RemoteRefs): string {
   const lines = remoteRefs(repository, tag)
     .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0)
-    .map((line) => line.split(/\s+/) as [string, string]);
-  const peeled = lines.find(([, ref]) => ref === `refs/tags/${tag}^{}`);
-  const plain = lines.find(([, ref]) => ref === `refs/tags/${tag}`);
+    .map((line: string) => line.trim())
+    .filter((line: string) => line.length > 0)
+    .map((line: string) => line.split(/\s+/) as [string, string]);
+  const peeled = lines.find(([, ref]: [string, string]) => ref === `refs/tags/${tag}^{}`);
+  const plain = lines.find(([, ref]: [string, string]) => ref === `refs/tags/${tag}`);
   const sha = (peeled ?? plain)?.[0];
   if (sha === undefined) {
     throw new Error(`bump vendored: ${repository} has no tag '${tag}' (pass --commit to pin one that has no tag yet)`);
@@ -237,14 +292,16 @@ export function resolveTag(repository: string, tag: string, remoteRefs: RemoteRe
   return sha;
 }
 
-function gitLsRemote(repository: string, tag: string): string {
+function _gitLsRemote(repository: string, tag: string): string {
   return execFileSync('git', ['ls-remote', '--tags', repository, `refs/tags/${tag}`, `refs/tags/${tag}^{}`], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 }
 
-/** `https://github.com/o/r`, `…/r.git` and `…/r/` are one repository; the manifest may spell any of them. */
+/**
+ * `https://github.com/o/r`, `…/r.git` and `…/r/` are one repository; the manifest may spell any of them.
+ */
 export function normalizeRepository(url: string): string {
   return url.replace(/\/+$/, '').replace(/\.git$/, '');
 }
@@ -261,8 +318,10 @@ export function normalizeRepository(url: string): string {
  * compared with the mutated object, so a mismatch fails loudly rather than writing a lie.
  */
 export function editPinnedSources(text: string, json: ManifestJson): string {
-  const pinned = Object.values(json.packages).flatMap((pkg) =>
-    (pkg.vendored ?? []).filter((element): element is PinnedElement => typeof element.source !== 'string'),
+  const pinned = Object.values(json.packages).flatMap((pkg: ManifestPackage) =>
+    (pkg.vendored ?? []).filter(
+      (element: LocalElement | PinnedElement): element is PinnedElement => typeof element.source !== 'string',
+    ),
   );
   const blocks = [...text.matchAll(/"source":\s*\{[^}]*\}/g)];
   if (blocks.length !== pinned.length) {
@@ -273,10 +332,10 @@ export function editPinnedSources(text: string, json: ManifestJson): string {
 
   let out = '';
   let cursor = 0;
-  blocks.forEach((match, index) => {
+  blocks.forEach((match: RegExpExecArray, index: number) => {
     const element = pinned[index]!;
     const start = match.index;
-    out += text.slice(cursor, start) + rewriteBlock(match[0], element.source);
+    out += text.slice(cursor, start) + _rewriteBlock(match[0], element.source);
     cursor = start + match[0].length;
   });
   out += text.slice(cursor);
@@ -284,7 +343,7 @@ export function editPinnedSources(text: string, json: ManifestJson): string {
   // Key order is not content: a digest appended to the object lands last, while in the text it follows
   // `commit`. Compared with keys sorted, so only a real difference fails.
   const reparsed = JSON.parse(out) as unknown;
-  if (canonical(reparsed) !== canonical(json)) {
+  if (_canonical(reparsed) !== _canonical(json)) {
     throw new Error(
       'bump vendored: the edited npm-manifest.json does not parse to the intended content; nothing written',
     );
@@ -292,25 +351,31 @@ export function editPinnedSources(text: string, json: ManifestJson): string {
   return out;
 }
 
-/** JSON with every object's keys sorted, so two values compare by content rather than by insertion order. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+/**
+ * JSON with every object's keys sorted, so two values compare by content rather than by insertion order.
+ */
+function _canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(_canonical).join(',')}]`;
   if (value !== null && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
-    return `{${entries.map(([key, inner]) => `${JSON.stringify(key)}:${canonical(inner)}`).join(',')}}`;
+    const entries = Object.entries(value as Record<string, unknown>).sort(
+      ([a]: [string, unknown], [b]: [string, unknown]) => a.localeCompare(b),
+    );
+    return `{${entries.map(([key, inner]: [string, unknown]) => `${JSON.stringify(key)}:${_canonical(inner)}`).join(',')}}`;
   }
   return JSON.stringify(value);
 }
 
-/** One block with `tag`, `commit` and `digest` set to the entry's; `digest` appended after `commit` if absent. */
-function rewriteBlock(block: string, source: PinnedElement['source']): string {
+/**
+ * One block with `tag`, `commit` and `digest` set to the entry's; `digest` appended after `commit` if absent.
+ */
+function _rewriteBlock(block: string, source: PinnedElement['source']): string {
   const set = (input: string, key: 'tag' | 'commit' | 'digest', value: string): string =>
     input.replace(new RegExp(`("${key}":\\s*)"[^"]*"`), `$1${JSON.stringify(value)}`);
   let next = set(set(block, 'tag', source.tag), 'commit', source.commit);
   if (source.digest !== undefined) {
     next = /"digest":/.test(next)
       ? set(next, 'digest', source.digest)
-      : next.replace(/("commit":\s*"[^"]*")(,?)(\s*)/, (_all, commit: string, _comma, ws: string) => {
+      : next.replace(/("commit":\s*"[^"]*")(,?)(\s*)/, (_all: string, commit: string, _comma: string, ws: string) => {
           return `${commit},${ws}"digest": ${JSON.stringify(source.digest)},${ws}`.replace(/,\s*$/, `,${ws}`);
         });
   }
@@ -319,11 +384,23 @@ function rewriteBlock(block: string, source: PinnedElement['source']): string {
 
 /** Only the slice of npm-manifest.json this command touches; everything else passes through untouched. */
 type PinnedElement = {
-  relPath: string;
-  source: { repository: string; tag: string; commit: string; from: string; digest?: string; exclude?: string[] };
-  deployed?: DeployedSource;
-  deployedFromOlder?: DeployedFromOlder;
+  readonly relPath: string;
+  readonly source: {
+    repository: string;
+    tag: string;
+    commit: string;
+    from: string;
+    digest?: string;
+    exclude?: string[];
+  };
+  readonly deployed?: DeployedSource;
+  readonly deployedFromOlder?: DeployedFromOlder;
 };
-type ManifestJson = {
-  packages: Record<string, { vendored?: Array<{ relPath: string; source: string } | PinnedElement> }>;
+type LocalElement = {
+  readonly relPath: string;
+  readonly source: string;
+};
+type ManifestPackage = { readonly vendored?: Array<LocalElement | PinnedElement> };
+export type ManifestJson = {
+  readonly packages: Record<string, ManifestPackage>;
 };

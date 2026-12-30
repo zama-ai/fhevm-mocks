@@ -1,10 +1,11 @@
+import type { Dirent } from 'node:fs';
+import type { AstNode, ApiOfSourceUnitInput } from './forge-std-api.ts';
+import type { ReferenceValue } from './forge-std-doc.ts';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
-
 import {
-  type AstNode,
   childNodes,
   documentationText,
   lineFinder,
@@ -48,7 +49,9 @@ export type ErrorPageSpec = {
 
 const FORGE_STD = 'foundry/forge-fhevm-std';
 const DOCS_REFERENCE = `${FORGE_STD}/docs/reference`;
-/** The host generation that `@fhevm/forge` runs on: `npm-manifest.json#generations`, current. */
+/**
+ * The host generation that `@fhevm/forge` runs on: `npm-manifest.json#generations`, current.
+ */
 export function currentHostGeneration(workspaceRoot: string): string {
   const manifest = JSON.parse(readFileSync(join(workspaceRoot, 'npm-manifest.json'), 'utf8')) as {
     readonly generations?: Readonly<Record<string, { readonly current?: string }>>;
@@ -59,7 +62,9 @@ export function currentHostGeneration(workspaceRoot: string): string {
   return current.replace(/^\.\//, '');
 }
 
-/** The two pages, with the sources each one reads. */
+/**
+ * The two pages, with the sources each one reads.
+ */
 export function errorPageSpecs(workspaceRoot: string): readonly ErrorPageSpec[] {
   const host = currentHostGeneration(workspaceRoot);
   const hostSrc = join(workspaceRoot, host, 'pkg', 'src');
@@ -85,9 +90,9 @@ export function errorPageSpecs(workspaceRoot: string): readonly ErrorPageSpec[] 
         project: host,
         sources: [
           ...['ACL', 'FHEVMExecutor', 'InputVerifier', 'KMSVerifier', 'HCULimit'].map(
-            (name) => `pkg/src/contracts/${name}.sol`,
+            (name: string) => `pkg/src/contracts/${name}.sol`,
           ),
-          ...solidityFiles(join(hostSrc, 'cleartext'), { recursive: true }).map((file) =>
+          ..._solidityFiles(join(hostSrc, 'cleartext'), { recursive: true }).map((file: string) =>
             relative(join(workspaceRoot, host), file),
           ),
         ],
@@ -96,13 +101,13 @@ export function errorPageSpecs(workspaceRoot: string): readonly ErrorPageSpec[] 
   ];
 }
 
-function solidityFiles(directory: string, options: { readonly recursive: boolean }): readonly string[] {
+function _solidityFiles(directory: string, options: { readonly recursive: boolean }): readonly string[] {
   if (!existsSync(directory)) return [];
 
   return readdirSync(directory, { withFileTypes: true })
-    .flatMap((entry) => {
+    .flatMap((entry: Dirent<string>) => {
       const path = join(directory, entry.name);
-      if (entry.isDirectory()) return options.recursive ? solidityFiles(path, options) : [];
+      if (entry.isDirectory()) return options.recursive ? _solidityFiles(path, options) : [];
       return entry.name.endsWith('.sol') ? [path] : [];
     })
     .sort();
@@ -112,7 +117,10 @@ function solidityFiles(directory: string, options: { readonly recursive: boolean
 // From an AST
 ////////////////////////////////////////////////////////////////////////////////
 
-export type ErrorParameter = { readonly name: string; readonly type: string };
+export type ErrorParameter = {
+  readonly name: string;
+  readonly type: string;
+};
 
 /** One `error X(...)` declaration. */
 export type DeclaredError = {
@@ -140,31 +148,54 @@ export type ErrorsOfSourceUnitInput = {
   readonly sourceText: string;
 };
 
-/** The errors that a source declares, at file level and in its contracts. */
+/**
+ * The errors that a source declares, at file level and in its contracts.
+ */
 export function errorsOfSourceUnit(input: ErrorsOfSourceUnitInput): SourceErrors {
   const lineOf = lineFinder(input.sourceText);
   const bytes = Buffer.from(input.sourceText, 'utf8');
   const errors: DeclaredError[] = [];
 
   const isError = (node: AstNode) => node.nodeType === 'ErrorDefinition';
-  for (const node of childNodes(input.ast).filter(isError)) errors.push(errorOf(node, undefined, input, lineOf, bytes));
-  for (const contract of childNodes(input.ast).filter((node) => node.nodeType === 'ContractDefinition')) {
+  for (const node of childNodes(input.ast).filter(isError))
+    errors.push(
+      _errorOf({
+        node,
+        container: undefined,
+        input,
+        lineOf,
+        bytes,
+      }),
+    );
+  for (const contract of childNodes(input.ast).filter((node: AstNode) => node.nodeType === 'ContractDefinition')) {
     const container = String(contract['name']);
     for (const node of childNodes(contract).filter(isError)) {
-      errors.push(errorOf(node, container, input, lineOf, bytes));
+      errors.push(
+        _errorOf({
+          node,
+          container,
+          input,
+          lineOf,
+          bytes,
+        }),
+      );
     }
   }
 
   return { errors };
 }
 
-function errorOf(
-  node: AstNode,
-  container: string | undefined,
-  input: ErrorsOfSourceUnitInput,
-  lineOf: (offset: number) => number,
-  bytes: Buffer,
-): DeclaredError {
+type ErrorOfParameters = {
+  readonly node: AstNode;
+  readonly container: string | undefined;
+  readonly input: ErrorsOfSourceUnitInput;
+  readonly lineOf: (offset: number) => number;
+  readonly bytes: Buffer;
+};
+
+function _errorOf(params: ErrorOfParameters): DeclaredError {
+  const { node, container, input, lineOf, bytes } = params;
+
   const natspec = natSpecOf(documentationText(node));
   const list = node['parameters'];
   const parameters = typeof list === 'object' && list !== null ? (list as AstNode)['parameters'] : undefined;
@@ -174,8 +205,8 @@ function errorOf(
     ...(container === undefined ? {} : { container }),
     source: input.sourcePath,
     line: lineOf(offsetOf(node['src'])),
-    declaration: oneLine(sliceOf(bytes, node['src'])).replace(/;$/, ''),
-    parameters: (Array.isArray(parameters) ? (parameters as AstNode[]) : []).map((parameter) => ({
+    declaration: _oneLine(_sliceOf(bytes, node['src'])).replace(/;$/, ''),
+    parameters: (Array.isArray(parameters) ? (parameters as AstNode[]) : []).map((parameter: AstNode) => ({
       name: String(parameter['name']),
       type: typeStringOf(parameter),
     })),
@@ -184,11 +215,13 @@ function errorOf(
   };
 }
 
-/** A paragraph, wrapped at 120 characters, as the pages of the repository are. */
-function wrap(text: string, width = 120): string {
+/**
+ * A paragraph, wrapped at 120 characters, as the pages of the repository are.
+ */
+function _wrap(text: string, width = 120): string {
   const lines: string[] = [];
   let line = '';
-  for (const word of text.split(/\s+/).filter((part) => part !== '')) {
+  for (const word of text.split(/\s+/).filter((part: string) => part !== '')) {
     if (line !== '' && line.length + 1 + word.length > width) {
       lines.push(line);
       line = word;
@@ -201,12 +234,12 @@ function wrap(text: string, width = 120): string {
   return lines.join('\n');
 }
 
-function sliceOf(bytes: Buffer, src: unknown): string {
+function _sliceOf(bytes: Buffer, src: unknown): string {
   const [start, end] = rangeOf(src);
   return bytes.subarray(start, end).toString('utf8');
 }
 
-function oneLine(text: string): string {
+function _oneLine(text: string): string {
   return text
     .replace(/\s+/g, ' ')
     .replace(/\(\s+/g, '(')
@@ -243,12 +276,14 @@ const GENERATED_NOTE =
   '<!-- Generated by `fhevm-npm sync error-pages` from the NatSpec of the sources. Never edit this page: edit the ' +
   'NatSpec,\nthen run `make generate`. -->';
 
-/** The page: the title, the intro, then the errors, by the contract that declares them. */
+/**
+ * The page: the title, the intro, then the errors, by the contract that declares them.
+ */
 export function renderErrorPage(input: {
   readonly spec: Pick<ErrorPageSpec, 'title' | 'intro'>;
   readonly errors: readonly DeclaredError[];
 }): string {
-  const out: string[] = [`# ${input.spec.title}`, '', GENERATED_NOTE, '', wrap(input.spec.intro), ''];
+  const out: string[] = [`# ${input.spec.title}`, '', GENERATED_NOTE, '', _wrap(input.spec.intro), ''];
 
   const byContainer = new Map<string, DeclaredError[]>();
   for (const error of input.errors) {
@@ -266,12 +301,12 @@ export function renderErrorPage(input: {
         `${error.declaration};`,
         '```',
         '',
-        wrap(error.notice ?? ''),
+        _wrap(error.notice ?? ''),
         '',
         ...(error.details === undefined || error.details.trim() === '' ? [] : [error.details.trim(), '']),
         ...(error.flags === undefined || error.flags.length === 0
           ? []
-          : [`Flags: ${error.flags.map((flag) => `[\`${flag}\`](flags.md#${flag})`).join(', ')}.`, '']),
+          : [`Flags: ${error.flags.map((flag: string) => `[\`${flag}\`](flags.md#${flag})`).join(', ')}.`, '']),
       );
       if (error.parameters.length > 0) {
         out.push('| Parameter | Description |', '| --- | --- |');
@@ -293,9 +328,14 @@ export function renderErrorPage(input: {
 // From the workspace
 ////////////////////////////////////////////////////////////////////////////////
 
-export type SyncErrorPagesResult = { readonly changed: readonly string[]; readonly violations: readonly string[] };
+export type SyncErrorPagesResult = {
+  readonly changed: readonly string[];
+  readonly violations: readonly string[];
+};
 
-/** Writes, or with `check` compares, the error pages. */
+/**
+ * Writes, or with `check` compares, the error pages.
+ */
 export function syncErrorPages(input: {
   readonly workspaceRoot: string;
   readonly check: boolean;
@@ -304,9 +344,12 @@ export function syncErrorPages(input: {
   const violations: string[] = [];
 
   for (const spec of errorPageSpecs(input.workspaceRoot)) {
-    const read = readErrors(input.workspaceRoot, spec);
+    const read = _readErrors(input.workspaceRoot, spec);
     violations.push(...read.violations);
-    const content = renderErrorPage({ spec, errors: read.errors });
+    const content = renderErrorPage({
+      spec,
+      errors: read.errors,
+    });
     const path = join(input.workspaceRoot, spec.page);
     const current = existsSync(path) ? readFileSync(path, 'utf8') : undefined;
     if (current === content) continue;
@@ -318,27 +361,38 @@ export function syncErrorPages(input: {
     }
   }
 
-  return { changed, violations };
+  return {
+    changed,
+    violations,
+  };
 }
 
-function readErrors(
+function _readErrors(
   workspaceRoot: string,
   spec: ErrorPageSpec,
 ): SourceErrors & { readonly violations: readonly string[] } {
   if (spec.reference !== undefined)
-    return { errors: referenceErrors(join(workspaceRoot, spec.reference)), violations: [] };
+    return {
+      errors: _referenceErrors(join(workspaceRoot, spec.reference)),
+      violations: [],
+    };
   const errors: DeclaredError[] = [];
   if (spec.errors !== undefined) {
-    withAsts(workspaceRoot, spec.errors, (read) => {
+    _withAsts(workspaceRoot, spec.errors, (read: ApiOfSourceUnitInput) => {
       errors.push(...errorsOfSourceUnit(read).errors);
     });
   }
 
-  return { errors, violations: errorViolations({ errors }) };
+  return {
+    errors,
+    violations: errorViolations({ errors }),
+  };
 }
 
-/** Builds the sources with their AST into a temporary directory, then hands each one over, in order. */
-function withAsts(
+/**
+ * Builds the sources with their AST into a temporary directory, then hands each one over, in order.
+ */
+function _withAsts(
   workspaceRoot: string,
   group: ErrorSourceGroup,
   each: (read: { readonly ast: unknown; readonly sourcePath: string; readonly sourceText: string }) => void,
@@ -360,7 +414,10 @@ function withAsts(
       });
     }
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratch, {
+      recursive: true,
+      force: true,
+    });
   }
 }
 
@@ -371,39 +428,56 @@ type ReferenceErrorFile = {
     readonly contract: string;
     readonly source: string;
     readonly name: string;
-    readonly parameters: readonly { readonly name: string; readonly type: string; readonly description: string }[];
+    readonly parameters: readonly {
+      readonly name: string;
+      readonly type: string;
+      readonly description: string;
+    }[];
   };
-  readonly doc: { readonly summary: string; readonly description: string; readonly flags?: readonly string[] };
+  readonly doc: {
+    readonly summary: string;
+    readonly description: string;
+    readonly flags?: readonly string[];
+  };
 };
 
 /**
  * The errors of a reference folder: each `<group>/<Name>.json` whose api is of kind `error`, by group then name. The
  * reference check (FR-44) holds each file equal to its source, so this reads the files as they are.
  */
-function referenceErrors(referenceDirectory: string): readonly DeclaredError[] {
+function _referenceErrors(referenceDirectory: string): readonly DeclaredError[] {
   if (!existsSync(referenceDirectory)) return [];
   const files: ReferenceErrorFile[] = [];
-  for (const group of readdirSync(referenceDirectory, { withFileTypes: true }).filter((entry) => entry.isDirectory())) {
-    for (const name of readdirSync(join(referenceDirectory, group.name)).filter((file) => file.endsWith('.json'))) {
+  for (const group of readdirSync(referenceDirectory, { withFileTypes: true }).filter((entry: Dirent<string>) =>
+    entry.isDirectory(),
+  )) {
+    for (const name of readdirSync(join(referenceDirectory, group.name)).filter((file: string) =>
+      file.endsWith('.json'),
+    )) {
       const file = JSON.parse(readFileSync(join(referenceDirectory, group.name, name), 'utf8')) as ReferenceErrorFile;
       if (file.api.kind === 'error') files.push(file);
     }
   }
 
   return files
-    .sort((a, b) => a.id.localeCompare(b.id))
-    .map(({ api, doc }) => ({
+    .sort((a: ReferenceErrorFile, b: ReferenceErrorFile) => a.id.localeCompare(b.id))
+    .map(({ api, doc }: ReferenceErrorFile) => ({
       name: api.name,
       container: api.contract,
       source: api.source,
       line: 0,
-      declaration: `error ${api.name}(${api.parameters.map((value) => `${value.type} ${value.name}`.trim()).join(', ')})`,
-      parameters: api.parameters.map(({ name, type }) => ({ name, type })),
+      declaration: `error ${api.name}(${api.parameters.map((value: ReferenceValue) => `${value.type} ${value.name}`.trim()).join(', ')})`,
+      parameters: api.parameters.map(({ name, type }: ReferenceValue) => ({
+        name,
+        type,
+      })),
       ...(doc.summary.trim() === '' ? {} : { notice: doc.summary }),
       ...(doc.description.trim() === '' ? {} : { details: doc.description }),
       ...(doc.flags === undefined || doc.flags.length === 0 ? {} : { flags: doc.flags }),
       params: Object.fromEntries(
-        api.parameters.filter((value) => value.description !== '').map((value) => [value.name, value.description]),
+        api.parameters
+          .filter((value: ReferenceValue) => value.description !== '')
+          .map((value: ReferenceValue) => [value.name, value.description]),
       ),
     }));
 }

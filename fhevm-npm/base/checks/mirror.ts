@@ -1,10 +1,10 @@
+import type { NpmManifest } from '../../manifest.ts';
+import type { Violation } from '../diagnostics.ts';
+import type { LoadedPackage } from '../npm.ts';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, sep } from 'node:path';
-
-import type { NpmManifest } from '../../manifest.ts';
-import type { Violation } from '../diagnostics.ts';
 import { hardhatTemplateV2PackageKey, patchHardhatTemplateV2Manifest } from '../mirrors/hardhat-template-v2.ts';
 import { loadPackages } from '../npm.ts';
 import { gitRepositoryRoot } from '../repository.ts';
@@ -17,7 +17,7 @@ export type MirrorValidation = {
 };
 
 export function validateMirror(workspaceRoot: string, manifest: NpmManifest, selector: string): MirrorValidation {
-  const pkg = selectMirrorPackage(workspaceRoot, manifest, selector);
+  const pkg = _selectMirrorPackage(workspaceRoot, manifest, selector);
   const repository = pkg.inventory.mirror!.repository;
   if (pkg.key !== hardhatTemplateV2PackageKey) {
     throw new Error(`${pkg.key}: no package-specific mirror comparison is implemented`);
@@ -27,22 +27,36 @@ export function validateMirror(workspaceRoot: string, manifest: NpmManifest, sel
   const upstreamDirectory = join(temporaryRoot, 'upstream');
   try {
     execFileSync('git', ['clone', '--depth', '1', '--quiet', repository, upstreamDirectory], { stdio: 'inherit' });
-    return compareHardhatTemplate(workspaceRoot, manifest, pkg.directory, upstreamDirectory, pkg.key, repository);
+    return _compareHardhatTemplate({
+      workspaceRoot,
+      manifest,
+      localDirectory: pkg.directory,
+      upstreamDirectory,
+      packageKey: pkg.key,
+      repository,
+    });
   } finally {
-    rmSync(temporaryRoot, { recursive: true, force: true });
+    rmSync(temporaryRoot, {
+      recursive: true,
+      force: true,
+    });
   }
 }
 
-function compareHardhatTemplate(
-  workspaceRoot: string,
-  manifest: NpmManifest,
-  localDirectory: string,
-  upstreamDirectory: string,
-  packageKey: string,
-  repository: string,
-): MirrorValidation {
+type CompareHardhatTemplateParameters = {
+  readonly workspaceRoot: string;
+  readonly manifest: NpmManifest;
+  readonly localDirectory: string;
+  readonly upstreamDirectory: string;
+  readonly packageKey: string;
+  readonly repository: string;
+};
+
+function _compareHardhatTemplate(params: CompareHardhatTemplateParameters): MirrorValidation {
+  const { workspaceRoot, manifest, localDirectory, upstreamDirectory, packageKey, repository } = params;
+
   const ignored = (path: string): boolean => path === 'package-lock.json' || path.startsWith('.github/');
-  const upstreamFiles = gitFiles(upstreamDirectory).filter((path) => !ignored(path));
+  const upstreamFiles = _gitFiles(upstreamDirectory).filter((path: string) => !ignored(path));
   const repositoryRoot = gitRepositoryRoot(workspaceRoot);
   const localPrefix = `${relative(repositoryRoot, localDirectory).split(sep).join('/')}/`;
   const localFiles = execFileSync(
@@ -52,25 +66,41 @@ function compareHardhatTemplate(
   )
     .split('\n')
     .filter(Boolean)
-    .map((path) => path.slice(localPrefix.length))
-    .filter((path) => !ignored(path))
+    .map((path: string) => path.slice(localPrefix.length))
+    .filter((path: string) => !ignored(path))
     .sort();
 
   const violations: Violation[] = [];
-  for (const path of upstreamFiles.filter((path) => !localFiles.includes(path))) {
-    violations.push({ rule: 'mirror', packageKey, message: `mirror is missing upstream file '${path}'` });
+  for (const path of upstreamFiles.filter((path: string) => !localFiles.includes(path))) {
+    violations.push({
+      rule: 'mirror',
+      packageKey,
+      message: `mirror is missing upstream file '${path}'`,
+    });
   }
-  for (const path of localFiles.filter((path) => !upstreamFiles.includes(path))) {
-    violations.push({ rule: 'mirror', packageKey, message: `mirror has unexpected file '${path}'` });
+  for (const path of localFiles.filter((path: string) => !upstreamFiles.includes(path))) {
+    violations.push({
+      rule: 'mirror',
+      packageKey,
+      message: `mirror has unexpected file '${path}'`,
+    });
   }
 
-  for (const path of upstreamFiles.filter((path) => localFiles.includes(path))) {
+  for (const path of upstreamFiles.filter((path: string) => localFiles.includes(path))) {
     if (path === 'package.json') {
       const upstreamManifest = JSON.parse(readFileSync(join(upstreamDirectory, path), 'utf8')) as Record<
         string,
         unknown
       >;
-      const expected = `${JSON.stringify(patchHardhatTemplateV2Manifest(upstreamManifest, workspaceRoot, manifest), null, 2)}\n`;
+      const expected = `${JSON.stringify(
+        patchHardhatTemplateV2Manifest({
+          source: upstreamManifest,
+          workspaceRoot,
+          npmManifest: manifest,
+        }),
+        null,
+        2,
+      )}\n`;
       if (readFileSync(join(localDirectory, path), 'utf8') !== expected) {
         violations.push({
           rule: 'mirror',
@@ -83,26 +113,37 @@ function compareHardhatTemplate(
     const local = readFileSync(join(localDirectory, path));
     const upstream = readFileSync(join(upstreamDirectory, path));
     if (!local.equals(upstream)) {
-      violations.push({ rule: 'mirror', packageKey, message: `mirror file '${path}' differs from upstream` });
+      violations.push({
+        rule: 'mirror',
+        packageKey,
+        message: `mirror file '${path}' differs from upstream`,
+      });
     }
   }
 
-  return { packageKey, repository, comparedFiles: upstreamFiles.length, violations };
+  return {
+    packageKey,
+    repository,
+    comparedFiles: upstreamFiles.length,
+    violations,
+  };
 }
 
-function selectMirrorPackage(workspaceRoot: string, manifest: NpmManifest, selector: string) {
-  const packages = loadPackages(workspaceRoot, manifest).filter((pkg) => pkg.inventory.mirror !== undefined);
+function _selectMirrorPackage(workspaceRoot: string, manifest: NpmManifest, selector: string) {
+  const packages = loadPackages(workspaceRoot, manifest).filter(
+    (pkg: LoadedPackage) => pkg.inventory.mirror !== undefined,
+  );
   const normalized = selector === '.' || selector.startsWith('./') ? selector : `./${selector.replace(/^\//, '')}`;
-  const matches = packages.filter((pkg) => pkg.key === normalized || pkg.packageJson.name === selector);
+  const matches = packages.filter((pkg: LoadedPackage) => pkg.key === normalized || pkg.packageJson.name === selector);
   if (matches.length === 0) throw new Error(`No manifest mirror matches '${selector}'`);
   if (matches.length > 1) {
     throw new Error(
-      `Mirror selector '${selector}' is ambiguous; use a package path: ${matches.map((pkg) => pkg.key).join(', ')}`,
+      `Mirror selector '${selector}' is ambiguous; use a package path: ${matches.map((pkg: LoadedPackage) => pkg.key).join(', ')}`,
     );
   }
   return matches[0]!;
 }
 
-function gitFiles(directory: string): readonly string[] {
+function _gitFiles(directory: string): readonly string[] {
   return execFileSync('git', ['-C', directory, 'ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean).sort();
 }

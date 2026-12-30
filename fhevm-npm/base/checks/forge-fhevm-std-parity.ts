@@ -23,9 +23,8 @@
 // check. Set but unresolvable, it FAILS — a ref someone typed is a ref they expect to exist. That is
 // the same pair of rules `generation-parity`'s own override follows.
 
-import { execFileSync } from 'node:child_process';
-
 import type { Violation } from '../diagnostics.ts';
+import { execFileSync } from 'node:child_process';
 
 export const RULE = 'forge-fhevm-std-parity';
 
@@ -38,6 +37,12 @@ export const PACKAGE_PATHSPEC = 'foundry/forge-fhevm-std/pkg';
 /** `FHEVM_FORGE_STD_PARITY_REF=<ref>` names the branch to compare against. */
 export const REF_VAR = 'FHEVM_FORGE_STD_PARITY_REF';
 
+/** A file that must differ between the two generations, and why. */
+export type ExemptFile = {
+  readonly path: string;
+  readonly because: string;
+};
+
 /**
  * The files that MUST differ, each for a reason that is a rule rather than a convenience.
  *
@@ -45,7 +50,7 @@ export const REF_VAR = 'FHEVM_FORGE_STD_PARITY_REF';
  * two SDKs together, so each one states why it cannot be closed — and anything not on this list is
  * drift, including a file that looks harmless.
  */
-export const EXEMPT: ReadonlyArray<{ readonly path: string; readonly because: string }> = [
+export const EXEMPT: ReadonlyArray<ExemptFile> = [
   {
     path: `${PACKAGE_PATHSPEC}/package.json`,
     because: 'carries the package VERSION, which is the generation it ships from',
@@ -70,12 +75,18 @@ export type ForgeStdParityInspection = {
   readonly violations: readonly Violation[];
 };
 
-function runGit(args: readonly string[], cwd: string): string {
-  return execFileSync('git', [...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+function _runGit(args: readonly string[], cwd: string): string {
+  return execFileSync('git', [...args], {
+    cwd,
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
 }
 
-/** The local branch if it exists, else the remote-tracking copy, else undefined. */
-function resolveRef(git: GitRunner, repoRoot: string, ref: string): string | undefined {
+/**
+ * The local branch if it exists, else the remote-tracking copy, else undefined.
+ */
+function _resolveRef(git: GitRunner, repoRoot: string, ref: string): string | undefined {
   for (const candidate of [ref, `origin/${ref}`]) {
     try {
       git(['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`], repoRoot);
@@ -87,17 +98,17 @@ function resolveRef(git: GitRunner, repoRoot: string, ref: string): string | und
   return undefined;
 }
 
-const lines = (output: string): readonly string[] => output.split('\n').filter((line) => line !== '');
+const _lines = (output: string): readonly string[] => output.split('\n').filter((line: string) => line !== '');
 
-function isExempt(path: string): string | undefined {
+function _isExempt(path: string): string | undefined {
   if (path.startsWith(EXEMPT_PREFIX)) return 'the vendored payload, generated from this generation';
-  return EXEMPT.find((entry) => entry.path === path)?.because;
+  return EXEMPT.find((entry: ExemptFile) => entry.path === path)?.because;
 }
 
 export function inspectForgeStdParity(
   workspaceRoot: string,
   env: Readonly<Record<string, string | undefined>> = process.env,
-  git: GitRunner = runGit,
+  git: GitRunner = _runGit,
 ): ForgeStdParityInspection {
   const repoRoot = git(['rev-parse', '--show-toplevel'], workspaceRoot).trim();
 
@@ -115,7 +126,7 @@ export function inspectForgeStdParity(
     };
   }
 
-  const ref = resolveRef(git, repoRoot, requested);
+  const ref = _resolveRef(git, repoRoot, requested);
   if (ref === undefined) {
     return {
       checkedKeys: [],
@@ -137,14 +148,14 @@ export function inspectForgeStdParity(
   const violations: Violation[] = [];
   let exempted = 0;
 
-  for (const line of lines(
+  for (const line of _lines(
     git(['diff', '--name-status', '--no-renames', ref, 'HEAD', '--', PACKAGE_PATHSPEC], repoRoot),
   )) {
     const tab = line.indexOf('\t');
     const status = line.slice(0, tab);
     const path = line.slice(tab + 1);
 
-    const because = isExempt(path);
+    const because = _isExempt(path);
     if (because !== undefined) {
       exempted++;
       continue;
@@ -166,7 +177,7 @@ export function inspectForgeStdParity(
     });
   }
 
-  const tracked = lines(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', PACKAGE_PATHSPEC], repoRoot));
+  const tracked = _lines(git(['ls-tree', '-r', '--name-only', 'HEAD', '--', PACKAGE_PATHSPEC], repoRoot));
   return {
     checkedKeys: [`./${PACKAGE_PATHSPEC}`],
     successes: [

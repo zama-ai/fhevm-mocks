@@ -1,12 +1,11 @@
+import type { NpmManifest } from '../manifest.ts';
+import type { LoadedPackage } from './npm.ts';
 import { execFileSync } from 'node:child_process';
-
 import { memoizedForgeConfigReader } from './forge-config.ts';
 import { existsSync, rmSync } from 'node:fs';
 import { basename, join, relative, resolve, isAbsolute } from 'node:path';
 import { createInterface } from 'node:readline/promises';
-
-import type { NpmManifest } from '../manifest.ts';
-import { loadPackages, type LoadedPackage } from './npm.ts';
+import { loadPackages } from './npm.ts';
 
 export type ForgeDependencyProject = {
   readonly packageKey: string;
@@ -39,8 +38,8 @@ export function installForgeDependencies(options: InstallForgeDependenciesOption
 
   for (const project of selected) {
     const dependencies = Object.entries(project.dependencies)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([name, version]) => `${name}@${version}`)
+      .sort(([left]: [string, string], [right]: [string, string]) => left.localeCompare(right))
+      .map(([name, version]: [string, string]) => `${name}@${version}`)
       .join(', ');
     console.log(`📦 ${project.packageKey}: forge soldeer install (${dependencies})`);
     runner.install(project.directory);
@@ -56,7 +55,7 @@ export function discoverForgeDependencyProjects(
   const projects: ForgeDependencyProject[] = [];
   for (const pkg of loadPackages(workspaceRoot, manifest)) {
     if (!existsSync(join(pkg.directory, 'foundry.toml'))) continue;
-    const dependencies = parseForgeDependencies(runner.readConfig(pkg.directory), pkg);
+    const dependencies = _parseForgeDependencies(runner.readConfig(pkg.directory), pkg);
     if (Object.keys(dependencies).length === 0) continue;
     projects.push({
       packageKey: pkg.key,
@@ -84,7 +83,7 @@ export type CleanForgeDependenciesOptions = {
  * territory this command must not delete.
  */
 export function forgeDependencyDirectories(config: unknown, packageDirectory: string): readonly string[] {
-  if (!isRecord(config) || !Array.isArray(config.libs)) return [];
+  if (!_isRecord(config) || !Array.isArray(config.libs)) return [];
   const directories: string[] = [];
   for (const lib of config.libs) {
     if (typeof lib !== 'string' || basename(lib) === 'node_modules') continue;
@@ -104,10 +103,17 @@ export async function cleanForgeDependencies(options: CleanForgeDependenciesOpti
   const projects = discoverForgeDependencyProjects(options.workspaceRoot, options.manifest, runner);
   const selected = selectForgeDependencyProjects(projects, options.packageSelector);
 
-  const targets: Array<{ readonly packageKey: string; readonly directory: string }> = [];
+  const targets: Array<{
+    readonly packageKey: string;
+    readonly directory: string;
+  }> = [];
   for (const project of selected) {
     for (const directory of forgeDependencyDirectories(runner.readConfig(project.directory), project.directory)) {
-      if (existsSync(directory)) targets.push({ packageKey: project.packageKey, directory });
+      if (existsSync(directory))
+        targets.push({
+          packageKey: project.packageKey,
+          directory,
+        });
     }
   }
 
@@ -119,7 +125,7 @@ export async function cleanForgeDependencies(options: CleanForgeDependenciesOpti
   console.log('The following Forge dependency directories will be removed:');
   console.log('');
   for (const target of targets) {
-    console.log(`   ${directorySize(target.directory).padStart(8)}  ${target.packageKey}  ${target.directory}`);
+    console.log(`   ${_directorySize(target.directory).padStart(8)}  ${target.packageKey}  ${target.directory}`);
   }
   console.log('');
   console.log(`   ${String(targets.length)} directory(ies). Restore afterwards with: install-forge-dependencies`);
@@ -134,7 +140,10 @@ export async function cleanForgeDependencies(options: CleanForgeDependenciesOpti
     if (!process.stdin.isTTY) {
       throw new Error('stdin is not a terminal, so there is nobody to confirm. Re-run with --force.');
     }
-    const readline = createInterface({ input: process.stdin, output: process.stdout });
+    const readline = createInterface({
+      input: process.stdin,
+      output: process.stdout,
+    });
     const reply = (await readline.question('Remove them? [y/N] ')).trim().toLowerCase();
     readline.close();
     if (reply !== 'y' && reply !== 'yes') {
@@ -144,12 +153,15 @@ export async function cleanForgeDependencies(options: CleanForgeDependenciesOpti
   }
 
   for (const target of targets) {
-    rmSync(target.directory, { recursive: true, force: true });
+    rmSync(target.directory, {
+      recursive: true,
+      force: true,
+    });
   }
   console.log(`   🧹 removed ${String(targets.length)} directory(ies).`);
 }
 
-function directorySize(directory: string): string {
+function _directorySize(directory: string): string {
   try {
     return execFileSync('du', ['-sh', directory], { encoding: 'utf8' }).split('\t')[0]?.trim() ?? '?';
   } catch {
@@ -163,14 +175,16 @@ export function selectForgeDependencyProjects(
 ): readonly ForgeDependencyProject[] {
   if (selector === undefined) return projects;
   const normalized = selector === '.' || selector.startsWith('./') ? selector : `./${selector.replace(/^\//, '')}`;
-  const matches = projects.filter((project) => project.packageKey === normalized || project.packageName === selector);
+  const matches = projects.filter(
+    (project: ForgeDependencyProject) => project.packageKey === normalized || project.packageName === selector,
+  );
   if (matches.length === 0) {
     throw new Error(`No manifest package with Forge dependencies matches '${selector}'`);
   }
   if (matches.length > 1) {
     throw new Error(
       `Forge dependency package selector '${selector}' is ambiguous; use a package path: ${matches
-        .map((project) => project.packageKey)
+        .map((project: ForgeDependencyProject) => project.packageKey)
         .join(', ')}`,
     );
   }
@@ -183,18 +197,21 @@ const defaultForgeCommandRunner: ForgeCommandRunner = {
   // Routed through the shared reader rather than shelling out again: `forge config --json` has exactly
   // one caller in this codebase, so there is one place that can be wrong about how forge is asked.
   readConfig: sharedForgeConfigReader,
-  install(directory) {
-    execFileSync('forge', ['soldeer', 'install'], { cwd: directory, stdio: 'inherit' });
+  install(directory: string) {
+    execFileSync('forge', ['soldeer', 'install'], {
+      cwd: directory,
+      stdio: 'inherit',
+    });
   },
 };
 
-function parseForgeDependencies(value: unknown, pkg: LoadedPackage): Readonly<Record<string, string>> {
-  if (!isRecord(value)) {
+function _parseForgeDependencies(value: unknown, pkg: LoadedPackage): Readonly<Record<string, string>> {
+  if (!_isRecord(value)) {
     throw new Error(`${pkg.key}: forge config --json did not return an object`);
   }
   // Forge reports `dependencies: null` for a valid project with no Soldeer dependencies.
   if (value.dependencies === null || value.dependencies === undefined) return {};
-  if (!isRecord(value.dependencies)) {
+  if (!_isRecord(value.dependencies)) {
     throw new Error(`${pkg.key}: forge config --json did not return a dependencies object`);
   }
   const dependencies: Record<string, string> = {};
@@ -207,6 +224,6 @@ function parseForgeDependencies(value: unknown, pkg: LoadedPackage): Readonly<Re
   return dependencies;
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+function _isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

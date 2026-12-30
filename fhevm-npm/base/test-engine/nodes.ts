@@ -1,16 +1,16 @@
+import type { Chain, InventoryEntry, NodeChain, Test } from './inventory.ts';
+import type { NodeLog } from './node-log.ts';
+import type { GroupProcess, ExitResult } from './process.ts';
+import type { TestLog } from './test-log.ts';
 import { setTimeout as sleep } from 'node:timers/promises';
-
 import { portListener } from './engine-processes.ts';
 import { TestEngineError } from './errors.ts';
 import { GUID_VARIABLE, environmentWithoutGuid, newGuid } from './guid.ts';
-import type { Chain, InventoryEntry, NodeChain, Test } from './inventory.ts';
 import { withForkBlocksOfTest, withoutUndeclaredRpcVariables } from './live-chains.ts';
-import type { NodeLog } from './node-log.ts';
 import { isFixedPort, portsOfSpec } from './port-spec.ts';
 import { freePort } from './ports.ts';
-import { type GroupProcess, describeExit, startInGroup } from './process.ts';
+import { describeExit, startInGroup } from './process.ts';
 import { ethChainId } from './rpc.ts';
-import type { TestLog } from './test-log.ts';
 
 /** The address every node of the engine listens on. */
 const NODE_HOST = '127.0.0.1';
@@ -35,8 +35,9 @@ type NodeCommandInput = {
  * Hardhat must be installed there already: the engine installs nothing.
  */
 const NODE_COMMANDS: Readonly<Record<NodeChain['runtime'], (input: NodeCommandInput) => string>> = {
-  anvil: ({ port, chainId }) => `anvil --host ${NODE_HOST} --port ${port} --chain-id ${chainId}`,
-  'hardhat-node': ({ port }) => `npx --no-install hardhat node --hostname ${NODE_HOST} --port ${port}`,
+  anvil: ({ port, chainId }: NodeCommandInput) => `anvil --host ${NODE_HOST} --port ${port} --chain-id ${chainId}`,
+  'hardhat-node': ({ port }: NodeCommandInput) =>
+    `npx --no-install hardhat node --hostname ${NODE_HOST} --port ${port}`,
 };
 
 /** A node that the engine started for one test, and that answered. */
@@ -57,22 +58,26 @@ export type RunningNode = {
 // Which tests get a node
 ////////////////////////////////////////////////////////////////////////////////
 
-function isNodeChain(chain: Chain): chain is NodeChain {
+function _isNodeChain(chain: Chain): chain is NodeChain {
   return chain.runtime === 'anvil' || chain.runtime === 'hardhat-node';
 }
 
-function nodeChainsStartedBy(test: Test, startedBy: NodeChain['startedBy']): readonly NodeChain[] {
-  return test.chains.filter(isNodeChain).filter((chain) => chain.startedBy === startedBy);
+function _nodeChainsStartedBy(test: Test, startedBy: NodeChain['startedBy']): readonly NodeChain[] {
+  return test.chains.filter(_isNodeChain).filter((chain: NodeChain) => chain.startedBy === startedBy);
 }
 
-/** True when the engine starts a node for the test. */
+/**
+ * True when the engine starts a node for the test.
+ */
 export function needsRunnerNode(test: Test): boolean {
-  return nodeChainsStartedBy(test, 'runner').length > 0;
+  return _nodeChainsStartedBy(test, 'runner').length > 0;
 }
 
-/** True when the test starts a node of its own, on the ports that the inventory states. The engine starts none for it. */
+/**
+ * True when the test starts a node of its own, on the ports that the inventory states. The engine starts none for it.
+ */
 export function startsItsOwnNode(test: Test): boolean {
-  return nodeChainsStartedBy(test, 'test').length > 0;
+  return _nodeChainsStartedBy(test, 'test').length > 0;
 }
 
 /**
@@ -80,7 +85,7 @@ export function startsItsOwnNode(test: Test): boolean {
  * tells a command where one node is, not several.
  */
 export function runnerNodeChain(test: Test): NodeChain | undefined {
-  const chains = nodeChainsStartedBy(test, 'runner');
+  const chains = _nodeChainsStartedBy(test, 'runner');
 
   if (chains.length > 1) {
     throw new TestEngineError(
@@ -116,25 +121,38 @@ export type StartNodeInput = {
 export async function startNode(input: StartNodeInput): Promise<RunningNode> {
   const { chain, log, interruption } = input;
   const guid = newGuid();
-  const port = await portOfNode(input);
+  const port = await _portOfNode(input);
   const url = `http://${NODE_HOST}:${port}`;
-  const command = NODE_COMMANDS[chain.runtime]({ port, chainId: chain.chainid });
+  const command = NODE_COMMANDS[chain.runtime]({
+    port,
+    chainId: chain.chainid,
+  });
 
   log.line(`Node ${guid}, for chain ${chain.chainid}: $ ${command}`);
 
-  const node = watchNode({
+  const node = _watchNode({
     interruption,
     process: startInGroup({
       command,
       cwd: input.root,
-      env: { ...environmentWithoutGuid(), [GUID_VARIABLE]: guid },
+      env: {
+        ...environmentWithoutGuid(),
+        [GUID_VARIABLE]: guid,
+      },
       onStream: input.nodeLog.attach,
       interruption,
     }),
   });
 
   try {
-    await nodeAnswers({ url, port, guid, chainId: chain.chainid, endedAs: node.endedAs, interruption });
+    await _nodeAnswers({
+      url,
+      port,
+      guid,
+      chainId: chain.chainid,
+      endedAs: node.endedAs,
+      interruption,
+    });
   } catch (error) {
     await node.stop();
 
@@ -143,7 +161,13 @@ export async function startNode(input: StartNodeInput): Promise<RunningNode> {
 
   log.line(`Node ${guid} answers at ${url}.`);
 
-  return { guid, url, port, diedAs: node.diedAs, stop: node.stop };
+  return {
+    guid,
+    url,
+    port,
+    diedAs: node.diedAs,
+    stop: node.stop,
+  };
 }
 
 /**
@@ -151,7 +175,7 @@ export async function startNode(input: StartNodeInput): Promise<RunningNode> {
  * it with another. A chain that states 0 leaves the choice to the system, and only then does the engine
  * ask the system for a free port.
  */
-async function portOfNode(input: Pick<StartNodeInput, 'chain' | 'pickPort'>): Promise<number> {
+async function _portOfNode(input: Pick<StartNodeInput, 'chain' | 'pickPort'>): Promise<number> {
   const { chain } = input;
 
   if (chain.port === undefined) throw new TestEngineError('The chain states no port for its node.');
@@ -175,14 +199,19 @@ type WatchedNode = Pick<RunningNode, 'diedAs' | 'stop'> & {
   readonly endedAs: () => string | undefined;
 };
 
-/** Follows the process of a node, to tell a node that died from a node that the engine stopped. */
-function watchNode(input: WatchNodeInput): WatchedNode {
+/**
+ * Follows the process of a node, to tell a node that died from a node that the engine stopped.
+ */
+function _watchNode(input: WatchNodeInput): WatchedNode {
   let endedAs: string | undefined;
   let diedAs: string | undefined;
   let stopRequested = false;
 
-  void input.process.exited.then((exit) => {
-    endedAs = describeExit({ exit, subject: 'The node' });
+  void input.process.exited.then((exit: ExitResult) => {
+    endedAs = describeExit({
+      exit,
+      subject: 'The node',
+    });
 
     // The engine stops the node itself on request and on an interruption: that is not a death.
     if (!stopRequested && !input.interruption.aborted) diedAs = endedAs;
@@ -217,14 +246,19 @@ type NodeAnswersInput = {
  * start, and that other process answers in its place. So the engine accepts a node only when it is
  * its own process that listens on the port.
  */
-async function nodeAnswers(input: NodeAnswersInput): Promise<void> {
+async function _nodeAnswers(input: NodeAnswersInput): Promise<void> {
   const { url, port, guid } = input;
   const deadline = performance.now() + READY_LIMIT_MILLISECONDS;
   let answersSince: number | undefined;
 
   for (;;) {
     const answers = (await ethChainId(url)) !== undefined;
-    const listener = answers ? await portListener({ port, guid }) : undefined;
+    const listener = answers
+      ? await portListener({
+          port,
+          guid,
+        })
+      : undefined;
     const endedAs = input.endedAs();
 
     if (input.interruption.aborted) throw new TestEngineError('The node was stopped before it came up.');
@@ -236,7 +270,11 @@ async function nodeAnswers(input: NodeAnswersInput): Promise<void> {
     }
 
     // The chain id is asked again, now that the node on the port is known to be the engine's own.
-    if (listener === 'the-node') return requireChainId({ answered: await ethChainId(url), expected: input.chainId });
+    if (listener === 'the-node')
+      return _requireChainId({
+        answered: await ethChainId(url),
+        expected: input.chainId,
+      });
 
     answersSince = answers ? (answersSince ?? performance.now()) : undefined;
 
@@ -260,7 +298,7 @@ type RequireChainIdInput = {
   readonly expected: number;
 };
 
-function requireChainId(input: RequireChainIdInput): void {
+function _requireChainId(input: RequireChainIdInput): void {
   if (input.answered !== input.expected) {
     throw new TestEngineError(
       `The node answers with chain id ${String(input.answered)}, and the test needs chain id ${input.expected}.`,
@@ -300,10 +338,17 @@ export function environmentOfTest(input: EnvironmentOfTestInput): NodeJS.Process
   const { entry, node } = input;
   const environment = withForkBlocksOfTest({
     entry,
-    environment: withoutUndeclaredRpcVariables({ entry, environment: environmentWithoutGuid() }),
+    environment: withoutUndeclaredRpcVariables({
+      entry,
+      environment: environmentWithoutGuid(),
+    }),
   });
 
   if (node === undefined) return environment;
 
-  return { ...environment, [NODE_URL_VARIABLE]: node.url, [NODE_PORT_VARIABLE]: String(node.port) };
+  return {
+    ...environment,
+    [NODE_URL_VARIABLE]: node.url,
+    [NODE_PORT_VARIABLE]: String(node.port),
+  };
 }

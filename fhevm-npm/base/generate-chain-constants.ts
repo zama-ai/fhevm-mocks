@@ -6,16 +6,10 @@
 // transcription is how a stale gateway chain id once made every input proof recover to a junk
 // address. Pure: JSON text in, module text out; the command around it owns files.
 
+import type { NetworkGroup } from './fhevm-chains.ts';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-
-import {
-  CHAINS_CONFIG_FILE,
-  GATEWAY_CONTRACTS,
-  HOST_CONTRACTS,
-  NETWORK_GROUPS,
-  type NetworkGroup,
-} from './fhevm-chains.ts';
+import { CHAINS_CONFIG_FILE, GATEWAY_CONTRACTS, HOST_CONTRACTS, NETWORK_GROUPS } from './fhevm-chains.ts';
 
 // Where the face lands: common-vendored/src, like the cleartext-config face — `sync-vendored` fans it
 // out to the packages that carry a copy (a published payload cannot import the private helper).
@@ -26,7 +20,9 @@ export type GeneratedChainConstantsStatus = {
   readonly status: 'identical' | 'missing' | 'different';
 };
 
-/** Writes the face (or, with `check`, compares the committed copy against a fresh render). */
+/**
+ * Writes the face (or, with `check`, compares the committed copy against a fresh render).
+ */
 export function generateChainConstants(options: {
   readonly workspaceRoot: string;
   readonly check: boolean;
@@ -39,16 +35,29 @@ export function generateChainConstants(options: {
   const content = renderChainConstants(parseChainsConfig(readFileSync(configPath, 'utf8')));
 
   if (options.check) {
-    if (!existsSync(path)) return { path, status: 'missing' };
-    return { path, status: readFileSync(path, 'utf8') === content ? 'identical' : 'different' };
+    if (!existsSync(path))
+      return {
+        path,
+        status: 'missing',
+      };
+    return {
+      path,
+      status: readFileSync(path, 'utf8') === content ? 'identical' : 'different',
+    };
   }
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, content);
-  return { path, status: 'identical' };
+  return {
+    path,
+    status: 'identical',
+  };
 }
 
 type AddressEntry = { readonly address: string };
-type ChainEntry = { readonly id: number; readonly contracts: Readonly<Record<string, AddressEntry>> };
+type ChainEntry = {
+  readonly id: number;
+  readonly contracts: Readonly<Record<string, AddressEntry>>;
+};
 type GroupEntry = {
   readonly relayerUrl: string;
   readonly gateway: ChainEntry;
@@ -62,14 +71,20 @@ export type ChainsConfig = {
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 const COMMIT = /^[0-9a-f]{40}$/;
-const HOST_FACES = HOST_CONTRACTS.map(([, face]) => face);
-const REQUIRED_HOST_FACES = HOST_CONTRACTS.filter(([, , presence]) => presence === 'required').map(([, face]) => face);
-const GATEWAY_FACES = GATEWAY_CONTRACTS.map(([, face]) => face);
-const REQUIRED_GATEWAY_FACES = GATEWAY_CONTRACTS.filter(([, , presence]) => presence === 'required').map(
-  ([, face]) => face,
+type ContractRow = readonly [name: string, face: string, presence: 'required' | 'optional'];
+
+const HOST_FACES = HOST_CONTRACTS.map(([, face]: ContractRow) => face);
+const REQUIRED_HOST_FACES = HOST_CONTRACTS.filter(([, , presence]: ContractRow) => presence === 'required').map(
+  ([, face]: ContractRow) => face,
+);
+const GATEWAY_FACES = GATEWAY_CONTRACTS.map(([, face]: ContractRow) => face);
+const REQUIRED_GATEWAY_FACES = GATEWAY_CONTRACTS.filter(([, , presence]: ContractRow) => presence === 'required').map(
+  ([, face]: ContractRow) => face,
 );
 
-/** Parses and validates the config text; every rejection names the offending path. */
+/**
+ * Parses and validates the config text; every rejection names the offending path.
+ */
 export function parseChainsConfig(text: string, fileName: string = CHAINS_CONFIG_FILE): ChainsConfig {
   let parsed: unknown;
   try {
@@ -77,39 +92,54 @@ export function parseChainsConfig(text: string, fileName: string = CHAINS_CONFIG
   } catch (error) {
     throw new Error(`${fileName}: not valid JSON (${(error as Error).message})`);
   }
-  const root = asRecord(parsed, fileName);
-  const commit = asRecord(root.source, `${fileName}#source`).commit;
+  const root = _asRecord(parsed, fileName);
+  const commit = _asRecord(root.source, `${fileName}#source`).commit;
   if (typeof commit !== 'string' || !COMMIT.test(commit)) {
     throw new Error(`${fileName}#source.commit: expected a 40-hex registry commit`);
   }
-  const networks = asRecord(root.networks, `${fileName}#networks`);
+  const networks = _asRecord(root.networks, `${fileName}#networks`);
   for (const name of Object.keys(networks)) {
     if (!NETWORK_GROUPS.includes(name as NetworkGroup)) {
       throw new Error(`${fileName}#networks.${name}: unknown network group (known: ${NETWORK_GROUPS.join(', ')})`);
     }
   }
-  const entries = NETWORK_GROUPS.map((group) => {
+  const entries = NETWORK_GROUPS.map((group: NetworkGroup) => {
     const entry = networks[group];
     if (entry === undefined) throw new Error(`${fileName}#networks: missing network group '${group}'`);
-    return [group, parseGroup(entry, `${fileName}#networks.${group}`)] as const;
+    return [group, _parseGroup(entry, `${fileName}#networks.${group}`)] as const;
   });
-  return { sourceCommit: commit, groups: Object.fromEntries(entries) as Record<NetworkGroup, GroupEntry> };
+  return {
+    sourceCommit: commit,
+    groups: Object.fromEntries(entries) as Record<NetworkGroup, GroupEntry>,
+  };
 }
 
-// Chain ids are unique WITHIN a group: the same host chain legitimately appears under several gateways.
-function parseGroup(value: unknown, path: string): GroupEntry {
-  const record = asRecord(value, path);
+/**
+ * Chain ids are unique WITHIN a group: the same host chain legitimately appears under several gateways.
+ */
+function _parseGroup(value: unknown, path: string): GroupEntry {
+  const record = _asRecord(value, path);
   const relayerUrl = record.relayerUrl;
   if (typeof relayerUrl !== 'string' || !/^https?:\/\/\S+$/.test(relayerUrl)) {
     throw new Error(`${path}.relayerUrl: expected an http(s) URL`);
   }
-  const gateway = parseChain(record.gateway, `${path}.gateway`, GATEWAY_FACES, REQUIRED_GATEWAY_FACES);
-  const hosts = asRecord(record.hosts, `${path}.hosts`);
+  const gateway = _parseChain({
+    value: record.gateway,
+    path: `${path}.gateway`,
+    known: GATEWAY_FACES,
+    required: REQUIRED_GATEWAY_FACES,
+  });
+  const hosts = _asRecord(record.hosts, `${path}.hosts`);
   const hostNames = Object.keys(hosts);
   if (hostNames.length === 0) throw new Error(`${path}.hosts: expected at least one host chain`);
   const seenChainIds = new Map<number, string>();
-  const parsedHosts = hostNames.map((name) => {
-    const host = parseChain(hosts[name], `${path}.hosts.${name}`, HOST_FACES, REQUIRED_HOST_FACES);
+  const parsedHosts = hostNames.map((name: string) => {
+    const host = _parseChain({
+      value: hosts[name],
+      path: `${path}.hosts.${name}`,
+      known: HOST_FACES,
+      required: REQUIRED_HOST_FACES,
+    });
     const previous = seenChainIds.get(host.id);
     if (previous !== undefined) {
       throw new Error(`${path}.hosts.${name}.id: chain id ${String(host.id)} already used by '${previous}'`);
@@ -117,16 +147,29 @@ function parseGroup(value: unknown, path: string): GroupEntry {
     seenChainIds.set(host.id, name);
     return [name, host] as const;
   });
-  return { relayerUrl, gateway, hosts: Object.fromEntries(parsedHosts) };
+  return {
+    relayerUrl,
+    gateway,
+    hosts: Object.fromEntries(parsedHosts),
+  };
 }
 
-function parseChain(value: unknown, path: string, known: readonly string[], required: readonly string[]): ChainEntry {
-  const record = asRecord(value, path);
+type ParseChainParameters = {
+  readonly value: unknown;
+  readonly path: string;
+  readonly known: readonly string[];
+  readonly required: readonly string[];
+};
+
+function _parseChain(params: ParseChainParameters): ChainEntry {
+  const { value, path, known, required } = params;
+
+  const record = _asRecord(value, path);
   const id = record.id;
   if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
     throw new Error(`${path}.id: expected a positive integer chain id`);
   }
-  const contracts = asRecord(record.contracts, `${path}.contracts`);
+  const contracts = _asRecord(record.contracts, `${path}.contracts`);
   for (const name of Object.keys(contracts)) {
     if (!known.includes(name)) throw new Error(`${path}.contracts.${name}: unknown contract`);
   }
@@ -134,18 +177,21 @@ function parseChain(value: unknown, path: string, known: readonly string[], requ
     if (contracts[name] === undefined) throw new Error(`${path}.contracts: missing required contract '${name}'`);
   }
   const faces = Object.fromEntries(
-    Object.entries(contracts).map(([name, entry]) => {
-      const address = asRecord(entry, `${path}.contracts.${name}`).address;
+    Object.entries(contracts).map(([name, entry]: [string, unknown]) => {
+      const address = _asRecord(entry, `${path}.contracts.${name}`).address;
       if (typeof address !== 'string' || !ADDRESS.test(address)) {
         throw new Error(`${path}.contracts.${name}.address: expected a 20-byte hex address`);
       }
       return [name, { address }] as const;
     }),
   );
-  return { id, contracts: faces };
+  return {
+    id,
+    contracts: faces,
+  };
 }
 
-function asRecord(value: unknown, path: string): Record<string, unknown> {
+function _asRecord(value: unknown, path: string): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error(`${path}: expected an object`);
   }
@@ -156,14 +202,16 @@ function asRecord(value: unknown, path: string): Record<string, unknown> {
 // The face
 ////////////////////////////////////////////////////////////////////////////////
 
-/** The module text. Hand-formatted to what prettier emits, so the committed copy is prettier-clean. */
+/**
+ * The module text. Hand-formatted to what prettier emits, so the committed copy is prettier-clean.
+ */
 export function renderChainConstants(config: ChainsConfig): string {
-  const groups = NETWORK_GROUPS.map((group) => renderGroup(group, config.groups[group]));
+  const groups = NETWORK_GROUPS.map((group: NetworkGroup) => _renderGroup(group, config.groups[group]));
   return [
     FACE_HEADER,
     `export const FHEVM_CHAINS_SOURCE_COMMIT = '${config.sourceCommit}';`,
     '',
-    `export type FhevmNetworkGroup = ${NETWORK_GROUPS.map((group) => `'${group}'`).join(' | ')};`,
+    `export type FhevmNetworkGroup = ${NETWORK_GROUPS.map((group: NetworkGroup) => `'${group}'`).join(' | ')};`,
     '',
     FACE_TYPES,
     `export const FHEVM_CHAINS = {\n${groups.join('\n')}\n} as const satisfies Record<FhevmNetworkGroup, FhevmNetworkGroupConstants>;`,
@@ -171,15 +219,15 @@ export function renderChainConstants(config: ChainsConfig): string {
   ].join('\n');
 }
 
-function renderGroup(group: NetworkGroup, entry: GroupEntry): string {
-  const hosts = Object.entries(entry.hosts).flatMap(([name, host]) => renderHost(name, host));
+function _renderGroup(group: NetworkGroup, entry: GroupEntry): string {
+  const hosts = Object.entries(entry.hosts).flatMap(([name, host]: [string, ChainEntry]) => _renderHost(name, host));
   return [
     `  ${group}: {`,
     `    relayerUrl: '${entry.relayerUrl}',`,
     `    gateway: {`,
     `      id: ${String(entry.gateway.id)},`,
     `      contracts: {`,
-    ...renderContracts(entry.gateway.contracts, GATEWAY_FACES, '        '),
+    ..._renderContracts(entry.gateway.contracts, GATEWAY_FACES, '        '),
     `      },`,
     `    },`,
     `    hosts: {`,
@@ -189,33 +237,35 @@ function renderGroup(group: NetworkGroup, entry: GroupEntry): string {
   ].join('\n');
 }
 
-function renderHost(name: string, host: ChainEntry): string[] {
+function _renderHost(name: string, host: ChainEntry): string[] {
   return [
-    `      ${key(name)}: {`,
+    `      ${_key(name)}: {`,
     `        name: '${name}',`,
     `        id: ${String(host.id)},`,
     `        fhevm: {`,
     `          contracts: {`,
-    ...renderContracts(host.contracts, HOST_FACES, '            '),
+    ..._renderContracts(host.contracts, HOST_FACES, '            '),
     `          },`,
     `        },`,
     `      },`,
   ];
 }
 
-// Emitted in the tables' order (alphabetical by face), so two renders of the same data are identical.
-// `{ address }` objects, the shape the js-sdk chain definitions use.
-function renderContracts(
+/**
+ * Emitted in the tables' order (alphabetical by face), so two renders of the same data are identical.
+ * `{ address }` objects, the shape the js-sdk chain definitions use.
+ */
+function _renderContracts(
   contracts: Readonly<Record<string, AddressEntry>>,
   order: readonly string[],
   indent: string,
 ): string[] {
   return order
-    .filter((face) => contracts[face] !== undefined)
-    .map((face) => `${indent}${face}: { address: '${contracts[face]?.address ?? ''}' },`);
+    .filter((face: string) => contracts[face] !== undefined)
+    .map((face: string) => `${indent}${face}: { address: '${contracts[face]?.address ?? ''}' },`);
 }
 
-function key(name: string): string {
+function _key(name: string): string {
   return /^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name) ? name : `'${name}'`;
 }
 

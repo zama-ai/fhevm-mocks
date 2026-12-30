@@ -1,14 +1,14 @@
 import type { CommandReport } from '../base/diagnostics.ts';
-import { syncPinnedVendored, syncVendored } from '../base/sync-vendored.ts';
 import type { NpmManifest } from '../manifest.ts';
+import { syncPinnedVendored, syncVendored } from '../base/sync-vendored.ts';
 
 /**
  * Writes both kinds of vendored content, or compares them with `--check`.
  *
- * Two kinds, one command and one manifest: npm-manifest.json declares both the shared TypeScript
- * copied out of common-vendored/src and the pinned Solidity taken from another repository at a commit. They were separate before — the
- * TypeScript had a writer and the Solidity had only a checker — which is what made a tag bump a manual
- * edit that `check-vendored-origin` graded afterwards.
+ * Two kinds, one command and one manifest: npm-manifest.json declares both the shared TypeScript copied out of
+ * common-vendored/src and the pinned Solidity taken from another repository at a commit. They were separate before —
+ * the TypeScript had a writer and the Solidity had only a checker — which is what made a tag bump a manual edit that
+ * `check-vendored-origin` graded afterwards.
  */
 export function syncVendoredCommand(options: {
   readonly workspaceRoot: string;
@@ -25,7 +25,10 @@ export function syncVendoredCommand(options: {
         console.log(message);
       }
     : undefined;
-  const withProgress = { ...options, onProgress };
+  const withProgress = {
+    ...options,
+    onProgress,
+  };
 
   if (options.verbose) {
     console.log(
@@ -58,7 +61,7 @@ export function syncVendoredCommand(options: {
     checkedPackageKeys: [...local.destinations, ...pinned.destinations],
     checkedItemLabel: 'destination(s)',
     verboseSuccesses: [
-      ...written.map((path) => (path.startsWith('removed ') ? path : `wrote ${path}`)),
+      ...written.map((path: string) => (path.startsWith('removed ') ? path : `wrote ${path}`)),
       `${String(inspected)} vendored file(s) ${options.check ? 'compared' : 'in sync'}`,
     ],
     notes: [...local.notes, ...pinned.notes],

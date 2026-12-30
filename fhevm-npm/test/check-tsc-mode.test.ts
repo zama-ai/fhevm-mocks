@@ -3,18 +3,23 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
-
 import { inspectTscMode } from '../base/checks/tsc-mode.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
-const SOLUTION = { files: [], references: [{ path: './src' }] };
+const SOLUTION = {
+  files: [],
+  references: [{ path: './src' }],
+};
 const LEAF = { include: ['./**/*.ts'] };
 
 test('flags project-mode and bare tsc invocations that target a solution-style tsconfig', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-tsc-mode-'));
   try {
-    writeJson(join(workspace, 'package.json'), { name: 'workspace', private: true });
-    writeJson(join(workspace, 'app', 'package.json'), {
+    _writeJson(join(workspace, 'package.json'), {
+      name: 'workspace',
+      private: true,
+    });
+    _writeJson(join(workspace, 'app', 'package.json'), {
       name: 'app-dev',
       private: true,
       scripts: {
@@ -24,10 +29,10 @@ test('flags project-mode and bare tsc invocations that target a solution-style t
         'lint:leaf': 'tsc --project ./scripts/tsconfig.json --noEmit',
       },
     });
-    writeJson(join(workspace, 'app', 'tsconfig.json'), SOLUTION);
-    writeJson(join(workspace, 'app', 'scripts', 'tsconfig.json'), LEAF);
+    _writeJson(join(workspace, 'app', 'tsconfig.json'), SOLUTION);
+    _writeJson(join(workspace, 'app', 'scripts', 'tsconfig.json'), LEAF);
 
-    const inspection = inspectTscMode(workspace, testManifest());
+    const inspection = inspectTscMode(workspace, _testManifest());
     assert.deepEqual(inspection.violations, [
       {
         rule: 'NR-14',
@@ -52,15 +57,21 @@ test('flags project-mode and bare tsc invocations that target a solution-style t
       './app [lint:leaf] tsc --project ./scripts/tsconfig.json --noEmit (project mode)',
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('skips invocations whose tsconfig cannot silently pass', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-tsc-mode-'));
   try {
-    writeJson(join(workspace, 'package.json'), { name: 'workspace', private: true });
-    writeJson(join(workspace, 'app', 'package.json'), {
+    _writeJson(join(workspace, 'package.json'), {
+      name: 'workspace',
+      private: true,
+    });
+    _writeJson(join(workspace, 'app', 'package.json'), {
       name: 'app-dev',
       private: true,
       scripts: {
@@ -69,9 +80,9 @@ test('skips invocations whose tsconfig cannot silently pass', () => {
         'lint:directory': 'tsc -p ./project --noEmit',
       },
     });
-    writeJson(join(workspace, 'app', 'project', 'tsconfig.json'), SOLUTION);
+    _writeJson(join(workspace, 'app', 'project', 'tsconfig.json'), SOLUTION);
 
-    const inspection = inspectTscMode(workspace, testManifest());
+    const inspection = inspectTscMode(workspace, _testManifest());
     assert.deepEqual(inspection.violations, [
       {
         rule: 'NR-14',
@@ -83,17 +94,27 @@ test('skips invocations whose tsconfig cannot silently pass', () => {
       },
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
 test('refuses to pass vacuously when no tsc invocation exists', () => {
   const workspace = mkdtempSync(join(tmpdir(), 'fhevm-npm-tsc-mode-'));
   try {
-    writeJson(join(workspace, 'package.json'), { name: 'workspace', private: true });
-    writeJson(join(workspace, 'app', 'package.json'), { name: 'app-dev', private: true, scripts: { lint: 'eslint' } });
+    _writeJson(join(workspace, 'package.json'), {
+      name: 'workspace',
+      private: true,
+    });
+    _writeJson(join(workspace, 'app', 'package.json'), {
+      name: 'app-dev',
+      private: true,
+      scripts: { lint: 'eslint' },
+    });
 
-    const inspection = inspectTscMode(workspace, testManifest());
+    const inspection = inspectTscMode(workspace, _testManifest());
     assert.deepEqual(inspection.violations, [
       {
         rule: 'NR-14',
@@ -102,21 +123,39 @@ test('refuses to pass vacuously when no tsc invocation exists', () => {
       },
     ]);
   } finally {
-    rmSync(workspace, { recursive: true, force: true });
+    rmSync(workspace, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
-function testManifest() {
+function _testManifest() {
   return parseTestNpmManifest({
-    packageJson: { published: { required: ['name', 'version'], excluded: ['private'] } },
+    packageJson: {
+      published: {
+        required: ['name', 'version'],
+        excluded: ['private'],
+      },
+    },
     packages: {
-      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
-      './app': { kind: 'shared-helper', name: 'app-dev', private: true, member: true },
+      '.': {
+        kind: 'workspace-root',
+        name: 'workspace',
+        private: true,
+        member: false,
+      },
+      './app': {
+        kind: 'shared-helper',
+        name: 'app-dev',
+        private: true,
+        member: true,
+      },
     },
   });
 }
 
-function writeJson(file: string, value: unknown): void {
+function _writeJson(file: string, value: unknown): void {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }

@@ -1,5 +1,5 @@
-import { TestEngineError } from './errors.ts';
 import type { Chain, Inventory, InventoryEntry, Test } from './inventory.ts';
+import { TestEngineError } from './errors.ts';
 
 /**
  * The environment variable that holds the RPC URL of each live chain, by chain id. A test reads the URL
@@ -26,12 +26,16 @@ export function rpcVariableOfChainId(chainId: number): string | undefined {
 /** The environment of a process, as Node.js gives it. */
 export type Environment = Readonly<Record<string, string | undefined>>;
 
-/** A chain that a test reaches through the RPC of a live chain: the chain itself, or a fork of it. */
+/**
+ * A chain that a test reaches through the RPC of a live chain: the chain itself, or a fork of it.
+ */
 export function isLiveChain(chain: Chain): boolean {
   return chain.runtime === 'remote' || chain.runtime === 'forge-fork';
 }
 
-/** True when the test needs the RPC of at least one live chain. */
+/**
+ * True when the test needs the RPC of at least one live chain.
+ */
 export function needsLiveChain(test: Test): boolean {
   return test.chains.some(isLiveChain);
 }
@@ -42,7 +46,7 @@ export function needsLiveChain(test: Test): boolean {
  * such a test can run.
  */
 export function rpcVariablesOfTest(entry: InventoryEntry): readonly string[] {
-  const variables = entry.test.chains.filter(isLiveChain).map((chain) => {
+  const variables = entry.test.chains.filter(isLiveChain).map((chain: Chain) => {
     const variable = RPC_VARIABLE_OF_CHAIN_ID.get(chain.chainid);
 
     if (variable === undefined) {
@@ -62,9 +66,13 @@ export type MissingRpcVariablesInput = {
   readonly environment: Environment;
 };
 
-/** The RPC URL variables that a test needs and that the environment does not set. Empty is not set. */
+/**
+ * The RPC URL variables that a test needs and that the environment does not set. Empty is not set.
+ */
 export function missingRpcVariables(input: MissingRpcVariablesInput): readonly string[] {
-  return rpcVariablesOfTest(input.entry).filter((variable) => (input.environment[variable] ?? '').trim() === '');
+  return rpcVariablesOfTest(input.entry).filter(
+    (variable: string) => (input.environment[variable] ?? '').trim() === '',
+  );
 }
 
 export type RpcVariablesOfTestInput = {
@@ -81,7 +89,7 @@ export type RpcVariablesOfTestInput = {
  */
 export function withoutUndeclaredRpcVariables(input: RpcVariablesOfTestInput): NodeJS.ProcessEnv {
   const declared = new Set(rpcVariablesOfTest(input.entry));
-  const undeclared = [...RPC_VARIABLE_OF_CHAIN_ID.values()].filter((variable) => !declared.has(variable));
+  const undeclared = [...RPC_VARIABLE_OF_CHAIN_ID.values()].filter((variable: string) => !declared.has(variable));
   const environment = { ...input.environment };
 
   for (const variable of undeclared) delete environment[variable];
@@ -91,19 +99,29 @@ export function withoutUndeclaredRpcVariables(input: RpcVariablesOfTestInput): N
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** True when the text names the variable as a whole word, and not as a part of a longer name. */
-function namesVariable(input: { readonly text: string; readonly variable: string }): boolean {
+/**
+ * True when the text names the variable as a whole word, and not as a part of a longer name.
+ */
+function _namesVariable(input: { readonly text: string; readonly variable: string }): boolean {
   return new RegExp(`(?<![A-Za-z0-9_])${input.variable}(?![A-Za-z0-9_])`).test(input.text);
 }
 
-/** One line for each RPC URL variable that the command of the test names without a declared chain. */
+/**
+ * One line for each RPC URL variable that the command of the test names without a declared chain.
+ */
 export function undeclaredRpcVariableLines(entry: InventoryEntry): readonly string[] {
-  const declared = new Set(entry.test.chains.filter(isLiveChain).map((chain) => chain.chainid));
+  const declared = new Set(entry.test.chains.filter(isLiveChain).map((chain: Chain) => chain.chainid));
   const lines: string[] = [];
 
   for (const [chainId, variable] of RPC_VARIABLE_OF_CHAIN_ID) {
     if (declared.has(chainId)) continue;
-    if (!namesVariable({ text: entry.test.command, variable })) continue;
+    if (
+      !_namesVariable({
+        text: entry.test.command,
+        variable,
+      })
+    )
+      continue;
 
     lines.push(
       `${entry.id}: the command names ${variable}, and the test declares no chain ${chainId} with the runtime "remote" or "forge-fork".`,
@@ -119,7 +137,12 @@ export function undeclaredRpcVariableLines(entry: InventoryEntry): readonly stri
  * them: such a command would start, and find its variable empty.
  */
 export function checkRpcVariablesOfCommands(inventory: Inventory): void {
-  const lines = [...inventory.tests].flatMap(([id, test]) => undeclaredRpcVariableLines({ id, test }));
+  const lines = [...inventory.tests].flatMap(([id, test]: [string, Test]) =>
+    undeclaredRpcVariableLines({
+      id,
+      test,
+    }),
+  );
 
   if (lines.length === 0) return;
 
@@ -139,15 +162,17 @@ export function checkRpcVariablesOfCommands(inventory: Inventory): void {
  * The variable that holds the block a test forks a live chain at: its RPC URL variable, with
  * `_FORK_BLOCK` in place of `_RPC_URL`, as in `MAINNET_FORK_BLOCK`.
  */
-function forkBlockVariableOf(rpcVariable: string): string {
+function _forkBlockVariableOf(rpcVariable: string): string {
   return rpcVariable.replace(/_RPC_URL$/, '_FORK_BLOCK');
 }
 
 /** Every fork block variable the engine knows, one for each live chain. */
-const FORK_BLOCK_VARIABLES: readonly string[] = [...RPC_VARIABLE_OF_CHAIN_ID.values()].map(forkBlockVariableOf);
+const FORK_BLOCK_VARIABLES: readonly string[] = [...RPC_VARIABLE_OF_CHAIN_ID.values()].map(_forkBlockVariableOf);
 
-/** The block a fork pins, or undefined when it forks the latest block, or one still to find (`null`). */
-function pinnedBlock(chain: Chain): number | undefined {
+/**
+ * The block a fork pins, or undefined when it forks the latest block, or one still to find (`null`).
+ */
+function _pinnedBlock(chain: Chain): number | undefined {
   return chain.runtime === 'forge-fork' && typeof chain.block === 'number' ? chain.block : undefined;
 }
 
@@ -161,22 +186,29 @@ export function conflictingForkBlockLines(entry: InventoryEntry): readonly strin
   for (const chain of entry.test.chains) {
     if (chain.runtime !== 'forge-fork') continue;
     const blocks = blocksOfChainId.get(chain.chainid) ?? new Set();
-    blocks.add(pinnedBlock(chain));
+    blocks.add(_pinnedBlock(chain));
     blocksOfChainId.set(chain.chainid, blocks);
   }
 
   return [...blocksOfChainId]
-    .filter(([, blocks]) => blocks.size > 1)
-    .map(([chainId, blocks]) => {
-      const names = [...blocks].map((block) => (block === undefined ? 'latest' : String(block)));
+    .filter(([, blocks]: [number, Set<number | undefined>]) => blocks.size > 1)
+    .map(([chainId, blocks]: [number, Set<number | undefined>]) => {
+      const names = [...blocks].map((block: number | undefined) => (block === undefined ? 'latest' : String(block)));
 
       return `${entry.id}: forks chain ${chainId} at blocks ${names.join(' and ')}.`;
     });
 }
 
-/** Fails when a test forks one chain at more than one block: see `conflictingForkBlockLines`. */
+/**
+ * Fails when a test forks one chain at more than one block: see `conflictingForkBlockLines`.
+ */
 export function checkForkBlocks(inventory: Inventory): void {
-  const lines = [...inventory.tests].flatMap(([id, test]) => conflictingForkBlockLines({ id, test }));
+  const lines = [...inventory.tests].flatMap(([id, test]: [string, Test]) =>
+    conflictingForkBlockLines({
+      id,
+      test,
+    }),
+  );
 
   if (lines.length === 0) return;
 
@@ -204,10 +236,11 @@ export function withForkBlocksOfTest(input: ForkBlocksOfTestInput): NodeJS.Proce
   for (const variable of FORK_BLOCK_VARIABLES) delete environment[variable];
 
   for (const chain of input.entry.test.chains) {
-    const block = pinnedBlock(chain);
+    const block = _pinnedBlock(chain);
     const rpcVariable = RPC_VARIABLE_OF_CHAIN_ID.get(chain.chainid);
 
-    if (block !== undefined && rpcVariable !== undefined) environment[forkBlockVariableOf(rpcVariable)] = String(block);
+    if (block !== undefined && rpcVariable !== undefined)
+      environment[_forkBlockVariableOf(rpcVariable)] = String(block);
   }
 
   return environment;
@@ -227,15 +260,17 @@ export function blockModeOf(test: Test): BlockMode | undefined {
 
   if (live.length === 0) return undefined;
 
-  return live.every((chain) => pinnedBlock(chain) !== undefined) ? 'pinned' : 'latest';
+  return live.every((chain: Chain) => _pinnedBlock(chain) !== undefined) ? 'pinned' : 'latest';
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // CI runs no test that a chain can break
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Why a live chain is at its latest block, or undefined when it is a fork at a pinned block. */
-function latestReasonOf(chain: Chain): string | undefined {
+/**
+ * Why a live chain is at its latest block, or undefined when it is a fork at a pinned block.
+ */
+function _latestReasonOf(chain: Chain): string | undefined {
   if (chain.runtime === 'remote') return `chain ${chain.chainid} is a remote chain`;
   if (chain.runtime !== 'forge-fork') return undefined;
   if (chain.block === null) return `chain ${chain.chainid} is a fork whose block is still to find`;
@@ -251,14 +286,21 @@ function latestReasonOf(chain: Chain): string | undefined {
 export function ciAtLatestLines(entry: InventoryEntry): readonly string[] {
   if (!entry.test.ci) return [];
 
-  const reasons = entry.test.chains.map(latestReasonOf).filter((reason) => reason !== undefined);
+  const reasons = entry.test.chains.map(_latestReasonOf).filter((reason: string | undefined) => reason !== undefined);
 
   return reasons.length === 0 ? [] : [`${entry.id}: ${reasons.join(', ')}.`];
 }
 
-/** Fails when a test with `"ci": true` reaches a live chain at its latest block: see `ciAtLatestLines`. */
+/**
+ * Fails when a test with `"ci": true` reaches a live chain at its latest block: see `ciAtLatestLines`.
+ */
 export function checkCiIsNotLatest(inventory: Inventory): void {
-  const lines = [...inventory.tests].flatMap(([id, test]) => ciAtLatestLines({ id, test }));
+  const lines = [...inventory.tests].flatMap(([id, test]: [string, Test]) =>
+    ciAtLatestLines({
+      id,
+      test,
+    }),
+  );
 
   if (lines.length === 0) return;
 

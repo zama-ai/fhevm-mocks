@@ -1,3 +1,6 @@
+import type { CheckCommand, CommandContext } from '../base/command.ts';
+import type { DependencyMap, LoadedPackage } from '../base/npm.ts';
+import type { GenerationFamily } from '../base/checks/generations.ts';
 import {
   generationFamilies,
   validateGenerationCleartextConfig,
@@ -8,10 +11,9 @@ import {
   validateGenerationVendoredDestinations,
 } from '../base/checks/generations.ts';
 import { localVendoredManifest } from '../base/checks/vendored.ts';
-import type { CheckCommand } from '../base/command.ts';
 import { CLEARTEXT_CONFIG_FAMILY, cleartextConfigGenerations } from '../base/generate-cleartext-config.ts';
 import { hardhatTemplateV2PackageKey, patchHardhatTemplateV2Manifest } from '../base/mirrors/hardhat-template-v2.ts';
-import { type DependencyMap, loadPackages } from '../base/npm.ts';
+import { loadPackages } from '../base/npm.ts';
 
 const MIRROR_PATCH_LABEL = 'hardhat-template-v2 mirror patch (fhevm-npm/base/mirrors/hardhat-template-v2.ts)';
 
@@ -24,25 +26,29 @@ const MIRROR_PATCH_LABEL = 'hardhat-template-v2 mirror patch (fhevm-npm/base/mir
  * <vN-1> is declared by <vN> alone.
  * Read-only, like every check.
  */
-export const checkGenerations: CheckCommand = (context) => {
+export const checkGenerations: CheckCommand = (context: CommandContext) => {
   const packages = loadPackages(context.workspaceRoot, context.manifest);
   const families = generationFamilies(context.manifest);
   // The patch applied to an empty manifest yields exactly what it injects, and nothing upstream.
-  const injected = patchHardhatTemplateV2Manifest({}, context.workspaceRoot, context.manifest);
+  const injected = patchHardhatTemplateV2Manifest({
+    source: {},
+    workspaceRoot: context.workspaceRoot,
+    npmManifest: context.manifest,
+  });
   const violations = [
     ...validateGenerationMemberFlags(context.manifest),
     ...validateGenerationUpgradeSuite(context.manifest, packages),
     ...validateGenerationDependencies(context.manifest, packages),
-    ...validateGenerationMirrorPatch(
-      context.manifest,
+    ...validateGenerationMirrorPatch({
+      manifest: context.manifest,
       packages,
-      hardhatTemplateV2PackageKey,
-      {
+      templateKey: hardhatTemplateV2PackageKey,
+      injected: {
         dependencies: injected.dependencies as DependencyMap | undefined,
         devDependencies: injected.devDependencies as DependencyMap | undefined,
       },
-      MIRROR_PATCH_LABEL,
-    ),
+      patchLabel: MIRROR_PATCH_LABEL,
+    }),
     ...validateGenerationVendoredDestinations(context.manifest, localVendoredManifest(context.manifest).destinations),
     ...validateGenerationCleartextConfig(
       context.manifest,
@@ -52,12 +58,12 @@ export const checkGenerations: CheckCommand = (context) => {
   ];
   return {
     command: 'check generations',
-    checkedPackageKeys: packages.map((pkg) => pkg.key),
+    checkedPackageKeys: packages.map((pkg: LoadedPackage) => pkg.key),
     checkedItemLabel: 'package(s)',
     verboseSuccesses:
       violations.length === 0
         ? families.map(
-            (family) =>
+            (family: GenerationFamily) =>
               `${family.family}: V(N) is ${family.current}` +
               (family.previous === undefined ? ', no V(N-1)' : `, V(N-1) is ${family.previous}`),
           )

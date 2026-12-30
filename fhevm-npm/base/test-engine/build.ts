@@ -35,7 +35,11 @@ export type RunBuildInput = {
  */
 export async function runBuild(input: RunBuildInput): Promise<BuildOutcome> {
   const { command, logFile } = input;
-  const log = openTestLog({ file: logFile, id: BUILD_LOG_ID, verbose: input.verbose });
+  const log = openTestLog({
+    file: logFile,
+    id: BUILD_LOG_ID,
+    verbose: input.verbose,
+  });
   const startedAt = performance.now();
 
   console.log(`▶ Building, from ${input.root}: $ ${command}`);
@@ -43,13 +47,21 @@ export async function runBuild(input: RunBuildInput): Promise<BuildOutcome> {
   log.line(`$ ${command}`);
   input.onStart(logFile);
 
-  const build = startInGroup({ command, cwd: input.root, onStream: log.attach, interruption: input.interruption });
+  const build = startInGroup({
+    command,
+    cwd: input.root,
+    onStream: log.attach,
+    interruption: input.interruption,
+  });
   const exit = await build.ended;
 
   input.onEnd();
 
   const durationMilliseconds = performance.now() - startedAt;
-  const ending = describeExit({ exit, subject: 'The build' });
+  const ending = describeExit({
+    exit,
+    subject: 'The build',
+  });
 
   log.line(`\n${ending}`);
   await log.close();
@@ -61,5 +73,8 @@ export async function runBuild(input: RunBuildInput): Promise<BuildOutcome> {
 
   console.log(`✅ built  ${formatDuration(durationMilliseconds)}`);
 
-  return { command, durationMilliseconds };
+  return {
+    command,
+    durationMilliseconds,
+  };
 }

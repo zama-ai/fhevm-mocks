@@ -37,11 +37,13 @@ export type OutputFiles = {
   readonly nodeLogFileOf: (id: string) => string;
 };
 
-/** Each test has one log file, named by its ID, and the node that the engine started for it has another. */
+/**
+ * Each test has one log file, named by its ID, and the node that the engine started for it has another.
+ */
 export function outputFilesIn(logsDirectory: string): OutputFiles {
   return {
-    logFileOf: (id) => resolve(logsDirectory, `${id}.log`),
-    nodeLogFileOf: (id) => resolve(logsDirectory, `${id}.node.log`),
+    logFileOf: (id: string) => resolve(logsDirectory, `${id}.log`),
+    nodeLogFileOf: (id: string) => resolve(logsDirectory, `${id}.node.log`),
   };
 }
 
@@ -59,13 +61,16 @@ export const LOGS_OPTION_DEFAULT = `<root>/${DEFAULT_LOGS_NAME}/`;
  */
 export function resolveLocations(options: LocationOptions): Locations {
   const root = resolve(options.root);
-  const givenOrDefault = (path: { given: string | undefined; defaultName: string }): string => {
+  const givenOrDefault = (path: { readonly given: string | undefined; readonly defaultName: string }): string => {
     return path.given === undefined || path.given === '' ? resolve(root, path.defaultName) : resolve(path.given);
   };
 
   return {
     root,
-    inventoryFile: givenOrDefault({ given: options.inventory, defaultName: DEFAULT_INVENTORY_NAME }),
+    inventoryFile: givenOrDefault({
+      given: options.inventory,
+      defaultName: DEFAULT_INVENTORY_NAME,
+    }),
     schemaFile: options.schema === undefined ? undefined : resolve(options.schema),
     reportFile: givenOrDefault({
       given: options.report ?? process.env[REPORT_VARIABLE],

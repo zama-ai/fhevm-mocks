@@ -1,7 +1,9 @@
 import type { Inventory, Test } from './inventory.ts';
+import type { JsonObject } from './json.ts';
+import type { ReportState } from './report.ts';
 import { needsLiveChain } from './live-chains.ts';
-import { type JsonObject, isPlainObject } from './json.ts';
-import { REPORT_STATES, REPORT_VERSION, type ReportState } from './report.ts';
+import { isPlainObject } from './json.ts';
+import { REPORT_STATES, REPORT_VERSION } from './report.ts';
 
 export type CheckReportInput = {
   /** The report, as read from its file. Nothing about its shape is assumed. */
@@ -35,9 +37,22 @@ export function checkReport(input: CheckReportInput): readonly string[] {
 
   if (!isPlainObject(tests)) return ["the report holds no 'tests' object"];
 
-  const problems = Object.entries(tests).flatMap(([id, entry]) => entryProblems({ id, entry, dryRun }));
+  const problems = Object.entries(tests).flatMap(([id, entry]: [string, unknown]) =>
+    _entryProblems({
+      id,
+      entry,
+      dryRun,
+    }),
+  );
 
-  if (inventory !== undefined) problems.push(...inventoryProblems({ tests, inventory, ci: input.ci }));
+  if (inventory !== undefined)
+    problems.push(
+      ..._inventoryProblems({
+        tests,
+        inventory,
+        ci: input.ci,
+      }),
+    );
 
   return problems;
 }
@@ -52,9 +67,9 @@ type EntryProblemsInput = {
   readonly dryRun: boolean;
 };
 
-function entryProblems(input: EntryProblemsInput): readonly string[] {
+function _entryProblems(input: EntryProblemsInput): readonly string[] {
   const { id, entry, dryRun } = input;
-  const state = stateOf(entry);
+  const state = _stateOf(entry);
 
   if (state === undefined) return [`${id}: its state is not one of ${REPORT_STATES.join(', ')}`];
 
@@ -78,10 +93,10 @@ function entryProblems(input: EntryProblemsInput): readonly string[] {
   return [];
 }
 
-function stateOf(entry: unknown): ReportState | undefined {
+function _stateOf(entry: unknown): ReportState | undefined {
   const state = isPlainObject(entry) ? entry['state'] : undefined;
 
-  return REPORT_STATES.find((candidate) => candidate === state);
+  return REPORT_STATES.find((candidate: ReportState) => candidate === state);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -94,13 +109,13 @@ type InventoryProblemsInput = {
   readonly ci: boolean;
 };
 
-function inventoryProblems(input: InventoryProblemsInput): readonly string[] {
+function _inventoryProblems(input: InventoryProblemsInput): readonly string[] {
   const { tests, inventory, ci } = input;
-  const unknown = Object.keys(tests).filter((id) => !inventory.tests.has(id));
-  const problems = unknown.map((id) => `${id}: the inventory holds no such test`);
+  const unknown = Object.keys(tests).filter((id: string) => !inventory.tests.has(id));
+  const problems = unknown.map((id: string) => `${id}: the inventory holds no such test`);
 
   for (const [id, test] of inventory.tests) {
-    const state = stateOf(tests[id]);
+    const state = _stateOf(tests[id]);
 
     if (!(id in tests)) problems.push(`${id}: the report gives it no state`);
 
@@ -109,7 +124,16 @@ function inventoryProblems(input: InventoryProblemsInput): readonly string[] {
     const ofAnotherShard = isPlainObject(entry) && entry['shard'] !== undefined;
 
     // A state that is not one of the five is already a problem of the report on its own.
-    if (state !== undefined) problems.push(...stateProblems({ id, test, state, ci, ofAnotherShard }));
+    if (state !== undefined)
+      problems.push(
+        ..._stateProblems({
+          id,
+          test,
+          state,
+          ci,
+          ofAnotherShard,
+        }),
+      );
   }
 
   return problems;
@@ -124,7 +148,7 @@ type StateProblemsInput = {
   readonly ofAnotherShard: boolean;
 };
 
-function stateProblems(input: StateProblemsInput): readonly string[] {
+function _stateProblems(input: StateProblemsInput): readonly string[] {
   const { id, test, state, ci } = input;
   const isSkipped = test.skipped === true;
   const ran = state === 'passed' || state === 'failed';
@@ -176,31 +200,31 @@ type ReadSettings = {
  * together have run every test that the selection selects exactly once.
  */
 export function checkShardReports(reports: readonly ShardReport[]): readonly string[] {
-  const read = reports.map(readSettings);
-  const unreadable = read.filter((settings): settings is string => typeof settings === 'string');
+  const read = reports.map(_readSettings);
+  const unreadable = read.filter((settings: string | ReadSettings): settings is string => typeof settings === 'string');
 
   if (unreadable.length > 0) return unreadable;
 
-  const settings = read.filter((one): one is ReadSettings => typeof one !== 'string');
+  const settings = read.filter((one: string | ReadSettings): one is ReadSettings => typeof one !== 'string');
   const [first] = settings;
 
   if (first === undefined) return [];
 
-  const others = settings.filter((one) => one.common !== first.common);
+  const others = settings.filter((one: ReadSettings) => one.common !== first.common);
 
   if (others.length > 0) {
-    return others.map((one) => {
+    return others.map((one: ReadSettings) => {
       return `${one.file}: it was not built from the same inventory, selection and numbers as ${first.file}`;
     });
   }
 
-  const shardProblems = missingAndRepeatedShards(settings);
+  const shardProblems = _missingAndRepeatedShards(settings);
 
   // Without one report for each shard, every test of a missing shard would be reported too.
-  return shardProblems.length > 0 ? shardProblems : testsNotRunOnce(settings);
+  return shardProblems.length > 0 ? shardProblems : _testsNotRunOnce(settings);
 }
 
-function readSettings(input: ShardReport): ReadSettings | string {
+function _readSettings(input: ShardReport): ReadSettings | string {
   const { file, report } = input;
   const run = report['run'];
   const shard = isPlainObject(run) ? run['shard'] : undefined;
@@ -218,20 +242,28 @@ function readSettings(input: ShardReport): ReadSettings | string {
   return {
     file,
     tests,
-    common: JSON.stringify({ ...run, shard: { count }, dryRun: report['dryRun'] }),
-    selected: selected.filter((id): id is string => typeof id === 'string'),
+    common: JSON.stringify({
+      ...run,
+      shard: { count },
+      dryRun: report['dryRun'],
+    }),
+    selected: selected.filter((id: unknown): id is string => typeof id === 'string'),
     shardNumber: number,
     shardCount: count,
   };
 }
 
-/** Every shard from 1 to the number of shards has one report. */
-function missingAndRepeatedShards(settings: readonly ReadSettings[]): readonly string[] {
+/**
+ * Every shard from 1 to the number of shards has one report.
+ */
+function _missingAndRepeatedShards(settings: readonly ReadSettings[]): readonly string[] {
   const count = settings[0]?.shardCount ?? 0;
-  const numbers = Array.from({ length: count }, (_, index) => index + 1);
+  const numbers = Array.from({ length: count }, (_: unknown, index: number) => index + 1);
 
-  return numbers.flatMap((number) => {
-    const files = settings.filter((one) => one.shardNumber === number).map((one) => one.file);
+  return numbers.flatMap((number: number) => {
+    const files = settings
+      .filter((one: ReadSettings) => one.shardNumber === number)
+      .map((one: ReadSettings) => one.file);
 
     if (files.length === 1) return [];
 
@@ -241,15 +273,17 @@ function missingAndRepeatedShards(settings: readonly ReadSettings[]): readonly s
   });
 }
 
-/** Every test that the selection selects ran in exactly one shard, and the other shards say which one. */
-function testsNotRunOnce(settings: readonly ReadSettings[]): readonly string[] {
+/**
+ * Every test that the selection selects ran in exactly one shard, and the other shards say which one.
+ */
+function _testsNotRunOnce(settings: readonly ReadSettings[]): readonly string[] {
   const selected = settings[0]?.selected ?? [];
-  const dryRun = settings.some((one) => one.common.includes('"dryRun":true'));
+  const dryRun = settings.some((one: ReadSettings) => one.common.includes('"dryRun":true'));
 
-  return selected.flatMap((id) => {
+  return selected.flatMap((id: string) => {
     // In a dry run, passed means that the shard would run the test.
-    const ranIn = settings.filter((one) => {
-      const state = stateOf(one.tests[id]);
+    const ranIn = settings.filter((one: ReadSettings) => {
+      const state = _stateOf(one.tests[id]);
 
       return state === 'passed' || state === 'failed';
     });
@@ -259,12 +293,14 @@ function testsNotRunOnce(settings: readonly ReadSettings[]): readonly string[] {
       return [`${id}: ${dryRun ? 'it is' : 'it ran'} in ${ranIn.length} shards, and must be in exactly one`];
     }
 
-    const disagreeing = settings.filter((one) => {
+    const disagreeing = settings.filter((one: ReadSettings) => {
       const entry = one.tests[id];
 
       return one !== ranOnce && !(isPlainObject(entry) && entry['shard'] === ranOnce.shardNumber);
     });
 
-    return disagreeing.map((one) => `${one.file}: it does not say that shard ${ranOnce.shardNumber} runs ${id}`);
+    return disagreeing.map(
+      (one: ReadSettings) => `${one.file}: it does not say that shard ${ranOnce.shardNumber} runs ${id}`,
+    );
   });
 }

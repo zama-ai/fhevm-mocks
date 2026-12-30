@@ -1,8 +1,7 @@
+import type { NpmManifest, NpmManifestEntry } from '../manifest.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-
-import type { NpmManifest, NpmManifestEntry } from '../manifest.ts';
 import { packageDirectory } from './paths.ts';
 
 export const dependencyFields = [
@@ -58,7 +57,7 @@ export function readPackageJson(file: string): PackageJson {
   try {
     value = JSON.parse(readFileSync(file, 'utf8')) as unknown;
   } catch (error) {
-    throw new Error(`Unable to parse ${file}: ${errorMessage(error)}`);
+    throw new Error(`Unable to parse ${file}: ${_errorMessage(error)}`);
   }
 
   const result = packageJsonSchema.safeParse(value);
@@ -66,12 +65,12 @@ export function readPackageJson(file: string): PackageJson {
     throw new Error(`Invalid package.json ${file}: ${z.prettifyError(result.error)}`);
   }
   const originalKeys = Object.keys(value as Record<string, unknown>);
-  return Object.fromEntries(originalKeys.map((key) => [key, result.data[key]])) as PackageJson;
+  return Object.fromEntries(originalKeys.map((key: string) => [key, result.data[key]])) as PackageJson;
 }
 
 export function loadPackages(workspaceRoot: string, manifest: NpmManifest): readonly LoadedPackage[] {
   return Object.entries(manifest.packages)
-    .map(([key, inventory]) => {
+    .map(([key, inventory]: [string, NpmManifestEntry]) => {
       const directory = packageDirectory(workspaceRoot, key);
       return {
         key,
@@ -80,12 +79,16 @@ export function loadPackages(workspaceRoot: string, manifest: NpmManifest): read
         packageJson: readPackageJson(join(directory, 'package.json')),
       } satisfies LoadedPackage;
     })
-    .sort((left, right) => left.key.localeCompare(right.key));
+    .sort((left: LoadedPackage, right: LoadedPackage) => left.key.localeCompare(right.key));
 }
 
 export function dependencyDeclarations(packageJson: PackageJson): readonly DependencyDeclaration[] {
-  return dependencyFields.flatMap((field) =>
-    Object.entries(packageJson[field] ?? {}).map(([name, spec]) => ({ field, name, spec })),
+  return dependencyFields.flatMap((field: DependencyField) =>
+    Object.entries(packageJson[field] ?? {}).map(([name, spec]: [string, string]) => ({
+      field,
+      name,
+      spec,
+    })),
   );
 }
 
@@ -103,6 +106,6 @@ export function isExactVersion(value: string): boolean {
   return /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/.test(value);
 }
 
-function errorMessage(error: unknown): string {
+function _errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }

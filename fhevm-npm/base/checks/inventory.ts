@@ -1,8 +1,7 @@
-import { existsSync, realpathSync } from 'node:fs';
-import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
-
 import type { NpmManifest } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
+import { existsSync, realpathSync } from 'node:fs';
+import { isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { packageJsonPath } from './package-names.ts';
 import { packageDirectory, toolRoot } from '../paths.ts';
 import { gitRepositoryRoot, gitVisibleFiles } from '../repository.ts';
@@ -32,20 +31,20 @@ export function discoverPackageKeys(
 ): readonly string[] {
   const excludedRoots = [
     ...excludedToolRoots,
-    ...(manifest.inventory?.exclude ?? []).map((key) => packageDirectory(workspaceRoot, key)),
+    ...(manifest.inventory?.exclude ?? []).map((key: string) => packageDirectory(workspaceRoot, key)),
   ];
   const keys = new Set(
     gitVisibleFiles(workspaceRoot)
-      .filter((file) => posix.basename(file) === 'package.json')
-      .filter((file) => existsSync(resolve(workspaceRoot, file)))
-      .filter((file) => !excludedRoots.some((root) => isInside(root, resolve(workspaceRoot, file))))
-      .map(packageKeyFromFile),
+      .filter((file: string) => posix.basename(file) === 'package.json')
+      .filter((file: string) => existsSync(resolve(workspaceRoot, file)))
+      .filter((file: string) => !excludedRoots.some((root: string) => _isInside(root, resolve(workspaceRoot, file))))
+      .map(_packageKeyFromFile),
   );
 
   for (const [key, entry] of Object.entries(manifest.packages)) {
     if (entry.kind !== 'standalone') continue;
     const packageJson = join(packageDirectory(workspaceRoot, key), 'package.json');
-    if (excludedRoots.some((root) => isInside(root, packageJson))) continue;
+    if (excludedRoots.some((root: string) => _isInside(root, packageJson))) continue;
     if (existsSync(packageJson)) keys.add(key);
   }
 
@@ -90,45 +89,51 @@ export function validateInventoryPaths(
   const violations: Violation[] = [];
 
   for (const excluded of manifest.inventory?.exclude ?? []) {
-    checkExistingPath(
+    _checkExistingPath({
       violations,
-      '.',
-      `'inventory.exclude' path '${excluded}'`,
-      packageDirectory(workspaceRoot, excluded),
-      workspaceRoot,
-    );
+      packageKey: '.',
+      field: `'inventory.exclude' path '${excluded}'`,
+      candidate: packageDirectory(workspaceRoot, excluded),
+      root: workspaceRoot,
+    });
   }
 
   for (const [key, entry] of Object.entries(manifest.packages)) {
     const directory = packageDirectory(workspaceRoot, key);
-    checkExistingPath(violations, key, 'package.json', join(directory, 'package.json'), workspaceRoot);
+    _checkExistingPath({
+      violations,
+      packageKey: key,
+      field: 'package.json',
+      candidate: join(directory, 'package.json'),
+      root: workspaceRoot,
+    });
 
     if (entry.publishedRelPath !== undefined) {
-      checkExistingPath(
+      _checkExistingPath({
         violations,
-        key,
-        `'publishedRelPath'`,
-        packageDirectory(workspaceRoot, entry.publishedRelPath),
-        workspaceRoot,
-      );
+        packageKey: key,
+        field: `'publishedRelPath'`,
+        candidate: packageDirectory(workspaceRoot, entry.publishedRelPath),
+        root: workspaceRoot,
+      });
     }
 
     for (const [index, vendored] of (entry.vendored ?? []).entries()) {
-      checkExistingPath(
+      _checkExistingPath({
         violations,
-        key,
-        `'vendored[${index}].relPath'`,
-        resolve(directory, vendored.relPath.slice(2)),
-        directory,
-      );
+        packageKey: key,
+        field: `'vendored[${index}].relPath'`,
+        candidate: resolve(directory, vendored.relPath.slice(2)),
+        root: directory,
+      });
       if (typeof vendored.source === 'string') {
-        checkExistingPath(
+        _checkExistingPath({
           violations,
-          key,
-          `'vendored[${index}].source'`,
-          resolve(repositoryRoot, vendored.source.slice(2)),
-          repositoryRoot,
-        );
+          packageKey: key,
+          field: `'vendored[${index}].source'`,
+          candidate: resolve(repositoryRoot, vendored.source.slice(2)),
+          root: repositoryRoot,
+        });
       }
     }
   }
@@ -136,23 +141,27 @@ export function validateInventoryPaths(
   return violations;
 }
 
-function packageKeyFromFile(file: string): string {
+function _packageKeyFromFile(file: string): string {
   const directory = posix.dirname(file);
   return directory === '.' ? '.' : `./${directory}`;
 }
 
-function isInside(root: string, candidate: string): boolean {
+function _isInside(root: string, candidate: string): boolean {
   const rel = relative(resolve(root), resolve(candidate));
   return rel === '' || (!rel.startsWith(`..${sep}`) && rel !== '..' && !isAbsolute(rel));
 }
 
-function checkExistingPath(
-  violations: Violation[],
-  packageKey: string,
-  field: string,
-  candidate: string,
-  root: string,
-): void {
+type CheckExistingPathParameters = {
+  readonly violations: Violation[];
+  readonly packageKey: string;
+  readonly field: string;
+  readonly candidate: string;
+  readonly root: string;
+};
+
+function _checkExistingPath(params: CheckExistingPathParameters): void {
+  const { violations, packageKey, field, candidate, root } = params;
+
   if (!existsSync(candidate)) return;
   const realRoot = realpathSync(root);
   const realCandidate = realpathSync(candidate);

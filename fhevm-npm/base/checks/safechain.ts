@@ -4,22 +4,30 @@
 // A package that `SAFE_CHAIN_NPM_MINIMUM_PACKAGE_AGE_EXCLUSIONS` names skips the minimum age, as in safe-chain: the
 // workflows set it, so the check judges what CI installs.
 
+import type { Violation } from '../diagnostics.ts';
+import type { Packument } from '../registry-age.ts';
 import { existsSync } from 'node:fs';
 import { join, relative } from 'node:path';
-
-import type { Violation } from '../diagnostics.ts';
-import { type Packument, ageInHours } from '../registry-age.ts';
+import { ageInHours } from '../registry-age.ts';
 
 const NPMJS_TARBALL = 'https://registry.npmjs.org/';
 export const AIKIDO_MALWARE_LIST = 'https://malware-list.aikido.dev/malware_predictions.json';
 
 /** One registry package a lockfile installs, under its real name (an alias resolves to the aliased package). */
-export type LockedPackage = { readonly name: string; readonly version: string; readonly lockfileKey: string };
+export type LockedPackage = {
+  readonly name: string;
+  readonly version: string;
+  readonly lockfileKey: string;
+};
 
-/** Every lockfile `npm ci` replays: the installation roots, then any package that carries its own. */
+/**
+ * Every lockfile `npm ci` replays: the installation roots, then any package that carries its own.
+ */
 export function committedLockfiles(workspaceRoot: string, directories: readonly string[]): readonly string[] {
-  const files = directories.map((directory) => join(directory, 'package-lock.json')).filter((file) => existsSync(file));
-  return [...new Set(files)].sort((left, right) =>
+  const files = directories
+    .map((directory: string) => join(directory, 'package-lock.json'))
+    .filter((file: string) => existsSync(file));
+  return [...new Set(files)].sort((left: string, right: string) =>
     relative(workspaceRoot, left).localeCompare(relative(workspaceRoot, right)),
   );
 }
@@ -32,16 +40,26 @@ export function lockedPackages(
   lockfileKey: string,
   entries: Readonly<Record<string, Readonly<Record<string, unknown>>>>,
 ): readonly LockedPackage[] {
-  return Object.entries(entries).flatMap(([path, entry]): LockedPackage[] => {
-    const at = path.lastIndexOf('node_modules/');
-    const { version, resolved, name } = entry;
-    if (at === -1 || entry.link === true || typeof version !== 'string') return [];
-    if (typeof resolved !== 'string' || !resolved.startsWith(NPMJS_TARBALL)) return [];
-    return [{ name: typeof name === 'string' ? name : path.slice(at + 'node_modules/'.length), version, lockfileKey }];
-  });
+  return Object.entries(entries).flatMap(
+    ([path, entry]: [string, Readonly<Record<string, unknown>>]): LockedPackage[] => {
+      const at = path.lastIndexOf('node_modules/');
+      const { version, resolved, name } = entry;
+      if (at === -1 || entry.link === true || typeof version !== 'string') return [];
+      if (typeof resolved !== 'string' || !resolved.startsWith(NPMJS_TARBALL)) return [];
+      return [
+        {
+          name: typeof name === 'string' ? name : path.slice(at + 'node_modules/'.length),
+          version,
+          lockfileKey,
+        },
+      ];
+    },
+  );
 }
 
-/** `name@version` for every listed malicious version; Aikido's feed is a JSON array of `{ package_name, version }`. */
+/**
+ * `name@version` for every listed malicious version; Aikido's feed is a JSON array of `{ package_name, version }`.
+ */
 export function parseMalwareList(body: unknown): ReadonlySet<string> {
   if (!Array.isArray(body)) throw new Error('Aikido malware list: expected a JSON array');
   return new Set(
@@ -65,19 +83,23 @@ export function minimumAgeExclusions(env: {
   return new Set(
     list
       .split(',')
-      .map((name) => name.trim())
-      .filter((name) => name !== ''),
+      .map((name: string) => name.trim())
+      .filter((name: string) => name !== ''),
   );
 }
 
-export function validateSafechain(
-  locked: readonly LockedPackage[],
-  packuments: ReadonlyMap<string, Packument | undefined>,
-  malware: ReadonlySet<string> | undefined,
-  minAgeHours: number,
-  now: Date = new Date(),
-  ageExclusions: ReadonlySet<string> = new Set(),
-): readonly Violation[] {
+export type ValidateSafechainParameters = {
+  readonly locked: readonly LockedPackage[];
+  readonly packuments: ReadonlyMap<string, Packument | undefined>;
+  readonly malware: ReadonlySet<string> | undefined;
+  readonly minAgeHours: number;
+  readonly now?: Date;
+  readonly ageExclusions?: ReadonlySet<string>;
+};
+
+export function validateSafechain(params: ValidateSafechainParameters): readonly Violation[] {
+  const { locked, packuments, malware, minAgeHours, now = new Date(), ageExclusions = new Set() } = params;
+
   const violations: Violation[] = [];
   const seen = new Set<string>();
   for (const pkg of locked) {
