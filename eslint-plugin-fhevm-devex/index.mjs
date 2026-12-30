@@ -1,6 +1,8 @@
 // The workspace's own ESLint rules, as one local plugin, `fhevm-devex`. eslint.base.mjs (the policy layer of NR-46)
 // decides which of them apply and at what severity; this file only defines them.
 
+import { styleRules } from './style-rules.mjs';
+
 /**
  * A generation name in a comment: `v13`, `v13.0`, `v14.1` (below 1.0, `v<minor>` and an optional patch), or `v1.0`,
  * `v1.1` (from 1.0 on, `v<major>.<minor>`). The same names as fhevm-npm/base/generation-names.ts, plus the patch
@@ -94,5 +96,5 @@ function allowedRanges(text, patterns) {
 
 export default {
   meta: { name: 'fhevm-devex' },
-  rules: { 'no-generation-number': noGenerationNumber },
+  rules: { 'no-generation-number': noGenerationNumber, ...styleRules },
 };
