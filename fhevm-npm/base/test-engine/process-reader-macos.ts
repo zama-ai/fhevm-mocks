@@ -48,6 +48,7 @@ async function _toolOutput(program: string, options: readonly string[]): Promise
 ////////////////////////////////////////////////////////////////////////////////
 // The environment of a process: ps
 ////////////////////////////////////////////////////////////////////////////////
+
 // `ps -E` prints the arguments of a process, then its environment, on one line. To tell them apart,
 // the engine asks twice, without and with the environment, and reads the GUID only in what the second
 // answer adds. So a process that merely has the text of a GUID among its arguments is never taken for

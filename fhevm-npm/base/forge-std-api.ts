@@ -7,6 +7,7 @@ import { basename, join, relative } from 'node:path';
 ////////////////////////////////////////////////////////////////////////////////
 // What the listing reads
 ////////////////////////////////////////////////////////////////////////////////
+
 // forge-fhevm-std is a set of abstract contracts that a test inherits. Each one groups the functions of
 // one action, such as encrypting, and its API is the functions it declares that a test can call:
 // `public`, `external` and `internal`. A `private` function is not API, and the `_` prefix is kept for

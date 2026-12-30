@@ -24,6 +24,7 @@ import {
 ////////////////////////////////////////////////////////////////////////////////
 // The reference of forge-fhevm-std: one JSON file per function
 ////////////////////////////////////////////////////////////////////////////////
+
 // `<package>/reference/<group>/<function>.json` holds one function name, all overloads together, as a
 // site-agnostic document: a site renders each file as one page. The reference is the source of truth of
 // the published API:

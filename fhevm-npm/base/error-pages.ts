@@ -19,6 +19,7 @@ import {
 ////////////////////////////////////////////////////////////////////////////////
 // The error pages of @fhevm/forge
 ////////////////////////////////////////////////////////////////////////////////
+
 // Two generated pages list the errors that a test of `@fhevm/forge` can face: the errors of the package, and the
 // errors of the host contracts that its stack deploys. Every name, signature and sentence of an error comes from the
 // sources, through the compiler's AST: the declaration and its NatSpec. Nothing about an error is written by hand.

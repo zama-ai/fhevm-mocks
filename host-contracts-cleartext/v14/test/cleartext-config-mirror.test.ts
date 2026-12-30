@@ -359,7 +359,8 @@ void test('the Solidity face matches the source of truth', () => {
 
 ////////////////////////////////////////////////////////////////////////////////
 // The localhost address set
-//
+////////////////////////////////////////////////////////////////////////////////
+
 // A different kind of check from the ones above. Those compare a value against two copies of it; these
 // RE-DERIVE the value from the recipe and compare the copies against the result. That is possible here and
 // not there, and it is the stronger form: nothing in this section is trusted, not even the JSON.
@@ -368,7 +369,6 @@ void test('the Solidity face matches the source of truth', () => {
 // of these addresses are compiled into consumer bytecode and cannot be reconfigured afterwards. A local
 // deploy that lands anywhere else leaves every such dApp calling addresses that hold no code — and the
 // deploy itself looks fine, because it verifies against whatever it produced.
-////////////////////////////////////////////////////////////////////////////////
 
 type NonceEntry = { nonce: number; address: string; role: string };
 
@@ -697,13 +697,13 @@ void test('each generation keeps the secondary roles of the one before it, in or
 
 ////////////////////////////////////////////////////////////////////////////////
 // The vitest suite's bootstrap fixture — a third face, checked like the other two
-//
+////////////////////////////////////////////////////////////////////////////////
+
 // `test/ts/utils/expectedBootstrap.ts` holds the HCU triple that a default deploy must produce. It cannot
 // import the constants: `test/ts/tsconfig.json` sets `rootDir: "."` so nothing there may reach the source
 // tree, which is what stops a test in that suite from exercising our source when its purpose is to
 // exercise the PUBLISHED package. Honoring that boundary costs one hand-written copy, and this is what
 // makes the copy safe — the same trade the other two faces make.
-////////////////////////////////////////////////////////////////////////////////
 
 const EXPECTED_BOOTSTRAP_PATH = join(PACKAGE_ROOT_ABS_PATH, 'test', 'ts', 'utils', 'expectedBootstrap.ts');
 

@@ -167,7 +167,7 @@ describe('FHECounterPublicDecrypt', function () {
     await tx.wait();
     const encryptedCountAfterInc = (await fheCounterContract.getCount()) as Hex;
 
-    let failed;
+    let failed: boolean;
     try {
       await fhevm.helpers.decryptPublicUint32({ euint32: encryptedCountAfterInc });
       failed = false;

@@ -154,11 +154,11 @@ async function waitForNode(deadlineMs: number): Promise<void> {
 
 ////////////////////////////////////////////////////////////////////////////////
 // Progress
-//
+////////////////////////////////////////////////////////////////////////////////
+
 // The coordinator runs for a minute or more with two forge builds inside it. Its output is streamed as it
 // happens, so the run is never silent, and each phase is announced first — the reporter's own tick only
 // appears when a subtest ends. CREATE2_E2E_QUIET=1 keeps the streaming out of a CI log.
-////////////////////////////////////////////////////////////////////////////////
 
 const QUIET = process.env.CREATE2_E2E_QUIET === '1';
 const STARTED_AT = Date.now();

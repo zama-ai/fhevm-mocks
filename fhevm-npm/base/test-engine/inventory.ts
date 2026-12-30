@@ -18,6 +18,7 @@ const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 ////////////////////////////////////////////////////////////////////////////////
 // Types
 ////////////////////////////////////////////////////////////////////////////////
+
 // These types mirror the inventory schema, which lives with the specification, outside this repository.
 // The schema is the only validator: the engine checks no field itself, and trusts these types only for
 // an inventory that the schema accepted.

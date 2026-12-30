@@ -1116,7 +1116,7 @@ test('the shards of a selection run each test once, and their reports check toge
   });
   const reportOf = (shard: number): string => join(repository.root, `report-${shard}.json`);
   const argv = ['run', '--root', repository.root, '--ci', '--max-lanes', '2'];
-  const runs = [];
+  const runs: CapturedEngine[] = [];
 
   for (const shard of [1, 2]) {
     runs.push(
