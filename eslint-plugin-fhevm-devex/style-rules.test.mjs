@@ -183,12 +183,20 @@ ruleTester.run('readonly-parameters', readonlyParameters, {
     'type P = { m(): void };\nfunction f(params: P) {}',
     // Only the fields of the object, not what they hold.
     'type A = { b: 1 };\ntype P = { readonly a: A; readonly c: { d: 1 } };\nfunction f(params: P) {}',
+    // The function fills the object for its caller.
+    'type T = { a: number; b: number };\nfunction f(into: T) { into.a += 1; into.b++; }',
   ],
   invalid: [
     {
       code: 'type P = { readonly a: 1; b: 2 };\nfunction f(params: P) {}',
       errors: [mutable('b')],
       output: 'type P = { readonly a: 1; readonly b: 2 };\nfunction f(params: P) {}',
+    },
+    // Writing to its own field says nothing about the parameter.
+    {
+      code: 'class C { a = 0; m(args: { a: number }) { this.a = args.a; } }',
+      errors: [mutable('a')],
+      output: 'class C { a = 0; m(args: { readonly a: number }) { this.a = args.a; } }',
     },
     // By its name alone: the function may be in another file.
     {

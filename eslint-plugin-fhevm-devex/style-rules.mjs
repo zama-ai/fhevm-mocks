@@ -361,7 +361,8 @@ export const exportedFunctionTypes = {
 /**
  * The fields of the object that a function takes are `readonly`: a function does not change what its caller gave it.
  * It checks the object types written on a parameter, those of the same file that a parameter names, and every type
- * named `...Parameters`. Only the fields, not what they hold.
+ * named `...Parameters`. Only the fields, not what they hold. A field that the file writes to, as a counter that a
+ * function fills for its caller, is left alone.
  */
 export const readonlyParameters = {
   meta: {
@@ -375,7 +376,12 @@ export const readonlyParameters = {
     const fieldsByType = new Map();
     const used = new Set();
     const fields = new Set();
+    const written = new Set();
 
+    const checkWrite = (target) => {
+      if (target.type !== 'MemberExpression' || target.object.type === 'ThisExpression') return;
+      written.add(target.computed ? target.property.value : target.property.name);
+    };
     /** Reads the object types in `type`, and remembers the names of the others. */
     const visit = (type) => {
       if (type?.type === 'TSTypeLiteral') for (const member of type.members) fields.add(member);
@@ -393,6 +399,8 @@ export const readonlyParameters = {
       TSEmptyBodyFunctionExpression: checkFunction,
       TSMethodSignature: checkFunction,
       TSFunctionType: checkFunction,
+      AssignmentExpression: (node) => checkWrite(node.left),
+      UpdateExpression: (node) => checkWrite(node.argument),
       TSTypeAliasDeclaration: (node) => fieldsByType.set(node.id.name, () => visit(node.typeAnnotation)),
       TSInterfaceDeclaration: (node) =>
         fieldsByType.set(node.id.name, () => {
@@ -403,7 +411,7 @@ export const readonlyParameters = {
         // A type may name another one: the set grows while it is read.
         for (const name of used) fieldsByType.get(name)?.();
         for (const field of fields) {
-          if (field.type !== 'TSPropertySignature' || field.readonly) continue;
+          if (field.type !== 'TSPropertySignature' || field.readonly || written.has(field.key.name)) continue;
           context.report({
             node: field,
             messageId: 'mutable',
