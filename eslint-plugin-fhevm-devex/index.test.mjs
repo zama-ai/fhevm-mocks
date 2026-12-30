@@ -1,5 +1,8 @@
 // Run: node --test eslint-plugin-fhevm-devex/index.test.mjs (from the workspace root).
-import { describe, it } from 'node:test';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
 
 import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
@@ -62,5 +65,93 @@ ruleTester.run('fhevm-devex/no-generation-number, with a past fact in backticks'
     { code: '// [v14] added it.', errors: [error('v14')] },
     // The message offers the backticks for the very name it reports.
     { code: '// v14 added no contract.', errors: [{ message: /put the name in backticks: `v14`/ }] },
+  ],
+});
+
+const devPackage = (name) => ({ messageId: 'devPackage', data: { name } });
+const DEV = '@fhevm/hardhat-plugin-dev';
+
+ruleTester.run('fhevm-devex/no-dev-package-import', plugin.rules['no-dev-package-import'], {
+  valid: [
+    "import { a } from '@fhevm/hardhat-plugin';",
+    // `-dev` ends no package name here.
+    "import a from '@fhevm/devtools'; import b from 'web-dev-server'; import c from '@fhevm/sdk/tools-dev';",
+    "import a from './local-dev'; import b from '../x-dev/index.js'; import c from '#x-dev'; import d from 'node:fs';",
+    'const a = load(`${name}-dev`); const b = require(name); const c = import(`${name}-dev`);',
+    // Not an import.
+    `const name = '${DEV}';`,
+    'export const a = 1; export { a as b };',
+  ],
+  invalid: [
+    { code: `import { a } from '${DEV}';`, errors: [devPackage(DEV)] },
+    { code: `import type { A } from '${DEV}/ts/types.js';`, errors: [devPackage(DEV)] },
+    { code: "import 'tool-dev';", errors: [devPackage('tool-dev')] },
+    { code: `export { a } from '${DEV}';`, errors: [devPackage(DEV)] },
+    { code: `export * from '${DEV}';`, errors: [devPackage(DEV)] },
+    { code: `const a = await import('${DEV}');`, errors: [devPackage(DEV)] },
+    { code: `const a = await import(\`${DEV}\`);`, errors: [devPackage(DEV)] },
+    { code: `type A = import('${DEV}').A;`, errors: [devPackage(DEV)] },
+    { code: `import a = require('${DEV}');`, errors: [devPackage(DEV)] },
+    { code: `const a = require('${DEV}');`, errors: [devPackage(DEV)] },
+    { code: `const a = require.resolve('${DEV}/package.json');`, errors: [devPackage(DEV)] },
+  ],
+});
+
+const ruleReference = (name) => ({ messageId: 'ruleReference', data: { name } });
+
+ruleTester.run('fhevm-devex/no-rule-reference', plugin.rules['no-rule-reference'], {
+  valid: [
+    '// The previous generation is frozen, so it is never changed here.',
+    // Words that only look like an ID.
+    "const a = 'ERR-05'; const b = 'X_NR-41'; const c = 'R-5'; // EIP-170, ERC-7984, SHA-256, BR-1234",
+    '// See coding-rules.md.',
+    // Code, not text.
+    'const NR = 50; const a = NR-41;',
+  ],
+  invalid: [
+    { code: '// Frozen (R-04).', errors: [ruleReference('R-04')] },
+    { code: '/**\n * See FR-19a and NR-106.\n */', errors: [ruleReference('FR-19a'), ruleReference('NR-106')] },
+    { code: "throw new Error('Not allowed by QAR-14b.');", errors: [ruleReference('QAR-14b')] },
+    { code: 'const a = `${b} breaks NR-41`;', errors: [ruleReference('NR-41')] },
+    { code: '// As rules/global/RULES.md says.', errors: [ruleReference('RULES.md')] },
+    // The reported column is the reference's own.
+    { code: 'const a = 1; // see R-05', errors: [{ ...ruleReference('R-05'), line: 1, column: 21, endColumn: 25 }] },
+  ],
+});
+
+// A payload whose sources sit under a package.json with no name, as `pkg/ts/package.json` is.
+const payload = mkdtempSync(join(tmpdir(), 'no-undeclared-import-'));
+after(() => rmSync(payload, { recursive: true, force: true }));
+mkdirSync(join(payload, 'ts'));
+writeFileSync(join(payload, 'ts', 'package.json'), '{ "type": "module" }');
+writeFileSync(
+  join(payload, 'package.json'),
+  JSON.stringify({
+    name: '@scope/library',
+    dependencies: { viem: '^2.0.0' },
+    peerDependencies: { hardhat: '^3.0.0' },
+    optionalDependencies: { fsevents: '^2.0.0' },
+    devDependencies: { chai: '^4.0.0', hardhat: '^3.0.0' },
+  }),
+);
+const inPayload = (code, messageId, name) => ({
+  code,
+  filename: join(payload, 'ts', 'a.ts'),
+  ...(messageId === undefined ? {} : { errors: [{ messageId, data: { name } }] }),
+});
+
+ruleTester.run('fhevm-devex/no-undeclared-import', plugin.rules['no-undeclared-import'], {
+  valid: [
+    inPayload("import { a } from 'viem/chains'; import type { B } from 'hardhat/types'; import 'fsevents';"),
+    inPayload("import a from 'fs'; import b from 'node:path'; import c from 'fs/promises';"),
+    inPayload("import a from './zod.js'; import b from '#zod'; import c from '@scope/library/x';"),
+    inPayload('const a = require(name); const b = await import(`zod-${name}`);'),
+  ],
+  invalid: [
+    inPayload("import { z } from 'zod';", 'undeclared', 'zod'),
+    inPayload("import type { Z } from '@scope/other/types';", 'undeclared', '@scope/other'),
+    inPayload("const z = require('zod');", 'undeclared', 'zod'),
+    inPayload("type Z = import('zod').Z;", 'undeclared', 'zod'),
+    inPayload("import { expect } from 'chai';", 'devOnly', 'chai'),
   ],
 });

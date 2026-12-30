@@ -277,5 +277,18 @@ export default function eslintBase({
         'fhevm-devex/no-generation-number': 'error',
       },
     },
+
+    // Published code only: its reader has neither the private packages nor the rule books.
+    {
+      files: publicFiles,
+      rules: {
+        // NR-41: a payload never imports a `…-dev` package.
+        'fhevm-devex/no-dev-package-import': 'error',
+        // NR-18: a payload declares every package it imports. `fhevm-npm check dependencies` checks the other files too.
+        'fhevm-devex/no-undeclared-import': 'error',
+        // R-01: public text never names a rule.
+        'fhevm-devex/no-rule-reference': 'error',
+      },
+    },
   ].filter((config) => !Array.isArray(config.files) || config.files.length > 0);
 }
