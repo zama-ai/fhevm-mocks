@@ -17,7 +17,7 @@
 //   // <package>@X               (the comment above the block)
 //   <BLOCK>: { version: 'X'      (the block's first field)
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
 import { loadVersions, VERSIONS_FILE } from '../base/versions.ts';
@@ -130,6 +130,13 @@ export function syncHhV2Constants(options: {
   readonly workspaceRoot: string;
   readonly check: boolean;
 }): HhV2ConstantsStatus {
+  for (const file of [HH_V2_CONSTANTS_FILE, `${HH_V2_PLUGIN_DIR}/package.json`]) {
+    if (existsSync(join(options.workspaceRoot, file))) continue;
+    throw new Error(
+      `${file} is missing. If hardhat/v2 was removed, delete what kept it in sync too: ` +
+        '`git grep hh-v2-constants` lists every line, and fhevm-npm/commands/sync-hh-v2-constants.ts says how',
+    );
+  }
   const path = join(options.workspaceRoot, HH_V2_CONSTANTS_FILE);
   const entries = hhV2ConstantsEntries(options.workspaceRoot);
   const current = readFileSync(path, 'utf8');

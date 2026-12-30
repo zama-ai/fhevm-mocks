@@ -2,7 +2,7 @@ import type { NpmManifest } from '../manifest.ts';
 import { loadPackages } from '../base/npm.ts';
 import { applyPlan, formatPlan, guardNpmjs, planVersionApply } from '../base/version-apply.ts';
 import { syncDocVersions } from '../base/doc-versions.ts';
-import { syncHhV2ConstantsCommand } from './sync-hh-v2-constants.ts'; // hh-v2-constants
+import { syncHhV2Constants, syncHhV2ConstantsCommand } from './sync-hh-v2-constants.ts'; // hh-v2-constants
 
 export type VersionApplyOptions = {
   readonly dryRun: boolean;
@@ -21,6 +21,7 @@ export async function versionApply(
   const packages = loadPackages(workspaceRoot, manifest);
   console.log(formatPlan(plan, packages));
   if (options.checkNpmjs) await guardNpmjs(plan.transitions, packages, registryFetch);
+  syncHhV2Constants({ workspaceRoot, check: true }); // hh-v2-constants: throws before any write if hardhat/v2 is gone
   if (options.dryRun || plan.writes.length === 0) return;
   applyPlan(workspaceRoot, manifest, plan);
   syncHhV2ConstantsCommand({ workspaceRoot, check: false }); // hh-v2-constants

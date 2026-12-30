@@ -175,6 +175,20 @@ test('--check reports a stale solidity pin without writing; a sync writes it; a 
   );
 });
 
+test('without hardhat/v2 the sync fails and says to delete the command, with and without --check', () => {
+  const root = mkdtempSync(join(tmpdir(), 'hh-v2-removed-'));
+  try {
+    for (const check of [true, false]) {
+      assert.throws(
+        () => syncHhV2Constants({ workspaceRoot: root, check }),
+        /hardhat\/v2\/plugin\/pkg\/src\/internal\/constants\.ts is missing.*delete.*hh-v2-constants/s,
+      );
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("'sync hh-v2-constants' parses with and without --check", () => {
   const plain = parseCliOptions(['sync', 'hh-v2-constants']);
   if (plain.command !== 'sync-hh-v2-constants') throw new Error(`unexpected command ${plain.command}`);
