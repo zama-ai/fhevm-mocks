@@ -32,9 +32,9 @@ export const FHEVM_ERROR_TABLE: ErrorTable = Object.freeze({
     InvalidSigner: {
       title: "FHEVM Input verification error 'InvalidSigner()'",
       shortMessage:
-        "The contract address %txContractAddress% or signer account %txUserAddress% used in this transaction differs from the values originally provided to the 'createEncryptedInput()' function. Please ensure they match to avoid encryption errors.",
-      longMessage: `You created an encrypted input using createEncryptedInput() with a specific
-contract address and user address.
+        'The contract address %txContractAddress% or signer account %txUserAddress% used in this transaction differs from the ones originally used to create the encrypted input. Please ensure they match to avoid encryption errors.',
+      longMessage: `You created an encrypted input with a specific contract address and
+user address.
 
 However, you're now attempting to use this encrypted input in a contract transaction
 involving a different contract address %txContractAddress%
@@ -46,13 +46,21 @@ address and user address must be used.
 
 This is working:
 ----------------
-  const input = fhevm.createEncryptedInput(fooContract.target, barAccount);
-  await fooContract.connect(barAccount).someFunc(<input arguments>);
+  const { externalEuint32, inputProof } = await fhevm.helpers.encryptUint32({
+    value: 42,
+    contractAddress: await fooContract.getAddress(),
+    userAddress: barAccount.address,
+  });
+  await fooContract.connect(barAccount).someFunc(externalEuint32, inputProof);
 
 This is NOT working:
 --------------------
-  const input = fhevm.createEncryptedInput(otherContract.target, barAccount);
-  await fooContract.connect(barAccount).someFunc(<input arguments>);
+  const { externalEuint32, inputProof } = await fhevm.helpers.encryptUint32({
+    value: 42,
+    contractAddress: await otherContract.getAddress(),
+    userAddress: barAccount.address,
+  });
+  await fooContract.connect(barAccount).someFunc(externalEuint32, inputProof);
 `,
     },
   },

@@ -11,8 +11,8 @@ import { type TransactionParties, formatFhevmErrorMessages } from './messages.js
 
 const GENERIC_SHORT_MESSAGE =
   "The transaction's contract address or signer account differs from the ones originally used to create the encrypted input. Please ensure they match to avoid encryption errors.";
-const GENERIC_LONG_MESSAGE = `You created an encrypted input using createEncryptedInput() with a specific
-contract address and user address.
+const GENERIC_LONG_MESSAGE = `You created an encrypted input with a specific contract address and
+user address.
 
 However, you're now attempting to use this encrypted input in a contract
 transaction involving a different contract address and/or signing account.
@@ -23,8 +23,12 @@ address and user address must be used.
 
 For example:
 ------------
-  const input = fhevm.createEncryptedInput(fooContract.target, barAccount);
-  await fooContract.connect(barAccount).someFunc(<input arguments>);
+  const { externalEuint32, inputProof } = await fhevm.helpers.encryptUint32({
+    value: 42,
+    contractAddress: await fooContract.getAddress(),
+    userAddress: barAccount.address,
+  });
+  await fooContract.connect(barAccount).someFunc(externalEuint32, inputProof);
 `;
 
 export async function parseFhevmError(
