@@ -11,6 +11,7 @@ import {
   classifyWorktree,
   formatPlan,
   planDerivedWrites,
+  previousGenerationMoves,
 } from '../base/version-apply.ts';
 import type { ConsumerLockPin } from '../base/checks/consumer-lockfiles.ts';
 import type { GeneratedVersionFile, InstallationLock } from '../base/version-check.ts';
@@ -75,6 +76,18 @@ test('the central diff lists forward moves and new entries, and refuses a versio
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('the version of the previous generation does not move here: its own release branch owns it', () => {
+  const families = [{ family: 'host', current: './host/v14', previous: './host/v13' }];
+  const current = { key: './host/v14/pkg', from: '0.14.2', to: '0.14.3' };
+  assert.deepEqual(previousGenerationMoves(families, [current]), []);
+  assert.deepEqual(
+    previousGenerationMoves(families, [current, { key: './host/v13/pkg', from: '0.13.1', to: '0.13.2' }]),
+    ["'./host/v13/pkg' is the previous generation, released from release/0.13.x: set it back to 0.13.1"],
+  );
+  // Its entry can be written once, when the file does not have it yet.
+  assert.deepEqual(previousGenerationMoves(families, [{ key: './host/v13/pkg', to: '0.13.1' }]), []);
 });
 
 test('--allow-downgrade accepts a version that does not increase, such as a release turned prerelease', () => {

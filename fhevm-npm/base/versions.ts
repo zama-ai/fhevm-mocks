@@ -9,8 +9,10 @@ import { join } from 'node:path';
 import { z } from 'zod';
 
 import type { NpmManifest } from '../manifest.ts';
+import { type GenerationFamily, generationFamilies, generationOf } from './checks/generations.ts';
 import type { Violation } from './diagnostics.ts';
-import { isCanonicalVersion } from './semver.ts';
+import { generationVersionLabel, parseGenerationName } from './generation-names.ts';
+import { isCanonicalVersion, parseVersion } from './semver.ts';
 
 /** Beside npm-manifest.json at the workspace root; hardcoded like the manifest's own name. */
 export const VERSIONS_FILE = 'versions.json';
@@ -44,7 +46,10 @@ export function publishedPayloadKeys(manifest: NpmManifest): readonly string[] {
     .map(([key]) => key);
 }
 
-/** Coverage both ways, canonical values, manifest order — the graph is valid when this returns nothing. */
+/**
+ * Coverage both ways, canonical values, manifest order, versions that fit their generation: the graph is valid when
+ * this returns nothing.
+ */
 export function validateVersionGraph(manifest: NpmManifest, versions: VersionsFile): readonly Violation[] {
   const expected = publishedPayloadKeys(manifest);
   const actual = Object.keys(versions.packages);
@@ -57,7 +62,49 @@ export function validateVersionGraph(manifest: NpmManifest, versions: VersionsFi
       .map((key) => coverage(key, 'is not a published payload; remove this entry')),
     ...actual.flatMap((key) => canonical(key, versions.packages[key] ?? '')),
     ...orderViolations(expected, actual),
+    ...generationFamilies(manifest).flatMap((family) => generationViolations(family, versions)),
   ];
+}
+
+/**
+ * Each generation has its own major.minor, and every other payload has the version of the current generation: a user
+ * then sees from the numbers alone which packages work together. The previous generation is released from its own
+ * branch, so its version is free to differ. A value that is not SemVer is skipped: `canonical` reports it.
+ */
+function generationViolations(family: GenerationFamily, versions: VersionsFile): readonly Violation[] {
+  const entries = Object.entries(versions.packages).filter(([, value]) => isCanonicalVersion(value));
+  const misfits = entries.flatMap(([key, value]) => {
+    const generation = generationOf(family, key);
+    const directory = generation === 'current' || generation === 'previous' ? family[generation] : undefined;
+    if (directory === undefined) return [];
+    const name = generationNameOf(directory);
+    const expected = parseGenerationName(name);
+    if (expected === undefined) return [violation(`'${key}': ${name} is not a generation name, such as v14 or v1.0`)];
+    const version = parseVersion(value);
+    if (version?.major === expected.major && version.minor === expected.minor) return [];
+    return [violation(`'${key}' is "${value}", but ${name} is released as ${generationVersionLabel(expected)}.x`)];
+  });
+  // Without a sound version for the current generation, comparing the others with it would only repeat the error.
+  const current = entries.find(([key]) => generationOf(family, key) === 'current');
+  if (misfits.length > 0 || current === undefined) return misfits;
+  const [currentKey, currentVersion] = current;
+  return entries
+    .filter(([key, value]) => generationOf(family, key) === undefined && value !== currentVersion)
+    .map(([key, value]) =>
+      violation(
+        `'${key}' is "${value}", but '${currentKey}' is "${currentVersion}": the packages of a generation are ` +
+          'released together, so give them all the same version, even those that did not change',
+      ),
+    );
+}
+
+/** `./host-contracts-cleartext/v14` → `v14`. */
+export function generationNameOf(directory: string): string {
+  return directory.slice(directory.lastIndexOf('/') + 1);
+}
+
+function violation(message: string): Violation {
+  return { rule: 'NR-36', packageKey: `./${VERSIONS_FILE}`, message };
 }
 
 function coverage(key: string, message: string): Violation {

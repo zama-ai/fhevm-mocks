@@ -13,6 +13,8 @@ import { join, relative } from 'node:path';
 
 import type { NpmManifest } from '../manifest.ts';
 import { type ConsumerLockPin, readConsumerLockPins } from './checks/consumer-lockfiles.ts';
+import { type GenerationFamily, generationFamilies, generationOf } from './checks/generations.ts';
+import { releaseBranchOf } from './generation-names.ts';
 import { type LoadedPackage, loadPackages } from './npm.ts';
 import { type RegistryFetch, distributionChannels, npmjsStatus } from './package-versions.ts';
 import { compareVersions, parseVersion } from './semver.ts';
@@ -25,7 +27,7 @@ import {
   readGeneratedVersions,
   readInstallationLocks,
 } from './version-check.ts';
-import { VERSIONS_FILE, type VersionsFile, loadVersions, validateVersionGraph } from './versions.ts';
+import { VERSIONS_FILE, type VersionsFile, generationNameOf, loadVersions, validateVersionGraph } from './versions.ts';
 
 /** Runs git in a directory and returns stdout; injected so tests never shell out. */
 export type GitRunner = (args: readonly string[], cwd: string) => string;
@@ -110,6 +112,23 @@ export function centralDiffAgainstHead(
 }
 
 /**
+ * What is wrong with moving the version of a previous generation: nothing publishes it from this branch, so the
+ * new version would never exist. `version check` cannot see it, because it does not know the old value.
+ */
+export function previousGenerationMoves(
+  families: readonly GenerationFamily[],
+  transitions: readonly CentralTransition[],
+): readonly string[] {
+  return families.flatMap((family) =>
+    transitions.flatMap(({ key, from }) => {
+      if (from === undefined || family.previous === undefined || generationOf(family, key) !== 'previous') return [];
+      const branch = releaseBranchOf(generationNameOf(family.previous)) ?? 'its own branch';
+      return [`'${key}' is the previous generation, released from ${branch}: set it back to ${from}`];
+    }),
+  );
+}
+
+/**
  * The derived fields that disagree with the central file: package.json versions, generated version files,
  * lockfile member lines, then consumer lockfile pins.
  */
@@ -169,10 +188,13 @@ export function planVersionApply(
       `version apply: ${VERSIONS_FILE} is not a valid graph:\n  ${graph.map((v) => v.message).join('\n  ')}`,
     );
   }
+  const transitions =
+    state.kind === 'central-edit' ? centralDiffAgainstHead(workspaceRoot, versions, allowDowngrade, git) : [];
+  const moves = previousGenerationMoves(generationFamilies(manifest), transitions);
+  if (moves.length > 0) throw new Error(`version apply: ${VERSIONS_FILE}:\n  ${moves.join('\n  ')}`);
   const packages = loadPackages(workspaceRoot, manifest);
   return {
-    transitions:
-      state.kind === 'central-edit' ? centralDiffAgainstHead(workspaceRoot, versions, allowDowngrade, git) : [],
+    transitions,
     writes: planDerivedWrites(
       workspaceRoot,
       packages,

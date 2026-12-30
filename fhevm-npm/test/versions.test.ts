@@ -83,6 +83,51 @@ test('values must be canonical SemVer; the order must follow the manifest', () =
   ]);
 });
 
+test('a generation has its own major.minor, and every other payload has the version of the current generation', () => {
+  const dev = (directory: string, publishedRelPath: string) => ({
+    kind: 'dev',
+    name: `@scope/${directory}-dev`,
+    private: true,
+    member: true,
+    publishedRelPath,
+  });
+  const generations = parseTestNpmManifest({
+    packageJson: { published: { required: [], excluded: [] } },
+    generations: { host: { current: './host/v14', previous: './host/v13' } },
+    packages: {
+      '.': { kind: 'workspace-root', name: 'workspace', private: true, member: false },
+      './host/v13/pkg': { kind: 'published', name: '@scope/host', member: false },
+      './host/v13': dev('host-v13', './host/v13/pkg'),
+      './host/v14/pkg': { kind: 'published', name: '@scope/host', member: true },
+      './host/v14': dev('host-v14', './host/v14/pkg'),
+      './plugin/pkg': { kind: 'published', name: '@scope/plugin', member: true },
+    },
+  });
+  const messages = (previous: string, current: string, plugin: string) =>
+    validateVersionGraph(
+      generations,
+      versions({ './host/v13/pkg': previous, './host/v14/pkg': current, './plugin/pkg': plugin }),
+    ).map((violation) => violation.message);
+
+  assert.deepEqual(messages('0.13.1', '0.14.3', '0.14.3'), []);
+  assert.deepEqual(messages('0.13.1', '0.14.3-0', '0.14.3-0'), []);
+  assert.deepEqual(messages('0.13.1', '0.99.0', '0.99.0'), [
+    `'./host/v14/pkg' is "0.99.0", but v14 is released as 0.14.x`,
+  ]);
+  assert.deepEqual(messages('0.14.0', '0.14.3', '0.14.3'), [
+    `'./host/v13/pkg' is "0.14.0", but v13 is released as 0.13.x`,
+  ]);
+  // One payload bumped alone, whichever it is.
+  assert.deepEqual(messages('0.13.1', '0.14.2', '0.14.3'), [
+    `'./plugin/pkg' is "0.14.3", but './host/v14/pkg' is "0.14.2": the packages of a generation are released ` +
+      'together, so give them all the same version, even those that did not change',
+  ]);
+  assert.equal(messages('0.13.1', '0.14.3', '0.14.2').length, 1);
+  // A value that is not SemVer is reported once, as such.
+  assert.equal(messages('0.13.1', '0.14.3', '^0.14.3').length, 1);
+  assert.equal(messages('0.13.1', '0.14', '0.14.3').length, 1);
+});
+
 test('loadVersions reads the file at the workspace root and rejects a wrong shape outright', () => {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-versions-'));
   try {
