@@ -28,22 +28,45 @@ function _clearValue(value: TypedValueLike | undefined): ClearValue {
 export function asBoolean(value: TypedValueLike, handle: Hex): boolean {
   const v = _clearValue(value);
   if (typeof v === 'boolean') return v;
-  throw _unexpected('ebool', handle, 'a boolean', typeof v);
+  throw _unexpected({
+    kind: 'ebool',
+    handle,
+    expected: 'a boolean',
+    got: typeof v,
+  });
 }
 
 export function asBigInt(value: TypedValueLike, handle: Hex): bigint {
   const v = _clearValue(value);
   if (typeof v === 'bigint') return v;
-  throw _unexpected('euint', handle, 'a bigint', typeof v);
+  throw _unexpected({
+    kind: 'euint',
+    handle,
+    expected: 'a bigint',
+    got: typeof v,
+  });
 }
 
 export function asAddress(value: TypedValueLike, handle: Hex): Address {
   const v = _clearValue(value);
   if (typeof v === 'string') return v;
-  throw _unexpected('eaddress', handle, 'an address', typeof v);
+  throw _unexpected({
+    kind: 'eaddress',
+    handle,
+    expected: 'an address',
+    got: typeof v,
+  });
 }
 
-function _unexpected(kind: string, handle: Hex, expected: string, got: string): HardhatPluginError {
+type UnexpectedParameters = {
+  readonly kind: string;
+  readonly handle: Hex;
+  readonly expected: string;
+  readonly got: string;
+};
+
+function _unexpected(params: UnexpectedParameters): HardhatPluginError {
+  const { kind, handle, expected, got } = params;
   return new HardhatPluginError(
     PLUGIN_ID,
     `Unexpected type for decrypted value of ${kind} handle '${handle}': expected ${expected}, but got '${got}' instead.`,

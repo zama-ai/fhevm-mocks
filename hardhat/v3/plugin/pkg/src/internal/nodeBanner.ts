@@ -6,7 +6,6 @@
 // because the node task runs once per process.
 
 import type { Deployed } from '@fhevm/host-contracts-cleartext/ts';
-
 import type { FhevmNetworkInfo } from '../types.js';
 import { FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE_NAME, PLUGIN_ID } from './constants.js';
 
@@ -28,12 +27,17 @@ export function nodeBannerLevel(): NodeBannerLevel {
   return level;
 }
 
-export function formatStackBanner(
-  network: FhevmNetworkInfo,
-  stack: Deployed,
-  reused: boolean,
-  detailed: boolean,
-): string {
+type BannerRow = readonly [name: string, address: string];
+
+export type FormatStackBannerParameters = {
+  readonly network: FhevmNetworkInfo;
+  readonly stack: Deployed;
+  readonly reused: boolean;
+  readonly detailed: boolean;
+};
+
+export function formatStackBanner(params: FormatStackBannerParameters): string {
+  const { network, stack, reused, detailed } = params;
   const origin = reused
     ? 'already on the chain, reused'
     : `deployed by this node from ${FHEVM_HOST_CONTRACTS_CLEARTEXT_PACKAGE_NAME}`;
@@ -41,7 +45,7 @@ export function formatStackBanner(
   if (!detailed) return `${summary} (-vvv lists the addresses)\n`;
 
   const { fhevmAddresses, cleartextAddresses } = stack;
-  const rows: Array<[string, string]> = [
+  const rows: readonly BannerRow[] = [
     ['ACL', fhevmAddresses.aclAddress],
     ['FHEVMExecutor', fhevmAddresses.fhevmExecutorAddress],
     ['InputVerifier', fhevmAddresses.inputVerifierAddress],
@@ -54,6 +58,6 @@ export function formatStackBanner(
     ['CleartextDB', cleartextAddresses.cleartextDbAddress],
     ['deployer (ACL owner)', stack.aclOwnerAddress],
   ];
-  const width = Math.max(...rows.map(([name]) => name.length));
-  return [summary, ...rows.map(([name, address]) => `  ${name.padEnd(width)}  ${address}`), ''].join('\n');
+  const width = Math.max(...rows.map(([name]: BannerRow) => name.length));
+  return [summary, ...rows.map(([name, address]: BannerRow) => `  ${name.padEnd(width)}  ${address}`), ''].join('\n');
 }

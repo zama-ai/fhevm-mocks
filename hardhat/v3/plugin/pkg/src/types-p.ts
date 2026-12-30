@@ -7,6 +7,8 @@
 
 import type { Address, Hex, LocalAccount, WalletClient, AbiParameter } from 'viem';
 
+/* eslint-disable fhevm-devex/no-null-type */
+
 ////////////////////////////////////////////////////////////////////////////////
 // FHE types
 ////////////////////////////////////////////////////////////////////////////////
@@ -41,13 +43,18 @@ export type FhevmTypeEuint =
 // The shapes the internals exchange with the SDK
 ////////////////////////////////////////////////////////////////////////////////
 
-/** A decrypted value as the SDK returns it: its type name, and the value, not checked yet. */
+/**
+ * A decrypted value as the SDK returns it: its type name, and the value, not checked yet.
+ */
 export type TypedValueLike = {
   readonly type: string;
   readonly value: unknown;
 };
 
-/** Who signs a decryption permit: a viem wallet client carrying its account (hardhat-viem hands these out) or a local account. */
+/**
+ * Who signs a decryption permit: a viem wallet client carrying its account
+ * (hardhat-viem hands these out) or a local account.
+ */
 export type FhevmUser = WalletClient | LocalAccount;
 
 export type FhevmUserDecryptValidity = {
@@ -64,7 +71,9 @@ export type FhevmUserDecryptOptions = {
   delegatorAddress?: Address;
 };
 
-/** A contract by address, as a viem contract (`address`) or an ethers one (`getAddress()`). */
+/**
+ * A contract by address, as a viem contract (`address`) or an ethers one (`getAddress()`).
+ */
 export type FhevmAddressLike = string | { readonly address: string } | { getAddress(): Promise<string> };
 
 export type CoprocessorEventName =
@@ -124,7 +133,9 @@ export type CoprocessorEvent = {
   transactionIndex: number;
 };
 
-/** A receipt as viem (`status: 'success'`, `transactionHash`) or ethers (`status: 1`, `hash`) hands it out. */
+/**
+ * A receipt as viem (`status: 'success'`, `transactionHash`) or ethers (`status: 1`, `hash`) hands it out.
+ */
 export type FhevmTransactionReceipt = {
   readonly status: 'success' | 'reverted' | number | null;
   readonly transactionHash?: string;
@@ -146,7 +157,9 @@ export type FhevmCleartextContractName = 'CleartextArithmetic' | 'CleartextDB';
 
 export type FhevmContractName = FhevmHostContractName | FhevmCleartextContractName;
 
-/** A revert decoded into the FHEVM custom error that produced it. More families join `InputVerifier`. */
+/**
+ * A revert decoded into the FHEVM custom error that produced it. More families join `InputVerifier`.
+ */
 export type FhevmInputVerifierError = {
   type: 'InputVerifier';
   name: 'InvalidSigner';
@@ -160,14 +173,18 @@ export type FhevmInputVerifierError = {
 
 export type FhevmContractError = FhevmInputVerifierError;
 
-/** One custom error of an FHEVM contract, as the chai matchers read it. */
+/**
+ * One custom error of an FHEVM contract, as the chai matchers read it.
+ */
 export type FhevmErrorFragment = {
   readonly name: string;
   readonly selector: Hex;
   readonly inputs: readonly AbiParameter[];
 };
 
-/** The slice of an ethers `Interface` chai's `revertedWithCustomError` reads, backed by viem. */
+/**
+ * The slice of an ethers `Interface` chai's `revertedWithCustomError` reads, backed by viem.
+ */
 export type FhevmErrorInterface = {
   getError(nameOrSelector: string): FhevmErrorFragment | null;
   decodeErrorResult(fragment: FhevmErrorFragment, data: Hex): readonly unknown[] & { toArray(): unknown[] };

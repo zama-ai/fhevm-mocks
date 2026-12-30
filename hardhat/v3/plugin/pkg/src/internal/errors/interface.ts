@@ -2,27 +2,29 @@
 // `revertedWithCustomErrorArgs` hands to chai's `revertedWithCustomError`, which reads exactly
 // `getError(nameOrSelector)` and `decodeErrorResult(fragment, data)` — no ethers needed.
 
-import { type Abi, type Hex, decodeErrorResult, toFunctionSelector } from 'viem';
-import { formatAbiItem } from 'viem/utils';
-
+import type { Abi, Hex } from 'viem';
 import type { FhevmErrorFragment, FhevmErrorInterface } from '../../types-p.js';
 import type { FhevmContractWrapper } from '../contracts.js';
+import { decodeErrorResult, toFunctionSelector } from 'viem';
+import { formatAbiItem } from 'viem/utils';
 
-type AbiError = Extract<Abi[number], { type: 'error' }>;
+type AbiItem = Abi[number];
+type AbiError = Extract<AbiItem, { type: 'error' }>;
 type Fragment = FhevmErrorFragment & { readonly item: AbiError };
 
 export function createErrorInterface(wrapper: FhevmContractWrapper): FhevmErrorInterface {
   const fragments: Fragment[] = wrapper.abi
-    .filter((item): item is AbiError => item.type === 'error')
-    .map((item) => ({
+    .filter((item: AbiItem): item is AbiError => item.type === 'error')
+    .map((item: AbiError) => ({
       item,
       name: item.name,
       inputs: item.inputs,
       selector: toFunctionSelector(formatAbiItem(item)),
     }));
 
+  // eslint-disable-next-line fhevm-devex/no-null-type
   const getError = (key: string): Fragment | null =>
-    fragments.find((f) => f.name === key || f.selector.toLowerCase() === key.toLowerCase()) ?? null;
+    fragments.find((f: Fragment) => f.name === key || f.selector.toLowerCase() === key.toLowerCase()) ?? null;
 
   return {
     getError,

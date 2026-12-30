@@ -2,17 +2,18 @@
 // event in its receipt, plus the deepest dependency chain by handle. Ported from v2's walk (itself from
 // @fhevm/mock-utils); viem hands the events NAMED arguments, so each family reads its fields by name.
 
-import { HardhatPluginError } from 'hardhat/plugins';
-import { type Hex, type PublicClient, isHex, size } from 'viem';
-
+import type { Hex, PublicClient } from 'viem';
 import type { FhevmTransactionHCUInfo } from '../../types.js';
 import type { CoprocessorEvent, FhevmTransactionReceipt } from '../../types-p.js';
 import type { FhevmContractWrapper } from '../contracts.js';
+import type { FheTypeName, HCUOperator } from './prices.js';
+import { HardhatPluginError } from 'hardhat/plugins';
+import { isHex, size } from 'viem';
 import { PLUGIN_ID } from '../constants.js';
 import { parseCoprocessorEvents } from '../events.js';
 import { parseFhevmHandle } from '../fhevmHandle.js';
 import { getFheTypeName, getFheTypeNameFromByte } from './fheTypeName.js';
-import { type FheTypeName, type HCUOperator, getHCU, hcuPriceOf } from './prices.js';
+import { getHCU, hcuPriceOf } from './prices.js';
 
 type Args = Record<string, unknown>;
 
@@ -34,13 +35,13 @@ export function computeReceiptHCU(
   for (const event of parseCoprocessorEvents(executor, receipt.logs)) {
     const op = hcuPriceOf(event.eventName);
     if (op === undefined) continue;
-    const { hcu, result, inputs } = priceEvent(event, op);
+    const { hcu, result, inputs } = _priceEvent(event, op);
     total += hcu;
     depthByHandle[result] = hcu + Math.max(0, ...inputs.map(depth));
   }
 
   return {
-    transactionHash: hexOrEmpty(receipt.transactionHash ?? receipt.hash),
+    transactionHash: _hexOrEmpty(receipt.transactionHash ?? receipt.hash),
     globalHCU: total,
     maxHCUDepth: Math.max(0, ...Object.values(depthByHandle)),
     HCUDepthByHandle: depthByHandle,
@@ -78,31 +79,31 @@ type PricedEvent = {
   readonly inputs: readonly Hex[];
 };
 
-function priceEvent(event: CoprocessorEvent, op: HCUOperator): PricedEvent {
+function _priceEvent(event: CoprocessorEvent, op: HCUOperator): PricedEvent {
   const name = event.eventName;
   const args = event.args as Args;
-  const result = bytes32(args, 'result', name);
+  const result = _bytes32(args, 'result', name);
 
   switch (name) {
     case 'TrivialEncrypt':
       return {
-        hcu: typePrice(op, getFheTypeNameFromByte(uint(args, 'toType', name))),
+        hcu: _typePrice(op, getFheTypeNameFromByte(_uint(args, 'toType', name))),
         result,
         inputs: [],
       };
     case 'Cast': {
-      const ct = bytes32(args, 'ct', name);
+      const ct = _bytes32(args, 'ct', name);
       return {
-        hcu: typePrice(op, typeOf(ct)),
+        hcu: _typePrice(op, _typeOf(ct)),
         result,
         inputs: [ct],
       };
     }
     case 'FheNot':
     case 'FheNeg': {
-      const ct = bytes32(args, 'ct', name);
+      const ct = _bytes32(args, 'ct', name);
       return {
-        hcu: typePrice(op, typeOf(ct)),
+        hcu: _typePrice(op, _typeOf(ct)),
         result,
         inputs: [ct],
       };
@@ -119,7 +120,13 @@ function priceEvent(event: CoprocessorEvent, op: HCUOperator): PricedEvent {
     case 'FheRotr':
     case 'FheMax':
     case 'FheMin':
-      return binary(args, name, op, result, 'result');
+      return _binary({
+        args,
+        name,
+        op,
+        result,
+        pricedOn: 'result',
+      });
     // Comparisons yield an ebool: priced on the left operand's type.
     case 'FheEq':
     case 'FheNe':
@@ -127,50 +134,56 @@ function priceEvent(event: CoprocessorEvent, op: HCUOperator): PricedEvent {
     case 'FheGt':
     case 'FheLe':
     case 'FheLt':
-      return binary(args, name, op, result, 'lhs');
+      return _binary({
+        args,
+        name,
+        op,
+        result,
+        pricedOn: 'lhs',
+      });
     case 'FheDiv':
     case 'FheRem': {
-      const lhs = bytes32(args, 'lhs', name);
-      if (!isScalar(args, name)) throw new HardhatPluginError(PLUGIN_ID, `Non-scalar ${name} not implemented yet`);
+      const lhs = _bytes32(args, 'lhs', name);
+      if (!_isScalar(args, name)) throw new HardhatPluginError(PLUGIN_ID, `Non-scalar ${name} not implemented yet`);
       return {
-        hcu: op.scalar?.[typeOf(result)] ?? 0,
+        hcu: op.scalar?.[_typeOf(result)] ?? 0,
         result,
         inputs: [lhs],
       };
     }
     case 'FheIfThenElse': {
-      const inputs = [bytes32(args, 'control', name), bytes32(args, 'ifTrue', name), bytes32(args, 'ifFalse', name)];
+      const inputs = [_bytes32(args, 'control', name), _bytes32(args, 'ifTrue', name), _bytes32(args, 'ifFalse', name)];
       return {
-        hcu: typePrice(op, typeOf(result)),
+        hcu: _typePrice(op, _typeOf(result)),
         result,
         inputs,
       };
     }
     case 'FheRand':
       return {
-        hcu: typePrice(op, getFheTypeNameFromByte(uint(args, 'randType', name))),
+        hcu: _typePrice(op, getFheTypeNameFromByte(_uint(args, 'randType', name))),
         result,
         inputs: [],
       };
     case 'FheRandBounded':
       return {
-        hcu: typePrice(op, typeOf(result)),
+        hcu: _typePrice(op, _typeOf(result)),
         result,
         inputs: [],
       };
     case 'FheSum': {
-      const values = bytes32Array(args, 'values', name);
+      const values = _bytes32Array(args, 'values', name);
       return {
-        hcu: getHCU(name, typeOf(result), { n: values.length }),
+        hcu: getHCU(name, _typeOf(result), { n: values.length }),
         result,
         inputs: values,
       };
     }
     case 'FheIsIn': {
-      const value = bytes32(args, 'value', name);
-      const values = bytes32Array(args, 'values', name);
+      const value = _bytes32(args, 'value', name);
+      const values = _bytes32Array(args, 'values', name);
       return {
-        hcu: getHCU(name, typeOf(value), { n: values.length }),
+        hcu: getHCU(name, _typeOf(value), { n: values.length }),
         result,
         inputs: [value, ...values],
       };
@@ -179,12 +192,12 @@ function priceEvent(event: CoprocessorEvent, op: HCUOperator): PricedEvent {
       // (factor1 * factor2) / divisor. The divisor is always a plain value, never a handle, and the scalar
       // flag speaks about factor2 alone — in its own encoding, not the 0x01 every other operator uses.
       // Emitted from the 0.14 protocol line on; an executor without the event simply never produces one.
-      const factor1 = bytes32(args, 'factor1', name);
-      const factor2IsScalar = mulDivFactor2IsScalar(args, name);
+      const factor1 = _bytes32(args, 'factor1', name);
+      const factor2IsScalar = _mulDivFactor2IsScalar(args, name);
       const column = factor2IsScalar ? op.scalar : op.nonScalar;
-      const inputs = factor2IsScalar ? [factor1] : [factor1, bytes32(args, 'factor2', name)];
+      const inputs = factor2IsScalar ? [factor1] : [factor1, _bytes32(args, 'factor2', name)];
       return {
-        hcu: column?.[typeOf(result)] ?? 0,
+        hcu: column?.[_typeOf(result)] ?? 0,
         result,
         inputs,
       };
@@ -198,15 +211,24 @@ function priceEvent(event: CoprocessorEvent, op: HCUOperator): PricedEvent {
   }
 }
 
+type BinaryParameters = {
+  readonly args: Args;
+  readonly name: string;
+  readonly op: HCUOperator;
+  readonly result: Hex;
+  readonly pricedOn: 'result' | 'lhs';
+};
+
 /**
  * event <Name>(address indexed caller, bytes32 lhs, bytes32 rhs, bytes1 scalarByte, bytes32 result)
  */
-function binary(args: Args, name: string, op: HCUOperator, result: Hex, pricedOn: 'result' | 'lhs'): PricedEvent {
-  const lhs = bytes32(args, 'lhs', name);
-  const rhs = bytes32(args, 'rhs', name);
-  const scalar = isScalar(args, name);
+function _binary(params: BinaryParameters): PricedEvent {
+  const { args, name, op, result, pricedOn } = params;
+  const lhs = _bytes32(args, 'lhs', name);
+  const rhs = _bytes32(args, 'rhs', name);
+  const scalar = _isScalar(args, name);
   const column = scalar ? op.scalar : op.nonScalar;
-  const hcu = column?.[typeOf(pricedOn === 'lhs' ? lhs : result)] ?? 0;
+  const hcu = column?.[_typeOf(pricedOn === 'lhs' ? lhs : result)] ?? 0;
   // A scalar right operand has no depth of its own.
   return {
     hcu,
@@ -215,61 +237,103 @@ function binary(args: Args, name: string, op: HCUOperator, result: Hex, pricedOn
   };
 }
 
-function typePrice(op: HCUOperator, type: FheTypeName): number {
+function _typePrice(op: HCUOperator, type: FheTypeName): number {
   return op.types?.[type] ?? 0;
 }
 
-function typeOf(handle: Hex): FheTypeName {
+function _typeOf(handle: Hex): FheTypeName {
   return getFheTypeName(parseFhevmHandle(handle).fhevmType);
 }
 
 // fheMulDiv's scalarByte is not the usual flag (HCULimit.sol: FHE_MUL_DIV_FACTOR2_ENCRYPTED = 0x01,
-// FHE_MUL_DIV_FACTOR2_SCALAR = 0x03). Read through `isScalar`, 0x01 would price an ENCRYPTED factor2 as scalar.
+// FHE_MUL_DIV_FACTOR2_SCALAR = 0x03). Read through `_isScalar`, 0x01 would price an ENCRYPTED factor2 as scalar.
 const FHE_MUL_DIV_FACTOR2_ENCRYPTED = '0x01';
 const FHE_MUL_DIV_FACTOR2_SCALAR = '0x03';
 
-function mulDivFactor2IsScalar(args: Args, name: string): boolean {
+function _mulDivFactor2IsScalar(args: Args, name: string): boolean {
   const byte: unknown = args.scalarByte;
   if (byte === FHE_MUL_DIV_FACTOR2_SCALAR) return true;
   if (byte === FHE_MUL_DIV_FACTOR2_ENCRYPTED) return false;
-  return fail(name, 'scalarByte', `${FHE_MUL_DIV_FACTOR2_ENCRYPTED} or ${FHE_MUL_DIV_FACTOR2_SCALAR}`, byte);
+  return _fail({
+    eventName: name,
+    key: 'scalarByte',
+    expected: `${FHE_MUL_DIV_FACTOR2_ENCRYPTED} or ${FHE_MUL_DIV_FACTOR2_SCALAR}`,
+    value: byte,
+  });
 }
 
-function isScalar(args: Args, name: string): boolean {
+function _isScalar(args: Args, name: string): boolean {
   const byte: unknown = args.scalarByte;
-  if (typeof byte !== 'string' || !isHex(byte) || size(byte) !== 1) fail(name, 'scalarByte', 'a bytes1', byte);
+  if (typeof byte !== 'string' || !isHex(byte) || size(byte) !== 1)
+    _fail({
+      eventName: name,
+      key: 'scalarByte',
+      expected: 'a bytes1',
+      value: byte,
+    });
   return byte === '0x01';
 }
 
-function bytes32(args: Args, key: string, name: string): Hex {
+function _bytes32(args: Args, key: string, name: string): Hex {
   const value: unknown = args[key];
-  if (typeof value !== 'string' || !isHex(value) || size(value) !== 32) fail(name, key, 'a bytes32', value);
+  if (typeof value !== 'string' || !isHex(value) || size(value) !== 32)
+    _fail({
+      eventName: name,
+      key,
+      expected: 'a bytes32',
+      value,
+    });
   return value;
 }
 
-function bytes32Array(args: Args, key: string, name: string): Hex[] {
+function _bytes32Array(args: Args, key: string, name: string): Hex[] {
   const value: unknown = args[key];
-  if (!Array.isArray(value)) fail(name, key, 'a bytes32[]', value);
+  if (!Array.isArray(value))
+    _fail({
+      eventName: name,
+      key,
+      expected: 'a bytes32[]',
+      value,
+    });
   return value.map((entry: unknown) => {
-    if (typeof entry !== 'string' || !isHex(entry) || size(entry) !== 32) fail(name, key, 'a bytes32[]', entry);
+    if (typeof entry !== 'string' || !isHex(entry) || size(entry) !== 32)
+      _fail({
+        eventName: name,
+        key,
+        expected: 'a bytes32[]',
+        value: entry,
+      });
     return entry;
   });
 }
 
-function uint(args: Args, key: string, name: string): number {
+function _uint(args: Args, key: string, name: string): number {
   const value: unknown = args[key];
   if (typeof value === 'number') return value;
   if (typeof value === 'bigint' && value >= 0n && value <= 0xffn) return Number(value);
-  return fail(name, key, 'a small unsigned integer', value);
+  return _fail({
+    eventName: name,
+    key,
+    expected: 'a small unsigned integer',
+    value,
+  });
 }
 
-function fail(eventName: string, key: string, expected: string, value: unknown): never {
+type FailParameters = {
+  readonly eventName: string;
+  readonly key: string;
+  readonly expected: string;
+  readonly value: unknown;
+};
+
+function _fail(params: FailParameters): never {
+  const { eventName, key, expected, value } = params;
   throw new HardhatPluginError(
     PLUGIN_ID,
     `Unexpected ${eventName} event arg '${key}': expected ${expected}, got '${String(value)}'.`,
   );
 }
 
-function hexOrEmpty(value: string | undefined): Hex {
+function _hexOrEmpty(value: string | undefined): Hex {
   return value !== undefined && isHex(value) ? value : '0x';
 }

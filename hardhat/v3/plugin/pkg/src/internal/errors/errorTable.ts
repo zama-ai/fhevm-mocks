@@ -3,7 +3,6 @@
 // parsing engine reads it through `lookupErrorTemplates`, nothing else does.
 
 import { HardhatPluginError } from 'hardhat/plugins';
-
 import { PLUGIN_ID } from '../constants.js';
 
 /** A `%name%` placeholder's name: a letter, then letters and digits. */
@@ -92,7 +91,9 @@ This is NOT working:
   },
 });
 
-/** The templates for one custom error of one host contract, or undefined when the table has none. */
+/**
+ * The templates for one custom error of one host contract, or undefined when the table has none.
+ */
 export function lookupErrorTemplates(contractName: string, errorName: string): ErrorTemplates | undefined {
   if (!Object.hasOwn(FHEVM_ERROR_TABLE, contractName)) return undefined;
   const errors = FHEVM_ERROR_TABLE[contractName];
@@ -100,41 +101,49 @@ export function lookupErrorTemplates(contractName: string, errorName: string): E
   return errors[errorName];
 }
 
-function fail(message: string): never {
+function _fail(message: string): never {
   throw new HardhatPluginError(PLUGIN_ID, message);
 }
 
-function stringifyTemplateValue(value: unknown): string {
+function _stringifyTemplateValue(value: unknown): string {
   if (value === undefined) return 'undefined';
   if (value === null) return 'null';
   if (typeof value === 'string') return value;
   if (typeof value === 'number' || typeof value === 'bigint' || typeof value === 'boolean') return value.toString();
   if (typeof value === 'symbol' || typeof value === 'function') return value.toString();
   try {
-    return JSON.stringify(value, (_key, v: unknown) => (typeof v === 'bigint' ? v.toString() : v));
+    return JSON.stringify(value, (_key: string, v: unknown) => (typeof v === 'bigint' ? v.toString() : v));
   } catch {
     return '[unserializable]';
   }
 }
 
-/** True when `text` still carries a `%name%` tag. */
+/**
+ * True when `text` still carries a `%name%` tag.
+ */
 export function hasTemplateTag(text: string): boolean {
   return TEMPLATE_VARIABLE_TAG.test(text);
 }
 
-/** Fills every `%name%` tag of `template` from `values`; a template with tags and no values is a bug. */
+/**
+ * Fills every `%name%` tag of `template` from `values`; a template with tags
+ * and no values is a bug.
+ */
 export function applyErrorTemplate(template: string, values?: TemplateValues): string {
   if (values === undefined) {
-    if (template.includes('%')) fail(`Missing values to fill template`);
+    if (template.includes('%')) _fail(`Missing values to fill template`);
     return template;
   }
+
   for (const variableName of Object.keys(values)) {
-    if (!TEMPLATE_VARIABLE_NAME.test(variableName)) fail(`Invalid template variable name ${variableName}`);
+    if (!TEMPLATE_VARIABLE_NAME.test(variableName)) _fail(`Invalid template variable name ${variableName}`);
   }
+
   for (const [variableName, rawValue] of Object.entries(values)) {
-    const value = stringifyTemplateValue(rawValue);
-    if (TEMPLATE_VARIABLE_TAG.test(value)) fail(`Template value contains variable name ${variableName}.`);
+    const value = _stringifyTemplateValue(rawValue);
+    if (TEMPLATE_VARIABLE_TAG.test(value)) _fail(`Template value contains variable name ${variableName}.`);
     template = template.split(`%${variableName}%`).join(value);
   }
+
   return template;
 }

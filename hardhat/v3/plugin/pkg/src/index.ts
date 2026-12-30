@@ -8,9 +8,9 @@
 // on the HRE — the pattern hardhat 3's own plugins follow (`connection.ethers`). There is no
 // `hre.fhevm`: hardhat 3 has no default-connection object to alias.
 
+import type { HardhatPlugin } from 'hardhat/types/plugins';
 import { overrideTask } from 'hardhat/config';
 import { definePlugin } from 'hardhat/plugins';
-import type { HardhatPlugin } from 'hardhat/types/plugins';
 
 const plugin: HardhatPlugin = definePlugin({
   id: 'fhevm',

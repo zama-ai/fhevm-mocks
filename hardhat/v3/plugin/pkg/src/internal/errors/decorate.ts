@@ -4,11 +4,13 @@
 // (`data` hex, or `{ data, transactionHash, message }`). Both end up with an FHEVM message and, on
 // EDR, a stack that names our contracts instead of `<UnrecognizedContract>`.
 
-import { type Address, type Hex, getAddress, isAddress, isHex, toHex } from 'viem';
-
+import type { Address, Hex } from 'viem';
 import type { FhevmContractsRepository } from '../contracts.js';
-import { type DecodedFhevmError, decodeFhevmError, decodeFhevmErrorAt } from './decode.js';
-import { type FhevmErrorMessages, type TransactionParties, formatFhevmErrorMessages } from './messages.js';
+import type { DecodedFhevmError } from './decode.js';
+import type { FhevmErrorMessages, TransactionParties } from './messages.js';
+import { getAddress, isAddress, isHex, toHex } from 'viem';
+import { decodeFhevmError, decodeFhevmErrorAt } from './decode.js';
+import { formatFhevmErrorMessages } from './messages.js';
 
 export type RevertData = {
   readonly data: Hex;
@@ -17,7 +19,10 @@ export type RevertData = {
   readonly revertedAt?: Address | undefined;
 };
 
-/** The revert return data carried by a thrown provider error (or the payload ethers nests it in), in either hardhat 3 shape. */
+/**
+ * The revert return data carried by a thrown provider error (or the payload ethers nests it in),
+ * in either hardhat 3 shape.
+ */
 export function extractRevertData(e: unknown): RevertData | undefined {
   if (typeof e !== 'object' || e === null || !('data' in e)) return undefined;
   const payload: unknown = e.data;
@@ -25,8 +30,8 @@ export function extractRevertData(e: unknown): RevertData | undefined {
     return isHex(payload) && payload !== '0x'
       ? {
           data: payload,
-          transactionHash: hashOf(e),
-          revertedAt: revertedAt(e),
+          transactionHash: _hashOf(e),
+          revertedAt: _revertedAt(e),
         }
       : undefined;
   }
@@ -35,11 +40,11 @@ export function extractRevertData(e: unknown): RevertData | undefined {
   if (typeof data !== 'string' || !isHex(data) || data === '0x') return undefined;
   return {
     data,
-    transactionHash: hashOf(payload),
+    transactionHash: _hashOf(payload),
   };
 }
 
-function hashOf(holder: object): Hex | undefined {
+function _hashOf(holder: object): Hex | undefined {
   const hash: unknown =
     'transactionHash' in holder ? holder.transactionHash : 'txHash' in holder ? holder.txHash : undefined;
   return typeof hash === 'string' && isHex(hash) ? hash : undefined;
@@ -48,7 +53,7 @@ function hashOf(holder: object): Hex | undefined {
 /**
  * EDR's stack trace is untyped: the last entry's `address` (bytes or hex) is the reverting contract.
  */
-function revertedAt(e: object): Address | undefined {
+function _revertedAt(e: object): Address | undefined {
   if (!('stackTrace' in e) || !Array.isArray(e.stackTrace) || e.stackTrace.length === 0) return undefined;
   const last: unknown = e.stackTrace[e.stackTrace.length - 1];
   if (typeof last !== 'object' || last === null || !('address' in last)) return undefined;
@@ -67,7 +72,10 @@ export function decodeRevert(repository: FhevmContractsRepository, revert: Rever
   return at ?? decodeFhevmError(repository, revert.data);
 }
 
-/** Decorates `e` when it is an FHEVM revert; returns the messages applied, undefined when it was not ours. */
+/**
+ * Decorates `e` when it is an FHEVM revert; returns the messages applied,
+ * undefined when it was not ours.
+ */
 export function decorateRevertError(
   repository: FhevmContractsRepository,
   e: unknown,
@@ -81,14 +89,29 @@ export function decorateRevertError(
   const messages = formatFhevmErrorMessages(decoded, tx);
   const previous = e.message;
   e.message = messages.message;
-  if (typeof e.stack === 'string') e.stack = patchStack(e.stack, previous, messages.message, repository);
+  if (typeof e.stack === 'string')
+    e.stack = _patchStack({
+      stack: e.stack,
+      previous,
+      message: messages.message,
+      repository,
+    });
   return messages;
 }
 
+type PatchStackParameters = {
+  readonly stack: string;
+  readonly previous: string;
+  readonly message: string;
+  readonly repository: FhevmContractsRepository;
+};
+
 /**
- * The first stack line repeats the message; the rest names our contracts by address only.
+ * The first stack line repeats the message; the rest names our contracts
+ * by address only.
  */
-function patchStack(stack: string, previous: string, message: string, repository: FhevmContractsRepository): string {
+function _patchStack(params: PatchStackParameters): string {
+  const { stack, previous, message, repository } = params;
   let patched = stack.startsWith(`Error: ${previous}`)
     ? `Error: ${message}${stack.slice(`Error: ${previous}`.length)}`
     : stack;

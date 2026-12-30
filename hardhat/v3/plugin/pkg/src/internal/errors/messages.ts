@@ -2,8 +2,10 @@
 // an entry, filled from the error's ABI-named arguments (and, for InputVerifier's `InvalidSigner`,
 // from the transaction's from/to, which the error itself does not carry); a generic line otherwise.
 
-import { type ErrorTemplates, applyErrorTemplate, hasTemplateTag, lookupErrorTemplates } from './errorTable.js';
+import type { AbiParameter } from 'viem';
+import type { ErrorTemplates } from './errorTable.js';
 import type { DecodedFhevmError } from './decode.js';
+import { applyErrorTemplate, hasTemplateTag, lookupErrorTemplates } from './errorTable.js';
 
 export type TransactionParties = {
   readonly from?: string | undefined;
@@ -24,13 +26,13 @@ export function genericRevertMessage(decoded: DecodedFhevmError): string {
 export function formatFhevmErrorMessages(decoded: DecodedFhevmError, tx: TransactionParties): FhevmErrorMessages {
   const templates = lookupErrorTemplates(decoded.wrapper.name, decoded.errorName);
   if (templates === undefined) return { message: genericRevertMessage(decoded) };
-  return fillTemplates(templates, templateValues(decoded, tx), genericRevertMessage(decoded));
+  return _fillTemplates(templates, _templateValues(decoded, tx), genericRevertMessage(decoded));
 }
 
 /**
  * Arguments by their ABI name; `InvalidSigner` has none, its message names the transaction parties.
  */
-function templateValues(decoded: DecodedFhevmError, tx: TransactionParties): Record<string, unknown> | undefined {
+function _templateValues(decoded: DecodedFhevmError, tx: TransactionParties): Record<string, unknown> | undefined {
   if (decoded.wrapper.name === 'InputVerifier' && decoded.errorName === 'InvalidSigner') {
     if (tx.from === undefined || tx.to === undefined) return undefined;
     return {
@@ -39,10 +41,12 @@ function templateValues(decoded: DecodedFhevmError, tx: TransactionParties): Rec
     };
   }
   if (decoded.inputs.length === 0) return undefined;
-  return Object.fromEntries(decoded.inputs.map((input, i) => [input.name ?? `arg${String(i)}`, decoded.args[i]]));
+  return Object.fromEntries(
+    decoded.inputs.map((input: AbiParameter, i: number) => [input.name ?? `arg${String(i)}`, decoded.args[i]]),
+  );
 }
 
-function fillTemplates(
+function _fillTemplates(
   templates: ErrorTemplates,
   values: Record<string, unknown> | undefined,
   fallback: string,

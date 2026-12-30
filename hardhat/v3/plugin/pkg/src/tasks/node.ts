@@ -2,11 +2,15 @@
 // through the network hooks, which deploy the stack; asking for the banner here, before `runSuper`,
 // makes that hook print what it just served — one line, or the address table when the run is verbose.
 
-import type { TaskOverrideActionFunction } from 'hardhat/types/tasks';
-
+import type { HardhatRuntimeEnvironment } from 'hardhat/types/hre';
+import type { TaskArguments, TaskOverrideActionFunction } from 'hardhat/types/tasks';
 import { requestNodeBanner } from '../internal/nodeBanner.js';
 
-const nodeAction: TaskOverrideActionFunction = (args, hre, runSuper) => {
+const nodeAction: TaskOverrideActionFunction = (
+  args: TaskArguments,
+  hre: HardhatRuntimeEnvironment,
+  runSuper: (taskArguments: TaskArguments) => Promise<unknown>,
+) => {
   requestNodeBanner(hre.globalOptions.verbosity);
   return runSuper(args);
 };

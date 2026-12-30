@@ -19,17 +19,21 @@ function _assertAddress(method: string, name: string, value: string): void {
   );
 }
 
-export async function encryptOne(
-  client: FhevmClient,
-  method: string,
-  fhevmType: FhevmType,
-  value: ClearValue,
-  contractAddress: Address,
-  userAddress: Address,
-): Promise<{
+export type EncryptOneParameters = {
+  readonly client: FhevmClient;
+  readonly method: string;
+  readonly fhevmType: FhevmType;
+  readonly value: ClearValue;
+  readonly contractAddress: Address;
+  readonly userAddress: Address;
+};
+
+export async function encryptOne(params: EncryptOneParameters): Promise<{
   handle: Hex;
   inputProof: Hex;
 }> {
+  const { client, method, fhevmType, value, contractAddress, userAddress } = params;
+
   _assertAddress(method, 'contractAddress', contractAddress);
   _assertAddress(method, 'userAddress', userAddress);
   assertValueFitsType(method, fhevmType, value);

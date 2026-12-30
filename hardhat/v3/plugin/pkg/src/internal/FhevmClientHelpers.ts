@@ -13,17 +13,30 @@ import { assertHandleChainId, assertHandleIsInitialized, parseFhevmHandle } from
 
 ////////////////////////////////////////////////////////////////////////////////
 
-// Local and unexported on purpose: the public interface spells these out inline, so that this type
-// is not one more name in the plugin's API.
+/**
+ * Local and unexported on purpose: the public interface spells these out inline, so that this type
+ * is not one more name in the plugin's API.
+ */
 type EncryptArgs<TValue> = {
   readonly value: TValue;
   readonly contractAddress: string;
   readonly userAddress: string;
 };
 
-// The EIP-1193 provider of the connection this `fhevm` belongs to. User decryption needs a SIGNER,
-// not just an address: the permit is EIP-712 signed. On a development node the node itself holds the
-// keys, so an address plus this provider is enough to build one.
+/**
+ * The `handle` that the helper `method` reads, and the type it must carry.
+ */
+type HandleArgs = {
+  readonly method: string;
+  readonly expected: FhevmType;
+  readonly handle: Hex;
+};
+
+/**
+ * The EIP-1193 provider of the connection this `fhevm` belongs to. User decryption needs a SIGNER,
+ * not just an address: the permit is EIP-712 signed. On a development node the node itself holds the
+ * keys, so an address plus this provider is enough to build one.
+ */
 export type Eip1193Provider = {
   request(args: { readonly method: string; readonly params?: unknown }): Promise<unknown>;
 };
@@ -73,7 +86,11 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
       readonly options?: FhevmDecryptOptions | undefined;
     },
   ): Promise<TypedValueLike> {
-    this.#assertHandleIs(method, expected, args.handle);
+    this.#assertHandleIs({
+      method,
+      expected,
+      handle: args.handle,
+    });
     return userDecryptOne({
       client: this.#getClient(),
       method: `fhevm.helpers.${method}`,
@@ -181,36 +198,71 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
   //////////////////////////////////////////////////////////////////////////////
 
   public async decryptPublicBool(args: { readonly ebool: Hex }): Promise<boolean> {
-    return asBoolean(await this.#decryptPublic('decryptPublicBool', FhevmType.ebool, args.ebool), args.ebool);
+    return asBoolean(
+      await this.#decryptPublic({
+        method: 'decryptPublicBool',
+        expected: FhevmType.ebool,
+        handle: args.ebool,
+      }),
+      args.ebool,
+    );
   }
 
   public async decryptPublicUint8(args: { readonly euint8: Hex }): Promise<number> {
-    return this.#decryptPublicToNumber('decryptPublicUint8', FhevmType.euint8, args.euint8);
+    return this.#decryptPublicToNumber({
+      method: 'decryptPublicUint8',
+      expected: FhevmType.euint8,
+      handle: args.euint8,
+    });
   }
 
   public async decryptPublicUint16(args: { readonly euint16: Hex }): Promise<number> {
-    return this.#decryptPublicToNumber('decryptPublicUint16', FhevmType.euint16, args.euint16);
+    return this.#decryptPublicToNumber({
+      method: 'decryptPublicUint16',
+      expected: FhevmType.euint16,
+      handle: args.euint16,
+    });
   }
 
   public async decryptPublicUint32(args: { readonly euint32: Hex }): Promise<number> {
-    return this.#decryptPublicToNumber('decryptPublicUint32', FhevmType.euint32, args.euint32);
+    return this.#decryptPublicToNumber({
+      method: 'decryptPublicUint32',
+      expected: FhevmType.euint32,
+      handle: args.euint32,
+    });
   }
 
   public async decryptPublicUint64(args: { readonly euint64: Hex }): Promise<bigint> {
-    return this.#decryptPublicToBigInt('decryptPublicUint64', FhevmType.euint64, args.euint64);
+    return this.#decryptPublicToBigInt({
+      method: 'decryptPublicUint64',
+      expected: FhevmType.euint64,
+      handle: args.euint64,
+    });
   }
 
   public async decryptPublicUint128(args: { readonly euint128: Hex }): Promise<bigint> {
-    return this.#decryptPublicToBigInt('decryptPublicUint128', FhevmType.euint128, args.euint128);
+    return this.#decryptPublicToBigInt({
+      method: 'decryptPublicUint128',
+      expected: FhevmType.euint128,
+      handle: args.euint128,
+    });
   }
 
   public async decryptPublicUint256(args: { readonly euint256: Hex }): Promise<bigint> {
-    return this.#decryptPublicToBigInt('decryptPublicUint256', FhevmType.euint256, args.euint256);
+    return this.#decryptPublicToBigInt({
+      method: 'decryptPublicUint256',
+      expected: FhevmType.euint256,
+      handle: args.euint256,
+    });
   }
 
   public async decryptPublicAddress(args: { readonly eaddress: Hex }): Promise<Hex> {
     return asAddress(
-      await this.#decryptPublic('decryptPublicAddress', FhevmType.eaddress, args.eaddress),
+      await this.#decryptPublic({
+        method: 'decryptPublicAddress',
+        expected: FhevmType.eaddress,
+        handle: args.eaddress,
+      }),
       args.eaddress,
     );
   }
@@ -222,17 +274,29 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
   /**
    * euint8/16/32 come back as a `number`; every value of those widths is a safe integer.
    */
-  async #decryptPublicToNumber(method: string, expected: FhevmType, handle: Hex): Promise<number> {
-    const value = asBigInt(await this.#decryptPublic(method, expected, handle), handle);
-    return decryptedToNumber(`fhevm.helpers.${method}`, expected, value, handle);
+  async #decryptPublicToNumber(args: HandleArgs): Promise<number> {
+    const { method, expected, handle } = args;
+    const value = asBigInt(await this.#decryptPublic(args), handle);
+    return decryptedToNumber({
+      method: `fhevm.helpers.${method}`,
+      fhevmType: expected,
+      value,
+      handle,
+    });
   }
 
   /**
    * euint64 and wider stay a `bigint`. The range check is the same one, minus the narrowing.
    */
-  async #decryptPublicToBigInt(method: string, expected: FhevmType, handle: Hex): Promise<bigint> {
-    const value = asBigInt(await this.#decryptPublic(method, expected, handle), handle);
-    return assertDecryptedFitsType(`fhevm.helpers.${method}`, expected, value, handle);
+  async #decryptPublicToBigInt(args: HandleArgs): Promise<bigint> {
+    const { method, expected, handle } = args;
+    const value = asBigInt(await this.#decryptPublic(args), handle);
+    return assertDecryptedFitsType({
+      method: `fhevm.helpers.${method}`,
+      fhevmType: expected,
+      value,
+      handle,
+    });
   }
 
   /**
@@ -241,7 +305,8 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
    * value the declared `number` return cannot hold — the type name in the argument is a claim by the
    * caller, and the handle's own byte 30 is the fact.
    */
-  #assertHandleIs(method: string, expected: FhevmType, handle: Hex): void {
+  #assertHandleIs(args: HandleArgs): void {
+    const { method, expected, handle } = args;
     // Uninitialized FIRST. The zero word's byte 30 is 0x00, which is `FhevmType.ebool`, so a type check
     // placed ahead of this would report the zero handle as "a ebool, not a euint32" — a diagnosis about
     // the wrong thing. It is not an ebool; it is not a handle.
@@ -258,9 +323,9 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
     }
   }
 
-  async #decryptPublic(method: string, expected: FhevmType, handle: Hex): Promise<TypedValueLike> {
-    this.#assertHandleIs(method, expected, handle);
-    return publicDecryptOne(this.#getClient(), handle);
+  async #decryptPublic(args: HandleArgs): Promise<TypedValueLike> {
+    this.#assertHandleIs(args);
+    return publicDecryptOne(this.#getClient(), args.handle);
   }
 
   /**
@@ -268,16 +333,12 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
    * `checkSignaturesArgs` straight to a contract's `verify(...)`. One handle in, one value out: the
    * SDK answers positionally, so `clearValues[0]` is this handle's — there is no second candidate.
    */
-  async #decryptPublicWithSignatures(
-    method: string,
-    expected: FhevmType,
-    handle: Hex,
-  ): Promise<{
+  async #decryptPublicWithSignatures(args: HandleArgs): Promise<{
     value: TypedValueLike;
     checkSignaturesArgs: FhevmCheckSignaturesArgs;
   }> {
-    this.#assertHandleIs(method, expected, handle);
-    const res = await this.#getClient().decryptPublicValuesWithSignatures({ encryptedValues: [handle] });
+    this.#assertHandleIs(args);
+    const res = await this.#getClient().decryptPublicValuesWithSignatures({ encryptedValues: [args.handle] });
     // `clearValues` is typed `NonEmptyReadonlyArray`, and one handle went in, so `[0]` is this
     // handle's value and cannot be undefined — no runtime guard to write here.
     return {
@@ -295,11 +356,11 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
     clearValue: boolean;
     checkSignaturesArgs: FhevmCheckSignaturesArgs;
   }> {
-    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures(
-      'decryptPublicBoolWithSignatures',
-      FhevmType.ebool,
-      args.ebool,
-    );
+    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures({
+      method: 'decryptPublicBoolWithSignatures',
+      expected: FhevmType.ebool,
+      handle: args.ebool,
+    });
     return {
       clearValue: asBoolean(value, args.ebool),
       checkSignaturesArgs,
@@ -310,18 +371,18 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
     clearValue: number;
     checkSignaturesArgs: FhevmCheckSignaturesArgs;
   }> {
-    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures(
-      'decryptPublicUint8WithSignatures',
-      FhevmType.euint8,
-      args.euint8,
-    );
+    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures({
+      method: 'decryptPublicUint8WithSignatures',
+      expected: FhevmType.euint8,
+      handle: args.euint8,
+    });
     return {
-      clearValue: decryptedToNumber(
-        `fhevm.helpers.decryptPublicUint8WithSignatures`,
-        FhevmType.euint8,
-        asBigInt(value, args.euint8),
-        args.euint8,
-      ),
+      clearValue: decryptedToNumber({
+        method: `fhevm.helpers.decryptPublicUint8WithSignatures`,
+        fhevmType: FhevmType.euint8,
+        value: asBigInt(value, args.euint8),
+        handle: args.euint8,
+      }),
       checkSignaturesArgs,
     };
   }
@@ -330,18 +391,18 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
     clearValue: number;
     checkSignaturesArgs: FhevmCheckSignaturesArgs;
   }> {
-    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures(
-      'decryptPublicUint16WithSignatures',
-      FhevmType.euint16,
-      args.euint16,
-    );
+    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures({
+      method: 'decryptPublicUint16WithSignatures',
+      expected: FhevmType.euint16,
+      handle: args.euint16,
+    });
     return {
-      clearValue: decryptedToNumber(
-        `fhevm.helpers.decryptPublicUint16WithSignatures`,
-        FhevmType.euint16,
-        asBigInt(value, args.euint16),
-        args.euint16,
-      ),
+      clearValue: decryptedToNumber({
+        method: `fhevm.helpers.decryptPublicUint16WithSignatures`,
+        fhevmType: FhevmType.euint16,
+        value: asBigInt(value, args.euint16),
+        handle: args.euint16,
+      }),
       checkSignaturesArgs,
     };
   }
@@ -350,18 +411,18 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
     clearValue: number;
     checkSignaturesArgs: FhevmCheckSignaturesArgs;
   }> {
-    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures(
-      'decryptPublicUint32WithSignatures',
-      FhevmType.euint32,
-      args.euint32,
-    );
+    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures({
+      method: 'decryptPublicUint32WithSignatures',
+      expected: FhevmType.euint32,
+      handle: args.euint32,
+    });
     return {
-      clearValue: decryptedToNumber(
-        `fhevm.helpers.decryptPublicUint32WithSignatures`,
-        FhevmType.euint32,
-        asBigInt(value, args.euint32),
-        args.euint32,
-      ),
+      clearValue: decryptedToNumber({
+        method: `fhevm.helpers.decryptPublicUint32WithSignatures`,
+        fhevmType: FhevmType.euint32,
+        value: asBigInt(value, args.euint32),
+        handle: args.euint32,
+      }),
       checkSignaturesArgs,
     };
   }
@@ -370,18 +431,18 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
     clearValue: bigint;
     checkSignaturesArgs: FhevmCheckSignaturesArgs;
   }> {
-    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures(
-      'decryptPublicUint64WithSignatures',
-      FhevmType.euint64,
-      args.euint64,
-    );
+    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures({
+      method: 'decryptPublicUint64WithSignatures',
+      expected: FhevmType.euint64,
+      handle: args.euint64,
+    });
     return {
-      clearValue: assertDecryptedFitsType(
-        `fhevm.helpers.decryptPublicUint64WithSignatures`,
-        FhevmType.euint64,
-        asBigInt(value, args.euint64),
-        args.euint64,
-      ),
+      clearValue: assertDecryptedFitsType({
+        method: `fhevm.helpers.decryptPublicUint64WithSignatures`,
+        fhevmType: FhevmType.euint64,
+        value: asBigInt(value, args.euint64),
+        handle: args.euint64,
+      }),
       checkSignaturesArgs,
     };
   }
@@ -390,18 +451,18 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
     clearValue: bigint;
     checkSignaturesArgs: FhevmCheckSignaturesArgs;
   }> {
-    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures(
-      'decryptPublicUint128WithSignatures',
-      FhevmType.euint128,
-      args.euint128,
-    );
+    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures({
+      method: 'decryptPublicUint128WithSignatures',
+      expected: FhevmType.euint128,
+      handle: args.euint128,
+    });
     return {
-      clearValue: assertDecryptedFitsType(
-        `fhevm.helpers.decryptPublicUint128WithSignatures`,
-        FhevmType.euint128,
-        asBigInt(value, args.euint128),
-        args.euint128,
-      ),
+      clearValue: assertDecryptedFitsType({
+        method: `fhevm.helpers.decryptPublicUint128WithSignatures`,
+        fhevmType: FhevmType.euint128,
+        value: asBigInt(value, args.euint128),
+        handle: args.euint128,
+      }),
       checkSignaturesArgs,
     };
   }
@@ -410,18 +471,18 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
     clearValue: bigint;
     checkSignaturesArgs: FhevmCheckSignaturesArgs;
   }> {
-    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures(
-      'decryptPublicUint256WithSignatures',
-      FhevmType.euint256,
-      args.euint256,
-    );
+    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures({
+      method: 'decryptPublicUint256WithSignatures',
+      expected: FhevmType.euint256,
+      handle: args.euint256,
+    });
     return {
-      clearValue: assertDecryptedFitsType(
-        `fhevm.helpers.decryptPublicUint256WithSignatures`,
-        FhevmType.euint256,
-        asBigInt(value, args.euint256),
-        args.euint256,
-      ),
+      clearValue: assertDecryptedFitsType({
+        method: `fhevm.helpers.decryptPublicUint256WithSignatures`,
+        fhevmType: FhevmType.euint256,
+        value: asBigInt(value, args.euint256),
+        handle: args.euint256,
+      }),
       checkSignaturesArgs,
     };
   }
@@ -430,11 +491,11 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
     clearValue: Hex;
     checkSignaturesArgs: FhevmCheckSignaturesArgs;
   }> {
-    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures(
-      'decryptPublicAddressWithSignatures',
-      FhevmType.eaddress,
-      args.eaddress,
-    );
+    const { value, checkSignaturesArgs } = await this.#decryptPublicWithSignatures({
+      method: 'decryptPublicAddressWithSignatures',
+      expected: FhevmType.eaddress,
+      handle: args.eaddress,
+    });
     return {
       clearValue: asAddress(value, args.eaddress),
       checkSignaturesArgs,
@@ -464,7 +525,12 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
       ...args,
       handle: args.euint8,
     });
-    return decryptedToNumber(`fhevm.helpers.decryptUint8`, FhevmType.euint8, asBigInt(value, args.euint8), args.euint8);
+    return decryptedToNumber({
+      method: `fhevm.helpers.decryptUint8`,
+      fhevmType: FhevmType.euint8,
+      value: asBigInt(value, args.euint8),
+      handle: args.euint8,
+    });
   }
 
   public async decryptUint16(args: {
@@ -477,12 +543,12 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
       ...args,
       handle: args.euint16,
     });
-    return decryptedToNumber(
-      `fhevm.helpers.decryptUint16`,
-      FhevmType.euint16,
-      asBigInt(value, args.euint16),
-      args.euint16,
-    );
+    return decryptedToNumber({
+      method: `fhevm.helpers.decryptUint16`,
+      fhevmType: FhevmType.euint16,
+      value: asBigInt(value, args.euint16),
+      handle: args.euint16,
+    });
   }
 
   public async decryptUint32(args: {
@@ -495,12 +561,12 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
       ...args,
       handle: args.euint32,
     });
-    return decryptedToNumber(
-      `fhevm.helpers.decryptUint32`,
-      FhevmType.euint32,
-      asBigInt(value, args.euint32),
-      args.euint32,
-    );
+    return decryptedToNumber({
+      method: `fhevm.helpers.decryptUint32`,
+      fhevmType: FhevmType.euint32,
+      value: asBigInt(value, args.euint32),
+      handle: args.euint32,
+    });
   }
 
   public async decryptUint64(args: {
@@ -513,12 +579,12 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
       ...args,
       handle: args.euint64,
     });
-    return assertDecryptedFitsType(
-      `fhevm.helpers.decryptUint64`,
-      FhevmType.euint64,
-      asBigInt(value, args.euint64),
-      args.euint64,
-    );
+    return assertDecryptedFitsType({
+      method: `fhevm.helpers.decryptUint64`,
+      fhevmType: FhevmType.euint64,
+      value: asBigInt(value, args.euint64),
+      handle: args.euint64,
+    });
   }
 
   public async decryptUint128(args: {
@@ -531,12 +597,12 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
       ...args,
       handle: args.euint128,
     });
-    return assertDecryptedFitsType(
-      `fhevm.helpers.decryptUint128`,
-      FhevmType.euint128,
-      asBigInt(value, args.euint128),
-      args.euint128,
-    );
+    return assertDecryptedFitsType({
+      method: `fhevm.helpers.decryptUint128`,
+      fhevmType: FhevmType.euint128,
+      value: asBigInt(value, args.euint128),
+      handle: args.euint128,
+    });
   }
 
   public async decryptUint256(args: {
@@ -549,12 +615,12 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
       ...args,
       handle: args.euint256,
     });
-    return assertDecryptedFitsType(
-      `fhevm.helpers.decryptUint256`,
-      FhevmType.euint256,
-      asBigInt(value, args.euint256),
-      args.euint256,
-    );
+    return assertDecryptedFitsType({
+      method: `fhevm.helpers.decryptUint256`,
+      fhevmType: FhevmType.euint256,
+      value: asBigInt(value, args.euint256),
+      handle: args.euint256,
+    });
   }
 
   public async decryptAddress(args: {
@@ -578,13 +644,13 @@ export class FhevmClientHelpersImpl implements FhevmClientHelpers {
     handle: Hex;
     inputProof: Hex;
   }> {
-    return encryptOne(
-      this.#getClient(),
-      `fhevm.helpers.${method}`,
+    return encryptOne({
+      client: this.#getClient(),
+      method: `fhevm.helpers.${method}`,
       fhevmType,
-      args.value,
-      args.contractAddress as Address,
-      args.userAddress as Address,
-    );
+      value: args.value,
+      contractAddress: args.contractAddress as Address,
+      userAddress: args.userAddress as Address,
+    });
   }
 }

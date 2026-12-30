@@ -2,12 +2,13 @@
 // `InvalidSigner` has a structured shape so far (the one developers hit most: an input encrypted for
 // another contract or user); everything else answers undefined, as in v2.
 
-import { getAddress } from 'viem';
-
 import type { FhevmContractError, FhevmInputVerifierError } from '../../types-p.js';
 import type { FhevmContractsRepository } from '../contracts.js';
-import { type RevertData, decodeRevert, extractRevertData } from './decorate.js';
-import { type TransactionParties, formatFhevmErrorMessages } from './messages.js';
+import type { RevertData } from './decorate.js';
+import type { TransactionParties } from './messages.js';
+import { getAddress } from 'viem';
+import { decodeRevert, extractRevertData } from './decorate.js';
+import { formatFhevmErrorMessages } from './messages.js';
 
 const GENERIC_SHORT_MESSAGE =
   "The transaction's contract address or signer account differs from the ones originally used to create the encrypted input. Please ensure they match to avoid encryption errors.";
@@ -37,25 +38,25 @@ export async function parseFhevmError(
 ): Promise<FhevmContractError | undefined> {
   const revert =
     extractRevertData(e) ??
-    extractRevertData(nested(e, 'error')) ??
-    extractRevertData(nested(nested(e, 'info'), 'error'));
+    extractRevertData(_nested(e, 'error')) ??
+    extractRevertData(_nested(_nested(e, 'info'), 'error'));
   if (revert === undefined) return undefined;
   const decoded = decodeRevert(repository, revert);
   if (decoded === undefined) return undefined;
   if (decoded.wrapper.name !== 'InputVerifier' || decoded.errorName !== 'InvalidSigner') return undefined;
-  return invalidSignerError(decoded, await transactionParties(repository, revert));
+  return _invalidSignerError(decoded, await _transactionParties(repository, revert));
 }
 
 /**
  * ethers wraps the provider error it received: `error.error`, or `error.info.error` on a call exception.
  */
-function nested(holder: unknown, key: string): unknown {
+function _nested(holder: unknown, key: string): unknown {
   return typeof holder === 'object' && holder !== null && key in holder
     ? (holder as Record<string, unknown>)[key]
     : undefined;
 }
 
-async function transactionParties(
+async function _transactionParties(
   repository: FhevmContractsRepository,
   revert: RevertData,
 ): Promise<TransactionParties> {
@@ -71,7 +72,7 @@ async function transactionParties(
   }
 }
 
-function invalidSignerError(
+function _invalidSignerError(
   decoded: NonNullable<ReturnType<typeof decodeRevert>>,
   tx: TransactionParties,
 ): FhevmInputVerifierError {

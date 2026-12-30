@@ -81,9 +81,20 @@ export function assertValueFitsType(method: string, fhevmType: FhevmType, value:
 ////////////////////////////////////////////////////////////////////////////////
 
 /**
+ * A cleartext the stack returned for `handle`, and the type that handle claims. `method` starts the error message.
+ */
+export type DecryptedValueParameters = {
+  readonly method: string;
+  readonly fhevmType: FhevmType;
+  readonly value: bigint;
+  readonly handle: string;
+};
+
+/**
  * Fails when the cleartext the stack returned is out of range for the type its handle claims.
  */
-export function assertDecryptedFitsType(method: string, fhevmType: FhevmType, value: bigint, handle: string): bigint {
+export function assertDecryptedFitsType(params: DecryptedValueParameters): bigint {
+  const { method, fhevmType, value, handle } = params;
   const max = maxUintForType(fhevmType);
   if (max === undefined || value < 0n || value > max) {
     _fail(
@@ -98,8 +109,9 @@ export function assertDecryptedFitsType(method: string, fhevmType: FhevmType, va
  * The same check, then down to a `number`. Only euint4/8/16/32 may use this: every value of those
  * widths is a safe integer, which is what lets the public API declare a `number` return at all.
  */
-export function decryptedToNumber(method: string, fhevmType: FhevmType, value: bigint, handle: string): number {
-  const checked = assertDecryptedFitsType(method, fhevmType, value, handle);
+export function decryptedToNumber(params: DecryptedValueParameters): number {
+  const { method, fhevmType } = params;
+  const checked = assertDecryptedFitsType(params);
   // Unreachable while the bound table is right; the conversion below is only lossless because it is.
   if (!Number.isSafeInteger(Number(checked))) {
     _fail(method, `${String(checked)} cannot be represented as a number — ${FhevmType[fhevmType]} is too wide.`);

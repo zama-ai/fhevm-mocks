@@ -1,12 +1,11 @@
 // The protocol's own type spelling (`Uint32`), which the vendored price table is keyed by — distinct
 // from the plugin's `euint32`. `eaddress` is priced as `Uint160`, its on-chain representation.
 
+import type { FheTypeName } from '../vendored/priceTypes.js';
 import { HardhatPluginError } from 'hardhat/plugins';
-
 import { FhevmType } from '../../types-p.js';
 import { PLUGIN_ID } from '../constants.js';
 import { isFhevmType } from '../fheType.js';
-import type { FheTypeName } from '../vendored/priceTypes.js';
 
 const FHE_TYPE_NAME_BY_FHEVM_TYPE: Readonly<Record<FhevmType, FheTypeName | undefined>> = {
   [FhevmType.ebool]: 'Bool',
@@ -28,7 +27,9 @@ export function getFheTypeName(fhevmType: FhevmType): FheTypeName {
   return name;
 }
 
-/** For a raw type byte off an event argument, not yet checked against `FhevmType`. */
+/**
+ * For a raw type byte off an event argument, not yet checked against `FhevmType`.
+ */
 export function getFheTypeNameFromByte(typeByte: number): FheTypeName {
   if (!isFhevmType(typeByte)) throw new HardhatPluginError(PLUGIN_ID, `Unknown FHE type byte '${String(typeByte)}'.`);
   return getFheTypeName(typeByte);

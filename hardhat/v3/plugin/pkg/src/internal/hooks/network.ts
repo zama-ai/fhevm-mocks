@@ -43,13 +43,25 @@ export default (): Promise<Partial<NetworkHooks>> => {
         stackByConnection.set(connection, prepared.stack);
         const banner = nodeBannerLevel();
         if (banner !== 'none') {
-          console.log(formatStackBanner(network, prepared.stack, prepared.reused, banner === 'detailed'));
+          console.log(
+            formatStackBanner({
+              network,
+              stack: prepared.stack,
+              reused: prepared.reused,
+              detailed: banner === 'detailed',
+            }),
+          );
         }
       }
       const repository = await createRepository(connection, stack);
       if (repository !== undefined) repositoryByConnection.set(connection, repository);
       const client = await createSdkClient(connection, network, stack);
-      connection.fhevm = createFhevmConnection(network, client, repository, connection.provider);
+      connection.fhevm = createFhevmConnection({
+        network,
+        client,
+        repository,
+        provider: connection.provider,
+      });
       return connection;
     },
 
@@ -65,7 +77,7 @@ export default (): Promise<Partial<NetworkHooks>> => {
     ): Promise<JsonRpcResponse> {
       return handleRequest(
         request,
-        (forwarded) => next(context, connection, forwarded),
+        (forwarded: JsonRpcRequest) => next(context, connection, forwarded),
         repositoryByConnection.get(connection),
       );
     },

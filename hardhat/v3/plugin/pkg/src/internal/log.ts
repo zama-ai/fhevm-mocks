@@ -7,7 +7,7 @@ export type LogOutput = 'stderr' | 'stdout' | 'console';
 export function logBox(title: string, body: string, out: LogOutput): void {
   const heading = `${PLUGIN_ID}: ${title}`;
   const lines = body.split('\n');
-  const width = Math.max(heading.length, ...lines.map((line) => line.length));
+  const width = Math.max(heading.length, ...lines.map((line: string) => line.length));
   const frame = (line: string): string => ` ║  ${line.padEnd(width)}  ║`;
   const text = [
     ` ╔${'═'.repeat(width + 4)}╗`,

@@ -76,21 +76,21 @@ export class FhevmCleartextDBImpl implements FhevmCleartextDB {
    * euint8/16/32 are declared to return a `number`; the shared bound check makes that narrowing safe.
    */
   async #readNumber(method: string, expected: FhevmType, handle: Hex): Promise<number> {
-    return decryptedToNumber(
-      `fhevm.cleartextDb.${method}`,
-      expected,
-      await this.#read(method, expected, handle),
+    return decryptedToNumber({
+      method: `fhevm.cleartextDb.${method}`,
+      fhevmType: expected,
+      value: await this.#read(method, expected, handle),
       handle,
-    );
+    });
   }
 
   async #readBigInt(method: string, expected: FhevmType, handle: Hex): Promise<bigint> {
-    return assertDecryptedFitsType(
-      `fhevm.cleartextDb.${method}`,
-      expected,
-      await this.#read(method, expected, handle),
+    return assertDecryptedFitsType({
+      method: `fhevm.cleartextDb.${method}`,
+      fhevmType: expected,
+      value: await this.#read(method, expected, handle),
       handle,
-    );
+    });
   }
 
   public async readBool(args: { readonly ebool: Hex }): Promise<boolean> {

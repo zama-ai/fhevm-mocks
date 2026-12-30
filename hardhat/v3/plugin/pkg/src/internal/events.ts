@@ -50,6 +50,7 @@ export function isCoprocessorEventName(value: unknown): value is CoprocessorEven
 
 export function parseCoprocessorEvents(
   executor: FhevmContractWrapper,
+  // eslint-disable-next-line fhevm-devex/no-null-type
   logs: readonly FhevmLog[] | null | undefined,
 ): CoprocessorEvent[] {
   if (logs === null || logs === undefined) return [];
@@ -63,7 +64,7 @@ export function parseCoprocessorEvents(
 }
 
 function _decodeCoprocessorEvent(executor: FhevmContractWrapper, log: FhevmLog): CoprocessorEvent | undefined {
-  const topics = log.topics.filter((topic): topic is Hex => isHex(topic));
+  const topics = log.topics.filter((topic: string): topic is Hex => isHex(topic));
   const [signature, ...rest] = topics;
   if (signature === undefined || topics.length !== log.topics.length || !isHex(log.data)) return undefined;
   try {
@@ -86,6 +87,7 @@ function _decodeCoprocessorEvent(executor: FhevmContractWrapper, log: FhevmLog):
   }
 }
 
+// eslint-disable-next-line fhevm-devex/no-null-type
 function _hexOrEmpty(value: string | null | undefined): Hex {
   return value !== null && value !== undefined && isHex(value) ? value : '0x';
 }

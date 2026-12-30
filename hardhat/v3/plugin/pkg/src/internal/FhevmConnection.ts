@@ -50,12 +50,8 @@ class FhevmRuntimeEnvironmentImpl implements HardhatFhevmRuntimeEnvironment {
   readonly #cleartextDb: FhevmCleartextDB;
   readonly #repository: FhevmContractsRepository | undefined;
 
-  constructor(
-    network: FhevmNetworkInfo,
-    client: FhevmClient | undefined,
-    repository: FhevmContractsRepository | undefined,
-    provider: Eip1193Provider,
-  ) {
+  constructor(params: CreateFhevmConnectionParameters) {
+    const { network, client, repository, provider } = params;
     this.network = network;
     this.isCleartext = isCleartextNetwork(network);
     this.isDevelopment = isDevelopmentNetwork(network);
@@ -108,6 +104,7 @@ class FhevmRuntimeEnvironmentImpl implements HardhatFhevmRuntimeEnvironment {
     return parseFhevmHandle(handleBytes32).typeName;
   }
 
+  // eslint-disable-next-line fhevm-devex/no-null-type
   public parseCoprocessorEvents(logs: readonly FhevmLog[] | null | undefined): CoprocessorEvent[] {
     return parseCoprocessorEvents(this.#contracts.fhevmExecutor, logs);
   }
@@ -173,11 +170,13 @@ class FhevmRuntimeEnvironmentImpl implements HardhatFhevmRuntimeEnvironment {
 // createFhevmConnection
 ////////////////////////////////////////////////////////////////////////////////
 
-export function createFhevmConnection(
-  network: FhevmNetworkInfo,
-  client: FhevmClient | undefined,
-  repository: FhevmContractsRepository | undefined,
-  provider: Eip1193Provider,
-): HardhatFhevmRuntimeEnvironment {
-  return Object.freeze(new FhevmRuntimeEnvironmentImpl(network, client, repository, provider));
+export type CreateFhevmConnectionParameters = {
+  readonly network: FhevmNetworkInfo;
+  readonly client: FhevmClient | undefined;
+  readonly repository: FhevmContractsRepository | undefined;
+  readonly provider: Eip1193Provider;
+};
+
+export function createFhevmConnection(params: CreateFhevmConnectionParameters): HardhatFhevmRuntimeEnvironment {
+  return Object.freeze(new FhevmRuntimeEnvironmentImpl(params));
 }

@@ -2,11 +2,10 @@
 // from the vendored `operatorsPrices.ts`, verbatim from the fhevm repository. This module bridges the
 // two vocabularies (upstream `fheAdd`, executor `FheAdd`) and exposes the lookups the HCU walk needs.
 
+import type { FheOperatorName, FheTypeName, NBucketedCost } from '../vendored/priceTypes.js';
 import { HardhatPluginError } from 'hardhat/plugins';
-
 import { PLUGIN_ID } from '../constants.js';
 import { ALL_OPERATORS_PRICES } from '../vendored/operatorsPrices.js';
-import type { FheOperatorName, FheTypeName, NBucketedCost } from '../vendored/priceTypes.js';
 
 export type { FheTypeName } from '../vendored/priceTypes.js';
 
@@ -48,10 +47,12 @@ const EVENT_NAME_BY_OPERATOR: Readonly<Record<FheOperatorName, string>> = {
 
 export type HCUOperator = (typeof ALL_OPERATORS_PRICES)[FheOperatorName];
 
+type OperatorEvent = readonly [operator: FheOperatorName, event: string];
+
 /** The price table by event name. `VerifyInput` is absent: the executor emits it, upstream prices nothing for it. */
 export const HCU_PRICE_BY_EVENT: Readonly<Record<string, HCUOperator>> = Object.freeze(
   Object.fromEntries(
-    (Object.entries(EVENT_NAME_BY_OPERATOR) as Array<[FheOperatorName, string]>).map(([operator, event]) => [
+    (Object.entries(EVENT_NAME_BY_OPERATOR) as readonly OperatorEvent[]).map(([operator, event]: OperatorEvent) => [
       event,
       ALL_OPERATORS_PRICES[operator],
     ]),
@@ -103,7 +104,7 @@ export function getHCU(
 
   if (op.nBucketed !== undefined) {
     const cost = op.nBucketed[type];
-    if (cost === undefined) throw unknownType(eventName, type);
+    if (cost === undefined) throw _unknownType(eventName, type);
     if (opts?.n === undefined) {
       throw new HardhatPluginError(PLUGIN_ID, `Operator '${eventName}' is priced per input count; 'n' is required.`);
     }
@@ -112,10 +113,10 @@ export function getHCU(
 
   const column = op.types ?? ((opts?.scalar ?? false) ? op.scalar : (op.nonScalar ?? op.scalar));
   const hcu = column?.[type];
-  if (hcu === undefined) throw unknownType(eventName, type);
+  if (hcu === undefined) throw _unknownType(eventName, type);
   return hcu;
 }
 
-function unknownType(eventName: string, type: FheTypeName): HardhatPluginError {
+function _unknownType(eventName: string, type: FheTypeName): HardhatPluginError {
   return new HardhatPluginError(PLUGIN_ID, `Unknown HCU type '${type}' for operator '${eventName}'`);
 }
