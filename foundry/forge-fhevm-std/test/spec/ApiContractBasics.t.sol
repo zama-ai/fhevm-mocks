@@ -38,8 +38,10 @@ contract ApiContractBasicsTest is TestFhevm {
     }
 
     // M-144 — API spec: §9 `StdFhevmVersion.VERSION` (the release number of the package, not F)
-    function testVersionIsThePackageReleaseNumber() public pure {
-        assertEq(StdFhevmVersion.VERSION, "0.14.2", "StdFhevmVersion.VERSION");
+    function testVersionIsThePackageReleaseNumber() public view {
+        string memory version =
+            vm.parseJsonString(vm.readFile("../../versions.json"), ".packages['./foundry/forge-fhevm-std/pkg']");
+        assertEq(StdFhevmVersion.VERSION, version, "StdFhevmVersion.VERSION");
     }
 
     // M-145 — API spec: §2.4 `anvilMirror` / `setAnvilMirror` (default true)

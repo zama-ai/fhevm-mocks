@@ -17,6 +17,7 @@ bytecode_hash = "none"
 # test: read by the guards of test/internal (NoDeprecatedCoprocessorConfig, CleartextErrorsArePublic), which scan the test sources.
 fs_permissions = [
     { access = "read", path = "../../operators-data/data" },
+    { access = "read", path = "../../versions.json" },
     { access = "read", path = "./pkg/src" },
     { access = "read", path = "./docs" },
     { access = "read", path = "./reference" },
