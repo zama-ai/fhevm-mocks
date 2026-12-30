@@ -148,6 +148,18 @@ export const typedParameters = refuse(
   'Give every parameter an explicit type, even in a callback.',
 );
 
+/**
+ * A `let` without a value, and an empty array or object, do not show what they will hold. The variable of a `for…of`
+ * or a `for…in` is left alone: the loop gives it its value.
+ */
+export const typedVariables = refuse(
+  ":not(ForOfStatement, ForInStatement) > VariableDeclaration[kind='let'] > " +
+    'VariableDeclarator[init=null]:not([id.typeAnnotation]), ' +
+    "VariableDeclarator[init.type='ArrayExpression'][init.elements.length=0]:not([id.typeAnnotation]), " +
+    "VariableDeclarator[init.type='ObjectExpression'][init.properties.length=0]:not([id.typeAnnotation])",
+  'Give the variable an explicit type: its value does not show what it will hold.',
+);
+
 export const objectArgument = refuse(
   'FunctionDeclaration[params.length>3]',
   'Pass one typed object when a function takes more than three arguments.',
@@ -424,6 +436,87 @@ export const readonlyParameters = {
   },
 };
 
+const SEPARATOR_MAX = 80;
+
+/**
+ * A separator is a line of at most 80 slashes, with a blank line above and below. A section title is one line between
+ * two separators: then the blank lines go around the three.
+ */
+export const separatorLines = {
+  meta: {
+    type: 'layout',
+    fixable: 'whitespace',
+    schema: [],
+    messages: {
+      blank: 'Put a blank line {{side}} the separator.',
+      long: 'A separator has at most 80 characters.',
+      title: 'Only a title of one line goes between two separators: write the rest below, after a blank line.',
+    },
+  },
+  create(context) {
+    const { sourceCode } = context;
+    const { lines } = sourceCode;
+    // Line numbers start at 1, and `lines` at 0. Undefined before the first line and after the last one.
+    const textOf = (line) => lines[line - 1]?.trim();
+
+    return {
+      Program() {
+        // From the comments, not from the lines: a text template may hold the same characters.
+        const separators = new Map(
+          sourceCode
+            .getAllComments()
+            .filter(
+              ({ type, value, loc }) =>
+                type === 'Line' && /^\/{8,}$/.test(value) && textOf(loc.start.line) === `//${value}`,
+            )
+            .map((comment) => [comment.loc.start.line, comment]),
+        );
+        let done = 0;
+
+        for (const [first, separator] of separators) {
+          if (separator.value.length + 2 > SEPARATOR_MAX) {
+            context.report({
+              loc: separator.loc,
+              messageId: 'long',
+              fix: (fixer) => fixer.replaceText(separator, '/'.repeat(SEPARATOR_MAX)),
+            });
+          }
+          if (first <= done) continue;
+
+          let last = first + 1;
+          while (!separators.has(last) && textOf(last)?.startsWith('//')) last += 1;
+
+          const hasTitle = separators.has(last) && last > first + 1;
+          if (!hasTitle) last = first;
+          if (last > first + 2) context.report({ loc: separator.loc, messageId: 'title' });
+          done = last;
+
+          // Prettier removes a blank line just inside a pair of brackets.
+          const above = textOf(first - 1);
+          if (above && !/[{([]$/.test(above)) {
+            context.report({
+              loc: separator.loc,
+              messageId: 'blank',
+              data: { side: 'above' },
+              fix: (fixer) =>
+                fixer.insertTextBeforeRange([sourceCode.getIndexFromLoc({ line: first, column: 0 }), 0], '\n'),
+            });
+          }
+          const below = textOf(last + 1);
+          if (below && !/^[})\]]/.test(below)) {
+            context.report({
+              loc: separators.get(last).loc,
+              messageId: 'blank',
+              data: { side: 'below' },
+              fix: (fixer) => fixer.insertTextAfter(separators.get(last), '\n'),
+            });
+          }
+        }
+      },
+    };
+  },
+};
+
 export const styleRules = {
   'import-block': importBlock,
   'function-doc-lines': functionDocLines,
@@ -432,6 +525,8 @@ export const styleRules = {
   'type-imports-first': typeImportsFirst,
   'separate-type-imports': separateTypeImports,
   'typed-parameters': typedParameters,
+  'typed-variables': typedVariables,
+  'separator-lines': separatorLines,
   'object-argument': objectArgument,
   'no-null-type': noNullType,
   'private-function-prefix': privateFunctionPrefix,

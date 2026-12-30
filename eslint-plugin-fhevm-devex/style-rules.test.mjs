@@ -15,7 +15,9 @@ import {
   importBlock,
   privateFunctionPrefix,
   separateTypeImports,
+  separatorLines,
   readonlyParameters,
+  typedVariables,
 } from './style-rules.mjs';
 
 RuleTester.describe = describe;
@@ -228,6 +230,79 @@ ruleTester.run('readonly-parameters', readonlyParameters, {
 });
 
 const mixed = [{ messageId: 'mixed' }];
+
+ruleTester.run('typed-variables', typedVariables, {
+  valid: [
+    'let a: string | undefined;',
+    'let a = 1;',
+    'const a: string[] = [];',
+    'const a: Record<string, string> = {};',
+    'const a = [] as string[];',
+    'const a = [1];',
+    'for (let a of b) {}',
+    'for (let a in b) {}',
+    'f([], {});',
+  ],
+  invalid: [
+    { code: 'let a;', errors: [{ messageId: 'refused' }] },
+    { code: 'let a: string, b;', errors: [{ messageId: 'refused' }] },
+    { code: 'function f() { let a; }', errors: [{ messageId: 'refused' }] },
+    { code: 'const a = [];', errors: [{ messageId: 'refused' }] },
+    { code: 'const a = {};', errors: [{ messageId: 'refused' }] },
+  ],
+});
+
+const SEPARATOR = '/'.repeat(80);
+const TITLE = `${SEPARATOR}\n// Title\n${SEPARATOR}`;
+
+ruleTester.run('separator-lines', separatorLines, {
+  valid: [
+    `f();\n\n${SEPARATOR}\n\ng();`,
+    `f();\n\n${TITLE}\n\ng();`,
+    // The first and the last lines of a file.
+    TITLE,
+    `${TITLE}\n`,
+    // Two sections in a row.
+    `${TITLE}\n\n// Text.\n\n${TITLE}\n\ng();`,
+    // Prettier removes a blank line just inside a pair of brackets.
+    `class A {\n  ${SEPARATOR}\n\n  a = 1;\n\n  ${SEPARATOR}\n}`,
+    // Not a separator: a text, a short comment, a comment after code.
+    `const a = \`\nb\n${SEPARATOR}\nc\n\`;`,
+    'f();\n////\ng();',
+    'f(); //////////\ng();',
+  ],
+  invalid: [
+    {
+      code: `f();\n${SEPARATOR}\ng();`,
+      errors: [
+        { messageId: 'blank', data: { side: 'above' } },
+        { messageId: 'blank', data: { side: 'below' } },
+      ],
+      output: `f();\n\n${SEPARATOR}\n\ng();`,
+    },
+    {
+      code: `f();\n\n${TITLE}\n// Text.\n// More.\ng();`,
+      errors: [{ messageId: 'blank', line: 5 }],
+      output: `f();\n\n${TITLE}\n\n// Text.\n// More.\ng();`,
+    },
+    {
+      code: `f();\n${TITLE}\n\ng();`,
+      errors: [{ messageId: 'blank', line: 2 }],
+      output: `f();\n\n${TITLE}\n\ng();`,
+    },
+    // The author chooses where the title ends.
+    {
+      code: `${SEPARATOR}\n// Title\n//\n// Text.\n${SEPARATOR}\n\ng();`,
+      errors: [{ messageId: 'title', line: 1 }],
+      output: null,
+    },
+    {
+      code: `f();\n\n${SEPARATOR}//\n\ng();`,
+      errors: [{ messageId: 'long' }],
+      output: `f();\n\n${SEPARATOR}\n\ng();`,
+    },
+  ],
+});
 
 ruleTester.run('separate-type-imports', separateTypeImports, {
   valid: ["import { a } from 'a';", "import type { A } from 'a';", "import type { A } from 'a';\nimport b from 'b';"],
