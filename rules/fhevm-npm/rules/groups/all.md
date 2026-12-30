@@ -492,7 +492,7 @@ for the same reason: in an isolated copy there is no member to find by name, so 
 
 <a id="nr-18"></a>
 
-## NR-18: Declare every package you use `[VIOLATED]`
+## NR-18: Declare every package you use `[GAP]`
 
 > Declare every package whose API or executable you use.
 
@@ -504,7 +504,7 @@ Checked by: `./fhevm-npm-cli check dependencies`
 
 Evidence:
 
-- `fhevm-npm/base/checks/docs-tool-probe.ts:9` shows an import of `eslint`, which `fhevm-npm/package.json` does not declare: it resolves through the workspace root. `check dependencies` passes, because it reads neither the sources of `fhevm-npm`, which `npm-manifest.json` does not list, nor the scripts of the workspace root. Fix: declare `eslint` in `fhevm-npm/package.json`, and read both from the check.
+- Gap, loose check: `check dependencies` does not compare the npm scripts of the workspace roots and of `fhevm-npm` with their `package.json`. A script there that runs a tool nobody declares passes.
 
 Issues: I-01, I-53.
 
@@ -532,9 +532,10 @@ for a user. In a mirror-only payload they are enough: its user clones it and ins
 { "scripts": { "lint": "eslint" } }
 ```
 
-`fhevm-npm check dependencies` compares the imports and the npm scripts of every private package with its
-`package.json`, and the imports of every published package with its own. In the published code that ESLint reads, the
-rule `fhevm-devex/no-undeclared-import` reports the same mistake on its line.
+`fhevm-npm check dependencies` compares the imports of every workspace root, private package and published package,
+and of `fhevm-npm` itself, with its `package.json`, and the npm scripts of every private package too. It leaves out the
+standalone consumers: they are installed outside the workspace, where an undeclared import fails by itself. In the
+published code that ESLint reads, the rule `fhevm-devex/no-undeclared-import` reports the same mistake on its line.
 
 <a id="nr-19"></a>
 
