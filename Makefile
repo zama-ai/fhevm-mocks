@@ -585,7 +585,7 @@ ci-fast: ## Every ci gate that reads the tree as it is: checks, build, generated
 
 # Two sub-makes rather than `rebuild: clean build`: prerequisites of one target may run in any order
 # under `-j`, which would race the clean against the build.
-rebuild: ## Clean everything, then compile from scratch (no gates — use 'build' for the gated form)
+rebuild: ## Clean everything, then compile from scratch (no formatting or lint — use 'build' for the gated form)
 	$(MAKE) clean
 	$(MAKE) compile
 
@@ -1250,7 +1250,7 @@ bump-vendored: ## Move every vendored pin under PKG to TAG (manifest, digests, c
 check-cleartext-config: ## Does every generated cleartext-config face match sdk/cleartext-config.json
 	$(call run-fhevm-npm,check cleartext-config)
 
-check-vendored-origin: ## Does each local vendored folder match its declared origin (git commit)
+check-vendored-origin: ## Does each local vendored folder match its declared origin (local source, or recorded digest)
 	$(call run-fhevm-npm,check vendored-origin)
 
 # The full vendored audit, read-only: copies current (would the copier write anything?) AND
