@@ -28,7 +28,7 @@ A silent wrong answer there is worse than an error: a user's tests pass, and the
 - Build only what was asked for: no speculative flag, option or layer.
 - This repository is public: no private link, internal discussion or credential.
 
-## After a change, in this order
+## After a change
 
 When a step fails, go back to step 1 with the smallest test that shows the failure.
 
@@ -36,12 +36,10 @@ When a step fails, go back to step 1 with the smallest test that shows the failu
    - `host-contracts-cleartext/<vN>/`: `../../scripts/forge-test.sh --match-path <file>`
    - `foundry/forge-fhevm-std/`: `./forge-test.sh --match-path <file>`
    - `hardhat/v3/plugin/`: `npm run compile && node --test <file>`
-2. `make fmt`: the next steps only check the format, and fail on it.
-3. `make generate`, if you changed a source that is copied or generated elsewhere.
-4. `make build`: format, lint, compile.
-5. `make check`: versions, dependencies, lockfiles, generated docs.
-6. The tests of the package: `make test-cleartext-v-cur-fast`, `make test-forge-std` or `make test-hh-v3-plugin`.
-7. Before a commit: `make ci-fast`. Before a push: `make ci-test-engine`, about 30 minutes.
+2. **Repair**, these change files: `make fmt`, and `make generate` if you changed a source that is copied or generated elsewhere.
+3. **Check**, these change no source file: `make build check`.
+4. **Test the package**: `make test-cleartext-v-cur-fast`, `make test-forge-std` or `make test-hh-v3-plugin`.
+5. **Before a commit**: `make ci-fast`.
 
 After a pull or a change of branch, run `make install-ci`. Do it too when a symbol of a dependency is missing, before you change the code.
 
