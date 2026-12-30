@@ -198,7 +198,7 @@ test: test-cleartext-v-prev test-cleartext-v-cur $(TEST_SUITES_TAIL) ## Run pack
 
 test-fast: test-cleartext-v-prev test-cleartext-v-cur-fast $(TEST_SUITES_TAIL) ## `test`, with <vN>'s create2 rehearsals swapped for the upgrade's fast lane
 
-check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures ## Run pre-build checks, build, then post-build checks
+check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
 
 check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures ## Run all checks that do not require build output
 
@@ -564,7 +564,7 @@ test-live: ## Run every live-chain test that spends no funds: pinned blocks and 
 # `test-anvil-ci` stays: it is seconds, and it is the only lane here that exercises the SDK against a
 # real node rather than an in-process one. It sits beside the tests rather than inside them for the same
 # reason it sits beside `test` in `ci` — the node-backed suites are their own tier, not part of `test`.
-# Run `ci` before you push.
+# Run `ci-fast` before you commit, and `ci-test-engine` before you push.
 ci-fast: ## Every ci gate that reads the tree as it is: checks, build, generated drift, check-post, <vN> fast tests, anvil suite — no clean, no create2, no consumers, no <vN-1> tests
 	$(MAKE) check-pre
 	$(MAKE) check-vendored-origin
