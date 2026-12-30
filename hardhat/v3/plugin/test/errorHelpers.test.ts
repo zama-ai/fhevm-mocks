@@ -14,6 +14,7 @@ import plugin from '#esm/index.js';
 import { precomputeLocalhostAddresses } from '#esm/internal/deploy.js';
 import { developmentChain, developmentPublicClient } from '#esm/internal/clients.js';
 import { FhevmCleartextContractsRepository } from '#esm/internal/contracts.js';
+import { FHEVM_ERROR_TABLE } from '#esm/internal/errors/errorTable.js';
 import { createErrorInterface } from '#esm/internal/errors/interface.js';
 import { parseFhevmError } from '#esm/internal/errors/parse.js';
 
@@ -22,6 +23,17 @@ async function repositoryOf(connection: { provider: never }): Promise<FhevmClear
   const client = developmentPublicClient(connection.provider, await developmentChain(connection.provider));
   const { fhevmAddresses, cleartextAddresses, pauserSetAddress } = precomputeLocalhostAddresses();
   return new FhevmCleartextContractsRepository(client, { ...fhevmAddresses, ...cleartextAddresses, pauserSetAddress });
+}
+
+/** Every `fhevm.a.b(` that a message tells the user to call is a method of the real `fhevm`. */
+function assertNamesRealMethods(text: string, fhevm: unknown): void {
+  assert.ok(!text.includes('createEncryptedInput'), `names the removed createEncryptedInput: ${text}`);
+  for (const [, path] of text.matchAll(/\bfhevm\.([\w.]+)\(/g)) {
+    const method = path
+      ?.split('.')
+      .reduce<unknown>((o, key) => (o as Record<string, unknown> | undefined)?.[key], fhevm);
+    assert.equal(typeof method, 'function', `fhevm.${String(path)} does not exist`);
+  }
 }
 
 const ALICE = '0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266';
@@ -49,6 +61,20 @@ void test('createErrorInterface answers the matcher contract: abi plus an ethers
   }
 });
 
+void test('the error table only tells the user to call methods that exist', async () => {
+  const hre = await createHardhatRuntimeEnvironment({ plugins: [plugin] });
+  const connection = await hre.network.create();
+  try {
+    for (const errors of Object.values(FHEVM_ERROR_TABLE)) {
+      for (const templates of Object.values(errors)) {
+        for (const text of Object.values(templates)) assertNamesRealMethods(text, connection.fhevm);
+      }
+    }
+  } finally {
+    await connection.close();
+  }
+});
+
 void test('parseFhevmError structures an InvalidSigner revert and ignores the rest', async () => {
   const hre = await createHardhatRuntimeEnvironment({ plugins: [plugin] });
   const connection = await hre.network.create();
@@ -65,7 +91,9 @@ void test('parseFhevmError structures an InvalidSigner revert and ignores the re
       const parsed = await parseFhevmError(repository, e);
       assert.equal(parsed?.type, 'InputVerifier');
       assert.equal(parsed.name, 'InvalidSigner');
-      assert.ok(parsed.longMessage.includes('createEncryptedInput'));
+      assert.ok(parsed.longMessage.includes('fhevm.helpers.encryptUint32('));
+      assertNamesRealMethods(parsed.shortMessage, connection.fhevm);
+      assertNamesRealMethods(parsed.longMessage, connection.fhevm);
     }
 
     assert.equal(await parseFhevmError(repository, new Error('plain')), undefined);
