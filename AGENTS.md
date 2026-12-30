@@ -20,6 +20,7 @@ A silent wrong answer there is worse than an error: a user's tests pass, and the
 
 - Before you change the public API of a published package.
 - Before you work on `hardhat/v2`: it is discontinued.
+- Before you write a new feature or change a behaviour, if you do not know why it is needed. Ask one question, and wait for the answer.
 
 ## Work
 
@@ -32,12 +33,14 @@ A silent wrong answer there is worse than an error: a user's tests pass, and the
 
 **A comment says why. It names no other file of this repository**: describe its role instead, because a name goes stale when the file moves.
 
-Write one only for what the reader cannot learn from the code:
+The why matters as much as the code: the next agent cannot guess it. Never invent one: if you do not know it, ask.
+
+Before you write one, make the code say it: a clearer name or type, then an assertion or an error message, then a test.
+
+Write a comment only for what the code still cannot say:
 
 - How something outside the repository behaves, such as the relayer, a chain or a tool. Give the source, with its version or commit.
-- Why the obvious solution is wrong, or why something is missing on purpose.
-- An assumption, a unit or a limit that the types do not show.
-- A summary that helps a human through a difficult algorithm.
+- Why the code is like this, when it looks wrong or incomplete: the obvious solution fails, or something is missing on purpose.
 
 Do not write what the code already says, what changed (git knows it), or "keep in sync with X": import it, generate it or test it.
 
