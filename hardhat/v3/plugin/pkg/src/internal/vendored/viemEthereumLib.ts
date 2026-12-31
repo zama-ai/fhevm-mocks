@@ -30,6 +30,7 @@ import type {
   DeployReturnType,
   EncodeCallParameters,
 } from '@fhevm/host-contracts-cleartext/ts';
+import type { Account, Address, Chain, Hex, PublicClient, TestClient, Transport, WalletClient } from 'viem';
 import {
   encodeAbiParameters as viemEncodeAbiParameters,
   encodeFunctionData,
@@ -38,8 +39,7 @@ import {
   keccak256 as viemKeccak256,
   parseAbiParameters,
 } from 'viem';
-import { createPublicClient, createTestClient, createWalletClient, http, type Address, type Hex } from 'viem';
-import type { Account, Chain, PublicClient, TestClient, Transport, WalletClient } from 'viem';
+import { createPublicClient, createTestClient, createWalletClient, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { foundry } from 'viem/chains';
 
@@ -51,18 +51,32 @@ export type ViemEthereumAdapters = {
   utils: AbstractEthereumUtils;
 };
 
+type GetStorageAtParameters = Parameters<AbstractEthereumHistory['getStorageAt']>[0];
+type GetLogsParameters = Parameters<AbstractEthereumHistory['getLogs']>[0];
+
+type AbiEntry = {
+  readonly type?: string;
+  readonly name?: string;
+};
+
 export function createViemEthereumHistory(rpcUrl: string): AbstractEthereumHistory {
-  const client = createPublicClient({ chain: foundry, transport: http(rpcUrl) });
+  const client = createPublicClient({
+    chain: foundry,
+    transport: http(rpcUrl),
+  });
   return {
     getBlockNumber: () => client.getBlockNumber(),
-    async getStorageAt(parameters): Promise<string> {
+    async getStorageAt(parameters: GetStorageAtParameters): Promise<string> {
       return (
-        (await client.getStorageAt({ address: parameters.address as Address, slot: parameters.slot as Hex })) ?? '0x'
+        (await client.getStorageAt({
+          address: parameters.address as Address,
+          slot: parameters.slot as Hex,
+        })) ?? '0x'
       );
     },
-    async getLogs(parameters) {
-      const events = (parameters.abi as ReadonlyArray<{ type?: string; name?: string }>).filter(
-        (entry) => entry.type === 'event' && parameters.eventNames.includes(entry.name ?? ''),
+    async getLogs(parameters: GetLogsParameters) {
+      const events = (parameters.abi as readonly AbiEntry[]).filter(
+        (entry: AbiEntry) => entry.type === 'event' && parameters.eventNames.includes(entry.name ?? ''),
       );
       if (events.length === 0) return [];
       const logs = await client.getLogs({
@@ -71,7 +85,7 @@ export function createViemEthereumHistory(rpcUrl: string): AbstractEthereumHisto
         fromBlock: parameters.fromBlock,
         toBlock: parameters.toBlock,
       });
-      return logs.map((log) => ({ eventName: (log as { eventName?: string }).eventName ?? '' }));
+      return logs.map((log: object) => ({ eventName: (log as { eventName?: string }).eventName ?? '' }));
     },
   };
 }
@@ -132,16 +146,30 @@ export function createViemEthereumAdapters(args: {
 }): ViemEthereumAdapters {
   const account = privateKeyToAccount(args.privateKey);
   const transport = http(args.rpcUrl);
-  const publicClient = createPublicClient({ chain: foundry, transport });
-  const testClient = createTestClient({ chain: foundry, mode: 'anvil', transport });
-  const walletClient = createWalletClient({ account, chain: foundry, transport });
+  const publicClient = createPublicClient({
+    chain: foundry,
+    transport,
+  });
+  const testClient = createTestClient({
+    chain: foundry,
+    mode: 'anvil',
+    transport,
+  });
+  const walletClient = createWalletClient({
+    account,
+    chain: foundry,
+    transport,
+  });
 
   return {
     utils: createViemEthereumUtils(),
 
     provider: {
       async setCodeAt(parameters: { readonly address: string; readonly bytecode: string }): Promise<void> {
-        await testClient.setCode({ address: parameters.address as Address, bytecode: parameters.bytecode as Hex });
+        await testClient.setCode({
+          address: parameters.address as Address,
+          bytecode: parameters.bytecode as Hex,
+        });
       },
 
       async getCodeAt(parameters: { readonly address: string }): Promise<string> {
@@ -224,7 +252,10 @@ export function createViemEthereumAdaptersFromClients(clients: ViemEthereumClien
     provider: {
       async setCodeAt(parameters: { readonly address: string; readonly bytecode: string }): Promise<void> {
         if (testClient === undefined) throw new Error('setCodeAt needs a test client (hardhat or anvil mode).');
-        await testClient.setCode({ address: parameters.address as Address, bytecode: parameters.bytecode as Hex });
+        await testClient.setCode({
+          address: parameters.address as Address,
+          bytecode: parameters.bytecode as Hex,
+        });
       },
 
       async getCodeAt(parameters: { readonly address: string }): Promise<string> {
