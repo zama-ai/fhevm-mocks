@@ -29,6 +29,13 @@ They document everything that a user can import from a `pkg/` folder. Users read
 - Use JSDoc with `@param`, `@returns` and `@throws`, without the types, or NatSpec in Solidity.
 - Nothing internal: no reason for the implementation, no name of an internal file or function. Put that in the body of the function.
 
+**Exception: the public Solidity files of `@fhevm/forge`**, which are the files of `foundry/forge-fhevm-std/pkg/src/` outside the folders whose name starts with `_`. There, a tool reads the comments to generate the documentation, so they are markers:
+
+- Above each public element, write only its tag, `/// @custom:api <group>.<name>`, and `/// @custom:deprecated <id>` if it is deprecated. No other NatSpec in the file.
+- Write the text for the users in `foundry/forge-fhevm-std/reference/<group>/<name>.json`.
+- An agent comment is a plain `//` comment.
+- Check with `./fhevm-npm-cli sync forge-std-doc --check`.
+
 ## Human comments
 
 A human comment exists only because a human asked for it: "I want a human comment here". Never write one on your own.
@@ -54,7 +61,7 @@ They look like comments, but they work like code: changing one can break a build
 If you are not sure that a comment is a marker, ask the user. Then add it to this list if it is missing. When you add, change or remove a kind of marker, update this list in the same commit.
 
 - **Generated code**: `AUTO-GENERATED`, `DO NOT EDIT`, `<!-- generated: ... -->`.
-- **Doc tools and doc tests**: `/// @custom:api types.SignedDecryptionPermit`, `<!-- source: ... -->`, `<!-- consumer-test: ... -->` and its variants, `@inheritdoc`, `@internal`.
+- **Doc tools and doc tests**: `/// @custom:api types.SignedDecryptionPermit`, `/// @custom:deprecated <id>`, `<!-- source: ... -->`, `<!-- consumer-test: ... -->` and its variants, `@inheritdoc`, `@internal`.
 - **Linters and checks**: `eslint-disable`, `eslint-enable`, `solhint-disable`, `forge-lint`, `prettier-ignore`, `shellcheck disable`, `markdown-link-check-disable-next-line`.
 - **Compilers and contract tools**: `SPDX-License-Identifier`, `@custom:storage-location`, `@custom:oz-...`, `#__PURE__`, `#!` on the first line.
 - **Lines to delete together**: `hh-v2-constants`, for the end of Hardhat 2.
