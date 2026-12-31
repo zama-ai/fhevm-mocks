@@ -1,7 +1,7 @@
 // The style of every hand-written TypeScript file, the internal CLI included. Syntax only: it needs no build and
 // no type information, so it runs in seconds. eslint.base.mjs holds the type-aware rules of each package.
 //
-// `make check-style` runs it on the whole repository, lint-style.mjs on what you name or changed.
+// `make lint-style` runs it on the whole repository, lint-style.mjs on what you name or changed.
 import tseslint from 'typescript-eslint';
 
 import fhevmDevex from './index.mjs';

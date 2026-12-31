@@ -179,7 +179,7 @@ compile: $(COMPILE_PACKAGES) ## Compile every package, in dependency order
 build: ## fmt-check, then forge compile, then lint, then compile — everything, gated
 	$(MAKE) fmt-check compile-forge lint compile
 
-lint: lint-shared lint-cleartext lint-forge-std lint-hh-v2 lint-hh-v3 lint-npm-cli ## Lint every package
+lint: lint-shared lint-cleartext lint-forge-std lint-hh-v2 lint-hh-v3 lint-npm-cli lint-style ## Lint every package, and the style of every hand-written TypeScript file
 
 # The suites both test lanes run after <vN>, which is the ONE entry they differ in. Hoisted into a
 # variable rather than wrapped with backslashes because `help` greps for a target and its `##` on the
@@ -198,9 +198,9 @@ test: test-cleartext-v-prev test-cleartext-v-cur $(TEST_SUITES_TAIL) ## Run pack
 
 test-fast: test-cleartext-v-prev test-cleartext-v-cur-fast $(TEST_SUITES_TAIL) ## `test`, with <vN>'s create2 rehearsals swapped for the upgrade's fast lane
 
-check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets check-style ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
+check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
 
-check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets check-style ## Run all checks that do not require build output
+check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run all checks that do not require build output
 
 # Vendored content settles FIRST — and in two steps: common-vendored's own `generate` renders
 # sdk/cleartext-config.json into common-vendored/src, THEN sync fans the sources out into pkg/src and
@@ -763,7 +763,7 @@ compile-hh-v2-e2e: compile-hh-v2-plugin ## Compile the Hardhat v2 e2e suite
 # Check graph
 ########################################################################################################
 
-.PHONY: check-secrets check-style check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
+.PHONY: check-secrets check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
 
 check-npm-cli: check-npm-cli-post-build # Internal: run every fhevm-npm check in lifecycle order
 
@@ -852,11 +852,6 @@ check-forge-std-doc: ## Check the forge-fhevm-std reference against its tagged A
 check-secrets: ## Check that no file holds a secret or a private address, except those of accepted-secrets.config.json
 	$(call run-fhevm-npm,check secrets)
 
-# The tests come first: they prove that each rule still refuses a mistake.
-check-style: ## Check the TypeScript style of every hand-written file, and test the workspace's own ESLint rules
-	node --test --test-reporter=dot 'eslint-plugin-fhevm-devex/*.test.mjs'
-	npx eslint -c eslint-plugin-fhevm-devex/style-config.mjs
-
 check-doc-versions: ## Check the generated version blocks of the doc pages against their templates (NR-103)
 	$(call run-fhevm-npm,sync doc-versions --check)
 
@@ -915,7 +910,7 @@ check-post: check-npm-cli-post-build ## Checks that require a generated and buil
 
 .PHONY: lint-shared lint-cleartext lint-hh-v2
 .PHONY: lint-common lint-common-vendored lint-cleartext-v-cur lint-forge-std
-.PHONY: lint-hh-v2-plugin lint-hh-v2-template lint-hh-v2-e2e lint-hh-v3 lint-hh-v3-plugin lint-hh-v3-template lint-hh-v3-e2e lint-npm-cli
+.PHONY: lint-hh-v2-plugin lint-hh-v2-template lint-hh-v2-e2e lint-hh-v3 lint-hh-v3-plugin lint-hh-v3-template lint-hh-v3-e2e lint-npm-cli lint-style
 
 lint-shared: lint-common lint-common-vendored
 
@@ -959,9 +954,14 @@ lint-hh-v3-template: compile-hh-v3-plugin ## Lint the Hardhat v3 template agains
 lint-hh-v3-e2e: compile-hh-v3-plugin ## Lint Hardhat v3 e2e (self-provides typechain; needs the built plugin)
 	$(call run-hh-v3,$(W_HH_V3_E2E),lint)
 
-lint-npm-cli: ## Typecheck and test the fhevm-npm CLI
-	npm --prefix $(DIR_FHEVM_NPM) run typecheck
+lint-npm-cli: ## Lint, typecheck and test the fhevm-npm CLI
+	npm --prefix $(DIR_FHEVM_NPM) run lint
 	npm --prefix $(DIR_FHEVM_NPM) test
+
+# The tests come first: they prove that each rule still refuses a mistake.
+lint-style: ## Check the TypeScript style of every hand-written file, and test the workspace's own ESLint rules
+	node --test --test-reporter=dot 'eslint-plugin-fhevm-devex/*.test.mjs'
+	npx eslint -c eslint-plugin-fhevm-devex/style-config.mjs
 
 ########################################################################################################
 # Tests
