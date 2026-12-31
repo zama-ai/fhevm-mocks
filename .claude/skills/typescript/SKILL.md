@@ -16,7 +16,7 @@ node eslint-plugin-fhevm-devex/lint-style.mjs --changed <path>        # report
 node eslint-plugin-fhevm-devex/lint-style.mjs --changed --fix <path>  # fix what it can
 ```
 
-Nothing runs it for you: no `make` target and no CI job. It cannot check rules 3, 4, 5, 7, 11, and 17, nor the parts that rules 1 and 15 name: check those by hand.
+`make check-style`, part of `make check-pre`, runs it on the whole repository. It cannot check rules 3, 4, 5, 7, 11, and 17, nor the parts that rules 1 and 15 name: check those by hand.
 
 ## 1. Use `undefined`, not `null`
 

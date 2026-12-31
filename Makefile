@@ -198,9 +198,9 @@ test: test-cleartext-v-prev test-cleartext-v-cur $(TEST_SUITES_TAIL) ## Run pack
 
 test-fast: test-cleartext-v-prev test-cleartext-v-cur-fast $(TEST_SUITES_TAIL) ## `test`, with <vN>'s create2 rehearsals swapped for the upgrade's fast lane
 
-check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
+check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets check-style ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
 
-check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run all checks that do not require build output
+check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets check-style ## Run all checks that do not require build output
 
 # Vendored content settles FIRST — and in two steps: common-vendored's own `generate` renders
 # sdk/cleartext-config.json into common-vendored/src, THEN sync fans the sources out into pkg/src and
@@ -763,7 +763,7 @@ compile-hh-v2-e2e: compile-hh-v2-plugin ## Compile the Hardhat v2 e2e suite
 # Check graph
 ########################################################################################################
 
-.PHONY: check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
+.PHONY: check-secrets check-style check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
 
 check-npm-cli: check-npm-cli-post-build # Internal: run every fhevm-npm check in lifecycle order
 
@@ -851,6 +851,11 @@ check-forge-std-doc: ## Check the forge-fhevm-std reference against its tagged A
 
 check-secrets: ## Check that no file holds a secret or a private address, except those of accepted-secrets.config.json
 	$(call run-fhevm-npm,check secrets)
+
+# The tests come first: they prove that each rule still refuses a mistake.
+check-style: ## Check the TypeScript style of every hand-written file, and test the workspace's own ESLint rules
+	node --test --test-reporter=dot 'eslint-plugin-fhevm-devex/*.test.mjs'
+	npx eslint -c eslint-plugin-fhevm-devex/style-config.mjs
 
 check-doc-versions: ## Check the generated version blocks of the doc pages against their templates (NR-103)
 	$(call run-fhevm-npm,sync doc-versions --check)

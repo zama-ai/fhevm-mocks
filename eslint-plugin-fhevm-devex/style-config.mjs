@@ -1,7 +1,7 @@
 // The style of every hand-written TypeScript file, the internal CLI included. Syntax only: it needs no build and
 // no type information, so it runs in seconds. eslint.base.mjs holds the type-aware rules of each package.
 //
-// Nothing runs it automatically: see lint-style.mjs.
+// `make check-style` runs it on the whole repository, lint-style.mjs on what you name or changed.
 import tseslint from 'typescript-eslint';
 
 import fhevmDevex from './index.mjs';
@@ -58,5 +58,10 @@ export default [
     // It writes `null` into the JSON records of real deployments, where `undefined` would drop the field.
     files: ['host-contracts-cleartext/*/create2-deploy/**/*.ts'],
     rules: { 'fhevm-devex/no-null-type': 'off' },
+  },
+  {
+    // `buildModule('Name', (m) => …)`: Hardhat Ignition does not export the type of `m` to its users.
+    files: ['**/ignition/modules/**/*.ts'],
+    rules: { 'fhevm-devex/typed-parameters': 'off' },
   },
 ];
