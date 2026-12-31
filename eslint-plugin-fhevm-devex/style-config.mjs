@@ -54,4 +54,9 @@ export default [
       'max-len': ['error', { code: 10_000, comments: 119, ignoreUrls: true }],
     },
   },
+  {
+    // It writes `null` into the JSON records of real deployments, where `undefined` would drop the field.
+    files: ['host-contracts-cleartext/*/create2-deploy/**/*.ts'],
+    rules: { 'fhevm-devex/no-null-type': 'off' },
+  },
 ];
