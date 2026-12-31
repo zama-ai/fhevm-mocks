@@ -1,16 +1,16 @@
 // A whole `<vN>` rotation, phases 1 to 3 in order: the call a caller wants by default, since a rotation that
 // stops after phase 1 leaves the old committee in charge and nothing on-chain reports the gap.
-import { abi as protocolConfigAbi } from '../artifacts/ProtocolConfig.js';
-import { defineNewKmsContextAndEpoch } from '../kmsContext.js';
 import type {
   AbstractEthereumProvider,
   AbstractEthereumSigner,
   AbstractEthereumUtils,
   KmsThresholds,
 } from '../types/public.js';
+import type { EpochActivationAttestation, KmsEpochActivator } from './types.js';
+import { abi as protocolConfigAbi } from '../artifacts/ProtocolConfig.js';
+import { defineNewKmsContextAndEpoch } from '../kmsContext.js';
 import { confirmEpochActivation, epochActivationDigests } from './activation.js';
 import { reachKmsContextCreationQuorum } from './creation.js';
-import type { EpochActivationAttestation, KmsEpochActivator } from './types.js';
 
 /**
  * Propose the next default signer window, reach its creation quorum, then have every activator attest to
@@ -27,7 +27,11 @@ export async function rotateKmsContext(parameters: {
   readonly attestation: EpochActivationAttestation;
   readonly previousTxSenders?: readonly AbstractEthereumSigner[] | undefined;
   readonly thresholds?: KmsThresholds | undefined;
-}): Promise<{ readonly signers: readonly string[]; readonly kmsContextId: bigint; readonly epochId: bigint }> {
+}): Promise<{
+  readonly signers: readonly string[];
+  readonly kmsContextId: bigint;
+  readonly epochId: bigint;
+}> {
   const [, activeEpochId] = (await parameters.ethProvider.readContract({
     address: parameters.protocolConfigAddress,
     abi: protocolConfigAbi,
@@ -40,7 +44,7 @@ export async function rotateKmsContext(parameters: {
     ethProvider: parameters.ethProvider,
     protocolConfigAddress: parameters.protocolConfigAddress,
     kmsContextId,
-    incomingTxSenders: parameters.activators.map((activator) => activator.txSender),
+    incomingTxSenders: parameters.activators.map((activator: KmsEpochActivator) => activator.txSender),
     previousTxSenders: parameters.previousTxSenders ?? [],
   });
 
@@ -67,7 +71,12 @@ export async function rotateKmsContext(parameters: {
       keygenSignature: keygen,
       crsgenSignature: crsgen,
     });
-    if (active) return { signers, kmsContextId, epochId };
+    if (active)
+      return {
+        signers,
+        kmsContextId,
+        epochId,
+      };
   }
 
   throw new Error(

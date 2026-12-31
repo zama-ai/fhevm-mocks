@@ -11,7 +11,7 @@ type FhevmAddressAllocation = {
 
 /**
  * Nonce offset, relative to the deployer's start nonce, at which each host proxy is created by
- * `deployEmptyProxies` — and the authoritative statement of the deploy layout on the TS side.
+ * `_deployEmptyProxies` — and the authoritative statement of the deploy layout on the TS side.
  *
  * Offsets 0 and 2 carry no named address: they are the two empty-proxy implementations the proxies are
  * constructed over (`EmptyUUPSProxyACL`, and the shared `EmptyUUPSProxy`). That is why the numbering has
@@ -44,17 +44,23 @@ const HOST_NONCE_OFFSET = {
  * exactly what a generation change does.
  */
 const HOST_NONCE_COUNT: bigint =
-  Object.values(HOST_NONCE_OFFSET).reduce((highest, offset) => (offset > highest ? offset : highest), 0n) + 1n;
+  Object.values(HOST_NONCE_OFFSET).reduce(
+    (highest: bigint, offset: bigint) => (offset > highest ? offset : highest),
+    0n,
+  ) + 1n;
 
 ////////////////////////////////////////////////////////////////////////////////
 
-function precomputeFhevmAddresses(parameters: {
+function _precomputeFhevmAddresses(parameters: {
   readonly ethUtils: AbstractEthereumUtils;
   readonly from: `0x${string}`;
   readonly startNonce: bigint;
 }): FhevmAddressAllocation {
   const at = (offset: bigint): `0x${string}` =>
-    parameters.ethUtils.getContractAddress({ from: parameters.from, nonce: parameters.startNonce + offset });
+    parameters.ethUtils.getContractAddress({
+      from: parameters.from,
+      nonce: parameters.startNonce + offset,
+    });
 
   return {
     fhevmAddresses: {
@@ -82,8 +88,12 @@ export function precomputeAddresses(parameters: {
   pauserSetAddress: string;
   nextStartNonce: bigint;
 } {
-  const { fhevmAddresses, nextStartNonce } = precomputeFhevmAddresses(parameters);
-  const at = (nonce: bigint): `0x${string}` => parameters.ethUtils.getContractAddress({ from: parameters.from, nonce });
+  const { fhevmAddresses, nextStartNonce } = _precomputeFhevmAddresses(parameters);
+  const at = (nonce: bigint): `0x${string}` =>
+    parameters.ethUtils.getContractAddress({
+      from: parameters.from,
+      nonce,
+    });
 
   // The cleartext-infra proxies follow the host block, then PauserSet. Their offsets are not chosen —
   // they are `HOST_NONCE_COUNT + k` — so a host contract added or removed shifts them automatically.

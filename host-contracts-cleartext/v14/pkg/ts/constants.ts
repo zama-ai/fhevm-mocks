@@ -1,7 +1,7 @@
+import type { BootstrapConfig, KmsNodeParams, KmsThresholds } from './types/public.js';
 import { DEFAULT_COPROCESSOR_ADDRESSES } from './signers/defaultCoprocessorSigners.js';
 import { DEFAULT_KMS_NODE_ADDRESSES } from './signers/defaultKmsSigners.js';
 import { DEFAULT_KMS_NODE_TX_SENDER_ADDRESSES } from './signers/defaultKmsTxSenderSigners.js';
-import type { BootstrapConfig, KmsNodeParams, KmsThresholds } from './types/public.js';
 // Every scalar the cleartext stack is configured with comes from here — the generated TypeScript face of
 // sdk/cleartext-config.json, synced from common-vendored/src. The values are deliberately NOT re-exported
 // under `DEFAULT_*` aliases: an alias is a second name for one value, which is how the two copies of this
@@ -25,8 +25,10 @@ import {
   CLEARTEXT_MAX_HCU_PER_TX,
 } from './cleartext-config.js';
 
-/** Node i's metadata, all one-based like the IP and storage-URL suffixes were in `v13`. */
-function kmsNodeMetadata(i: number): Omit<KmsNodeParams, 'txSenderAddress' | 'signerAddress'> {
+/**
+ * Node i's metadata, all one-based like the IP and storage-URL suffixes were in `v13`.
+ */
+function _kmsNodeMetadata(i: number): Omit<KmsNodeParams, 'txSenderAddress' | 'signerAddress'> {
   const n = String(i + 1);
   return {
     ipAddress: `${CLEARTEXT_KMS_NODE_IP_ADDRESS_PREFIX}${n}`,
@@ -52,7 +54,7 @@ export const DEFAULT_KMS_THRESHOLDS: KmsThresholds = {
   mpc: BigInt(CLEARTEXT_KMS_NODE_COUNT),
 };
 
-function generateDefaultKmsNodes(num: number): KmsNodeParams[] {
+function _generateDefaultKmsNodes(num: number): KmsNodeParams[] {
   if (num > DEFAULT_KMS_NODE_ADDRESSES.length) {
     throw new Error('Too many kms nodes');
   }
@@ -63,7 +65,7 @@ function generateDefaultKmsNodes(num: number): KmsNodeParams[] {
       txSenderAddress: DEFAULT_KMS_NODE_TX_SENDER_ADDRESSES[i]!,
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       signerAddress: DEFAULT_KMS_NODE_ADDRESSES[i]!,
-      ...kmsNodeMetadata(i),
+      ..._kmsNodeMetadata(i),
     };
     nodes.push(n);
   }
@@ -72,13 +74,13 @@ function generateDefaultKmsNodes(num: number): KmsNodeParams[] {
 }
 
 // Module scope — built once, not per call.
-const KMS_SIGNER_INDEX = new Map(DEFAULT_KMS_NODE_ADDRESSES.map((a, i) => [a.toLowerCase(), i]));
+const KMS_SIGNER_INDEX = new Map(DEFAULT_KMS_NODE_ADDRESSES.map((a: string, i: number) => [a.toLowerCase(), i]));
 
 export function generateFromExistingDefaultKmsNodes(existingSigners: string[]): KmsNodeParams[] {
   if (existingSigners.length > DEFAULT_KMS_NODE_ADDRESSES.length) {
     throw new Error('Too many kms nodes');
   }
-  return existingSigners.map((signer) => {
+  return existingSigners.map((signer: string) => {
     const j = KMS_SIGNER_INDEX.get(signer.toLowerCase());
     if (j === undefined) {
       throw new Error(`Unknown kms signer: ${signer}`);
@@ -88,7 +90,7 @@ export function generateFromExistingDefaultKmsNodes(existingSigners: string[]): 
       txSenderAddress: DEFAULT_KMS_NODE_TX_SENDER_ADDRESSES[j]!,
       // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
       signerAddress: DEFAULT_KMS_NODE_ADDRESSES[j]!,
-      ...kmsNodeMetadata(j),
+      ..._kmsNodeMetadata(j),
     };
   });
 }
@@ -114,7 +116,7 @@ export function nextDefaultKmsSignerWindow(currentSigners: readonly string[]): s
     throw new Error('Too many kms signers');
   }
 
-  const indices = currentSigners.map((signer) => {
+  const indices = currentSigners.map((signer: string) => {
     const index = KMS_SIGNER_INDEX.get(signer.toLowerCase());
     if (index === undefined) {
       throw new Error(`Unknown kms signer: ${signer}`);
@@ -126,13 +128,13 @@ export function nextDefaultKmsSignerWindow(currentSigners: readonly string[]): s
   if (start === undefined) {
     throw new Error('Empty kms signer set');
   }
-  indices.forEach((index, k) => {
+  indices.forEach((index: number, k: number) => {
     if (index !== (start + k) % poolSize) {
       throw new Error(`Kms signers are not a consecutive window of the default pool (position ${k})`);
     }
   });
 
-  return Array.from({ length: n }, (_unused, k) => {
+  return Array.from({ length: n }, (_unused: unknown, k: number) => {
     const address = DEFAULT_KMS_NODE_ADDRESSES[(start + n + k) % poolSize];
     if (address === undefined) {
       throw new Error('Unreachable: window index out of pool bounds');
@@ -141,7 +143,7 @@ export function nextDefaultKmsSignerWindow(currentSigners: readonly string[]): s
   });
 }
 
-function generateDefaultCoprocessors(num: number): string[] {
+function _generateDefaultCoprocessors(num: number): string[] {
   if (num > DEFAULT_COPROCESSOR_ADDRESSES.length) {
     throw new Error('Too many coprocessors');
   }
@@ -162,12 +164,12 @@ export const DEFAULT_BOOTSTRAP_CONFIG: BootstrapConfig = {
   },
   inputVerifier: {
     chainIDSource: CLEARTEXT_GATEWAY_CHAIN_ID,
-    initialSigners: generateDefaultCoprocessors(CLEARTEXT_COPROCESSOR_COUNT),
+    initialSigners: _generateDefaultCoprocessors(CLEARTEXT_COPROCESSOR_COUNT),
     initialThreshold: BigInt(CLEARTEXT_COPROCESSOR_THRESHOLD),
     verifyingContractSource: CLEARTEXT_INPUT_VERIFICATION_ADDRESS,
   },
   protocolConfig: {
-    initialKmsNodes: generateDefaultKmsNodes(CLEARTEXT_KMS_NODE_COUNT),
+    initialKmsNodes: _generateDefaultKmsNodes(CLEARTEXT_KMS_NODE_COUNT),
     initialThresholds: DEFAULT_KMS_THRESHOLDS,
     softwareVersion: CLEARTEXT_KMS_SOFTWARE_VERSION,
     pcrValues: [],

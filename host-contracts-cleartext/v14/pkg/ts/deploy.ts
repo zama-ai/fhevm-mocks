@@ -1,3 +1,17 @@
+import type {
+  AbstractEthereumProvider,
+  AbstractEthereumSigner,
+  AbstractEthereumUtils,
+  BootstrapConfig,
+  CleartextAddresses,
+  Deployed,
+  DeployReturnType,
+  InputVerifierInitConfig,
+  FhevmAddresses,
+  HCULimitInitConfig,
+  KMSVerifierInitConfig,
+} from './types/public.js';
+import type { ContractUpgradeSpec, DeployedImplementation, UpgradeTarget } from './types/private.js';
 import { deployACLProxy, deployEmptyUUPSProxy, deployEmptyUUPSProxyACL, deployERC1967Proxy } from './proxies.js';
 import { abi as aclAbi, template as aclTemplate } from './artifacts/CleartextACL.js';
 import { abi as fhevmExecutorAbi, template as fhevmExecutorTemplate } from './artifacts/CleartextFHEVMExecutor.js';
@@ -12,19 +26,6 @@ import {
   template as cleartextArithmeticTemplate,
 } from './artifacts/CleartextArithmetic.js';
 import { abi as cleartextDbAbi, template as cleartextDbTemplate } from './artifacts/CleartextDB.js';
-import type {
-  AbstractEthereumProvider,
-  AbstractEthereumSigner,
-  AbstractEthereumUtils,
-  BootstrapConfig,
-  CleartextAddresses,
-  Deployed,
-  DeployReturnType,
-  InputVerifierInitConfig,
-  FhevmAddresses,
-  HCULimitInitConfig,
-  KMSVerifierInitConfig,
-} from './types/public.js';
 import {
   assertDeployedAddress,
   assertNoCodeAt,
@@ -34,7 +35,6 @@ import {
   sendStep,
 } from './utils.js';
 import { setupACLOwner, toACLOwnerOps } from './aclOwner.js';
-import type { ContractUpgradeSpec, DeployedImplementation, UpgradeTarget } from './types/private.js';
 import { deployPauserSet } from './pauserSet.js';
 import { precomputeAddresses } from './addresses.js';
 import { DEFAULT_BOOTSTRAP_CONFIG } from './constants.js';
@@ -67,18 +67,18 @@ export async function deploy(parameters: {
     | undefined;
   readonly config?: BootstrapConfig | undefined;
 }): Promise<Deployed> {
-  const precomputed = parameters.precomputed ?? (await precomputeFromDeployerNonce(parameters));
+  const precomputed = parameters.precomputed ?? (await _precomputeFromDeployerNonce(parameters));
   const { fhevmAddresses, cleartextAddresses } = precomputed;
   const config = parameters.config ?? DEFAULT_BOOTSTRAP_CONFIG;
 
   // 1. Deploy the 7 core empty proxies, then the 2 cleartext-infra proxies (on the shared impl).
-  const { emptyUUPSProxyAddress } = await deployEmptyProxies({
+  const { emptyUUPSProxyAddress } = await _deployEmptyProxies({
     ethProvider: parameters.ethProvider,
     ethUtils: parameters.ethUtils,
     deployer: parameters.deployer,
     precomputedFhevmAddresses: fhevmAddresses,
   });
-  await deployCleartextEmptyProxies({
+  await _deployCleartextEmptyProxies({
     ethProvider: parameters.ethProvider,
     ethUtils: parameters.ethUtils,
     deployer: parameters.deployer,
@@ -87,7 +87,7 @@ export async function deploy(parameters: {
   });
 
   // 2. Deploy PauserSet.
-  await deployPauserSetContract({
+  await _deployPauserSetContract({
     ethProvider: parameters.ethProvider,
     ethUtils: parameters.ethUtils,
     pauserSetDeployer: parameters.deployer,
@@ -105,12 +105,12 @@ export async function deploy(parameters: {
   });
 
   // 4. Deploy the 9 real implementations (permissionless) — bootstrap specs, empty→real.
-  const { implementations } = await buildBootstrapPlan({
+  const { implementations } = await _buildBootstrapPlan({
     ethUtils: parameters.ethUtils,
     deployer: parameters.deployer,
     precomputedAddresses: fhevmAddresses,
     cleartextAddresses,
-    config: bootstrapUpgradeConfig({
+    config: _bootstrapUpgradeConfig({
       pauserSetAddress: precomputed.pauserSetAddress,
       cleartextAddresses,
       config,
@@ -142,7 +142,7 @@ export async function deploy(parameters: {
  * at the latest block). Assumes `deployer` will send exactly `deploy`'s transactions, in order, with
  * nothing else interleaved — the same contract that holds when a caller passes an explicit `startNonce`.
  */
-async function precomputeFromDeployerNonce(parameters: {
+async function _precomputeFromDeployerNonce(parameters: {
   readonly ethProvider: AbstractEthereumProvider;
   readonly ethUtils: AbstractEthereumUtils;
   readonly deployer: AbstractEthereumSigner;
@@ -153,7 +153,11 @@ async function precomputeFromDeployerNonce(parameters: {
 }> {
   const from = (await parameters.deployer.getAddress()) as `0x${string}`;
   const startNonce = BigInt(await parameters.ethProvider.getTransactionCount({ address: from }));
-  return precomputeAddresses({ ethUtils: parameters.ethUtils, from, startNonce });
+  return precomputeAddresses({
+    ethUtils: parameters.ethUtils,
+    from,
+    startNonce,
+  });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -162,7 +166,7 @@ async function precomputeFromDeployerNonce(parameters: {
  * Phase 1 for a fresh `<vN>` stack: deploys all 7 real implementations (patched with `<vN>` host addresses)
  * and encodes their `upgradeToAndCall` calldata. Sends no owner-gated transaction.
  */
-async function buildBootstrapPlan(parameters: {
+async function _buildBootstrapPlan(parameters: {
   readonly ethUtils: AbstractEthereumUtils;
   readonly deployer: AbstractEthereumSigner;
   readonly precomputedAddresses: FhevmAddresses;
@@ -242,12 +246,18 @@ async function buildBootstrapPlan(parameters: {
     },
   ];
 
-  return { implementations: await deployImplementations({ ...parameters, addressReplacements, targets }) };
+  return {
+    implementations: await deployImplementations({
+      ...parameters,
+      addressReplacements,
+      targets,
+    }),
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-async function deployEmptyProxies(parameters: {
+async function _deployEmptyProxies(parameters: {
   readonly ethProvider: AbstractEthereumProvider;
   readonly ethUtils: AbstractEthereumUtils;
   readonly deployer: AbstractEthereumSigner;
@@ -267,13 +277,34 @@ async function deployEmptyProxies(parameters: {
   // subsequent address while the precomputed set keeps pointing at the old ones — which is what the
   // per-step `assertDeployedAddress` below turns into an immediate failure instead of a live stack
   // whose bytecode references dead addresses.
-  const sharedImplProxies: ReadonlyArray<{ readonly contractName: string; readonly address: string }> = [
-    { contractName: 'FHEVMExecutor', address: addr.fhevmExecutorAddress },
-    { contractName: 'KMSVerifier', address: addr.kmsVerifierAddress },
-    { contractName: 'InputVerifier', address: addr.inputVerifierAddress },
-    { contractName: 'HCULimit', address: addr.hcuLimitAddress },
-    { contractName: 'ProtocolConfig', address: addr.protocolConfigAddress },
-    { contractName: 'KMSGeneration', address: addr.kmsGenerationAddress },
+  const sharedImplProxies: ReadonlyArray<{
+    readonly contractName: string;
+    readonly address: string;
+  }> = [
+    {
+      contractName: 'FHEVMExecutor',
+      address: addr.fhevmExecutorAddress,
+    },
+    {
+      contractName: 'KMSVerifier',
+      address: addr.kmsVerifierAddress,
+    },
+    {
+      contractName: 'InputVerifier',
+      address: addr.inputVerifierAddress,
+    },
+    {
+      contractName: 'HCULimit',
+      address: addr.hcuLimitAddress,
+    },
+    {
+      contractName: 'ProtocolConfig',
+      address: addr.protocolConfigAddress,
+    },
+    {
+      contractName: 'KMSGeneration',
+      address: addr.kmsGenerationAddress,
+    },
   ];
 
   // Assert no target host address is already occupied before deploying ANYTHING. Checked for the whole
@@ -281,7 +312,13 @@ async function deployEmptyProxies(parameters: {
   // and the deployer's nonce has already advanced by the time a later collision would be noticed.
   await assertNoCodeAtTargets({
     ethProvider: parameters.ethProvider,
-    targets: [{ contractName: 'ACL', address: addr.aclAddress }, ...sharedImplProxies],
+    targets: [
+      {
+        contractName: 'ACL',
+        address: addr.aclAddress,
+      },
+      ...sharedImplProxies,
+    ],
   });
 
   // nonce +0: EmptyUUPSProxyACL — the ACL proxy's own initial implementation.
@@ -330,10 +367,10 @@ async function deployEmptyProxies(parameters: {
 
 /**
  * Deploys the two cleartext-infra ERC1967 proxies (`CleartextArithmetic`, `CleartextDB`) on the
- * shared `EmptyUUPSProxy` implementation. Called after `deployEmptyProxies`, before PauserSet, so
+ * shared `EmptyUUPSProxy` implementation. Called after `_deployEmptyProxies`, before PauserSet, so
  * their CREATE addresses match `precomputeAddresses`.
  */
-async function deployCleartextEmptyProxies(parameters: {
+async function _deployCleartextEmptyProxies(parameters: {
   readonly ethProvider: AbstractEthereumProvider;
   readonly ethUtils: AbstractEthereumUtils;
   readonly deployer: AbstractEthereumSigner;
@@ -347,7 +384,10 @@ async function deployCleartextEmptyProxies(parameters: {
         contractName: 'CleartextArithmetic',
         address: parameters.precomputedCleartextAddresses.cleartextArithmeticAddress,
       },
-      { contractName: 'CleartextDB', address: parameters.precomputedCleartextAddresses.cleartextDbAddress },
+      {
+        contractName: 'CleartextDB',
+        address: parameters.precomputedCleartextAddresses.cleartextDbAddress,
+      },
     ],
   });
 
@@ -383,7 +423,7 @@ async function deployCleartextEmptyProxies(parameters: {
  *
  * Asserts the target slot is empty, deploys, and asserts it landed at the expected address.
  */
-async function deployPauserSetContract(parameters: {
+async function _deployPauserSetContract(parameters: {
   readonly ethProvider: AbstractEthereumProvider;
   readonly ethUtils: AbstractEthereumUtils;
   readonly pauserSetDeployer: AbstractEthereumSigner;
@@ -441,8 +481,10 @@ type UpgradeConfig = {
   readonly cleartextDb: ContractUpgradeSpec;
 };
 
-/** Maps the typed bootstrap config to a full `UpgradeConfig` of `initializeFromEmptyProxy` specs. */
-function bootstrapUpgradeConfig(parameters: {
+/**
+ * Maps the typed bootstrap config to a full `UpgradeConfig` of `initializeFromEmptyProxy` specs.
+ */
+function _bootstrapUpgradeConfig(parameters: {
   readonly pauserSetAddress: string;
   readonly cleartextAddresses: CleartextAddresses;
   readonly config: BootstrapConfig;
@@ -456,9 +498,9 @@ function bootstrapUpgradeConfig(parameters: {
     pauserSetAddress: parameters.pauserSetAddress,
     acl: bootstrap([]),
     fhevmExecutor: bootstrap([]),
-    kmsVerifier: bootstrap(kmsVerifierInitArgs(config.kmsVerifier)),
-    inputVerifier: bootstrap(inputVerifierInitArgs(config.inputVerifier)),
-    hcuLimit: bootstrap(hcuLimitInitArgs(config.hcuLimit)),
+    kmsVerifier: bootstrap(_kmsVerifierInitArgs(config.kmsVerifier)),
+    inputVerifier: bootstrap(_inputVerifierInitArgs(config.inputVerifier)),
+    hcuLimit: bootstrap(_hcuLimitInitArgs(config.hcuLimit)),
     // The call's order, which create2-deploy encodes identically in Solidity: same init data, same addresses.
     protocolConfig: bootstrap([
       config.protocolConfig.initialKmsNodes,
@@ -480,20 +522,24 @@ function bootstrapUpgradeConfig(parameters: {
  * `(address verifyingContractSource, uint64 chainIDSource)`. `v13` moved the KMS signer set to
  * `ProtocolConfig`, so — unlike in `v12` — no signers/threshold are passed here.
  */
-function kmsVerifierInitArgs(config: KMSVerifierInitConfig): readonly unknown[] {
+function _kmsVerifierInitArgs(config: KMSVerifierInitConfig): readonly unknown[] {
   return [config.verifyingContractSource, config.chainIDSource];
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Builds the `initializeFromEmptyProxy` arguments for InputVerifier bootstrap, type-safely. */
-function inputVerifierInitArgs(config: InputVerifierInitConfig): readonly unknown[] {
+/**
+ * Builds the `initializeFromEmptyProxy` arguments for InputVerifier bootstrap, type-safely.
+ */
+function _inputVerifierInitArgs(config: InputVerifierInitConfig): readonly unknown[] {
   return [config.verifyingContractSource, config.chainIDSource, config.initialSigners, config.initialThreshold];
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Builds the `initializeFromEmptyProxy` arguments for HCULimit bootstrap, type-safely. */
-function hcuLimitInitArgs(config: HCULimitInitConfig): readonly unknown[] {
+/**
+ * Builds the `initializeFromEmptyProxy` arguments for HCULimit bootstrap, type-safely.
+ */
+function _hcuLimitInitArgs(config: HCULimitInitConfig): readonly unknown[] {
   return [config.hcuCapPerBlock, config.maxHCUDepthPerTx, config.maxHCUPerTx];
 }

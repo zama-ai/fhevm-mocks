@@ -1,14 +1,3 @@
-import { abi as aclAbi } from './artifacts/CleartextACL.js';
-import { abi as aclOwnerAbi } from './artifacts/ACLOwner.js';
-import { abi as cleartextArithmeticAbi } from './artifacts/CleartextArithmetic.js';
-import { abi as cleartextDbAbi } from './artifacts/CleartextDB.js';
-import { abi as fhevmExecutorAbi } from './artifacts/CleartextFHEVMExecutor.js';
-import { abi as inputVerifierAbi } from './artifacts/CleartextInputVerifier.js';
-import { abi as kmsVerifierAbi } from './artifacts/CleartextKMSVerifier.js';
-import { abi as hcuLimitAbi } from './artifacts/CleartextHCULimit.js';
-import { abi as kmsGenerationAbi } from './artifacts/KMSGeneration.js';
-import { abi as pauserSetAbi } from './artifacts/PauserSet.js';
-import { abi as protocolConfigAbi } from './artifacts/ProtocolConfig.js';
 import type {
   AbstractEthereumProvider,
   Deployed,
@@ -22,6 +11,17 @@ import type {
   PartialStack,
   SnapshotParameters,
 } from './types/public.js';
+import { abi as aclAbi } from './artifacts/CleartextACL.js';
+import { abi as aclOwnerAbi } from './artifacts/ACLOwner.js';
+import { abi as cleartextArithmeticAbi } from './artifacts/CleartextArithmetic.js';
+import { abi as cleartextDbAbi } from './artifacts/CleartextDB.js';
+import { abi as fhevmExecutorAbi } from './artifacts/CleartextFHEVMExecutor.js';
+import { abi as inputVerifierAbi } from './artifacts/CleartextInputVerifier.js';
+import { abi as kmsVerifierAbi } from './artifacts/CleartextKMSVerifier.js';
+import { abi as hcuLimitAbi } from './artifacts/CleartextHCULimit.js';
+import { abi as kmsGenerationAbi } from './artifacts/KMSGeneration.js';
+import { abi as pauserSetAbi } from './artifacts/PauserSet.js';
+import { abi as protocolConfigAbi } from './artifacts/ProtocolConfig.js';
 import { CONTRACT_VERSIONS } from './versions.js';
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -50,6 +50,11 @@ type Target = {
   readonly isProxy: boolean;
 };
 
+/** A `Target` before its address is known: `undefined` means "this contract does not exist yet". */
+type UnresolvedTarget = Omit<Target, 'address'> & { readonly address: string | undefined };
+
+type EmittedEvent = { readonly eventName: string };
+
 /**
  * Every contract a deployed stack consists of, paired with the ABI that describes it.
  *
@@ -57,14 +62,20 @@ type Target = {
  * rather than by a bare address list, so a caller cannot silently pass the wrong contract for a slot.
  * Roles with no address are dropped — see `PartialStack` for why that is a legitimate state.
  */
-function targetsOf(deployed: PartialStack): readonly Target[] {
+function _targetsOf(deployed: PartialStack): readonly Target[] {
   const f = deployed.fhevmAddresses;
   const c = deployed.cleartextAddresses ?? {};
   // `undefined` means "this contract does not exist yet", which is a legitimate state for a snapshot taken
   // before an upgrade. Dropped rather than surveyed, so an absent proxy produces no readings at all —
   // which is what makes the upgrade filling it in read as NEW rather than as changed.
-  const all: ReadonlyArray<Target | null> = [
-    { label: 'ACL', address: f.aclAddress, abi: aclAbi, versionKey: 'acl', isProxy: true },
+  const declared: readonly UnresolvedTarget[] = [
+    {
+      label: 'ACL',
+      address: f.aclAddress,
+      abi: aclAbi,
+      versionKey: 'acl',
+      isProxy: true,
+    },
     {
       label: 'FHEVMExecutor',
       address: f.fhevmExecutorAddress,
@@ -86,7 +97,13 @@ function targetsOf(deployed: PartialStack): readonly Target[] {
       versionKey: 'inputVerifier',
       isProxy: true,
     },
-    { label: 'HCULimit', address: f.hcuLimitAddress, abi: hcuLimitAbi, versionKey: 'hcuLimit', isProxy: true },
+    {
+      label: 'HCULimit',
+      address: f.hcuLimitAddress,
+      abi: hcuLimitAbi,
+      versionKey: 'hcuLimit',
+      isProxy: true,
+    },
     {
       label: 'ProtocolConfig',
       address: f.protocolConfigAddress,
@@ -122,16 +139,29 @@ function targetsOf(deployed: PartialStack): readonly Target[] {
       versionKey: 'pauserSet',
       isProxy: false,
     },
-    { label: 'ACLOwner', address: deployed.aclOwnerAddress, abi: aclOwnerAbi, isProxy: false },
-  ].map((t) => (t.address === undefined ? null : ({ ...t, address: t.address } as Target)));
-  return all.filter((t): t is Target => t !== null);
+    {
+      label: 'ACLOwner',
+      address: deployed.aclOwnerAddress,
+      abi: aclOwnerAbi,
+      isProxy: false,
+    },
+  ];
+  const all: ReadonlyArray<Target | undefined> = declared.map((t: UnresolvedTarget) =>
+    t.address === undefined
+      ? undefined
+      : {
+          ...t,
+          address: t.address,
+        },
+  );
+  return all.filter((t: Target | undefined): t is Target => t !== undefined);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 // Reading
 ////////////////////////////////////////////////////////////////////////////////
 
-function sameAddress(a: string, b: string): boolean {
+function _sameAddress(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }
 
@@ -141,9 +171,9 @@ function sameAddress(a: string, b: string): boolean {
  * `undefined` is spelled out rather than left to `JSON.stringify`, which returns the VALUE `undefined` for
  * it — a reading that would then compare equal to a missing one.
  */
-function stringifyReading(value: unknown): string {
+function _stringifyReading(value: unknown): string {
   if (value === undefined) return 'undefined';
-  return JSON.stringify(value, (_key, v: unknown) => (typeof v === 'bigint' ? `${v.toString()}n` : v));
+  return JSON.stringify(value, (_key: string, v: unknown) => (typeof v === 'bigint' ? `${v.toString()}n` : v));
 }
 
 /**
@@ -152,7 +182,7 @@ function stringifyReading(value: unknown): string {
  * The whole point of enumerating the ABI rather than listing getters is coverage of what nobody thought
  * to name. A hand-written list can only check the values its author remembered.
  */
-function zeroArgGetters(abi: readonly unknown[]): readonly string[] {
+function _zeroArgGetters(abi: readonly unknown[]): readonly string[] {
   const names: string[] = [];
   for (const entry of abi) {
     const e = entry as {
@@ -178,17 +208,21 @@ function zeroArgGetters(abi: readonly unknown[]): readonly string[] {
  * "reverted before, reverts now" a survival, and turns "worked before, reverts now" into the failure it
  * is, which is the more interesting direction.
  */
-async function readAll(
+async function _readAll(
   ethProvider: AbstractEthereumProvider,
   targets: readonly Target[],
 ): Promise<Record<string, string>> {
   const readings: Record<string, string> = {};
   for (const target of targets) {
-    for (const functionName of zeroArgGetters(target.abi)) {
+    for (const functionName of _zeroArgGetters(target.abi)) {
       let reading: string;
       try {
-        reading = stringifyReading(
-          await ethProvider.readContract({ address: target.address, abi: target.abi, functionName }),
+        reading = _stringifyReading(
+          await ethProvider.readContract({
+            address: target.address,
+            abi: target.abi,
+            functionName,
+          }),
         );
       } catch {
         reading = '<reverted>';
@@ -218,19 +252,27 @@ async function readAll(
  * close that gap when the previous package is available.
  */
 export async function snapshotStack(parameters: SnapshotParameters): Promise<StackSnapshot> {
-  const targets = withAbiOverrides(targetsOf(parameters.deployed), parameters.abis);
+  const targets = _withAbiOverrides(_targetsOf(parameters.deployed), parameters.abis);
   const blockNumber = parameters.history === undefined ? null : await parameters.history.getBlockNumber();
-  return { blockNumber, readings: await readAll(parameters.ethProvider, targets) };
+  return {
+    blockNumber,
+    readings: await _readAll(parameters.ethProvider, targets),
+  };
 }
 
-function withAbiOverrides(
+function _withAbiOverrides(
   targets: readonly Target[],
   abis: Readonly<Record<string, readonly unknown[]>> | undefined,
 ): readonly Target[] {
   if (abis === undefined) return targets;
-  return targets.map((t) => {
+  return targets.map((t: Target) => {
     const override = abis[t.label];
-    return override === undefined ? t : { ...t, abi: override };
+    return override === undefined
+      ? t
+      : {
+          ...t,
+          abi: override,
+        };
   });
 }
 
@@ -247,39 +289,57 @@ function withAbiOverrides(
 class Report {
   private readonly checks: VerifyCheck[] = [];
 
-  pass(name: string): void {
-    this.checks.push({ name, status: 'pass' });
+  public pass(name: string): void {
+    this.checks.push({
+      name,
+      status: 'pass',
+    });
   }
 
-  fail(name: string, detail: string): void {
-    this.checks.push({ name, status: 'fail', detail });
+  public fail(name: string, detail: string): void {
+    this.checks.push({
+      name,
+      status: 'fail',
+      detail,
+    });
   }
 
-  /** A check that could not run — a missing adapter capability, never a value that looked wrong. */
-  skip(name: string, detail: string): void {
-    this.checks.push({ name, status: 'skip', detail });
+  /**
+   * A check that could not run — a missing adapter capability, never a value that looked wrong.
+   */
+  public skip(name: string, detail: string): void {
+    this.checks.push({
+      name,
+      status: 'skip',
+      detail,
+    });
   }
 
-  expect(name: string, ok: boolean, detail: () => string): void {
+  public expect(name: string, ok: boolean, detail: () => string): void {
     if (ok) this.pass(name);
     else this.fail(name, detail());
   }
 
-  expectAddress(name: string, got: string, want: string): void {
-    this.expect(name, sameAddress(got, want), () => `got ${got}, want ${want}`);
+  public expectAddress(name: string, got: string, want: string): void {
+    this.expect(name, _sameAddress(got, want), () => `got ${got}, want ${want}`);
   }
 
-  expectEqual(name: string, got: unknown, want: unknown): void {
-    const g = stringifyReading(got);
-    const w = stringifyReading(want);
+  public expectEqual(name: string, got: unknown, want: unknown): void {
+    const g = _stringifyReading(got);
+    const w = _stringifyReading(want);
     this.expect(name, g === w, () => `got ${g}, want ${w}`);
   }
 
-  finish(): VerifyReport {
+  public finish(): VerifyReport {
     const checks = [...this.checks];
-    const failures = checks.filter((c) => c.status === 'fail');
-    const skipped = checks.filter((c) => c.status === 'skip');
-    return { ok: failures.length === 0, checks, failures, skipped };
+    const failures = checks.filter((c: VerifyCheck) => c.status === 'fail');
+    const skipped = checks.filter((c: VerifyCheck) => c.status === 'skip');
+    return {
+      ok: failures.length === 0,
+      checks,
+      failures,
+      skipped,
+    };
   }
 }
 
@@ -287,7 +347,7 @@ class Report {
 // Checks
 ////////////////////////////////////////////////////////////////////////////////
 
-async function checkCode(
+async function _checkCode(
   report: Report,
   ethProvider: AbstractEthereumProvider,
   targets: readonly Target[],
@@ -309,12 +369,12 @@ async function checkCode(
   }
 }
 
-async function checkMaterialized(
+async function _checkMaterialized(
   report: Report,
   history: AbstractEthereumHistory | undefined,
   targets: readonly Target[],
 ): Promise<void> {
-  const proxies = targets.filter((t) => t.isProxy);
+  const proxies = targets.filter((t: Target) => t.isProxy);
   if (history === undefined) {
     for (const target of proxies) {
       report.skip(
@@ -326,7 +386,10 @@ async function checkMaterialized(
     return;
   }
   for (const target of proxies) {
-    const raw = await history.getStorageAt({ address: target.address, slot: IMPLEMENTATION_SLOT });
+    const raw = await history.getStorageAt({
+      address: target.address,
+      slot: IMPLEMENTATION_SLOT,
+    });
     report.expect(
       `materialized.${target.label}`,
       BigInt(raw === '0x' ? '0x0' : raw) !== 0n,
@@ -341,7 +404,7 @@ async function checkMaterialized(
  * Generated, never hand-written: the constants are read out of the contract sources this package
  * vendors, so bumping a contract cannot leave a stale expectation here.
  */
-async function checkVersions(
+async function _checkVersions(
   report: Report,
   ethProvider: AbstractEthereumProvider,
   targets: readonly Target[],
@@ -370,7 +433,7 @@ async function checkVersions(
  * to catch a stack assembled from a stale build, a remapping that silently did not apply, or placeholder
  * markers that survived into the implementations.
  */
-async function checkWiring(report: Report, ethProvider: AbstractEthereumProvider, deployed: Deployed): Promise<void> {
+async function _checkWiring(report: Report, ethProvider: AbstractEthereumProvider, deployed: Deployed): Promise<void> {
   const { fhevmAddresses: f, cleartextAddresses: c } = deployed;
   const wiring: ReadonlyArray<{
     readonly name: string;
@@ -458,6 +521,13 @@ async function checkWiring(report: Report, ethProvider: AbstractEthereumProvider
   }
 }
 
+type CheckOwnershipParameters = {
+  readonly report: Report;
+  readonly ethProvider: AbstractEthereumProvider;
+  readonly deployed: Deployed;
+  readonly expected: VerifyExpectations | undefined;
+};
+
 /**
  * Ownership, and the two `pendingOwner` checks that are not tidiness.
  *
@@ -465,14 +535,15 @@ async function checkWiring(report: Report, ethProvider: AbstractEthereumProvider
  * dangling pending owner on either contract is a latent takeover: whoever holds that key can accept at
  * any future moment. Both are completion conditions, not cosmetics.
  */
-async function checkOwnership(
-  report: Report,
-  ethProvider: AbstractEthereumProvider,
-  deployed: Deployed,
-  expected: VerifyExpectations | undefined,
-): Promise<void> {
+async function _checkOwnership(params: CheckOwnershipParameters): Promise<void> {
+  const { report, ethProvider, deployed, expected } = params;
+
   const read = async (address: string, abi: readonly unknown[], functionName: string): Promise<string> =>
-    (await ethProvider.readContract({ address, abi, functionName })) as string;
+    (await ethProvider.readContract({
+      address,
+      abi,
+      functionName,
+    })) as string;
 
   const acl = deployed.fhevmAddresses.aclAddress;
   const aclOwner = deployed.aclOwnerAddress;
@@ -500,12 +571,16 @@ async function checkOwnership(
   report.expectAddress('ownership.ACLOwner.owner', await read(aclOwner, aclOwnerAbi, 'owner'), admin);
 }
 
-async function checkPausers(
-  report: Report,
-  ethProvider: AbstractEthereumProvider,
-  deployed: Deployed,
-  expected: VerifyExpectations | undefined,
-): Promise<void> {
+type CheckPausersParameters = {
+  readonly report: Report;
+  readonly ethProvider: AbstractEthereumProvider;
+  readonly deployed: Deployed;
+  readonly expected: VerifyExpectations | undefined;
+};
+
+async function _checkPausers(params: CheckPausersParameters): Promise<void> {
+  const { report, ethProvider, deployed, expected } = params;
+
   const isPauser = async (account: string): Promise<boolean> =>
     (await ethProvider.readContract({
       address: deployed.pauserSetAddress,
@@ -524,6 +599,13 @@ async function checkPausers(
   }
 }
 
+type CheckBootstrapParameters = {
+  readonly report: Report;
+  readonly ethProvider: AbstractEthereumProvider;
+  readonly deployed: Deployed;
+  readonly expected: VerifyExpectations | undefined;
+};
+
 /**
  * The bootstrap values, each checked only if the caller says what to expect.
  *
@@ -531,23 +613,24 @@ async function checkPausers(
  * bootstrapped from our defaults, and asserting that it was would make `verify` unusable against any
  * stack seeded with real keys. The caller knows; `expected` is where they say so.
  */
-async function checkBootstrap(
-  report: Report,
-  ethProvider: AbstractEthereumProvider,
-  deployed: Deployed,
-  expected: VerifyExpectations | undefined,
-): Promise<void> {
+async function _checkBootstrap(params: CheckBootstrapParameters): Promise<void> {
+  const { report, ethProvider, deployed, expected } = params;
+
   if (expected === undefined) return;
   const f = deployed.fhevmAddresses;
   const read = (address: string, abi: readonly unknown[], functionName: string): Promise<unknown> =>
-    ethProvider.readContract({ address, abi, functionName });
+    ethProvider.readContract({
+      address,
+      abi,
+      functionName,
+    });
 
   if (expected.coprocessorSigners !== undefined) {
     const got = (await read(f.inputVerifierAddress, inputVerifierAbi, 'getCoprocessorSigners')) as readonly string[];
     report.expect(
       'bootstrap.coprocessorSigners',
       got.length === expected.coprocessorSigners.length &&
-        got.every((a, i) => sameAddress(a, expected.coprocessorSigners?.[i] ?? '')),
+        got.every((a: string, i: number) => _sameAddress(a, expected.coprocessorSigners?.[i] ?? '')),
       () => `got [${got.join(', ')}], want [${(expected.coprocessorSigners ?? []).join(', ')}]`,
     );
   }
@@ -562,7 +645,8 @@ async function checkBootstrap(
     const got = (await read(f.protocolConfigAddress, protocolConfigAbi, 'getKmsSigners')) as readonly string[];
     report.expect(
       'bootstrap.kmsSigners',
-      got.length === expected.kmsSigners.length && got.every((a, i) => sameAddress(a, expected.kmsSigners?.[i] ?? '')),
+      got.length === expected.kmsSigners.length &&
+        got.every((a: string, i: number) => _sameAddress(a, expected.kmsSigners?.[i] ?? '')),
       () => `got [${got.join(', ')}], want [${(expected.kmsSigners ?? []).join(', ')}]`,
     );
   }
@@ -598,7 +682,7 @@ async function checkBootstrap(
 /**
  * The readings allowed to differ across an upgrade, and why. Anything else must be identical.
  *
- * `getVersion` moves on exactly the contracts an upgrade re-points — which `checkVersions` asserts
+ * `getVersion` moves on exactly the contracts an upgrade re-points — which `_checkVersions` asserts
  * positively, so here it is only excused. `InputVerifier` is deliberately absent: its bytecode is
  * unchanged between generations, so a moved version there means something re-pointed a proxy nobody
  * intended to touch.
@@ -622,17 +706,21 @@ export const DEFAULT_MAY_CHANGE: readonly string[] = [
 const OWNERSHIP_EVENTS: readonly string[] = ['OwnershipTransferStarted', 'OwnershipTransferred'];
 const PAUSER_EVENTS: readonly string[] = ['AddPauser', 'RemovePauser', 'SwapPauser'];
 
-function checkSurvival(
-  report: Report,
-  before: StackSnapshot,
-  after: Record<string, string>,
-  mayChange: readonly string[],
-): void {
+type CheckSurvivalParameters = {
+  readonly report: Report;
+  readonly before: StackSnapshot;
+  readonly after: Record<string, string>;
+  readonly mayChange: readonly string[];
+};
+
+function _checkSurvival(params: CheckSurvivalParameters): void {
+  const { report, before, after, mayChange } = params;
+
   const exempt = new Set(mayChange);
 
   // A getter the previous stack had and this one does not. Reported separately from a changed value
   // because the cause is different: a removed getter is an ABI regression, not a state change.
-  const vanished = Object.keys(before.readings).filter((key) => !(key in after));
+  const vanished = Object.keys(before.readings).filter((key: string) => !(key in after));
   report.expect('survival.noGetterVanished', vanished.length === 0, () => vanished.join(', '));
 
   const changed: string[] = [];
@@ -645,13 +733,20 @@ function checkSurvival(
 
   // The exemption list must be USED. Otherwise it quietly becomes a way to ignore regressions: an entry
   // that never changes is an entry nobody would notice going stale.
-  const unused = mayChange.filter((key) => key in before.readings && before.readings[key] === after[key]);
+  const unused = mayChange.filter((key: string) => key in before.readings && before.readings[key] === after[key]);
   report.expect(
     'survival.exemptionsWereUsed',
     unused.length === 0,
     () => `these are exempt but did not change — remove them: ${unused.join(', ')}`,
   );
 }
+
+type CheckNoAuthorityEventsParameters = {
+  readonly report: Report;
+  readonly history: AbstractEthereumHistory | undefined;
+  readonly deployed: Deployed;
+  readonly before: StackSnapshot;
+};
 
 /**
  * That no ownership or pauser event was emitted across the upgrade's blocks.
@@ -662,12 +757,9 @@ function checkSurvival(
  * never moved, whoever is in it. The same argument applies to ownership: no event means no transfer was
  * even initiated.
  */
-async function checkNoAuthorityEvents(
-  report: Report,
-  history: AbstractEthereumHistory | undefined,
-  deployed: Deployed,
-  before: StackSnapshot,
-): Promise<void> {
+async function _checkNoAuthorityEvents(params: CheckNoAuthorityEventsParameters): Promise<void> {
+  const { report, history, deployed, before } = params;
+
   const names = ['events.ownership', 'events.pausers'];
   if (history === undefined || before.blockNumber === null) {
     const why =
@@ -691,11 +783,17 @@ async function checkNoAuthorityEvents(
     ['events.pausers', deployed.pauserSetAddress, pauserSetAbi, PAUSER_EVENTS],
   ];
   for (const [name, address, abi, eventNames] of scans) {
-    const logs = await history.getLogs({ address, abi, eventNames, fromBlock, toBlock: 'latest' });
+    const logs = await history.getLogs({
+      address,
+      abi,
+      eventNames,
+      fromBlock,
+      toBlock: 'latest',
+    });
     report.expect(
       name,
       logs.length === 0,
-      () => `${address} emitted ${logs.map((l) => l.eventName).join(', ')} during the upgrade`,
+      () => `${address} emitted ${logs.map((l: EmittedEvent) => l.eventName).join(', ')} during the upgrade`,
     );
   }
 }
@@ -746,20 +844,45 @@ async function checkNoAuthorityEvents(
 export async function verify(parameters: VerifyParameters): Promise<VerifyReport> {
   const report = new Report();
   const { ethProvider, history, deployed, expected } = parameters;
-  const targets = targetsOf(deployed);
+  const targets = _targetsOf(deployed);
 
-  await checkCode(report, ethProvider, targets);
-  await checkMaterialized(report, history, targets);
-  await checkVersions(report, ethProvider, targets);
-  await checkWiring(report, ethProvider, deployed);
-  await checkOwnership(report, ethProvider, deployed, expected);
-  await checkPausers(report, ethProvider, deployed, expected);
-  await checkBootstrap(report, ethProvider, deployed, expected);
+  await _checkCode(report, ethProvider, targets);
+  await _checkMaterialized(report, history, targets);
+  await _checkVersions(report, ethProvider, targets);
+  await _checkWiring(report, ethProvider, deployed);
+  await _checkOwnership({
+    report,
+    ethProvider,
+    deployed,
+    expected,
+  });
+  await _checkPausers({
+    report,
+    ethProvider,
+    deployed,
+    expected,
+  });
+  await _checkBootstrap({
+    report,
+    ethProvider,
+    deployed,
+    expected,
+  });
 
   if (parameters.mode === 'upgrade') {
-    const after = await readAll(ethProvider, withAbiOverrides(targets, parameters.abis));
-    checkSurvival(report, parameters.before, after, parameters.mayChange ?? DEFAULT_MAY_CHANGE);
-    await checkNoAuthorityEvents(report, history, deployed, parameters.before);
+    const after = await _readAll(ethProvider, _withAbiOverrides(targets, parameters.abis));
+    _checkSurvival({
+      report,
+      before: parameters.before,
+      after,
+      mayChange: parameters.mayChange ?? DEFAULT_MAY_CHANGE,
+    });
+    await _checkNoAuthorityEvents({
+      report,
+      history,
+      deployed,
+      before: parameters.before,
+    });
   }
 
   return report.finish();

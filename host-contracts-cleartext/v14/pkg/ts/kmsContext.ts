@@ -1,3 +1,9 @@
+import type {
+  AbstractEthereumProvider,
+  AbstractEthereumSigner,
+  AbstractEthereumUtils,
+  KmsThresholds,
+} from './types/public.js';
 import { abi as aclOwnerAbi } from './artifacts/ACLOwner.js';
 import { abi as protocolConfigAbi } from './artifacts/ProtocolConfig.js';
 import {
@@ -5,12 +11,6 @@ import {
   generateFromExistingDefaultKmsNodes,
   nextDefaultKmsSignerWindow,
 } from './constants.js';
-import type {
-  AbstractEthereumProvider,
-  AbstractEthereumSigner,
-  AbstractEthereumUtils,
-  KmsThresholds,
-} from './types/public.js';
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -36,7 +36,10 @@ export async function defineNewKmsContextAndEpoch(parameters: {
   readonly aclOwnerAddress: string;
   readonly protocolConfigAddress: string;
   readonly thresholds?: KmsThresholds | undefined;
-}): Promise<{ readonly signers: readonly string[]; readonly kmsContextId: bigint }> {
+}): Promise<{
+  readonly signers: readonly string[];
+  readonly kmsContextId: bigint;
+}> {
   const read = (functionName: string): Promise<unknown> =>
     parameters.ethProvider.readContract({
       address: parameters.protocolConfigAddress,
@@ -74,7 +77,10 @@ export async function defineNewKmsContextAndEpoch(parameters: {
 
   // The proposal took the next id off the counter; that is the context the committees now confirm.
   const kmsContextId = (await read('getCurrentKmsContextIdCounter')) as bigint;
-  return { signers: newSigners, kmsContextId };
+  return {
+    signers: newSigners,
+    kmsContextId,
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////

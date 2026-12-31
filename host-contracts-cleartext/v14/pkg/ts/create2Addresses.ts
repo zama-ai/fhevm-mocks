@@ -1,3 +1,4 @@
+import type { Create2Addresses, Create2Parameters } from './types/public.js';
 import { template as aclOwnerTemplate } from './artifacts/ACLOwner.js';
 import { template as emptyProxyTemplate } from './artifacts/EmptyUUPSProxy.js';
 import { template as emptyProxyAclTemplate } from './artifacts/EmptyUUPSProxyACL.js';
@@ -9,7 +10,6 @@ import { template as pauserSetTemplate } from './artifacts/PauserSet.js';
 // selector into the proxy's init code, and therefore into its address.
 import { abi as emptyProxyAclAbi } from './artifacts/EmptyUUPSProxyACL.js';
 import { abi as emptyProxyAbi } from './artifacts/EmptyUUPSProxy.js';
-import type { Create2Addresses, Create2Parameters } from './types/public.js';
 import { patchTemplateBytecode } from './utils.js';
 
 /**
@@ -50,9 +50,11 @@ export const CREATE2_ROLES = {
   aclOwner: 'ACL_OWNER',
 } as const;
 
-/** `0x`-stripped concatenation. Both halves are already hex; only one `0x` may survive. */
-function concatHex(...parts: readonly string[]): `0x${string}` {
-  return `0x${parts.map((p) => (p.startsWith('0x') ? p.slice(2) : p)).join('')}`;
+/**
+ * `0x`-stripped concatenation. Both halves are already hex; only one `0x` may survive.
+ */
+function _concatHex(...parts: readonly string[]): `0x${string}` {
+  return `0x${parts.map((p: string) => (p.startsWith('0x') ? p.slice(2) : p)).join('')}`;
 }
 
 /**
@@ -123,9 +125,12 @@ export async function precomputeCreate2Addresses(parameters: Create2Parameters):
 
   /** An ERC-1967 proxy over `implementation`, constructed with `initData`. */
   const proxyInitCode = (implementation: string, initData: string): `0x${string}` =>
-    concatHex(
+    _concatHex(
       erc1967ProxyTemplate.bytecode,
-      ethUtils.encodeAbiParameters({ types: ['address', 'bytes'], values: [implementation, initData] }),
+      ethUtils.encodeAbiParameters({
+        types: ['address', 'bytes'],
+        values: [implementation, initData],
+      }),
     );
 
   // --- 1. the empty ACL implementation: constant init code, no baked address, no constructor args ---
@@ -140,11 +145,17 @@ export async function precomputeCreate2Addresses(parameters: Create2Parameters):
   const aclAddress = predict(CREATE2_ROLES.acl, proxyInitCode(implEmptyProxyAcl, aclInitData));
 
   // --- 3. the shared empty implementation, which bakes the ACL address ---
+
   const withAcl = (template: typeof emptyProxyTemplate): `0x${string}` =>
     patchTemplateBytecode({
       template,
       field: 'bytecode',
-      replacements: [{ referenceName: CREATE2_ROLES.acl, replacement: aclAddress }],
+      replacements: [
+        {
+          referenceName: CREATE2_ROLES.acl,
+          replacement: aclAddress,
+        },
+      ],
     });
   const implEmptyProxy = predict(CREATE2_ROLES.implEmptyProxy, withAcl(emptyProxyTemplate));
 
@@ -152,7 +163,11 @@ export async function precomputeCreate2Addresses(parameters: Create2Parameters):
   //
   // Worth being explicit about, because it looks like a bug: eight proxies with byte-identical init code
   // land on eight different addresses. That is the whole reason the role name is in the salt.
-  const emptyInitData = await ethUtils.encodeCall({ abi: emptyProxyAbi, functionName: 'initialize', args: [] });
+  const emptyInitData = await ethUtils.encodeCall({
+    abi: emptyProxyAbi,
+    functionName: 'initialize',
+    args: [],
+  });
   const sharedProxyInitCode = proxyInitCode(implEmptyProxy, emptyInitData);
   const sharedProxy = (role: string): `0x${string}` => predict(role, sharedProxyInitCode);
 
@@ -160,9 +175,12 @@ export async function precomputeCreate2Addresses(parameters: Create2Parameters):
   const pauserSetAddress = predict(CREATE2_ROLES.pauserSet, withAcl(pauserSetTemplate));
   const aclOwnerAddress = predict(
     CREATE2_ROLES.aclOwner,
-    concatHex(
+    _concatHex(
       aclOwnerTemplate.bytecode,
-      ethUtils.encodeAbiParameters({ types: ['address', 'address'], values: [deployer, aclAddress] }),
+      ethUtils.encodeAbiParameters({
+        types: ['address', 'address'],
+        values: [deployer, aclAddress],
+      }),
     ),
   );
 
@@ -182,7 +200,10 @@ export async function precomputeCreate2Addresses(parameters: Create2Parameters):
     },
     pauserSetAddress,
     aclOwnerAddress,
-    emptyImplementations: { acl: implEmptyProxyAcl, shared: implEmptyProxy },
+    emptyImplementations: {
+      acl: implEmptyProxyAcl,
+      shared: implEmptyProxy,
+    },
     factory,
   };
 }

@@ -1,10 +1,10 @@
 ////////////////////////////////////////////////////////////////////////////////
 
+import type { ContractArtifact } from './types/private.js';
+import type { AbstractEthereumSigner, AbstractEthereumUtils, DeployReturnType } from './types/public.js';
 import { abi as erc1967ProxyAbi, template as erc1967ProxyTemplate } from './artifacts/ERC1967Proxy.js';
 import { abi as emptyUUPSProxyAbi, template as emptyUUPSProxyTemplate } from './artifacts/EmptyUUPSProxy.js';
 import { abi as emptyUUPSProxyACLAbi, template as emptyUUPSProxyACLTemplate } from './artifacts/EmptyUUPSProxyACL.js';
-import type { ContractArtifact } from './types/private.js';
-import type { AbstractEthereumSigner, AbstractEthereumUtils, DeployReturnType } from './types/public.js';
 import { patchTemplateBytecode, sendStep } from './utils.js';
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -26,8 +26,13 @@ export function getEmptyUUPSProxyACLArtifact(): ContractArtifact {
  * `FHEVMHostAddresses.sol` at compile time. Because this package deploys from bytecode templates, the compiled dummy
  * `ACL_ADDRESS` placeholder must be replaced with the caller's precomputed ACL proxy address before deployment.
  */
-function getEmptyUUPSProxyArtifact(parameters: { readonly aclAddress: string }): ContractArtifact {
-  const replacements = [{ referenceName: 'ACL_ADDRESS', replacement: parameters.aclAddress }];
+function _getEmptyUUPSProxyArtifact(parameters: { readonly aclAddress: string }): ContractArtifact {
+  const replacements = [
+    {
+      referenceName: 'ACL_ADDRESS',
+      replacement: parameters.aclAddress,
+    },
+  ];
 
   return {
     abi: emptyUUPSProxyAbi,
@@ -56,9 +61,9 @@ export function getERC1967ProxyArtifact(): ContractArtifact {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/*
-  EmptyUUPSProxyACL.sol
-*/
+/**
+ * Deploys `EmptyUUPSProxyACL`, the empty implementation the ACL proxy starts on.
+ */
 export async function deployEmptyUUPSProxyACL(parameters: {
   readonly deployer: AbstractEthereumSigner;
 }): Promise<DeployReturnType> {
@@ -71,14 +76,14 @@ export async function deployEmptyUUPSProxyACL(parameters: {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/*
-  EmptyUUPSProxy.sol
-*/
+/**
+ * Deploys `EmptyUUPSProxy`, the empty implementation the other proxies start on.
+ */
 export async function deployEmptyUUPSProxy(parameters: {
   readonly deployer: AbstractEthereumSigner;
   readonly aclAddress: string;
 }): Promise<DeployReturnType> {
-  const bytecode = getEmptyUUPSProxyArtifact(parameters).bytecode;
+  const bytecode = _getEmptyUUPSProxyArtifact(parameters).bytecode;
   return await sendStep({
     label: 'EmptyUUPSProxy deploy',
     send: () => parameters.deployer.deploy({ bytecode }),
@@ -87,9 +92,9 @@ export async function deployEmptyUUPSProxy(parameters: {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/*
-  ERC1967Proxy.sol + EmptyUUPSProxy.sol
-*/
+/**
+ * Deploys an `ERC1967Proxy` on `EmptyUUPSProxy`, initialized.
+ */
 export async function deployERC1967Proxy(parameters: {
   readonly ethUtils: AbstractEthereumUtils;
   readonly deployer: AbstractEthereumSigner;
@@ -118,9 +123,9 @@ export async function deployERC1967Proxy(parameters: {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/*
-  ERC1967Proxy.sol + EmptyUUPSProxyACL.sol
-*/
+/**
+ * Deploys the ACL proxy: an `ERC1967Proxy` on `EmptyUUPSProxyACL`, initialized with the deployer as its owner.
+ */
 export async function deployACLProxy(parameters: {
   readonly ethUtils: AbstractEthereumUtils;
   readonly deployer: AbstractEthereumSigner;

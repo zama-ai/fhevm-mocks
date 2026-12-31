@@ -1,9 +1,11 @@
 // Phase 2 of a `<vN>` rotation: committee members confirm a Pending context until its creation quorum is
 // reached.
-import { abi as protocolConfigAbi } from '../artifacts/ProtocolConfig.js';
 import type { AbstractEthereumProvider, AbstractEthereumSigner } from '../types/public.js';
+import { abi as protocolConfigAbi } from '../artifacts/ProtocolConfig.js';
 
-/** One tx sender's creation vote. The contract enforces membership and one vote per sender. */
+/**
+ * One tx sender's creation vote. The contract enforces membership and one vote per sender.
+ */
 export async function confirmKmsContextCreation(parameters: {
   readonly txSender: AbstractEthereumSigner;
   readonly protocolConfigAddress: string;
@@ -44,9 +46,15 @@ export async function reachKmsContextCreationQuorum(parameters: {
   }
   // Incoming first, so the promoting vote is the last outgoing one; the contract does not care about order.
   for (const txSender of parameters.incomingTxSenders) {
-    await confirmKmsContextCreation({ ...parameters, txSender });
+    await confirmKmsContextCreation({
+      ...parameters,
+      txSender,
+    });
   }
   for (const txSender of parameters.previousTxSenders.slice(0, previousRequired)) {
-    await confirmKmsContextCreation({ ...parameters, txSender });
+    await confirmKmsContextCreation({
+      ...parameters,
+      txSender,
+    });
   }
 }

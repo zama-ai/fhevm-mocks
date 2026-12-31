@@ -18,7 +18,7 @@ import type {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-function normalizeHex(value: string, label: string): string {
+function _normalizeHex(value: string, label: string): string {
   if (!/^0x[0-9a-fA-F]*$/.test(value)) {
     throw new Error(`${label} is not a hex string`);
   }
@@ -73,17 +73,21 @@ export async function checkDeployedBytecode(parameters: {
   readonly expectedDeployedBytecode: string;
 }): Promise<DeployedBytecodeCheck> {
   const onChainCode = await parameters.ethProvider.getCodeAt({ address: parameters.address });
-  const actual = normalizeHex(onChainCode, `on-chain code at ${parameters.address}`);
+  const actual = _normalizeHex(onChainCode, `on-chain code at ${parameters.address}`);
   if (actual.length === 0) {
     return { status: 'not-deployed' };
   }
 
-  const expected = normalizeHex(parameters.expectedDeployedBytecode, 'expected deployed bytecode');
+  const expected = _normalizeHex(parameters.expectedDeployedBytecode, 'expected deployed bytecode');
   if (actual === expected) {
     return { status: 'match' };
   }
 
-  return { status: 'mismatch', actualDeployedBytecode: `0x${actual}`, expectedDeployedBytecode: `0x${expected}` };
+  return {
+    status: 'mismatch',
+    actualDeployedBytecode: `0x${actual}`,
+    expectedDeployedBytecode: `0x${expected}`,
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -93,8 +97,8 @@ export function assertDeployedAddress(parameters: {
   readonly expectedAddress: string;
   readonly actualAddress: string;
 }): void {
-  const expectedAddress = normalizeHex(parameters.expectedAddress, `${parameters.contractName} expected address`);
-  const actualAddress = normalizeHex(parameters.actualAddress, `${parameters.contractName} deployed address`);
+  const expectedAddress = _normalizeHex(parameters.expectedAddress, `${parameters.contractName} expected address`);
+  const actualAddress = _normalizeHex(parameters.actualAddress, `${parameters.contractName} deployed address`);
 
   if (actualAddress !== expectedAddress) {
     // Every host address is CREATE(deployer, nonce), so a wrong address means the nonce sequence
@@ -120,7 +124,7 @@ export async function assertNoCodeAt(parameters: {
   readonly contractName: string;
   readonly address: string;
 }): Promise<void> {
-  const code = normalizeHex(
+  const code = _normalizeHex(
     await parameters.ethProvider.getCodeAt({ address: parameters.address }),
     `${parameters.contractName} address code`,
   );
@@ -133,12 +137,15 @@ export async function assertNoCodeAt(parameters: {
 
 /**
  * Asserts that none of the precomputed host addresses already have code deployed. Run as a
- * precondition before `deployEmptyProxies(...)` to fail fast if any target slot is occupied
+ * precondition before `_deployEmptyProxies(...)` to fail fast if any target slot is occupied
  * (wrong start nonce, or a partial/repeated deployment).
  */
 export async function assertNoCodeAtTargets(parameters: {
   readonly ethProvider: AbstractEthereumProvider;
-  readonly targets: ReadonlyArray<{ readonly contractName: string; readonly address: string }>;
+  readonly targets: ReadonlyArray<{
+    readonly contractName: string;
+    readonly address: string;
+  }>;
 }): Promise<void> {
   for (const target of parameters.targets) {
     await assertNoCodeAt({
@@ -157,7 +164,7 @@ export function patchTemplateBytecode(parameters: {
   readonly replacements: readonly AddressReplacement[];
 }): HexString {
   const offsetField = parameters.field === 'bytecode' ? 'bytecodeOffsets' : 'deployedBytecodeOffsets';
-  let hex = normalizeHex(
+  let hex = _normalizeHex(
     parameters.template[parameters.field],
     `${parameters.template.contractName}.${parameters.field}`,
   );
@@ -168,11 +175,11 @@ export function patchTemplateBytecode(parameters: {
       throw new Error(`${parameters.template.contractName} template is missing ${replacement.referenceName}`);
     }
 
-    const placeholder = normalizeHex(
+    const placeholder = _normalizeHex(
       reference.placeholder,
       `${parameters.template.contractName}.${replacement.referenceName}.placeholder`,
     );
-    const replacementHex = normalizeHex(replacement.replacement, `${replacement.referenceName} replacement`);
+    const replacementHex = _normalizeHex(replacement.replacement, `${replacement.referenceName} replacement`);
 
     if (replacementHex.length !== placeholder.length) {
       throw new Error(`${replacement.referenceName} replacement must have the same length as its placeholder`);
@@ -223,7 +230,7 @@ export function assertNoPlaceholdersRemain(parameters: {
       continue;
     }
 
-    const placeholder = normalizeHex(
+    const placeholder = _normalizeHex(
       reference.placeholder,
       `${parameters.template.contractName}.${referenceName}.placeholder`,
     );
@@ -250,8 +257,14 @@ const UPGRADE_TO_AND_CALL_ABI = [
     name: 'upgradeToAndCall',
     stateMutability: 'payable',
     inputs: [
-      { name: 'newImplementation', type: 'address' },
-      { name: 'data', type: 'bytes' },
+      {
+        name: 'newImplementation',
+        type: 'address',
+      },
+      {
+        name: 'data',
+        type: 'bytes',
+      },
     ],
     outputs: [],
   },
@@ -306,7 +319,9 @@ export async function deployImplementation(parameters: {
   };
 }
 
-/** Deploys each target's implementation and encodes its `upgradeToAndCall` (Phase 1; sends nothing). */
+/**
+ * Deploys each target's implementation and encodes its `upgradeToAndCall` (Phase 1; sends nothing).
+ */
 export async function deployImplementations(parameters: {
   readonly ethUtils: AbstractEthereumUtils;
   readonly deployer: AbstractEthereumSigner;
@@ -344,15 +359,39 @@ export function buildHostAddressReplacements(parameters: {
 }): AddressReplacement[] {
   const replacements: AddressReplacement[] = [
     // v0.12.0
-    { referenceName: 'ACL_ADDRESS', replacement: parameters.fhevmAddresses.aclAddress },
-    { referenceName: 'FHEVM_EXECUTOR_ADDRESS', replacement: parameters.fhevmAddresses.fhevmExecutorAddress },
-    { referenceName: 'KMS_VERIFIER_ADDRESS', replacement: parameters.fhevmAddresses.kmsVerifierAddress },
-    { referenceName: 'INPUT_VERIFIER_ADDRESS', replacement: parameters.fhevmAddresses.inputVerifierAddress },
-    { referenceName: 'HCU_LIMIT_ADDRESS', replacement: parameters.fhevmAddresses.hcuLimitAddress },
+    {
+      referenceName: 'ACL_ADDRESS',
+      replacement: parameters.fhevmAddresses.aclAddress,
+    },
+    {
+      referenceName: 'FHEVM_EXECUTOR_ADDRESS',
+      replacement: parameters.fhevmAddresses.fhevmExecutorAddress,
+    },
+    {
+      referenceName: 'KMS_VERIFIER_ADDRESS',
+      replacement: parameters.fhevmAddresses.kmsVerifierAddress,
+    },
+    {
+      referenceName: 'INPUT_VERIFIER_ADDRESS',
+      replacement: parameters.fhevmAddresses.inputVerifierAddress,
+    },
+    {
+      referenceName: 'HCU_LIMIT_ADDRESS',
+      replacement: parameters.fhevmAddresses.hcuLimitAddress,
+    },
     // v0.13.0
-    { referenceName: 'PROTOCOL_CONFIG_ADDRESS', replacement: parameters.fhevmAddresses.protocolConfigAddress },
-    { referenceName: 'KMS_GENERATION_ADDRESS', replacement: parameters.fhevmAddresses.kmsGenerationAddress },
-    { referenceName: 'PAUSER_SET_ADDRESS', replacement: parameters.pauserSetAddress },
+    {
+      referenceName: 'PROTOCOL_CONFIG_ADDRESS',
+      replacement: parameters.fhevmAddresses.protocolConfigAddress,
+    },
+    {
+      referenceName: 'KMS_GENERATION_ADDRESS',
+      replacement: parameters.fhevmAddresses.kmsGenerationAddress,
+    },
+    {
+      referenceName: 'PAUSER_SET_ADDRESS',
+      replacement: parameters.pauserSetAddress,
+    },
   ];
 
   if (parameters.cleartextAddresses !== undefined) {
@@ -361,7 +400,10 @@ export function buildHostAddressReplacements(parameters: {
         referenceName: 'CLEARTEXT_ARITHMETIC_ADDRESS',
         replacement: parameters.cleartextAddresses.cleartextArithmeticAddress,
       },
-      { referenceName: 'CLEARTEXT_DB_ADDRESS', replacement: parameters.cleartextAddresses.cleartextDbAddress },
+      {
+        referenceName: 'CLEARTEXT_DB_ADDRESS',
+        replacement: parameters.cleartextAddresses.cleartextDbAddress,
+      },
     );
   }
 

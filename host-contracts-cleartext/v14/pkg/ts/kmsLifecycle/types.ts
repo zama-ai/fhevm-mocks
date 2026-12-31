@@ -27,5 +27,8 @@ export type EpochActivationDigests = {
 /** One incoming node: the tx sender that submits, and a signing callback for the keys this package never holds. */
 export type KmsEpochActivator = {
   readonly txSender: AbstractEthereumSigner;
-  readonly sign: (digests: EpochActivationDigests) => Promise<{ readonly keygen: string; readonly crsgen: string }>;
+  readonly sign: (digests: EpochActivationDigests) => Promise<{
+    readonly keygen: string;
+    readonly crsgen: string;
+  }>;
 };

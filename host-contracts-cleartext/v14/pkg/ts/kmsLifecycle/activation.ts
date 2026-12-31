@@ -1,8 +1,8 @@
 // Phase 3 of a `<vN>` rotation: every incoming signer attests to the epoch's key and CRS results, and the
 // context becomes Active. The package builds the EIP-712 digests and submits signatures; it never signs.
-import { abi as protocolConfigAbi } from '../artifacts/ProtocolConfig.js';
 import type { AbstractEthereumProvider, AbstractEthereumSigner, AbstractEthereumUtils } from '../types/public.js';
 import type { EpochActivationAttestation, EpochActivationDigests, KeyDigest } from './types.js';
+import { abi as protocolConfigAbi } from '../artifacts/ProtocolConfig.js';
 
 /** `EXTRA_DATA_V2` in the contracts' shared/Constants.sol. */
 const EXTRA_DATA_V2 = 0x02;
@@ -110,7 +110,9 @@ export async function confirmEpochActivation(parameters: {
 
 // EIP-712 rebuilt from `keccak256` and `encodeAbiParameters`, so it works under any adapter.
 
-/** `keccak256(abi.encode(typeHash, name, version, chainId, verifyingContract))`. */
+/**
+ * `keccak256(abi.encode(typeHash, name, version, chainId, verifyingContract))`.
+ */
 function _domainSeparator(parameters: {
   readonly ethUtils: AbstractEthereumUtils;
   readonly protocolConfigAddress: string;
@@ -131,15 +133,19 @@ function _domainSeparator(parameters: {
   });
 }
 
-/** `keccak256(abi.encodePacked("\x19\x01", domainSeparator, structHash))`. */
+/**
+ * `keccak256(abi.encodePacked("\x19\x01", domainSeparator, structHash))`.
+ */
 function _typedDataHash(ethUtils: AbstractEthereumUtils, domainSeparator: string, structHash: string): string {
   return ethUtils.keccak256({ bytes: `0x1901${_strip(domainSeparator)}${_strip(structHash)}` });
 }
 
-/** `keccak256` of the concatenated `KeyDigest` struct hashes, as `_hashKeyDigests` does on-chain. */
+/**
+ * `keccak256` of the concatenated `KeyDigest` struct hashes, as `_hashKeyDigests` does on-chain.
+ */
 function _keyDigestsHash(ethUtils: AbstractEthereumUtils, keyDigests: readonly KeyDigest[]): string {
   const encoded = keyDigests
-    .map((keyDigest) =>
+    .map((keyDigest: KeyDigest) =>
       _strip(
         ethUtils.keccak256({
           bytes: ethUtils.encodeAbiParameters({
@@ -157,9 +163,11 @@ function _keyDigestsHash(ethUtils: AbstractEthereumUtils, keyDigests: readonly K
   return ethUtils.keccak256({ bytes: `0x${encoded}` });
 }
 
-/** `keccak256(bytes(s))` over the UTF-8 bytes; also the type hash of a type string. */
+/**
+ * `keccak256(bytes(s))` over the UTF-8 bytes; also the type hash of a type string.
+ */
 function _hashString(ethUtils: AbstractEthereumUtils, value: string): string {
-  const bytes = [...new TextEncoder().encode(value)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  const bytes = [...new TextEncoder().encode(value)].map((b: number) => b.toString(16).padStart(2, '0')).join('');
   return ethUtils.keccak256({ bytes: `0x${bytes}` });
 }
 

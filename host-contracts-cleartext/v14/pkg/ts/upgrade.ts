@@ -1,3 +1,12 @@
+import type { ContractUpgradeSpec, DeployedImplementation, UpgradeTarget } from './types/private.js';
+import type {
+  AbstractEthereumProvider,
+  AbstractEthereumSigner,
+  AbstractEthereumUtils,
+  CleartextAddresses,
+  FhevmAddressesV13,
+  UpdateV13ToV14MigrationConfig,
+} from './types/public.js';
 import { abi as aclAbi, template as aclTemplate } from './artifacts/CleartextACL.js';
 import { abi as fhevmExecutorAbi, template as fhevmExecutorTemplate } from './artifacts/CleartextFHEVMExecutor.js';
 import { abi as kmsVerifierAbi, template as kmsVerifierTemplate } from './artifacts/CleartextKMSVerifier.js';
@@ -9,15 +18,6 @@ import {
   template as cleartextArithmeticTemplate,
 } from './artifacts/CleartextArithmetic.js';
 import { abi as aclOwnerAbi } from './artifacts/ACLOwner.js';
-import type { ContractUpgradeSpec, DeployedImplementation, UpgradeTarget } from './types/private.js';
-import type {
-  AbstractEthereumProvider,
-  AbstractEthereumSigner,
-  AbstractEthereumUtils,
-  CleartextAddresses,
-  FhevmAddressesV13,
-  UpdateV13ToV14MigrationConfig,
-} from './types/public.js';
 import { buildHostAddressReplacements, deployImplementations, sendStep } from './utils.js';
 import { toACLOwnerOps } from './aclOwner.js';
 import { DEFAULT_BOOTSTRAP_CONFIG, generateFromExistingDefaultKmsNodes } from './constants.js';
@@ -64,13 +64,13 @@ export async function updateV13ToV14(parameters: {
   // (tx-sender/ip/storage + the new per-node metadata) from the package defaults.
   const migration =
     parameters.migration ??
-    (await resolveDefaultMigration({
+    (await _resolveDefaultMigration({
       ethProvider: parameters.ethProvider,
       protocolConfigAddress: existingV13.protocolConfigAddress,
     }));
 
   // 1. Phase 1: deploy the `<vN>` implementations (permissionless).
-  const { implementations } = await buildUpdateV13ToV14Plan({
+  const { implementations } = await _buildUpdateV13ToV14Plan({
     ethUtils: parameters.ethUtils,
     deployer: parameters.deployer,
     fhevmAddresses: existingV13,
@@ -100,7 +100,7 @@ export async function updateV13ToV14(parameters: {
  * are the cleartext defaults.
  * @internal — used by `updateV13ToV14` when no explicit `migration` is supplied.
  */
-async function resolveDefaultMigration(parameters: {
+async function _resolveDefaultMigration(parameters: {
   readonly ethProvider: AbstractEthereumProvider;
   readonly protocolConfigAddress: string;
 }): Promise<UpdateV13ToV14MigrationConfig> {
@@ -123,7 +123,7 @@ async function resolveDefaultMigration(parameters: {
  * transaction. `InputVerifier` is intentionally absent (its `<vN>` bytecode is unchanged).
  * @internal — used by `updateV13ToV14`; not part of the public API.
  */
-async function buildUpdateV13ToV14Plan(parameters: {
+async function _buildUpdateV13ToV14Plan(parameters: {
   readonly ethUtils: AbstractEthereumUtils;
   readonly deployer: AbstractEthereumSigner;
   readonly fhevmAddresses: FhevmAddressesV13;
@@ -138,7 +138,10 @@ async function buildUpdateV13ToV14Plan(parameters: {
   });
 
   const addr = parameters.fhevmAddresses;
-  const noArgs = (initFn: string): ContractUpgradeSpec => ({ initFn, initArgs: [] });
+  const noArgs = (initFn: string): ContractUpgradeSpec => ({
+    initFn,
+    initArgs: [],
+  });
   const targets: readonly UpgradeTarget[] = [
     {
       contractName: 'ProtocolConfig',
@@ -198,5 +201,11 @@ async function buildUpdateV13ToV14Plan(parameters: {
     },
   ];
 
-  return { implementations: await deployImplementations({ ...parameters, addressReplacements, targets }) };
+  return {
+    implementations: await deployImplementations({
+      ...parameters,
+      addressReplacements,
+      targets,
+    }),
+  };
 }

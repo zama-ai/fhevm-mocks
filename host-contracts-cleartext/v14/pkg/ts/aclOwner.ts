@@ -1,8 +1,8 @@
+import type { AbstractEthereumSigner, AbstractEthereumUtils, DeployReturnType } from './types/public.js';
+import type { HexString, DeployedImplementation } from './types/private.js';
 import { abi as aclOwnerAbi, template as aclOwnerTemplate } from './artifacts/ACLOwner.js';
 import { abi as aclAbi } from './artifacts/CleartextACL.js';
 import { abi as pauserSetAbi } from './artifacts/PauserSet.js';
-import type { AbstractEthereumSigner, AbstractEthereumUtils, DeployReturnType } from './types/public.js';
-import type { HexString, DeployedImplementation } from './types/private.js';
 import { sendStep } from './utils.js';
 
 /**
@@ -123,11 +123,15 @@ export async function unpauseACL(parameters: {
   });
 }
 
-/** Maps a Phase 1 plan to the `ACLOwner.Op[]` argument for `upgrade(ops)`. */
-export function toACLOwnerOps(
-  implementations: readonly DeployedImplementation[],
-): ReadonlyArray<{ readonly proxy: string; readonly implementation: string; readonly initData: HexString }> {
-  return implementations.map((proxy) => ({
+/**
+ * Maps a Phase 1 plan to the `ACLOwner.Op[]` argument for `upgrade(ops)`.
+ */
+export function toACLOwnerOps(implementations: readonly DeployedImplementation[]): ReadonlyArray<{
+  readonly proxy: string;
+  readonly implementation: string;
+  readonly initData: HexString;
+}> {
+  return implementations.map((proxy: DeployedImplementation) => ({
     proxy: proxy.proxyAddress,
     implementation: proxy.implementationAddress,
     initData: proxy.initData,

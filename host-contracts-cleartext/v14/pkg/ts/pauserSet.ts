@@ -18,7 +18,12 @@ export async function deployPauserSet(parameters: {
   const bytecode = patchTemplateBytecode({
     template: pauserSetTemplate,
     field: 'bytecode',
-    replacements: [{ referenceName: 'ACL_ADDRESS', replacement: parameters.aclAddress }],
+    replacements: [
+      {
+        referenceName: 'ACL_ADDRESS',
+        replacement: parameters.aclAddress,
+      },
+    ],
   });
   return await sendStep({
     label: 'PauserSet deploy',
