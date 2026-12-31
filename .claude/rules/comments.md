@@ -6,7 +6,7 @@ paths:
 
 # Comments
 
-There are four kinds of comments:
+There are four kinds of comments. The kind says who a comment is for, and what you may do with it:
 
 - **Product**: the documentation of the public API, for users.
 - **Human**: requested by a human, for humans.
@@ -54,6 +54,14 @@ In internal code, these are the only comments that you write on your own. They g
 
 First try a clearer name or type. Do not repeat the code.
 
+Then judge the value of the comment: what happens without it?
+
+- **Useless**: the next agent would write the same correct code. The comment repeats the code, says what the called code already says or refuses, or tells the past. Delete it.
+- **Vague**: it warns without a reason, such as "Be careful" or "Do not touch". There may be a real trap. Investigate the callers, the tests and the git history, then write the real reason. Delete it only with a proof that the trap is gone: "I found nothing" is not a proof. If you cannot tell, keep it and ask.
+- **Crucial**: the next agent would make a wrong change, and nothing would stop it. Keep it, with its reason. A missing crucial comment is a bug, as a useless one is.
+
+A tool is better than a comment. If a comment says "keep in sync" or "must match", propose one source, a check or a test. Delete the comment only when the tool covers everything that it says and runs on every pull request.
+
 ## Markers
 
 They look like comments, but they work like code: changing one can break a build, a check or a generated page. Never delete, move or reword one, unless your task is to change what reads it.
@@ -69,11 +77,12 @@ If you are not sure that a comment is a marker, ask the user. Then add it to thi
 
 ## Clean up little by little
 
-When you change a function or a type, look at its old comments too. If one does not follow these rules:
+When you change a function or a type, look at its old comments too. For each one that does not follow these rules, ask two questions, in this order:
 
-- It has `@remarks`, or it is a marker: leave it.
-- It holds a why or an outside fact: keep that part, and shorten the rest.
-- It helps a human to understand the code, or you are not sure: leave it, and tell the user.
-- Otherwise, delete it.
+1. **What is its kind?**
+   - Product: correct it with the rules of its section.
+   - Human (`@remarks`) or marker: leave it.
+   - It has no clear kind, or it may help a human to understand the code: leave it, and tell the user.
+2. **If it is an agent comment, what is its value?** Useless: delete it. Vague: investigate it. Crucial: keep the reason or the outside fact, and shorten the rest.
 
 Leave the comments of the code that you do not change. List the deleted comments in your answer.
