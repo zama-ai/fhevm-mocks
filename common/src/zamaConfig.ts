@@ -54,7 +54,9 @@ function _stripComments(source: string): string {
   return source.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/\/\/[^\n]*/g, ' ');
 }
 
-/** The `{ … }` body of `_getLocalConfig()`, by brace matching from its signature. */
+/**
+ * The `{ … }` body of `_getLocalConfig()`, by brace matching from its signature.
+ */
 function _localConfigBody(source: string, label: string): string {
   const declarations = [...source.matchAll(/function\s+_getLocalConfig\s*\(/g)];
   if (declarations.length !== 1) {
@@ -104,7 +106,9 @@ function _assertLocalBranch(source: string, label: string): void {
   }
 }
 
-/** Every `Name: 0x<40 hex>` field of the struct literal, keyed by field name. */
+/**
+ * Every `Name: 0x<40 hex>` field of the struct literal, keyed by field name.
+ */
 function _parseFields(body: string, label: string): Map<string, string> {
   const fields = new Map<string, string>();
   for (const match of body.matchAll(/(\w+)\s*:\s*(0x[0-9a-fA-F]{40})\b/g)) {
@@ -119,7 +123,7 @@ function _parseFields(body: string, label: string): Map<string, string> {
   }
 
   const expected = Object.keys(FIELD_NAMES);
-  const missing = expected.filter((name) => !fields.has(name));
+  const missing = expected.filter((name: string) => !fields.has(name));
   if (missing.length > 0) {
     throw new Error(
       `${label}: _getLocalConfig() has no address literal for ${missing.join(', ')}. ` +
@@ -127,7 +131,7 @@ function _parseFields(body: string, label: string): Map<string, string> {
     );
   }
 
-  const unknown = [...fields.keys()].filter((name) => !expected.includes(name));
+  const unknown = [...fields.keys()].filter((name: string) => !expected.includes(name));
   if (unknown.length > 0) {
     throw new Error(
       `${label}: _getLocalConfig() declares ${unknown.join(', ')}, which this workspace does not know ` +
@@ -159,14 +163,27 @@ export function checkZamaLocalConfig(sourcePath: string): ZamaLocalConfigCheck {
   _assertLocalBranch(source, label);
   const fields = _parseFields(_localConfigBody(source, label), label);
 
-  const entries: ZamaLocalConfigEntry[] = Object.entries(FIELD_NAMES).map(([zamaField, ourField]) => {
-    const declared = fields.get(zamaField);
-    if (declared === undefined) {
-      throw new Error(`${label}: unreachable — ${zamaField} passed the presence check but is absent`);
-    }
-    const ours = ZAMA_LOCAL_CONFIG[ourField];
-    return { zamaField, ourField, declared, ours, matches: declared.toLowerCase() === ours.toLowerCase() };
-  });
+  const entries: ZamaLocalConfigEntry[] = Object.entries(FIELD_NAMES).map(
+    ([zamaField, ourField]: [string, keyof typeof ZAMA_LOCAL_CONFIG]) => {
+      const declared = fields.get(zamaField);
+      if (declared === undefined) {
+        throw new Error(`${label}: unreachable — ${zamaField} passed the presence check but is absent`);
+      }
+      const ours = ZAMA_LOCAL_CONFIG[ourField];
+      return {
+        zamaField,
+        ourField,
+        declared,
+        ours,
+        matches: declared.toLowerCase() === ours.toLowerCase(),
+      };
+    },
+  );
 
-  return { sourcePath, label, entries, mismatches: entries.filter((entry) => !entry.matches) };
+  return {
+    sourcePath,
+    label,
+    entries,
+    mismatches: entries.filter((entry: ZamaLocalConfigEntry) => !entry.matches),
+  };
 }

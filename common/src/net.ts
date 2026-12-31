@@ -8,8 +8,11 @@ export function isPortOpen(parameters: {
   const host = parameters.host ?? '127.0.0.1';
   const timeoutMs = parameters.timeoutMs ?? 500;
 
-  return new Promise((resolve, reject) => {
-    const socket = createConnection({ host, port: parameters.port });
+  return new Promise((resolve: (isOpen: boolean) => void, reject: (reason: Error) => void) => {
+    const socket = createConnection({
+      host,
+      port: parameters.port,
+    });
     socket.setTimeout(timeoutMs);
     socket.once('connect', () => {
       socket.destroy();

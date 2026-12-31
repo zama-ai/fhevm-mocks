@@ -41,18 +41,20 @@ import type {
 } from './ethereumLibTypes.ts';
 import { ethers as EthersT } from 'ethers';
 
+type GetStorageAtParameters = Parameters<AbstractEthereumHistory['getStorageAt']>[0];
+type GetLogsParameters = Parameters<AbstractEthereumHistory['getLogs']>[0];
+
 export function createEthersEthereumHistory(rpcUrl: string): AbstractEthereumHistory {
   const provider = new EthersT.JsonRpcProvider(rpcUrl, undefined, { staticNetwork: true });
   return {
     getBlockNumber: async () => BigInt(await provider.getBlockNumber()),
-    getStorageAt: async ({ address, slot }) => await provider.getStorage(address, slot),
-    getLogs: async ({ address, abi, eventNames, fromBlock, toBlock }) => {
+    getStorageAt: async ({ address, slot }: GetStorageAtParameters) => await provider.getStorage(address, slot),
+    getLogs: async ({ address, abi, eventNames, fromBlock, toBlock }: GetLogsParameters) => {
       const itf = new EthersT.Interface(abi as EthersT.InterfaceAbi);
       const wanted = new Map(
         eventNames
-          .map((name) => itf.getEvent(name))
-          .filter((event): event is NonNullable<typeof event> => event !== null)
-          .map((event) => [event.topicHash, event.name]),
+          .flatMap((name: string) => itf.getEvent(name) ?? [])
+          .map((event: EthersT.EventFragment) => [event.topicHash, event.name]),
       );
       if (wanted.size === 0) return [];
       const logs = await provider.getLogs({
@@ -61,7 +63,7 @@ export function createEthersEthereumHistory(rpcUrl: string): AbstractEthereumHis
         fromBlock: Number(fromBlock),
         toBlock: toBlock === 'latest' ? 'latest' : Number(toBlock),
       });
-      return logs.map((log) => ({ eventName: wanted.get(log.topics[0] ?? '') ?? '' }));
+      return logs.map((log: EthersT.Log) => ({ eventName: wanted.get(log.topics[0] ?? '') ?? '' }));
     },
   };
 }
@@ -79,7 +81,7 @@ type WriteContractParameters = {
   readonly args?: readonly unknown[];
 };
 
-function assertIsWriteContractParameters(parameters: unknown): asserts parameters is WriteContractParameters {
+function _assertIsWriteContractParameters(parameters: unknown): asserts parameters is WriteContractParameters {
   if (typeof parameters !== 'object' || parameters === null) {
     throw new Error('writeContract: expected an object argument.');
   }
@@ -103,7 +105,10 @@ function assertIsWriteContractParameters(parameters: unknown): asserts parameter
 export function createEthersEthereumUtils(): AbstractEthereumUtils {
   return {
     getContractAddress(parameters: { readonly from: string; readonly nonce: bigint }): `0x${string}` {
-      return EthersT.getCreateAddress({ from: parameters.from, nonce: parameters.nonce }) as `0x${string}`;
+      return EthersT.getCreateAddress({
+        from: parameters.from,
+        nonce: parameters.nonce,
+      }) as `0x${string}`;
     },
 
     encodeCall(parameters: EncodeCallParameters): Promise<`0x${string}`> {
@@ -227,8 +232,11 @@ export function createEthersEthereumSigner(signer: EthersT.Signer): AbstractEthe
   }
 
   async function sendAndConfirm(request: EthersT.TransactionRequest): Promise<EthersT.TransactionReceipt> {
-    return await withNonce(async (nonce) => {
-      const tx = await signer.sendTransaction({ ...request, nonce });
+    return await withNonce(async (nonce: number) => {
+      const tx = await signer.sendTransaction({
+        ...request,
+        nonce,
+      });
       // Awaiting inclusion is load-bearing, not politeness: a later address depends on this
       // transaction having consumed its nonce, and the package reads state it wrote.
       const receipt = await tx.wait();
@@ -272,10 +280,13 @@ export function createEthersEthereumSigner(signer: EthersT.Signer): AbstractEthe
     },
 
     async writeContract(parameters: unknown): Promise<unknown> {
-      assertIsWriteContractParameters(parameters);
+      _assertIsWriteContractParameters(parameters);
       const itf = new EthersT.Interface(parameters.abi as EthersT.InterfaceAbi);
       const data = itf.encodeFunctionData(parameters.functionName, parameters.args ? [...parameters.args] : []);
-      return await sendAndConfirm({ to: parameters.address, data });
+      return await sendAndConfirm({
+        to: parameters.address,
+        data,
+      });
     },
   };
 }
@@ -288,7 +299,9 @@ export type EthersEthereumAdapters = {
   readonly utils: AbstractEthereumUtils;
 };
 
-/** The three adapters, wired to one JSON-RPC endpoint and one private key. */
+/**
+ * The three adapters, wired to one JSON-RPC endpoint and one private key.
+ */
 export function createEthersEthereumAdapters(args: {
   readonly rpcUrl: string;
   readonly privateKey: string;

@@ -25,7 +25,9 @@ export type ContractVersion = {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Every `.sol` file under `dir`, recursively. */
+/**
+ * Every `.sol` file under `dir`, recursively.
+ */
 function _solFilesUnder(dir: string): string[] {
   const found: string[] = [];
   for (const entry of readdirSync(dir)) {
@@ -85,14 +87,20 @@ export function readContractVersions(
           `${existing.sourcePath} says "${existing.version}", ${relativePath} says "${version}".`,
       );
     }
-    byName.set(name, { reportedName: name, version, sourcePath: relativePath });
+    byName.set(name, {
+      reportedName: name,
+      version,
+      sourcePath: relativePath,
+    });
   }
 
   if (byName.size === 0) {
     throw new Error(`No versioned contracts found under ${srcDirAbsPath} — the scan is vacuous.`);
   }
 
-  return [...byName.values()].sort((left, right) => left.reportedName.localeCompare(right.reportedName));
+  return [...byName.values()].sort((left: ContractVersion, right: ContractVersion) =>
+    left.reportedName.localeCompare(right.reportedName),
+  );
 }
 
 ////////////////////////////////////////////////////////////////////////////////

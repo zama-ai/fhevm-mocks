@@ -11,7 +11,7 @@ import { findWorkspaceRootAbsPath } from './paths.ts';
 
 const TEST_PORTS_CONFIG_FILE = 'test-ports.config.json';
 
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+function _isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -29,9 +29,9 @@ function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
 export function testPort(group: string, name: string): number {
   const workspaceRoot = findWorkspaceRootAbsPath(dirname(fileURLToPath(import.meta.url)));
   const parsed: unknown = JSON.parse(readFileSync(join(workspaceRoot, TEST_PORTS_CONFIG_FILE), 'utf8'));
-  const groups = isRecord(parsed) ? parsed.groups : undefined;
-  const owner = isRecord(groups) ? groups[group] : undefined;
-  const port = isRecord(owner) && isRecord(owner.ports) ? owner.ports[name] : undefined;
+  const groups = _isRecord(parsed) ? parsed.groups : undefined;
+  const owner = _isRecord(groups) ? groups[group] : undefined;
+  const port = _isRecord(owner) && _isRecord(owner.ports) ? owner.ports[name] : undefined;
   if (port === undefined) {
     throw new Error(`${TEST_PORTS_CONFIG_FILE} has no port '${name}' in group '${group}'`);
   }

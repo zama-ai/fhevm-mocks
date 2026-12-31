@@ -72,7 +72,9 @@ export function vendoredZamaConfigAbsPath(packageDir: string): string {
   return found;
 }
 
-/** `fhevm.vendoredFrom.to` of a parsed package.json, or undefined when the block is absent or malformed. */
+/**
+ * `fhevm.vendoredFrom.to` of a parsed package.json, or undefined when the block is absent or malformed.
+ */
 function _vendoredTo(packageJson: unknown): string | undefined {
   if (typeof packageJson !== 'object' || packageJson === null) return undefined;
   const fhevm: unknown = (packageJson as { fhevm?: unknown }).fhevm;

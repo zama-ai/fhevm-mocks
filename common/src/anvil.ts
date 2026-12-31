@@ -1,4 +1,5 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createPublicClient, http } from 'viem';
 import { foundry } from 'viem/chains';
 import { ANVIL_PORT } from './constants.ts';
@@ -11,13 +12,13 @@ export type AnvilNode = {
   rpcUrl: string;
 };
 
-function sleep(ms: number): Promise<void> {
-  return new Promise((resolveDelay) => {
+function _sleep(ms: number): Promise<void> {
+  return new Promise((resolveDelay: () => void) => {
     setTimeout(resolveDelay, ms);
   });
 }
 
-function anvilRpcUrl(port = ANVIL_PORT): string {
+function _anvilRpcUrl(port = ANVIL_PORT): string {
   return `http://127.0.0.1:${port}`;
 }
 
@@ -42,7 +43,7 @@ export function startAnvil(parameters?: {
     args.push(derivationPath);
   }
 
-  const rpcUrl = anvilRpcUrl(port);
+  const rpcUrl = _anvilRpcUrl(port);
   const anvil = spawn('anvil', args, {
     stdio: 'ignore',
   });
@@ -57,11 +58,17 @@ export function startAnvil(parameters?: {
 `);
   }
 
-  return { process: anvil, rpcUrl };
+  return {
+    process: anvil,
+    rpcUrl,
+  };
 }
 
 export async function waitForAnvil(rpcUrl: string): Promise<void> {
-  const publicClient = createPublicClient({ chain: foundry, transport: http(rpcUrl) });
+  const publicClient = createPublicClient({
+    chain: foundry,
+    transport: http(rpcUrl),
+  });
   const deadline = Date.now() + 10_000;
   let lastError: unknown;
 
@@ -71,7 +78,7 @@ export async function waitForAnvil(rpcUrl: string): Promise<void> {
       return;
     } catch (error) {
       lastError = error;
-      await sleep(100);
+      await _sleep(100);
     }
   }
 
@@ -83,14 +90,14 @@ export async function stopAnvil(anvil: ChildProcess): Promise<void> {
     return;
   }
 
-  const exited = new Promise<void>((resolveExit) => {
+  const exited = new Promise<void>((resolveExit: () => void) => {
     anvil.once('exit', () => {
       resolveExit();
     });
   });
 
   anvil.kill('SIGTERM');
-  const stoppedGracefully = await Promise.race([exited.then(() => true), sleep(2_000).then(() => false)]);
+  const stoppedGracefully = await Promise.race([exited.then(() => true), _sleep(2_000).then(() => false)]);
   if (stoppedGracefully) return;
 
   anvil.kill('SIGKILL');
