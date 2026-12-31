@@ -7,9 +7,10 @@
 // upgrade of that proxy would carry no replay guard; a bump without a bytecode change is a wasted version.
 // Those two are flagged, because they are always a manual decision and never a mechanical fix.
 
+import type { UpgradeOp, Verdict } from '../listUpgradeOps.ts';
 import { basename, resolve } from 'node:path';
 import { PACKAGE_ROOT_ABS_PATH } from '../constants.ts';
-import { listUpgradeOps, type UpgradeOp, type Verdict } from '../listUpgradeOps.ts';
+import { listUpgradeOps } from '../listUpgradeOps.ts';
 
 /** Verdicts that mean the two signals disagree — always a manual decision, never a mechanical fix. */
 const SUSPECT: ReadonlySet<Verdict> = new Set<Verdict>(['CHANGED, NOT BUMPED', 'BUMPED, UNCHANGED']);
@@ -24,7 +25,7 @@ function _initializerCell(op: UpgradeOp): string {
     return '';
   }
   if (op.verdict === 'materialize') {
-    const suffixes = op.materializers.map((name) => name.replace('initializeFrom', ''));
+    const suffixes = op.materializers.map((name: string) => name.replace('initializeFrom', ''));
     return suffixes.length > 1 ? `initializeFrom{${suffixes.join(',')}}()` : `${op.materializers[0] ?? '?'}()`;
   }
   return `${op.previousReinitializer ?? '-'} -> ${op.currentReinitializer ?? '-'}`;
@@ -32,7 +33,7 @@ function _initializerCell(op: UpgradeOp): string {
 
 const args = process.argv.slice(2);
 const strict = args.includes('--strict');
-const previous = args.find((arg) => !arg.startsWith('--'));
+const previous = args.find((arg: string) => !arg.startsWith('--'));
 if (previous === undefined || previous === '') {
   console.error('usage: npm run list:upgrade-ops -- <path to previous generation package> [--strict]');
   console.error('   eg: npm run list:upgrade-ops -- ../v12');
@@ -54,9 +55,9 @@ for (const op of ops) {
   console.log(`  ${op.contractName.padEnd(24)} ${bytecode.padEnd(9)} ${call.padEnd(40)} ${flag}${op.verdict}`);
 }
 
-const count = (verdict: Verdict): string => String(ops.filter((op) => op.verdict === verdict).length);
-const suspect = ops.filter((op) => SUSPECT.has(op.verdict));
-console.log(`\n  ${count('materialize')} materializations, ${count('reinitialize')} reinitializations`);
+const _count = (verdict: Verdict): string => String(ops.filter((op: UpgradeOp) => op.verdict === verdict).length);
+const suspect = ops.filter((op: UpgradeOp) => SUSPECT.has(op.verdict));
+console.log(`\n  ${_count('materialize')} materializations, ${_count('reinitialize')} reinitializations`);
 if (suspect.length > 0) {
   console.log(`  ⚠ ${String(suspect.length)} contract(s) need a look — see README step 7.`);
   // A flag is a decision the operator owes, not a failure of the tool — so the default exit is 0 and

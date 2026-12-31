@@ -1,9 +1,10 @@
 // Turns the forge artifacts in ./out into the committed payload templates under pkg/.
 
+import type { ContractName, AddressName } from './constants.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, join, relative } from 'node:path';
 import { assessContractSizes, EIP_170_RUNTIME_SIZE_LIMIT } from './checkContractSizes.ts';
-import { ADDRESS_NAMES, PACKAGE_ROOT_ABS_PATH, PKG_DIR_ABS_PATH, type ContractName } from './constants.ts';
+import { ADDRESS_NAMES, PACKAGE_ROOT_ABS_PATH, PKG_DIR_ABS_PATH } from './constants.ts';
 import { normalizeHex, readJson, toJsonLiteral, writeJson, writeTypeScript } from './utils.ts';
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -12,15 +13,15 @@ export const PATCH_SITES_PATH = join(PACKAGE_ROOT_ABS_PATH, 'internal', 'placeho
 export type HexString = `0x${string}`;
 
 export type Artifact = {
-  abi: unknown[];
-  bytecode: { object: HexString };
-  deployedBytecode: { object: HexString };
+  readonly abi: unknown[];
+  readonly bytecode: { object: HexString };
+  readonly deployedBytecode: { object: HexString };
 };
 
-type TargetContract = {
-  contractName: ContractName;
-  kind: 'proxy' | 'non-proxy';
-  sourcePath: string;
+export type TargetContract = {
+  readonly contractName: ContractName;
+  readonly kind: 'proxy' | 'non-proxy';
+  readonly sourcePath: string;
 };
 
 export type AddressReference = {
@@ -49,7 +50,11 @@ export const TARGET_CONTRACTS: TargetContract[] = [
   },
   // Proxies
   // v0.12.0
-  { contractName: 'CleartextACL', kind: 'proxy', sourcePath: 'src/cleartext/CleartextACL.sol' },
+  {
+    contractName: 'CleartextACL',
+    kind: 'proxy',
+    sourcePath: 'src/cleartext/CleartextACL.sol',
+  },
   {
     contractName: 'CleartextFHEVMExecutor',
     kind: 'proxy',
@@ -65,16 +70,44 @@ export const TARGET_CONTRACTS: TargetContract[] = [
     kind: 'proxy',
     sourcePath: 'src/cleartext/CleartextInputVerifier.sol',
   },
-  { contractName: 'CleartextHCULimit', kind: 'proxy', sourcePath: 'src/cleartext/CleartextHCULimit.sol' },
+  {
+    contractName: 'CleartextHCULimit',
+    kind: 'proxy',
+    sourcePath: 'src/cleartext/CleartextHCULimit.sol',
+  },
   // v0.13.0
-  { contractName: 'ProtocolConfig', kind: 'proxy', sourcePath: 'src/contracts/ProtocolConfig.sol' },
-  { contractName: 'KMSGeneration', kind: 'proxy', sourcePath: 'src/contracts/KMSGeneration.sol' },
+  {
+    contractName: 'ProtocolConfig',
+    kind: 'proxy',
+    sourcePath: 'src/contracts/ProtocolConfig.sol',
+  },
+  {
+    contractName: 'KMSGeneration',
+    kind: 'proxy',
+    sourcePath: 'src/contracts/KMSGeneration.sol',
+  },
   // Cleartext infrastructure (test-stack only)
-  { contractName: 'CleartextArithmetic', kind: 'proxy', sourcePath: 'src/cleartext/CleartextArithmetic.sol' },
-  { contractName: 'CleartextDB', kind: 'proxy', sourcePath: 'src/cleartext/CleartextDB.sol' },
+  {
+    contractName: 'CleartextArithmetic',
+    kind: 'proxy',
+    sourcePath: 'src/cleartext/CleartextArithmetic.sol',
+  },
+  {
+    contractName: 'CleartextDB',
+    kind: 'proxy',
+    sourcePath: 'src/cleartext/CleartextDB.sol',
+  },
   // Others
-  { contractName: 'PauserSet', kind: 'non-proxy', sourcePath: 'src/contracts/immutable/PauserSet.sol' },
-  { contractName: 'ACLOwner', kind: 'non-proxy', sourcePath: 'src/upgrade/ACLOwner.sol' },
+  {
+    contractName: 'PauserSet',
+    kind: 'non-proxy',
+    sourcePath: 'src/contracts/immutable/PauserSet.sol',
+  },
+  {
+    contractName: 'ACLOwner',
+    kind: 'non-proxy',
+    sourcePath: 'src/upgrade/ACLOwner.sol',
+  },
 ];
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -135,7 +168,9 @@ function _parseAddressConfig(): Record<(typeof ADDRESS_NAMES)[number], HexString
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Where `writeTemplates` puts a contract's template, and where consumers read it back from. */
+/**
+ * Where `writeTemplates` puts a contract's template, and where consumers read it back from.
+ */
 export function templatePathFor(contractName: string): string {
   return join(PKG_DIR_ABS_PATH, 'templates', `${contractName}.json`);
 }
@@ -148,7 +183,10 @@ export function artifactPathFor(target: TargetContract): string {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-function _loadArtifact(target: TargetContract): { artifact: Artifact; artifactPath: string } {
+function _loadArtifact(target: TargetContract): {
+  artifact: Artifact;
+  artifactPath: string;
+} {
   const artifactPath = artifactPathFor(target);
   if (!existsSync(artifactPath)) {
     throw new Error(`Missing artifact ${relative(process.cwd(), artifactPath)}. Run forge build first.`);
@@ -165,7 +203,13 @@ function _loadArtifact(target: TargetContract): { artifact: Artifact; artifactPa
   );
   const sourcePath = `pkg/${target.sourcePath}`;
   const runtimeSize = deployedBytecode.length / 2;
-  const report = assessContractSizes([{ sourcePath, contractName: target.contractName, runtimeSize }]);
+  const report = assessContractSizes([
+    {
+      sourcePath,
+      contractName: target.contractName,
+      runtimeSize,
+    },
+  ]);
   if (report.violations.length > 0) {
     throw new Error(
       `${sourcePath}:${target.contractName} deployed runtime is ${runtimeSize.toLocaleString('en-US')} B; ` +
@@ -173,7 +217,10 @@ function _loadArtifact(target: TargetContract): { artifact: Artifact; artifactPa
     );
   }
 
-  return { artifact, artifactPath };
+  return {
+    artifact,
+    artifactPath,
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -183,7 +230,7 @@ function _addressReferencesFor(
   addresses: Record<(typeof ADDRESS_NAMES)[number], HexString>,
 ): Record<string, AddressReference> {
   return Object.fromEntries(
-    ADDRESS_NAMES.map((name) => [
+    ADDRESS_NAMES.map((name: AddressName) => [
       name,
       {
         placeholder: addresses[name],
@@ -227,10 +274,10 @@ export type ContractTemplate = {
 ////////////////////////////////////////////////////////////////////////////////
 
 async function _writeArtifactModule(parameters: {
-  artifactDir: string;
-  target: TargetContract;
-  artifact: Artifact;
-  template: unknown;
+  readonly artifactDir: string;
+  readonly target: TargetContract;
+  readonly artifact: Artifact;
+  readonly template: unknown;
 }): Promise<void> {
   await writeTypeScript(
     join(parameters.artifactDir, `${parameters.target.contractName}.ts`),
@@ -283,14 +330,26 @@ export function patchSiteCounts(references: Record<string, AddressReference>): R
 export async function writeTemplates(): Promise<void> {
   const addresses = _parseAddressConfig();
   // Validate every input, including its EIP-170 runtime size, before deleting any committed output.
-  const loadedTargets = TARGET_CONTRACTS.map((target) => ({ target, ..._loadArtifact(target) }));
+  const loadedTargets = TARGET_CONTRACTS.map((target: TargetContract) => ({
+    target,
+    ..._loadArtifact(target),
+  }));
   const abiDir = join(PKG_DIR_ABS_PATH, 'abi');
   const templateDir = join(PKG_DIR_ABS_PATH, 'templates');
   const tsArtifactDir = join(PKG_DIR_ABS_PATH, 'ts', 'artifacts');
 
-  rmSync(abiDir, { recursive: true, force: true });
-  rmSync(templateDir, { recursive: true, force: true });
-  rmSync(tsArtifactDir, { recursive: true, force: true });
+  rmSync(abiDir, {
+    recursive: true,
+    force: true,
+  });
+  rmSync(templateDir, {
+    recursive: true,
+    force: true,
+  });
+  rmSync(tsArtifactDir, {
+    recursive: true,
+    force: true,
+  });
   mkdirSync(abiDir, { recursive: true });
   mkdirSync(templateDir, { recursive: true });
   mkdirSync(tsArtifactDir, { recursive: true });
@@ -311,6 +370,11 @@ export async function writeTemplates(): Promise<void> {
 
     writeJson(join(abiDir, `${target.contractName}.json`), artifact.abi);
     writeJson(templatePathFor(target.contractName), template);
-    await _writeArtifactModule({ artifactDir: tsArtifactDir, target, artifact, template });
+    await _writeArtifactModule({
+      artifactDir: tsArtifactDir,
+      target,
+      artifact,
+      template,
+    });
   }
 }

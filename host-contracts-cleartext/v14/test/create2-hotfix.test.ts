@@ -1,6 +1,7 @@
 // The hotfix's own rules, without a chain: what makes a change a plain re-point, which package may hotfix which
 // record, and that hotfix-cli starts only from a sound stack folder.
 
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,7 +37,7 @@ void test('a reinitializer version, read from a source and from a storage word',
 });
 
 /** The refusal a plan carries, or a marker no refusal pattern matches. */
-const refusal = (plan: ReturnType<typeof planReinitializer>): string =>
+const _refusal = (plan: ReturnType<typeof planReinitializer>): string =>
   typeof plan === 'string' ? plan : '(not refused)';
 
 void test('an op is a plain re-point, or one no-argument reinitializer when it moved by exactly one', () => {
@@ -48,17 +49,21 @@ void test('an op is a plain re-point, or one no-argument reinitializer when it m
       source(3, '    function reinitializeV2() public virtual reinitializer(REINITIALIZER_VERSION) {}\n'),
       2,
     ),
-    { call: 'reinitializeV2()', from: 2, to: 3 },
+    {
+      call: 'reinitializeV2()',
+      from: 2,
+      to: 3,
+    },
   );
-  assert.match(refusal(planReinitializer(source(3), 2)), /declares no no-argument reinitializeV2\(\)/);
+  assert.match(_refusal(planReinitializer(source(3), 2)), /declares no no-argument reinitializeV2\(\)/);
   assert.match(
-    refusal(planReinitializer(source(3, '    function reinitializeV2(uint256 x) public {}\n'), 2)),
+    _refusal(planReinitializer(source(3, '    function reinitializeV2(uint256 x) public {}\n'), 2)),
     /declares no no-argument reinitializeV2\(\)/,
   );
-  assert.match(refusal(planReinitializer(source(4), 2)), /only a move by one is a hotfix/);
-  assert.match(refusal(planReinitializer(source(1), 2)), /only a move by one is a hotfix/);
-  assert.match(refusal(planReinitializer('contract C {}', 2)), /declares no REINITIALIZER_VERSION/);
-  assert.match(refusal(planReinitializer(source(2), null)), /could not be read/);
+  assert.match(_refusal(planReinitializer(source(4), 2)), /only a move by one is a hotfix/);
+  assert.match(_refusal(planReinitializer(source(1), 2)), /only a move by one is a hotfix/);
+  assert.match(_refusal(planReinitializer('contract C {}', 2)), /declares no REINITIALIZER_VERSION/);
+  assert.match(_refusal(planReinitializer(source(2), null)), /could not be read/);
 });
 
 void test('a hotfix stays in its generation and moves the patch up', () => {
@@ -75,10 +80,13 @@ void test('a hotfix stays in its generation and moves the patch up', () => {
   assert.match(String(hotfixVersionRefusal('1.2', `0.${g}.1`)), /is not 0\.<generation>\.<patch>/);
 });
 
-void test('hotfix-cli starts only from a sound stack folder', (t) => {
+void test('hotfix-cli starts only from a sound stack folder', (t: TestContext) => {
   const root = mkdtempSync(join(tmpdir(), 'create2-hotfix-'));
   t.after(() => {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, {
+      recursive: true,
+      force: true,
+    });
   });
   const stack = join(root, 'some-stack');
   mkdirSync(stack);

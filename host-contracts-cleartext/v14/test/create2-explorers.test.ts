@@ -5,6 +5,7 @@
 // match, the per-chain explorer config, the arguments handed to `forge verify-contract`, and the rule that one
 // explorer's failure never fails another explorer or the deploy. No network, no forge.
 
+import type { Explorer } from '../create2-deploy/ts/explorers.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
@@ -43,35 +44,94 @@ void test('a factory CREATE2 call is its 32-byte salt, then the init code', () =
 
 void test('each create is matched to the artifact whose bytecode starts its init code', () => {
   const artifacts = [
-    { name: 'ERC1967Proxy', source: 'pkg/src/erc1967/ERC1967Proxy.sol', bytecode: `0x${PROXY_CODE}` },
-    { name: 'CleartextACL', source: 'pkg/src/cleartext/CleartextACL.sol', bytecode: `0x${IMPL_CODE}` },
+    {
+      name: 'ERC1967Proxy',
+      source: 'pkg/src/erc1967/ERC1967Proxy.sol',
+      bytecode: `0x${PROXY_CODE}`,
+    },
+    {
+      name: 'CleartextACL',
+      source: 'pkg/src/cleartext/CleartextACL.sol',
+      bytecode: `0x${IMPL_CODE}`,
+    },
   ];
   const creates = [
-    { contract: 'ERC1967Proxy', address: '0x01', initCode: `${PROXY_CODE}${ARGS_A}` },
-    { contract: 'ERC1967Proxy', address: '0x02', initCode: `${PROXY_CODE}${ARGS_B}` },
-    { contract: 'CleartextACL', address: '0x03', initCode: IMPL_CODE },
+    {
+      contract: 'ERC1967Proxy',
+      address: '0x01',
+      initCode: `${PROXY_CODE}${ARGS_A}`,
+    },
+    {
+      contract: 'ERC1967Proxy',
+      address: '0x02',
+      initCode: `${PROXY_CODE}${ARGS_B}`,
+    },
+    {
+      contract: 'CleartextACL',
+      address: '0x03',
+      initCode: IMPL_CODE,
+    },
   ];
   const { targets, mismatches } = matchCreates(creates, artifacts);
   assert.deepEqual(mismatches, []);
   assert.deepEqual(targets, [
-    { contract: 'ERC1967Proxy', address: '0x01', id: 'pkg/src/erc1967/ERC1967Proxy.sol:ERC1967Proxy', args: ARGS_A },
-    { contract: 'ERC1967Proxy', address: '0x02', id: 'pkg/src/erc1967/ERC1967Proxy.sol:ERC1967Proxy', args: ARGS_B },
-    { contract: 'CleartextACL', address: '0x03', id: 'pkg/src/cleartext/CleartextACL.sol:CleartextACL', args: '' },
+    {
+      contract: 'ERC1967Proxy',
+      address: '0x01',
+      id: 'pkg/src/erc1967/ERC1967Proxy.sol:ERC1967Proxy',
+      args: ARGS_A,
+    },
+    {
+      contract: 'ERC1967Proxy',
+      address: '0x02',
+      id: 'pkg/src/erc1967/ERC1967Proxy.sol:ERC1967Proxy',
+      args: ARGS_B,
+    },
+    {
+      contract: 'CleartextACL',
+      address: '0x03',
+      id: 'pkg/src/cleartext/CleartextACL.sol:CleartextACL',
+      args: '',
+    },
   ]);
 });
 
 void test('a create the journal does not name is found by its init code alone', () => {
   // A create sent by hand is journaled from the chain, with no contract name: only its code can tell what it is.
   const artifacts = [
-    { name: 'ERC1967Proxy', source: 'dependencies/oz/ERC1967Proxy.sol', bytecode: `0x${PROXY_CODE}` },
-    { name: 'ERC1967Proxy', source: 'pkg/src/erc1967/ERC1967Proxy.sol', bytecode: `0x${PROXY_CODE}` },
-    { name: 'Short', source: 'pkg/src/Short.sol', bytecode: '0x6080604052' },
-    { name: 'CleartextACL', source: 'pkg/src/cleartext/CleartextACL.sol', bytecode: `0x${IMPL_CODE}` },
+    {
+      name: 'ERC1967Proxy',
+      source: 'dependencies/oz/ERC1967Proxy.sol',
+      bytecode: `0x${PROXY_CODE}`,
+    },
+    {
+      name: 'ERC1967Proxy',
+      source: 'pkg/src/erc1967/ERC1967Proxy.sol',
+      bytecode: `0x${PROXY_CODE}`,
+    },
+    {
+      name: 'Short',
+      source: 'pkg/src/Short.sol',
+      bytecode: '0x6080604052',
+    },
+    {
+      name: 'CleartextACL',
+      source: 'pkg/src/cleartext/CleartextACL.sol',
+      bytecode: `0x${IMPL_CODE}`,
+    },
   ];
   const { targets, mismatches } = matchCreates(
     [
-      { contract: null, address: '0x01', initCode: `${PROXY_CODE}${ARGS_A}` },
-      { contract: null, address: '0x03', initCode: IMPL_CODE },
+      {
+        contract: null,
+        address: '0x01',
+        initCode: `${PROXY_CODE}${ARGS_A}`,
+      },
+      {
+        contract: null,
+        address: '0x03',
+        initCode: IMPL_CODE,
+      },
     ],
     artifacts,
   );
@@ -79,25 +139,76 @@ void test('a create the journal does not name is found by its init code alone', 
   assert.deepEqual(targets, [
     // The longest bytecode that starts the init code wins over a shorter one that also does; on a tie, the
     // source of this package wins over a dependency that compiles to the same bytes.
-    { contract: 'ERC1967Proxy', address: '0x01', id: 'pkg/src/erc1967/ERC1967Proxy.sol:ERC1967Proxy', args: ARGS_A },
-    { contract: 'CleartextACL', address: '0x03', id: 'pkg/src/cleartext/CleartextACL.sol:CleartextACL', args: '' },
+    {
+      contract: 'ERC1967Proxy',
+      address: '0x01',
+      id: 'pkg/src/erc1967/ERC1967Proxy.sol:ERC1967Proxy',
+      args: ARGS_A,
+    },
+    {
+      contract: 'CleartextACL',
+      address: '0x03',
+      id: 'pkg/src/cleartext/CleartextACL.sol:CleartextACL',
+      args: '',
+    },
   ]);
 });
 
 void test('the stage submits nothing on an anvil, in a fork simulation, or with --dry-run', () => {
-  assert.equal(submits({ dryRun: false, fork: null, anvil: false }), true);
-  assert.equal(submits({ dryRun: true, fork: null, anvil: false }), false);
-  assert.equal(submits({ dryRun: false, fork: 'http://anvil-fork.invalid', anvil: false }), false);
-  assert.equal(submits({ dryRun: false, fork: null, anvil: true }), false, 'an anvil fork of Hoodi keeps its chain id');
+  assert.equal(
+    submits({
+      dryRun: false,
+      fork: null,
+      anvil: false,
+    }),
+    true,
+  );
+  assert.equal(
+    submits({
+      dryRun: true,
+      fork: null,
+      anvil: false,
+    }),
+    false,
+  );
+  assert.equal(
+    submits({
+      dryRun: false,
+      fork: 'http://anvil-fork.invalid',
+      anvil: false,
+    }),
+    false,
+  );
+  assert.equal(
+    submits({
+      dryRun: false,
+      fork: null,
+      anvil: true,
+    }),
+    false,
+    'an anvil fork of Hoodi keeps its chain id',
+  );
 });
 
 void test('a create that no rebuilt artifact matches is a mismatch, never a guess', () => {
   const artifacts = [
-    { name: 'CleartextACL', source: 'pkg/src/cleartext/CleartextACL.sol', bytecode: `0x${IMPL_CODE}` },
+    {
+      name: 'CleartextACL',
+      source: 'pkg/src/cleartext/CleartextACL.sol',
+      bytecode: `0x${IMPL_CODE}`,
+    },
   ];
   const creates = [
-    { contract: 'CleartextACL', address: '0x03', initCode: '6080604052cc' },
-    { contract: 'Unknown', address: '0x04', initCode: IMPL_CODE },
+    {
+      contract: 'CleartextACL',
+      address: '0x03',
+      initCode: '6080604052cc',
+    },
+    {
+      contract: 'Unknown',
+      address: '0x04',
+      initCode: IMPL_CODE,
+    },
   ];
   const { targets, mismatches } = matchCreates(creates, artifacts);
   assert.deepEqual(targets, []);
@@ -109,25 +220,73 @@ void test('a create that no rebuilt artifact matches is a mismatch, never a gues
 void test('an explorer list is validated', () => {
   assert.deepEqual(
     parseExplorers(
-      [{ kind: 'etherscan' }, { kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' }],
+      [
+        { kind: 'etherscan' },
+        {
+          kind: 'blockscout',
+          url: 'https://eth-hoodi.blockscout.com/api/',
+        },
+      ],
       'chain 560048',
     ),
-    [{ kind: 'etherscan' }, { kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' }],
+    [
+      { kind: 'etherscan' },
+      {
+        kind: 'blockscout',
+        url: 'https://eth-hoodi.blockscout.com/api/',
+      },
+    ],
   );
   // No url: the central Blockscout API, which serves the chain by its id.
   assert.deepEqual(parseExplorers([{ kind: 'blockscout' }], 'chain 560048'), [{ kind: 'blockscout' }]);
   assert.deepEqual(parseExplorers(undefined, 'chain 1'), []);
   assert.throws(() => parseExplorers([{ kind: 'sourcify' }], 'chain 1'), /kind/);
-  assert.throws(() => parseExplorers([{ kind: 'blockscout', url: 'http://x/api/' }], 'chain 1'), /https/);
-  assert.throws(() => parseExplorers([{ kind: 'blockscout', url: 'https://x/' }], 'chain 1'), /\/api\//);
-  assert.throws(() => parseExplorers([{ kind: 'etherscan', url: 'https://x/api/' }], 'chain 1'), /url/);
+  assert.throws(
+    () =>
+      parseExplorers(
+        [
+          {
+            kind: 'blockscout',
+            url: 'http://x/api/',
+          },
+        ],
+        'chain 1',
+      ),
+    /https/,
+  );
+  assert.throws(
+    () =>
+      parseExplorers(
+        [
+          {
+            kind: 'blockscout',
+            url: 'https://x/',
+          },
+        ],
+        'chain 1',
+      ),
+    /\/api\//,
+  );
+  assert.throws(
+    () =>
+      parseExplorers(
+        [
+          {
+            kind: 'etherscan',
+            url: 'https://x/api/',
+          },
+        ],
+        'chain 1',
+      ),
+    /url/,
+  );
   assert.throws(() => parseExplorers([{ kind: 'etherscan' }, { kind: 'etherscan' }], 'chain 1'), /twice/);
   assert.throws(() => parseExplorers({ kind: 'etherscan' }, 'chain 1'), /array/);
 });
 
 void test('Hoodi publishes on Etherscan and on the central Blockscout API', () => {
   assert.deepEqual(
-    loadExplorers('560048').map((e) => [e.kind, e.verifierUrl]),
+    loadExplorers('560048').map((e: Explorer) => [e.kind, e.verifierUrl]),
     [
       ['etherscan', null],
       ['blockscout', 'https://api.blockscout.com/v2/api?chain_id=560048'],
@@ -151,7 +310,13 @@ void test('each explorer resolves to its own endpoints and key, and a per-instan
     'https://api.blockscout.com/560048/api/v2/smart-contracts/0x01?apikey=K',
   );
 
-  const instance = resolveExplorer({ kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' }, '560048');
+  const instance = resolveExplorer(
+    {
+      kind: 'blockscout',
+      url: 'https://eth-hoodi.blockscout.com/api/',
+    },
+    '560048',
+  );
   assert.equal(instance.keyVariable, null);
   assert.equal(instance.verifierUrl, 'https://eth-hoodi.blockscout.com/api/');
   assert.equal(instance.statusUrl('0x01', ''), 'https://eth-hoodi.blockscout.com/api/v2/smart-contracts/0x01');
@@ -166,7 +331,10 @@ void test('the central Blockscout API is reached by the chain id', () => {
   };
   const args = verifyContractArgs(target, resolveExplorer({ kind: 'blockscout' }, '560048'), '560048');
   assert.equal(args[args.indexOf('--verifier-url') + 1], 'https://api.blockscout.com/v2/api?chain_id=560048');
-  assert.ok(!args.some((a) => a.includes('api-key') || a.includes('proapi')), 'the key travels in the environment');
+  assert.ok(
+    !args.some((a: string) => a.includes('api-key') || a.includes('proapi')),
+    'the key travels in the environment',
+  );
 });
 
 void test('forge verify-contract gets the target, its explorer, and never the API key', () => {
@@ -189,13 +357,22 @@ void test('forge verify-contract gets the target, its explorer, and never the AP
   ]);
   assert.equal(etherscan[etherscan.indexOf('--constructor-args') + 1], `0x${ARGS_A}`);
   assert.ok(
-    !etherscan.some((a) => a.includes('api-key')),
+    !etherscan.some((a: string) => a.includes('api-key')),
     'the key travels in ETHERSCAN_API_KEY, never on the command line',
   );
 
   const blockscout = verifyContractArgs(
-    { ...target, args: '' },
-    resolveExplorer({ kind: 'blockscout', url: 'https://eth-hoodi.blockscout.com/api/' }, '560048'),
+    {
+      ...target,
+      args: '',
+    },
+    resolveExplorer(
+      {
+        kind: 'blockscout',
+        url: 'https://eth-hoodi.blockscout.com/api/',
+      },
+      '560048',
+    ),
     '560048',
   );
   assert.deepEqual(blockscout.slice(blockscout.indexOf('--verifier'), blockscout.indexOf('--verifier') + 4), [
@@ -236,14 +413,29 @@ void test('a rate limit is recognised, so the stage backs off instead of failing
 void test('one explorer failing leaves the other complete', () => {
   // Whether an incomplete explorer fails the run is the caller's: never in `all`, exit 1 when run alone.
   const { complete, incomplete } = explorersOutcome([
-    { explorer: 'etherscan', verified: ['0x01', '0x02'], failed: [], skipped: null },
-    { explorer: 'blockscout', verified: ['0x01'], failed: ['0x02'], skipped: null },
+    {
+      explorer: 'etherscan',
+      verified: ['0x01', '0x02'],
+      failed: [],
+      skipped: null,
+    },
+    {
+      explorer: 'blockscout',
+      verified: ['0x01'],
+      failed: ['0x02'],
+      skipped: null,
+    },
   ]);
   assert.deepEqual(complete, ['etherscan']);
   assert.deepEqual(incomplete, ['blockscout']);
 
   const skipped = explorersOutcome([
-    { explorer: 'etherscan', verified: [], failed: [], skipped: 'ETHERSCAN_API_KEY is not set' },
+    {
+      explorer: 'etherscan',
+      verified: [],
+      failed: [],
+      skipped: 'ETHERSCAN_API_KEY is not set',
+    },
   ]);
   assert.deepEqual(skipped.incomplete, ['etherscan'], 'a skipped explorer is not complete');
   assert.deepEqual(explorersOutcome([]).incomplete, [], 'a chain with no explorer has nothing to publish');

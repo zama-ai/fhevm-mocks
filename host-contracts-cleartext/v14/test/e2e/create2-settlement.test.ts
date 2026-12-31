@@ -15,8 +15,10 @@
 // Same policies as the sibling: a private port checked for occupancy, an operator folder outside the
 // repository, skips that name what is missing, a cleanup that leaves nothing behind.
 
+import type { TestContext } from 'node:test';
+import type { ChildProcess } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -44,23 +46,28 @@ const OUT2_ARGS = ['--deployment-id', 'settlement-e2e-2', '--out-dir', 'out2'] a
 // Harness
 ////////////////////////////////////////////////////////////////////////////////
 
-function haveBinary(name: string): boolean {
+function _haveBinary(name: string): boolean {
   return spawnSync(name, ['--version'], { stdio: 'ignore' }).status === 0;
 }
 
-function blockedReason(): string | undefined {
+function _blockedReason(): string | undefined {
   for (const bin of ['anvil', 'forge'] as const) {
-    if (!haveBinary(bin)) return `${bin} not found — install foundry (https://getfoundry.sh)`;
+    if (!_haveBinary(bin)) return `${bin} not found — install foundry (https://getfoundry.sh)`;
   }
   return undefined;
 }
 
-async function portIsOpen(): Promise<boolean> {
+async function _portIsOpen(): Promise<boolean> {
   try {
     await fetch(RPC_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_chainId',
+        params: [],
+      }),
       signal: AbortSignal.timeout(500),
     });
     return true;
@@ -69,11 +76,11 @@ async function portIsOpen(): Promise<boolean> {
   }
 }
 
-async function waitForNode(deadlineMs: number): Promise<void> {
+async function _waitForNode(deadlineMs: number): Promise<void> {
   const until = Date.now() + deadlineMs;
   while (Date.now() < until) {
-    if (await portIsOpen()) return;
-    await new Promise((r) => setTimeout(r, 200));
+    if (await _portIsOpen()) return;
+    await new Promise<void>((r: () => void) => setTimeout(r, 200));
   }
   throw new Error(`anvil did not answer on ${RPC_URL} within ${deadlineMs}ms`);
 }
@@ -81,14 +88,25 @@ async function waitForNode(deadlineMs: number): Promise<void> {
 const QUIET = process.env.CREATE2_E2E_QUIET === '1';
 const STARTED_AT = Date.now();
 
-function announce(what: string): void {
+function _announce(what: string): void {
   process.stderr.write(`\n[settlement] ${what}  (+${((Date.now() - STARTED_AT) / 1000).toFixed(0)}s)\n`);
 }
 
-/** Runs deploy-cli from the operator folder, streaming AND capturing its output. */
-function deployCli(args: readonly string[]): Promise<{ ok: boolean; output: string }> {
-  return new Promise((resolve) => {
-    const child = spawn(DEPLOY_CLI, args, { cwd: OPERATOR_DIR, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+type CoordinatorRun = {
+  readonly ok: boolean;
+  readonly output: string;
+};
+
+/**
+ * Runs deploy-cli from the operator folder, streaming AND capturing its output.
+ */
+function _deployCli(args: readonly string[]): Promise<CoordinatorRun> {
+  return new Promise((resolve: (run: CoordinatorRun) => void) => {
+    const child = spawn(DEPLOY_CLI, args, {
+      cwd: OPERATOR_DIR,
+      env: process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let output = '';
     const onData = (chunk: Buffer): void => {
       const text = chunk.toString();
@@ -97,8 +115,12 @@ function deployCli(args: readonly string[]): Promise<{ ok: boolean; output: stri
     };
     child.stdout.on('data', onData);
     child.stderr.on('data', onData);
-    child.on('close', (code) => {
-      resolve({ ok: code === 0, output });
+    // eslint-disable-next-line fhevm-devex/no-null-type -- the type of Node: null when a signal ended the process
+    child.on('close', (code: number | null) => {
+      resolve({
+        ok: code === 0,
+        output,
+      });
     });
   });
 }
@@ -106,34 +128,40 @@ function deployCli(args: readonly string[]): Promise<{ ok: boolean; output: stri
 type Line = {
   readonly kind?: string;
   readonly stage?: string;
+  // eslint-disable-next-line fhevm-devex/no-null-type -- a JSON file holds `null`
   readonly hash?: string | null;
+  // eslint-disable-next-line fhevm-devex/no-null-type -- a JSON file holds `null`
   readonly blockHash?: string | null;
+  // eslint-disable-next-line fhevm-devex/no-null-type -- a JSON file holds `null`
   readonly from?: string | null;
+  // eslint-disable-next-line fhevm-devex/no-null-type -- a JSON file holds `null`
   readonly nonce?: number | null;
   readonly status?: string;
   readonly recovered?: string;
 };
 
-function journalPath(out = OUT): string {
+function _journalPath(out = OUT): string {
   return join(out, 'journal.jsonl');
 }
 
-function journal(out = OUT): Line[] {
-  if (!existsSync(journalPath(out))) return [];
-  return readFileSync(journalPath(out), 'utf8')
+function _journal(out = OUT): Line[] {
+  if (!existsSync(_journalPath(out))) return [];
+  return readFileSync(_journalPath(out), 'utf8')
     .split('\n')
-    .filter((l) => l.trim() !== '')
-    .map((l) => JSON.parse(l) as Line);
+    .filter((l: string) => l.trim() !== '')
+    .map((l: string) => JSON.parse(l) as Line);
 }
 
-function writeJournal(lines: readonly Line[], out = OUT): void {
-  writeFileSync(journalPath(out), lines.map((l) => `${JSON.stringify(l)}\n`).join(''));
+function _writeJournal(lines: readonly Line[], out = OUT): void {
+  writeFileSync(_journalPath(out), lines.map((l: Line) => `${JSON.stringify(l)}\n`).join(''));
 }
 
-/** The transaction lines with a hash, one per hash: the last line wins, as the coordinator reads them. */
-function transactions(out = OUT): Line[] {
+/**
+ * The transaction lines with a hash, one per hash: the last line wins, as the coordinator reads them.
+ */
+function _transactions(out = OUT): Line[] {
   const byHash = new Map<string, Line>();
-  for (const line of journal(out)) {
+  for (const line of _journal(out)) {
     if ((line.kind ?? 'tx') === 'tx' && typeof line.hash === 'string') byHash.set(line.hash, line);
   }
   return [...byHash.values()];
@@ -145,9 +173,9 @@ function transactions(out = OUT): Line[] {
 
 void test(
   'create2-deploy: settled prerequisites and a complete journal, on a chain that advances',
-  { skip: blockedReason() },
-  async (t) => {
-    if (await portIsOpen()) {
+  { skip: _blockedReason() },
+  async (t: TestContext) => {
+    if (await _portIsOpen()) {
       t.skip(`something is already listening on ${RPC_URL} — refusing to deploy onto it`);
       return;
     }
@@ -158,12 +186,12 @@ void test(
     };
 
     try {
-      announce(`start anvil on ${RPC_URL}, one block per second`);
+      _announce(`start anvil on ${RPC_URL}, one block per second`);
       node = spawn('anvil', ['--silent', '--host', '127.0.0.1', '--port', String(PORT), '--block-time', '1'], {
         stdio: 'ignore',
       });
       process.on('exit', killNode);
-      await waitForNode(60_000);
+      await _waitForNode(60_000);
       writeFileSync(
         join(OPERATOR_DIR, 'deploy.config.json'),
         `${JSON.stringify({
@@ -177,15 +205,15 @@ void test(
       );
 
       let deployed = false;
-      const needsStack = (st: { skip: (reason: string) => void }): boolean => {
+      const needsStack = (st: { readonly skip: (reason: string) => void }): boolean => {
         if (deployed) return false;
         st.skip('the deploy above failed, so there is nothing to inspect');
         return true;
       };
 
       await t.test('every stage waits until what it depends on is settled', async () => {
-        announce('deploy-cli --stage all, 3 blocks deep');
-        const { ok, output } = await deployCli(['--stage', 'all']);
+        _announce('deploy-cli --stage all, 3 blocks deep');
+        const { ok, output } = await _deployCli(['--stage', 'all']);
         assert.ok(ok, `the deploy failed:\n${output.slice(-4000)}`);
         assert.match(output, /OK - every terminal condition/);
         // On a chain that advances, the stage right after a sending stage finds its prerequisites mined but
@@ -202,9 +230,9 @@ void test(
         deployed = true;
       });
 
-      await t.test('the journal records block hash, sender, nonce, anchors and finality', (st) => {
+      await t.test('the journal records block hash, sender, nonce, anchors and finality', (st: TestContext) => {
         if (needsStack(st)) return;
-        const txs = transactions();
+        const txs = _transactions();
         assert.equal(txs.length, 28, '22 creates + steps A to F');
         for (const tx of txs) {
           assert.match(tx.blockHash ?? '', /^0x[0-9a-f]{64}$/, `${tx.hash ?? '?'}: block hash`);
@@ -212,89 +240,110 @@ void test(
           assert.equal(typeof tx.nonce, 'number', `${tx.hash ?? '?'}: nonce`);
           assert.equal(tx.status, 'ok', `${tx.hash ?? '?'}: status`);
         }
-        const lines = journal();
-        assert.equal(lines.filter((l) => l.kind === 'stage-start').length, 7, 'one anchor per sending stage');
+        const lines = _journal();
+        assert.equal(lines.filter((l: Line) => l.kind === 'stage-start').length, 7, 'one anchor per sending stage');
         // The last transaction (F) may still be inside the 3-block margin when the run ends; every other is final.
-        assert.ok(lines.filter((l) => l.kind === 'finalized').length >= 27, 'finality recorded');
+        assert.ok(lines.filter((l: Line) => l.kind === 'finalized').length >= 27, 'finality recorded');
       });
 
-      await t.test('a resumed run decides from the chain: no wait, nothing sent', async (st) => {
+      await t.test('a resumed run decides from the chain: no wait, nothing sent', async (st: TestContext) => {
         if (needsStack(st)) return;
-        announce('deploy-cli --stage all again');
-        const before = transactions().length;
-        const { ok, output } = await deployCli(['--stage', 'all']);
+        _announce('deploy-cli --stage all again');
+        const before = _transactions().length;
+        const { ok, output } = await _deployCli(['--stage', 'all']);
         assert.ok(ok, output.slice(-4000));
         assert.match(output, /already present 22/);
         assert.doesNotMatch(output, /waiting for \d+ prerequisite/, 'everything was settled: no stage may wait');
-        assert.equal(transactions().length, before, 'nothing may be sent');
+        assert.equal(_transactions().length, before, 'nothing may be sent');
       });
 
-      await t.test("journal lines lost before they were written come back from forge's records", async (st) => {
-        if (needsStack(st)) return;
-        announce('case 2: the creates lines removed, forge files kept');
-        writeJournal(
-          journal().filter((l) => (l.stage !== 'creates' || l.kind === 'stage-start') && l.kind !== 'finalized'),
-        );
-        const { ok, output } = await deployCli(['--stage', 'status']);
-        assert.ok(ok, output.slice(-3000));
-        const creates = transactions().filter((tx) => tx.stage === 'creates');
-        assert.equal(creates.length, 22);
-        assert.ok(creates.every((tx) => tx.recovered === 'broadcast-file'));
-      });
+      await t.test(
+        "journal lines lost before they were written come back from forge's records",
+        async (st: TestContext) => {
+          if (needsStack(st)) return;
+          _announce('case 2: the creates lines removed, forge files kept');
+          _writeJournal(
+            _journal().filter(
+              (l: Line) => (l.stage !== 'creates' || l.kind === 'stage-start') && l.kind !== 'finalized',
+            ),
+          );
+          const { ok, output } = await _deployCli(['--stage', 'status']);
+          assert.ok(ok, output.slice(-3000));
+          const creates = _transactions().filter((tx: Line) => tx.stage === 'creates');
+          assert.equal(creates.length, 22);
+          assert.ok(creates.every((tx: Line) => tx.recovered === 'broadcast-file'));
+        },
+      );
 
-      await t.test('a transaction with no record at all is found on chain by nonce', async (st) => {
+      await t.test('a transaction with no record at all is found on chain by nonce', async (st: TestContext) => {
         if (needsStack(st)) return;
-        announce("case 3: step A's line AND its forge files removed, its anchor kept");
-        const stepAHash = transactions().find((tx) => tx.stage === "A/A'")?.hash;
+        _announce("case 3: step A's line AND its forge files removed, its anchor kept");
+        const stepAHash = _transactions().find((tx: Line) => tx.stage === "A/A'")?.hash;
         assert.ok(typeof stepAHash === 'string', 'step A has a transaction');
-        writeJournal(journal().filter((l) => l.hash !== stepAHash));
-        rmSync(join(OUT, 'broadcast', 'FhevmRegisterPausers.s.sol'), { recursive: true, force: true });
-        const { ok, output } = await deployCli(['--stage', 'status']);
+        _writeJournal(_journal().filter((l: Line) => l.hash !== stepAHash));
+        rmSync(join(OUT, 'broadcast', 'FhevmRegisterPausers.s.sol'), {
+          recursive: true,
+          force: true,
+        });
+        const { ok, output } = await _deployCli(['--stage', 'status']);
         assert.ok(ok, output.slice(-3000));
-        const recovered = transactions().find((tx) => tx.recovered === 'nonce-scan');
+        const recovered = _transactions().find((tx: Line) => tx.recovered === 'nonce-scan');
         assert.equal(recovered?.hash, stepAHash, 'the very same transaction');
         assert.equal(recovered.stage, "A/A'", 'attributed to its stage from the anchor');
       });
 
-      await t.test('a no-hash line is shown only when it is an observation', async (st) => {
+      await t.test('a no-hash line is shown only when it is an observation', async (st: TestContext) => {
         if (needsStack(st)) return;
         // Older journals hold no-hash `unmined` lines for transactions forge planned and never signed.
         appendFileSync(
-          journalPath(),
-          `${JSON.stringify({ stage: "A/A'", hash: null, function: 'addPauser(address)', block: null, status: 'unmined' })}\n` +
-            `${JSON.stringify({ stage: 'F', observed: true, note: 'admin accepted (observed)', block: 1, hash: null, status: 'ok' })}\n`,
+          _journalPath(),
+          `${JSON.stringify({
+            stage: "A/A'",
+            hash: null,
+            function: 'addPauser(address)',
+            block: null,
+            status: 'unmined',
+          })}\n` +
+            `${JSON.stringify({
+              stage: 'F',
+              observed: true,
+              note: 'admin accepted (observed)',
+              block: 1,
+              hash: null,
+              status: 'ok',
+            })}\n`,
         );
-        const log = await deployCli(['--stage', 'log']);
+        const log = await _deployCli(['--stage', 'log']);
         assert.ok(log.ok, log.output);
         assert.doesNotMatch(log.output, /A\/A'\s+unmined/, 'a planned-but-never-sent line is not a transaction');
         assert.match(log.output, /admin accepted \(observed\)/, 'an observation still is');
-        const report = await deployCli(['--stage', 'report']);
+        const report = await _deployCli(['--stage', 'report']);
         assert.ok(report.ok, report.output);
         assert.doesNotMatch(report.output, /unmined/);
       });
 
-      await t.test('a stage whose prerequisites are not on chain at all is refused', async (st) => {
+      await t.test('a stage whose prerequisites are not on chain at all is refused', async (st: TestContext) => {
         if (needsStack(st)) return;
-        announce('a second deployment: compute and creates only, then step C');
-        const compute = await deployCli([...OUT2_ARGS, '--stage', 'compute']);
+        _announce('a second deployment: compute and creates only, then step C');
+        const compute = await _deployCli([...OUT2_ARGS, '--stage', 'compute']);
         assert.ok(compute.ok, compute.output.slice(-3000));
-        const creates = await deployCli([...OUT2_ARGS, '--stage', 'creates']);
+        const creates = await _deployCli([...OUT2_ARGS, '--stage', 'creates']);
         assert.ok(creates.ok, creates.output.slice(-3000));
-        const early = await deployCli([...OUT2_ARGS, '--stage', 'accept-acl']);
+        const early = await _deployCli([...OUT2_ARGS, '--stage', 'accept-acl']);
         assert.equal(early.ok, false, 'C must not start before A and B');
         assert.match(early.output, /C cannot start: not done on chain yet/);
         assert.match(early.output, /A: PauserSet\.isPauser\(ACLOwner\)/);
         assert.match(early.output, /B: ACL ownership offered/);
       });
 
-      await t.test('a dry run reports what is not settled yet, and does not wait', async (st) => {
+      await t.test('a dry run reports what is not settled yet, and does not wait', async (st: TestContext) => {
         if (needsStack(st)) return;
         for (const stage of ['pausers', 'offer-acl']) {
-          const r = await deployCli([...OUT2_ARGS, '--stage', stage]);
+          const r = await _deployCli([...OUT2_ARGS, '--stage', stage]);
           assert.ok(r.ok, r.output.slice(-3000));
         }
         // 60 blocks deep: whatever A and B just wrote cannot be settled yet, however slow this machine is.
-        const dry = await deployCli([...OUT2_ARGS, '--stage', 'accept-acl', '--dry-run', '--confirmations', '60']);
+        const dry = await _deployCli([...OUT2_ARGS, '--stage', 'accept-acl', '--dry-run', '--confirmations', '60']);
         assert.ok(dry.ok, dry.output.slice(-3000));
         assert.match(dry.output, /done at the head but not yet settled/);
         assert.match(dry.output, /A real run would wait for them/);
@@ -302,7 +351,10 @@ void test(
     } finally {
       killNode();
       process.off('exit', killNode);
-      rmSync(OPERATOR_DIR, { recursive: true, force: true });
+      rmSync(OPERATOR_DIR, {
+        recursive: true,
+        force: true,
+      });
     }
   },
 );

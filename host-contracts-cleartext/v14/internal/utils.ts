@@ -13,7 +13,10 @@ export function cast(args: readonly string[]): string {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
   } catch (error) {
-    const failure = error as { stdout?: string; stderr?: string };
+    const failure = error as {
+      stdout?: string;
+      stderr?: string;
+    };
     throw new Error(`cast ${args.join(' ')} failed\n${failure.stdout ?? ''}${failure.stderr ?? ''}`, { cause: error });
   }
 }
@@ -22,9 +25,16 @@ export function cast(args: readonly string[]): string {
 
 export function forge(args: readonly string[]): void {
   try {
-    execFileSync('forge', args, { cwd: PACKAGE_ROOT_ABS_PATH, encoding: 'utf8', stdio: 'pipe' });
+    execFileSync('forge', args, {
+      cwd: PACKAGE_ROOT_ABS_PATH,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    });
   } catch (error) {
-    const failure = error as { stdout?: string; stderr?: string };
+    const failure = error as {
+      stdout?: string;
+      stderr?: string;
+    };
     throw new Error(`forge ${args.join(' ')} failed\n${failure.stdout ?? ''}${failure.stderr ?? ''}`, { cause: error });
   }
 }
@@ -60,7 +70,11 @@ export function toJsonLiteral(value: unknown): string {
 export async function writeTypeScript(path: string, source: string): Promise<void> {
   writeFileSync(
     path,
-    await format(source, { ...((await resolveConfig(path)) ?? {}), filepath: path, parser: 'typescript' }),
+    await format(source, {
+      ...((await resolveConfig(path)) ?? {}),
+      filepath: path,
+      parser: 'typescript',
+    }),
   );
 }
 
@@ -82,7 +96,11 @@ export function normalizeHex(value: string, label: string): string {
 ////////////////////////////////////////////////////////////////////////////////
 
 export function run(command: string, args: readonly string[], cwd: string): void {
-  const result = spawnSync(command, args, { cwd, encoding: 'utf8', stdio: 'inherit' });
+  const result = spawnSync(command, args, {
+    cwd,
+    encoding: 'utf8',
+    stdio: 'inherit',
+  });
   if (result.status !== 0) {
     throw new Error(`\`${command} ${args.join(' ')}\` failed in ${cwd} (status ${String(result.status)})`);
   }
@@ -94,9 +112,17 @@ export async function rpc<T>(url: string, method: string, params: readonly unkno
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method,
+      params,
+    }),
   });
-  const payload = (await response.json()) as { result?: T; error?: { message: string } };
+  const payload = (await response.json()) as {
+    result?: T;
+    error?: { message: string };
+  };
   if (payload.error !== undefined) {
     throw new Error(`${method} failed: ${payload.error.message}`);
   }
@@ -115,7 +141,7 @@ export async function waitForNode(url: string, timeoutMs = 20_000): Promise<void
       if (Date.now() > deadline) {
         throw new Error(`timed out waiting for a node at ${url}`);
       }
-      await new Promise((r) => setTimeout(r, 200));
+      await new Promise<void>((r: () => void) => setTimeout(r, 200));
     }
   }
 }

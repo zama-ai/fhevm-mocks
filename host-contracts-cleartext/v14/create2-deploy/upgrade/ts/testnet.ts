@@ -1,9 +1,10 @@
 // Upgrade a LIVE `<vN-1>` cleartext stack to `<vN>`, through the canonical CREATE2 factory.
 //
 //
-// Run through `upgrade/upgrade-cli`. The sibling of ts/deploy-testnet.ts, and everything that is not a stage comes from common.ts: argument
-// parsing, the config file, the out-dir identity check, the chain and factory preflight, signer
-// resolution, the reorg/finality waits, the journal, the seal gate and broadcast().
+// Run through `upgrade/upgrade-cli`. The sibling of ts/deploy-testnet.ts, and everything that is not a
+// stage comes from common.ts: argument parsing, the config file, the out-dir identity check, the chain
+// and factory preflight, signer resolution, the reorg/finality waits, the journal, the seal gate and
+// broadcast().
 //
 // ## Two invariants, structural rather than checked-and-hoped
 //
@@ -21,6 +22,8 @@
 // remain what they were. This is a third path, for a stack whose addresses have to be predictable before
 // anything is sent.
 
+import type { RepointAdapter } from '../../ts/repoint.ts';
+import type { Ctx, Flow } from '../../ts/common.ts';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -36,17 +39,13 @@ import {
   callUint,
   isAddress,
   sameAddressList,
-  type RepointAdapter,
   runRepointCli,
   surveyStack,
   verifySealedHandles,
 } from '../../ts/repoint.ts';
-
 import { capture, fail, pad, readJson, say, warn } from '../../ts/utils.ts';
 import {
-  type Ctx,
   existingFlagFor,
-  type Flow,
   manifestPath,
   PACKAGE_ROOT,
   ROLE_WIDTH,
@@ -130,15 +129,26 @@ const UPGRADED_ROLES: readonly string[] = [
 // The two proxies outside this table (InputVerifier, CleartextDB) are byte-identical across the two
 // generations, so the op list leaves them alone; the engine derives them, and one create per op.
 
-const REPORT_STEPS: ReadonlyArray<{ readonly label: string; readonly title: string }> = [
-  { label: 'creates', title: 'every CREATE2 through the factory' },
-  { label: 'D', title: 'ACLOwner.upgrade — 7 reinitializations' },
+const REPORT_STEPS: ReadonlyArray<{
+  readonly label: string;
+  readonly title: string;
+}> = [
+  {
+    label: 'creates',
+    title: 'every CREATE2 through the factory',
+  },
+  {
+    label: 'D',
+    title: 'ACLOwner.upgrade — 7 reinitializations',
+  },
 ];
 
 const DEFAULT_CONFIG_NAME = 'upgrade.config.json';
 
-/** `log`, `report` and `progress` read only local files, so they work with no network at all. */
-function needsChain(stage: string): boolean {
+/**
+ * `log`, `report` and `progress` read only local files, so they work with no network at all.
+ */
+function _needsChain(stage: string): boolean {
   return stage !== 'log' && stage !== 'report' && stage !== 'progress';
 }
 
@@ -149,7 +159,7 @@ function needsChain(stage: string): boolean {
  * function of the deployer, so taking it from anywhere but the key itself would let a typo seal a set
  * nobody holds the key to.
  */
-function needsDeployerKey(stage: string): boolean {
+function _needsDeployerKey(stage: string): boolean {
   return stage === 'compute' || stage === 'creates' || stage === 'all';
 }
 
@@ -289,7 +299,11 @@ type MigrationNode = {
   readonly storagePrefix: string;
 };
 
-type PcrValues = { readonly pcr0: string; readonly pcr1: string; readonly pcr2: string };
+type PcrValues = {
+  readonly pcr0: string;
+  readonly pcr1: string;
+  readonly pcr2: string;
+};
 
 type KmsThresholds = {
   readonly publicDecryption: string;
@@ -320,48 +334,52 @@ type PreUpgradeSnapshot = {
   readonly implementation: Readonly<Record<string, string>>;
 };
 
-function previousAbiDir(ctx: Ctx): string {
+function _previousAbiDir(ctx: Ctx): string {
   return ctx.opt.previousAbiDir ?? join(PACKAGE_ROOT, '..', 'v13', 'pkg', 'abi');
 }
 
-function solidityArray(source: string, functionName: string, quoted: boolean): string[] {
+function _solidityArray(source: string, functionName: string, quoted: boolean): string[] {
   const match = new RegExp(`function ${functionName}\\(\\)[\\s\\S]*?\\{([\\s\\S]*?)\\n    \\}`).exec(source);
   const body = match?.[1];
   if (body === undefined) fail(`Error: cannot read ${functionName}() from generated LocalHostBootstrap.sol.`);
-  const values = [...body.matchAll(/out\[\d+\] = ([^;]+);/g)].map((entry) => (entry[1] ?? '').trim());
+  const values = [...body.matchAll(/out\[\d+\] = ([^;]+);/g)].map((entry: RegExpExecArray) => (entry[1] ?? '').trim());
   if (values.length === 0) fail(`Error: ${functionName}() has no entries in generated LocalHostBootstrap.sol.`);
-  return quoted ? values.map((value) => JSON.parse(value) as string) : values;
+  return quoted ? values.map((value: string) => JSON.parse(value) as string) : values;
 }
 
 const LOCAL_HOST_BOOTSTRAP = join(PACKAGE_ROOT, 'pkg', 'forge', 'src', '_internal', 'LocalHostBootstrap.sol');
 
-/** The cleartext `softwareVersion`, read off the generated `KMS_SOFTWARE_VERSION` constant. */
-function defaultSoftwareVersion(): string {
+/**
+ * The cleartext `softwareVersion`, read off the generated `KMS_SOFTWARE_VERSION` constant.
+ */
+function _defaultSoftwareVersion(): string {
   const source = readFileSync(LOCAL_HOST_BOOTSTRAP, 'utf8');
   const match = /constant KMS_SOFTWARE_VERSION = "([^"]+)";/.exec(source);
   if (match?.[1] === undefined) fail('Error: cannot read KMS_SOFTWARE_VERSION from generated LocalHostBootstrap.sol.');
   return match[1];
 }
 
-/** The cleartext CA certificate, read off the generated `KMS_NODE_CA_CERT` bytes constant, as hex. */
-function defaultCaCert(): string {
+/**
+ * The cleartext CA certificate, read off the generated `KMS_NODE_CA_CERT` bytes constant, as hex.
+ */
+function _defaultCaCert(): string {
   const source = readFileSync(LOCAL_HOST_BOOTSTRAP, 'utf8');
   const match = /constant KMS_NODE_CA_CERT = hex"([0-9a-fA-F]*)";/.exec(source);
   if (match?.[1] === undefined) fail('Error: cannot read KMS_NODE_CA_CERT from generated LocalHostBootstrap.sol.');
   return `0x${match[1]}`;
 }
 
-function defaultMigrationNodes(liveSigners: readonly string[]): MigrationNode[] {
+function _defaultMigrationNodes(liveSigners: readonly string[]): MigrationNode[] {
   const source = readFileSync(LOCAL_HOST_BOOTSTRAP, 'utf8');
-  const signers = solidityArray(source, 'kmsSigners', false);
-  const txSenders = solidityArray(source, 'kmsTxSenders', false);
-  const ips = solidityArray(source, 'kmsIpAddresses', true);
-  const urls = solidityArray(source, 'kmsStorageUrls', true);
-  const identities = solidityArray(source, 'kmsMpcIdentities', true);
-  const prefixes = solidityArray(source, 'kmsStoragePrefixes', true);
-  const caCert = defaultCaCert();
-  return liveSigners.map((signer) => {
-    const index = signers.findIndex((candidate) => candidate.toLowerCase() === signer.toLowerCase());
+  const signers = _solidityArray(source, 'kmsSigners', false);
+  const txSenders = _solidityArray(source, 'kmsTxSenders', false);
+  const ips = _solidityArray(source, 'kmsIpAddresses', true);
+  const urls = _solidityArray(source, 'kmsStorageUrls', true);
+  const identities = _solidityArray(source, 'kmsMpcIdentities', true);
+  const prefixes = _solidityArray(source, 'kmsStoragePrefixes', true);
+  const caCert = _defaultCaCert();
+  return liveSigners.map((signer: string) => {
+    const index = signers.findIndex((candidate: string) => candidate.toLowerCase() === signer.toLowerCase());
     if (index < 0) {
       fail(
         `Error: live KMS signer ${signer} is not in LocalHostBootstrap's default signer pool.`,
@@ -396,11 +414,11 @@ function defaultMigrationNodes(liveSigners: readonly string[]): MigrationNode[] 
   });
 }
 
-function isHexBytes(value: unknown): value is string {
+function _isHexBytes(value: unknown): value is string {
   return typeof value === 'string' && /^0x([0-9a-fA-F]{2})*$/.test(value);
 }
 
-function parseBigInt(value: unknown, label: string): bigint {
+function _parseBigInt(value: unknown, label: string): bigint {
   if (typeof value !== 'string' && typeof value !== 'number') fail(`Error: ${label} must be an integer string.`);
   if (typeof value === 'number' && !Number.isSafeInteger(value))
     fail(`Error: ${label} is not a safe JSON integer; quote it.`);
@@ -413,12 +431,16 @@ function parseBigInt(value: unknown, label: string): bigint {
   }
 }
 
-function resolveMigration(
-  ctx: Ctx,
-  liveContextId: bigint,
-  liveSigners: readonly string[],
-  liveThresholds: KmsThresholds,
-): SealedMigration {
+type ResolveMigrationParameters = {
+  readonly ctx: Ctx;
+  readonly liveContextId: bigint;
+  readonly liveSigners: readonly string[];
+  readonly liveThresholds: KmsThresholds;
+};
+
+function _resolveMigration(params: ResolveMigrationParameters): SealedMigration {
+  const { ctx, liveContextId, liveSigners, liveThresholds } = params;
+
   let nodes: readonly MigrationNode[];
   let softwareVersion: string;
   let pcrValues: readonly PcrValues[] = [];
@@ -427,33 +449,37 @@ function resolveMigration(
     const raw = readJson<Record<string, unknown>>(ctx.opt.migrationPath);
     if (raw === null) fail(`Error: migration file not found: ${ctx.opt.migrationPath}`);
     if (!Array.isArray(raw.kmsNodeParams)) fail('Error: migration.kmsNodeParams must be an array.');
-    nodes = raw.kmsNodeParams.map((entry, index) =>
-      parseMigrationNode(entry, `migration.kmsNodeParams[${String(index)}]`),
+    nodes = raw.kmsNodeParams.map((entry: unknown, index: number) =>
+      _parseMigrationNode(entry, `migration.kmsNodeParams[${String(index)}]`),
     );
     if (typeof raw.softwareVersion !== 'string' || raw.softwareVersion === '') {
       fail('Error: migration.softwareVersion must be a non-empty string.');
     }
     softwareVersion = raw.softwareVersion;
     if (!Array.isArray(raw.pcrValues)) fail('Error: migration.pcrValues must be an array (empty for cleartext).');
-    pcrValues = raw.pcrValues.map((entry, index) => {
+    pcrValues = raw.pcrValues.map((entry: unknown, index: number) => {
       const pcr = (typeof entry === 'object' && entry !== null ? entry : {}) as Record<string, unknown>;
-      if (!isHexBytes(pcr.pcr0) || !isHexBytes(pcr.pcr1) || !isHexBytes(pcr.pcr2)) {
+      if (!_isHexBytes(pcr.pcr0) || !_isHexBytes(pcr.pcr1) || !_isHexBytes(pcr.pcr2)) {
         fail(`Error: migration.pcrValues[${String(index)}] must have hex pcr0, pcr1 and pcr2.`);
       }
-      return { pcr0: pcr.pcr0, pcr1: pcr.pcr1, pcr2: pcr.pcr2 };
+      return {
+        pcr0: pcr.pcr0,
+        pcr1: pcr.pcr1,
+        pcr2: pcr.pcr2,
+      };
     });
   } else {
-    nodes = defaultMigrationNodes(liveSigners);
-    softwareVersion = defaultSoftwareVersion();
+    nodes = _defaultMigrationNodes(liveSigners);
+    softwareVersion = _defaultSoftwareVersion();
   }
 
-  const migrationSigners = nodes.map((node) => node.signerAddress);
+  const migrationSigners = nodes.map((node: MigrationNode) => node.signerAddress);
   if (!sameAddressList(migrationSigners, liveSigners)) {
     fail('Error: migration KMS signers do not exactly match the live v13 signer set (including order).');
   }
-  const txSenders = nodes.map((node) => node.txSenderAddress.toLowerCase());
+  const txSenders = nodes.map((node: MigrationNode) => node.txSenderAddress.toLowerCase());
   if (new Set(txSenders).size !== txSenders.length) fail('Error: migration KMS tx-sender addresses must be unique.');
-  if (new Set(nodes.map((node) => node.partyId)).size !== nodes.length) {
+  if (new Set(nodes.map((node: MigrationNode) => node.partyId)).size !== nodes.length) {
     fail('Error: migration KMS party ids must be unique.');
   }
 
@@ -466,8 +492,10 @@ function resolveMigration(
   };
 }
 
-/** One `kmsNodeParams` entry of the migration file, every field checked for shape. */
-function parseMigrationNode(entry: unknown, label: string): MigrationNode {
+/**
+ * One `kmsNodeParams` entry of the migration file, every field checked for shape.
+ */
+function _parseMigrationNode(entry: unknown, label: string): MigrationNode {
   if (typeof entry !== 'object' || entry === null) fail(`Error: ${label} is not an object.`);
   const node = entry as Record<string, unknown>;
   if (!isAddress(node.txSenderAddress) || !isAddress(node.signerAddress)) {
@@ -481,9 +509,9 @@ function parseMigrationNode(entry: unknown, label: string): MigrationNode {
   ) {
     fail(`Error: ${label} has invalid metadata.`);
   }
-  const partyId = parseBigInt(node.partyId, `${label}.partyId`);
+  const partyId = _parseBigInt(node.partyId, `${label}.partyId`);
   if (partyId > 0x7fffffffn) fail(`Error: ${label}.partyId does not fit int32.`);
-  if (!isHexBytes(node.caCert)) fail(`Error: ${label}.caCert must be hex bytes ("0x" when empty).`);
+  if (!_isHexBytes(node.caCert)) fail(`Error: ${label}.caCert must be hex bytes ("0x" when empty).`);
   return {
     txSenderAddress: node.txSenderAddress,
     signerAddress: node.signerAddress,
@@ -510,10 +538,10 @@ function parseMigrationNode(entry: unknown, label: string): MigrationNode {
  * reading from a DIFFERENT contract than the one being checked, which is what makes it a check rather
  * than a tautology.
  */
-function validateExisting(ctx: Ctx): void {
+function _validateExisting(ctx: Ctx): void {
   const existing = ctx.opt.existing;
 
-  const missing = PREVIOUS_ROLES.filter((role) => (existing[role] ?? '') === '');
+  const missing = PREVIOUS_ROLES.filter((role: string) => (existing[role] ?? '') === '');
   if (missing.length > 0) {
     const previous = ctx.opt.previousManifest;
     const fromManifest =
@@ -522,7 +550,7 @@ function validateExisting(ctx: Ctx): void {
         : ['', `       --previous-manifest supplied ${String(Object.keys(previous.address).length)} of them.`];
     fail(
       `Error: the live stack is not fully specified — ${String(missing.length)} of ${String(PREVIOUS_ROLES.length)} addresses missing:`,
-      ...missing.map((role) => `         ${existingFlagFor(role)}  (${role})`),
+      ...missing.map((role: string) => `         ${existingFlagFor(role)}  (${role})`),
       ...fromManifest,
       '',
       `       Put them in the "existing" block of ${DEFAULT_CONFIG_NAME}, or pass the flags. An upgrade`,
@@ -538,13 +566,19 @@ function validateExisting(ctx: Ctx): void {
 
   say('  🔬 validating the live stack');
 
-  // Where the address under test came from, so the transcript records the seal's provenance and not
-  // just its content. `?` for a role no layer supplied — the missing gate above has already failed.
+  /**
+   * Where the address under test came from, so the transcript records the seal's provenance and not
+   * just its content. `?` for a role no layer supplied — the missing gate above has already failed.
+   */
   const from = (role: string): string => `[${ctx.opt.existingSource[role] ?? '?'}]`;
 
   let bad = 0;
   const expect = (role: string, target: string, sig: string, source: string): void => {
-    const got = callAddress(ctx, target, sig);
+    const got = callAddress({
+      ctx,
+      target,
+      sig,
+    });
     const want = at(role);
     if (got === null) {
       say(`    ?    ${pad(role, ROLE_WIDTH)} ${source} did not answer — is that address a live v13 contract?`);
@@ -594,7 +628,11 @@ function validateExisting(ctx: Ctx): void {
 
   // --admin is verified, never set. The upgrade must not move ownership, so a mismatch here means
   // the operator believes something false about who controls the stack.
-  const liveAdmin = callAddress(ctx, aclOwner, 'owner()(address)');
+  const liveAdmin = callAddress({
+    ctx,
+    target: aclOwner,
+    sig: 'owner()(address)',
+  });
   if (liveAdmin?.toLowerCase() !== ctx.opt.admin.toLowerCase()) {
     say(
       `    FAIL ${pad('ACLOwner.owner (--admin)', ROLE_WIDTH)} chain says ${liveAdmin ?? '(no answer)'}, you passed ${ctx.opt.admin}`,
@@ -612,8 +650,16 @@ function validateExisting(ctx: Ctx): void {
   const kms = at('KMS_VERIFIER_ADDRESS');
   const kmsCode = capture('cast', ['code', kms, '--rpc-url', ctx.opt.rpcUrl]);
   const kmsVersion = callString(ctx, kms, 'getVersion()(string)');
-  const kmsSigners = callAddresses(ctx, kms, 'getKmsSigners()(address[])');
-  const kmsThreshold = callUint(ctx, kms, 'getThreshold()(uint256)');
+  const kmsSigners = callAddresses({
+    ctx,
+    target: kms,
+    sig: 'getKmsSigners()(address[])',
+  });
+  const kmsThreshold = callUint({
+    ctx,
+    target: kms,
+    sig: 'getThreshold()(uint256)',
+  });
   const domain = capture('cast', [
     'call',
     kms,
@@ -653,7 +699,11 @@ function validateExisting(ctx: Ctx): void {
     }
     say(`    ok   ${pad(role, ROLE_WIDTH)} reports ${got} — WEAK: not corroborated by wiring  ${from(role)}`);
   };
-  const pcSigners = callAddresses(ctx, at('PROTOCOL_CONFIG_ADDRESS'), 'getKmsSigners()(address[])');
+  const pcSigners = callAddresses({
+    ctx,
+    target: at('PROTOCOL_CONFIG_ADDRESS'),
+    sig: 'getKmsSigners()(address[])',
+  });
   weak(
     'PROTOCOL_CONFIG_ADDRESS',
     PREVIOUS_VERSIONS.protocolConfig,
@@ -686,7 +736,7 @@ function validateExisting(ctx: Ctx): void {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-function safeNumber(value: bigint, label: string): number {
+function _safeNumber(value: bigint, label: string): number {
   if (value > BigInt(Number.MAX_SAFE_INTEGER)) fail(`Error: ${label} exceeds JavaScript's safe integer range.`);
   return Number(value);
 }
@@ -696,14 +746,34 @@ function safeNumber(value: bigint, label: string): number {
  * the migration they seed, and every `<vN-1>` getter (the survey verify compares against). The engine adds the
  * block, the admin, the handles and every proxy's implementation.
  */
-function snapshotExtras(ctx: Ctx, blockNumber: number): Readonly<Record<string, unknown>> {
+function _snapshotExtras(ctx: Ctx, blockNumber: number): Readonly<Record<string, unknown>> {
   const pc = ctx.opt.existing.PROTOCOL_CONFIG_ADDRESS ?? '';
   const inputVerifier = ctx.opt.existing.INPUT_VERIFIER_ADDRESS ?? '';
-  const kmsSigners = callAddresses(ctx, pc, 'getKmsSigners()(address[])', blockNumber);
-  const kmsThresholds = readKmsThresholds(ctx, pc, blockNumber);
-  const kmsContextId = callUint(ctx, pc, 'getCurrentKmsContextId()(uint256)', blockNumber);
-  const coprocessorSigners = callAddresses(ctx, inputVerifier, 'getCoprocessorSigners()(address[])', blockNumber);
-  const coprocessorThreshold = callUint(ctx, inputVerifier, 'getThreshold()(uint256)', blockNumber);
+  const kmsSigners = callAddresses({
+    ctx,
+    target: pc,
+    sig: 'getKmsSigners()(address[])',
+    block: blockNumber,
+  });
+  const kmsThresholds = _readKmsThresholds(ctx, pc, blockNumber);
+  const kmsContextId = callUint({
+    ctx,
+    target: pc,
+    sig: 'getCurrentKmsContextId()(uint256)',
+    block: blockNumber,
+  });
+  const coprocessorSigners = callAddresses({
+    ctx,
+    target: inputVerifier,
+    sig: 'getCoprocessorSigners()(address[])',
+    block: blockNumber,
+  });
+  const coprocessorThreshold = callUint({
+    ctx,
+    target: inputVerifier,
+    sig: 'getThreshold()(uint256)',
+    block: blockNumber,
+  });
   if (
     kmsSigners === null ||
     kmsThresholds === null ||
@@ -713,22 +783,44 @@ function snapshotExtras(ctx: Ctx, blockNumber: number): Readonly<Record<string, 
   ) {
     fail('Error: could not capture the pre-upgrade authority and signer snapshot.');
   }
-  say(`    every v13 zero-argument getter, from ${previousAbiDir(ctx)}`);
-  const readings = surveyStack(ctx, previousAbiDir(ctx), 'v13', blockNumber);
+  say(`    every v13 zero-argument getter, from ${_previousAbiDir(ctx)}`);
+  const readings = surveyStack({
+    ctx,
+    dir: _previousAbiDir(ctx),
+    generationLabel: 'v13',
+    block: blockNumber,
+  });
   say(`    ${String(Object.keys(readings).length)} getter readings captured at block ${String(blockNumber)}`);
 
-  const migration = resolveMigration(ctx, kmsContextId, kmsSigners, kmsThresholds);
-  requireMigrationNodesMatchLive(ctx, pc, migration, blockNumber);
+  const migration = _resolveMigration({
+    ctx,
+    liveContextId: kmsContextId,
+    liveSigners: kmsSigners,
+    liveThresholds: kmsThresholds,
+  });
+  _requireMigrationNodesMatchLive({
+    ctx,
+    pc,
+    migration,
+    block: blockNumber,
+  });
 
   return {
     readings,
     kmsSigners,
     kmsThresholds,
     coprocessorSigners,
-    coprocessorThreshold: safeNumber(coprocessorThreshold, 'coprocessor threshold'),
+    coprocessorThreshold: _safeNumber(coprocessorThreshold, 'coprocessor threshold'),
     migration,
   };
 }
+
+type RequireMigrationNodesMatchLiveParameters = {
+  readonly ctx: Ctx;
+  readonly pc: string;
+  readonly migration: SealedMigration;
+  readonly block: number;
+};
 
 /**
  * The four node fields `<vN-1>` stores — tx sender, signer, ip, storage url — must be exactly what the live context
@@ -737,7 +829,9 @@ function snapshotExtras(ctx: Ctx, blockNumber: number): Readonly<Record<string, 
  * `getKmsNodesForContext` return data against `cast abi-encode` of the same four fields from the migration.
  * FhevmUpgradeBase._migrationNodesMatch repeats this at precheck, materialize and verify.
  */
-function requireMigrationNodesMatchLive(ctx: Ctx, pc: string, migration: SealedMigration, block: number): void {
+function _requireMigrationNodesMatchLive(params: RequireMigrationNodesMatchLiveParameters): void {
+  const { ctx, pc, migration, block } = params;
+
   const sig = 'getKmsNodesForContext(uint256)';
   const live = capture('cast', [
     'call',
@@ -750,7 +844,7 @@ function requireMigrationNodesMatchLive(ctx: Ctx, pc: string, migration: SealedM
   ]);
   if (!live.ok || live.stdout === '') fail('Error: could not read the live v13 KMS nodes (getKmsNodesForContext).');
   const tuples = migration.kmsNodeParams.map(
-    (node) =>
+    (node: MigrationNode) =>
       `(${node.txSenderAddress},${node.signerAddress},${JSON.stringify(node.ipAddress)},${JSON.stringify(node.storageUrl)})`,
   );
   const sealed = capture('cast', ['abi-encode', 'f((address,address,string,string)[])', `[${tuples.join(',')}]`]);
@@ -765,18 +859,31 @@ function requireMigrationNodesMatchLive(ctx: Ctx, pc: string, migration: SealedM
   }
 }
 
-/** The four per-operation KMS thresholds of the live `ProtocolConfig`, or null if any is unreadable. */
-function readKmsThresholds(ctx: Ctx, pc: string, block?: number): KmsThresholds | null {
-  const read = (getter: string): string | null => callUint(ctx, pc, `${getter}()(uint256)`, block)?.toString() ?? null;
+/**
+ * The four per-operation KMS thresholds of the live `ProtocolConfig`, or null if any is unreadable.
+ */
+function _readKmsThresholds(ctx: Ctx, pc: string, block?: number): KmsThresholds | null {
+  const read = (getter: string): string | null =>
+    callUint({
+      ctx,
+      target: pc,
+      sig: `${getter}()(uint256)`,
+      block,
+    })?.toString() ?? null;
   const publicDecryption = read('getPublicDecryptionThreshold');
   const userDecryption = read('getUserDecryptionThreshold');
   const kmsGen = read('getKmsGenThreshold');
   const mpc = read('getMpcThreshold');
   if (publicDecryption === null || userDecryption === null || kmsGen === null || mpc === null) return null;
-  return { publicDecryption, userDecryption, kmsGen, mpc };
+  return {
+    publicDecryption,
+    userDecryption,
+    kmsGen,
+    mpc,
+  };
 }
 
-function sealedMigrationEnv(ctx: Ctx): NodeJS.ProcessEnv {
+function _sealedMigrationEnv(ctx: Ctx): NodeJS.ProcessEnv {
   const manifest = readJson<{ readonly preUpgrade?: PreUpgradeSnapshot }>(manifestPath(ctx));
   const snapshot = manifest?.preUpgrade;
   if (snapshot === undefined) fail('Error: manifest has no sealed preUpgrade snapshot; run compute again.');
@@ -791,7 +898,7 @@ function sealedMigrationEnv(ctx: Ctx): NodeJS.ProcessEnv {
     FHEVM_MIGRATION_SOFTWARE_VERSION: migration.softwareVersion,
     FHEVM_MIGRATION_PCR_COUNT: String(migration.pcrValues.length),
   };
-  migration.kmsNodeParams.forEach((node, i) => {
+  migration.kmsNodeParams.forEach((node: MigrationNode, i: number) => {
     const prefix = `FHEVM_MIGRATION_NODE_${String(i)}`;
     env[`${prefix}_TX_SENDER`] = node.txSenderAddress;
     env[`${prefix}_SIGNER`] = node.signerAddress;
@@ -802,7 +909,7 @@ function sealedMigrationEnv(ctx: Ctx): NodeJS.ProcessEnv {
     env[`${prefix}_CA_CERT`] = node.caCert;
     env[`${prefix}_STORAGE_PREFIX`] = node.storagePrefix;
   });
-  migration.pcrValues.forEach((pcr, i) => {
+  migration.pcrValues.forEach((pcr: PcrValues, i: number) => {
     env[`FHEVM_MIGRATION_PCR_${String(i)}_0`] = pcr.pcr0;
     env[`FHEVM_MIGRATION_PCR_${String(i)}_1`] = pcr.pcr1;
     env[`FHEVM_MIGRATION_PCR_${String(i)}_2`] = pcr.pcr2;
@@ -824,15 +931,19 @@ const MAY_CHANGE = new Set([
   'HCULimit.getBlockMeter',
 ]);
 
-function verifySurveyAndHandles(ctx: Ctx): void {
+function _verifySurveyAndHandles(ctx: Ctx): void {
   const manifest = readJson<{ readonly preUpgrade?: PreUpgradeSnapshot }>(manifestPath(ctx));
   const before = manifest?.preUpgrade;
   if (before === undefined) fail('Error: manifest has no pre-upgrade snapshot.');
-  const after = surveyStack(ctx, previousAbiDir(ctx), 'v13');
+  const after = surveyStack({
+    ctx,
+    dir: _previousAbiDir(ctx),
+    generationLabel: 'v13',
+  });
 
-  const vanished = Object.keys(before.readings).filter((key) => !(key in after));
+  const vanished = Object.keys(before.readings).filter((key: string) => !(key in after));
   if (vanished.length > 0)
-    fail('Error: getters vanished after the upgrade:', ...vanished.map((key) => `       ${key}`));
+    fail('Error: getters vanished after the upgrade:', ...vanished.map((key: string) => `       ${key}`));
 
   const changed: string[] = [];
   for (const [key, was] of Object.entries(before.readings)) {
@@ -840,11 +951,11 @@ function verifySurveyAndHandles(ctx: Ctx): void {
     if (!MAY_CHANGE.has(key) && now !== was) changed.push(`${key}: ${was} -> ${String(now)}`);
   }
   if (changed.length > 0)
-    fail('Error: readable values changed outside the allow-list:', ...changed.map((v) => `       ${v}`));
+    fail('Error: readable values changed outside the allow-list:', ...changed.map((v: string) => `       ${v}`));
 
-  const unused = [...MAY_CHANGE].filter((key) => key in before.readings && before.readings[key] === after[key]);
+  const unused = [...MAY_CHANGE].filter((key: string) => key in before.readings && before.readings[key] === after[key]);
   if (unused.length > 0)
-    fail('Error: survey allow-list entries did not change:', ...unused.map((key) => `       ${key}`));
+    fail('Error: survey allow-list entries did not change:', ...unused.map((key: string) => `       ${key}`));
   say(`    ok   ${String(Object.keys(before.readings).length)} v13 getter readings survived`);
 
   verifySealedHandles(ctx, before.handles);
@@ -866,10 +977,10 @@ function verifySurveyAndHandles(ctx: Ctx): void {
  * ProtocolConfig plus `--migration` or the package defaults — and printed as a preview, so an operator
  * can see what WOULD be sealed before anything is. `precheck` prints the same values at send time.
  */
-function stageParams(ctx: Ctx): void {
+function _stageParams(ctx: Ctx): void {
   const manifest = readJson<{ readonly preUpgrade?: PreUpgradeSnapshot }>(manifestPath(ctx));
   const sealed = manifest?.preUpgrade?.migration;
-  const migration = sealed ?? previewMigration(ctx);
+  const migration = sealed ?? _previewMigration(ctx);
   say(
     sealed === undefined
       ? `🧬  init parameters  ${ctx.opt.deploymentId}  PREVIEW: not sealed yet, resolved as compute would`
@@ -878,7 +989,7 @@ function stageParams(ctx: Ctx): void {
   );
   say('  ProtocolConfig.reinitializeV2(kmsNodeParams, softwareVersion, pcrValues)', '');
   say(`  live contextId     ${migration.existingContextId}   <- not an argument; stays on chain`);
-  migration.kmsNodeParams.forEach((node, i) => {
+  migration.kmsNodeParams.forEach((node: MigrationNode, i: number) => {
     say(
       `  kmsNodeParams[${String(i)}]`,
       `    signerAddress    ${node.signerAddress}   <- read off the live v13 ProtocolConfig`,
@@ -905,19 +1016,34 @@ function stageParams(ctx: Ctx): void {
   );
 }
 
-/** What `compute` would seal right now: the live ProtocolConfig, plus the migration file or the defaults. */
-function previewMigration(ctx: Ctx): SealedMigration {
+/**
+ * What `compute` would seal right now: the live ProtocolConfig, plus the migration file or the defaults.
+ */
+function _previewMigration(ctx: Ctx): SealedMigration {
   const pc = ctx.opt.existing.PROTOCOL_CONFIG_ADDRESS ?? '';
   if (pc === '')
     fail('Error: PROTOCOL_CONFIG_ADDRESS is not known - pass --previous-manifest, --protocol-config or a config file.');
-  const signers = callAddresses(ctx, pc, 'getKmsSigners()(address[])');
-  const thresholds = readKmsThresholds(ctx, pc);
-  const contextId = callUint(ctx, pc, 'getCurrentKmsContextId()(uint256)');
+  const signers = callAddresses({
+    ctx,
+    target: pc,
+    sig: 'getKmsSigners()(address[])',
+  });
+  const thresholds = _readKmsThresholds(ctx, pc);
+  const contextId = callUint({
+    ctx,
+    target: pc,
+    sig: 'getCurrentKmsContextId()(uint256)',
+  });
   if (signers === null || thresholds === null || contextId === null) {
     fail(`Error: ${pc} did not answer as a live v13 ProtocolConfig.`);
   }
   say(`  source  ${ctx.opt.migrationPath ?? 'package defaults (no --migration)'}`, `  live    ${pc} (ProtocolConfig)`);
-  return resolveMigration(ctx, contextId, signers, thresholds);
+  return _resolveMigration({
+    ctx,
+    liveContextId: contextId,
+    liveSigners: signers,
+    liveThresholds: thresholds,
+  });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -932,8 +1058,8 @@ const UPGRADE_FLOW: Flow = {
   stages: ALL_STAGES,
   runOrder: RUN_ORDER,
   reportSteps: REPORT_STEPS,
-  needsChain,
-  needsDeployerKey,
+  needsChain: _needsChain,
+  needsDeployerKey: _needsDeployerKey,
   adminSendingStages: ['materialize'],
   readOnlyStages: ['precheck', 'verify', 'explorers', 'status'],
   existingRoles: PREVIOUS_ROLES,
@@ -954,13 +1080,19 @@ const UPGRADE_ADAPTER: RepointAdapter = {
   },
   computeTitle: '🍟 Compute: 2 passes, 1 rebuild',
   repointed: () => UPGRADED_ROLES,
-  validateLive: { label: 'validate the eleven live addresses against the stack', run: validateExisting },
-  snapshotExtras,
-  sealedEnv: sealedMigrationEnv,
-  verifyExtras: { label: 'survey: every v13 getter and every sealed handle', run: verifySurveyAndHandles },
+  validateLive: {
+    label: 'validate the eleven live addresses against the stack',
+    run: _validateExisting,
+  },
+  snapshotExtras: _snapshotExtras,
+  sealedEnv: _sealedMigrationEnv,
+  verifyExtras: {
+    label: 'survey: every v13 getter and every sealed handle',
+    run: _verifySurveyAndHandles,
+  },
   addressesHeader: '// The live v13 addresses, which v14 keeps. Generated; do not edit.',
   eventKind: 'upgrade',
-  extraStages: { params: stageParams },
+  extraStages: { params: _stageParams },
 };
 
 await runRepointCli(UPGRADE_ADAPTER);

@@ -4,6 +4,7 @@
 // granted under a symlinked name (macOS's `/tmp`, really `/private/tmp`) was refused under its real one:
 // "vm.writeFile: the path … is not allowed". No forge here: the property is the path the tool hands to it.
 
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,10 +12,13 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { canonicalPath, resolveOutDir } from '../create2-deploy/ts/common.ts';
 
-void test('an out dir reached through a symlink resolves to its real path', (t) => {
+void test('an out dir reached through a symlink resolves to its real path', (t: TestContext) => {
   const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'create2-out-dir-')));
   t.after(() => {
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratch, {
+      recursive: true,
+      force: true,
+    });
   });
   const real = join(scratch, 'real');
   const link = join(scratch, 'link');

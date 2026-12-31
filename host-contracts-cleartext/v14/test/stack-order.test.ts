@@ -44,7 +44,7 @@ import { PACKAGE_ROOT_ABS_PATH } from '../internal/constants.ts';
  * is the implementation deployed behind the `FHEVM_EXECUTOR` proxy — and a comparison keyed on the
  * implementation name would report those three as mismatches in every layer that names the proxy.
  */
-function canonicalRole(name: string): string {
+function _canonicalRole(name: string): string {
   const snake = name
     .replace(/_?(ADDRESS|CREATION_CODE)$/, '')
     .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
@@ -63,20 +63,48 @@ function canonicalRole(name: string): string {
 }
 
 /** Every layer that chooses an implementation, for the guard below. */
-const DEPLOY_LAYER_FILES: ReadonlyArray<{ readonly label: string; readonly path: string; readonly optional?: true }> = [
-  { label: 'pkg/ts/deploy.ts', path: 'pkg/ts/deploy.ts' },
+const DEPLOY_LAYER_FILES: ReadonlyArray<{
+  readonly label: string;
+  readonly path: string;
+  readonly optional?: true;
+}> = [
+  {
+    label: 'pkg/ts/deploy.ts',
+    path: 'pkg/ts/deploy.ts',
+  },
   // Not a deploy layer, but it names the same artifacts to CHECK a deployed stack: pointed at the plain
   // contract it would verify the wrong ABI and pass. It was the one layer the HCU-limit switch missed by
   // hand, which is why it is in this list now.
-  { label: 'pkg/ts/verify.ts', path: 'pkg/ts/verify.ts' },
-  { label: 'pkg/forge/src/LibForgeFhevmStack.sol', path: 'pkg/forge/src/LibForgeFhevmStack.sol' },
-  { label: 'pkg/forge/script/FhevmDeployScript.s.sol', path: 'pkg/forge/script/FhevmDeployScript.s.sol' },
-  { label: 'pkg/forge/script/DeployLocalStack.s.sol', path: 'pkg/forge/script/DeployLocalStack.s.sol' },
-  { label: 'create2-deploy/script/FhevmCreate2Base.s.sol', path: 'create2-deploy/script/FhevmCreate2Base.s.sol' },
-  { label: 'scripts/anvil-lib.sh', path: 'scripts/anvil-lib.sh' },
+  {
+    label: 'pkg/ts/verify.ts',
+    path: 'pkg/ts/verify.ts',
+  },
+  {
+    label: 'pkg/forge/src/LibForgeFhevmStack.sol',
+    path: 'pkg/forge/src/LibForgeFhevmStack.sol',
+  },
+  {
+    label: 'pkg/forge/script/FhevmDeployScript.s.sol',
+    path: 'pkg/forge/script/FhevmDeployScript.s.sol',
+  },
+  {
+    label: 'pkg/forge/script/DeployLocalStack.s.sol',
+    path: 'pkg/forge/script/DeployLocalStack.s.sol',
+  },
+  {
+    label: 'create2-deploy/script/FhevmCreate2Base.s.sol',
+    path: 'create2-deploy/script/FhevmCreate2Base.s.sol',
+  },
+  {
+    label: 'scripts/anvil-lib.sh',
+    path: 'scripts/anvil-lib.sh',
+  },
   // The upgrade path deploys fresh implementations too. Left out at first, and it was the one layer
   // still reaching for the plain ACL — an upgraded stack would have lost the marker it deployed with.
-  { label: 'pkg/ts/upgrade.ts', path: 'pkg/ts/upgrade.ts' },
+  {
+    label: 'pkg/ts/upgrade.ts',
+    path: 'pkg/ts/upgrade.ts',
+  },
   // The re-point engine's forge base: every flow that re-points a live stack (upgrade, hotfix) creates through it.
   {
     label: 'create2-deploy/script/repoint/FhevmRepointBase.s.sol',
@@ -92,12 +120,23 @@ const DEPLOY_LAYER_FILES: ReadonlyArray<{ readonly label: string; readonly path:
   },
 ];
 
-function read(relativePath: string): string {
+function _read(relativePath: string): string {
   return readFileSync(join(PACKAGE_ROOT_ABS_PATH, relativePath), 'utf8');
 }
 
-/** The text between two markers, so a scan cannot wander into an unrelated list in the same file. */
-function section(source: string, start: string, end: string, label: string): string {
+type SectionParameters = {
+  readonly source: string;
+  readonly start: string;
+  readonly end: string;
+  readonly label: string;
+};
+
+/**
+ * The text between two markers, so a scan cannot wander into an unrelated list in the same file.
+ */
+function _section(params: SectionParameters): string {
+  const { source, start, end, label } = params;
+
   const from = source.indexOf(start);
   assert.notEqual(from, -1, `${label}: could not find the start marker ${JSON.stringify(start)}`);
   const to = source.indexOf(end, from + start.length);
@@ -105,11 +144,11 @@ function section(source: string, start: string, end: string, label: string): str
   return source.slice(from, to);
 }
 
-function matchAll(source: string, pattern: RegExp, label: string): string[] {
-  const found = [...source.matchAll(pattern)].map((m) => {
+function _matchAll(source: string, pattern: RegExp, label: string): string[] {
+  const found = [...source.matchAll(pattern)].map((m: RegExpExecArray) => {
     const captured = m[1];
     assert.ok(captured !== undefined, `${label}: pattern matched with no capture group`);
-    return canonicalRole(captured);
+    return _canonicalRole(captured);
   });
   assert.ok(found.length > 0, `${label}: found no entries — the file's shape changed, so this scan is blind`);
   return found;
@@ -117,28 +156,33 @@ function matchAll(source: string, pattern: RegExp, label: string): string[] {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Source of truth for the comparison: the TypeScript deploy, which the whole package is built around. */
-function tsDeployOrder(): string[] {
-  const targets = section(
-    read('pkg/ts/deploy.ts'),
-    'const targets: readonly UpgradeTarget[] = [',
-    '\n  ];',
-    'pkg/ts/deploy.ts',
-  );
-  return matchAll(targets, /contractName: '([A-Za-z0-9]+)'/g, 'pkg/ts/deploy.ts');
+/**
+ * Source of truth for the comparison: the TypeScript deploy, which the whole package is built around.
+ */
+function _tsDeployOrder(): string[] {
+  const targets = _section({
+    source: _read('pkg/ts/deploy.ts'),
+    start: 'const targets: readonly UpgradeTarget[] = [',
+    end: '\n  ];',
+    label: 'pkg/ts/deploy.ts',
+  });
+  return _matchAll(targets, /contractName: '([A-Za-z0-9]+)'/g, 'pkg/ts/deploy.ts');
 }
 
-const LAYERS: ReadonlyArray<{ readonly label: string; readonly order: () => string[] }> = [
+const LAYERS: ReadonlyArray<{
+  readonly label: string;
+  readonly order: () => string[];
+}> = [
   {
     label: 'pkg/forge/src/LibForgeFhevmStack.sol',
     order: () =>
-      matchAll(
-        section(
-          read('pkg/forge/src/LibForgeFhevmStack.sol'),
-          'implementations[0] =',
-          '\n    }',
-          'LibForgeFhevmStack.sol',
-        ),
+      _matchAll(
+        _section({
+          source: _read('pkg/forge/src/LibForgeFhevmStack.sol'),
+          start: 'implementations[0] =',
+          end: '\n    }',
+          label: 'LibForgeFhevmStack.sol',
+        }),
         /_create\(([A-Z0-9_]+)_CREATION_CODE/g,
         'pkg/forge/src/LibForgeFhevmStack.sol',
       ),
@@ -146,13 +190,13 @@ const LAYERS: ReadonlyArray<{ readonly label: string; readonly order: () => stri
   {
     label: 'pkg/forge/script/FhevmDeployScript.s.sol',
     order: () =>
-      matchAll(
-        section(
-          read('pkg/forge/script/FhevmDeployScript.s.sol'),
-          'ACLOwner.Op[] memory ops = new ACLOwner.Op[](PROXY_COUNT);',
-          'aclOwner.upgrade(ops);',
-          'FhevmDeployScript.s.sol',
-        ),
+      _matchAll(
+        _section({
+          source: _read('pkg/forge/script/FhevmDeployScript.s.sol'),
+          start: 'ACLOwner.Op[] memory ops = new ACLOwner.Op[](PROXY_COUNT);',
+          end: 'aclOwner.upgrade(ops);',
+          label: 'FhevmDeployScript.s.sol',
+        }),
         /address\(new ([A-Za-z0-9]+)\(\)\)/g,
         'pkg/forge/script/FhevmDeployScript.s.sol',
       ),
@@ -160,13 +204,13 @@ const LAYERS: ReadonlyArray<{ readonly label: string; readonly order: () => stri
   {
     label: 'pkg/forge/script/DeployLocalStack.s.sol',
     order: () =>
-      matchAll(
-        section(
-          read('pkg/forge/script/DeployLocalStack.s.sol'),
-          'ACLOwner.Op[] memory ops = new ACLOwner.Op[](PROXY_COUNT);',
-          'upgrade(ops)',
-          'DeployLocalStack.s.sol',
-        ),
+      _matchAll(
+        _section({
+          source: _read('pkg/forge/script/DeployLocalStack.s.sol'),
+          start: 'ACLOwner.Op[] memory ops = new ACLOwner.Op[](PROXY_COUNT);',
+          end: 'upgrade(ops)',
+          label: 'DeployLocalStack.s.sol',
+        }),
         /_create\(([A-Z0-9_]+)_CREATION_CODE/g,
         'pkg/forge/script/DeployLocalStack.s.sol',
       ),
@@ -174,13 +218,13 @@ const LAYERS: ReadonlyArray<{ readonly label: string; readonly order: () => stri
   {
     label: 'create2-deploy/script/FhevmCreate2Base.s.sol',
     order: () =>
-      matchAll(
-        section(
-          read('create2-deploy/script/FhevmCreate2Base.s.sol'),
-          'function _implArtifact(',
-          'implementation index out of range',
-          'FhevmCreate2Base.s.sol',
-        ),
+      _matchAll(
+        _section({
+          source: _read('create2-deploy/script/FhevmCreate2Base.s.sol'),
+          start: 'function _implArtifact(',
+          end: 'implementation index out of range',
+          label: 'FhevmCreate2Base.s.sol',
+        }),
         /:([A-Za-z0-9]+)";/g,
         'create2-deploy/script/FhevmCreate2Base.s.sol',
       ),
@@ -188,8 +232,13 @@ const LAYERS: ReadonlyArray<{ readonly label: string; readonly order: () => stri
   {
     label: 'scripts/anvil-lib.sh',
     order: () =>
-      matchAll(
-        section(read('scripts/anvil-lib.sh'), 'ops="[($ACL_ADDRESS', ']"', 'anvil-lib.sh'),
+      _matchAll(
+        _section({
+          source: _read('scripts/anvil-lib.sh'),
+          start: 'ops="[($ACL_ADDRESS',
+          end: ']"',
+          label: 'anvil-lib.sh',
+        }),
         /\(\$([A-Z0-9_]+)_ADDRESS,/g,
         'scripts/anvil-lib.sh',
       ),
@@ -199,7 +248,7 @@ const LAYERS: ReadonlyArray<{ readonly label: string; readonly order: () => stri
 ////////////////////////////////////////////////////////////////////////////////
 
 void test('every deploy layer materializes the same proxies in the same order', () => {
-  const expected = tsDeployOrder();
+  const expected = _tsDeployOrder();
 
   for (const layer of LAYERS) {
     assert.deepEqual(
@@ -217,13 +266,18 @@ void test('every deploy layer materializes the same proxies in the same order', 
 void test('the create2 role table agrees with the deploy order', () => {
   // _allProxyRoles() is ACL followed by _sharedProxyRoles(), and its POSITIONS are what
   // MaterializeInitData.initData(i) and _implArtifact(i) are indexed by — so it has to match too.
-  const base = read('create2-deploy/script/FhevmCreate2Base.s.sol');
-  const shared = matchAll(
-    section(base, 'function _sharedProxyRoles()', '\n    }', 'FhevmCreate2Base _sharedProxyRoles'),
+  const base = _read('create2-deploy/script/FhevmCreate2Base.s.sol');
+  const shared = _matchAll(
+    _section({
+      source: base,
+      start: 'function _sharedProxyRoles()',
+      end: '\n    }',
+      label: 'FhevmCreate2Base _sharedProxyRoles',
+    }),
     /R_([A-Z0-9_]+);/g,
     'FhevmCreate2Base _sharedProxyRoles',
   );
-  assert.deepEqual(['ACL', ...shared], tsDeployOrder(), 'the create2 role table must match the deploy order');
+  assert.deepEqual(['ACL', ...shared], _tsDeployOrder(), 'the create2 role table must match the deploy order');
 });
 
 /**
@@ -239,24 +293,51 @@ void test('the create2 role table agrees with the deploy order', () => {
  */
 const PLAIN_CONTRACTS: ReadonlyArray<{
   readonly role: string;
-  readonly forbidden: ReadonlyArray<{ readonly pattern: RegExp; readonly what: string }>;
+  readonly forbidden: ReadonlyArray<{
+    readonly pattern: RegExp;
+    readonly what: string;
+  }>;
 }> = [
   {
     role: 'ACL',
     forbidden: [
-      { pattern: /(?<![A-Za-z_])ACL_CREATION_CODE/, what: 'the plain ACL bytecode blob' },
-      { pattern: /new ACL\(\)/, what: 'a direct `new ACL()`' },
-      { pattern: /contracts\/ACL\.sol:ACL\b/, what: 'the ACL.sol forge artifact' },
-      { pattern: /artifacts\/ACL\.(?:js|ts)\b/, what: 'the ACL TypeScript artifact' },
+      {
+        pattern: /(?<![A-Za-z_])ACL_CREATION_CODE/,
+        what: 'the plain ACL bytecode blob',
+      },
+      {
+        pattern: /new ACL\(\)/,
+        what: 'a direct `new ACL()`',
+      },
+      {
+        pattern: /contracts\/ACL\.sol:ACL\b/,
+        what: 'the ACL.sol forge artifact',
+      },
+      {
+        pattern: /artifacts\/ACL\.(?:js|ts)\b/,
+        what: 'the ACL TypeScript artifact',
+      },
     ],
   },
   {
     role: 'HCULimit',
     forbidden: [
-      { pattern: /(?<![A-Za-z_])HCU_LIMIT_CREATION_CODE/, what: 'the plain HCULimit bytecode blob' },
-      { pattern: /new HCULimit\(\)/, what: 'a direct `new HCULimit()`' },
-      { pattern: /contracts\/HCULimit\.sol:HCULimit\b/, what: 'the HCULimit.sol forge artifact' },
-      { pattern: /artifacts\/HCULimit\.(?:js|ts)\b/, what: 'the HCULimit TypeScript artifact' },
+      {
+        pattern: /(?<![A-Za-z_])HCU_LIMIT_CREATION_CODE/,
+        what: 'the plain HCULimit bytecode blob',
+      },
+      {
+        pattern: /new HCULimit\(\)/,
+        what: 'a direct `new HCULimit()`',
+      },
+      {
+        pattern: /contracts\/HCULimit\.sol:HCULimit\b/,
+        what: 'the HCULimit.sol forge artifact',
+      },
+      {
+        pattern: /artifacts\/HCULimit\.(?:js|ts)\b/,
+        what: 'the HCULimit TypeScript artifact',
+      },
     ],
   },
 ];
@@ -265,7 +346,7 @@ void test('no deploy layer deploys a plain upstream contract', () => {
   const offences: string[] = [];
   for (const { label, path, optional } of DEPLOY_LAYER_FILES) {
     if (optional === true && !existsSync(join(PACKAGE_ROOT_ABS_PATH, path))) continue;
-    const source = read(path);
+    const source = _read(path);
     for (const { role, forbidden } of PLAIN_CONTRACTS) {
       for (const { pattern, what } of forbidden) {
         if (pattern.test(source)) offences.push(`${label} reaches for ${what} (role ${role})`);

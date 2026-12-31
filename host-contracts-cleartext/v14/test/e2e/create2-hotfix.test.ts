@@ -14,8 +14,10 @@
 // Run: npm run test:create2-hotfix-e2e (also the last step of the package's `test`): a deploy, a second
 // build in the copy and a hotfix take a few minutes.
 
+import type { TestContext } from 'node:test';
+import type { ChildProcess } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   cpSync,
   existsSync,
@@ -66,19 +68,24 @@ const COPY = join(COPY_REPO, relative(WORKSPACE_ROOT_ABS_PATH, PACKAGE_ROOT_ABS_
 // Harness
 ////////////////////////////////////////////////////////////////////////////////
 
-function blockedReason(): string | undefined {
+function _blockedReason(): string | undefined {
   for (const bin of ['anvil', 'forge', 'cast'] as const) {
     if (spawnSync(bin, ['--version'], { stdio: 'ignore' }).status !== 0) return `${bin} not found — install foundry`;
   }
   return undefined;
 }
 
-async function nodeAnswers(): Promise<boolean> {
+async function _nodeAnswers(): Promise<boolean> {
   try {
     await fetch(RPC_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_chainId',
+        params: [],
+      }),
       signal: AbortSignal.timeout(500),
     });
     return true;
@@ -87,10 +94,21 @@ async function nodeAnswers(): Promise<boolean> {
   }
 }
 
-/** A coordinator run, its output captured (and streamed unless CREATE2_E2E_QUIET=1). */
-function run(command: string, args: readonly string[], cwd: string): Promise<{ ok: boolean; output: string }> {
-  return new Promise((resolve) => {
-    const child = spawn(command, [...args], { cwd, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+type CoordinatorRun = {
+  readonly ok: boolean;
+  readonly output: string;
+};
+
+/**
+ * A coordinator run, its output captured (and streamed unless CREATE2_E2E_QUIET=1).
+ */
+function _run(command: string, args: readonly string[], cwd: string): Promise<CoordinatorRun> {
+  return new Promise((resolve: (run: CoordinatorRun) => void) => {
+    const child = spawn(command, [...args], {
+      cwd,
+      env: process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let output = '';
     const onData = (chunk: Buffer): void => {
       output += chunk.toString();
@@ -98,47 +116,69 @@ function run(command: string, args: readonly string[], cwd: string): Promise<{ o
     };
     child.stdout.on('data', onData);
     child.stderr.on('data', onData);
-    child.on('close', (code) => {
-      resolve({ ok: code === 0, output });
+    // eslint-disable-next-line fhevm-devex/no-null-type -- the type of Node: null when a signal ended the process
+    child.on('close', (code: number | null) => {
+      resolve({
+        ok: code === 0,
+        output,
+      });
     });
   });
 }
 
-function cast(...args: string[]): string {
+function _cast(...args: string[]): string {
   const r = spawnSync('cast', [...args, '--rpc-url', RPC_URL], { encoding: 'utf8' });
   assert.equal(r.status, 0, `cast ${args.join(' ')}: ${r.stderr}`);
   return r.stdout.trim();
 }
 
-const readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
-const implementationOf = (proxy: string): string =>
-  `0x${cast('storage', proxy, '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc').slice(-40)}`;
-const initializedVersionOf = (proxy: string): number =>
-  Number(BigInt(`0x${cast('storage', proxy, INITIALIZABLE_STORAGE).slice(-16)}`));
+const _readJson = <T>(path: string): T => JSON.parse(readFileSync(path, 'utf8')) as T;
+const _implementationOf = (proxy: string): string =>
+  `0x${_cast('storage', proxy, '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc').slice(-40)}`;
+const _initializedVersionOf = (proxy: string): number =>
+  Number(BigInt(`0x${_cast('storage', proxy, INITIALIZABLE_STORAGE).slice(-16)}`));
 
 type Manifest = {
   readonly packageVersion?: string;
   readonly address: Readonly<Record<string, string>>;
   readonly repointed?: readonly string[];
-  readonly reinitialize?: Readonly<Record<string, { call: string; from: number; to: number }>>;
+  readonly reinitialize?: Readonly<
+    Record<
+      string,
+      {
+        call: string;
+        from: number;
+        to: number;
+      }
+    >
+  >;
+  // eslint-disable-next-line fhevm-devex/no-null-type -- a JSON file holds `null`
   readonly toolCommit?: string | null;
 };
 
-/** `<seq>-<kind>-v<N>.<p>-<UTC day of the defining transaction's block>` for an operator folder. */
-function eventFolderName(operator: string, seq: string, kind: string): string {
-  const manifest = readJson<Manifest>(join(operator, 'record', 'manifest.json'));
-  const event = readJson<{ defining: { blockTimestamp: number } }>(join(operator, 'record', 'event.json'));
+/**
+ * `<seq>-<kind>-v<N>.<p>-<UTC day of the defining transaction's block>` for an operator folder.
+ */
+function _eventFolderName(operator: string, seq: string, kind: string): string {
+  const manifest = _readJson<Manifest>(join(operator, 'record', 'manifest.json'));
+  const event = _readJson<{ defining: { blockTimestamp: number } }>(join(operator, 'record', 'event.json'));
   const [, generation, patch] = /^0\.(\d+)\.(\d+)$/.exec(manifest.packageVersion ?? '') ?? [];
   assert.ok(generation !== undefined && patch !== undefined, `no packageVersion in ${operator}`);
   const day = new Date(event.defining.blockTimestamp * 1000).toISOString().slice(0, 10);
   return `${seq}-${kind}-v${generation}.${patch}-${day}`;
 }
 
-/** Copy an operator folder into the stack as an event folder: no scratch, the tool commit written. */
-function archive(operator: string, name: string, toolCommit: string): string {
+/**
+ * Copy an operator folder into the stack as an event folder: no scratch, the tool commit written.
+ */
+function _archive(operator: string, name: string, toolCommit: string): string {
   const target = join(STACK_DIR, name);
   cpSync(operator, target, { recursive: true });
-  for (const scratch of SCRATCH) rmSync(join(target, 'record', scratch), { recursive: true, force: true });
+  for (const scratch of SCRATCH)
+    rmSync(join(target, 'record', scratch), {
+      recursive: true,
+      force: true,
+    });
   writeFileSync(join(target, 'tool-commit.txt'), `${toolCommit}\n`);
   return target;
 }
@@ -148,12 +188,12 @@ function archive(operator: string, name: string, toolCommit: string): string {
  * only its package.json (the workspace marker the package's own constants look for), foundry.base.toml (which
  * the package's foundry.toml extends) and node_modules.
  */
-function copyPackage(): void {
+function _copyPackage(): void {
   const skip = new Set(['node_modules', 'dependencies', 'out', 'out-create2', 'out-forgefhevmcore', 'cache']);
   mkdirSync(dirname(COPY), { recursive: true });
   cpSync(PACKAGE_ROOT_ABS_PATH, COPY, {
     recursive: true,
-    filter: (source) => {
+    filter: (source: string) => {
       const name = basename(source);
       if (source === PACKAGE_ROOT_ABS_PATH) return true;
       if (dirname(source) === PACKAGE_ROOT_ABS_PATH && skip.has(name)) return false;
@@ -173,12 +213,19 @@ function copyPackage(): void {
 }
 
 /** What the next patch changes in CleartextDB, from the numbers it has now. */
-type Hotfix = { minorFrom: number; reinitFrom: number; packageFrom: string; packageTo: string };
+type Hotfix = {
+  minorFrom: number;
+  reinitFrom: number;
+  packageFrom: string;
+  packageTo: string;
+};
 
-/** Turn the copy into the next patch: package version +1 and the CleartextDB hotfix; versions regenerated. */
-function makeNextPatch(): Hotfix {
+/**
+ * Turn the copy into the next patch: package version +1 and the CleartextDB hotfix; versions regenerated.
+ */
+function _makeNextPatch(): Hotfix {
   const pkgPath = join(COPY, 'pkg', 'package.json');
-  const pkg = readJson<{ version: string }>(pkgPath);
+  const pkg = _readJson<{ version: string }>(pkgPath);
   const [, generation, patch] = /^0\.(\d+)\.(\d+)$/.exec(pkg.version) ?? [];
   assert.ok(generation !== undefined && patch !== undefined, `pkg version ${pkg.version}`);
   const packageTo = `0.${generation}.${String(Number(patch) + 1)}`;
@@ -213,12 +260,20 @@ function makeNextPatch(): Hotfix {
 ${db.slice(end)}`;
   writeFileSync(dbPath, db);
 
-  const regenerated = spawnSync('node', ['internal/cli/generateContractVersions.ts'], { cwd: COPY, encoding: 'utf8' });
+  const regenerated = spawnSync('node', ['internal/cli/generateContractVersions.ts'], {
+    cwd: COPY,
+    encoding: 'utf8',
+  });
   assert.equal(regenerated.status, 0, `regenerating the copy's versions: ${regenerated.stderr}`);
-  return { minorFrom, reinitFrom, packageFrom: pkg.version, packageTo };
+  return {
+    minorFrom,
+    reinitFrom,
+    packageFrom: pkg.version,
+    packageTo,
+  };
 }
 
-function gitHead(): string {
+function _gitHead(): string {
   return spawnSync('git', ['-C', PACKAGE_ROOT_ABS_PATH, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
 }
 
@@ -228,19 +283,23 @@ function gitHead(): string {
 
 void test(
   'a hotfix of CleartextDB by the next patch, on a stack the current release deployed',
-  { skip: blockedReason() },
-  async (t) => {
-    if (await nodeAnswers()) {
+  { skip: _blockedReason() },
+  async (t: TestContext) => {
+    if (await _nodeAnswers()) {
       t.skip(`port ${String(PORT)} is in use; stop whatever holds it`);
       return;
     }
     const anvil: ChildProcess = spawn('anvil', ['--port', String(PORT), '--silent'], { stdio: 'ignore' });
     t.after(() => {
       anvil.kill('SIGTERM');
-      rmSync(ROOT, { recursive: true, force: true });
+      rmSync(ROOT, {
+        recursive: true,
+        force: true,
+      });
     });
-    for (let i = 0; i < 100 && !(await nodeAnswers()); i++) await new Promise((r) => setTimeout(r, 200));
-    assert.ok(await nodeAnswers(), `anvil did not answer on ${RPC_URL}`);
+    for (let i = 0; i < 100 && !(await _nodeAnswers()); i++)
+      await new Promise<void>((r: () => void) => setTimeout(r, 200));
+    assert.ok(await _nodeAnswers(), `anvil did not answer on ${RPC_URL}`);
 
     mkdirSync(STACK_DIR, { recursive: true });
     writeFileSync(
@@ -262,22 +321,22 @@ void test(
         git: false,
       }),
     );
-    const deployed = await run(
+    const deployed = await _run(
       join(PACKAGE_ROOT_ABS_PATH, 'create2-deploy', 'deploy-cli'),
       ['--stage', 'all'],
       deployOps,
     );
     assert.ok(deployed.ok, `deploy failed:\n${deployed.output.slice(-3000)}`);
-    const deployManifest = readJson<Manifest>(join(deployOps, 'record', 'manifest.json'));
-    const deployFolder = archive(
+    const deployManifest = _readJson<Manifest>(join(deployOps, 'record', 'manifest.json'));
+    const deployFolder = _archive(
       deployOps,
-      eventFolderName(deployOps, '00', 'deploy'),
-      deployManifest.toolCommit ?? gitHead(),
+      _eventFolderName(deployOps, '00', 'deploy'),
+      deployManifest.toolCommit ?? _gitHead(),
     );
 
     // 2. The next patch, in a copy: CleartextDB hotfixed, versions regenerated.
-    copyPackage();
-    const fix = makeNextPatch();
+    _copyPackage();
+    const fix = _makeNextPatch();
 
     // 3. The next patch's hotfix-cli, from the stack folder.
     const hotfixCli = join(COPY, 'create2-deploy', 'hotfix-cli');
@@ -285,7 +344,7 @@ void test(
     const hotfixOps = join(ROOT, 'ops', 'hotfix');
     // Run from ANOTHER folder than the operator's, as an operator often does (from the repository root): the
     // operator's folder is the out dir's parent, where the event's config and `previous.path` must point.
-    const hotfixed = await run(
+    const hotfixed = await _run(
       hotfixCli,
       [...hotfixArgs, '--out-dir', join(hotfixOps, 'record'), '--no-confirm', '--stage', 'all'],
       ROOT,
@@ -297,7 +356,7 @@ void test(
     assert.match(hotfixed.output, /dry run \(an anvil\): nothing submitted/);
 
     // 4. Exactly CleartextDB moved, running the new code.
-    const manifest = readJson<Manifest>(join(hotfixOps, 'record', 'manifest.json'));
+    const manifest = _readJson<Manifest>(join(hotfixOps, 'record', 'manifest.json'));
     assert.deepEqual(manifest.repointed, ['CLEARTEXT_DB_ADDRESS'], 'only CleartextDB is re-pointed');
     assert.deepEqual(manifest.reinitialize, {
       CLEARTEXT_DB_ADDRESS: {
@@ -307,22 +366,22 @@ void test(
       },
     });
     const db = deployManifest.address.CLEARTEXT_DB_ADDRESS ?? '';
-    assert.equal(implementationOf(db).toLowerCase(), (manifest.address.IMPL_CLEARTEXT_DB_ADDRESS ?? '').toLowerCase());
-    assert.equal(cast('call', db, 'getVersion()(string)'), `"CleartextDB v0.${String(fix.minorFrom + 1)}.0"`);
-    assert.equal(initializedVersionOf(db), fix.reinitFrom + 1, 'the proxy is initialized at the new reinitializer');
-    assert.equal(cast('call', db, 'helloWorld()(string)'), '"hello world"');
-    for (const role of PROXY_ROLES.filter((r) => r !== 'CLEARTEXT_DB_ADDRESS')) {
+    assert.equal(_implementationOf(db).toLowerCase(), (manifest.address.IMPL_CLEARTEXT_DB_ADDRESS ?? '').toLowerCase());
+    assert.equal(_cast('call', db, 'getVersion()(string)'), `"CleartextDB v0.${String(fix.minorFrom + 1)}.0"`);
+    assert.equal(_initializedVersionOf(db), fix.reinitFrom + 1, 'the proxy is initialized at the new reinitializer');
+    assert.equal(_cast('call', db, 'helloWorld()(string)'), '"hello world"');
+    for (const role of PROXY_ROLES.filter((r: (typeof PROXY_ROLES)[number]) => r !== 'CLEARTEXT_DB_ADDRESS')) {
       assert.equal(
-        implementationOf(deployManifest.address[role] ?? '').toLowerCase(),
+        _implementationOf(deployManifest.address[role] ?? '').toLowerCase(),
         (deployManifest.address[`IMPL_${role}`] ?? '').toLowerCase(),
         `${role} still runs what the deploy installed`,
       );
     }
-    assert.equal(readJson<{ kind: string }>(join(hotfixOps, 'record', 'event.json')).kind, 'hotfix');
+    assert.equal(_readJson<{ kind: string }>(join(hotfixOps, 'record', 'event.json')).kind, 'hotfix');
     assert.ok(existsSync(join(hotfixOps, 'hotfix.config.json')), "the event's config is in the operator's folder");
 
     // The record: archived next to the deploy, and the stack's history accepted, link by link.
-    archive(hotfixOps, eventFolderName(hotfixOps, '01', 'hotfix'), gitHead());
+    _archive(hotfixOps, _eventFolderName(hotfixOps, '01', 'hotfix'), _gitHead());
     assert.ok(existsSync(deployFolder));
     const checked = spawnSync(
       'node',
@@ -336,7 +395,7 @@ void test(
     // A second hotfix from the same patch: the latest record is that patch now, nothing newer to bring.
     const againOps = join(ROOT, 'ops', 'hotfix-again');
     mkdirSync(againOps, { recursive: true });
-    const again = await run(
+    const again = await _run(
       hotfixCli,
       [...hotfixArgs, '--out-dir', join(againOps, 'record'), '--no-confirm', '--stage', 'compute'],
       againOps,

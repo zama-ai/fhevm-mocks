@@ -28,9 +28,9 @@
 // The nonce path (scripts/deploy.sh) is UNTOUCHED and remains the only path for chain 31337.
 // This adds a second path; it replaces nothing.
 
+import type { Ctx, Flow, Prerequisite, Manifest } from './common.ts';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-
 import {
   captureOrFail,
   ensureDir,
@@ -50,17 +50,13 @@ import {
   buildContext,
   awaitPrerequisites,
   callAt,
-  type Ctx,
-  type Flow,
   generatedConfigEnv,
   hasCodeAt,
   headBlock,
   HOST_ROLES,
   implementationAt,
   PACKAGE_ROOT,
-  type Prerequisite,
   loadConfigFile,
-  type Manifest,
   isCompleteSeal,
   journalHasSentTx,
   manifestPath,
@@ -127,14 +123,38 @@ const ALL_STAGES: readonly Stage[] = [
  * implementations are reported separately: they are how the stack is GOVERNED and what it currently
  * RUNS, not what a dApp is compiled against.
  */
-const REPORT_STEPS: ReadonlyArray<{ readonly label: string; readonly title: string }> = [
-  { label: 'creates', title: 'every CREATE2 through the factory' },
-  { label: "A/A'", title: 'register the pausers' },
-  { label: 'B', title: 'offer ACL ownership to the ACLOwner (offers only)' },
-  { label: 'C', title: 'accept ACL ownership - ownership MOVES here' },
-  { label: 'D', title: 'materialize the stack (one atomic tx)' },
-  { label: 'E', title: 'offer the ACLOwner to the admin (offers only)' },
-  { label: 'F', title: 'admin accepts - the deployer is no longer root' },
+const REPORT_STEPS: ReadonlyArray<{
+  readonly label: string;
+  readonly title: string;
+}> = [
+  {
+    label: 'creates',
+    title: 'every CREATE2 through the factory',
+  },
+  {
+    label: "A/A'",
+    title: 'register the pausers',
+  },
+  {
+    label: 'B',
+    title: 'offer ACL ownership to the ACLOwner (offers only)',
+  },
+  {
+    label: 'C',
+    title: 'accept ACL ownership - ownership MOVES here',
+  },
+  {
+    label: 'D',
+    title: 'materialize the stack (one atomic tx)',
+  },
+  {
+    label: 'E',
+    title: 'offer the ACLOwner to the admin (offers only)',
+  },
+  {
+    label: 'F',
+    title: 'admin accepts - the deployer is no longer root',
+  },
 ];
 
 /** The broadcasting stages of a full run, in run order. */
@@ -151,13 +171,17 @@ const RUN_ORDER: readonly Stage[] = [
 /** Every stage `--stage all` runs, in order: what the `N/M:` in front of a stage banner counts. */
 const SEQUENCE: readonly Stage[] = ['compute', ...RUN_ORDER, 'verify', 'explorers'];
 
-/** A stage's banner, numbered by its place in the full run (`7/10: 📥 Step F: …`), standalone or not. */
-function stageBanner(stage: Stage, title: string): void {
-  banner(stageTitle(stage, title));
+/**
+ * A stage's banner, numbered by its place in the full run (`7/10: 📥 Step F: …`), standalone or not.
+ */
+function _stageBanner(stage: Stage, title: string): void {
+  banner(_stageTitle(stage, title));
 }
 
-/** The title of a stage's banner. The explorers stage prints its own banner, so it gets the title only. */
-function stageTitle(stage: Stage, title = '🔎 Explorers: publish the source'): string {
+/**
+ * The title of a stage's banner. The explorers stage prints its own banner, so it gets the title only.
+ */
+function _stageTitle(stage: Stage, title = '🔎 Explorers: publish the source'): string {
   const at = SEQUENCE.indexOf(stage);
   return at < 0 ? title : `${String(at + 1)}/${String(SEQUENCE.length)}: ${title}`;
 }
@@ -265,7 +289,7 @@ Usage: deploy-cli --rpc-url URL --account NAME --admin 0x... --deployment-id ID 
  * that a salt, an ordinal or a stage gate is wrong, and requiring an unlockable keystore for that put
  * the rehearsal behind a password prompt — which meant it did not get run.
  */
-function needsChain(stage: string): boolean {
+function _needsChain(stage: string): boolean {
   return stage !== 'log' && stage !== 'report';
 }
 
@@ -283,14 +307,14 @@ function needsChain(stage: string): boolean {
  * the deployer, so taking it from anywhere but the key itself would let a typo seal a stack
  * nobody holds the key to.
  */
-function needsDeployerKey(stage: string): boolean {
+function _needsDeployerKey(stage: string): boolean {
   return stage !== 'verify' && stage !== 'explorers' && stage !== 'status' && stage !== 'report' && stage !== 'log';
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-function stageCompute(ctx: Ctx): void {
-  stageBanner('compute', '🎃 Compute: 3 passes, 2 rebuilds');
+function _stageCompute(ctx: Ctx): void {
+  _stageBanner('compute', '🎃 Compute: 3 passes, 2 rebuilds');
 
   // Recomputing after transactions have been sent would move the sealed address set out from under a
   // stack that is already partly deployed — the creates stage would then either report drift or,
@@ -313,16 +337,18 @@ function stageCompute(ctx: Ctx): void {
   removeIfPresent(ctx.buildOut, join(ctx.outDir, 'addresses.sol'), scratchPath(ctx), manifestPath(ctx));
 
   const script = `${SCRIPT_DIR}/FhevmComputeCreate2Addresses.s.sol:FhevmComputeCreate2Addresses`;
-  // --no-build: trust what is already in the out dir rather than rebuilding.
-  //
-  // The three builds are the slow part of compute, and on a rehearsal you re-run it constantly
-  // against unchanged sources. Skipping them is only safe if the artifacts are actually there — a
-  // pass reads initcode with `vm.getCode`, and an absent artifact makes it compute an address from
-  // nothing. So the skip is not silent: it checks, and refuses if the out dir is not populated.
-  //
-  // It cannot check whether the artifacts are UP TO DATE — that is what you are asserting by passing
-  // the flag. Pass 3's assertion is still the backstop: if the artifacts disagree with what pass 2
-  // computed from, the init-code hashes will not match and the seal fails rather than proceeding.
+  /**
+   * --no-build: trust what is already in the out dir rather than rebuilding.
+   *
+   * The three builds are the slow part of compute, and on a rehearsal you re-run it constantly
+   * against unchanged sources. Skipping them is only safe if the artifacts are actually there — a
+   * pass reads initcode with `vm.getCode`, and an absent artifact makes it compute an address from
+   * nothing. So the skip is not silent: it checks, and refuses if the out dir is not populated.
+   *
+   * It cannot check whether the artifacts are UP TO DATE — that is what you are asserting by passing
+   * the flag. Pass 3's assertion is still the backstop: if the artifacts disagree with what pass 2
+   * computed from, the init-code hashes will not match and the seal fails rather than proceeding.
+   */
   const build = (env: NodeJS.ProcessEnv): void => {
     if (ctx.opt.noBuild) {
       requireBuiltArtifacts(ctx);
@@ -333,12 +359,14 @@ function stageCompute(ctx: Ctx): void {
       fail('Error: forge build failed.');
     }
   };
-  // --rpc-url, even though a pass computes addresses and touches no chain state.
-  //
-  // Without it forge runs the script against its own in-memory EVM, where `block.chainid` is 31337 —
-  // and _loadConfig reads exactly that into the manifest. Every deployment would then be sealed as
-  // chain 31337 whatever it was really for, and preflight's identity check would block the very
-  // deployment it had just created, on any chain but that one.
+  /**
+   * --rpc-url, even though a pass computes addresses and touches no chain state.
+   *
+   * Without it forge runs the script against its own in-memory EVM, where `block.chainid` is 31337 —
+   * and _loadConfig reads exactly that into the manifest. Every deployment would then be sealed as
+   * chain 31337 whatever it was really for, and preflight's identity check would block the very
+   * deployment it had just created, on any chain but that one.
+   */
   const pass = (n: number, env: NodeJS.ProcessEnv): void => {
     const args = [
       'script',
@@ -350,7 +378,12 @@ function stageCompute(ctx: Ctx): void {
       ...ctx.forgeArgs,
       ...traceArgs(ctx),
     ];
-    if (run('forge', args, { ...env, FHEVM_PASS: String(n) }) !== 0) {
+    if (
+      run('forge', args, {
+        ...env,
+        FHEVM_PASS: String(n),
+      }) !== 0
+    ) {
       fail(`Error: compute pass ${n} failed.`);
     }
   };
@@ -363,7 +396,10 @@ function stageCompute(ctx: Ctx): void {
   pass(1, base);
 
   // From here on the contracts must see the generated config — pass 1's output is pass 2's input.
-  const withConfig = { ...base, ...generatedConfigEnv(ctx) };
+  const withConfig = {
+    ...base,
+    ...generatedConfigEnv(ctx),
+  };
 
   say('--- pass 2: proxies, PauserSet, ACLOwner');
   build(withConfig);
@@ -386,12 +422,15 @@ function stageCompute(ctx: Ctx): void {
 
 ////////////////////////////////////////////////////////////////////////////////
 
+/** The block a value is read at; null: the latest one. */
+type BlockOrLatest = number | null;
+
 /**
  * What each stage needs from the stages before it — checked at the SETTLED block before it may start
  * (awaitPrerequisites). Each fact is the chain state a previous step writes, phrased so it still holds
  * once this stage itself is done: a resumed run must find its own past work acceptable.
  */
-function prerequisitesFor(ctx: Ctx, stage: Stage): Prerequisite[] {
+function _prerequisitesFor(ctx: Ctx, stage: Stage): Prerequisite[] {
   const manifest = readJson<Manifest>(manifestPath(ctx));
   const sealed = manifest?.address;
   if (sealed === undefined) fail(`Error: no manifest at ${manifestPath(ctx)} - run compute first.`);
@@ -399,13 +438,25 @@ function prerequisitesFor(ctx: Ctx, stage: Stage): Prerequisite[] {
   const acl = at('ACL_ADDRESS');
   const aclOwner = at('ACL_OWNER');
   const is = (got: string | null, want: string): boolean => got !== null && sameAddress(got, want);
-  const owner = (contract: string, block: number | null): string | null =>
-    callAt(ctx, contract, 'owner()(address)', [], block);
-  const pendingOwner = (contract: string, block: number | null): string | null =>
-    callAt(ctx, contract, 'pendingOwner()(address)', [], block);
+  const owner = (contract: string, block: BlockOrLatest): string | null =>
+    callAt({
+      ctx,
+      to: contract,
+      sig: 'owner()(address)',
+      args: [],
+      block,
+    });
+  const pendingOwner = (contract: string, block: BlockOrLatest): string | null =>
+    callAt({
+      ctx,
+      to: contract,
+      sig: 'pendingOwner()(address)',
+      args: [],
+      block,
+    });
   const code = (role: string): Prerequisite => ({
     what: `code at ${role}`,
-    holds: (block) => hasCodeAt(ctx, at(role), block),
+    holds: (block: BlockOrLatest) => hasCodeAt(ctx, at(role), block),
   });
 
   switch (stage) {
@@ -417,35 +468,47 @@ function prerequisitesFor(ctx: Ctx, stage: Stage): Prerequisite[] {
       return [
         {
           what: 'A: PauserSet.isPauser(ACLOwner)',
-          holds: (block) =>
-            callAt(ctx, at('PAUSER_SET_ADDRESS'), 'isPauser(address)(bool)', [aclOwner], block) === 'true',
+          holds: (block: BlockOrLatest) =>
+            callAt({
+              ctx,
+              to: at('PAUSER_SET_ADDRESS'),
+              sig: 'isPauser(address)(bool)',
+              args: [aclOwner],
+              block,
+            }) === 'true',
         },
         {
           what: 'B: ACL ownership offered to the ACLOwner (or already accepted)',
-          holds: (block) => is(pendingOwner(acl, block), aclOwner) || is(owner(acl, block), aclOwner),
+          holds: (block: BlockOrLatest) => is(pendingOwner(acl, block), aclOwner) || is(owner(acl, block), aclOwner),
         },
       ];
     case 'materialize':
       return [
-        { what: 'C: ACL.owner() is the ACLOwner', holds: (block) => is(owner(acl, block), aclOwner) },
+        {
+          what: 'C: ACL.owner() is the ACLOwner',
+          holds: (block: BlockOrLatest) => is(owner(acl, block), aclOwner),
+        },
         ...Object.keys(sealed).map(code),
       ];
     case 'offer-admin':
-      return HOST_ROLES.filter((role) => role !== 'PAUSER_SET_ADDRESS').map((role) => ({
+      return HOST_ROLES.filter((role: string) => role !== 'PAUSER_SET_ADDRESS').map((role: string) => ({
         what: `D: ${role} points at its sealed implementation`,
-        holds: (block: number | null) => is(implementationAt(ctx, at(role), block), at(`IMPL_${role}`)),
+        holds: (block: BlockOrLatest) => is(implementationAt(ctx, at(role), block), at(`IMPL_${role}`)),
       }));
     case 'accept-admin':
       return [
         {
           what: 'E: ACLOwner offered to the admin (or already accepted)',
-          holds: (block) =>
+          holds: (block: BlockOrLatest) =>
             is(pendingOwner(aclOwner, block), ctx.opt.admin) || is(owner(aclOwner, block), ctx.opt.admin),
         },
       ];
     case 'verify':
       return [
-        { what: 'F: ACLOwner.owner() is the admin', holds: (block) => is(owner(aclOwner, block), ctx.opt.admin) },
+        {
+          what: 'F: ACLOwner.owner() is the admin',
+          holds: (block: BlockOrLatest) => is(owner(aclOwner, block), ctx.opt.admin),
+        },
       ];
     // creates needs only the factory and the seal, checked in preflight; the rest send nothing or are not
     // stages of their own (`all` runs the others).
@@ -470,10 +533,13 @@ function prerequisitesFor(ctx: Ctx, stage: Stage): Prerequisite[] {
  *
  * NOT automated: pushing to a shared remote is the operator's call, not this script's.
  */
-async function stageCreates(ctx: Ctx): Promise<void> {
-  stageBanner('creates', '🧀 Creates: one CREATE2 per create, each gated on getCode');
+async function _stageCreates(ctx: Ctx): Promise<void> {
+  _stageBanner('creates', '🧀 Creates: one CREATE2 per create, each gated on getCode');
   ctx.stageLabel = 'creates';
-  await broadcast(ctx, 'FhevmDeployCreates.s.sol:FhevmDeployCreates');
+  await broadcast({
+    ctx,
+    target: 'FhevmDeployCreates.s.sol:FhevmDeployCreates',
+  });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -486,17 +552,14 @@ async function stageCreates(ctx: Ctx): Promise<void> {
  * prior pausers stage fails there, on FhevmAcceptACLOwnership's PauserSet.isPauser(ACLOwner) gate,
  * rather than producing a stack with no reachable emergency stop.
  */
-async function stepARegisterPausers(ctx: Ctx): Promise<void> {
-  stageBanner('pausers', "🚨 Pausers: steps A, A'");
+async function _stepARegisterPausers(ctx: Ctx): Promise<void> {
+  _stageBanner('pausers', "🚨 Pausers: steps A, A'");
   ctx.stageLabel = "A/A'";
-  await broadcast(
+  await broadcast({
     ctx,
-    'FhevmRegisterPausers.s.sol:FhevmRegisterPausers',
-    undefined,
-    undefined,
-    undefined,
-    prerequisitesFor(ctx, 'pausers'),
-  );
+    target: 'FhevmRegisterPausers.s.sol:FhevmRegisterPausers',
+    prerequisites: _prerequisitesFor(ctx, 'pausers'),
+  });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -508,17 +571,14 @@ async function stepARegisterPausers(ctx: Ctx): Promise<void> {
  * It only OFFERS. ACL is Ownable2Step, so ACL.owner() is still the deployer after this returns, and
  * `pausers` is equally callable before or after it.
  */
-async function stepBOfferAclOwnership(ctx: Ctx): Promise<void> {
-  stageBanner('offer-acl', '📤 Step B: offer ACL ownership');
+async function _stepBOfferAclOwnership(ctx: Ctx): Promise<void> {
+  _stageBanner('offer-acl', '📤 Step B: offer ACL ownership');
   ctx.stageLabel = 'B';
-  await broadcast(
+  await broadcast({
     ctx,
-    'FhevmOfferACLOwnership.s.sol:FhevmOfferACLOwnership',
-    undefined,
-    undefined,
-    undefined,
-    prerequisitesFor(ctx, 'offer-acl'),
-  );
+    target: 'FhevmOfferACLOwnership.s.sol:FhevmOfferACLOwnership',
+    prerequisites: _prerequisitesFor(ctx, 'offer-acl'),
+  });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -528,17 +588,14 @@ async function stepBOfferAclOwnership(ctx: Ctx): Promise<void> {
  * from here on, so steps A and A' must already have landed; C checks for them rather than trusting
  * this file's ordering.
  */
-async function stepCAcceptAclOwnership(ctx: Ctx): Promise<void> {
-  stageBanner('accept-acl', '🚚 Step C: accept ACL ownership');
+async function _stepCAcceptAclOwnership(ctx: Ctx): Promise<void> {
+  _stageBanner('accept-acl', '🚚 Step C: accept ACL ownership');
   ctx.stageLabel = 'C';
-  await broadcast(
+  await broadcast({
     ctx,
-    'FhevmAcceptACLOwnership.s.sol:FhevmAcceptACLOwnership',
-    undefined,
-    undefined,
-    undefined,
-    prerequisitesFor(ctx, 'accept-acl'),
-  );
+    target: 'FhevmAcceptACLOwnership.s.sol:FhevmAcceptACLOwnership',
+    prerequisites: _prerequisitesFor(ctx, 'accept-acl'),
+  });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -547,17 +604,14 @@ async function stepCAcceptAclOwnership(ctx: Ctx): Promise<void> {
  * Step D — the empty proxies become the real stack, in ONE transaction. The atomicity is why this
  * stage cannot be resumed halfway: see the tri-state note in FhevmMaterializeStack.
  */
-async function stepDMaterializeStack(ctx: Ctx): Promise<void> {
-  stageBanner('materialize', '🍔 Step D: materialize the stack');
+async function _stepDMaterializeStack(ctx: Ctx): Promise<void> {
+  _stageBanner('materialize', '🍔 Step D: materialize the stack');
   ctx.stageLabel = 'D';
-  await broadcast(
+  await broadcast({
     ctx,
-    'FhevmMaterializeStack.s.sol:FhevmMaterializeStack',
-    undefined,
-    undefined,
-    undefined,
-    prerequisitesFor(ctx, 'materialize'),
-  );
+    target: 'FhevmMaterializeStack.s.sol:FhevmMaterializeStack',
+    prerequisites: _prerequisitesFor(ctx, 'materialize'),
+  });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -566,17 +620,14 @@ async function stepDMaterializeStack(ctx: Ctx): Promise<void> {
  * Step E — the deployer gives up root. Only OFFERS; it has no precondition on D, so the script
  * warns rather than refuses if the stack is not materialized (see its header).
  */
-async function stepEOfferOwnerToAdmin(ctx: Ctx): Promise<void> {
-  stageBanner('offer-admin', '🥬 Step E: offer the ACLOwner to the admin');
+async function _stepEOfferOwnerToAdmin(ctx: Ctx): Promise<void> {
+  _stageBanner('offer-admin', '🥬 Step E: offer the ACLOwner to the admin');
   ctx.stageLabel = 'E';
-  await broadcast(
+  await broadcast({
     ctx,
-    'FhevmOfferACLOwnerToAdmin.s.sol:FhevmOfferACLOwnerToAdmin',
-    undefined,
-    undefined,
-    undefined,
-    prerequisitesFor(ctx, 'offer-admin'),
-  );
+    target: 'FhevmOfferACLOwnerToAdmin.s.sol:FhevmOfferACLOwnerToAdmin',
+    prerequisites: _prerequisitesFor(ctx, 'offer-admin'),
+  });
   // Under `--stage all` step F follows by itself; run on its own, the admin's transaction is still owed.
   if (ctx.opt.stage === 'offer-admin') {
     say('  next: deploy-cli --stage accept-admin (sent by the admin), then deploy-cli --stage verify');
@@ -588,10 +639,11 @@ async function stepEOfferOwnerToAdmin(ctx: Ctx): Promise<void> {
 /**
  * Step F — ACLOwner.acceptOwnership(), sent BY THE ADMIN. The transaction that ends the deployment.
  *
- * There is no step F in the stage list: the sequence stops at E, and this is described only as prose — "the admin must send
- * acceptOwnership()… the runner waits for and verifies it". That prose is a step. It has a sender, a
- * predicate, a precondition, and a terminal condition that fails without it, and until it lands
- * the DEPLOYER still holds ACLOwner.execute — an unrestricted call as ACL.owner(), i.e. root.
+ * There is no step F in the stage list: the sequence stops at E, and this is described only as prose —
+ * "the admin must send acceptOwnership()… the runner waits for and verifies it". That prose is a step.
+ * It has a sender, a predicate, a precondition, and a terminal condition that fails without it, and
+ * until it lands the DEPLOYER still holds ACLOwner.execute — an unrestricted call as ACL.owner(), i.e.
+ * root.
  *
  * Two paths, because the admin is not necessarily a key we can sign with:
  *
@@ -601,8 +653,8 @@ async function stepEOfferOwnerToAdmin(ctx: Ctx): Promise<void> {
  *                          transaction, so POLL until it lands. Ctrl-C is safe: nothing is in flight
  *                          and `--stage verify` picks up wherever it got to.
  */
-async function stepFAcceptOwnershipAsAdmin(ctx: Ctx): Promise<void> {
-  stageBanner('accept-admin', '📥 Step F: accept ownership as the admin');
+async function _stepFAcceptOwnershipAsAdmin(ctx: Ctx): Promise<void> {
+  _stageBanner('accept-admin', '📥 Step F: accept ownership as the admin');
   ctx.stageLabel = 'F';
 
   const manifest = readJson<Manifest>(manifestPath(ctx));
@@ -611,19 +663,18 @@ async function stepFAcceptOwnershipAsAdmin(ctx: Ctx): Promise<void> {
 
   // Already proved to resolve to --admin, in preflight.
   if (ctx.opt.adminSigner !== null) {
-    await broadcast(
+    await broadcast({
       ctx,
-      'FhevmAcceptOwnershipAsAdmin.s.sol:FhevmAcceptOwnershipAsAdmin',
-      ctx.opt.adminSigner,
-      ctx.opt.admin,
-      undefined,
-      prerequisitesFor(ctx, 'accept-admin'),
-    );
+      target: 'FhevmAcceptOwnershipAsAdmin.s.sol:FhevmAcceptOwnershipAsAdmin',
+      signer: ctx.opt.adminSigner,
+      sender: ctx.opt.admin,
+      prerequisites: _prerequisitesFor(ctx, 'accept-admin'),
+    });
     return;
   }
 
   // The multisig path sends nothing, but asks the admin to act on step E: E must be settled first.
-  await awaitPrerequisites(ctx, ctx.stageLabel, prerequisitesFor(ctx, 'accept-admin'));
+  await awaitPrerequisites(ctx, ctx.stageLabel, _prerequisitesFor(ctx, 'accept-admin'));
   if (ctx.opt.dryRun) {
     say("  (dry run: no --admin-account, so this stage would poll for the admin's transaction)");
     return;
@@ -650,7 +701,12 @@ async function stepFAcceptOwnershipAsAdmin(ctx: Ctx): Promise<void> {
   }
 
   say('  F  accepted. The deployer key is no longer root over this stack.');
-  recordObservation(ctx, 'F', 'admin accepted ACLOwner ownership (sent externally)', headBlock(ctx));
+  recordObservation({
+    ctx,
+    stage: 'F',
+    note: 'admin accepted ACLOwner ownership (sent externally)',
+    block: headBlock(ctx),
+  });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -662,10 +718,10 @@ async function stepFAcceptOwnershipAsAdmin(ctx: Ctx): Promise<void> {
  * about a block that is then reorged away. When it is not even done, verify still runs: its job is to
  * report what is wrong, and it will.
  */
-async function stageVerify(ctx: Ctx): Promise<void> {
-  stageBanner('verify', '✅ Verify');
-  const prerequisites = prerequisitesFor(ctx, 'verify');
-  if (prerequisites.every((p) => p.holds(null))) {
+async function _stageVerify(ctx: Ctx): Promise<void> {
+  _stageBanner('verify', '✅ Verify');
+  const prerequisites = _prerequisitesFor(ctx, 'verify');
+  if (prerequisites.every((p: Prerequisite) => p.holds(null))) {
     await awaitPrerequisites(ctx, 'verify', prerequisites);
   } else {
     say('  step F is not done on chain yet: verify reports the stack as it stands.');
@@ -682,7 +738,10 @@ async function stageVerify(ctx: Ctx): Promise<void> {
       ...ctx.forgeArgs,
       ...traceArgs(ctx),
     ],
-    { ...scriptEnv(ctx), ...generatedConfigEnv(ctx) },
+    {
+      ...scriptEnv(ctx),
+      ...generatedConfigEnv(ctx),
+    },
   );
   if (code !== 0) process.exit(code);
   // Verified, so the deploy is complete: date the record from the chain (its last transaction).
@@ -699,7 +758,7 @@ async function stageVerify(ctx: Ctx): Promise<void> {
  * `verify` answers "is this stack correct and finished?" with an exit code. This answers "where did
  * I get to, and what is stopping the next step?" with a board.
  */
-function stageStatus(ctx: Ctx): void {
+function _stageStatus(ctx: Ctx): void {
   banner('📊 Status');
   run(
     'forge',
@@ -713,7 +772,10 @@ function stageStatus(ctx: Ctx): void {
       ...ctx.forgeArgs,
       ...traceArgs(ctx),
     ],
-    { ...scriptEnv(ctx), ...generatedConfigEnv(ctx) },
+    {
+      ...scriptEnv(ctx),
+      ...generatedConfigEnv(ctx),
+    },
   );
 }
 
@@ -727,41 +789,41 @@ function stageStatus(ctx: Ctx): void {
  * guarantees ordering. Every constraint that matters is a precondition on chain state inside the
  * Solidity script that would be harmed by the wrong order — see the table in README.md.
  */
-async function runStage(ctx: Ctx, stage: Stage): Promise<void> {
+async function _runStage(ctx: Ctx, stage: Stage): Promise<void> {
   switch (stage) {
     case 'compute':
-      stageCompute(ctx);
+      _stageCompute(ctx);
       return;
     case 'creates':
-      await stageCreates(ctx);
+      await _stageCreates(ctx);
       return;
     case 'pausers':
-      await stepARegisterPausers(ctx);
+      await _stepARegisterPausers(ctx);
       return;
     case 'offer-acl':
-      await stepBOfferAclOwnership(ctx);
+      await _stepBOfferAclOwnership(ctx);
       return;
     case 'accept-acl':
-      await stepCAcceptAclOwnership(ctx);
+      await _stepCAcceptAclOwnership(ctx);
       return;
     case 'materialize':
-      await stepDMaterializeStack(ctx);
+      await _stepDMaterializeStack(ctx);
       return;
     case 'offer-admin':
-      await stepEOfferOwnerToAdmin(ctx);
+      await _stepEOfferOwnerToAdmin(ctx);
       return;
     case 'accept-admin':
-      await stepFAcceptOwnershipAsAdmin(ctx);
+      await _stepFAcceptOwnershipAsAdmin(ctx);
       return;
     case 'verify':
-      await stageVerify(ctx);
+      await _stageVerify(ctx);
       return;
     case 'explorers':
       // Run alone, an unfinished job is an error, so a script can tell.
-      if (!(await stageExplorers(ctx, stageTitle('explorers')))) process.exit(1);
+      if (!(await stageExplorers(ctx, _stageTitle('explorers')))) process.exit(1);
       return;
     case 'status':
-      stageStatus(ctx);
+      _stageStatus(ctx);
       return;
     case 'log':
       showJournal(ctx);
@@ -770,7 +832,7 @@ async function runStage(ctx: Ctx, stage: Stage): Promise<void> {
       stageReport(ctx);
       return;
     case 'all':
-      fail("Error: 'all' is expanded by main(), not dispatched.");
+      fail("Error: 'all' is expanded by _main(), not dispatched.");
   }
 }
 
@@ -787,8 +849,8 @@ const DEPLOY_FLOW: Flow = {
   stages: ALL_STAGES,
   runOrder: RUN_ORDER,
   reportSteps: REPORT_STEPS,
-  needsChain,
-  needsDeployerKey,
+  needsChain: _needsChain,
+  needsDeployerKey: _needsDeployerKey,
   adminSendingStages: ['accept-admin'],
   readOnlyStages: ['verify', 'explorers', 'status'],
   existingRoles: [],
@@ -796,13 +858,18 @@ const DEPLOY_FLOW: Flow = {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-async function main(): Promise<void> {
+async function _main(): Promise<void> {
   const cli = parseCliArgs(DEPLOY_FLOW, process.argv.slice(2));
   const { cfg, path: configPath } = loadConfigFile(DEPLOY_FLOW, cli.configPath);
-  const opt = resolveOptions(DEPLOY_FLOW, cli, cfg, configPath);
+  const opt = resolveOptions({
+    flow: DEPLOY_FLOW,
+    cli,
+    cfg,
+    configPath,
+  });
 
   process.chdir(PACKAGE_ROOT);
-  if (needsChain(opt.stage)) {
+  if (_needsChain(opt.stage)) {
     requireTool('forge');
     requireTool('cast');
   }
@@ -812,7 +879,7 @@ async function main(): Promise<void> {
   // `log` and `report` read only local files, so they work with no network at all — which is
   // exactly when you want them. Every other stage needs the chain id, the factory check and the
   // allow-list before it is allowed to do anything.
-  if (needsChain(opt.stage)) preflight(ctx);
+  if (_needsChain(opt.stage)) preflight(ctx);
 
   if (opt.stage === 'all') {
     // Every other stage is idempotent and skips what is already done, which is what makes re-running
@@ -827,19 +894,19 @@ async function main(): Promise<void> {
     // tool. Recomputing would replace the committed address set behind the operator's back. Resealing on
     // purpose is `--stage compute`.
     if (journalHasSentTx(ctx)) {
-      stageBanner('compute', '🎃 Compute: already sealed and past its first transaction - skipping (resume)');
+      _stageBanner('compute', '🎃 Compute: already sealed and past its first transaction - skipping (resume)');
     } else if (isCompleteSeal(ctx)) {
-      stageBanner('compute', `🎃 Compute: using the existing seal ${manifestPath(ctx)} (--stage compute reseals)`);
+      _stageBanner('compute', `🎃 Compute: using the existing seal ${manifestPath(ctx)} (--stage compute reseals)`);
     } else {
-      stageCompute(ctx);
+      _stageCompute(ctx);
     }
 
-    for (const stage of RUN_ORDER) await runStage(ctx, stage);
-    await stageVerify(ctx);
+    for (const stage of RUN_ORDER) await _runStage(ctx, stage);
+    await _stageVerify(ctx);
     // In `all`, an unfinished publication never fails the run: the stack is complete once verify passes.
-    await stageExplorers(ctx, stageTitle('explorers'));
+    await stageExplorers(ctx, _stageTitle('explorers'));
   } else {
-    await runStage(ctx, opt.stage as Stage);
+    await _runStage(ctx, opt.stage as Stage);
   }
 
   say('', `done (${opt.stage})`);
@@ -847,4 +914,4 @@ async function main(): Promise<void> {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-await main();
+await _main();

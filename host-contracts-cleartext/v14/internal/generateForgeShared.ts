@@ -26,7 +26,9 @@ export interface ForgeSharedResult {
   readonly repointed: readonly string[];
 }
 
-/** Every .sol under dir, as paths relative to it — `shared/` has subdirectories. */
+/**
+ * Every .sol under dir, as paths relative to it — `shared/` has subdirectories.
+ */
 function _solFiles(dir: string): string[] {
   const out: string[] = [];
   const walk = (current: string): void => {
@@ -40,9 +42,14 @@ function _solFiles(dir: string): string[] {
   return out.sort();
 }
 
-/** Wipes and rewrites pkg/forge/src/shared. The only thing here that touches disk. */
+/**
+ * Wipes and rewrites pkg/forge/src/shared. The only thing here that touches disk.
+ */
 export function writeForgeShared(): ForgeSharedResult {
-  rmSync(DEST, { recursive: true, force: true });
+  rmSync(DEST, {
+    recursive: true,
+    force: true,
+  });
   mkdirSync(DEST, { recursive: true });
 
   cpSync(SHARED_SRC, DEST, { recursive: true });
@@ -60,5 +67,8 @@ export function writeForgeShared(): ForgeSharedResult {
     repointed.push(name);
   }
 
-  return { files, repointed };
+  return {
+    files,
+    repointed,
+  };
 }

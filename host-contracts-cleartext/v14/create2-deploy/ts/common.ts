@@ -18,7 +18,6 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-
 import {
   appendJsonl,
   capture,
@@ -70,7 +69,10 @@ export type Flow = {
   /** What `--stage all` runs, in order. */
   readonly runOrder: readonly Stage[];
   /** The steps `--report` tabulates. */
-  readonly reportSteps: ReadonlyArray<{ readonly label: string; readonly title: string }>;
+  readonly reportSteps: ReadonlyArray<{
+    readonly label: string;
+    readonly title: string;
+  }>;
   /** Does this stage talk to a node at all? */
   readonly needsChain: (stage: Stage) => boolean;
   /** Does this stage need the deployer resolved from the keystore, at the cost of a password prompt? */
@@ -104,7 +106,10 @@ export type Options = {
   readonly pauser: string | null;
   readonly adminAccount: string | null;
   readonly confirmations: number;
-  /** `--gas-estimate-multiplier`: percent applied to the node's gas estimate of each sent transaction; null = forge's default. */
+  /**
+   * `--gas-estimate-multiplier`: percent applied to the node's gas estimate of each sent transaction;
+   * null = forge's default.
+   */
   readonly gasEstimateMultiplier: number | null;
   readonly minBlockOverride: number | null;
   readonly outDirArg: string | null;
@@ -116,7 +121,7 @@ export type Options = {
   readonly noConfirm: boolean;
   /** false = this deployment needs no git-committed seal. See confirmSealed. */
   readonly requireGitSeal: boolean;
-  /** Trust the artifacts already in the out dir instead of rebuilding. See stageCompute. */
+  /** Trust the artifacts already in the out dir instead of rebuilding. See _stageCompute. */
   readonly noBuild: boolean;
   /** Pass -vvvv to forge, so its execution traces are printed. See traceArgs. */
   readonly verbose: boolean;
@@ -205,13 +210,13 @@ export type CliArgs = {
   noBuild: boolean;
   verbose: boolean;
   /** Upgrade only. Merged over the config file's `existing` block, so a single address can be overridden. */
-  existing: Record<string, string>;
+  readonly existing: Record<string, string>;
   migrationPath: string | null;
   previousAbiDir: string | null;
   previousManifestPath: string | null;
   /** `--deployment <stack folder>`, as typed. */
   deploymentDir: string | null;
-  handles: string[];
+  readonly handles: string[];
 };
 
 /** Mutable run state. The shell version kept these as globals; they are threaded explicitly here. */
@@ -226,6 +231,8 @@ export type Ctx = {
   readonly deployer: string;
   chainId: string;
   useFinality: boolean;
+  // The stages set it, in deploy-testnet.ts and repoint.ts.
+  // eslint-disable-next-line fhevm-devex/readonly-parameters
   stageLabel: string;
   /**
    * `--root <package> --config-path <generated foundry.toml>`, appended to every forge invocation so
@@ -299,6 +306,14 @@ export type JournalFinalized = {
 
 export type JournalLine = JournalEntry | JournalStageStart | JournalFinalized;
 
+export type ForgeReceipt = {
+  readonly transactionHash: string;
+  readonly blockNumber?: string;
+  readonly blockHash?: string;
+  readonly status?: string;
+  readonly gasUsed?: string;
+};
+
 /** The shape of forge's broadcast/<Script>/<chainId>/run-*.json that this reads. */
 export type ForgeRun = {
   readonly timestamp?: number;
@@ -308,15 +323,12 @@ export type ForgeRun = {
     readonly contractName?: string;
     readonly contractAddress?: string;
     readonly function?: string | null;
-    readonly transaction?: { readonly from?: string; readonly nonce?: string };
+    readonly transaction?: {
+      readonly from?: string;
+      readonly nonce?: string;
+    };
   }>;
-  readonly receipts?: ReadonlyArray<{
-    readonly transactionHash: string;
-    readonly blockNumber?: string;
-    readonly blockHash?: string;
-    readonly status?: string;
-    readonly gasUsed?: string;
-  }>;
+  readonly receipts?: readonly ForgeReceipt[];
 };
 
 export type Manifest = {
@@ -350,7 +362,7 @@ export type RecordLink = {
 
 /**
  * Located from this file's own path, not from the caller's working directory, so the tool can be run
- * from anywhere. main() chdirs to PACKAGE_ROOT before touching forge, because forge resolves script
+ * from anywhere. _main() chdirs to PACKAGE_ROOT before touching forge, because forge resolves script
  * paths, remappings and fs_permissions against the directory holding foundry.toml.
  *
  * Paths are resolved BEFORE that chdir, so they mean what the operator meant: a path typed on the
@@ -415,7 +427,10 @@ export const FACTORY_CODEHASH = '0x2fa86add0aed31f33a762c9d88e807c475bd51d0f52bd
  */
 export const CHAINS_CONFIG_PATH = join(DRAFT_DIR, 'create2-deploy.config.json');
 
-export type AllowedChain = { readonly chainId: string; readonly name: string };
+export type AllowedChain = {
+  readonly chainId: string;
+  readonly name: string;
+};
 
 /** Refused even when listed in create2-deploy.config.json. Not exhaustive: a backstop, not the rule. */
 export const KNOWN_MAINNET_CHAIN_IDS: readonly string[] = [
@@ -434,7 +449,9 @@ export const KNOWN_MAINNET_CHAIN_IDS: readonly string[] = [
   '534352', // Scroll
 ];
 
-/** Read and validate the allow-list. Any problem with the file is fatal: an unreadable list allows nothing. */
+/**
+ * Read and validate the allow-list. Any problem with the file is fatal: an unreadable list allows nothing.
+ */
 export function loadAllowedChains(): readonly AllowedChain[] {
   const path = CHAINS_CONFIG_PATH;
   if (!existsSync(path)) fail(`Error: no chain allow-list at ${path}.`);
@@ -469,10 +486,13 @@ export function loadAllowedChains(): readonly AllowedChain[] {
         '       can sign for it. Remove the entry.',
       );
     }
-    return { chainId, name: e.name };
+    return {
+      chainId,
+      name: e.name,
+    };
   });
 
-  const ids = chains.map((c) => c.chainId);
+  const ids = chains.map((c: AllowedChain) => c.chainId);
   if (new Set(ids).size !== ids.length) fail(`Error: ${path} lists a chain id twice.`);
   return chains;
 }
@@ -480,7 +500,10 @@ export function loadAllowedChains(): readonly AllowedChain[] {
 /** Where the default `.out` dir lives, when neither --out-dir nor a config file names one. */
 export const FS_ROOT = DRAFT_DIR;
 
-/** Where deployment records are archived: `deployments/` at the repository root (`host-contracts-cleartext/v<N>/../..`). */
+/**
+ * Where deployment records are archived: `deployments/` at the repository root
+ * (`host-contracts-cleartext/v<N>/../..`).
+ */
 export const RECORDS_DIR = resolve(PACKAGE_ROOT, '..', '..', 'deployments');
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -531,7 +554,7 @@ export const HOST_ROLES: readonly string[] = [
 ];
 
 /** The stack's UUPS proxies: every host role but the PauserSet, which is not upgradeable. */
-export const PROXY_ROLES: readonly string[] = HOST_ROLES.filter((role) => role !== 'PAUSER_SET_ADDRESS');
+export const PROXY_ROLES: readonly string[] = HOST_ROLES.filter((role: string) => role !== 'PAUSER_SET_ADDRESS');
 
 /** Widest role name is IMPL_CLEARTEXT_ARITHMETIC_ADDRESS, at 34. */
 export const ROLE_WIDTH = 34;
@@ -555,8 +578,8 @@ export const ANVIL_ADMIN_INDEX = 1;
 /**
  * The addresses of a stack that ALREADY EXISTS, supplied by the operator.
  *
- * Only a re-point (an upgrade or a hotfix) uses this; a deploy derives every address it needs. Keyed by the role names the
- * manifest and the generated `addresses.sol` use, so a value read here can be written straight out
+ * Only a re-point (an upgrade or a hotfix) uses this; a deploy derives every address it needs. Keyed by
+ * the role names the manifest and the generated `addresses.sol` use, so a value read here can be written straight out
  * without a second naming convention to keep in step.
  *
  * Never REQUIRED to come from a previous manifest: a stack may have been deployed by the nonce path, by
@@ -604,9 +627,11 @@ export const EXISTING_FLAGS: Readonly<Record<string, string>> = {
   '--acl-owner': 'ACL_OWNER',
 };
 
-/** `ACL_ADDRESS` -> `--acl`. The reverse of EXISTING_FLAGS, for messages that name what to pass. */
+/**
+ * `ACL_ADDRESS` -> `--acl`. The reverse of EXISTING_FLAGS, for messages that name what to pass.
+ */
 export function existingFlagFor(role: string): string {
-  return Object.entries(EXISTING_FLAGS).find(([, r]) => r === role)?.[0] ?? `--${role.toLowerCase()}`;
+  return Object.entries(EXISTING_FLAGS).find(([, r]: [string, string]) => r === role)?.[0] ?? `--${role.toLowerCase()}`;
 }
 
 /**
@@ -615,9 +640,9 @@ export function existingFlagFor(role: string): string {
  * A manifest from a different stack names addresses that are all real and all wrong, and they get baked
  * into the new implementations' creation code — the one failure mode this flag adds over typing the
  * flags. It is also the one a manifest can answer about itself, so deploymentId is checked here, before
- * anything touches a node. The chain half is checkPreviousManifest, which needs one.
+ * anything touches a node. The chain half is _checkPreviousManifest, which needs one.
  *
- * Missing roles are NOT an error: the config file and the flags layer over this, and validateExisting is
+ * Missing roles are NOT an error: the config file and the flags layer over this, and _validateExisting is
  * what decides whether the roles ended up complete.
  */
 export function loadPreviousManifest(path: string, deploymentId: string, roles: readonly string[]): PreviousManifest {
@@ -674,10 +699,19 @@ export function loadPreviousManifest(path: string, deploymentId: string, roles: 
  * can mint the `anvil` variant, and it refuses unless the node answers `anvil_nodeInfo`.
  */
 export type Signer =
-  | { readonly kind: 'keystore'; readonly account: string }
-  | { readonly kind: 'anvil'; readonly index: number }
+  | {
+      readonly kind: 'keystore';
+      readonly account: string;
+    }
+  | {
+      readonly kind: 'anvil';
+      readonly index: number;
+    }
   /** `--fork` without keys: the address itself, impersonated on the fork (forge `--unlocked`). */
-  | { readonly kind: 'impersonated'; readonly address: string };
+  | {
+      readonly kind: 'impersonated';
+      readonly address: string;
+    };
 
 /**
  * Flags for `forge script`. Note the PLURAL names: forge takes `--mnemonics` / `--mnemonic-indexes`,
@@ -691,7 +725,9 @@ export function forgeSignerArgs(signer: Signer): string[] {
     : ['--mnemonics', ANVIL_MNEMONIC, '--mnemonic-indexes', String(signer.index)];
 }
 
-/** Flags for `cast wallet address` — the singular spellings. */
+/**
+ * Flags for `cast wallet address` — the singular spellings.
+ */
 export function castSignerArgs(signer: Signer): string[] {
   if (signer.kind === 'impersonated') fail('Error: internal: an impersonated signer has no key to ask cast about.');
   return signer.kind === 'keystore'
@@ -925,7 +961,10 @@ export function parseCliArgs(flow: Flow, argv: readonly string[]): CliArgs {
 export function loadConfigFile(
   flow: Flow,
   explicitPath: string | null,
-): { readonly cfg: ConfigFile; readonly path: string | null } {
+): {
+  readonly cfg: ConfigFile;
+  readonly path: string | null;
+} {
   // Without --config, the conventional name in the CURRENT directory, and nowhere else: an operator runs
   // the CLI from their deployment folder. Falling back to a second location would silently pick up a
   // different deployment's config whenever someone forgot to cd.
@@ -935,7 +974,10 @@ export function loadConfigFile(
     // An explicit --config that is not there is an error; the conventional path simply not existing
     // is the normal case for someone passing everything on the command line.
     if (explicitPath !== null) fail(`Error: no config file at ${path}`);
-    return { cfg: {}, path: null };
+    return {
+      cfg: {},
+      path: null,
+    };
   }
 
   const cfg = readJson<Record<string, unknown>>(path);
@@ -949,7 +991,7 @@ export function loadConfigFile(
       fail(
         `Error: '${key}' is not allowed in ${path}.`,
         '       The config file holds what this deployment IS, not what one invocation DOES.',
-        `       Pass --${key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())} on the command line.`,
+        `       Pass --${key.replace(/[A-Z]/g, (c: string) => '-' + c.toLowerCase())} on the command line.`,
       );
     }
     fail(`Error: unknown key '${key}' in ${path}.`, `       allowed: ${CONFIG_KEYS.join(', ')}`);
@@ -959,10 +1001,20 @@ export function loadConfigFile(
     parseGasEstimateMultiplier(cfg.gasEstimateMultiplier, `"gasEstimateMultiplier" in ${path}`, false);
   }
 
-  return { cfg: cfg, path };
+  return {
+    cfg: cfg,
+    path,
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+
+export type ResolveOptionsParameters = {
+  readonly flow: Flow;
+  readonly cli: CliArgs;
+  readonly cfg: ConfigFile;
+  readonly configPath: string | null;
+};
 
 /**
  * Merge the config file under the command line, then validate.
@@ -974,7 +1026,10 @@ export function loadConfigFile(
 
 ////////////////////////////////////////////////////////////////////////////////
 
-export function resolveOptions(flow: Flow, cli: CliArgs, cfg: ConfigFile, configPath: string | null): Options {
+// eslint-disable-next-line max-lines-per-function
+export function resolveOptions(params: ResolveOptionsParameters): Options {
+  const { flow, cli, cfg, configPath } = params;
+
   const stage: Stage = cli.stage ?? 'all';
   if (!flow.stages.includes(stage)) {
     fail(`Error: unknown --stage '${stage}'.`, `       one of: ${flow.stages.join(', ')}`);
@@ -1056,7 +1111,10 @@ export function resolveOptions(flow: Flow, cli: CliArgs, cfg: ConfigFile, config
   // cannot break the flows that supplied one. Read-only stages sign nothing and skip it entirely.
   let signer: Signer | null = null;
   if (account !== '') {
-    signer = { kind: 'keystore', account };
+    signer = {
+      kind: 'keystore',
+      account,
+    };
   } else if (flow.needsDeployerKey(stage)) {
     if (!isAnvil(rpcUrl)) {
       fail(
@@ -1071,11 +1129,17 @@ export function resolveOptions(flow: Flow, cli: CliArgs, cfg: ConfigFile, config
         '         --account my-deployer',
       );
     }
-    signer = { kind: 'anvil', index: ANVIL_DEPLOYER_INDEX };
+    signer = {
+      kind: 'anvil',
+      index: ANVIL_DEPLOYER_INDEX,
+    };
   } else if (flow.needsChain(stage) && isAnvil(rpcUrl)) {
     // Preserve the unattended local rehearsal for stages sent by anvil's admin account, without
     // turning a read-only or external-admin stage on a real chain into a deployer-key requirement.
-    signer = { kind: 'anvil', index: ANVIL_DEPLOYER_INDEX };
+    signer = {
+      kind: 'anvil',
+      index: ANVIL_DEPLOYER_INDEX,
+    };
   }
 
   // Step F is sent by the admin. With a keystore that is --admin-account; on anvil it is simply the
@@ -1088,11 +1152,20 @@ export function resolveOptions(flow: Flow, cli: CliArgs, cfg: ConfigFile, config
   }
   const adminSigner: Signer | null =
     adminAccount !== null
-      ? { kind: 'keystore', account: adminAccount }
+      ? {
+          kind: 'keystore',
+          account: adminAccount,
+        }
       : fork !== null && admin !== ''
-        ? { kind: 'impersonated', address: admin }
+        ? {
+            kind: 'impersonated',
+            address: admin,
+          }
         : signer?.kind === 'anvil'
-          ? { kind: 'anvil', index: ANVIL_ADMIN_INDEX }
+          ? {
+              kind: 'anvil',
+              index: ANVIL_ADMIN_INDEX,
+            }
           : null;
 
   if (deploymentId === '') fail(missing('--deployment-id', 'deploymentId'));
@@ -1121,7 +1194,7 @@ export function resolveOptions(flow: Flow, cli: CliArgs, cfg: ConfigFile, config
 
   // A path typed on the command line is relative to the caller's directory; a path written in a config
   // file is relative to that FILE's directory, so an operator folder works wherever it is and whatever
-  // directory the command is run from. Resolved here, before main() chdirs to the package root.
+  // directory the command is run from. Resolved here, before _main() chdirs to the package root.
   const configDir = configPath === null ? INVOCATION_DIR : dirname(resolve(configPath));
   const pathOption = (fromCli: string | null, fromConfig: string | undefined): string | null =>
     fromCli !== null ? resolve(fromCli) : fromConfig !== undefined ? resolve(configDir, fromConfig) : null;
@@ -1316,12 +1389,14 @@ export function prepareForgeConfig(ctx: Ctx): void {
 
   let profile = head.replace(
     new RegExp(`^(${FORGE_PATH_KEYS.join('|')}) = "(.*)"$`, 'gm'),
-    (_m, key: string, value: string) => `${key} = ${JSON.stringify(absolutePath(value))}`,
+    (_m: string, key: string, value: string) => `${key} = ${JSON.stringify(_absolutePath(value))}`,
   );
-  profile = profile.replace(/^(libs|remappings|skip) = \[([\s\S]*?)\]$/gm, (_m, key: string, body: string) => {
-    const entries = [...body.matchAll(/"([^"]*)"/g)].map((m) => m[1] ?? '');
-    const absolute = entries.map((entry) => (key === 'remappings' ? absoluteRemapping(entry) : absolutePath(entry)));
-    return `${key} = [${absolute.map((entry) => JSON.stringify(entry)).join(', ')}]`;
+  profile = profile.replace(/^(libs|remappings|skip) = \[([\s\S]*?)\]$/gm, (_m: string, key: string, body: string) => {
+    const entries = [...body.matchAll(/"([^"]*)"/g)].map((m: RegExpExecArray) => m[1] ?? '');
+    const absolute = entries.map((entry: string) =>
+      key === 'remappings' ? _absoluteRemapping(entry) : _absolutePath(entry),
+    );
+    return `${key} = [${absolute.map((entry: string) => JSON.stringify(entry)).join(', ')}]`;
   });
 
   profile = profile.replace(/^cache_path = .*$/m, `cache_path = ${JSON.stringify(cachePath)}`);
@@ -1340,7 +1415,7 @@ export function prepareForgeConfig(ctx: Ctx): void {
   writeFileSync(path, toml);
 
   const resolved = (args: readonly string[]): Record<string, unknown> =>
-    normalizeForgePaths(
+    _normalizeForgePaths(
       JSON.parse(captureOrFail('forge', ['config', '--json', '--root', PACKAGE_ROOT, ...args])) as Record<
         string,
         unknown
@@ -1350,12 +1425,12 @@ export function prepareForgeConfig(ctx: Ctx): void {
   const got = resolved(['--config-path', path]);
 
   const differing = [...new Set([...Object.keys(want), ...Object.keys(got)])].filter(
-    (key) => !GENERATED_FORGE_KEYS.has(key) && stableJson(want[key]) !== stableJson(got[key]),
+    (key: string) => !GENERATED_FORGE_KEYS.has(key) && _stableJson(want[key]) !== _stableJson(got[key]),
   );
   if (differing.length > 0) {
     fail(
       `Error: the generated forge config ${path} changes more than the out dir permission:`,
-      ...differing.flatMap((key) => describeForgeDifference(key, want[key], got[key])),
+      ...differing.flatMap((key: string) => _describeForgeDifference(key, want[key], got[key])),
       '       Every address depends on the compiled bytecode, so nothing else may differ.',
     );
   }
@@ -1367,21 +1442,32 @@ export function prepareForgeConfig(ctx: Ctx): void {
   ctx.forgeArgs = ['--root', PACKAGE_ROOT, '--config-path', path];
 }
 
-/** One differing key, both resolved values in full, and for lists what is missing, added or reordered. */
-function describeForgeDifference(key: string, want: unknown, got: unknown): string[] {
+/**
+ * One differing key, both resolved values in full, and for lists what is missing, added or reordered.
+ */
+function _describeForgeDifference(key: string, want: unknown, got: unknown): string[] {
   const lines = [`         ${key}`];
   if (Array.isArray(want) && Array.isArray(got)) {
-    const wantItems = want.map(stableJson);
-    const gotItems = got.map(stableJson);
-    const missing = wantItems.filter((item) => !gotItems.includes(item));
-    const added = gotItems.filter((item) => !wantItems.includes(item));
-    lines.push(...missing.map((item) => `           - missing: ${item}`));
-    lines.push(...added.map((item) => `           + added:   ${item}`));
+    const wantItems = want.map(_stableJson);
+    const gotItems = got.map(_stableJson);
+    const missing = wantItems.filter((item: string) => !gotItems.includes(item));
+    const added = gotItems.filter((item: string) => !wantItems.includes(item));
+    lines.push(...missing.map((item: string) => `           - missing: ${item}`));
+    lines.push(...added.map((item: string) => `           + added:   ${item}`));
     if (missing.length === 0 && added.length === 0) lines.push('           same entries, different order');
-    lines.push('           repository config:', ...wantItems.map((item, i) => `             [${String(i)}] ${item}`));
-    lines.push('           generated config:', ...gotItems.map((item, i) => `             [${String(i)}] ${item}`));
+    lines.push(
+      '           repository config:',
+      ...wantItems.map((item: string, i: number) => `             [${String(i)}] ${item}`),
+    );
+    lines.push(
+      '           generated config:',
+      ...gotItems.map((item: string, i: number) => `             [${String(i)}] ${item}`),
+    );
   } else {
-    lines.push(`           repository config: ${stableJson(want)}`, `           generated config:  ${stableJson(got)}`);
+    lines.push(
+      `           repository config: ${_stableJson(want)}`,
+      `           generated config:  ${_stableJson(got)}`,
+    );
   }
   return lines;
 }
@@ -1406,44 +1492,52 @@ const FORGE_PATH_KEYS: readonly string[] = [
   'test_failures_file',
 ];
 
-/** A forge path, absolute, resolved the way forge resolves the repository's own foundry.toml. */
-function absolutePath(value: string): string {
+/**
+ * A forge path, absolute, resolved the way forge resolves the repository's own foundry.toml.
+ */
+function _absolutePath(value: string): string {
   return resolve(PACKAGE_ROOT, value);
 }
 
-/** `[context:]prefix=target` with the target made absolute, keeping its trailing slash. */
-function absoluteRemapping(remapping: string): string {
+/**
+ * `[context:]prefix=target` with the target made absolute, keeping its trailing slash.
+ */
+function _absoluteRemapping(remapping: string): string {
   const eq = remapping.indexOf('=');
   if (eq < 0) return remapping;
   const target = remapping.slice(eq + 1);
   const slash = target.endsWith('/') ? '/' : '';
-  return `${remapping.slice(0, eq + 1)}${absolutePath(target)}${slash}`;
+  return `${remapping.slice(0, eq + 1)}${_absolutePath(target)}${slash}`;
 }
 
-/** The same rewriting, applied to `forge config --json` output, so two configs compare by MEANING. */
-function normalizeForgePaths(config: Record<string, unknown>): Record<string, unknown> {
+/**
+ * The same rewriting, applied to `forge config --json` output, so two configs compare by MEANING.
+ */
+function _normalizeForgePaths(config: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...config };
   for (const key of FORGE_PATH_KEYS) {
     const value = out[key];
-    if (typeof value === 'string') out[key] = absolutePath(value);
+    if (typeof value === 'string') out[key] = _absolutePath(value);
   }
-  if (Array.isArray(out.libs)) out.libs = out.libs.map((v: unknown) => (typeof v === 'string' ? absolutePath(v) : v));
+  if (Array.isArray(out.libs)) out.libs = out.libs.map((v: unknown) => (typeof v === 'string' ? _absolutePath(v) : v));
   // `skip` holds globs, relative like the rest; a relative one would match nothing once the config moves.
-  if (Array.isArray(out.skip)) out.skip = out.skip.map((v: unknown) => (typeof v === 'string' ? absolutePath(v) : v));
+  if (Array.isArray(out.skip)) out.skip = out.skip.map((v: unknown) => (typeof v === 'string' ? _absolutePath(v) : v));
   if (Array.isArray(out.remappings)) {
-    out.remappings = out.remappings.map((v: unknown) => (typeof v === 'string' ? absoluteRemapping(v) : v));
+    out.remappings = out.remappings.map((v: unknown) => (typeof v === 'string' ? _absoluteRemapping(v) : v));
   }
   return out;
 }
 
-/** JSON with object keys sorted, so two equal configs always serialize to the same string. */
-function stableJson(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableJson).join(',')}]`;
+/**
+ * JSON with object keys sorted, so two equal configs always serialize to the same string.
+ */
+function _stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(_stableJson).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     const obj = value as Record<string, unknown>;
     return `{${Object.keys(obj)
       .sort()
-      .map((k) => `${JSON.stringify(k)}:${stableJson(obj[k])}`)
+      .map((k: string) => `${JSON.stringify(k)}:${_stableJson(obj[k])}`)
       .join(',')}}`;
   }
   return JSON.stringify(value);
@@ -1500,7 +1594,9 @@ export function manifestPath(ctx: Ctx): string {
   return join(ctx.outDir, 'manifest.json');
 }
 
-/** `compute`'s pass-to-pass scratch file. Read only by the next compute pass, never by a later stage. */
+/**
+ * `compute`'s pass-to-pass scratch file. Read only by the next compute pass, never by a later stage.
+ */
 export function scratchPath(ctx: Ctx): string {
   return join(ctx.outDir, 'pass2.json');
 }
@@ -1544,26 +1640,32 @@ export function isCompleteSeal(ctx: Ctx, requiredKeys: readonly string[] = []): 
   const values = Object.values(map);
   return (
     values.length > 0 &&
-    values.every((a) => typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a)) &&
-    ['ACL_ADDRESS', 'ACL_OWNER'].every((role) => role in map) &&
-    requiredKeys.every((key) => key in manifest)
+    values.every((a: unknown) => typeof a === 'string' && /^0x[0-9a-fA-F]{40}$/.test(a)) &&
+    ['ACL_ADDRESS', 'ACL_OWNER'].every((role: string) => role in map) &&
+    requiredKeys.every((key: string) => key in manifest)
   );
 }
 
-/** The tool checkout's git commit, or null when it is not a git checkout. */
+/**
+ * The tool checkout's git commit, or null when it is not a git checkout.
+ */
 export function toolCommit(): string | null {
   const r = capture('git', ['-C', PACKAGE_ROOT, 'rev-parse', 'HEAD']);
   return r.ok && /^[0-9a-f]{40}$/.test(r.stdout) ? r.stdout : null;
 }
 
-/** This package's version, `pkg/package.json#version`: `0.<generation>.<patch>`. */
+/**
+ * This package's version, `pkg/package.json#version`: `0.<generation>.<patch>`.
+ */
 export function packageVersion(): string {
   const pkg = readJson<{ readonly version?: unknown }>(join(PACKAGE_ROOT, 'pkg', 'package.json'));
   if (typeof pkg?.version !== 'string') fail(`Error: ${join(PACKAGE_ROOT, 'pkg', 'package.json')} has no version.`);
   return pkg.version;
 }
 
-/** `0.14.2` -> `0.14`. */
+/**
+ * `0.14.2` -> `0.14`.
+ */
 export function majorMinorOf(version: string): string {
   const parts = /^(\d+\.\d+)\.\d+$/.exec(version);
   if (parts?.[1] === undefined) fail(`Error: the package version '${version}' is not MAJOR.MINOR.PATCH.`);
@@ -1575,6 +1677,30 @@ const EVENT_FOLDER = /^\d{2}-(?:deploy|upgrade|hotfix)-v(\d+)\.(\d+)-\d{4}-\d{2}
 
 /** `<seq>-<kind>-v<N>.<p>-<YYYY-MM-DD>`, with its sequence and kind. */
 const EVENT_FOLDER_PARTS = /^(\d{2})-(deploy|upgrade|hotfix)-v\d+\.\d+-\d{4}-\d{2}-\d{2}$/;
+
+/** An entry of a stack folder, and what its name says (null: not an event's name). */
+type EventFolder = {
+  readonly name: string;
+  readonly parts: RegExpExecArray | null;
+};
+
+type StackEvent = {
+  readonly name: string;
+  readonly seq: number;
+  readonly kind: string;
+};
+
+type MinedEntry = JournalEntry & {
+  readonly hash: string;
+  readonly block: number;
+};
+
+/** A mined entry; `order`: its position among the mined entries. */
+type MinedTransaction = {
+  readonly hash: string;
+  readonly block: number;
+  readonly order: number;
+};
 
 /** The latest event of a stack folder: the live stack, as `--deployment` takes it. */
 export type LatestEvent = {
@@ -1605,10 +1731,17 @@ export function findLatestEvent(stackDir: string): LatestEvent | string {
     return 'a legacy flat record (deploy.config.json at the top). Relocate it into 00-deploy-v<N>.<p>-<YYYY-MM-DD>/ first';
   }
   const events = readdirSync(stackDir)
-    .map((name) => ({ name, parts: EVENT_FOLDER_PARTS.exec(name) }))
-    .filter((entry) => entry.parts !== null && statSync(join(stackDir, entry.name)).isDirectory())
-    .map((entry) => ({ name: entry.name, seq: Number(entry.parts?.[1]), kind: entry.parts?.[2] ?? '' }))
-    .sort((a, b) => a.seq - b.seq);
+    .map((name: string) => ({
+      name,
+      parts: EVENT_FOLDER_PARTS.exec(name),
+    }))
+    .filter((entry: EventFolder) => entry.parts !== null && statSync(join(stackDir, entry.name)).isDirectory())
+    .map((entry: EventFolder) => ({
+      name: entry.name,
+      seq: Number(entry.parts?.[1]),
+      kind: entry.parts?.[2] ?? '',
+    }))
+    .sort((a: StackEvent, b: StackEvent) => a.seq - b.seq);
   if (events[0]?.seq !== 0 || events[0].kind !== 'deploy') {
     return 'no 00-deploy-… event folder: a stack folder starts with its deploy';
   }
@@ -1752,59 +1885,85 @@ export function stampSeal(ctx: Ctx, previous: RecordLink | null): void {
 }
 
 /** One of the transactions that date a record: its hash, its block, and that block's timestamp (seconds). */
-export type EventTx = { readonly hash: string; readonly block: number; readonly blockTimestamp: number };
+export type EventTx = {
+  readonly hash: string;
+  readonly block: number;
+  readonly blockTimestamp: number;
+};
 
 /** `record/event.json`: the transactions that date a record, read from the chain. */
 export type EventRecord = {
   readonly kind: 'deploy' | 'upgrade' | 'hotfix' | 'aborted';
-  /** What dates the record: a deploy's last transaction, an upgrade's or hotfix's `ACLOwner.upgrade`, an attempt's first. */
+  /**
+   * What dates the record: a deploy's last transaction, an upgrade's or hotfix's `ACLOwner.upgrade`,
+   * an attempt's first.
+   */
   readonly defining: EventTx;
   readonly first: EventTx;
   readonly last: EventTx;
+};
+
+export type EventRecordParameters = {
+  readonly kind: EventRecord['kind'];
+  readonly entries: readonly JournalEntry[];
+  readonly definingHash: string | null;
+  readonly timestampOf: (block: number) => number | null;
 };
 
 /**
  * The event record of a journal: its first and last mined transactions, and the defining one. Pure, so it is
  * testable: `timestampOf` reads a block's timestamp. Returns the reason when it cannot be built.
  */
-export function eventRecord(
-  kind: EventRecord['kind'],
-  entries: readonly JournalEntry[],
-  definingHash: string | null,
-  timestampOf: (block: number) => number | null,
-): EventRecord | string {
+export function eventRecord(params: EventRecordParameters): EventRecord | string {
+  const { kind, entries, definingHash, timestampOf } = params;
+
   const mined = entries
-    .filter((entry): entry is JournalEntry & { hash: string; block: number } => {
+    .filter((entry: JournalEntry): entry is MinedEntry => {
       return entry.status === 'ok' && typeof entry.hash === 'string' && typeof entry.block === 'number';
     })
-    .map((entry, order) => ({ hash: entry.hash, block: entry.block, order }))
-    .sort((a, b) => (a.block === b.block ? a.order - b.order : a.block - b.block));
+    .map((entry: MinedEntry, order: number) => ({
+      hash: entry.hash,
+      block: entry.block,
+      order,
+    }))
+    .sort((a: MinedTransaction, b: MinedTransaction) => (a.block === b.block ? a.order - b.order : a.block - b.block));
   const first = mined[0];
   const last = mined[mined.length - 1];
   if (first === undefined || last === undefined) {
-    const seen = entries.map((entry) => `${entry.status}${entry.block === null ? ' (no block)' : ''}`);
-    const counts = [...new Set(seen)].map((label) => `${String(seen.filter((x) => x === label).length)} ${label}`);
+    const seen = entries.map((entry: JournalEntry) => `${entry.status}${entry.block === null ? ' (no block)' : ''}`);
+    const counts = [...new Set(seen)].map(
+      (label: string) => `${String(seen.filter((x: string) => x === label).length)} ${label}`,
+    );
     return `the journal holds no mined transaction (${entries.length === 0 ? 'it is empty' : counts.join(', ')})`;
   }
   let defining = kind === 'deploy' ? last : kind === 'aborted' ? first : undefined;
   if (defining === undefined) {
     const wanted = definingHash?.toLowerCase();
-    defining = mined.find((tx) => tx.hash.toLowerCase() === wanted);
+    defining = mined.find((tx: MinedTransaction) => tx.hash.toLowerCase() === wanted);
     if (defining === undefined) {
       return `the defining transaction ${definingHash ?? '(unknown)'} is not in the journal (sent from outside the tool?)`;
     }
   }
-  const dated = (tx: { hash: string; block: number }): EventTx | string => {
+  const dated = (tx: { readonly hash: string; readonly block: number }): EventTx | string => {
     const seconds = timestampOf(tx.block);
     return seconds === null
       ? `the node did not return the timestamp of block ${String(tx.block)}`
-      : { hash: tx.hash, block: tx.block, blockTimestamp: seconds };
+      : {
+          hash: tx.hash,
+          block: tx.block,
+          blockTimestamp: seconds,
+        };
   };
   const [d, f, l] = [dated(defining), dated(first), dated(last)];
   if (typeof d === 'string') return d;
   if (typeof f === 'string') return f;
   if (typeof l === 'string') return l;
-  return { kind, defining: d, first: f, last: l };
+  return {
+    kind,
+    defining: d,
+    first: f,
+    last: l,
+  };
 }
 
 /**
@@ -1813,13 +1972,24 @@ export function eventRecord(
  * archive it, rather than archiving a record dated by guesswork.
  */
 export function writeEventRecord(ctx: Ctx, kind: EventRecord['kind'], definingHash: string | null): void {
-  const record = eventRecord(kind, readJournal(ctx), definingHash, (block) => blockTimestamp(ctx, block));
+  const record = eventRecord({
+    kind,
+    entries: readJournal(ctx),
+    definingHash,
+    timestampOf: (block: number) => _blockTimestamp(ctx, block),
+  });
   const path = join(ctx.outDir, 'event.json');
   if (typeof record === 'string') {
     warn(`not writing ${path}: ${record}.`, '       The record cannot be archived until it exists.');
     return;
   }
-  const marked = ctx.opt.fork === null ? record : { ...record, simulation: { fork: ctx.opt.fork } };
+  const marked =
+    ctx.opt.fork === null
+      ? record
+      : {
+          ...record,
+          simulation: { fork: ctx.opt.fork },
+        };
   writeFileSync(path, `${JSON.stringify(marked, null, 2)}\n`);
   const day = new Date(record.defining.blockTimestamp * 1000).toISOString().slice(0, 10);
   say(
@@ -1888,7 +2058,7 @@ export function generatedConfigEnv(ctx: Ctx): NodeJS.ProcessEnv {
 
 export function checkChainAllowed(ctx: Ctx): void {
   const allowed = loadAllowedChains();
-  const match = allowed.find((c) => c.chainId === ctx.chainId);
+  const match = allowed.find((c: AllowedChain) => c.chainId === ctx.chainId);
   if (match !== undefined) {
     say(`  chain id ${ctx.chainId} allowed: ${match.name}, listed in ${CHAINS_CONFIG_PATH}`);
     return;
@@ -1913,7 +2083,7 @@ export function checkChainAllowed(ctx: Ctx): void {
     `Error: chain id ${ctx.chainId} is not in the testnet allow-list, and ${ctx.opt.rpcUrl} is not an anvil.`,
     '       This stack derives its KMS/coprocessor keys from a PUBLISHED mnemonic, so it may only be',
     `       broadcast to a testnet listed in ${CHAINS_CONFIG_PATH}`,
-    `       (${allowed.map((c) => `${c.name} ${c.chainId}`).join(', ')}) or to a local anvil.`,
+    `       (${allowed.map((c: AllowedChain) => `${c.name} ${c.chainId}`).join(', ')}) or to a local anvil.`,
   );
 }
 
@@ -2023,7 +2193,7 @@ export function checkOutDirIdentity(ctx: Ctx): void {
       ctx.flow.needsDeployerKey(ctx.opt.stage) ||
       ctx.flow.adminSendingStages.includes(ctx.opt.stage);
     // A stage that sends must not run on code the seal was not computed from; a read-only look may.
-    if (sends) fail(`Error: ${lines[0] ?? ''}`, ...lines.slice(1).map((line) => `       ${line}`));
+    if (sends) fail(`Error: ${lines[0] ?? ''}`, ...lines.slice(1).map((line: string) => `       ${line}`));
     warn(...lines);
   }
 }
@@ -2064,7 +2234,7 @@ export function checkAdminAccount(ctx: Ctx): void {
  * told to impersonate it, and given ETH when it holds none (a multisig often holds none; on a fork it costs
  * nothing). Nothing here can reach a real chain: resolveOptions accepted the fork only as an anvil.
  */
-function prepareSimulation(ctx: Ctx): void {
+function _prepareSimulation(ctx: Ctx): void {
   const fork = ctx.opt.fork ?? '';
   say(
     `  SIMULATION (fork) on ${fork}: every transaction goes to that anvil, none to a real chain.`,
@@ -2073,7 +2243,7 @@ function prepareSimulation(ctx: Ctx): void {
   const admin = ctx.opt.adminSigner;
   if (admin?.kind !== 'impersonated') return;
   captureOrFail('cast', ['rpc', 'anvil_impersonateAccount', admin.address, '--rpc-url', fork]);
-  if (/^0(\.0*)?$/.test(etherBalance(ctx, admin.address))) {
+  if (/^0(\.0*)?$/.test(_etherBalance(ctx, admin.address))) {
     captureOrFail('cast', ['rpc', 'anvil_setBalance', admin.address, '0xDE0B6B3A7640000', '--rpc-url', fork]);
   }
   say(`  admin ${admin.address}: impersonated on the fork (no key needed)`);
@@ -2139,7 +2309,7 @@ export function probeFinality(ctx: Ctx): string {
  * another chain. The id alone cannot catch that: the same deploymentId on a testnet and on mainnet is
  * the NORMAL case, and those two stacks have different addresses.
  */
-function checkPreviousManifest(ctx: Ctx): void {
+function _checkPreviousManifest(ctx: Ctx): void {
   const previous = ctx.opt.previousManifest;
   if (previous === null) return;
 
@@ -2154,8 +2324,10 @@ function checkPreviousManifest(ctx: Ctx): void {
   }
 }
 
-/** The --previous-manifest lines of the preflight banner: what it was, and how much of it was used. */
-function previousManifestLines(ctx: Ctx): string[] {
+/**
+ * The --previous-manifest lines of the preflight banner: what it was, and how much of it was used.
+ */
+function _previousManifestLines(ctx: Ctx): string[] {
   const previous = ctx.opt.previousManifest;
   if (previous === null) return [];
   const supplied = Object.keys(previous.address).length;
@@ -2177,12 +2349,12 @@ function previousManifestLines(ctx: Ctx): string[] {
  */
 export function preflight(ctx: Ctx): void {
   banner('🍖 Preflight');
-  if (ctx.opt.fork !== null) prepareSimulation(ctx);
+  if (ctx.opt.fork !== null) _prepareSimulation(ctx);
 
   prepareForgeConfig(ctx);
   ctx.chainId = captureOrFail('cast', ['chain-id', '--rpc-url', ctx.opt.rpcUrl]);
   checkChainAllowed(ctx);
-  checkPreviousManifest(ctx);
+  _checkPreviousManifest(ctx);
   checkOutDirIdentity(ctx);
   // The admin keystore only matters to a stage that may sign with it; a read-only one must not prompt for it.
   const readOnly = ctx.flow.readOnlyStages.includes(ctx.opt.stage);
@@ -2196,14 +2368,14 @@ export function preflight(ctx: Ctx): void {
   if (reconcilesJournal(ctx.opt.stage)) reconcileJournal(ctx);
 
   const finalized = probeFinality(ctx);
-  const balanceEth = etherBalance(ctx, ctx.deployer);
+  const balanceEth = _etherBalance(ctx, ctx.deployer);
 
   // The admin signs a transaction of its own — step F of a deploy, the atomic upgrade — but only at the
   // END of a run. An empty admin key would surface there, after everything else had been sent and waited
   // for, so it is checked here. Only when this tooling signs for it (a multisig pays its own gas), and
   // only for a stage that actually sends as the admin: a read-only look must not fail on it.
   const adminSigner = ctx.opt.adminSigner;
-  const adminBalanceEth = adminSigner === null ? null : etherBalance(ctx, ctx.opt.admin);
+  const adminBalanceEth = adminSigner === null ? null : _etherBalance(ctx, ctx.opt.admin);
   if (adminSigner !== null && adminBalanceEth !== null) {
     const sendsAsAdmin =
       !ctx.opt.dryRun && (ctx.opt.stage === 'all' || ctx.flow.adminSendingStages.includes(ctx.opt.stage));
@@ -2229,13 +2401,15 @@ export function preflight(ctx: Ctx): void {
     `  deploymentId     ${ctx.opt.deploymentId} @ v${FHEVM_VERSION}`,
     `  out dir          ${ctx.outDir}`,
     `  config           ${ctx.opt.configPath ?? '(none - all arguments on the command line)'}`,
-    ...previousManifestLines(ctx),
+    ..._previousManifestLines(ctx),
     '',
   );
 }
 
-/** An account's balance in ether, as `cast to-unit` prints it (e.g. `0`, `1.5`). */
-function etherBalance(ctx: Ctx, address: string): string {
+/**
+ * An account's balance in ether, as `cast to-unit` prints it (e.g. `0`, `1.5`).
+ */
+function _etherBalance(ctx: Ctx, address: string): string {
   const wei = captureOrFail('cast', ['balance', address, '--rpc-url', ctx.opt.rpcUrl]);
   return captureOrFail('cast', ['to-unit', wei, 'ether']);
 }
@@ -2264,8 +2438,10 @@ export function settledBlock(ctx: Ctx): number {
   return ctx.useFinality ? finalizedBlock(ctx) : Math.max(0, headBlock(ctx) - ctx.opt.confirmations);
 }
 
-/** A block's timestamp in seconds, or null when the node does not answer. */
-function blockTimestamp(ctx: Ctx, block: number): number | null {
+/**
+ * A block's timestamp in seconds, or null when the node does not answer.
+ */
+function _blockTimestamp(ctx: Ctx, block: number): number | null {
   const r = capture('cast', ['block', String(block), '--field', 'timestamp', '--rpc-url', ctx.opt.rpcUrl]);
   const ts = Number(r.stdout);
   return r.ok && Number.isFinite(ts) && ts > 0 ? ts : null;
@@ -2279,51 +2455,68 @@ function blockTimestamp(ctx: Ctx, block: number): number | null {
  * two blocks: no block-time guess, the same on every chain. Finality moves in jumps, so this is an
  * estimate within one jump (~6.4 min on Ethereum).
  */
-function settlementEta(targetTs: number | null, settledTs: number | null): string {
+function _settlementEta(targetTs: number | null, settledTs: number | null): string {
   if (targetTs === null || settledTs === null) return '';
   const seconds = targetTs - settledTs;
   if (seconds <= 30) return ', ETA any moment now';
-  const at = new Date(Date.now() + seconds * 1000).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const at = new Date(Date.now() + seconds * 1000).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
   return `, ETA ~${String(Math.max(1, Math.round(seconds / 60)))} min (≈${at})`;
 }
 
-/** How `settledBlock` is computed, for messages: `finalized`, or `N blocks deep`. */
+/**
+ * How `settledBlock` is computed, for messages: `finalized`, or `N blocks deep`.
+ */
 export function settlementRule(ctx: Ctx): string {
   return ctx.useFinality ? 'finalized' : `${String(ctx.opt.confirmations)} blocks deep`;
 }
 
-/** `--block N`, or nothing for the head (`null`). */
-function blockArgs(block: number | null): string[] {
+/**
+ * `--block N`, or nothing for the head (`null`).
+ */
+function _blockArgs(block: number | null): string[] {
   return block === null ? [] : ['--block', String(block)];
 }
 
-/** Does `address` hold code as of `block` (`null`: the head)? */
+/**
+ * Does `address` hold code as of `block` (`null`: the head)?
+ */
 export function hasCodeAt(ctx: Ctx, address: string, block: number | null): boolean {
-  const r = capture('cast', ['code', address, ...blockArgs(block), '--rpc-url', ctx.opt.rpcUrl]);
+  const r = capture('cast', ['code', address, ..._blockArgs(block), '--rpc-url', ctx.opt.rpcUrl]);
   return r.ok && r.stdout !== '' && r.stdout !== '0x';
 }
 
-/** A view call as of `block` (`null`: the head), decoded by cast; null when it reverts. */
-export function callAt(
-  ctx: Ctx,
-  to: string,
-  sig: string,
-  args: readonly string[],
-  block: number | null,
-): string | null {
-  const r = capture('cast', ['call', to, sig, ...args, ...blockArgs(block), '--rpc-url', ctx.opt.rpcUrl]);
+export type CallAtParameters = {
+  readonly ctx: Ctx;
+  readonly to: string;
+  readonly sig: string;
+  readonly args: readonly string[];
+  readonly block: number | null;
+};
+
+/**
+ * A view call as of `block` (`null`: the head), decoded by cast; null when it reverts.
+ */
+export function callAt(params: CallAtParameters): string | null {
+  const { ctx, to, sig, args, block } = params;
+
+  const r = capture('cast', ['call', to, sig, ...args, ..._blockArgs(block), '--rpc-url', ctx.opt.rpcUrl]);
   return r.ok ? r.stdout.trim() : null;
 }
 
 export const ERC1967_IMPLEMENTATION_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 
-/** The ERC-1967 implementation of `proxy` as of `block` (`null`: the head), lower-cased; null if unreadable. */
+/**
+ * The ERC-1967 implementation of `proxy` as of `block` (`null`: the head), lower-cased; null if unreadable.
+ */
 export function implementationAt(ctx: Ctx, proxy: string, block: number | null): string | null {
   const r = capture('cast', [
     'storage',
     proxy,
     ERC1967_IMPLEMENTATION_SLOT,
-    ...blockArgs(block),
+    ..._blockArgs(block),
     '--rpc-url',
     ctx.opt.rpcUrl,
   ]);
@@ -2347,7 +2540,9 @@ export function sameVersionLine(live: string | null, expected: string): boolean 
   return got[1] === want[1] && got[2] === want[2] && got[3] === want[3];
 }
 
-/** `KMSVerifier v0.3.0` -> `KMSVerifier v0.3.x`: a version line, for messages. */
+/**
+ * `KMSVerifier v0.3.0` -> `KMSVerifier v0.3.x`: a version line, for messages.
+ */
 export function versionLine(version: string): string {
   const m = CONTRACT_VERSION.exec(version);
   return m === null ? version : `${m[1] ?? ''} v${m[2] ?? ''}.${m[3] ?? ''}.x`;
@@ -2420,10 +2615,13 @@ export function checkRecordedImplementations(ctx: Ctx): void {
  * One fact a stage needs from the stages before it — "the ACL is owned by the ACLOwner" — as a check
  * that can be asked of any block: `holds(n)` at block n, `holds(null)` at the head.
  */
-export type Prerequisite = { readonly what: string; readonly holds: (block: number | null) => boolean };
+export type Prerequisite = {
+  readonly what: string;
+  readonly holds: (block: number | null) => boolean;
+};
 
-function listPrerequisites(prerequisites: readonly Prerequisite[]): string[] {
-  const shown = prerequisites.slice(0, 6).map((p) => `    - ${p.what}`);
+function _listPrerequisites(prerequisites: readonly Prerequisite[]): string[] {
+  const shown = prerequisites.slice(0, 6).map((p: Prerequisite) => `    - ${p.what}`);
   return prerequisites.length > 6 ? [...shown, `    … and ${String(prerequisites.length - 6)} more`] : shown;
 }
 
@@ -2455,7 +2653,7 @@ export async function awaitPrerequisites(
   let settled = settledBlock(ctx);
   if (prerequisites.length === 0) return settled;
   const rule = settlementRule(ctx);
-  let pending = prerequisites.filter((p) => !p.holds(settled));
+  let pending = prerequisites.filter((p: Prerequisite) => !p.holds(settled));
   if (pending.length === 0) {
     say(
       `  ✔ ${label}: ${String(prerequisites.length)} prerequisite(s) hold at the settled block ${String(settled)} (${rule})`,
@@ -2463,11 +2661,11 @@ export async function awaitPrerequisites(
     return settled;
   }
 
-  const missing = pending.filter((p) => !p.holds(null));
+  const missing = pending.filter((p: Prerequisite) => !p.holds(null));
   if (missing.length > 0) {
     fail(
       `Error: ${label} cannot start: not done on chain yet, even at the head:`,
-      ...listPrerequisites(missing),
+      ..._listPrerequisites(missing),
       '       Run the earlier stages first; --stage status shows where the deployment stands.',
     );
   }
@@ -2475,23 +2673,23 @@ export async function awaitPrerequisites(
   if (ctx.opt.dryRun) {
     say(
       `  ${label}: ${String(pending.length)} prerequisite(s) are done at the head but not yet settled (${rule}, settled block ${String(settled)}):`,
-      ...listPrerequisites(pending),
+      ..._listPrerequisites(pending),
       '  A real run would wait for them. The dry run goes on against the head.',
     );
     return settled;
   }
 
   const settledName = ctx.useFinality ? 'finalized block' : 'settled block';
-  let target = firstBlockWhereAllHold(pending, settled, headBlock(ctx));
-  let targetTs = blockTimestamp(ctx, target);
+  let target = _firstBlockWhereAllHold(pending, settled, headBlock(ctx));
+  let targetTs = _blockTimestamp(ctx, target);
   const settledTs = new Map<number, number | null>();
   const eta = (): string => {
-    if (!settledTs.has(settled)) settledTs.set(settled, blockTimestamp(ctx, settled));
-    return settlementEta(targetTs, settledTs.get(settled) ?? null);
+    if (!settledTs.has(settled)) settledTs.set(settled, _blockTimestamp(ctx, settled));
+    return _settlementEta(targetTs, settledTs.get(settled) ?? null);
   };
   say(
     `  waiting for ${String(pending.length)} prerequisite(s) of ${label} to be settled (${rule}):`,
-    ...listPrerequisites(pending),
+    ..._listPrerequisites(pending),
     `  They are done on chain at block ${String(target)}; the ${settledName} must reach it. This is the reorg safety`,
     '  margin. Nothing is stuck; Ctrl-C is safe here.',
     ...(ctx.useFinality
@@ -2506,28 +2704,28 @@ export async function awaitPrerequisites(
   while (pending.length > 0) {
     await sleep(12_000);
     settled = settledBlock(ctx);
-    pending = pending.filter((p) => !p.holds(settled));
+    pending = pending.filter((p: Prerequisite) => !p.holds(settled));
     if (pending.length > 0 && settled >= target) {
       // Settled past the target and still pending: what was at the target is not there any more.
-      const gone = pending.filter((p) => !p.holds(null));
+      const gone = pending.filter((p: Prerequisite) => !p.holds(null));
       if (gone.length > 0) {
         fail(
           `Error: ${label}: prerequisite(s) seen at the head are no longer there (reorg?):`,
-          ...listPrerequisites(gone),
+          ..._listPrerequisites(gone),
           '       Run the earlier stages again; they re-send only what is missing.',
         );
       }
-      target = firstBlockWhereAllHold(pending, settled, headBlock(ctx));
-      targetTs = blockTimestamp(ctx, target);
+      target = _firstBlockWhereAllHold(pending, settled, headBlock(ctx));
+      targetTs = _blockTimestamp(ctx, target);
       say(`  the prerequisites moved to block ${String(target)} (reorg?); waiting for that block instead`);
     }
     if (pending.length > 0 && beat.due()) {
       // Once a minute, also make sure what is pending is still there at all: a reorg can undo it.
-      const gone = pending.filter((p) => !p.holds(null));
+      const gone = pending.filter((p: Prerequisite) => !p.holds(null));
       if (gone.length > 0) {
         fail(
           `Error: ${label}: prerequisite(s) seen at the head are no longer there (reorg?):`,
-          ...listPrerequisites(gone),
+          ..._listPrerequisites(gone),
           '       Run the earlier stages again; they re-send only what is missing.',
         );
       }
@@ -2545,12 +2743,12 @@ export async function awaitPrerequisites(
  * The first block in (settled, head] at which every prerequisite holds. They do not all hold at
  * `settled` and all hold at the head; a prerequisite, once done, stays done, so this is a bisection.
  */
-function firstBlockWhereAllHold(prerequisites: readonly Prerequisite[], settled: number, head: number): number {
+function _firstBlockWhereAllHold(prerequisites: readonly Prerequisite[], settled: number, head: number): number {
   let lo = settled;
   let hi = head;
   while (hi - lo > 1) {
     const mid = Math.floor((lo + hi) / 2);
-    if (prerequisites.every((p) => p.holds(mid))) hi = mid;
+    if (prerequisites.every((p: Prerequisite) => p.holds(mid))) hi = mid;
     else lo = mid;
   }
   return hi;
@@ -2625,17 +2823,22 @@ export function requireNoPendingTxs(ctx: Ctx, who: string): void {
  * `FhevmUpgradeCreates.s.sol`). `?? target` is unreachable in practice — a target is always `File.sol:Contract`
  * — but noUncheckedIndexedAccess types index access as possibly-undefined.
  */
-function scriptFileOf(target: string): string {
+function _scriptFileOf(target: string): string {
   return basename(target.split(':')[0] ?? target);
 }
 
 export function recordJournal(ctx: Ctx, target: string): void {
-  const fresh = ingestForgeRuns(ctx, scriptFileOf(target), ctx.stageLabel, false);
+  const fresh = _ingestForgeRuns({
+    ctx,
+    file: _scriptFileOf(target),
+    stage: ctx.stageLabel,
+    recovering: false,
+  });
 
   // A reverted transaction is not fatal on this path — a failed create does not burn its address
   // — but it must never scroll past unnoticed. Counted from what was actually appended, so a
   // re-run of a stage that once reverted does not warn about it again.
-  const reverted = fresh.filter((r) => r.status === 'REVERTED').length;
+  const reverted = fresh.filter((r: JournalEntry) => r.status === 'REVERTED').length;
   if (reverted > 0) warn(`${reverted} transaction(s) REVERTED in this stage - see --stage log`);
 }
 
@@ -2645,14 +2848,14 @@ export function recordJournal(ctx: Ctx, target: string): void {
  * Not just `run-latest.json`: that is a copy of the newest run only, so a run that was interrupted and
  * then re-run would otherwise lose the first run's transactions from the journal.
  */
-function forgeRunFiles(ctx: Ctx, file: string): string[] {
+function _forgeRunFiles(ctx: Ctx, file: string): string[] {
   const dir = join(ctx.broadcastDir, file, ctx.chainId);
   if (!existsSync(dir)) return [];
   const time = (name: string): number => Number(name.slice('run-'.length, -'.json'.length));
   return readdirSync(dir)
-    .filter((name) => /^run-\d+\.json$/.test(name))
-    .sort((a, b) => time(a) - time(b))
-    .map((name) => join(dir, name));
+    .filter((name: string) => /^run-\d+\.json$/.test(name))
+    .sort((a: string, b: string) => time(a) - time(b))
+    .map((name: string) => join(dir, name));
 }
 
 /** A receipt as cast prints it with --json: hex numbers. */
@@ -2663,8 +2866,10 @@ export type ChainReceipt = {
   readonly gasUsed?: string;
 };
 
-/** The receipt of `hash`, or null when the chain has none (pending, dropped, reorged out). Never waits. */
-function chainReceipt(ctx: Ctx, hash: string): ChainReceipt | null {
+/**
+ * The receipt of `hash`, or null when the chain has none (pending, dropped, reorged out). Never waits.
+ */
+function _chainReceipt(ctx: Ctx, hash: string): ChainReceipt | null {
   const r = capture('cast', ['receipt', hash, '--async', '--json', '--rpc-url', ctx.opt.rpcUrl]);
   if (!r.ok) return null;
   try {
@@ -2674,8 +2879,10 @@ function chainReceipt(ctx: Ctx, hash: string): ChainReceipt | null {
   }
 }
 
-/** The mined fields of a journal line, from a receipt (or `unmined` without one). */
-function minedFields(rc: ChainReceipt | null): Pick<JournalEntry, 'block' | 'blockHash' | 'gasUsed' | 'status'> {
+/**
+ * The mined fields of a journal line, from a receipt (or `unmined` without one).
+ */
+function _minedFields(rc: ChainReceipt | null): Pick<JournalEntry, 'block' | 'blockHash' | 'gasUsed' | 'status'> {
   return {
     block: hexToNumber(rc?.blockNumber),
     blockHash: rc?.blockHash?.toLowerCase() ?? null,
@@ -2684,18 +2891,27 @@ function minedFields(rc: ChainReceipt | null): Pick<JournalEntry, 'block' | 'blo
   };
 }
 
-function isTxLine(line: JournalLine): line is JournalEntry {
+function _isTxLine(line: JournalLine): line is JournalEntry {
   return line.kind === undefined || line.kind === 'tx';
 }
 
-/** The last journal line per transaction hash: the current knowledge about each one. */
-function latestByHash(ctx: Ctx): Map<string, JournalEntry> {
+/**
+ * The last journal line per transaction hash: the current knowledge about each one.
+ */
+function _latestByHash(ctx: Ctx): Map<string, JournalEntry> {
   const latest = new Map<string, JournalEntry>();
   for (const line of readJsonl<JournalLine>(ctx.journalPath)) {
-    if (isTxLine(line) && line.hash !== null) latest.set(line.hash, line);
+    if (_isTxLine(line) && line.hash !== null) latest.set(line.hash, line);
   }
   return latest;
 }
+
+type IngestForgeRunsParameters = {
+  readonly ctx: Ctx;
+  readonly file: string;
+  readonly stage: string;
+  readonly recovering: boolean;
+};
 
 /**
  * Append what forge recorded for `file` that the journal does not already know.
@@ -2704,10 +2920,12 @@ function latestByHash(ctx: Ctx): Map<string, JournalEntry> {
  * known transaction is appended again only with news: a receipt for one that was `unmined`, or the block
  * hash an older line lacks.
  */
-function ingestForgeRuns(ctx: Ctx, file: string, stage: string, recovering: boolean): JournalEntry[] {
-  const latest = latestByHash(ctx);
+function _ingestForgeRuns(params: IngestForgeRunsParameters): JournalEntry[] {
+  const { ctx, file, stage, recovering } = params;
+
+  const latest = _latestByHash(ctx);
   const out: JournalEntry[] = [];
-  for (const path of forgeRunFiles(ctx, file)) {
+  for (const path of _forgeRunFiles(ctx, file)) {
     const run = readJson<ForgeRun>(path);
     if (run === null) continue;
     const receipts = run.receipts ?? [];
@@ -2715,8 +2933,8 @@ function ingestForgeRuns(ctx: Ctx, file: string, stage: string, recovering: bool
       if (tx.hash === null) continue;
       const known = latest.get(tx.hash);
       if (known !== undefined && known.status !== 'unmined' && (known.blockHash ?? null) !== null) continue;
-      const fromFile = receipts.find((r) => r.transactionHash === tx.hash);
-      const rc = fromFile ?? chainReceipt(ctx, tx.hash);
+      const fromFile = receipts.find((r: ForgeReceipt) => r.transactionHash === tx.hash);
+      const rc = fromFile ?? _chainReceipt(ctx, tx.hash);
       const entry: JournalEntry = {
         kind: 'tx',
         stage: known?.stage ?? stage,
@@ -2728,7 +2946,7 @@ function ingestForgeRuns(ctx: Ctx, file: string, stage: string, recovering: bool
         function: tx.function ?? null,
         from: tx.transaction?.from?.toLowerCase() ?? null,
         nonce: hexToNumber(tx.transaction?.nonce),
-        ...minedFields(rc),
+        ..._minedFields(rc),
         ...(recovering && known === undefined ? { recovered: 'broadcast-file' as const } : {}),
         ts: run.timestamp ?? null,
       };
@@ -2741,13 +2959,22 @@ function ingestForgeRuns(ctx: Ctx, file: string, stage: string, recovering: bool
   return out;
 }
 
+export type RecordStageStartParameters = {
+  readonly ctx: Ctx;
+  readonly script: string;
+  readonly from: string;
+  readonly nonce: number;
+};
+
 /**
  * Record, BEFORE forge starts, who is about to send from which nonce at which block.
  *
  * The one line that survives a kill at any instant: if the run dies after forge sent something but
  * before anything was written, reconcileJournal finds the missing nonces on chain from here.
  */
-export function recordStageStart(ctx: Ctx, script: string, from: string, nonce: number): void {
+export function recordStageStart(params: RecordStageStartParameters): void {
+  const { ctx, script, from, nonce } = params;
+
   const anchor: JournalStageStart = {
     kind: 'stage-start',
     stage: ctx.stageLabel,
@@ -2782,27 +3009,34 @@ export function reconcilesJournal(stage: string): boolean {
 export function reconcileJournal(ctx: Ctx): void {
   if (!existsSync(ctx.journalPath) && !existsSync(ctx.broadcastDir)) return;
   const anchors = readJsonl<JournalLine>(ctx.journalPath).filter(
-    (line): line is JournalStageStart => line.kind === 'stage-start',
+    (line: JournalLine): line is JournalStageStart => line.kind === 'stage-start',
   );
   const labelFor = (script: string): string =>
-    [...anchors].reverse().find((anchor) => anchor.script === script)?.stage ?? script;
+    [...anchors].reverse().find((anchor: JournalStageStart) => anchor.script === script)?.stage ?? script;
 
   if (existsSync(ctx.broadcastDir)) {
     for (const script of readdirSync(ctx.broadcastDir)) {
-      const recovered = ingestForgeRuns(ctx, script, labelFor(script), true);
+      const recovered = _ingestForgeRuns({
+        ctx,
+        file: script,
+        stage: labelFor(script),
+        recovering: true,
+      });
       if (recovered.length > 0)
         say(`  journal: ${String(recovered.length)} line(s) completed from forge's records of ${script}`);
     }
   }
-  completeOldLines(ctx);
-  recoverByNonce(ctx, anchors);
+  _completeOldLines(ctx);
+  _recoverByNonce(ctx, anchors);
   recordFinality(ctx);
 }
 
-/** Lines written before sender, nonce and block hash were recorded: completed once, from the chain. */
-function completeOldLines(ctx: Ctx): void {
+/**
+ * Lines written before sender, nonce and block hash were recorded: completed once, from the chain.
+ */
+function _completeOldLines(ctx: Ctx): void {
   const updates: JournalEntry[] = [];
-  for (const entry of latestByHash(ctx).values()) {
+  for (const entry of _latestByHash(ctx).values()) {
     if (entry.hash === null) continue;
     const needsSender = (entry.from ?? null) === null || (entry.nonce ?? null) === null;
     const needsBlockHash = entry.status !== 'unmined' && (entry.blockHash ?? null) === null;
@@ -2812,14 +3046,23 @@ function completeOldLines(ctx: Ctx): void {
     let nonce = entry.nonce ?? null;
     if (tx.ok) {
       try {
-        const parsed = JSON.parse(tx.stdout) as { readonly from?: string; readonly nonce?: string };
+        const parsed = JSON.parse(tx.stdout) as {
+          readonly from?: string;
+          readonly nonce?: string;
+        };
         from = parsed.from?.toLowerCase() ?? from;
         nonce = hexToNumber(parsed.nonce) ?? nonce;
       } catch {
         // keep what the line had
       }
     }
-    updates.push({ ...entry, kind: 'tx', from, nonce, ...minedFields(chainReceipt(ctx, entry.hash)) });
+    updates.push({
+      ...entry,
+      kind: 'tx',
+      from,
+      nonce,
+      ..._minedFields(_chainReceipt(ctx, entry.hash)),
+    });
   }
   appendJsonl(ctx.journalPath, updates);
   if (updates.length > 0)
@@ -2837,19 +3080,21 @@ const NONCE_SCAN_LIMIT = 50_000;
  * standard RPC for "transaction by sender and nonce", so the blocks from the anchor on are scanned —
  * forward, stopping as soon as every missing nonce is found.
  */
-function recoverByNonce(ctx: Ctx, anchors: readonly JournalStageStart[]): void {
-  const senders = [...new Set(anchors.map((anchor) => anchor.from))];
+function _recoverByNonce(ctx: Ctx, anchors: readonly JournalStageStart[]): void {
+  const senders = [...new Set(anchors.map((anchor: JournalStageStart) => anchor.from))];
   for (const sender of senders) {
-    const mine = anchors.filter((anchor) => anchor.from === sender).sort((a, b) => a.nonce - b.nonce);
+    const mine = anchors
+      .filter((anchor: JournalStageStart) => anchor.from === sender)
+      .sort((a: JournalStageStart, b: JournalStageStart) => a.nonce - b.nonce);
     const first = mine[0];
     if (first === undefined) continue;
     const latestNonce = Number(
       captureOrFail('cast', ['nonce', sender, '--block', 'latest', '--rpc-url', ctx.opt.rpcUrl]),
     );
     const accounted = new Set(
-      [...latestByHash(ctx).values()]
-        .filter((entry) => entry.from === sender && entry.status !== 'unmined')
-        .map((entry) => entry.nonce),
+      [..._latestByHash(ctx).values()]
+        .filter((entry: JournalEntry) => entry.from === sender && entry.status !== 'unmined')
+        .map((entry: JournalEntry) => entry.nonce),
     );
     const missing = new Set<number>();
     for (let n = first.nonce; n < latestNonce; n++) if (!accounted.has(n)) missing.add(n);
@@ -2857,19 +3102,24 @@ function recoverByNonce(ctx: Ctx, anchors: readonly JournalStageStart[]): void {
 
     const lowest = Math.min(...missing);
     const anchorFor = (nonce: number): JournalStageStart =>
-      [...mine].reverse().find((anchor) => anchor.nonce <= nonce) ?? first;
+      [...mine].reverse().find((anchor: JournalStageStart) => anchor.nonce <= nonce) ?? first;
     const fromBlock = anchorFor(lowest).head;
     const head = headBlock(ctx);
     say(
       `  journal: ${String(missing.size)} transaction(s) from ${sender} are on chain but in no record`,
-      `           (nonces ${[...missing].sort((a, b) => a - b).join(', ')}); scanning from block ${String(fromBlock)}`,
+      `           (nonces ${[...missing].sort((a: number, b: number) => a - b).join(', ')}); scanning from block ${String(fromBlock)}`,
     );
     const beat = heartbeat();
     const found: JournalEntry[] = [];
     for (let n = fromBlock; n <= head && n < fromBlock + NONCE_SCAN_LIMIT && missing.size > 0; n++) {
       const block = capture('cast', ['block', String(n), '--full', '--json', '--rpc-url', ctx.opt.rpcUrl]);
       if (!block.ok) continue;
-      let txs: ReadonlyArray<{ hash?: string; from?: string; nonce?: string; to?: string | null }> = [];
+      let txs: ReadonlyArray<{
+        hash?: string;
+        from?: string;
+        nonce?: string;
+        to?: string | null;
+      }> = [];
       try {
         txs = (JSON.parse(block.stdout) as { transactions?: typeof txs }).transactions ?? [];
       } catch {
@@ -2888,7 +3138,7 @@ function recoverByNonce(ctx: Ctx, anchors: readonly JournalStageStart[]): void {
           address: tx.to ?? null,
           from: sender,
           nonce,
-          ...minedFields(chainReceipt(ctx, tx.hash)),
+          ..._minedFields(_chainReceipt(ctx, tx.hash)),
           recovered: 'nonce-scan',
           note: 'found on chain from a stage-start anchor; in no local record',
           ts: Date.now(),
@@ -2901,7 +3151,7 @@ function recoverByNonce(ctx: Ctx, anchors: readonly JournalStageStart[]): void {
     if (found.length > 0) say(`  journal: recovered ${String(found.length)} transaction(s) from the chain`);
     if (missing.size > 0) {
       warn(
-        `nonce(s) ${[...missing].sort((a, b) => a - b).join(', ')} of ${sender} were not found after block ${String(fromBlock)}.`,
+        `nonce(s) ${[...missing].sort((a: number, b: number) => a - b).join(', ')} of ${sender} were not found after block ${String(fromBlock)}.`,
         'They may have been sent by something else than this tool. The journal does not list them.',
       );
     }
@@ -2918,11 +3168,11 @@ function recoverByNonce(ctx: Ctx, anchors: readonly JournalStageStart[]): void {
 export function recordFinality(ctx: Ctx): void {
   const finalized = new Set(
     readJsonl<JournalLine>(ctx.journalPath)
-      .filter((line): line is JournalFinalized => line.kind === 'finalized')
-      .map((line) => line.hash),
+      .filter((line: JournalLine): line is JournalFinalized => line.kind === 'finalized')
+      .map((line: JournalFinalized) => line.hash),
   );
-  const candidates = [...latestByHash(ctx).values()].filter(
-    (entry) => entry.hash !== null && entry.status !== 'unmined' && !finalized.has(entry.hash),
+  const candidates = [..._latestByHash(ctx).values()].filter(
+    (entry: JournalEntry) => entry.hash !== null && entry.status !== 'unmined' && !finalized.has(entry.hash),
   );
   if (candidates.length === 0) return;
 
@@ -2946,7 +3196,11 @@ export function recordFinality(ctx: Ctx): void {
     const atHeight = canonicalHash(block);
     if (atHeight === null) continue;
     if (atHeight !== blockHash.toLowerCase()) {
-      const reread: JournalEntry = { ...entry, kind: 'tx', ...minedFields(chainReceipt(ctx, hash)) };
+      const reread: JournalEntry = {
+        ...entry,
+        kind: 'tx',
+        ..._minedFields(_chainReceipt(ctx, hash)),
+      };
       lines.push(reread);
       warn(
         `reorg: ${hash} is no longer in block ${String(block)}`,
@@ -2954,15 +3208,30 @@ export function recordFinality(ctx: Ctx): void {
       );
       continue;
     }
-    lines.push({ kind: 'finalized', hash, block, blockHash, settledBlock: settled, rule, ts: Date.now() });
+    lines.push({
+      kind: 'finalized',
+      hash,
+      block,
+      blockHash,
+      settledBlock: settled,
+      rule,
+      ts: Date.now(),
+    });
   }
   appendJsonl(ctx.journalPath, lines);
-  const finals = lines.filter((line) => line.kind === 'finalized').length;
+  const finals = lines.filter((line: JournalLine) => line.kind === 'finalized').length;
   if (finals > 0)
     say(`  journal: ${String(finals)} transaction(s) recorded as final (${rule}, settled block ${String(settled)})`);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+
+export type RecordObservationParameters = {
+  readonly ctx: Ctx;
+  readonly stage: string;
+  readonly note: string;
+  readonly block: number;
+};
 
 /**
  * Record something on chain that this script did NOT send.
@@ -2972,8 +3241,18 @@ export function recordFinality(ctx: Ctx): void {
  * most useful line in the whole journal, and omitting it because we were not the sender would be
  * pedantry.
  */
-export function recordObservation(ctx: Ctx, stage: string, note: string, block: number): void {
-  const entry: JournalEntry = { kind: 'tx', stage, observed: true, note, block, hash: null, status: 'ok' };
+export function recordObservation(params: RecordObservationParameters): void {
+  const { ctx, stage, note, block } = params;
+
+  const entry: JournalEntry = {
+    kind: 'tx',
+    stage,
+    observed: true,
+    note,
+    block,
+    hash: null,
+    status: 'ok',
+  };
   appendJsonl(ctx.journalPath, [entry]);
 }
 
@@ -2982,6 +3261,15 @@ export type ChainTransaction = {
   readonly from?: string;
   readonly nonce?: string;
   readonly to?: string | null;
+};
+
+export type ObservedTransactionParameters = {
+  readonly stage: string;
+  readonly hash: string;
+  readonly note: string;
+  readonly tx: ChainTransaction | null;
+  readonly rc: ChainReceipt | null;
+  readonly ts: number;
 };
 
 /**
@@ -2994,14 +3282,9 @@ export type ChainTransaction = {
  * so an upgrade materialized from outside could never get its event.json. Pure: the chain reads are the
  * caller's.
  */
-export function observedTransaction(
-  stage: string,
-  hash: string,
-  note: string,
-  tx: ChainTransaction | null,
-  rc: ChainReceipt | null,
-  ts: number,
-): JournalEntry {
+export function observedTransaction(params: ObservedTransactionParameters): JournalEntry {
+  const { stage, hash, note, tx, rc, ts } = params;
+
   return {
     kind: 'tx',
     stage,
@@ -3009,12 +3292,19 @@ export function observedTransaction(
     address: tx?.to?.toLowerCase() ?? null,
     from: tx?.from?.toLowerCase() ?? null,
     nonce: hexToNumber(tx?.nonce),
-    ...minedFields(rc),
+    ..._minedFields(rc),
     observed: true,
     note,
     ts,
   };
 }
+
+export type RecordObservedTransactionParameters = {
+  readonly ctx: Ctx;
+  readonly stage: string;
+  readonly hash: string;
+  readonly note: string;
+};
 
 /**
  * Record `hash`, a transaction this tooling did not send, once: with its sender, nonce and receipt read off the
@@ -3022,9 +3312,11 @@ export function observedTransaction(
  * counts; a hash-less observation does not, since nothing downstream can use it. Returns whether a line was
  * added; its finality is recorded right away when its block is already settled.
  */
-export function recordObservedTransaction(ctx: Ctx, stage: string, hash: string, note: string): boolean {
+export function recordObservedTransaction(params: RecordObservedTransactionParameters): boolean {
+  const { ctx, stage, hash, note } = params;
+
   const wanted = hash.toLowerCase();
-  if ([...latestByHash(ctx).keys()].some((known) => known.toLowerCase() === wanted)) return false;
+  if ([..._latestByHash(ctx).keys()].some((known: string) => known.toLowerCase() === wanted)) return false;
   let tx: ChainTransaction | null = null;
   const r = capture('cast', ['tx', hash, '--json', '--rpc-url', ctx.opt.rpcUrl]);
   if (r.ok) {
@@ -3034,7 +3326,16 @@ export function recordObservedTransaction(ctx: Ctx, stage: string, hash: string,
       // keep what the receipt alone gives
     }
   }
-  appendJsonl(ctx.journalPath, [observedTransaction(stage, hash, note, tx, chainReceipt(ctx, hash), Date.now())]);
+  appendJsonl(ctx.journalPath, [
+    observedTransaction({
+      stage,
+      hash,
+      note,
+      tx,
+      rc: _chainReceipt(ctx, hash),
+      ts: Date.now(),
+    }),
+  ]);
   recordFinality(ctx);
   return true;
 }
@@ -3053,7 +3354,7 @@ export function readJournal(ctx: Ctx): JournalEntry[] {
   const out: JournalEntry[] = [];
   const position = new Map<string, number>();
   for (const line of readJsonl<JournalLine>(ctx.journalPath)) {
-    if (!isTxLine(line)) continue;
+    if (!_isTxLine(line)) continue;
     if (line.hash === null) {
       if (line.observed === true) out.push(line);
       continue;
@@ -3064,29 +3365,39 @@ export function readJournal(ctx: Ctx): JournalEntry[] {
       out.push(line);
     } else {
       const first = out[at];
-      out[at] = { ...first, ...line, stage: first?.stage ?? line.stage };
+      out[at] = {
+        ...first,
+        ...line,
+        stage: first?.stage ?? line.stage,
+      };
     }
   }
   return out;
 }
 
-/** Has this deployment sent anything? A transaction with a hash, not a mere stage-start anchor. */
+/**
+ * Has this deployment sent anything? A transaction with a hash, not a mere stage-start anchor.
+ */
 export function journalHasSentTx(ctx: Ctx): boolean {
-  return readJournal(ctx).some((entry) => entry.hash !== null);
+  return readJournal(ctx).some((entry: JournalEntry) => entry.hash !== null);
 }
 
-/** The hashes the journal records as final. */
+/**
+ * The hashes the journal records as final.
+ */
 export function finalizedHashes(ctx: Ctx): Set<string> {
   return new Set(
     readJsonl<JournalLine>(ctx.journalPath)
-      .filter((line): line is JournalFinalized => line.kind === 'finalized')
-      .map((line) => line.hash),
+      .filter((line: JournalLine): line is JournalFinalized => line.kind === 'finalized')
+      .map((line: JournalFinalized) => line.hash),
   );
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** What has been executed. The other half of `--stage status`, which says what remains. */
+/**
+ * What has been executed. The other half of `--stage status`, which says what remains.
+ */
 export function showJournal(ctx: Ctx): void {
   const rows = readJournal(ctx);
   if (rows.length === 0) {
@@ -3110,8 +3421,8 @@ export function showJournal(ctx: Ctx): void {
     );
   }
 
-  const reverted = rows.filter((r) => r.status === 'REVERTED').length;
-  const finals = rows.filter((r) => r.hash !== null && final.has(r.hash)).length;
+  const reverted = rows.filter((r: JournalEntry) => r.status === 'REVERTED').length;
+  const finals = rows.filter((r: JournalEntry) => r.hash !== null && final.has(r.hash)).length;
   say(
     '',
     `  ${rows.length} entries, ${reverted} reverted, ${finals} final`,
@@ -3160,7 +3471,7 @@ export function stageReport(ctx: Ctx): void {
 
   let executed = 0;
   for (const step of ctx.flow.reportSteps) {
-    const entries = rows.filter((r) => r.stage === step.label);
+    const entries = rows.filter((r: JournalEntry) => r.stage === step.label);
 
     // One blank line before every step, so a step and its transactions read as one block rather than
     // as an undifferentiated wall.
@@ -3180,7 +3491,7 @@ export function stageReport(ctx: Ctx): void {
     // are different questions and only the chain can answer the second one, which is what
     // `--stage status` is for. A revert followed by a successful retry still gets the cross, because
     // the point of the mark is to send you to the lines below it.
-    const failed = entries.filter((e) => e.status === 'REVERTED').length;
+    const failed = entries.filter((e: JournalEntry) => e.status === 'REVERTED').length;
     const suffix = failed > 0 ? `  (${failed} reverted)` : '';
     say(`  ${failed > 0 ? '❌' : '✅'}  ${pad(step.label, 8)} ${step.title}${suffix}`);
 
@@ -3188,7 +3499,7 @@ export function stageReport(ctx: Ctx): void {
     for (const e of entries) say(`      ${reportTxLine(e, final)}`);
   }
 
-  const reverted = rows.filter((r) => r.status === 'REVERTED').length;
+  const reverted = rows.filter((r: JournalEntry) => r.status === 'REVERTED').length;
   say(
     '',
     `  ${executed}/${ctx.flow.reportSteps.length} steps executed, ${rows.length} transactions, ${reverted} reverted`,
@@ -3229,7 +3540,7 @@ export function reportAddresses(manifest: Manifest): void {
 
   say('');
   for (const role of Object.keys(addr)
-    .filter((k) => k.startsWith('IMPL_'))
+    .filter((k: string) => k.startsWith('IMPL_'))
     .sort())
     line(role);
 }
@@ -3323,6 +3634,13 @@ export function keystorePromptNotice(account: string): string[] {
   ];
 }
 
+export type SendProgressLineParameters = {
+  readonly elapsed: string;
+  readonly sent: number | null;
+  readonly mined: number | null;
+  readonly keystore: string | null;
+};
+
 /**
  * The heartbeat of a send, printed every 30 s while forge runs with its output piped into the transcript (and
  * so shows none of its own progress). `sent` and `mined` count from the stage's start nonce (pending and latest
@@ -3334,12 +3652,9 @@ export function keystorePromptNotice(account: string): string[] {
  * newline of its own, and the line would otherwise run on after it. A node that answers `pending` as `latest`
  * shows a sent but unmined first transaction as nothing sent, which is why the line only says "if".
  */
-export function sendProgressLine(
-  elapsed: string,
-  sent: number | null,
-  mined: number | null,
-  keystore: string | null,
-): string {
+export function sendProgressLine(params: SendProgressLineParameters): string {
+  const { elapsed, sent, mined, keystore } = params;
+
   if (sent === 0) {
     return keystore === null
       ? `  … waiting (${elapsed}): forge has sent nothing yet`
@@ -3349,14 +3664,18 @@ export function sendProgressLine(
   return `  … forge is sending (${elapsed}): ${String(sent)} transaction(s) sent, ${mined === null ? '?' : String(mined)} mined so far`;
 }
 
-export async function broadcast(
-  ctx: Ctx,
-  target: string,
-  signer?: Signer,
-  sender?: string,
-  extraEnv?: NodeJS.ProcessEnv,
-  prerequisites: readonly Prerequisite[] = [],
-): Promise<void> {
+export type BroadcastParameters = {
+  readonly ctx: Ctx;
+  readonly target: string;
+  readonly signer?: Signer | undefined;
+  readonly sender?: string | undefined;
+  readonly extraEnv?: NodeJS.ProcessEnv | undefined;
+  readonly prerequisites?: readonly Prerequisite[] | undefined;
+};
+
+export async function broadcast(params: BroadcastParameters): Promise<void> {
+  const { ctx, target, signer, sender, extraEnv, prerequisites = [] } = params;
+
   const from = sender ?? ctx.deployer;
   const key = signer ?? ctx.opt.signer;
   if (key === null) {
@@ -3391,7 +3710,11 @@ export async function broadcast(
       ...extraEnv,
       FHEVM_MIN_BLOCK: String(ctx.opt.minBlockOverride ?? 0),
     };
-    const code = await runLogged('forge', [...base, '--sender', from], env);
+    const code = await runLogged({
+      cmd: 'forge',
+      args: [...base, '--sender', from],
+      env,
+    });
     if (code !== 0) {
       failIfRpcError('the dry run', lastChildOutput(), 'Nothing was sent: a dry run sends nothing.');
       process.exit(code);
@@ -3434,33 +3757,45 @@ export async function broadcast(
   const startNonce = captureOrFail('cast', ['nonce', from, '--block', 'latest', '--rpc-url', ctx.opt.rpcUrl]);
   // Before forge can sign anything: if the run is killed the instant after it sends, this line is what
   // lets the next run find the transaction on chain (reconcileJournal).
-  recordStageStart(ctx, scriptFileOf(target), from, Number(startNonce));
+  recordStageStart({
+    ctx,
+    script: _scriptFileOf(target),
+    from,
+    nonce: Number(startNonce),
+  });
   const keystore = key.kind === 'keystore' ? key.account : null;
   if (keystore !== null) say(...keystorePromptNotice(keystore));
   const beat = heartbeat(30_000);
-  const code = await runLogged(
-    'forge',
-    [...base, ...forgeSignerArgs(key), '--sender', from, ...forgeSendArgs(ctx.opt.gasEstimateMultiplier)],
+  const code = await runLogged({
+    cmd: 'forge',
+    args: [...base, ...forgeSignerArgs(key), '--sender', from, ...forgeSendArgs(ctx.opt.gasEstimateMultiplier)],
     env,
-    transcriptActive()
+    progress: transcriptActive()
       ? () => {
-          // pending: what forge has handed to the node; latest: what is mined. Only the first tells "nothing
-          // sent yet" (forge still waiting for its password, or still estimating) from "sent, awaiting a receipt".
+          /**
+           * pending: what forge has handed to the node; latest: what is mined. Only the first tells "nothing
+           * sent yet" (forge still waiting for its password, or still estimating) from "sent, awaiting a receipt".
+           */
           const since = (block: string): number | null => {
             const nonce = capture('cast', ['nonce', from, '--block', block, '--rpc-url', ctx.opt.rpcUrl]).stdout;
             return /^\d+$/.test(nonce) && /^\d+$/.test(startNonce) ? Number(nonce) - Number(startNonce) : null;
           };
-          return sendProgressLine(beat.elapsed(), since('pending'), since('latest'), keystore);
+          return sendProgressLine({
+            elapsed: beat.elapsed(),
+            sent: since('pending'),
+            mined: since('latest'),
+            keystore,
+          });
         }
       : undefined,
-  );
+  });
 
   recordJournal(ctx, target);
   recordFinality(ctx);
   if (code !== 0) {
     // forge may have sent part of the stage before the RPC failed it: the journal just recorded what.
     failIfRpcError(
-      `sending ${scriptFileOf(target)}`,
+      `sending ${_scriptFileOf(target)}`,
       lastChildOutput(),
       'What forge sent before the error is in --stage log; the stage is idempotent, so running it again resumes it.',
     );
@@ -3493,12 +3828,12 @@ export function requireBuiltArtifacts(ctx: Ctx): void {
     'ACLOwner.sol/ACLOwner.json',
     'ACL.sol/ACL.json',
   ];
-  const missing = required.filter((r) => !existsSync(join(ctx.buildOut, r)));
+  const missing = required.filter((r: string) => !existsSync(join(ctx.buildOut, r)));
   if (missing.length === 0) return;
 
   fail(
     `Error: --no-build, but ${ctx.buildOut} is missing ${missing.length} of ${required.length} artifacts:`,
-    ...missing.map((m) => `         ${m}`),
+    ...missing.map((m: string) => `         ${m}`),
     '       Run once without --no-build to populate it.',
   );
 }
@@ -3552,7 +3887,7 @@ export function confirmSealed(ctx: Ctx): void {
     return;
   }
 
-  // Relative to the directory the command was launched from — not the package root main() chdir'd to —
+  // Relative to the directory the command was launched from — not the package root _main() chdir'd to —
   // so the lines below can be pasted straight into that shell.
   const fromLaunch = relative(INVOCATION_DIR, ctx.outDir);
   const dir = fromLaunch === '' ? '.' : fromLaunch;
@@ -3582,23 +3917,52 @@ export function confirmSealed(ctx: Ctx): void {
 export function gitSealState(
   dir: string,
   files: readonly string[],
-): { readonly ok: true; readonly detail: string } | { readonly ok: false; readonly reason: string } {
+):
+  | {
+      readonly ok: true;
+      readonly detail: string;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: string;
+    } {
   const git = (...args: string[]) => capture('git', ['-C', dir, ...args]);
-  if (!git('rev-parse', '--show-toplevel').ok) return { ok: false, reason: `${dir} is not inside a git repository` };
+  if (!git('rev-parse', '--show-toplevel').ok)
+    return {
+      ok: false,
+      reason: `${dir} is not inside a git repository`,
+    };
   for (const file of files) {
-    if (!git('cat-file', '-e', `HEAD:./${file}`).ok) return { ok: false, reason: `${file} is not committed` };
+    if (!git('cat-file', '-e', `HEAD:./${file}`).ok)
+      return {
+        ok: false,
+        reason: `${file} is not committed`,
+      };
     if (!git('diff', '--quiet', 'HEAD', '--', file).ok) {
-      return { ok: false, reason: `${file} has changed since it was committed` };
+      return {
+        ok: false,
+        reason: `${file} has changed since it was committed`,
+      };
     }
   }
   const last = git('log', '-1', '--format=%H', '--', ...files).stdout;
   const short = last.slice(0, 12);
   const upstream = git('rev-parse', '--abbrev-ref', '--symbolic-full-name', '@{u}');
-  if (!upstream.ok) return { ok: true, detail: `committed in ${short} (no upstream branch, nothing to push to)` };
+  if (!upstream.ok)
+    return {
+      ok: true,
+      detail: `committed in ${short} (no upstream branch, nothing to push to)`,
+    };
   if (!git('merge-base', '--is-ancestor', last, '@{u}').ok) {
-    return { ok: false, reason: `the commit with the seal (${short}) is not pushed to ${upstream.stdout}` };
+    return {
+      ok: false,
+      reason: `the commit with the seal (${short}) is not pushed to ${upstream.stdout}`,
+    };
   }
-  return { ok: true, detail: `committed in ${short} and pushed to ${upstream.stdout}` };
+  return {
+    ok: true,
+    detail: `committed in ${short} and pushed to ${upstream.stdout}`,
+  };
 }
 
 ////////////////////////////////////////////////////////////////////////////////

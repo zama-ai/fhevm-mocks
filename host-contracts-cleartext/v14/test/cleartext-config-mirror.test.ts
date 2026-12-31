@@ -60,45 +60,47 @@ const GENERATION = basename(PACKAGE_ROOT_ABS_PATH);
  * Reading the SIBLING generation's table would be the stronger check, but this test deliberately does not:
  * a generation must be checkable from its own checkout, and `../<vN-1>` may not be there.
  */
-function generationKey(): string {
+function _generationKey(): string {
   const m = /^fhevm-config-(\d+\.\d+\.\d+)\/$/.exec(fhevmConfigRemappingPrefix());
   assert.ok(m, `cannot read a generation out of ${fhevmConfigRemappingPrefix()}`);
   return m[1] ?? '';
 }
 
 type Entry = {
-  value?: string;
-  alias?: string;
-  ts: 'bigint' | 'number' | 'string';
-  solidity: string;
-  formula?: string;
-  note?: string;
+  readonly value?: string;
+  readonly alias?: string;
+  readonly ts: 'bigint' | 'number' | 'string';
+  readonly solidity: string;
+  readonly formula?: string;
+  readonly note?: string;
   /** Generations whose faces carry the constant. Absent means every one of them. */
-  generations?: string[];
+  readonly generations?: string[];
 };
 
-/** Every constant the shared JSON declares, scoped or not; read through `filterTruth`. */
-function readSourceOfTruth(): Map<string, Entry> {
+/**
+ * Every constant the shared JSON declares, scoped or not; read through `_filterTruth`.
+ */
+function _readSourceOfTruth(): Map<string, Entry> {
   const parsed = JSON.parse(readFileSync(JSON_PATH, 'utf8')) as { constants: Record<string, Entry> };
   // Object key order is declaration order and the faces rely on it, so a Map (which preserves insertion
   // order) rather than a plain lookup.
   return new Map(Object.entries(parsed.constants));
 }
 
-function filterTruth(keep: (e: Entry) => boolean): Map<string, Entry> {
-  return new Map([...readSourceOfTruth()].filter(([, e]) => keep(e)));
+function _filterTruth(keep: (e: Entry) => boolean): Map<string, Entry> {
+  return new Map([..._readSourceOfTruth()].filter(([, e]: [string, Entry]) => keep(e)));
 }
 
 /**
  * Unscoped plus scoped-to-us, in declaration order: what every one of this generation's faces carries. A
  * constant another generation scopes to itself is not this one's to declare, and the faces omit it.
  *
- * Also what the JSON-only checks below walk, for the reason `generationsUpToThisOne` gives: the JSON is shared,
+ * Also what the JSON-only checks below walk, for the reason `_generationsUpToThisOne` gives: the JSON is shared,
  * so it gains constants scoped to generations newer than this one, and a frozen package must not judge them.
  * Each generation's package checks the constants it sees.
  */
-function readVisibleTruth(): Map<string, Entry> {
-  return filterTruth((e) => e.generations === undefined || e.generations.includes(GENERATION));
+function _readVisibleTruth(): Map<string, Entry> {
+  return _filterTruth((e: Entry) => e.generations === undefined || e.generations.includes(GENERATION));
 }
 
 /**
@@ -109,7 +111,7 @@ function readVisibleTruth(): Map<string, Entry> {
  * exactly. Nothing in the file is fractional, every numeric value being a non-negative integer, so
  * "numeric" needs no further distinction.
  */
-function comparisonOf(solidityType: string): 'address' | 'uint' | 'string' {
+function _comparisonOf(solidityType: string): 'address' | 'uint' | 'string' {
   if (solidityType === 'address') return 'address';
   if (/^u?int\d*$/.test(solidityType)) return 'uint';
   return 'string';
@@ -123,9 +125,9 @@ function comparisonOf(solidityType: string): 'address' | 'uint' | 'string' {
  * against double quotes. Trailing characters are NOT normalized — a mnemonic path ending `/` on one side
  * and not the other is the failure this guards against.
  */
-function canonical(solidityType: string, literal: string): string {
+function _canonical(solidityType: string, literal: string): string {
   const v = literal.trim();
-  switch (comparisonOf(solidityType)) {
+  switch (_comparisonOf(solidityType)) {
     case 'uint': {
       const digits = /^(\d[\d_]*)n?$/.exec(v);
       assert.ok(digits, `not an integer literal: ${v}`);
@@ -134,13 +136,13 @@ function canonical(solidityType: string, literal: string): string {
     case 'address':
       // Case-insensitive: Solidity REQUIRES the EIP-55 checksum on a hex literal containing letters
       // (error 9429) and TypeScript does not care. Digits and length still have to match.
-      return unquote(v).toLowerCase();
+      return _unquote(v).toLowerCase();
     case 'string':
-      return unquote(v);
+      return _unquote(v);
   }
 }
 
-function unquote(v: string): string {
+function _unquote(v: string): string {
   const m = /^(['"])([\s\S]*)\1$/.exec(v);
   return m ? (m[2] ?? '') : v;
 }
@@ -158,7 +160,7 @@ function unquote(v: string): string {
  * Casts MASK rather than range-check, which is what Solidity's explicit narrowing conversions do:
  * `uint48(uint256(keccak256(...)))` keeps the low 48 bits.
  */
-function evaluate(expr: string): bigint {
+function _evaluate(expr: string): bigint {
   const e = expr.trim();
 
   const max = /^type\(uint(\d+)\)\.max$/.exec(e);
@@ -175,24 +177,28 @@ function evaluate(expr: string): bigint {
     return BigInt(keccak256(toUtf8Bytes(lit[1] ?? '')));
   }
 
-  const inner = evaluate(arg);
+  const inner = _evaluate(arg);
   if (fn === 'address') return inner & ((1n << 160n) - 1n);
   const uint = /^u?int(\d+)$/.exec(fn);
   assert.ok(uint, `unsupported cast in a formula: ${fn}`);
   return inner & ((1n << BigInt(uint[1] ?? '0')) - 1n);
 }
 
-/** What a formula produces, in the same canonical form the recorded value normalizes to. */
-function evaluateAs(solidityType: string, formula: string): string {
-  const n = evaluate(formula);
-  if (comparisonOf(solidityType) === 'address') {
+/**
+ * What a formula produces, in the same canonical form the recorded value normalizes to.
+ */
+function _evaluateAs(solidityType: string, formula: string): string {
+  const n = _evaluate(formula);
+  if (_comparisonOf(solidityType) === 'address') {
     return getAddress(`0x${n.toString(16).padStart(40, '0')}`).toLowerCase();
   }
   return n.toString();
 }
 
-/** `export const NAME = VALUE;` from the TypeScript face, in declaration order. */
-function readTsFace(path: string = TS_PATH): Map<string, string> {
+/**
+ * `export const NAME = VALUE;` from the TypeScript face, in declaration order.
+ */
+function _readTsFace(path: string = TS_PATH): Map<string, string> {
   const src = readFileSync(path, 'utf8');
   const out = new Map<string, string>();
   for (const [, name, value] of src.matchAll(/^export const ([A-Za-z_][A-Za-z0-9_]*) = ([^\n]+?);?$/gm)) {
@@ -209,21 +215,36 @@ function readTsFace(path: string = TS_PATH): Map<string, string> {
  * terminating semicolon rather than to end of line. A regex suffices where a parser would not be worth it:
  * the file is a flat library of constants by construction.
  */
-function readSolFace(): Map<string, { type: string; value: string }> {
+function _readSolFace(): Map<
+  string,
+  {
+    type: string;
+    value: string;
+  }
+> {
   const src = readFileSync(SOL_PATH, 'utf8');
-  const out = new Map<string, { type: string; value: string }>();
+  const out = new Map<
+    string,
+    {
+      type: string;
+      value: string;
+    }
+  >();
   for (const m of src.matchAll(
     /\b(string|address|bytes32|uint\d*|int\d*|bool)\s+internal\s+constant\s+([A-Za-z_][A-Za-z0-9_]*)\s*=\s*([\s\S]*?);/g,
   )) {
     const [, type, name, value] = m;
     if (type === undefined || name === undefined || value === undefined) continue;
-    out.set(name, { type, value: value.replaceAll(/\s+/g, ' ').trim() });
+    out.set(name, {
+      type,
+      value: value.replaceAll(/\s+/g, ' ').trim(),
+    });
   }
   return out;
 }
 
 void test('the source of truth parses and is not vacuous', () => {
-  const truth = readVisibleTruth();
+  const truth = _readVisibleTruth();
   // A parser that silently matched nothing would make every assertion below pass trivially. The floor is
   // deliberately loose but non-zero.
   assert.ok(truth.size >= 15, `parsed only ${truth.size} constants from ${JSON_PATH}`);
@@ -242,7 +263,9 @@ void test('every entry says why', () => {
   // A value nobody explained is a value nobody can safely change: the next person cannot tell a deliberate
   // choice from an arbitrary one, so they either leave a wrong value alone or edit a load-bearing one.
   // Required, therefore, rather than encouraged.
-  const missing = [...readVisibleTruth()].filter(([, e]) => (e.note ?? '').trim().length === 0).map(([name]) => name);
+  const missing = [..._readVisibleTruth()]
+    .filter(([, e]: [string, Entry]) => (e.note ?? '').trim().length === 0)
+    .map(([name]: [string, Entry]) => name);
   assert.deepEqual(missing, [], 'these entries have no "note" explaining the value');
 });
 
@@ -250,8 +273,8 @@ void test('the declared TypeScript type is the minimal exact one', () => {
   // `ts` is a FLOOR that a face may widen, so it has to be the narrowest type that still holds the value
   // exactly. A uint that fits a double may be declared `number` and emitted as either; one that does not
   // must be declared `bigint`, because narrowing it to a `number` would silently drop digits.
-  for (const [name, e] of readVisibleTruth()) {
-    if (e.value === undefined || comparisonOf(e.solidity) !== 'uint') continue;
+  for (const [name, e] of _readVisibleTruth()) {
+    if (e.value === undefined || _comparisonOf(e.solidity) !== 'uint') continue;
     const fits = BigInt(e.value) <= BigInt(Number.MAX_SAFE_INTEGER);
     assert.equal(
       e.ts,
@@ -263,15 +286,15 @@ void test('the declared TypeScript type is the minimal exact one', () => {
 });
 
 void test('every recorded formula reproduces its value', () => {
-  const truth = readVisibleTruth();
-  const withFormula = [...truth].filter(([, e]) => e.formula !== undefined);
+  const truth = _readVisibleTruth();
+  const withFormula = [...truth].filter(([, e]: [string, Entry]) => e.formula !== undefined);
   // The formula-derived values are the only ones checkable at all; if this filter ever matched nothing the
   // test would be a no-op that reads like coverage.
   assert.ok(withFormula.length >= 3, `expected at least 3 formula-derived values, found ${withFormula.length}`);
   for (const [name, e] of withFormula) {
     assert.equal(
-      evaluateAs(e.solidity, e.formula ?? ''),
-      canonical(e.solidity, e.value ?? ''),
+      _evaluateAs(e.solidity, e.formula ?? ''),
+      _canonical(e.solidity, e.value ?? ''),
       `${name}: the recorded value is not what its formula produces.\n  formula: ${e.formula ?? ''}`,
     );
   }
@@ -280,7 +303,7 @@ void test('every recorded formula reproduces its value', () => {
 void test('addresses are EIP-55 checksummed', () => {
   // Not cosmetic: Solidity REJECTS a hex address literal containing letters unless it is checksummed
   // (error 9429), so an un-checksummed value in the JSON cannot be emitted into the Solidity face at all.
-  for (const [name, e] of readVisibleTruth()) {
+  for (const [name, e] of _readVisibleTruth()) {
     if (e.solidity !== 'address' || e.value === undefined) continue;
     assert.equal(e.value, getAddress(e.value), `${name}: not EIP-55 checksummed`);
   }
@@ -289,10 +312,10 @@ void test('addresses are EIP-55 checksummed', () => {
 void test('the TypeScript face matches the source of truth', () => {
   // Complete for this generation, like the Solidity face: `sync vendored` copies common-vendored's
   // `cleartext-config-<gen>.ts` here under the stable name, so the file is judged against visible truth.
-  checkTsFace('pkg/ts/cleartext-config.ts', readVisibleTruth(), readTsFace());
+  _checkTsFace('pkg/ts/cleartext-config.ts', _readVisibleTruth(), _readTsFace());
 });
 
-function checkTsFace(label: string, truth: Map<string, Entry>, face: Map<string, string>): void {
+function _checkTsFace(label: string, truth: Map<string, Entry>, face: Map<string, string>): void {
   assert.deepEqual(
     [...face.keys()],
     [...truth.keys()],
@@ -314,8 +337,8 @@ function checkTsFace(label: string, truth: Map<string, Entry>, face: Map<string,
     if (e.ts === 'bigint' && !got.endsWith('n')) {
       diffs.push(`${name}: declared bigint (the value needs one), literal is ${got}`);
     }
-    const want = canonical(e.solidity, e.value ?? '');
-    const have = canonical(e.solidity, got);
+    const want = _canonical(e.solidity, e.value ?? '');
+    const have = _canonical(e.solidity, got);
     if (have !== want) diffs.push(`${name}\n    json: ${want}\n    ts:   ${have}`);
   }
   assert.deepEqual(diffs, [], `value drift between the source of truth and ${label}`);
@@ -323,8 +346,8 @@ function checkTsFace(label: string, truth: Map<string, Entry>, face: Map<string,
 
 void test('the Solidity face matches the source of truth', () => {
   // Per-generation file, so it carries the shared set AND what is scoped to this generation.
-  const truth = readVisibleTruth();
-  const face = readSolFace();
+  const truth = _readVisibleTruth();
+  const face = _readSolFace();
 
   assert.deepEqual(
     [...face.keys()],
@@ -344,8 +367,8 @@ void test('the Solidity face matches the source of truth', () => {
       if (got.value !== e.alias) diffs.push(`${name}\n    want alias of ${e.alias}\n    got   ${got.value}`);
       continue;
     }
-    const want = canonical(e.solidity, e.value ?? '');
-    const have = canonical(e.solidity, got.value);
+    const want = _canonical(e.solidity, e.value ?? '');
+    const have = _canonical(e.solidity, got.value);
     if (have !== want) diffs.push(`${name}\n    json: ${want}\n    sol:  ${have}`);
   }
   assert.deepEqual(
@@ -370,7 +393,11 @@ void test('the Solidity face matches the source of truth', () => {
 // deploy that lands anywhere else leaves every such dApp calling addresses that hold no code — and the
 // deploy itself looks fine, because it verifies against whatever it produced.
 
-type NonceEntry = { nonce: number; address: string; role: string };
+type NonceEntry = {
+  readonly nonce: number;
+  readonly address: string;
+  readonly role: string;
+};
 
 /**
  * A generation's deploy layout, in the two categories the code already distinguishes.
@@ -386,33 +413,40 @@ type NonceEntry = { nonce: number; address: string; role: string };
  * below assert both halves of that.
  */
 type NonceTable = {
-  PROXY_COUNT: string;
-  ADDRESSED_NONCE_COUNT: string;
-  nonces: { primary: NonceEntry[]; secondary: NonceEntry[] };
+  readonly PROXY_COUNT: string;
+  readonly ADDRESSED_NONCE_COUNT: string;
+  readonly nonces: {
+    primary: NonceEntry[];
+    secondary: NonceEntry[];
+  };
 };
 
 type Localhost = {
-  chainId: { value: string };
-  MNEMONIC: { value: string };
-  DEPLOYER_ADDRESS_INDEX: { value: string };
-  DEPLOYER_ADDRESS: { value: string };
-  DEPLOYER_START_NONCE: { value: string };
-  zamaConfigLocal: Record<string, string>;
-  generations: Record<string, NonceTable>;
+  readonly chainId: { value: string };
+  readonly MNEMONIC: { value: string };
+  readonly DEPLOYER_ADDRESS_INDEX: { value: string };
+  readonly DEPLOYER_ADDRESS: { value: string };
+  readonly DEPLOYER_START_NONCE: { value: string };
+  readonly zamaConfigLocal: Record<string, string>;
+  readonly generations: Record<string, NonceTable>;
 };
 
-function readLocalhost(): Localhost {
+function _readLocalhost(): Localhost {
   return (JSON.parse(readFileSync(JSON_PATH, 'utf8')) as { localhost: Localhost }).localhost;
 }
 
-/** Both categories in deploy order — primary first, which is the only order the nonces allow. */
-function allNonces(t: NonceTable): NonceEntry[] {
+/**
+ * Both categories in deploy order — primary first, which is the only order the nonces allow.
+ */
+function _allNonces(t: NonceTable): NonceEntry[] {
   return [...t.nonces.primary, ...t.nonces.secondary];
 }
 
-/** This generation's table, or a failure naming what the JSON does hold. */
-function thisGeneration(l: Localhost): NonceTable {
-  const key = generationKey();
+/**
+ * This generation's table, or a failure naming what the JSON does hold.
+ */
+function _thisGeneration(l: Localhost): NonceTable {
+  const key = _generationKey();
   const table = l.generations[key];
   assert.ok(
     table,
@@ -427,19 +461,27 @@ type GenerationVersion = readonly [major: number, minor: number, patch: number];
 
 /**
  * `0.14.0` -> `[0, 14, 0]`, so generations order numerically rather than as strings. `undefined` for anything
- * else: a key in another shape cannot be this generation's (`generationKey()` only reads `x.y.z`), so it is not
- * this package's to reject — refusing it would be the forward assertion `generationsUpToThisOne` exists to avoid.
+ * else: a key in another shape cannot be this generation's (`_generationKey()` only reads `x.y.z`), so it is not
+ * this package's to reject — refusing it would be the forward assertion `_generationsUpToThisOne` exists to avoid.
  */
-function parseGeneration(key: string): GenerationVersion | undefined {
+function _parseGeneration(key: string): GenerationVersion | undefined {
   const m = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(key);
   return m === null ? undefined : [Number(m[1]), Number(m[2]), Number(m[3])];
 }
 
-function compareGenerations(a: GenerationVersion, b: GenerationVersion): number {
+function _compareGenerations(a: GenerationVersion, b: GenerationVersion): number {
   if (a[0] !== b[0]) return a[0] - b[0];
   if (a[1] !== b[1]) return a[1] - b[1];
   return a[2] - b[2];
 }
+
+type ListedGeneration = {
+  readonly gen: string;
+  readonly table: NonceTable;
+  readonly version: GenerationVersion | undefined;
+};
+
+type KnownGeneration = ListedGeneration & { readonly version: GenerationVersion };
 
 /**
  * The nonce tables this generation may judge, oldest first: its own and every OLDER one, never a newer one.
@@ -451,20 +493,26 @@ function compareGenerations(a: GenerationVersion, b: GenerationVersion): number 
  * for as long as the JSON's history holds, and a newer generation is judged by its own package, which knows it.
  * A key that does not parse as `x.y.z` is skipped for the same reason: it is not provably older.
  */
-function generationsUpToThisOne(l: Localhost): Array<readonly [string, NonceTable]> {
-  thisGeneration(l);
-  const own = parseGeneration(generationKey());
-  assert.ok(own, `this generation's key ${generationKey()} is not x.y.z`);
+function _generationsUpToThisOne(l: Localhost): Array<readonly [string, NonceTable]> {
+  _thisGeneration(l);
+  const own = _parseGeneration(_generationKey());
+  assert.ok(own, `this generation's key ${_generationKey()} is not x.y.z`);
   return Object.entries(l.generations)
-    .map(([gen, table]) => ({ gen, table, version: parseGeneration(gen) }))
-    .filter((g): g is typeof g & { version: GenerationVersion } => g.version !== undefined)
-    .filter((g) => compareGenerations(g.version, own) <= 0)
-    .sort((a, b) => compareGenerations(a.version, b.version))
-    .map((g) => [g.gen, g.table] as const);
+    .map(([gen, table]: [string, NonceTable]) => ({
+      gen,
+      table,
+      version: _parseGeneration(gen),
+    }))
+    .filter((g: ListedGeneration): g is KnownGeneration => g.version !== undefined)
+    .filter((g: KnownGeneration) => _compareGenerations(g.version, own) <= 0)
+    .sort((a: KnownGeneration, b: KnownGeneration) => _compareGenerations(a.version, b.version))
+    .map((g: KnownGeneration) => [g.gen, g.table] as const);
 }
 
-/** `<type> constant NAME = VALUE;` from the generated LocalHostAddresses.sol. */
-function readGeneratedLocalHost(): Map<string, string> {
+/**
+ * `<type> constant NAME = VALUE;` from the generated LocalHostAddresses.sol.
+ */
+function _readGeneratedLocalHost(): Map<string, string> {
   const src = readFileSync(LOCAL_HOST_ADDRESSES_PATH, 'utf8');
   const out = new Map<string, string>();
   for (const m of src.matchAll(
@@ -478,7 +526,7 @@ function readGeneratedLocalHost(): Map<string, string> {
 }
 
 void test('the deployer is the account the mnemonic and index name', () => {
-  const l = readLocalhost();
+  const l = _readLocalhost();
   const path = `m/44'/60'/0'/0/${l.DEPLOYER_ADDRESS_INDEX.value}`;
   const derived = HDNodeWallet.fromPhrase(l.MNEMONIC.value, undefined, path).address;
   assert.equal(
@@ -489,14 +537,14 @@ void test('the deployer is the account the mnemonic and index name', () => {
 });
 
 void test('every recorded address is CREATE(deployer, its nonce)', () => {
-  const l = readLocalhost();
+  const l = _readLocalhost();
   const from = getAddress(l.DEPLOYER_ADDRESS.value);
   const start = BigInt(l.DEPLOYER_START_NONCE.value);
 
-  for (const [gen, table] of generationsUpToThisOne(l)) {
+  for (const [gen, table] of _generationsUpToThisOne(l)) {
     // Every table up to this generation's is re-derived, not just its own. The derivation needs nothing from
     // the generation itself — only the deployer and a nonce — so there is no reason to check less.
-    const entries = allNonces(table);
+    const entries = _allNonces(table);
     assert.equal(
       entries.length,
       Number(table.ADDRESSED_NONCE_COUNT),
@@ -504,11 +552,14 @@ void test('every recorded address is CREATE(deployer, its nonce)', () => {
         `hold ${entries.length} entries between them. The count is "one past the last pinned nonce", so it ` +
         `must equal the total exactly — a short table would leave a pinned address unchecked.`,
     );
-    entries.forEach((e, i) => {
+    entries.forEach((e: NonceEntry, i: number) => {
       assert.equal(e.nonce, i, `generation ${gen}: nonce table is out of order at index ${i}`);
       assert.equal(
         getAddress(e.address),
-        getCreateAddress({ from, nonce: start + BigInt(e.nonce) }),
+        getCreateAddress({
+          from,
+          nonce: start + BigInt(e.nonce),
+        }),
         `generation ${gen}, nonce ${e.nonce} (${e.role}): not CREATE(deployer, nonce)`,
       );
     });
@@ -536,14 +587,14 @@ const ZAMA_HARNESS_KEY: Readonly<Record<string, string>> = {
 };
 
 void test('the ZamaConfig subset agrees with the nonce table and with the harness', () => {
-  const l = readLocalhost();
-  const byRole = new Map(allNonces(thisGeneration(l)).map((e) => [e.role, e.address]));
+  const l = _readLocalhost();
+  const byRole = new Map(_allNonces(_thisGeneration(l)).map((e: NonceEntry) => [e.role, e.address]));
 
   // Every field, not just the ones that happen to be present: a missing key here would otherwise read as
   // "nothing to compare" and pass.
   assert.deepEqual(
     Object.keys(l.zamaConfigLocal)
-      .filter((k) => !k.startsWith('_'))
+      .filter((k: string) => !k.startsWith('_'))
       .sort(),
     Object.keys(ZAMA_FIELD_TO_ROLE).sort(),
     "localhost.zamaConfigLocal does not hold exactly ZamaConfig's three CoprocessorConfig fields",
@@ -575,9 +626,9 @@ void test('the ZamaConfig subset agrees with the nonce table and with the harnes
 });
 
 void test('the generated LocalHostAddresses.sol matches the source of truth', () => {
-  const l = readLocalhost();
-  const table = thisGeneration(l);
-  const gen = readGeneratedLocalHost();
+  const l = _readLocalhost();
+  const table = _thisGeneration(l);
+  const gen = _readGeneratedLocalHost();
 
   // Non-vacuity first: a regex that matched nothing would make every comparison below trivially true, and
   // this file is generated, so it is exactly the kind of input that can change shape underneath a parser.
@@ -603,7 +654,7 @@ void test('the generated LocalHostAddresses.sol matches the source of truth', ()
 
   // Only the named roles. The two empty-proxy implementations occupy nonces but are not constants there —
   // nothing bakes their addresses in, which is why they have no name in the generated file either.
-  for (const e of allNonces(table)) {
+  for (const e of _allNonces(table)) {
     if (!e.role.endsWith('_ADDRESS')) continue;
     cmp(e.role, e.address, true);
   }
@@ -623,7 +674,7 @@ void test('secondary starts exactly where primary ends', () => {
   // its first nonce must be the primary block's length. Anything else would mean a gap or an overlap, and
   // in a CREATE(deployer, nonce) layout both are silent — every address stays a valid address, just of a
   // different contract than the role says.
-  for (const [gen, table] of generationsUpToThisOne(readLocalhost())) {
+  for (const [gen, table] of _generationsUpToThisOne(_readLocalhost())) {
     const first = table.nonces.secondary[0];
     assert.ok(first, `generation ${gen}: no secondary entries`);
     assert.equal(
@@ -636,17 +687,17 @@ void test('secondary starts exactly where primary ends', () => {
 });
 
 void test('the categories hold what their definitions say', () => {
-  for (const [gen, table] of generationsUpToThisOne(readLocalhost())) {
+  for (const [gen, table] of _generationsUpToThisOne(_readLocalhost())) {
     // The two empty-proxy implementations are the only entries with no baked-in address, and they belong to
     // the primary block by construction — they are what its proxies are constructed over.
-    const unnamed = allNonces(table).filter((e) => !e.role.endsWith('_ADDRESS'));
+    const unnamed = _allNonces(table).filter((e: NonceEntry) => !e.role.endsWith('_ADDRESS'));
     assert.deepEqual(
-      unnamed.map((e) => e.role),
+      unnamed.map((e: NonceEntry) => e.role),
       ['EmptyUUPSProxyACL', 'EmptyUUPSProxy'],
       `generation ${gen}: expected exactly the two empty-proxy implementations to be unnamed`,
     );
     assert.deepEqual(
-      table.nonces.secondary.filter((e) => !e.role.endsWith('_ADDRESS')),
+      table.nonces.secondary.filter((e: NonceEntry) => !e.role.endsWith('_ADDRESS')),
       [],
       `generation ${gen}: every secondary entry is a named contract`,
     );
@@ -669,15 +720,15 @@ void test('each generation keeps the secondary roles of the one before it, in or
   // generations. The secondary block carries over unchanged and merely starts later, so a generation whose
   // secondary list is not its predecessor's has either gained a contract — which must be declared in
   // APPENDED_SECONDARY_ROLES — or miss-assigned a role across the boundary.
-  const tables = generationsUpToThisOne(readLocalhost());
+  const tables = _generationsUpToThisOne(_readLocalhost());
   assert.ok(tables.length > 0, 'no generations declared');
   for (const [i, [gen, table]] of tables.entries()) {
     const previous = tables[i - 1];
     if (previous === undefined) continue; // the oldest table has nothing to carry over
     const [older, olderTable] = previous;
     assert.deepEqual(
-      table.nonces.secondary.map((e) => e.role),
-      [...olderTable.nonces.secondary.map((e) => e.role), ...(APPENDED_SECONDARY_ROLES[gen] ?? [])],
+      table.nonces.secondary.map((e: NonceEntry) => e.role),
+      [...olderTable.nonces.secondary.map((e: NonceEntry) => e.role), ...(APPENDED_SECONDARY_ROLES[gen] ?? [])],
       `generation ${gen}'s secondary roles are not ${older}'s plus the ones it declares appending. If it ` +
         `genuinely gained one, declare it in APPENDED_SECONDARY_ROLES rather than relaxing the check.`,
     );
@@ -685,7 +736,7 @@ void test('each generation keeps the secondary roles of the one before it, in or
 
   // A declaration nothing compares is silently ignored, so each one must name a generation this check reaches
   // with a predecessor: a typo, a stale entry or one for the oldest table would otherwise read as coverage.
-  const compared = tables.slice(1).map(([gen]) => gen);
+  const compared = tables.slice(1).map(([gen]: readonly [string, NonceTable]) => gen);
   for (const gen of Object.keys(APPENDED_SECONDARY_ROLES)) {
     assert.ok(
       compared.includes(gen),
@@ -708,7 +759,7 @@ void test('each generation keeps the secondary roles of the one before it, in or
 const EXPECTED_BOOTSTRAP_PATH = join(PACKAGE_ROOT_ABS_PATH, 'test', 'ts', 'utils', 'expectedBootstrap.ts');
 
 void test('the vitest bootstrap fixture matches the source of truth', () => {
-  const truth = readSourceOfTruth();
+  const truth = _readSourceOfTruth();
   const src = readFileSync(EXPECTED_BOOTSTRAP_PATH, 'utf8');
 
   // Found by the trailing `// CLEARTEXT_…` comment naming the constant, which is why that comment is
@@ -733,8 +784,8 @@ void test('the vitest bootstrap fixture matches the source of truth', () => {
   for (const [name, literal] of found) {
     const entry = truth.get(name);
     assert.ok(entry, `${name} is not declared in the source of truth`);
-    const have = canonical(entry.solidity, literal);
-    const wanted = canonical(entry.solidity, entry.value ?? '');
+    const have = _canonical(entry.solidity, literal);
+    const wanted = _canonical(entry.solidity, entry.value ?? '');
     if (have !== wanted) diffs.push(`${name}\n    json:    ${wanted}\n    fixture: ${have}`);
     // These reach `deploy()` as bigints, so the fixture must spell them that way whatever the JSON's
     // minimal type says — a `number` here would change the call, not just the literal.

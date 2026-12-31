@@ -8,19 +8,14 @@
 // The second suite keeps ONE process across a KMS rotation, like a long-running app: the sdk caches the KMS context
 // per process, so what it shows is how that app fares. sdk-kms-rotation.test.ts is the app that starts after it.
 import type { Address, Hex } from 'viem';
+import type { Env, GapContext, Permit, Scenario, SdkClient, SdkLine, SdkUpgrade } from './utils/sdkLines.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { MNEMONIC, startAnvil, stopAnvil } from '@fhevm/sdk-common-dev';
 import {
   ACL_ABI,
   DAY,
-  type Env,
-  type GapContext,
-  type Permit,
   SDK_LINES,
-  type Scenario,
   UPGRADES,
-  type SdkClient,
-  type SdkLine,
   alice,
   bob,
   clearValueOf,
@@ -49,14 +44,19 @@ describe.skipIf(SDK_LINES.length === 0)('one KMS context', () => {
   };
 
   beforeAll(async () => {
-    env = await startEnv(startAnvil({ port: testPort('sdk-compatibility-1'), mnemonic: MNEMONIC }));
+    env = await startEnv(
+      startAnvil({
+        port: testPort('sdk-compatibility-1'),
+        mnemonic: MNEMONIC,
+      }),
+    );
   }, 120_000);
 
   afterAll(async () => {
     if (env !== undefined) await stopAnvil(env.anvil.process);
   });
 
-  describe.each(SDK_LINES)('%s', (sdkName) => {
+  describe.each(SDK_LINES)('%s', (sdkName: string) => {
     let sdk: SdkLine;
     let client: SdkClient;
     let probeAddress: Address;
@@ -80,8 +80,20 @@ describe.skipIf(SDK_LINES.length === 0)('one KMS context', () => {
 
     test('user-decrypts with a permit signed now', async () => {
       await expectOutcome(context('userDecrypt'), async () => {
-        const permit = await signPermit(started(), client, alice, probeAddress);
-        expect(await userDecryptWith(client, permit, handle, probeAddress)).toBe(clear);
+        const permit = await signPermit({
+          env: started(),
+          client,
+          user: alice,
+          contractAddress: probeAddress,
+        });
+        expect(
+          await userDecryptWith({
+            client,
+            permit,
+            handle,
+            contractAddress: probeAddress,
+          }),
+        ).toBe(clear);
       });
     });
 
@@ -89,13 +101,29 @@ describe.skipIf(SDK_LINES.length === 0)('one KMS context', () => {
       await expectOutcome(context('delegatedUserDecrypt'), async () => {
         const e = started();
         const { timestamp } = await e.publicClient.getBlock();
-        await send(e, alice, e.stack.fhevmAddresses.aclAddress as Address, ACL_ABI, 'delegateForUserDecryption', [
-          bob.address,
-          probeAddress,
-          timestamp + BigInt(DAY),
-        ]);
-        const permit = await signPermit(e, client, bob, probeAddress, alice.address);
-        expect(await userDecryptWith(client, permit, handle, probeAddress)).toBe(clear);
+        await send({
+          env: e,
+          from: alice,
+          address: e.stack.fhevmAddresses.aclAddress as Address,
+          abi: ACL_ABI,
+          functionName: 'delegateForUserDecryption',
+          args: [bob.address, probeAddress, timestamp + BigInt(DAY)],
+        });
+        const permit = await signPermit({
+          env: e,
+          client,
+          user: bob,
+          contractAddress: probeAddress,
+          delegatorAddress: alice.address,
+        });
+        expect(
+          await userDecryptWith({
+            client,
+            permit,
+            handle,
+            contractAddress: probeAddress,
+          }),
+        ).toBe(clear);
       });
     });
 
@@ -118,26 +146,50 @@ describe.skipIf(UPGRADES.length === 0)('a permit signed by an older sdk line, us
   };
 
   beforeAll(async () => {
-    env = await startEnv(startAnvil({ port: testPort('sdk-compatibility-2'), mnemonic: MNEMONIC }));
+    env = await startEnv(
+      startAnvil({
+        port: testPort('sdk-compatibility-2'),
+        mnemonic: MNEMONIC,
+      }),
+    );
   }, 120_000);
 
   afterAll(async () => {
     if (env !== undefined) await stopAnvil(env.anvil.process);
   });
 
-  describe.each(UPGRADES)('signed by $olderName, used by $newerName', ({ olderName, newerName }) => {
+  describe.each(UPGRADES)('signed by $olderName, used by $newerName', ({ olderName, newerName }: SdkUpgrade) => {
     test('user-decrypts with the stored permit', async () => {
       const e = started();
       const clear = 42n;
       const older = await connect(e, olderName);
       const { probeAddress, handle } = await submitToNewProbe(e, older.client, clear);
-      const stored = await storePermit(older.client, await signPermit(e, older.client, alice, probeAddress));
+      const stored = await storePermit(
+        older.client,
+        await signPermit({
+          env: e,
+          client: older.client,
+          user: alice,
+          contractAddress: probeAddress,
+        }),
+      );
       const newer = await connect(e, newerName);
       await expectOutcome(
-        { sdk: newer.sdk, kmsVerifierVersion: e.kmsVerifierVersion, scenario: 'permitFromAnOlderSdkLine' },
+        {
+          sdk: newer.sdk,
+          kmsVerifierVersion: e.kmsVerifierVersion,
+          scenario: 'permitFromAnOlderSdkLine',
+        },
         async () => {
           const permit = await loadPermit(newer.client, stored);
-          expect(await userDecryptWith(newer.client, permit, handle, probeAddress)).toBe(clear);
+          expect(
+            await userDecryptWith({
+              client: newer.client,
+              permit,
+              handle,
+              contractAddress: probeAddress,
+            }),
+          ).toBe(clear);
         },
       );
     });
@@ -152,18 +204,36 @@ describe.skipIf(SDK_LINES.length === 0)('across a KMS rotation, in a process tha
     if (env === undefined) throw new Error('the stack did not start');
     return env;
   };
-  type Made = { probeAddress: Address; handle: Hex; permit: Permit };
+  type Made = {
+    probeAddress: Address;
+    handle: Hex;
+    permit: Permit;
+  };
   const made = new Map<string, Made>();
 
   beforeAll(async () => {
-    const e = await startEnv(startAnvil({ port: testPort('sdk-compatibility-3'), mnemonic: MNEMONIC }));
+    const e = await startEnv(
+      startAnvil({
+        port: testPort('sdk-compatibility-3'),
+        mnemonic: MNEMONIC,
+      }),
+    );
     env = e;
     for (const sdkName of SDK_LINES) {
       const { client } = await connect(e, sdkName);
       const { probeAddress, handle } = await submitToNewProbe(e, client, clearValueOf(sdkName, 100));
       await makePubliclyDecryptable(e, probeAddress);
-      const permit = await signPermit(e, client, alice, probeAddress);
-      made.set(sdkName, { probeAddress, handle, permit });
+      const permit = await signPermit({
+        env: e,
+        client,
+        user: alice,
+        contractAddress: probeAddress,
+      });
+      made.set(sdkName, {
+        probeAddress,
+        handle,
+        permit,
+      });
     }
     await rotateKms(e);
   }, 180_000);
@@ -172,7 +242,7 @@ describe.skipIf(SDK_LINES.length === 0)('across a KMS rotation, in a process tha
     if (env !== undefined) await stopAnvil(env.anvil.process);
   });
 
-  describe.each(SDK_LINES)('%s', (sdkName) => {
+  describe.each(SDK_LINES)('%s', (sdkName: string) => {
     let sdk: SdkLine;
     let client: SdkClient;
     let earlier: Made;
@@ -192,7 +262,14 @@ describe.skipIf(SDK_LINES.length === 0)('across a KMS rotation, in a process tha
 
     test('user-decrypts with a permit signed before the rotation', async () => {
       await expectOutcome(context('permitFromAnEarlierKmsContext'), async () => {
-        expect(await userDecryptWith(client, earlier.permit, earlier.handle, earlier.probeAddress)).toBe(clear);
+        expect(
+          await userDecryptWith({
+            client,
+            permit: earlier.permit,
+            handle: earlier.handle,
+            contractAddress: earlier.probeAddress,
+          }),
+        ).toBe(clear);
       });
     });
 
@@ -204,8 +281,20 @@ describe.skipIf(SDK_LINES.length === 0)('across a KMS rotation, in a process tha
 
     test('user-decrypts with a permit signed after the rotation', async () => {
       await expectOutcome(context('userDecryptWithAStaleKmsContext'), async () => {
-        const permit = await signPermit(started(), client, alice, earlier.probeAddress);
-        expect(await userDecryptWith(client, permit, earlier.handle, earlier.probeAddress)).toBe(clear);
+        const permit = await signPermit({
+          env: started(),
+          client,
+          user: alice,
+          contractAddress: earlier.probeAddress,
+        });
+        expect(
+          await userDecryptWith({
+            client,
+            permit,
+            handle: earlier.handle,
+            contractAddress: earlier.probeAddress,
+          }),
+        ).toBe(clear);
       });
     });
   });
@@ -219,17 +308,35 @@ describe.skipIf(SDK_LINES.length === 0)('after the previous KMS context is destr
     if (env === undefined) throw new Error('the stack did not start');
     return env;
   };
-  type Made = { probeAddress: Address; handle: Hex; permit: Permit };
+  type Made = {
+    probeAddress: Address;
+    handle: Hex;
+    permit: Permit;
+  };
   const made = new Map<string, Made>();
 
   beforeAll(async () => {
-    const e = await startEnv(startAnvil({ port: testPort('sdk-compatibility-4'), mnemonic: MNEMONIC }));
+    const e = await startEnv(
+      startAnvil({
+        port: testPort('sdk-compatibility-4'),
+        mnemonic: MNEMONIC,
+      }),
+    );
     env = e;
     for (const sdkName of SDK_LINES) {
       const { client } = await connect(e, sdkName);
       const { probeAddress, handle } = await submitToNewProbe(e, client, clearValueOf(sdkName, 50));
-      const permit = await signPermit(e, client, alice, probeAddress);
-      made.set(sdkName, { probeAddress, handle, permit });
+      const permit = await signPermit({
+        env: e,
+        client,
+        user: alice,
+        contractAddress: probeAddress,
+      });
+      made.set(sdkName, {
+        probeAddress,
+        handle,
+        permit,
+      });
     }
     await destroyPreviousKms(e, await rotateKms(e));
   }, 180_000);
@@ -238,14 +345,19 @@ describe.skipIf(SDK_LINES.length === 0)('after the previous KMS context is destr
     if (env !== undefined) await stopAnvil(env.anvil.process);
   });
 
-  describe.each(SDK_LINES)('%s', (sdkName) => {
+  describe.each(SDK_LINES)('%s', (sdkName: string) => {
     test('refuses a permit signed in the destroyed context', async () => {
       const { sdk, client } = await connect(started(), sdkName);
       const earlier = made.get(sdkName);
       if (earlier === undefined) throw new Error(`nothing was made for ${sdkName}`);
-      await expect(userDecryptWith(client, earlier.permit, earlier.handle, earlier.probeAddress)).rejects.toThrow(
-        destroyedKmsContextRefusal(sdk),
-      );
+      await expect(
+        userDecryptWith({
+          client,
+          permit: earlier.permit,
+          handle: earlier.handle,
+          contractAddress: earlier.probeAddress,
+        }),
+      ).rejects.toThrow(destroyedKmsContextRefusal(sdk));
     });
   });
 });

@@ -8,7 +8,9 @@ import { PACKAGE_ROOT_ABS_PATH, WORKSPACE_ROOT_ABS_PATH } from './constants.ts';
 /** This package's group in test-ports.config.json: its workspace path, with forward slashes. */
 const TEST_PORTS_GROUP = relative(WORKSPACE_ROOT_ABS_PATH, PACKAGE_ROOT_ABS_PATH).split(sep).join('/');
 
-/** The port a test of this package starts its node on. Throws if the name is not in the file. */
+/**
+ * The port a test of this package starts its node on. Throws if the name is not in the file.
+ */
 export function testPort(name: string): number {
   return workspaceTestPort(TEST_PORTS_GROUP, name);
 }

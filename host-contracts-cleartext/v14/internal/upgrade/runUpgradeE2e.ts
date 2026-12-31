@@ -28,7 +28,11 @@ import { PACKAGE_ROOT_ABS_PATH } from '../constants.ts';
  */
 export function runUpgradeE2e(): void {
   function run(command: string, args: readonly string[]): void {
-    const result = spawnSync(command, args, { cwd: PACKAGE_ROOT_ABS_PATH, encoding: 'utf8', stdio: 'inherit' });
+    const result = spawnSync(command, args, {
+      cwd: PACKAGE_ROOT_ABS_PATH,
+      encoding: 'utf8',
+      stdio: 'inherit',
+    });
     if (result.status !== 0) {
       process.exit(result.status ?? 1);
     }

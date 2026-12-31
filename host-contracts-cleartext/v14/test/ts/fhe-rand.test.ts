@@ -1,5 +1,6 @@
+import type { Address, Hex } from 'viem';
 import { deploy } from '../../pkg/ts/index.ts';
-import { createPublicClient, createWalletClient, http, parseEventLogs, type Address, type Hex } from 'viem';
+import { createPublicClient, createWalletClient, http, parseEventLogs } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { foundry } from 'viem/chains';
 import { expect, test } from 'vitest';
@@ -24,17 +25,43 @@ const EXECUTOR_ABI = [
     type: 'function',
     name: 'fheRand',
     stateMutability: 'nonpayable',
-    inputs: [{ name: 'randType', type: 'uint8' }],
-    outputs: [{ name: 'result', type: 'bytes32' }],
+    inputs: [
+      {
+        name: 'randType',
+        type: 'uint8',
+      },
+    ],
+    outputs: [
+      {
+        name: 'result',
+        type: 'bytes32',
+      },
+    ],
   },
   {
     type: 'event',
     name: 'FheRand',
     inputs: [
-      { name: 'caller', type: 'address', indexed: true },
-      { name: 'randType', type: 'uint8', indexed: false },
-      { name: 'seed', type: 'bytes16', indexed: false },
-      { name: 'result', type: 'bytes32', indexed: false },
+      {
+        name: 'caller',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'randType',
+        type: 'uint8',
+        indexed: false,
+      },
+      {
+        name: 'seed',
+        type: 'bytes16',
+        indexed: false,
+      },
+      {
+        name: 'result',
+        type: 'bytes32',
+        indexed: false,
+      },
     ],
   },
 ] as const;
@@ -44,7 +71,12 @@ const CLEARTEXT_DB_ABI = [
     type: 'function',
     name: 'get',
     stateMutability: 'view',
-    inputs: [{ name: 'handle', type: 'bytes32' }],
+    inputs: [
+      {
+        name: 'handle',
+        type: 'bytes32',
+      },
+    ],
     outputs: [{ type: 'uint256' }],
   },
 ] as const;
@@ -65,14 +97,26 @@ const CLEARTEXT_DB_ABI = [
  * assertion here is on the handles rather than on timing, so it does not depend on that.
  */
 test(`${String(DRAWS)} consecutive fheRand calls all produce distinct handles`, async () => {
-  const deployerKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: DEPLOYER_ADDRESS_INDEX });
+  const deployerKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: DEPLOYER_ADDRESS_INDEX,
+  });
 
-  const anvil = startAnvil({ port: testPort('fhe-rand'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('fhe-rand'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
-    const adapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: deployerKey });
-    const publicClient = createPublicClient({ chain: foundry, transport: http(anvil.rpcUrl) });
+    const adapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: deployerKey,
+    });
+    const publicClient = createPublicClient({
+      chain: foundry,
+      transport: http(anvil.rpcUrl),
+    });
     const wallet = createWalletClient({
       account: privateKeyToAccount(deployerKey),
       chain: foundry,
@@ -89,7 +133,10 @@ test(`${String(DRAWS)} consecutive fheRand calls all produce distinct handles`, 
     const executor = deployed.fhevmAddresses.fhevmExecutorAddress as Address;
     const cleartextDb = deployed.cleartextAddresses.cleartextDbAddress as Address;
 
-    const fheRand = async (): Promise<{ handle: Hex; seed: Hex }> => {
+    const fheRand = async (): Promise<{
+      handle: Hex;
+      seed: Hex;
+    }> => {
       const hash = await wallet.writeContract({
         address: executor,
         abi: EXECUTOR_ABI,
@@ -97,12 +144,19 @@ test(`${String(DRAWS)} consecutive fheRand calls all produce distinct handles`, 
         args: [FHE_TYPE_UINT64],
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
-      const events = parseEventLogs({ abi: EXECUTOR_ABI, eventName: 'FheRand', logs: receipt.logs });
+      const events = parseEventLogs({
+        abi: EXECUTOR_ABI,
+        eventName: 'FheRand',
+        logs: receipt.logs,
+      });
       const event = events[0];
       if (event === undefined) {
         throw new Error('FheRand event not found');
       }
-      return { handle: event.args.result, seed: event.args.seed };
+      return {
+        handle: event.args.result,
+        seed: event.args.seed,
+      };
     };
 
     const handles: Hex[] = [];
@@ -120,7 +174,7 @@ test(`${String(DRAWS)} consecutive fheRand calls all produce distinct handles`, 
     // The assertion, stated so a failure names the duplicate rather than just the count.
     const seenAt = new Map<Hex, number>();
     const duplicates: string[] = [];
-    handles.forEach((handle, index) => {
+    handles.forEach((handle: Hex, index: number) => {
       const first = seenAt.get(handle);
       if (first === undefined) {
         seenAt.set(handle, index);
@@ -158,7 +212,10 @@ test(`${String(DRAWS)} consecutive fheRand calls all produce distinct handles`, 
     // differed on every draw, so a seed built from block data ALONE would still have produced distinct
     // handles and this test would have passed while the counter did nothing. Batching draws into a
     // single block removes that: same timestamp, same blockhash, same everything except `$.counterRand`.
-    await publicClient.request({ method: 'evm_setAutomine', params: [false] } as never);
+    await publicClient.request({
+      method: 'evm_setAutomine',
+      params: [false],
+    } as never);
     const batched: Hex[] = [];
     try {
       const hashes: Hex[] = [];
@@ -172,13 +229,20 @@ test(`${String(DRAWS)} consecutive fheRand calls all produce distinct handles`, 
           }),
         );
       }
-      await publicClient.request({ method: 'evm_mine', params: [] } as never);
+      await publicClient.request({
+        method: 'evm_mine',
+        params: [],
+      } as never);
 
       const blockNumbers = new Set<bigint>();
       for (const hash of hashes) {
         const receipt = await publicClient.waitForTransactionReceipt({ hash });
         blockNumbers.add(receipt.blockNumber);
-        const events = parseEventLogs({ abi: EXECUTOR_ABI, eventName: 'FheRand', logs: receipt.logs });
+        const events = parseEventLogs({
+          abi: EXECUTOR_ABI,
+          eventName: 'FheRand',
+          logs: receipt.logs,
+        });
         const event = events[0];
         if (event === undefined) {
           throw new Error('FheRand event not found in the batched block');
@@ -190,7 +254,10 @@ test(`${String(DRAWS)} consecutive fheRand calls all produce distinct handles`, 
       // same trivial one as above, so it is checked rather than assumed.
       expect(blockNumbers.size, `expected all ${String(BATCH_DRAWS)} draws in ONE block`).toBe(1);
     } finally {
-      await publicClient.request({ method: 'evm_setAutomine', params: [true] } as never);
+      await publicClient.request({
+        method: 'evm_setAutomine',
+        params: [true],
+      } as never);
     }
 
     expect(new Set(batched).size, 'draws within a single block must still produce distinct handles').toBe(BATCH_DRAWS);

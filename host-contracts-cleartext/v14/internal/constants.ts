@@ -97,7 +97,10 @@ const HOST_NONCE_OFFSET = {
  * would be a second thing to remember when the host block grows.
  */
 const HOST_NONCE_COUNT: bigint =
-  Object.values(HOST_NONCE_OFFSET).reduce((highest, offset) => (offset > highest ? offset : highest), 0n) + 1n;
+  Object.values(HOST_NONCE_OFFSET).reduce(
+    (highest: bigint, offset: bigint) => (offset > highest ? offset : highest),
+    0n,
+  ) + 1n;
 
 /**
  * Nonce offset, relative to DEPLOYER_START_NONCE, at which each named address is created.
@@ -140,7 +143,10 @@ export const NONCE_OFFSET: Readonly<Record<AddressName, bigint>> = {
  * refers to those addresses.
  */
 export const ADDRESSED_NONCE_COUNT: bigint =
-  ADDRESS_NAMES.reduce((highest, name) => (NONCE_OFFSET[name] > highest ? NONCE_OFFSET[name] : highest), 0n) + 1n;
+  ADDRESS_NAMES.reduce(
+    (highest: bigint, name: AddressName) => (NONCE_OFFSET[name] > highest ? NONCE_OFFSET[name] : highest),
+    0n,
+  ) + 1n;
 
 /**
  * What is created at each nonce that holds no named address.

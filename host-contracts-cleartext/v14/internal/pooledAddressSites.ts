@@ -109,7 +109,10 @@ export function classifyAddressSites(bytecode: string, byteOffsets: readonly num
     else pooled++;
   }
 
-  return { immediate, pooled };
+  return {
+    immediate,
+    pooled,
+  };
 }
 
 /**
@@ -119,7 +122,7 @@ export function classifyAddressSites(bytecode: string, byteOffsets: readonly num
  * possible order, so nothing can permute.
  */
 export function canPoolReorder(pooledCountsByAddress: Readonly<Partial<Record<AddressName, number>>>): boolean {
-  const pooled = Object.values(pooledCountsByAddress).filter((count) => count > 0);
+  const pooled = Object.values(pooledCountsByAddress).filter((count: number) => count > 0);
   return pooled.length >= 2;
 }
 
@@ -135,7 +138,10 @@ export function canPoolReorder(pooledCountsByAddress: Readonly<Partial<Record<Ad
  */
 export const EXPECTED_POOLED_SITES: Readonly<Record<string, Readonly<Partial<Record<AddressName, number>>>>> = {
   // Two pooled addresses — the one contract in the stack whose table can be reordered.
-  CleartextFHEVMExecutor: { ACL_ADDRESS: 1, HCU_LIMIT_ADDRESS: 1 },
+  CleartextFHEVMExecutor: {
+    ACL_ADDRESS: 1,
+    HCU_LIMIT_ADDRESS: 1,
+  },
   // One pooled address, so its table has nothing to permute.
   CleartextHCULimit: { FHEVM_EXECUTOR_ADDRESS: 1 },
 };

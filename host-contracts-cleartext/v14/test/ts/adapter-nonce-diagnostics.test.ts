@@ -22,8 +22,10 @@ const NONCE_ERROR = 'nonce has already been used';
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** A signer whose first send fails the way a nonce-reusing adapter does. */
-function createNonceReusingSigner(): {
+/**
+ * A signer whose first send fails the way a nonce-reusing adapter does.
+ */
+function _createNonceReusingSigner(): {
   readonly getAddress: () => Promise<string>;
   readonly deploy: () => Promise<never>;
   readonly writeContract: () => Promise<never>;
@@ -35,8 +37,10 @@ function createNonceReusingSigner(): {
   };
 }
 
-/** A signer that fails for an unrelated reason, to check the nonce hint is not attached to everything. */
-function createRevertingSigner(): {
+/**
+ * A signer that fails for an unrelated reason, to check the nonce hint is not attached to everything.
+ */
+function _createRevertingSigner(): {
   readonly getAddress: () => Promise<string>;
   readonly deploy: () => Promise<never>;
   readonly writeContract: () => Promise<never>;
@@ -48,7 +52,7 @@ function createRevertingSigner(): {
   };
 }
 
-async function captureRejection(run: () => Promise<unknown>): Promise<Error> {
+async function _captureRejection(run: () => Promise<unknown>): Promise<Error> {
   try {
     await run();
   } catch (error) {
@@ -60,9 +64,9 @@ async function captureRejection(run: () => Promise<unknown>): Promise<Error> {
 ////////////////////////////////////////////////////////////////////////////////
 
 test('a nonce failure names the failing step and explains the cause', async () => {
-  const signer = createNonceReusingSigner();
+  const signer = _createNonceReusingSigner();
 
-  const error = await captureRejection(() =>
+  const error = await _captureRejection(() =>
     setupACLOwner({
       deployer: signer,
       currentAclOwner: signer,
@@ -87,9 +91,9 @@ test('a nonce failure names the failing step and explains the cause', async () =
 ////////////////////////////////////////////////////////////////////////////////
 
 test('an unrelated failure is labeled but gets no nonce lecture', async () => {
-  const signer = createRevertingSigner();
+  const signer = _createRevertingSigner();
 
-  const error = await captureRejection(() =>
+  const error = await _captureRejection(() =>
     setupACLOwner({
       deployer: signer,
       currentAclOwner: signer,

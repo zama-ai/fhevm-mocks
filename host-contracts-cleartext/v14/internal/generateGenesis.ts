@@ -48,6 +48,7 @@
 // that — and all block metadata — is what makes this file byte-identical between runs, and therefore what
 // makes its SHA a check on the contents rather than merely on the download.
 
+import type { AddressName } from './constants.ts';
 import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -100,7 +101,12 @@ type AllocEntry = {
 };
 
 /** What the generator produced, for the caller to report. */
-type GenesisSummary = {
+type NamedAddress = {
+  readonly name: string;
+  readonly address: string;
+};
+
+export type GenesisSummary = {
   readonly path: string;
   readonly accountCount: number;
   readonly codeBytes: number;
@@ -148,7 +154,9 @@ function _sortedStorage(storage: Record<string, string> | undefined): Record<str
   if (storage === undefined || Object.keys(storage).length === 0) {
     return undefined;
   }
-  return Object.fromEntries(Object.entries(storage).sort(([a], [b]) => a.localeCompare(b)));
+  return Object.fromEntries(
+    Object.entries(storage).sort(([a]: [string, string], [b]: [string, string]) => a.localeCompare(b)),
+  );
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -201,7 +209,10 @@ export async function writeGenesis(): Promise<GenesisSummary> {
     execFileSync(
       './scripts/deploy.sh',
       ['--rpc-url', url, '--mnemonic', MNEMONIC, '--account-index', String(DEPLOYER_ADDRESS_INDEX)],
-      { cwd: PACKAGE_ROOT_ABS_PATH, stdio: 'inherit' },
+      {
+        cwd: PACKAGE_ROOT_ABS_PATH,
+        stdio: 'inherit',
+      },
     );
 
     const named = _namedAddresses();
@@ -210,7 +221,13 @@ export async function writeGenesis(): Promise<GenesisSummary> {
       throw new Error('ACL_ADDRESS missing from the generated config');
     }
 
-    const ownerWord = await rpc<string>(url, 'eth_call', [{ to: aclAddress, data: OWNER_SELECTOR }, 'latest']);
+    const ownerWord = await rpc<string>(url, 'eth_call', [
+      {
+        to: aclAddress,
+        data: OWNER_SELECTOR,
+      },
+      'latest',
+    ]);
     const aclOwner = getAddress(`0x${ownerWord.slice(-40)}`);
 
     const dumpHex = await rpc<string>(url, 'anvil_dumpState');
@@ -219,7 +236,7 @@ export async function writeGenesis(): Promise<GenesisSummary> {
     };
 
     const accounts = new Map<string, DumpedAccount>(
-      Object.entries(state.accounts).map(([address, account]) => [_lower(address), account]),
+      Object.entries(state.accounts).map(([address, account]: [string, DumpedAccount]) => [_lower(address), account]),
     );
     // eslint-disable-next-line @typescript-eslint/naming-convention
     const require_ = (address: string, what: string): DumpedAccount => {
@@ -236,23 +253,33 @@ export async function writeGenesis(): Promise<GenesisSummary> {
     // The nine implementations, from each proxy's ERC-1967 slot rather than from a nonce offset: under
     // --broadcast the interleaved calls consume nonces too, so the implementations do not sit at a fixed
     // distance from the start nonce (they land at +16..+24, not +13..+21).
-    const entries: Array<{ name: string; address: string }> = [];
+    const entries: NamedAddress[] = [];
     for (const [name, address] of named) {
-      entries.push({ name, address });
+      entries.push({
+        name,
+        address,
+      });
       const account = require_(address, name);
-      const slot = Object.entries(account.storage ?? {}).find(([key]) => _lower(key) === ERC_1967_IMPL_SLOT);
+      const slot = Object.entries(account.storage ?? {}).find(
+        ([key]: [string, string]) => _lower(key) === ERC_1967_IMPL_SLOT,
+      );
       if (slot === undefined) {
         continue; // PauserSet is not a proxy.
       }
       const implementation = getAddress(`0x${slot[1].slice(-40)}`);
       require_(implementation, `${name} implementation`);
-      entries.push({ name: `${name} implementation`, address: implementation });
+      entries.push({
+        name: `${name} implementation`,
+        address: implementation,
+      });
     }
 
     // One implementation per proxy. Derived from NONCE_LABEL rather than written down: this check used
     // to read `!== 9`, which is the kind of literal a protocol generation silently invalidates.
-    const expectedImplementations = ADDRESS_NAMES.filter((name) => NONCE_LABEL[name].startsWith('ERC1967Proxy')).length;
-    const implementationCount = entries.filter((e) => e.name.endsWith(' implementation')).length;
+    const expectedImplementations = ADDRESS_NAMES.filter((name: AddressName) =>
+      NONCE_LABEL[name].startsWith('ERC1967Proxy'),
+    ).length;
+    const implementationCount = entries.filter((e: NamedAddress) => e.name.endsWith(' implementation')).length;
     if (implementationCount !== expectedImplementations) {
       throw new Error(
         `expected ${String(expectedImplementations)} implementations behind the proxies, ` +
@@ -260,7 +287,10 @@ export async function writeGenesis(): Promise<GenesisSummary> {
       );
     }
 
-    entries.push({ name: 'ACLOwner', address: aclOwner });
+    entries.push({
+      name: 'ACLOwner',
+      address: aclOwner,
+    });
     require_(aclOwner, 'ACLOwner');
 
     const alloc = new Map<string, AllocEntry>();
@@ -288,7 +318,9 @@ export async function writeGenesis(): Promise<GenesisSummary> {
       // Values anvil is content to start from; the stack itself lives entirely in `alloc`.
       difficulty: '0x0',
       gasLimit: '0x1c9c380',
-      alloc: Object.fromEntries([...alloc].sort(([a], [b]) => a.localeCompare(b))),
+      alloc: Object.fromEntries(
+        [...alloc].sort(([a]: [string, AllocEntry], [b]: [string, AllocEntry]) => a.localeCompare(b)),
+      ),
     };
 
     mkdirSync(STATE_DIR_ABS_PATH, { recursive: true });
@@ -300,7 +332,7 @@ export async function writeGenesis(): Promise<GenesisSummary> {
     writeFileSync(SHA_OUTPUT_PATH, `${sha}  genesis.json\n`, 'utf8');
 
     const codeBytes = [...alloc.values()].reduce(
-      (total, entry) => total + (entry.code === undefined ? 0 : (entry.code.length - 2) / 2),
+      (total: number, entry: AllocEntry) => total + (entry.code === undefined ? 0 : (entry.code.length - 2) / 2),
       0,
     );
 

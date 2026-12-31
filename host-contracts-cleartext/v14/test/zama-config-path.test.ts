@@ -4,7 +4,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-
 import { vendoredZamaConfigAbsPath } from '@fhevm/sdk-common-dev';
 
 /** This generation's dev package: the directory holding the package.json with `fhevm.vendoredFrom`. */
@@ -12,7 +11,12 @@ const GENERATION_DIR = dirname(dirname(fileURLToPath(import.meta.url)));
 
 void test('resolves ZamaConfig.sol inside the copy package.json#fhevm.vendoredFrom declares', () => {
   const packageJson = JSON.parse(readFileSync(join(GENERATION_DIR, 'package.json'), 'utf8')) as {
-    fhevm?: { vendoredFrom?: { to?: string; from?: string } };
+    fhevm?: {
+      vendoredFrom?: {
+        to?: string;
+        from?: string;
+      };
+    };
   };
   const declared = packageJson.fhevm?.vendoredFrom ?? {};
   const to = declared.to ?? '';
@@ -33,7 +37,10 @@ void test('refuses a package that declares no pinned copy, rather than guessing 
 
     writeFileSync(
       join(scratch, 'package.json'),
-      JSON.stringify({ name: 'moved', fhevm: { vendoredFrom: { to: 'internal/zama-config' } } }),
+      JSON.stringify({
+        name: 'moved',
+        fhevm: { vendoredFrom: { to: 'internal/zama-config' } },
+      }),
     );
     assert.throws(() => vendoredZamaConfigAbsPath(scratch), /does not exist.*sync vendored/);
 
@@ -41,6 +48,9 @@ void test('refuses a package that declares no pinned copy, rather than guessing 
     writeFileSync(join(scratch, 'internal', 'zama-config', 'ZamaConfig.sol'), '// stub\n');
     assert.equal(vendoredZamaConfigAbsPath(scratch), join(scratch, 'internal', 'zama-config', 'ZamaConfig.sol'));
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(scratch, {
+      recursive: true,
+      force: true,
+    });
   }
 });

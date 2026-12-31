@@ -5,6 +5,7 @@
 // "Enter keystore password:". And a step that fails on the RPC (a lagging backend, a rate limit) must not read as
 // a failed check. Pure message helpers: no chain, no forge.
 
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import test from 'node:test';
@@ -18,7 +19,12 @@ void test('before forge starts with a keystore signer, the operator is told it w
 });
 
 void test('while nothing is sent, the heartbeat says so, on a fresh line, and names the keystore', () => {
-  const line = sendProgressLine('1m00s', 0, 0, 'my-deployer');
+  const line = sendProgressLine({
+    elapsed: '1m00s',
+    sent: 0,
+    mined: 0,
+    keystore: 'my-deployer',
+  });
   assert.ok(line.startsWith('\n'), 'starts on a fresh line, not after the password prompt');
   assert.match(line, /waiting \(1m00s\): forge has sent nothing yet/);
   assert.match(line, /password of keystore 'my-deployer', type it/);
@@ -26,17 +32,35 @@ void test('while nothing is sent, the heartbeat says so, on a fresh line, and na
 });
 
 void test('without a keystore there is no prompt to point at, nor a line to break', () => {
-  const line = sendProgressLine('30s', 0, 0, null);
+  const line = sendProgressLine({
+    elapsed: '30s',
+    sent: 0,
+    mined: 0,
+    keystore: null,
+  });
   assert.equal(line, '  … waiting (30s): forge has sent nothing yet');
 });
 
 void test('once something is sent, the heartbeat counts what is sent and what is mined', () => {
   assert.equal(
-    sendProgressLine('2m30s', 3, 2, 'my-deployer'),
+    sendProgressLine({
+      elapsed: '2m30s',
+      sent: 3,
+      mined: 2,
+      keystore: 'my-deployer',
+    }),
     '  … forge is sending (2m30s): 3 transaction(s) sent, 2 mined so far',
   );
   // An unanswered nonce read is not progress either.
-  assert.doesNotMatch(sendProgressLine('30s', null, null, null), /sending|sent/);
+  assert.doesNotMatch(
+    sendProgressLine({
+      elapsed: '30s',
+      sent: null,
+      mined: null,
+      keystore: null,
+    }),
+    /sending|sent/,
+  );
 });
 
 // A forge or cast step that fails on the RPC is reported as the RPC, not as a failed check. The outputs below
@@ -116,10 +140,10 @@ const server = require('node:http').createServer((req, res) => {
 server.listen(0, '127.0.0.1', () => process.stdout.write(server.address().port + '\\n'));
 `;
 
-void test('a cast read that hits an RPC error is asked again; anything else is not', async (t) => {
+void test('a cast read that hits an RPC error is asked again; anything else is not', async (t: TestContext) => {
   const node = spawn(process.execPath, ['-e', LAGGING_NODE], { stdio: ['ignore', 'pipe', 'inherit'] });
   t.after(() => node.kill());
-  const port = await new Promise<string>((resolvePort) => {
+  const port = await new Promise<string>((resolvePort: (value: string) => void) => {
     node.stdout.once('data', (chunk: Buffer) => {
       resolvePort(chunk.toString().trim());
     });

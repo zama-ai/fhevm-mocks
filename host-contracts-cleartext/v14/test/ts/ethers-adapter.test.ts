@@ -21,7 +21,10 @@ const DEPLOYER_INDEX = DEPLOYER_ADDRESS_INDEX;
 ////////////////////////////////////////////////////////////////////////////////
 
 test('the reference ethers adapter deploys a stack at the precomputed addresses', async () => {
-  const anvil = startAnvil({ port: testPort('ethers-adapter'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('ethers-adapter'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
@@ -45,7 +48,12 @@ test('the reference ethers adapter deploys a stack at the precomputed addresses'
 
     // One adapter for both roles: the counter is per adapter, so two adapters over the same account
     // would each start their own and collide.
-    const deployed = await deploy({ ethProvider: provider, ethUtils: utils, deployer: signer, admin: signer });
+    const deployed = await deploy({
+      ethProvider: provider,
+      ethUtils: utils,
+      deployer: signer,
+      admin: signer,
+    });
 
     expect(deployed.fhevmAddresses).toStrictEqual(expected.fhevmAddresses);
     expect(deployed.cleartextAddresses).toStrictEqual(expected.cleartextAddresses);
@@ -63,17 +71,31 @@ test('the reference ethers adapter deploys a stack at the precomputed addresses'
 ////////////////////////////////////////////////////////////////////////////////
 
 /** Minimal ABI for the stub calls below — ethers refuses to encode a function it cannot find. */
-const NOOP_ABI = [{ type: 'function', name: 'noop', inputs: [], outputs: [], stateMutability: 'nonpayable' }] as const;
+const NOOP_ABI = [
+  {
+    type: 'function',
+    name: 'noop',
+    inputs: [],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+] as const;
 
-/** A signer that records the nonces it was asked to broadcast, and fails the first attempt. */
-function createFlakySigner(parameters: { readonly failFirst: boolean }): {
+/**
+ * A signer that records the nonces it was asked to broadcast, and fails the first attempt.
+ */
+function _createFlakySigner(parameters: { readonly failFirst: boolean }): {
   readonly signer: EthersT.Signer;
   readonly attemptedNonces: number[];
 } {
   const attemptedNonces: number[] = [];
   let calls = 0;
 
-  const receipt = { status: 1, hash: '0xreceipt', contractAddress: null };
+  const receipt = {
+    status: 1,
+    hash: '0xreceipt',
+    contractAddress: null,
+  };
   const stub = {
     getAddress: () => Promise.resolve('0x8B8f5091f8b9817EF69cFC1E8B2f721BafF60DF4'),
     provider: {
@@ -81,44 +103,70 @@ function createFlakySigner(parameters: { readonly failFirst: boolean }): {
       // started from zero would be caught.
       getTransactionCount: () => Promise.resolve(7),
     },
-    sendTransaction: (request: { nonce: number }) => {
+    sendTransaction: (request: { readonly nonce: number }) => {
       attemptedNonces.push(request.nonce);
       calls += 1;
       if (parameters.failFirst && calls === 1) {
         return Promise.reject(new Error('broadcast rejected by the node'));
       }
-      return Promise.resolve({ hash: '0xtx', wait: () => Promise.resolve(receipt) });
+      return Promise.resolve({
+        hash: '0xtx',
+        wait: () => Promise.resolve(receipt),
+      });
     },
   };
 
-  return { signer: stub as unknown as EthersT.Signer, attemptedNonces };
+  return {
+    signer: stub as unknown as EthersT.Signer,
+    attemptedNonces,
+  };
 }
 
 test('a failed broadcast does not consume a nonce', async () => {
-  const { signer, attemptedNonces } = createFlakySigner({ failFirst: true });
+  const { signer, attemptedNonces } = _createFlakySigner({ failFirst: true });
   const adapter = createEthersEthereumSigner(signer);
-  const call = { address: '0x0000000000000000000000000000000000000001', abi: NOOP_ABI, functionName: 'noop' };
+  const call = {
+    address: '0x0000000000000000000000000000000000000001',
+    abi: NOOP_ABI,
+    functionName: 'noop',
+  };
 
   // The adapter must start from the count it read, not from 0.
-  await expect(adapter.writeContract({ ...call, args: [] })).rejects.toThrow('broadcast rejected by the node');
+  await expect(
+    adapter.writeContract({
+      ...call,
+      args: [],
+    }),
+  ).rejects.toThrow('broadcast rejected by the node');
   expect(attemptedNonces).toStrictEqual([7]);
 
   // The nonce the node never accepted must be handed out again. Advancing it here would leave a
   // permanent gap, and every address derived after this point would be wrong.
-  await adapter.writeContract({ ...call, args: [] });
+  await adapter.writeContract({
+    ...call,
+    args: [],
+  });
   expect(attemptedNonces).toStrictEqual([7, 7]);
 
   // And from there the sequence continues contiguously.
-  await adapter.writeContract({ ...call, args: [] });
+  await adapter.writeContract({
+    ...call,
+    args: [],
+  });
   expect(attemptedNonces).toStrictEqual([7, 7, 8]);
 });
 
 ////////////////////////////////////////////////////////////////////////////////
 
 test('sends are serialized, so unawaited calls cannot interleave nonces', async () => {
-  const { signer, attemptedNonces } = createFlakySigner({ failFirst: false });
+  const { signer, attemptedNonces } = _createFlakySigner({ failFirst: false });
   const adapter = createEthersEthereumSigner(signer);
-  const call = { address: '0x0000000000000000000000000000000000000001', abi: NOOP_ABI, functionName: 'noop', args: [] };
+  const call = {
+    address: '0x0000000000000000000000000000000000000001',
+    abi: NOOP_ABI,
+    functionName: 'noop',
+    args: [],
+  };
 
   // Fired without awaiting in between — the queue is what keeps these in order and gap-free.
   await Promise.all([adapter.writeContract(call), adapter.writeContract(call), adapter.writeContract(call)]);

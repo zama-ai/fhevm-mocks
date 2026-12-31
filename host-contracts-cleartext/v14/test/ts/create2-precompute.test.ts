@@ -35,7 +35,8 @@
 // version, every baked-in address and the whole ownership chain must check out against it. If any single
 // address were wrong, that call collapses — the reads would hit the wrong contract, or nothing at all.
 
-import { CREATE2_ROLES, precomputeCreate2Addresses, verify, type Deployed } from '../../pkg/ts/index.ts';
+import type { Deployed, VerifyCheck } from '../../pkg/ts/index.ts';
+import { CREATE2_ROLES, precomputeCreate2Addresses, verify } from '../../pkg/ts/index.ts';
 import { JsonRpcProvider } from 'ethers';
 import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
@@ -65,9 +66,12 @@ const OUT_DIR_ABS = join(PACKAGE_ROOT, 'create2-deploy', OUT_DIR_ARG);
  * stale artifacts — while the manifest and the journal MUST go, or the run resumes a previous seal
  * instead of starting clean.
  */
-function clearSealKeepingBuildCache(): void {
+function _clearSealKeepingBuildCache(): void {
   for (const name of ['manifest.json', 'pass2.json', 'journal.jsonl', 'broadcast']) {
-    rmSync(join(OUT_DIR_ABS, name), { recursive: true, force: true });
+    rmSync(join(OUT_DIR_ABS, name), {
+      recursive: true,
+      force: true,
+    });
   }
 }
 
@@ -78,6 +82,11 @@ type Manifest = {
   readonly deploymentId: string;
   readonly version: string;
   readonly factory: string;
+};
+
+type CoordinatorRun = {
+  readonly status: number;
+  readonly output: string;
 };
 
 /**
@@ -92,7 +101,7 @@ type Manifest = {
  * What the run is actually spending time on: twelve `solc` invocations — three compute passes over the
  * whole payload, then one per broadcasting stage. The transactions are the cheap part.
  */
-async function runCoordinator(args: readonly string[], started: number): Promise<{ status: number; output: string }> {
+async function _runCoordinator(args: readonly string[], started: number): Promise<CoordinatorRun> {
   const child = spawn(join(PACKAGE_ROOT, 'create2-deploy', 'deploy-cli'), [...args], {
     cwd: PACKAGE_ROOT,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -120,12 +129,16 @@ async function runCoordinator(args: readonly string[], started: number): Promise
   child.stderr.on('data', keep);
 
   const beat = setInterval(() => {
-    step(started, `still running — ${last}`);
+    _step(started, `still running — ${last}`);
   }, 5000);
   try {
-    return await new Promise<{ status: number; output: string }>((resolve) => {
-      child.on('close', (code) => {
-        resolve({ status: code ?? 1, output });
+    return await new Promise<CoordinatorRun>((resolve: (run: CoordinatorRun) => void) => {
+      // eslint-disable-next-line fhevm-devex/no-null-type -- the type of Node: null when a signal ended the process
+      child.on('close', (code: number | null) => {
+        resolve({
+          status: code ?? 1,
+          output,
+        });
       });
     });
   } finally {
@@ -133,8 +146,10 @@ async function runCoordinator(args: readonly string[], started: number): Promise
   }
 }
 
-/** Wall-clock label for the progress lines, so a slow phase is visibly slow rather than silent. */
-function step(started: number, message: string): void {
+/**
+ * Wall-clock label for the progress lines, so a slow phase is visibly slow rather than silent.
+ */
+function _step(started: number, message: string): void {
   process.stdout.write(`   [${String(Math.round((Date.now() - started) / 1000)).padStart(3)}s] ${message}\n`);
 }
 
@@ -147,10 +162,10 @@ test('precomputeCreate2Addresses predicts where a real create2 deploy actually l
   const anvil = startAnvil({ port: testPort('create2-precompute') });
   try {
     await waitForAnvil(anvil.rpcUrl);
-    clearSealKeepingBuildCache();
+    _clearSealKeepingBuildCache();
 
-    step(t0, 'anvil up — running the create2 coordinator: 12 solc runs (3 compute passes + 9 stages), ~40s');
-    const run = await runCoordinator(
+    _step(t0, 'anvil up — running the create2 coordinator: 12 solc runs (3 compute passes + 9 stages), ~40s');
+    const run = await _runCoordinator(
       [
         '--config',
         'create2-deploy/anvil-config.json',
@@ -166,7 +181,7 @@ test('precomputeCreate2Addresses predicts where a real create2 deploy actually l
       t0,
     );
     expect(run.status, `create2 deploy failed:\n${run.output.slice(-4000)}`).toBe(0);
-    step(t0, 'deploy done — comparing the sealed manifest against precomputeCreate2Addresses');
+    _step(t0, 'deploy done — comparing the sealed manifest against precomputeCreate2Addresses');
 
     const manifestPath = join(OUT_DIR_ABS, 'manifest.json');
     expect(existsSync(manifestPath), `no manifest sealed at ${manifestPath}`).toBe(true);
@@ -201,12 +216,12 @@ test('precomputeCreate2Addresses predicts where a real create2 deploy actually l
     ];
 
     const mismatches = pairs
-      .map(([role, ts]) => {
+      .map(([role, ts]: readonly [string, string]) => {
         const sealed = manifest.address[role];
         if (sealed === undefined) return `${role}: absent from the manifest`;
-        return ts.toLowerCase() === sealed.toLowerCase() ? null : `${role}: ts=${ts} sealed=${sealed}`;
+        return ts.toLowerCase() === sealed.toLowerCase() ? undefined : `${role}: ts=${ts} sealed=${sealed}`;
       })
-      .filter((m): m is string => m !== null);
+      .filter((m: string | undefined): m is string => m !== undefined);
 
     expect(
       mismatches,
@@ -219,11 +234,11 @@ test('precomputeCreate2Addresses predicts where a real create2 deploy actually l
     // `IMPL_` entries are excluded deliberately: their init code bakes in the whole address set, so no pure
     // function can predict them — see `precomputeCreate2Addresses`' own doc comment.
     const uncovered = Object.keys(manifest.address)
-      .filter((role) => !role.startsWith('IMPL_'))
-      .filter((role) => !pairs.some(([covered]) => covered === role));
+      .filter((role: string) => !role.startsWith('IMPL_'))
+      .filter((role: string) => !pairs.some(([covered]: readonly [string, string]) => covered === role));
     expect(uncovered, 'these roles are in the seal but not returned by precomputeCreate2Addresses').toEqual([]);
 
-    step(t0, 'manifest matches — verifying the live chain through the predicted addresses');
+    _step(t0, 'manifest matches — verifying the live chain through the predicted addresses');
 
     // --- the chain, not the manifest ---
     //
@@ -256,18 +271,18 @@ test('precomputeCreate2Addresses predicts where a real create2 deploy actually l
         expected: { admin: manifest.admin },
       });
       expect(
-        report.failures.map((f) => `${f.name}: ${f.detail ?? ''}`),
+        report.failures.map((f: VerifyCheck) => `${f.name}: ${f.detail ?? ''}`),
         'a stack described entirely by predicted addresses must verify clean',
       ).toEqual([]);
       expect(
-        report.skipped.map((sk) => sk.name),
+        report.skipped.map((sk: VerifyCheck) => sk.name),
         'nothing should need skipping here',
       ).toEqual([]);
     } finally {
       provider.destroy();
     }
 
-    step(t0, 'verify clean — checking that a different deployment id is disjoint');
+    _step(t0, 'verify clean — checking that a different deployment id is disjoint');
 
     // The property an operator relies on when rehearsing: a fresh deployment id cannot collide with a live
     // stack. Asserted rather than assumed, because it is a property of the SALT PREIMAGE — drop the id from
@@ -293,22 +308,22 @@ test('precomputeCreate2Addresses predicts where a real create2 deploy actually l
       other.cleartextAddresses.cleartextDbAddress,
       other.pauserSetAddress,
       other.aclOwnerAddress,
-    ].map((a) => a.toLowerCase());
+    ].map((a: string) => a.toLowerCase());
 
     expect(otherAddresses.length, 'both sets must cover the same roles').toBe(pairs.length);
-    const before = new Set(pairs.map(([, address]) => address.toLowerCase()));
+    const before = new Set(pairs.map(([, address]: readonly [string, string]) => address.toLowerCase()));
     expect(
-      otherAddresses.filter((a) => before.has(a)),
+      otherAddresses.filter((a: string) => before.has(a)),
       'a different deploymentId reused an address',
     ).toEqual([]);
     // And within one set, the eight shared proxies share ONE init code — so if the role name were ever
     // dropped from the salt they would all collapse onto a single address.
     expect(new Set(otherAddresses).size, 'two roles in one set landed on the same address').toBe(otherAddresses.length);
-    step(t0, 'done');
+    _step(t0, 'done');
   } finally {
     await stopAnvil(anvil.process);
     // The seal goes; `build/` stays, so the next run is warm.
-    clearSealKeepingBuildCache();
+    _clearSealKeepingBuildCache();
   }
   // Sized for CI, not for a laptop: a runner checks out clean, so `build/` is always cold (~90s of solc
   // rather than ~30s), and it has fewer cores than the machine the ~40s figure above was measured on.

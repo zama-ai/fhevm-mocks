@@ -37,7 +37,10 @@ type Template = {
   readonly addressReferences: Record<string, AddressReference>;
 };
 
-type AbiEntry = { readonly type?: string; readonly name?: string };
+type AbiEntry = {
+  readonly type?: string;
+  readonly name?: string;
+};
 
 export type Verdict =
   | 'materialize'
@@ -74,13 +77,21 @@ const MATERIALIZERS = ['initializeFromEmptyProxy', 'initializeFromMigration'] as
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** A generation's committed artifacts, tolerating both the pre-split and pkg/ layouts. */
-function _locate(packageRoot: string): { readonly templates: string; readonly abi: string } {
+/**
+ * A generation's committed artifacts, tolerating both the pre-split and pkg/ layouts.
+ */
+function _locate(packageRoot: string): {
+  readonly templates: string;
+  readonly abi: string;
+} {
   for (const prefix of ['pkg', '.']) {
     const templates = resolve(packageRoot, prefix, 'templates');
     const abi = resolve(packageRoot, prefix, 'abi');
     if (existsSync(templates) && existsSync(abi)) {
-      return { templates, abi };
+      return {
+        templates,
+        abi,
+      };
     }
   }
   throw new Error(`${packageRoot} has no templates/ + abi/ (looked in ./ and ./pkg)`);
@@ -133,14 +144,22 @@ function _normalizedDeployedBytecode(template: Template): string {
 function _readInitializers(abiDir: string, contractName: string): Initializers {
   const path = join(abiDir, `${contractName}.json`);
   if (!existsSync(path)) {
-    return { isProxyTarget: false, reinitializer: undefined, materializers: [] };
+    return {
+      isProxyTarget: false,
+      reinitializer: undefined,
+      materializers: [],
+    };
   }
   const abi = JSON.parse(readFileSync(path, 'utf8')) as readonly AbiEntry[];
-  const names = new Set(abi.filter((entry) => entry.type === 'function').map((entry) => entry.name));
+  const names = new Set(
+    abi.filter((entry: AbiEntry) => entry.type === 'function').map((entry: AbiEntry) => entry.name),
+  );
   return {
     isProxyTarget: names.has('initializeFromEmptyProxy'),
-    reinitializer: [...names].find((name) => name?.startsWith('reinitializeV') === true),
-    materializers: MATERIALIZERS.filter((name) => names.has(name)),
+    reinitializer: [...names].find((name: string | undefined) => name?.startsWith('reinitializeV') === true),
+    materializers: MATERIALIZERS.filter((name: 'initializeFromEmptyProxy' | 'initializeFromMigration') =>
+      names.has(name),
+    ),
   };
 }
 
@@ -160,15 +179,29 @@ export function listUpgradeOps(previousPackageRoot: string, currentPackageRoot: 
     const isProxyTarget = _readInitializers(current.abi, contractName);
     const previousReinitializer = wasProxyTarget.reinitializer;
     const currentReinitializer = isProxyTarget.reinitializer;
-    const common = { contractName, previousReinitializer, currentReinitializer };
+    const common = {
+      contractName,
+      previousReinitializer,
+      currentReinitializer,
+    };
 
     if (after === undefined) {
-      ops.push({ ...common, bytecodeChanged: undefined, materializers: [], verdict: 'removed upstream' });
+      ops.push({
+        ...common,
+        bytecodeChanged: undefined,
+        materializers: [],
+        verdict: 'removed upstream',
+      });
       continue;
     }
     if (!isProxyTarget.isProxyTarget) {
       // ACLOwner, PauserSet, the proxies themselves — nothing to upgrade, they are deployed not upgraded
-      ops.push({ ...common, bytecodeChanged: undefined, materializers: [], verdict: 'not a proxy target' });
+      ops.push({
+        ...common,
+        bytecodeChanged: undefined,
+        materializers: [],
+        verdict: 'not a proxy target',
+      });
       continue;
     }
     if (before === undefined || !wasProxyTarget.isProxyTarget) {
@@ -196,7 +229,12 @@ export function listUpgradeOps(previousPackageRoot: string, currentPackageRoot: 
       verdict = 'BUMPED, UNCHANGED';
     }
 
-    ops.push({ ...common, bytecodeChanged, materializers: [], verdict });
+    ops.push({
+      ...common,
+      bytecodeChanged,
+      materializers: [],
+      verdict,
+    });
   }
   return ops;
 }

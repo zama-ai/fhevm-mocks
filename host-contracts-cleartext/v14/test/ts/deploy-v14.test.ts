@@ -1,15 +1,15 @@
+import type { BootstrapConfig, FhevmAddresses, VerifyCheck } from '../../pkg/ts/index.ts';
+import type { Address, Hex } from 'viem';
 import {
   deploy,
   pauseACL,
   precomputeAddresses,
   unpauseACL,
-  type BootstrapConfig,
-  type FhevmAddresses,
   CONTRACT_VERSIONS,
   snapshotStack,
   verify,
 } from '../../pkg/ts/index.ts';
-import { createPublicClient, createWalletClient, http, parseEventLogs, type Address, type Hex } from 'viem';
+import { createPublicClient, createWalletClient, http, parseEventLogs } from 'viem';
 import { mnemonicToAccount, privateKeyToAccount } from 'viem/accounts';
 import { foundry } from 'viem/chains';
 import { expect, test } from 'vitest';
@@ -37,20 +37,48 @@ const EXECUTOR_ABI = [
     name: 'trivialEncrypt',
     stateMutability: 'nonpayable',
     inputs: [
-      { name: 'pt', type: 'uint256' },
-      { name: 'toType', type: 'uint8' },
+      {
+        name: 'pt',
+        type: 'uint256',
+      },
+      {
+        name: 'toType',
+        type: 'uint8',
+      },
     ],
-    outputs: [{ name: 'result', type: 'bytes32' }],
+    outputs: [
+      {
+        name: 'result',
+        type: 'bytes32',
+      },
+    ],
   },
   {
     type: 'function',
     name: 'plaintexts',
     stateMutability: 'view',
-    inputs: [{ name: 'handle', type: 'bytes32' }],
+    inputs: [
+      {
+        name: 'handle',
+        type: 'bytes32',
+      },
+    ],
     outputs: [{ type: 'uint256' }],
   },
-  { type: 'function', name: 'getACLAddress', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
-  { type: 'function', name: 'getHCULimitAddress', stateMutability: 'view', inputs: [], outputs: [{ type: 'address' }] },
+  {
+    type: 'function',
+    name: 'getACLAddress',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'address' }],
+  },
+  {
+    type: 'function',
+    name: 'getHCULimitAddress',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'address' }],
+  },
   {
     type: 'function',
     name: 'getInputVerifierAddress',
@@ -62,16 +90,38 @@ const EXECUTOR_ABI = [
     type: 'event',
     name: 'TrivialEncrypt',
     inputs: [
-      { name: 'caller', type: 'address', indexed: true },
-      { name: 'pt', type: 'uint256', indexed: false },
-      { name: 'toType', type: 'uint8', indexed: false },
-      { name: 'result', type: 'bytes32', indexed: false },
+      {
+        name: 'caller',
+        type: 'address',
+        indexed: true,
+      },
+      {
+        name: 'pt',
+        type: 'uint256',
+        indexed: false,
+      },
+      {
+        name: 'toType',
+        type: 'uint8',
+        indexed: false,
+      },
+      {
+        name: 'result',
+        type: 'bytes32',
+        indexed: false,
+      },
     ],
   },
 ] as const;
 
 const ACL_ABI = [
-  { type: 'function', name: 'paused', stateMutability: 'view', inputs: [], outputs: [{ type: 'bool' }] },
+  {
+    type: 'function',
+    name: 'paused',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'bool' }],
+  },
   {
     type: 'function',
     name: 'getFHEVMExecutorAddress',
@@ -88,7 +138,13 @@ const ACL_ABI = [
   },
   // The cleartext markers. `CleartextACL` is the only ACL any deploy layer installs, so a stack that
   // answers these is provably a cleartext stack rather than a production one.
-  { type: 'function', name: 'IS_CLEARTEXT', stateMutability: 'view', inputs: [], outputs: [{ type: 'bool' }] },
+  {
+    type: 'function',
+    name: 'IS_CLEARTEXT',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'bool' }],
+  },
   {
     type: 'function',
     name: 'CLEARTEXT_PROTOCOL_VERSION',
@@ -109,7 +165,13 @@ const HCU_LIMIT_ABI = [
 ] as const;
 
 const GET_VERSION_ABI = [
-  { type: 'function', name: 'getVersion', stateMutability: 'pure', inputs: [], outputs: [{ type: 'string' }] },
+  {
+    type: 'function',
+    name: 'getVersion',
+    stateMutability: 'pure',
+    inputs: [],
+    outputs: [{ type: 'string' }],
+  },
 ] as const;
 
 /**
@@ -135,7 +197,12 @@ const PAUSER_SET_ABI = [
     type: 'function',
     name: 'isPauser',
     stateMutability: 'view',
-    inputs: [{ name: 'account', type: 'address' }],
+    inputs: [
+      {
+        name: 'account',
+        type: 'address',
+      },
+    ],
     outputs: [{ type: 'bool' }],
   },
 ] as const;
@@ -145,14 +212,24 @@ const CLEARTEXT_DB_ABI = [
     type: 'function',
     name: 'get',
     stateMutability: 'view',
-    inputs: [{ name: 'handle', type: 'bytes32' }],
+    inputs: [
+      {
+        name: 'handle',
+        type: 'bytes32',
+      },
+    ],
     outputs: [{ type: 'uint256' }],
   },
   {
     type: 'function',
     name: 'isWriter',
     stateMutability: 'view',
-    inputs: [{ name: 'account', type: 'address' }],
+    inputs: [
+      {
+        name: 'account',
+        type: 'address',
+      },
+    ],
     outputs: [{ type: 'bool' }],
   },
 ] as const;
@@ -172,7 +249,7 @@ const CLEARTEXT_DB_ABI = [
  * The six getters below cover five distinct patched constants across three contracts — the same
  * probes `scripts/anvil.sh` runs, plus `getHCULimitAddress` and `getPauserSetAddress`.
  */
-async function expectPatchedWiring(parameters: {
+async function _expectPatchedWiring(parameters: {
   readonly publicClient: ReturnType<typeof createPublicClient>;
   readonly fhevmAddresses: FhevmAddresses;
   readonly pauserSetAddress: string;
@@ -181,29 +258,63 @@ async function expectPatchedWiring(parameters: {
   const acl = fhevmAddresses.aclAddress as Address;
   const executor = fhevmAddresses.fhevmExecutorAddress as Address;
   const hcuLimit = fhevmAddresses.hcuLimitAddress as Address;
-  // Getters return checksummed addresses; the derived ones are not necessarily checksummed.
+  /**
+   * Getters return checksummed addresses; the derived ones are not necessarily checksummed.
+   */
   const lower = (value: string): string => value.toLowerCase();
 
   expect(
-    lower(await publicClient.readContract({ address: acl, abi: ACL_ABI, functionName: 'getFHEVMExecutorAddress' })),
+    lower(
+      await publicClient.readContract({
+        address: acl,
+        abi: ACL_ABI,
+        functionName: 'getFHEVMExecutorAddress',
+      }),
+    ),
   ).toBe(lower(executor));
   expect(
-    lower(await publicClient.readContract({ address: acl, abi: ACL_ABI, functionName: 'getPauserSetAddress' })),
+    lower(
+      await publicClient.readContract({
+        address: acl,
+        abi: ACL_ABI,
+        functionName: 'getPauserSetAddress',
+      }),
+    ),
   ).toBe(lower(pauserSetAddress));
 
   // Readable at the ACL address on a deployed stack, which is what a consumer holding only a ZamaConfig
   // can probe. The forge suite covers the in-process stack; this covers what actually gets broadcast.
-  expect(await publicClient.readContract({ address: acl, abi: ACL_ABI, functionName: 'IS_CLEARTEXT' })).toBe(true);
   expect(
-    await publicClient.readContract({ address: acl, abi: ACL_ABI, functionName: 'CLEARTEXT_PROTOCOL_VERSION' }),
+    await publicClient.readContract({
+      address: acl,
+      abi: ACL_ABI,
+      functionName: 'IS_CLEARTEXT',
+    }),
+  ).toBe(true);
+  expect(
+    await publicClient.readContract({
+      address: acl,
+      abi: ACL_ABI,
+      functionName: 'CLEARTEXT_PROTOCOL_VERSION',
+    }),
   ).toBe(14n);
 
   expect(
-    lower(await publicClient.readContract({ address: executor, abi: EXECUTOR_ABI, functionName: 'getACLAddress' })),
+    lower(
+      await publicClient.readContract({
+        address: executor,
+        abi: EXECUTOR_ABI,
+        functionName: 'getACLAddress',
+      }),
+    ),
   ).toBe(lower(acl));
   expect(
     lower(
-      await publicClient.readContract({ address: executor, abi: EXECUTOR_ABI, functionName: 'getHCULimitAddress' }),
+      await publicClient.readContract({
+        address: executor,
+        abi: EXECUTOR_ABI,
+        functionName: 'getHCULimitAddress',
+      }),
     ),
   ).toBe(lower(hcuLimit));
   expect(
@@ -227,9 +338,12 @@ async function expectPatchedWiring(parameters: {
   ).toBe(lower(executor));
 }
 
-function bootstrapConfig(deployerAddress: string, kmsSignerAddress: string): BootstrapConfig {
+function _bootstrapConfig(deployerAddress: string, kmsSignerAddress: string): BootstrapConfig {
   return {
-    kmsVerifier: { verifyingContractSource: deployerAddress, chainIDSource: 1n },
+    kmsVerifier: {
+      verifyingContractSource: deployerAddress,
+      chainIDSource: 1n,
+    },
     inputVerifier: {
       verifyingContractSource: deployerAddress,
       chainIDSource: 1n,
@@ -251,7 +365,12 @@ function bootstrapConfig(deployerAddress: string, kmsSignerAddress: string): Boo
           storagePrefix: 'fixture-1',
         },
       ],
-      initialThresholds: { publicDecryption: 1n, userDecryption: 1n, kmsGen: 1n, mpc: 1n },
+      initialThresholds: {
+        publicDecryption: 1n,
+        userDecryption: 1n,
+        kmsGen: 1n,
+        mpc: 1n,
+      },
       softwareVersion: '0.0.0-fixture',
       pcrValues: [],
     },
@@ -259,18 +378,33 @@ function bootstrapConfig(deployerAddress: string, kmsSignerAddress: string): Boo
 }
 
 test('full deploy of a brand-new v14 stack: all proxies materialize and cleartext round-trips', async () => {
-  const deployerKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: DEPLOYER_ADDRESS_INDEX });
+  const deployerKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: DEPLOYER_ADDRESS_INDEX,
+  });
   const deployerAddress = privateKeyToAddress({ privateKey: deployerKey });
   const kmsSigner = privateKeyToAddress({
-    privateKey: privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: 8 }),
+    privateKey: privateKeyFromMnemonic({
+      mnemonic: MNEMONIC,
+      addressIndex: 8,
+    }),
   });
 
-  const anvil = startAnvil({ port: testPort('deploy-1'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('deploy-1'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
-    const adapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: deployerKey });
-    const publicClient = createPublicClient({ chain: foundry, transport: http(anvil.rpcUrl) });
+    const adapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: deployerKey,
+    });
+    const publicClient = createPublicClient({
+      chain: foundry,
+      transport: http(anvil.rpcUrl),
+    });
     const wallet = createWalletClient({
       account: privateKeyToAccount(deployerKey),
       chain: foundry,
@@ -289,8 +423,12 @@ test('full deploy of a brand-new v14 stack: all proxies materialize and cleartex
       ethUtils: adapters.utils,
       deployer: adapters.signer,
       admin: adapters.signer,
-      precomputed: { fhevmAddresses, cleartextAddresses, pauserSetAddress },
-      config: bootstrapConfig(deployerAddress, kmsSigner),
+      precomputed: {
+        fhevmAddresses,
+        cleartextAddresses,
+        pauserSetAddress,
+      },
+      config: _bootstrapConfig(deployerAddress, kmsSigner),
     });
 
     // (a) All 9 proxies are materialized (non-zero ERC-1967 implementation slot).
@@ -304,14 +442,17 @@ test('full deploy of a brand-new v14 stack: all proxies materialize and cleartex
       deployed.fhevmAddresses.kmsGenerationAddress,
       deployed.cleartextAddresses.cleartextArithmeticAddress,
       deployed.cleartextAddresses.cleartextDbAddress,
-    ].map((address) => address as Address);
+    ].map((address: string) => address as Address);
     for (const proxy of proxies) {
-      const impl = await publicClient.getStorageAt({ address: proxy, slot: IMPL_SLOT });
+      const impl = await publicClient.getStorageAt({
+        address: proxy,
+        slot: IMPL_SLOT,
+      });
       expect(BigInt(impl ?? '0x0'), `impl slot for proxy ${proxy}`).not.toBe(0n);
     }
 
     // (a2) The addresses patched into the deployed bytecode match the stack that was deployed.
-    await expectPatchedWiring({
+    await _expectPatchedWiring({
       publicClient,
       fhevmAddresses: deployed.fhevmAddresses,
       pauserSetAddress: deployed.pauserSetAddress,
@@ -347,7 +488,11 @@ test('full deploy of a brand-new v14 stack: all proxies materialize and cleartex
     });
     const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
-    const events = parseEventLogs({ abi: EXECUTOR_ABI, eventName: 'TrivialEncrypt', logs: receipt.logs });
+    const events = parseEventLogs({
+      abi: EXECUTOR_ABI,
+      eventName: 'TrivialEncrypt',
+      logs: receipt.logs,
+    });
     const trivialEncryptEvent = events[0];
     if (trivialEncryptEvent === undefined) {
       throw new Error('TrivialEncrypt event not found in receipt');
@@ -374,7 +519,11 @@ test('full deploy of a brand-new v14 stack: all proxies materialize and cleartex
     // (d) ACLOwner is a registered pauser and can pause/unpause the ACL through the admin.
     const acl = deployed.fhevmAddresses.aclAddress as Address;
     const paused = (): Promise<boolean> =>
-      publicClient.readContract({ address: acl, abi: ACL_ABI, functionName: 'paused' });
+      publicClient.readContract({
+        address: acl,
+        abi: ACL_ABI,
+        functionName: 'paused',
+      });
 
     expect(
       await publicClient.readContract({
@@ -386,9 +535,15 @@ test('full deploy of a brand-new v14 stack: all proxies materialize and cleartex
     ).toBe(true);
 
     expect(await paused()).toBe(false);
-    await pauseACL({ admin: adapters.signer, aclOwnerAddress: deployed.aclOwnerAddress });
+    await pauseACL({
+      admin: adapters.signer,
+      aclOwnerAddress: deployed.aclOwnerAddress,
+    });
     expect(await paused()).toBe(true);
-    await unpauseACL({ admin: adapters.signer, aclOwnerAddress: deployed.aclOwnerAddress });
+    await unpauseACL({
+      admin: adapters.signer,
+      aclOwnerAddress: deployed.aclOwnerAddress,
+    });
     expect(await paused()).toBe(false);
   } finally {
     await stopAnvil(anvil.process);
@@ -396,15 +551,27 @@ test('full deploy of a brand-new v14 stack: all proxies materialize and cleartex
 }, 120_000);
 
 test('deploy without precomputed derives addresses from the deployer live nonce', async () => {
-  const deployerKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: DEPLOYER_ADDRESS_INDEX });
+  const deployerKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: DEPLOYER_ADDRESS_INDEX,
+  });
   const deployerAddress = privateKeyToAddress({ privateKey: deployerKey });
 
-  const anvil = startAnvil({ port: testPort('deploy-2'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('deploy-2'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
-    const adapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: deployerKey });
-    const publicClient = createPublicClient({ chain: foundry, transport: http(anvil.rpcUrl) });
+    const adapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: deployerKey,
+    });
+    const publicClient = createPublicClient({
+      chain: foundry,
+      transport: http(anvil.rpcUrl),
+    });
     const wallet = createWalletClient({
       account: privateKeyToAccount(deployerKey),
       chain: foundry,
@@ -414,14 +581,21 @@ test('deploy without precomputed derives addresses from the deployer live nonce'
     // Advance the deployer's nonce past 0 so the derivation is exercised at a non-trivial offset — a
     // nonce-0 deploy would pass even if `getTransactionCount` were ignored.
     for (let i = 0; i < 3; i++) {
-      const hash = await wallet.sendTransaction({ to: deployerAddress, value: 0n });
+      const hash = await wallet.sendTransaction({
+        to: deployerAddress,
+        value: 0n,
+      });
       await publicClient.waitForTransactionReceipt({ hash });
     }
     const liveNonce = BigInt(await publicClient.getTransactionCount({ address: deployerAddress }));
     expect(liveNonce).toBe(3n);
 
     // Addresses the deploy SHOULD derive, computed independently from the live nonce.
-    const expected = precomputeAddresses({ ethUtils: adapters.utils, from: deployerAddress, startNonce: liveNonce });
+    const expected = precomputeAddresses({
+      ethUtils: adapters.utils,
+      from: deployerAddress,
+      startNonce: liveNonce,
+    });
 
     // Deploy with NO precomputed (and no config): deploy reads the nonce and precomputes internally.
     const deployed = await deploy({
@@ -446,7 +620,7 @@ test('deploy without precomputed derives addresses from the deployer live nonce'
     expect(BigInt(impl ?? '0x0')).not.toBe(0n);
 
     // (c) The addresses patched into the deployed bytecode are the ones we derived.
-    await expectPatchedWiring({
+    await _expectPatchedWiring({
       publicClient,
       fhevmAddresses: deployed.fhevmAddresses,
       pauserSetAddress: deployed.pauserSetAddress,
@@ -457,14 +631,26 @@ test('deploy without precomputed derives addresses from the deployer live nonce'
 }, 120_000);
 
 test('every deployed contract reports its expected getVersion()', async () => {
-  const deployerKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: DEPLOYER_ADDRESS_INDEX });
+  const deployerKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: DEPLOYER_ADDRESS_INDEX,
+  });
 
-  const anvil = startAnvil({ port: testPort('deploy-3'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('deploy-3'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
-    const adapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: deployerKey });
-    const publicClient = createPublicClient({ chain: foundry, transport: http(anvil.rpcUrl) });
+    const adapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: deployerKey,
+    });
+    const publicClient = createPublicClient({
+      chain: foundry,
+      transport: http(anvil.rpcUrl),
+    });
 
     const deployed = await deploy({
       ethProvider: adapters.provider,
@@ -519,11 +705,23 @@ const INPUT_VERIFIER_ABI = [
     inputs: [],
     outputs: [{ type: 'address[]' }],
   },
-  { type: 'function', name: 'getThreshold', stateMutability: 'view', inputs: [], outputs: [{ type: 'uint256' }] },
+  {
+    type: 'function',
+    name: 'getThreshold',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+  },
 ] as const;
 
 const PROTOCOL_CONFIG_ABI = [
-  { type: 'function', name: 'getKmsSigners', stateMutability: 'view', inputs: [], outputs: [{ type: 'address[]' }] },
+  {
+    type: 'function',
+    name: 'getKmsSigners',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'address[]' }],
+  },
   {
     type: 'function',
     name: 'getPublicDecryptionThreshold',
@@ -533,10 +731,15 @@ const PROTOCOL_CONFIG_ABI = [
   },
 ] as const;
 
-/** Derived here rather than read from `ts/signers/`, so this checks the SDK's derivation, not our copy. */
-function derivedSigners(changeIndex: number): readonly string[] {
-  return Array.from({ length: DEFAULT_SIGNER_COUNT }, (_unused, index) =>
-    mnemonicToAccount(FHEVM_MNEMONIC, { changeIndex, addressIndex: index }).address.toLowerCase(),
+/**
+ * Derived here rather than read from `ts/signers/`, so this checks the SDK's derivation, not our copy.
+ */
+function _derivedSigners(changeIndex: number): readonly string[] {
+  return Array.from({ length: DEFAULT_SIGNER_COUNT }, (_unused: unknown, index: number) =>
+    mnemonicToAccount(FHEVM_MNEMONIC, {
+      changeIndex,
+      addressIndex: index,
+    }).address.toLowerCase(),
   );
 }
 
@@ -549,14 +752,26 @@ function derivedSigners(changeIndex: number): readonly string[] {
  * relayer only fails later when it is asked to sign as a signer it has no key for.
  */
 test('deploy with no config registers the signers the SDK derives', async () => {
-  const deployerKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: DEPLOYER_ADDRESS_INDEX });
+  const deployerKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: DEPLOYER_ADDRESS_INDEX,
+  });
 
-  const anvil = startAnvil({ port: testPort('deploy-4'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('deploy-4'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
-    const adapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: deployerKey });
-    const publicClient = createPublicClient({ chain: foundry, transport: http(anvil.rpcUrl) });
+    const adapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: deployerKey,
+    });
+    const publicClient = createPublicClient({
+      chain: foundry,
+      transport: http(anvil.rpcUrl),
+    });
 
     // No `config` and no `precomputed`: exactly what a caller gets by default.
     const deployed = await deploy({
@@ -571,7 +786,9 @@ test('deploy with no config registers the signers the SDK derives', async () => 
       abi: INPUT_VERIFIER_ABI,
       functionName: 'getCoprocessorSigners',
     });
-    expect(coprocessors.map((address) => address.toLowerCase())).toEqual(derivedSigners(COPROCESSOR_CHANGE_INDEX));
+    expect(coprocessors.map((address: Address) => address.toLowerCase())).toEqual(
+      _derivedSigners(COPROCESSOR_CHANGE_INDEX),
+    );
 
     expect(
       await publicClient.readContract({
@@ -586,7 +803,7 @@ test('deploy with no config registers the signers the SDK derives', async () => 
       abi: PROTOCOL_CONFIG_ABI,
       functionName: 'getKmsSigners',
     });
-    expect(kmsSigners.map((address) => address.toLowerCase())).toEqual(derivedSigners(KMS_CHANGE_INDEX));
+    expect(kmsSigners.map((address: Address) => address.toLowerCase())).toEqual(_derivedSigners(KMS_CHANGE_INDEX));
 
     expect(
       await publicClient.readContract({
@@ -611,15 +828,30 @@ test('deploy with no config registers the signers the SDK derives', async () => 
  * consumer copies, so if it is longer than a few lines the interface is wrong. It is not.
  */
 test('verify reports a freshly deployed stack as sound', async () => {
-  const deployerKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: DEPLOYER_ADDRESS_INDEX });
-  const adminKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: 6 });
+  const deployerKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: DEPLOYER_ADDRESS_INDEX,
+  });
+  const adminKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: 6,
+  });
 
-  const anvil = startAnvil({ port: testPort('deploy-5'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('deploy-5'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
-    const adapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: deployerKey });
-    const adminAdapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: adminKey });
+    const adapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: deployerKey,
+    });
+    const adminAdapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: adminKey,
+    });
     const history = createViemEthereumHistory(anvil.rpcUrl);
 
     const deployed = await deploy({
@@ -640,7 +872,7 @@ test('verify reports a freshly deployed stack as sound', async () => {
     });
 
     expect(
-      report.failures.map((f) => `${f.name}: ${f.detail ?? ''}`),
+      report.failures.map((f: VerifyCheck) => `${f.name}: ${f.detail ?? ''}`),
       'a stack deploy() just built must verify clean',
     ).toEqual([]);
     expect(report.ok).toBe(true);
@@ -648,15 +880,18 @@ test('verify reports a freshly deployed stack as sound', async () => {
     // A skip is not a pass, so the count is pinned. With `history` supplied and an admin expectation
     // given, everything except the unstated bootstrap expectations should have RUN.
     expect(
-      report.skipped.map((s) => s.name),
+      report.skipped.map((s: VerifyCheck) => s.name),
       'only checks with no stated expectation may be skipped here',
     ).toEqual([]);
 
     // Non-vacuity: the report must actually contain the checks it claims to make. A verify() that ran
     // nothing would satisfy every assertion above.
-    const names = report.checks.map((c) => c.name);
+    const names = report.checks.map((c: VerifyCheck) => c.name);
     for (const prefix of ['code.', 'materialized.', 'version.', 'wiring.', 'ownership.', 'pausers.']) {
-      expect(names.filter((n) => n.startsWith(prefix)).length, `verify ran no ${prefix} checks`).toBeGreaterThan(0);
+      expect(
+        names.filter((n: string) => n.startsWith(prefix)).length,
+        `verify ran no ${prefix} checks`,
+      ).toBeGreaterThan(0);
     }
     expect(names.length, 'verify should run dozens of checks, not a handful').toBeGreaterThan(25);
   } finally {
@@ -667,13 +902,22 @@ test('verify reports a freshly deployed stack as sound', async () => {
 test('verify catches a stack whose admin never accepted ownership', async () => {
   // The one failure mode that leaves everything else looking perfect: the deployer is still root over the
   // stack, every version and every wired address is correct, and only `ACLOwner.owner()` gives it away.
-  const deployerKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: DEPLOYER_ADDRESS_INDEX });
+  const deployerKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: DEPLOYER_ADDRESS_INDEX,
+  });
 
-  const anvil = startAnvil({ port: testPort('deploy-6'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('deploy-6'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
-    const adapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: deployerKey });
+    const adapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: deployerKey,
+    });
     const deployed = await deploy({
       ethProvider: adapters.provider,
       ethUtils: adapters.utils,
@@ -688,13 +932,18 @@ test('verify catches a stack whose admin never accepted ownership', async () => 
       deployed,
       // Deliberately wrong: claim an admin that never took ownership.
       expected: {
-        admin: privateKeyToAddress({ privateKey: privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: 7 }) }),
+        admin: privateKeyToAddress({
+          privateKey: privateKeyFromMnemonic({
+            mnemonic: MNEMONIC,
+            addressIndex: 7,
+          }),
+        }),
       },
     });
 
     expect(report.ok).toBe(false);
     expect(
-      report.failures.map((f) => f.name),
+      report.failures.map((f: VerifyCheck) => f.name),
       'the wrong-admin claim must be the only thing that fails',
     ).toEqual(['ownership.ACLOwner.owner']);
   } finally {
@@ -703,13 +952,22 @@ test('verify catches a stack whose admin never accepted ownership', async () => 
 }, 180_000);
 
 test('snapshotStack captures every readable value, and verify needs one for upgrade mode', async () => {
-  const deployerKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: DEPLOYER_ADDRESS_INDEX });
+  const deployerKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: DEPLOYER_ADDRESS_INDEX,
+  });
 
-  const anvil = startAnvil({ port: testPort('deploy-7'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('deploy-7'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
-    const adapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: deployerKey });
+    const adapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: deployerKey,
+    });
     const history = createViemEthereumHistory(anvil.rpcUrl);
     const deployed = await deploy({
       ethProvider: adapters.provider,
@@ -718,7 +976,11 @@ test('snapshotStack captures every readable value, and verify needs one for upgr
       admin: adapters.signer,
     });
 
-    const before = await snapshotStack({ ethProvider: adapters.provider, history, deployed });
+    const before = await snapshotStack({
+      ethProvider: adapters.provider,
+      history,
+      deployed,
+    });
     // The survey's whole value is breadth — a handful of readings would mean the ABI enumeration silently
     // matched almost nothing, and every survival comparison built on it would be vacuous.
     expect(Object.keys(before.readings).length, 'the survey must cover the stack broadly').toBeGreaterThan(30);
@@ -727,10 +989,16 @@ test('snapshotStack captures every readable value, and verify needs one for upgr
     // Comparing a stack against a snapshot of ITSELF is the degenerate upgrade: nothing moved, so every
     // exempt reading is an exemption that did not fire — which verify is required to report, because that
     // is what stops the allow-list decaying into a way to ignore regressions.
-    const report = await verify({ mode: 'upgrade', ethProvider: adapters.provider, history, deployed, before });
-    expect(report.failures.map((f) => f.name)).toContain('survival.exemptionsWereUsed');
+    const report = await verify({
+      mode: 'upgrade',
+      ethProvider: adapters.provider,
+      history,
+      deployed,
+      before,
+    });
+    expect(report.failures.map((f: VerifyCheck) => f.name)).toContain('survival.exemptionsWereUsed');
     expect(
-      report.failures.map((f) => f.name),
+      report.failures.map((f: VerifyCheck) => f.name),
       'nothing actually changed, so no value may be reported as having changed',
     ).not.toContain('survival.everythingElseUnchanged');
 
@@ -744,7 +1012,7 @@ test('snapshotStack captures every readable value, and verify needs one for upgr
       mayChange: [],
     });
     expect(
-      strict.failures.map((f) => `${f.name}: ${f.detail ?? ''}`),
+      strict.failures.map((f: VerifyCheck) => `${f.name}: ${f.detail ?? ''}`),
       'a stack must survive being compared against itself',
     ).toEqual([]);
   } finally {

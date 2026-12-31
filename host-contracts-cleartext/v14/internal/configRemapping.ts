@@ -1,6 +1,5 @@
 // The config remapping prefix, read from the Solidity that compiles through it rather than typed again here.
 import { readFileSync } from 'node:fs';
-
 import { FHEVM_HOST_ADDRESSES_SOL_ABS_PATH } from './constants.ts';
 
 let cachedPrefix: string | undefined;

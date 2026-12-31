@@ -14,14 +14,13 @@
 //
 // Generation-agnostic and outside upgrade/, which a rotation deletes: a generation's hotfixes outlive it.
 
+import type { Ctx, Flow } from './common.ts';
+import type { RepointAdapter, SurveyTarget } from './repoint.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-
 import {
-  type Ctx,
   EXISTING_ROLES,
   FHEVM_VERSION,
-  type Flow,
   operatorDir,
   manifestPath,
   PACKAGE_ROOT,
@@ -31,7 +30,6 @@ import {
 import {
   callAddress,
   callUint,
-  type RepointAdapter,
   runRepointCli,
   stageAbandon,
   SURVEY_TARGETS,
@@ -66,20 +64,28 @@ export const REINITIALIZER_SOURCES: Readonly<Record<string, string>> = {
   CLEARTEXT_DB_ADDRESS: 'pkg/src/cleartext/CleartextDB.sol',
 };
 
-/** `uint64 private constant REINITIALIZER_VERSION = <n>;` in a Solidity source, or null when it has none. */
+/**
+ * `uint64 private constant REINITIALIZER_VERSION = <n>;` in a Solidity source, or null when it has none.
+ */
 export function reinitializerVersionIn(source: string): number | null {
   const m = /uint64\s+(?:private|internal|public)\s+constant\s+REINITIALIZER_VERSION\s*=\s*(\d+)\s*;/.exec(source);
   return m === null ? null : Number(m[1]);
 }
 
-/** The initialized version a 32-byte `Initializable` storage word holds (its low 8 bytes). */
+/**
+ * The initialized version a 32-byte `Initializable` storage word holds (its low 8 bytes).
+ */
 export function initializedVersionIn(word: string): number | null {
   const hex = /0x[0-9a-fA-F]{64}/.exec(word)?.[0];
   return hex === undefined ? null : Number(BigInt(`0x${hex.slice(-16)}`));
 }
 
 /** What one re-pointed role's op runs, sealed as `.reinitialize.<role>` when it is a call. */
-export type ReinitializerPlan = { readonly call: string; readonly from: number; readonly to: number };
+export type ReinitializerPlan = {
+  readonly call: string;
+  readonly from: number;
+  readonly to: number;
+};
 
 /**
  * One role's op, from its source and the live proxy's initialized version: `null` for a plain re-point (the same
@@ -98,7 +104,11 @@ export function planReinitializer(source: string, live: number | null): Reinitia
   if (!new RegExp(`function\\s+reinitializeV${String(live)}\\s*\\(\\s*\\)`).test(source)) {
     return `its reinitializer moves from ${String(live)} to ${String(next)} but it declares no no-argument ${call}`;
   }
-  return { call, from: live, to: next };
+  return {
+    call,
+    from: live,
+    to: next,
+  };
 }
 
 /**
@@ -126,8 +136,10 @@ export function hotfixVersionRefusal(previous: string | undefined, next: string)
   return null;
 }
 
-/** The roles compute sealed (`.repointed`); empty before compute. */
-function sealedRepointed(ctx: Ctx): readonly string[] {
+/**
+ * The roles compute sealed (`.repointed`); empty before compute.
+ */
+function _sealedRepointed(ctx: Ctx): readonly string[] {
   const manifest = readJson<{ readonly repointed?: readonly string[] }>(manifestPath(ctx));
   return manifest?.repointed ?? [];
 }
@@ -136,8 +148,10 @@ function sealedRepointed(ctx: Ctx): readonly string[] {
 // The adapter's hooks
 ////////////////////////////////////////////////////////////////////////////////
 
-/** compute's first check: the live stack is the latest record's, on this generation, run by an older package. */
-function validateLive(ctx: Ctx): void {
+/**
+ * compute's first check: the live stack is the latest record's, on this generation, run by an older package.
+ */
+function _validateLive(ctx: Ctx): void {
   const previous = ctx.opt.previousManifest;
   if (previous === null) {
     fail(
@@ -153,7 +167,11 @@ function validateLive(ctx: Ctx): void {
   say(`    ok   all ${String(EXISTING_ROLES.length)} recorded addresses hold code`);
 
   const acl = ctx.opt.existing.ACL_ADDRESS ?? '';
-  const live = callUint(ctx, acl, 'CLEARTEXT_PROTOCOL_VERSION()(uint256)');
+  const live = callUint({
+    ctx,
+    target: acl,
+    sig: 'CLEARTEXT_PROTOCOL_VERSION()(uint256)',
+  });
   if (live !== BigInt(GENERATION)) {
     fail(
       `Error: the live stack reports CLEARTEXT_PROTOCOL_VERSION ${String(live)}, this package is generation ${String(GENERATION)}.`,
@@ -163,10 +181,22 @@ function validateLive(ctx: Ctx): void {
   say(`    ok   the live stack is generation ${String(GENERATION)}`);
 
   const aclOwner = ctx.opt.existing.ACL_OWNER ?? '';
-  if (callAddress(ctx, acl, 'owner()(address)')?.toLowerCase() !== aclOwner.toLowerCase()) {
+  if (
+    callAddress({
+      ctx,
+      target: acl,
+      sig: 'owner()(address)',
+    })?.toLowerCase() !== aclOwner.toLowerCase()
+  ) {
     fail(`Error: ACL.owner() is not the recorded ACLOwner ${aclOwner}.`);
   }
-  if (callAddress(ctx, aclOwner, 'owner()(address)')?.toLowerCase() !== ctx.opt.admin.toLowerCase()) {
+  if (
+    callAddress({
+      ctx,
+      target: aclOwner,
+      sig: 'owner()(address)',
+    })?.toLowerCase() !== ctx.opt.admin.toLowerCase()
+  ) {
     fail(`Error: ACLOwner.owner() is not the admin ${ctx.opt.admin}; only the admin can send the re-point.`);
   }
   say('    ok   ACL -> ACLOwner -> admin, as recorded');
@@ -177,8 +207,10 @@ function validateLive(ctx: Ctx): void {
   say(`    ok   package ${packageVersion()} follows ${before ?? '?'} within generation ${String(GENERATION)}`);
 }
 
-/** The live proxy's initialized version (OpenZeppelin `Initializable`), or null when unreadable. */
-function liveInitializedVersion(ctx: Ctx, proxy: string): number | null {
+/**
+ * The live proxy's initialized version (OpenZeppelin `Initializable`), or null when unreadable.
+ */
+function _liveInitializedVersion(ctx: Ctx, proxy: string): number | null {
   return initializedVersionIn(
     capture('cast', ['storage', proxy, INITIALIZABLE_STORAGE, '--rpc-url', ctx.opt.rpcUrl]).stdout,
   );
@@ -189,17 +221,17 @@ function liveInitializedVersion(ctx: Ctx, proxy: string): number | null {
  * plan is sealed into the manifest (`reinitialize`), where the forge scripts read it. Anything else is refused
  * before the seal is complete.
  */
-function planReinitializers(ctx: Ctx): void {
+function _planReinitializers(ctx: Ctx): void {
   const plans: Record<string, ReinitializerPlan> = {};
   let refused = 0;
-  for (const role of sealedRepointed(ctx)) {
+  for (const role of _sealedRepointed(ctx)) {
     const source = REINITIALIZER_SOURCES[role];
     const plan =
       source === undefined
         ? `no source is known for ${role}`
         : planReinitializer(
             readFileSync(join(PACKAGE_ROOT, source), 'utf8'),
-            liveInitializedVersion(ctx, ctx.opt.existing[role] ?? ''),
+            _liveInitializedVersion(ctx, ctx.opt.existing[role] ?? ''),
           );
     if (typeof plan === 'string') {
       say(`    FAIL ${role}: ${plan}`);
@@ -219,19 +251,35 @@ function planReinitializers(ctx: Ctx): void {
     );
   }
   const manifest = readJson<Record<string, unknown>>(manifestPath(ctx)) ?? {};
-  writeFileSync(manifestPath(ctx), `${JSON.stringify({ ...manifest, reinitialize: plans }, null, 2)}\n`);
+  writeFileSync(
+    manifestPath(ctx),
+    `${JSON.stringify(
+      {
+        ...manifest,
+        reinitialize: plans,
+      },
+      null,
+      2,
+    )}\n`,
+  );
 }
 
-/** The labels of the surveyed contracts behind the re-pointed proxies: their `getVersion` may move. */
-function mayChange(ctx: Ctx): ReadonlySet<string> {
-  const roles = new Set(sealedRepointed(ctx));
-  const keys = SURVEY_TARGETS.filter((target) => roles.has(target.role)).map((target) => `${target.label}.getVersion`);
+/**
+ * The labels of the surveyed contracts behind the re-pointed proxies: their `getVersion` may move.
+ */
+function _mayChange(ctx: Ctx): ReadonlySet<string> {
+  const roles = new Set(_sealedRepointed(ctx));
+  const keys = SURVEY_TARGETS.filter((target: SurveyTarget) => roles.has(target.role)).map(
+    (target: SurveyTarget) => `${target.label}.getVersion`,
+  );
   // The block meter moves with every block, whatever the hotfix does.
   return new Set([...keys, 'HCULimit.getBlockMeter']);
 }
 
-/** verify's middle layer: nothing readable moved but what the hotfix may move, and every sealed handle survived. */
-function verifySurveyAndHandles(ctx: Ctx): void {
+/**
+ * verify's middle layer: nothing readable moved but what the hotfix may move, and every sealed handle survived.
+ */
+function _verifySurveyAndHandles(ctx: Ctx): void {
   const manifest = readJson<{
     readonly preUpgrade?: {
       readonly readings?: Readonly<Record<string, string>>;
@@ -241,43 +289,57 @@ function verifySurveyAndHandles(ctx: Ctx): void {
   const before = manifest?.preUpgrade;
   if (before?.readings === undefined || before.handles === undefined)
     fail('Error: manifest has no pre-hotfix snapshot.');
-  const after = surveyStack(ctx, abiDir(), `v${String(GENERATION)}`);
+  const after = surveyStack({
+    ctx,
+    dir: _abiDir(),
+    generationLabel: `v${String(GENERATION)}`,
+  });
 
-  const vanished = Object.keys(before.readings).filter((key) => !(key in after));
-  if (vanished.length > 0) fail('Error: getters vanished after the hotfix:', ...vanished.map((key) => `       ${key}`));
-  const allowed = mayChange(ctx);
+  const vanished = Object.keys(before.readings).filter((key: string) => !(key in after));
+  if (vanished.length > 0)
+    fail('Error: getters vanished after the hotfix:', ...vanished.map((key: string) => `       ${key}`));
+  const allowed = _mayChange(ctx);
   // A getter the old code did not have reverted before and answers now: new on a re-pointed contract, allowed.
   const repointedLabels = new Set(
-    SURVEY_TARGETS.filter((target) => sealedRepointed(ctx).includes(target.role)).map((target) => target.label),
+    SURVEY_TARGETS.filter((target: SurveyTarget) => _sealedRepointed(ctx).includes(target.role)).map(
+      (target: SurveyTarget) => target.label,
+    ),
   );
   const isNew = (key: string, was: string): boolean =>
     was === '<reverted>' && repointedLabels.has(key.split('.')[0] ?? '');
   const changed = Object.entries(before.readings)
-    .filter(([key, was]) => !allowed.has(key) && !isNew(key, was) && after[key] !== was)
-    .map(([key, was]) => `${key}: ${was} -> ${String(after[key])}`);
+    .filter(([key, was]: [string, string]) => !allowed.has(key) && !isNew(key, was) && after[key] !== was)
+    .map(([key, was]: [string, string]) => `${key}: ${was} -> ${String(after[key])}`);
   if (changed.length > 0)
-    fail('Error: readable values changed that a hotfix must not change:', ...changed.map((v) => `       ${v}`));
+    fail('Error: readable values changed that a hotfix must not change:', ...changed.map((v: string) => `       ${v}`));
   say(`    ok   ${String(Object.keys(before.readings).length)} getter readings survived`);
   verifySealedHandles(ctx, before.handles);
 
   // Each sealed reinitializer ran: the proxy is now initialized at its new version.
   const plans = readJson<{ readonly reinitialize?: Readonly<Record<string, ReinitializerPlan>> }>(manifestPath(ctx));
   for (const [role, plan] of Object.entries(plans?.reinitialize ?? {})) {
-    const live = liveInitializedVersion(ctx, ctx.opt.existing[role] ?? '');
+    const live = _liveInitializedVersion(ctx, ctx.opt.existing[role] ?? '');
     if (live !== plan.to)
       fail(`Error: ${role} is initialized at ${String(live)}, not ${String(plan.to)}: ${plan.call} did not run.`);
     say(`    ok   ${role} is initialized at ${String(plan.to)} (${plan.call} ran)`);
   }
 }
 
-/** This generation's ABIs: a hotfix surveys the stack with the contracts it already runs. */
-function abiDir(): string {
+/**
+ * This generation's ABIs: a hotfix surveys the stack with the contracts it already runs.
+ */
+function _abiDir(): string {
   return join(PACKAGE_ROOT, 'pkg', 'abi');
 }
 
-function snapshotExtras(ctx: Ctx, blockNumber: number): Readonly<Record<string, unknown>> {
-  say(`    every zero-argument getter, from ${abiDir()}`);
-  const readings = surveyStack(ctx, abiDir(), `v${String(GENERATION)}`, blockNumber);
+function _snapshotExtras(ctx: Ctx, blockNumber: number): Readonly<Record<string, unknown>> {
+  say(`    every zero-argument getter, from ${_abiDir()}`);
+  const readings = surveyStack({
+    ctx,
+    dir: _abiDir(),
+    generationLabel: `v${String(GENERATION)}`,
+    block: blockNumber,
+  });
   say(`    ${String(Object.keys(readings).length)} getter readings captured at block ${String(blockNumber)}`);
   return { readings };
 }
@@ -345,11 +407,17 @@ export const HOTFIX_FLOW: Flow = {
   stages: ALL_STAGES,
   runOrder: ['compute', 'creates', 'rehearse', 'materialize', 'verify', 'explorers'],
   reportSteps: [
-    { label: 'creates', title: 'every CREATE2 through the factory' },
-    { label: 'D', title: 'ACLOwner.upgrade — plain re-points' },
+    {
+      label: 'creates',
+      title: 'every CREATE2 through the factory',
+    },
+    {
+      label: 'D',
+      title: 'ACLOwner.upgrade — plain re-points',
+    },
   ],
-  needsChain: (stage) => stage !== 'log' && stage !== 'report' && stage !== 'progress',
-  needsDeployerKey: (stage) => stage === 'compute' || stage === 'creates' || stage === 'all',
+  needsChain: (stage: string) => stage !== 'log' && stage !== 'report' && stage !== 'progress',
+  needsDeployerKey: (stage: string) => stage === 'compute' || stage === 'creates' || stage === 'all',
   adminSendingStages: ['materialize'],
   readOnlyStages: ['precheck', 'verify', 'explorers', 'status'],
   existingRoles: EXISTING_ROLES,
@@ -367,14 +435,20 @@ const HOTFIX_ADAPTER: RepointAdapter = {
     verify: 'FhevmHotfixVerify.s.sol:FhevmHotfixVerify',
   },
   computeTitle: '🩹 Compute: 2 passes, 1 rebuild — what changed',
-  repointed: sealedRepointed,
-  validateLive: { label: 'the live stack is the latest record, on this generation', run: validateLive },
-  snapshotExtras,
+  repointed: _sealedRepointed,
+  validateLive: {
+    label: 'the live stack is the latest record, on this generation',
+    run: _validateLive,
+  },
+  snapshotExtras: _snapshotExtras,
   sealedEnv: () => ({}),
-  verifyExtras: { label: 'survey: every getter and every sealed handle', run: verifySurveyAndHandles },
+  verifyExtras: {
+    label: 'survey: every getter and every sealed handle',
+    run: _verifySurveyAndHandles,
+  },
   addressesHeader: '// The live addresses, which the hotfix keeps. Generated; do not edit.',
   eventKind: 'hotfix',
-  afterCompute: planReinitializers,
+  afterCompute: _planReinitializers,
   extraStages: { abandon: stageAbandon },
 };
 

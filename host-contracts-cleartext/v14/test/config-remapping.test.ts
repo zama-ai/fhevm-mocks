@@ -17,7 +17,7 @@ void test('the prefix is read from the import the contracts compile through, onc
 void test('remappings.txt maps the same prefix', () => {
   const remappings = readFileSync(join(PACKAGE_ROOT_ABS_PATH, 'remappings.txt'), 'utf8').split('\n');
   assert.ok(
-    remappings.some((line) => line.startsWith(`${fhevmConfigRemappingPrefix()}=`)),
+    remappings.some((line: string) => line.startsWith(`${fhevmConfigRemappingPrefix()}=`)),
     `remappings.txt has no ${fhevmConfigRemappingPrefix()}= line`,
   );
 });

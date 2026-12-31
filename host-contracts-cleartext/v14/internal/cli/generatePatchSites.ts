@@ -10,6 +10,7 @@
 // pkg/ts/utils.ts (assertNoPlaceholdersRemain) is what blocks that, but the baseline is what tells you
 // it happened.
 
+import type { AddressName } from '../constants.ts';
 import { relative } from 'node:path';
 import { ADDRESS_NAMES } from '../constants.ts';
 import { writePatchSites } from '../generatePatchSites.ts';
@@ -23,8 +24,8 @@ for (const contractName of Object.keys(sites).sort()) {
   if (counts === undefined) {
     continue;
   }
-  const patched = ADDRESS_NAMES.filter((name) => (counts[name] ?? 0) > 0);
-  const subtotal = patched.reduce((sum, name) => sum + (counts[name] ?? 0), 0);
+  const patched = ADDRESS_NAMES.filter((name: AddressName) => (counts[name] ?? 0) > 0);
+  const subtotal = patched.reduce((sum: number, name: AddressName) => sum + (counts[name] ?? 0), 0);
   total += subtotal;
   console.log(`  ${contractName.padEnd(24)} ${String(subtotal).padStart(4)} sites  ${patched.join(' ')}`);
 }

@@ -1,14 +1,9 @@
 // Computes, and can refresh, internal/placeholders/patch-sites.json — the committed baseline of how many
 // bytecode sites each placeholder is patched at, per contract.
 
+import type { AddressReference } from './generateTemplates.ts';
 import { writeFileSync } from 'node:fs';
-import {
-  PATCH_SITES_PATH,
-  TARGET_CONTRACTS,
-  patchSiteCounts,
-  templatePathFor,
-  type AddressReference,
-} from './generateTemplates.ts';
+import { PATCH_SITES_PATH, TARGET_CONTRACTS, patchSiteCounts, templatePathFor } from './generateTemplates.ts';
 import { readJson } from './utils.ts';
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -28,7 +23,9 @@ function _collectPatchSites(): Record<string, Record<string, number>> {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Deterministic key order, so a refresh only ever diffs on numbers that actually changed. */
+/**
+ * Deterministic key order, so a refresh only ever diffs on numbers that actually changed.
+ */
 function _sortedDeep(sites: Record<string, Record<string, number>>): Record<string, Record<string, number>> {
   const sorted: Record<string, Record<string, number>> = {};
   for (const contractName of Object.keys(sites).sort()) {
@@ -47,7 +44,9 @@ function _sortedDeep(sites: Record<string, Record<string, number>>): Record<stri
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Overwrites the committed baseline with the live counts, and hands them back for reporting. */
+/**
+ * Overwrites the committed baseline with the live counts, and hands them back for reporting.
+ */
 export function writePatchSites(): Record<string, Record<string, number>> {
   const sites = _collectPatchSites();
   writeFileSync(PATCH_SITES_PATH, `${JSON.stringify(_sortedDeep(sites), null, 2)}\n`, 'utf8');

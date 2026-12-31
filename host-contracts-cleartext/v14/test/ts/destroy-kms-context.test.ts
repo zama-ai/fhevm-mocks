@@ -1,5 +1,6 @@
+import type { Address } from 'viem';
 import { defineNewKmsContextAndEpoch, deploy, destroyKmsContext, precomputeAddresses } from '../../pkg/ts/index.ts';
-import { createPublicClient, http, type Address } from 'viem';
+import { createPublicClient, http } from 'viem';
 import { foundry } from 'viem/chains';
 import { expect, test } from 'vitest';
 import { startAnvil, stopAnvil, waitForAnvil, MNEMONIC, DEPLOYER_ADDRESS_INDEX } from '@fhevm/sdk-common-dev';
@@ -19,21 +20,38 @@ const PROTOCOL_CONFIG_ABI = [
     type: 'function',
     name: 'isValidKmsContext',
     stateMutability: 'view',
-    inputs: [{ name: 'kmsContextId', type: 'uint256' }],
+    inputs: [
+      {
+        name: 'kmsContextId',
+        type: 'uint256',
+      },
+    ],
     outputs: [{ type: 'bool' }],
   },
 ] as const;
 
 test('destroyKmsContext aborts a Pending KMS context through ACLOwner.execute', async () => {
-  const deployerKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: DEPLOYER_ADDRESS_INDEX });
+  const deployerKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: DEPLOYER_ADDRESS_INDEX,
+  });
   const deployerAddress = privateKeyToAddress({ privateKey: deployerKey });
 
-  const anvil = startAnvil({ port: testPort('destroy-kms-context'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('destroy-kms-context'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
-    const adapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: deployerKey });
-    const publicClient = createPublicClient({ chain: foundry, transport: http(anvil.rpcUrl) });
+    const adapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: deployerKey,
+    });
+    const publicClient = createPublicClient({
+      chain: foundry,
+      transport: http(anvil.rpcUrl),
+    });
 
     const { fhevmAddresses, cleartextAddresses, pauserSetAddress } = precomputeAddresses({
       ethUtils: adapters.utils,
@@ -47,7 +65,11 @@ test('destroyKmsContext aborts a Pending KMS context through ACLOwner.execute', 
       ethUtils: adapters.utils,
       deployer: adapters.signer,
       admin: adapters.signer,
-      precomputed: { fhevmAddresses, cleartextAddresses, pauserSetAddress },
+      precomputed: {
+        fhevmAddresses,
+        cleartextAddresses,
+        pauserSetAddress,
+      },
     });
 
     const protocolConfig = deployed.fhevmAddresses.protocolConfigAddress as Address;

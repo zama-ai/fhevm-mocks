@@ -6,17 +6,30 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-type Tx = { readonly hash: string; readonly block: number; readonly blockTimestamp: number };
-export type EventRecordFile = { readonly kind: string; readonly defining: Tx; readonly first: Tx; readonly last: Tx };
+type Tx = {
+  readonly hash: string;
+  readonly block: number;
+  readonly blockTimestamp: number;
+};
+export type EventRecordFile = {
+  readonly kind: string;
+  readonly defining: Tx;
+  readonly first: Tx;
+  readonly last: Tx;
+};
 
-/** The sealed manifest of an out dir, as JSON. */
+/**
+ * The sealed manifest of an out dir, as JSON.
+ */
 export function sealedManifest(outDir: string): Record<string, unknown> {
   const path = join(outDir, 'manifest.json');
   assert.ok(existsSync(path), `no manifest sealed at ${path}`);
   return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
 }
 
-/** Asserts the seal and `event.json` of `outDir`, made by the package at `packageRoot`; returns the event record. */
+/**
+ * Asserts the seal and `event.json` of `outDir`, made by the package at `packageRoot`; returns the event record.
+ */
 export function assertStampedRecord(outDir: string, packageRoot: string, kind: string): EventRecordFile {
   const pkg = JSON.parse(readFileSync(join(packageRoot, 'pkg', 'package.json'), 'utf8')) as { version: string };
   assert.equal(sealedManifest(outDir).packageVersion, pkg.version, 'the seal names the package version');
@@ -29,7 +42,10 @@ export function assertStampedRecord(outDir: string, packageRoot: string, kind: s
   const journal = new Map<string, number>();
   for (const line of readFileSync(join(outDir, 'journal.jsonl'), 'utf8').split('\n')) {
     if (line.trim() === '') continue;
-    const row = JSON.parse(line) as { hash?: unknown; block?: unknown };
+    const row = JSON.parse(line) as {
+      hash?: unknown;
+      block?: unknown;
+    };
     if (typeof row.hash === 'string' && typeof row.block === 'number') journal.set(row.hash.toLowerCase(), row.block);
   }
   for (const name of ['defining', 'first', 'last'] as const) {

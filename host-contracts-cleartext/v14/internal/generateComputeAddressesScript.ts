@@ -25,6 +25,7 @@
 //     generated addresses.sol. It is the compile floor, duplicated repo-wide; a
 //     placeholder here would fix one instance of many.
 
+import type { AddressName } from './constants.ts';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -35,7 +36,6 @@ import {
   PACKAGE_ROOT_ABS_PATH,
   PKG_DIR_ABS_PATH,
   UNNAMED_NONCE_CONTRACTS,
-  type AddressName,
 } from './constants.ts';
 import { fhevmConfigRemappingPrefix } from './configRemapping.ts';
 
@@ -46,7 +46,9 @@ export const TEMPLATE_PATH = join(PACKAGE_ROOT_ABS_PATH, 'internal', 'templates'
 export const OUTPUT_PATH = join(PKG_DIR_ABS_PATH, 'forge', 'script', 'ComputeAddresses.s.sol');
 
 /** Address name created at each offset, inverted from NONCE_OFFSET. */
-const NAME_AT_OFFSET = new Map<bigint, AddressName>(ADDRESS_NAMES.map((name) => [NONCE_OFFSET[name], name]));
+const NAME_AT_OFFSET = new Map<bigint, AddressName>(
+  ADDRESS_NAMES.map((name: AddressName) => [NONCE_OFFSET[name], name]),
+);
 
 /**
  * Local variable holding each address inside the generated `run()`.
@@ -82,15 +84,19 @@ const BODY_INDENT = ' '.repeat(8);
  * whereas it is created after them. Every block below uses nonce order, so the script reads in the order
  * the deploy actually happens — the hand-written original mixed the two orders, which said nothing.
  */
-function namesInNonceOrder(): readonly AddressName[] {
-  return [...ADDRESS_NAMES].sort((left, right) => (NONCE_OFFSET[left] < NONCE_OFFSET[right] ? -1 : 1));
+function _namesInNonceOrder(): readonly AddressName[] {
+  return [...ADDRESS_NAMES].sort((left: AddressName, right: AddressName) =>
+    NONCE_OFFSET[left] < NONCE_OFFSET[right] ? -1 : 1,
+  );
 }
 
-/** `address <var> = vm.computeCreateAddress(deployer, nonce + <offset>);` per address. */
+/**
+ * `address <var> = vm.computeCreateAddress(deployer, nonce + <offset>);` per address.
+ */
 export function renderAddressDeclarations(): string {
-  return namesInNonceOrder()
+  return _namesInNonceOrder()
     .map(
-      (name) =>
+      (name: AddressName) =>
         `${BODY_INDENT}address ${SCRIPT_VARIABLE[name]} = vm.computeCreateAddress(deployer, nonce + ${NONCE_OFFSET[name]});`,
     )
     .join('\n');
@@ -104,9 +110,9 @@ export function renderAddressDeclarations(): string {
  * two in the template would mean a table that goes crooked on the next address.
  */
 export function renderAddressLogs(): string {
-  const names = namesInNonceOrder();
-  const labels = ['Deployer:', 'Starting nonce:', ...names.map((name) => `${name}:`)];
-  const width = Math.max(...labels.map((label) => label.length)) + 1;
+  const names = _namesInNonceOrder();
+  const labels = ['Deployer:', 'Starting nonce:', ...names.map((name: AddressName) => `${name}:`)];
+  const width = Math.max(...labels.map((label: string) => label.length)) + 1;
 
   const line = (label: string, value: string): string =>
     `${BODY_INDENT}console.log("${label.padEnd(width)}", ${value});`;
@@ -114,14 +120,19 @@ export function renderAddressLogs(): string {
   return [
     line('Deployer:', 'deployer'),
     line('Starting nonce:', 'nonce'),
-    ...names.map((name) => line(`${name}:`, SCRIPT_VARIABLE[name])),
+    ...names.map((name: AddressName) => line(`${name}:`, SCRIPT_VARIABLE[name])),
   ].join('\n');
 }
 
-/** `content = string.concat(content, _constant("<NAME>", <var>));` per address. */
+/**
+ * `content = string.concat(content, _constant("<NAME>", <var>));` per address.
+ */
 export function renderAddressConstants(): string {
-  return namesInNonceOrder()
-    .map((name) => `${BODY_INDENT}content = string.concat(content, _constant("${name}", ${SCRIPT_VARIABLE[name]}));`)
+  return _namesInNonceOrder()
+    .map(
+      (name: AddressName) =>
+        `${BODY_INDENT}content = string.concat(content, _constant("${name}", ${SCRIPT_VARIABLE[name]}));`,
+    )
     .join('\n');
 }
 
@@ -135,7 +146,11 @@ export function renderAddressConstants(): string {
  * deployed, but no bytecode refers to its address, so it is documented and not pinned.
  */
 export function renderNonceLayoutComment(): string {
-  type Row = { readonly nonce: bigint; readonly what: string; readonly name: string };
+  type Row = {
+    readonly nonce: bigint;
+    readonly what: string;
+    readonly name: string;
+  };
   const rows: Row[] = [];
 
   for (let nonce = 0n; nonce < ADDRESSED_NONCE_COUNT; nonce++) {
@@ -148,21 +163,33 @@ export function renderNonceLayoutComment(): string {
             `layout has a hole, so the generated table would silently skip it`,
         );
       }
-      rows.push({ nonce, what: unnamed, name: '' });
+      rows.push({
+        nonce,
+        what: unnamed,
+        name: '',
+      });
       continue;
     }
-    rows.push({ nonce, what: NONCE_LABEL[name], name });
+    rows.push({
+      nonce,
+      what: NONCE_LABEL[name],
+      name,
+    });
   }
 
-  rows.push({ nonce: ADDRESSED_NONCE_COUNT, what: 'ACLOwner', name: '(address referenced by nothing)' });
+  rows.push({
+    nonce: ADDRESSED_NONCE_COUNT,
+    what: 'ACLOwner',
+    name: '(address referenced by nothing)',
+  });
 
   // Align on the widest cell of each column, so adding a longer contract name reflows the whole table
   // rather than leaving one row out of line.
-  const nonceWidth = Math.max(...rows.map((row) => `N+${row.nonce}`.length));
-  const whatWidth = Math.max(...rows.map((row) => (row.name === '' ? 0 : row.what.length)));
+  const nonceWidth = Math.max(...rows.map((row: Row) => `N+${row.nonce}`.length));
+  const whatWidth = Math.max(...rows.map((row: Row) => (row.name === '' ? 0 : row.what.length)));
 
   return rows
-    .map((row) => {
+    .map((row: Row) => {
       const label = `N+${row.nonce}`.padEnd(nonceWidth);
       if (row.name === '') {
         return ` *   ${label} ${row.what}`;
@@ -178,7 +205,9 @@ export function renderNonceLayoutComment(): string {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Every `{{NAME}}` the template may contain, and what it is replaced with. */
+/**
+ * Every `{{NAME}}` the template may contain, and what it is replaced with.
+ */
 export function substitutions(): ReadonlyMap<string, string> {
   return new Map<string, string>([
     ['CONFIG_REMAPPING_PREFIX', fhevmConfigRemappingPrefix()],
@@ -202,7 +231,7 @@ export function substitutions(): ReadonlyMap<string, string> {
  */
 export function render(template: string, values: ReadonlyMap<string, string>): string {
   const used = new Set<string>();
-  const output = template.replace(/\{\{([A-Z0-9_]+)\}\}/g, (_match, name: string) => {
+  const output = template.replace(/\{\{([A-Z0-9_]+)\}\}/g, (_match: string, name: string) => {
     const value = values.get(name);
     if (value === undefined) {
       throw new Error(`${TEMPLATE_PATH} uses {{${name}}}, which the generator has no value for`);
@@ -211,7 +240,7 @@ export function render(template: string, values: ReadonlyMap<string, string>): s
     return value;
   });
 
-  const unused = [...values.keys()].filter((name) => !used.has(name));
+  const unused = [...values.keys()].filter((name: string) => !used.has(name));
   if (unused.length > 0) {
     throw new Error(
       `the generator provides ${unused.join(', ')}, which the template never uses — a placeholder was ` +
@@ -224,12 +253,16 @@ export function render(template: string, values: ReadonlyMap<string, string>): s
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** What the generated script should contain, without writing it. */
+/**
+ * What the generated script should contain, without writing it.
+ */
 export function computeAddressesScript(): string {
   return render(readFileSync(TEMPLATE_PATH, 'utf8'), substitutions());
 }
 
-/** Writes pkg/forge/script/ComputeAddresses.s.sol. */
+/**
+ * Writes pkg/forge/script/ComputeAddresses.s.sol.
+ */
 export function writeComputeAddressesScript(): string {
   const source = computeAddressesScript();
   writeFileSync(OUTPUT_PATH, source, 'utf8');

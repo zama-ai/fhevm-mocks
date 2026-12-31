@@ -14,8 +14,10 @@
 // file whose `"outDir": "out"` resolves against that folder. The upgrade test keeps its out dir inside
 // `create2-deploy/`, so the two layouts are both exercised.
 
+import type { TestContext } from 'node:test';
+import type { ChildProcess } from 'node:child_process';
 import assert from 'node:assert/strict';
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -43,12 +45,14 @@ const PROTOCOL_VERSION = BigInt(GENERATION.slice(1));
 const OPERATOR_DIR = mkdtempSync(join(tmpdir(), 'create2-deploy-e2e-'));
 const CONFIG_NAME = 'deploy.config.json';
 
-/** `"outDir": "out"` in the config, which must land beside the config file, not in the repository. */
-function outDirAbs(): string {
+/**
+ * `"outDir": "out"` in the config, which must land beside the config file, not in the repository.
+ */
+function _outDirAbs(): string {
   return join(OPERATOR_DIR, 'out');
 }
 
-function writeOperatorConfig(): void {
+function _writeOperatorConfig(): void {
   const config = {
     rpcUrl: RPC_URL,
     deploymentId: DEPLOYMENT_ID,
@@ -64,23 +68,28 @@ function writeOperatorConfig(): void {
 // Prerequisites and harness
 ////////////////////////////////////////////////////////////////////////////////
 
-function haveBinary(name: string): boolean {
+function _haveBinary(name: string): boolean {
   return spawnSync(name, ['--version'], { stdio: 'ignore' }).status === 0;
 }
 
-function blockedReason(): string | undefined {
+function _blockedReason(): string | undefined {
   for (const bin of ['anvil', 'forge'] as const) {
-    if (!haveBinary(bin)) return `${bin} not found — install foundry (https://getfoundry.sh)`;
+    if (!_haveBinary(bin)) return `${bin} not found — install foundry (https://getfoundry.sh)`;
   }
   return undefined;
 }
 
-async function portIsOpen(): Promise<boolean> {
+async function _portIsOpen(): Promise<boolean> {
   try {
     await fetch(RPC_URL, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_chainId', params: [] }),
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'eth_chainId',
+        params: [],
+      }),
       signal: AbortSignal.timeout(500),
     });
     return true;
@@ -89,11 +98,11 @@ async function portIsOpen(): Promise<boolean> {
   }
 }
 
-async function waitForNode(deadlineMs: number): Promise<void> {
+async function _waitForNode(deadlineMs: number): Promise<void> {
   const until = Date.now() + deadlineMs;
   while (Date.now() < until) {
-    if (await portIsOpen()) return;
-    await new Promise((r) => setTimeout(r, 200));
+    if (await _portIsOpen()) return;
+    await new Promise<void>((r: () => void) => setTimeout(r, 200));
   }
   throw new Error(`anvil did not answer on ${RPC_URL} within ${deadlineMs}ms`);
 }
@@ -109,21 +118,26 @@ async function waitForNode(deadlineMs: number): Promise<void> {
 const QUIET = process.env.CREATE2_E2E_QUIET === '1';
 const STARTED_AT = Date.now();
 
-function announce(n: number, total: number, what: string): void {
+function _announce(n: number, total: number, what: string): void {
   const elapsed = ((Date.now() - STARTED_AT) / 1000).toFixed(0);
   process.stderr.write(`\n[${String(n)}/${String(total)}] ${what}  (+${elapsed}s)\n`);
 }
 
-function note(what: string): void {
+function _note(what: string): void {
   process.stderr.write(`    ${what}\n`);
 }
+
+type CoordinatorRun = {
+  readonly ok: boolean;
+  readonly output: string;
+};
 
 /**
  * Runs the coordinator, streaming its output live AND capturing it, so the operator sees progress and a
  * failure can still be quoted into the assertion.
  */
-function runCoordinator(args: readonly string[]): Promise<{ ok: boolean; output: string }> {
-  return new Promise((resolve) => {
+function _runCoordinator(args: readonly string[]): Promise<CoordinatorRun> {
+  return new Promise((resolve: (run: CoordinatorRun) => void) => {
     const child = spawn(join(PACKAGE_ROOT_ABS_PATH, 'create2-deploy', 'deploy-cli'), args, {
       cwd: OPERATOR_DIR,
       env: process.env,
@@ -137,8 +151,12 @@ function runCoordinator(args: readonly string[]): Promise<{ ok: boolean; output:
     };
     child.stdout.on('data', onData);
     child.stderr.on('data', onData);
-    child.on('close', (code) => {
-      resolve({ ok: code === 0, output });
+    // eslint-disable-next-line fhevm-devex/no-null-type -- the type of Node: null when a signal ended the process
+    child.on('close', (code: number | null) => {
+      resolve({
+        ok: code === 0,
+        output,
+      });
     });
   });
 }
@@ -151,16 +169,18 @@ const STEPS = 5;
  */
 const COMMON_ARGS = [] as const;
 
-function manifestAddresses(): Readonly<Record<string, string>> {
-  const path = join(outDirAbs(), 'manifest.json');
+function _manifestAddresses(): Readonly<Record<string, string>> {
+  const path = join(_outDirAbs(), 'manifest.json');
   assert.ok(existsSync(path), `no manifest sealed at ${path}`);
   const parsed = JSON.parse(readFileSync(path, 'utf8')) as { address?: Record<string, string> };
   assert.ok(parsed.address, `manifest at ${path} has no "address" object`);
   return parsed.address;
 }
 
-/** `CONTRACT_VERSIONS` read as text from the generated `pkg/ts/versions.ts` — what the build produced. */
-function contractVersions(): Readonly<Record<string, string>> {
+/**
+ * `CONTRACT_VERSIONS` read as text from the generated `pkg/ts/versions.ts` — what the build produced.
+ */
+function _contractVersions(): Readonly<Record<string, string>> {
   const path = join(PACKAGE_ROOT_ABS_PATH, 'pkg', 'ts', 'versions.ts');
   assert.ok(existsSync(path), `no generated versions table at ${path} — run: make generate`);
   const out: Record<string, string> = {};
@@ -171,20 +191,23 @@ function contractVersions(): Readonly<Record<string, string>> {
   return out;
 }
 
-function addressOf(manifest: Readonly<Record<string, string>>, role: string): string {
+function _addressOf(manifest: Readonly<Record<string, string>>, role: string): string {
   const a = manifest[role];
   assert.ok(a !== undefined && /^0x[0-9a-fA-F]{40}$/.test(a), `manifest has no usable ${role}`);
   return a;
 }
 
-function expectVersion(table: Readonly<Record<string, string>>, key: string): string {
+function _expectVersion(table: Readonly<Record<string, string>>, key: string): string {
   const want = table[key];
   assert.ok(want !== undefined, `the generated versions table has no "${key}"`);
   return want;
 }
 
 type VersionedView = { getVersion(): Promise<string> };
-type OwnableView = { owner(): Promise<string>; pendingOwner(): Promise<string> };
+type OwnableView = {
+  owner(): Promise<string>;
+  pendingOwner(): Promise<string>;
+};
 type AclView = OwnableView & {
   getPauserSetAddress(): Promise<string>;
   getFHEVMExecutorAddress(): Promise<string>;
@@ -209,7 +232,7 @@ const ZERO = `0x${'0'.repeat(40)}`;
 /** anvil account 1 — `anvil-config.json`'s `admin`, the account that takes root in step F. */
 const ANVIL_ADMIN = '0x70997970C51812dc3A010C7d01b50e0d17dc79C8';
 
-function view<T>(address: string, abi: readonly string[], provider: JsonRpcProvider): T {
+function _view<T>(address: string, abi: readonly string[], provider: JsonRpcProvider): T {
   return new Contract(address, abi, provider) as unknown as T;
 }
 
@@ -233,9 +256,9 @@ const VERSIONED_ROLES = [
 
 void test(
   `create2-deploy: fresh anvil, a ${GENERATION} stack through the CREATE2 coordinator`,
-  { skip: blockedReason() },
-  async (t) => {
-    if (await portIsOpen()) {
+  { skip: _blockedReason() },
+  async (t: TestContext) => {
+    if (await _portIsOpen()) {
       t.skip(`something is already listening on ${RPC_URL} — refusing to deploy onto it`);
       return;
     }
@@ -248,13 +271,14 @@ void test(
     };
 
     try {
-      announce(1, STEPS, `start a fresh anvil on ${RPC_URL}`);
+      _announce(1, STEPS, `start a fresh anvil on ${RPC_URL}`);
       node = spawn('anvil', ['--silent', '--host', '127.0.0.1', '--port', String(PORT)], { stdio: 'ignore' });
-      node.on('exit', (code, signal) => {
+      // eslint-disable-next-line fhevm-devex/no-null-type -- the type of Node: null when a signal ended the process
+      node.on('exit', (code: number | null, signal: NodeJS.Signals | null) => {
         nodeGone = `the anvil on ${RPC_URL} exited mid-run (code ${String(code)}, signal ${String(signal)})`;
       });
       process.on('exit', killNode);
-      await waitForNode(60_000);
+      await _waitForNode(60_000);
       provider = new JsonRpcProvider(RPC_URL, undefined, { staticNetwork: true });
 
       let manifest: Readonly<Record<string, string>> = {};
@@ -263,9 +287,9 @@ void test(
       // Preflight only, so seconds: no build, no transaction. On anvil the admin signs as account 1, so any
       // other --admin is a mismatch, and root must never be handed to an address the signer is not.
       await t.test('an --admin that is not the admin signer is refused before anything runs', async () => {
-        writeOperatorConfig();
+        _writeOperatorConfig();
         const outDir = join(OPERATOR_DIR, 'wrong-admin');
-        const { ok, output } = await runCoordinator([
+        const { ok, output } = await _runCoordinator([
           ...COMMON_ARGS,
           '--admin',
           '0x000000000000000000000000000000000000dEaD',
@@ -280,16 +304,19 @@ void test(
       });
 
       await t.test('the coordinator deploys and verifies the whole stack in one run', async () => {
-        announce(
+        _announce(
           2,
           STEPS,
           `deploy ${GENERATION} with deploy-cli --stage all (3 forge builds, 22 creates, steps A-F, verify)`,
         );
-        rmSync(outDirAbs(), { recursive: true, force: true });
-        writeOperatorConfig();
-        const { ok, output } = await runCoordinator([...COMMON_ARGS, '--stage', 'all']);
+        rmSync(_outDirAbs(), {
+          recursive: true,
+          force: true,
+        });
+        _writeOperatorConfig();
+        const { ok, output } = await _runCoordinator([...COMMON_ARGS, '--stage', 'all']);
         if (!ok) {
-          const detail = (await portIsOpen()) ? '' : ` — ${nodeGone ?? `the anvil on ${RPC_URL} stopped answering`}`;
+          const detail = (await _portIsOpen()) ? '' : ` — ${nodeGone ?? `the anvil on ${RPC_URL} stopped answering`}`;
           assert.fail(`${GENERATION} create2 deploy failed${detail}:\n${output.slice(-4000)}`);
         }
         assert.match(output, /OK - every terminal condition/, 'the deploy ran its own verify');
@@ -314,49 +341,55 @@ void test(
           'the admin address derived from the admin signer',
         );
         // Forge wrote outside the repository through the config the coordinator generated there.
-        assert.ok(existsSync(join(outDirAbs(), '.foundry', 'foundry.toml')), 'generated forge config in the out dir');
+        assert.ok(existsSync(join(_outDirAbs(), '.foundry', 'foundry.toml')), 'generated forge config in the out dir');
         // Forge's "sensitive values" copy of each broadcast (the RPC URL) belongs to the deployment too.
         assert.ok(
-          existsSync(join(outDirAbs(), 'cache', 'FhevmDeployCreates.s.sol')),
+          existsSync(join(_outDirAbs(), 'cache', 'FhevmDeployCreates.s.sol')),
           "forge's broadcast cache in the out dir, not in the tool checkout",
         );
         // compute's scratch file goes once the seal is complete: nothing after compute reads it.
-        assert.ok(!existsSync(join(outDirAbs(), 'pass2.json')), 'pass2.json left behind after a complete seal');
-        manifest = manifestAddresses();
-        for (const [role] of VERSIONED_ROLES) addressOf(manifest, role);
-        addressOf(manifest, 'ACL_OWNER');
+        assert.ok(!existsSync(join(_outDirAbs(), 'pass2.json')), 'pass2.json left behind after a complete seal');
+        manifest = _manifestAddresses();
+        for (const [role] of VERSIONED_ROLES) _addressOf(manifest, role);
+        _addressOf(manifest, 'ACL_OWNER');
         deployed = true;
       });
 
-      const needsStack = (st: { skip: (reason: string) => void }): boolean => {
+      const needsStack = (st: { readonly skip: (reason: string) => void }): boolean => {
         if (deployed) return false;
         st.skip('the deploy above failed, so there is no stack to inspect');
         return true;
       };
 
-      await t.test('the record is stamped for the archive: package version, event.json dated by the chain', (st) => {
-        if (needsStack(st)) return;
-        assertStampedRecord(outDirAbs(), PACKAGE_ROOT_ABS_PATH, 'deploy');
-      });
+      await t.test(
+        'the record is stamped for the archive: package version, event.json dated by the chain',
+        (st: TestContext) => {
+          if (needsStack(st)) return;
+          assertStampedRecord(_outDirAbs(), PACKAGE_ROOT_ABS_PATH, 'deploy');
+        },
+      );
 
-      await t.test(`every contract reports its ${GENERATION} version at its sealed address`, async (st) => {
-        if (needsStack(st)) return;
-        announce(3, STEPS, 'read every getVersion() back against the generated table');
-        assert.ok(provider);
-        const table = contractVersions();
-        for (const [role, key] of VERSIONED_ROLES) {
-          const got = await view<VersionedView>(addressOf(manifest, role), VERSIONED_ABI, provider).getVersion();
-          assert.equal(got, expectVersion(table, key), role);
-        }
-      });
+      await t.test(
+        `every contract reports its ${GENERATION} version at its sealed address`,
+        async (st: TestContext) => {
+          if (needsStack(st)) return;
+          _announce(3, STEPS, 'read every getVersion() back against the generated table');
+          assert.ok(provider);
+          const table = _contractVersions();
+          for (const [role, key] of VERSIONED_ROLES) {
+            const got = await _view<VersionedView>(_addressOf(manifest, role), VERSIONED_ABI, provider).getVersion();
+            assert.equal(got, _expectVersion(table, key), role);
+          }
+        },
+      );
 
-      await t.test('the ACL sealed at its CREATE2 address is a CleartextACL', async (st) => {
+      await t.test('the ACL sealed at its CREATE2 address is a CleartextACL', async (st: TestContext) => {
         if (needsStack(st)) return;
         assert.ok(provider);
         // The CREATE2 path deploys implementations of its own, so this is the only place that proves it
         // installed `CleartextACL` rather than the upstream `ACL`. A production ACL has no such selector
         // and the call would revert, which is exactly the distinction a consumer needs to be able to make.
-        const acl = view<AclView>(addressOf(manifest, 'ACL_ADDRESS'), ACL_ABI, provider);
+        const acl = _view<AclView>(_addressOf(manifest, 'ACL_ADDRESS'), ACL_ABI, provider);
         assert.equal(await acl.IS_CLEARTEXT(), true, 'ACL must advertise IS_CLEARTEXT');
         assert.equal(
           await acl.CLEARTEXT_PROTOCOL_VERSION(),
@@ -365,19 +398,19 @@ void test(
         );
         // Same for the HCU limit, the last role to stop being an upstream contract. The CREATE2 lane picks
         // its implementations independently of every forge path, so this is the only place that proves it.
-        const hcuLimit = view<AclView>(addressOf(manifest, 'HCU_LIMIT_ADDRESS'), ACL_ABI, provider);
+        const hcuLimit = _view<AclView>(_addressOf(manifest, 'HCU_LIMIT_ADDRESS'), ACL_ABI, provider);
         assert.equal(await hcuLimit.IS_CLEARTEXT(), true, 'HCULimit must advertise IS_CLEARTEXT');
       });
 
-      await t.test('the admin holds root through ACLOwner, with nothing dangling', async (st) => {
+      await t.test('the admin holds root through ACLOwner, with nothing dangling', async (st: TestContext) => {
         if (needsStack(st)) return;
-        announce(4, STEPS, 'read ownership, pending owners, pauser and baked addresses back');
+        _announce(4, STEPS, 'read ownership, pending owners, pauser and baked addresses back');
         assert.ok(provider);
-        const acl = view<AclView>(addressOf(manifest, 'ACL_ADDRESS'), ACL_ABI, provider);
-        const aclOwner = view<OwnableView>(addressOf(manifest, 'ACL_OWNER'), OWNABLE_ABI, provider);
-        const pauserSet = view<PauserSetView>(addressOf(manifest, 'PAUSER_SET_ADDRESS'), PAUSER_SET_ABI, provider);
+        const acl = _view<AclView>(_addressOf(manifest, 'ACL_ADDRESS'), ACL_ABI, provider);
+        const aclOwner = _view<OwnableView>(_addressOf(manifest, 'ACL_OWNER'), OWNABLE_ABI, provider);
+        const pauserSet = _view<PauserSetView>(_addressOf(manifest, 'PAUSER_SET_ADDRESS'), PAUSER_SET_ABI, provider);
 
-        assert.equal((await acl.owner()).toLowerCase(), addressOf(manifest, 'ACL_OWNER').toLowerCase(), 'ACL.owner()');
+        assert.equal((await acl.owner()).toLowerCase(), _addressOf(manifest, 'ACL_OWNER').toLowerCase(), 'ACL.owner()');
         assert.equal(
           (await aclOwner.owner()).toLowerCase(),
           ANVIL_ADMIN.toLowerCase(),
@@ -386,68 +419,74 @@ void test(
         // The deployer must not be root any more, and nobody may be able to become root later.
         assert.equal(await acl.pendingOwner(), ZERO, 'ACL.pendingOwner() == 0');
         assert.equal(await aclOwner.pendingOwner(), ZERO, 'ACLOwner.pendingOwner() == 0');
-        assert.equal(await pauserSet.isPauser(addressOf(manifest, 'ACL_OWNER')), true, 'ACLOwner is a pauser');
+        assert.equal(await pauserSet.isPauser(_addressOf(manifest, 'ACL_OWNER')), true, 'ACLOwner is a pauser');
         assert.equal(
           (await acl.getPauserSetAddress()).toLowerCase(),
-          addressOf(manifest, 'PAUSER_SET_ADDRESS').toLowerCase(),
+          _addressOf(manifest, 'PAUSER_SET_ADDRESS').toLowerCase(),
           'ACL bakes the sealed PauserSet',
         );
         assert.equal(
           (await acl.getFHEVMExecutorAddress()).toLowerCase(),
-          addressOf(manifest, 'FHEVM_EXECUTOR_ADDRESS').toLowerCase(),
+          _addressOf(manifest, 'FHEVM_EXECUTOR_ADDRESS').toLowerCase(),
           'ACL bakes the sealed FHEVMExecutor',
         );
       });
 
-      await t.test('re-running every stage is a no-op, and verify still holds', async (st) => {
+      await t.test('re-running every stage is a no-op, and verify still holds', async (st: TestContext) => {
         if (needsStack(st)) return;
-        announce(5, STEPS, 're-run --stage all (must send nothing), then --stage status');
-        const again = await runCoordinator([...COMMON_ARGS, '--stage', 'all']);
+        _announce(5, STEPS, 're-run --stage all (must send nothing), then --stage status');
+        const again = await _runCoordinator([...COMMON_ARGS, '--stage', 'all']);
         assert.ok(again.ok, `second --stage all failed:\n${again.output.slice(-4000)}`);
         assert.match(again.output, /OK - every terminal condition/);
-        note('status');
-        const status = await runCoordinator([...COMMON_ARGS, '--stage', 'status']);
+        _note('status');
+        const status = await _runCoordinator([...COMMON_ARGS, '--stage', 'status']);
         assert.ok(status.ok, `status failed:\n${status.output.slice(-2000)}`);
         // A create verdict other than `done` names a role after it; the summary line `todo 0` does not.
         assert.doesNotMatch(status.output, /^\s+(todo|DRIFT|NO CODE|TOO BIG)\s+[A-Z_]/m, status.output.slice(-3000));
         assert.doesNotMatch(status.output, /BLOCKED|FATAL|WAITING/, status.output.slice(-3000));
       });
 
-      await t.test('verify is read-only: it never unlocks the admin keystore, and names the addresses', async (st) => {
-        if (needsStack(st)) return;
-        note('verify with no admin and an adminAccount whose keystore does not exist');
-        // Unlocking it would fail (no such keystore, and stdin is not a terminal to prompt on), so this
-        // passes only if verify takes the admin, like the deployer, from the manifest.
-        const readOnlyConfig = 'readonly.config.json';
-        writeFileSync(
-          join(OPERATOR_DIR, readOnlyConfig),
-          `${JSON.stringify(
-            {
-              rpcUrl: RPC_URL,
-              deploymentId: DEPLOYMENT_ID,
-              outDir: 'out',
-              confirmations: 0,
-              finality: false,
-              git: false,
-              adminAccount: 'no-such-keystore',
-            },
-            null,
-            2,
-          )}\n`,
-        );
-        const verify = await runCoordinator(['--config', readOnlyConfig, '--stage', 'verify']);
-        assert.ok(verify.ok, `read-only verify failed:\n${verify.output.slice(-3000)}`);
-        assert.match(verify.output, /OK - every terminal condition/);
-        // Every address a consumer configures is printed, as the manifest seals it.
-        for (const role of ['ACL_ADDRESS', 'KMS_VERIFIER_ADDRESS', 'PAUSER_SET_ADDRESS', 'ACL_OWNER']) {
-          assert.match(verify.output, new RegExp(`${role}\\s+${addressOf(manifest, role)}`, 'i'), role);
-        }
-      });
+      await t.test(
+        'verify is read-only: it never unlocks the admin keystore, and names the addresses',
+        async (st: TestContext) => {
+          if (needsStack(st)) return;
+          _note('verify with no admin and an adminAccount whose keystore does not exist');
+          // Unlocking it would fail (no such keystore, and stdin is not a terminal to prompt on), so this
+          // passes only if verify takes the admin, like the deployer, from the manifest.
+          const readOnlyConfig = 'readonly.config.json';
+          writeFileSync(
+            join(OPERATOR_DIR, readOnlyConfig),
+            `${JSON.stringify(
+              {
+                rpcUrl: RPC_URL,
+                deploymentId: DEPLOYMENT_ID,
+                outDir: 'out',
+                confirmations: 0,
+                finality: false,
+                git: false,
+                adminAccount: 'no-such-keystore',
+              },
+              null,
+              2,
+            )}\n`,
+          );
+          const verify = await _runCoordinator(['--config', readOnlyConfig, '--stage', 'verify']);
+          assert.ok(verify.ok, `read-only verify failed:\n${verify.output.slice(-3000)}`);
+          assert.match(verify.output, /OK - every terminal condition/);
+          // Every address a consumer configures is printed, as the manifest seals it.
+          for (const role of ['ACL_ADDRESS', 'KMS_VERIFIER_ADDRESS', 'PAUSER_SET_ADDRESS', 'ACL_OWNER']) {
+            assert.match(verify.output, new RegExp(`${role}\\s+${_addressOf(manifest, role)}`, 'i'), role);
+          }
+        },
+      );
     } finally {
       provider?.destroy();
       killNode();
       process.off('exit', killNode);
-      rmSync(OPERATOR_DIR, { recursive: true, force: true });
+      rmSync(OPERATOR_DIR, {
+        recursive: true,
+        force: true,
+      });
     }
   },
 );

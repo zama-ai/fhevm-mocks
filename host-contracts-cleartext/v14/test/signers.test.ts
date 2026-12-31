@@ -13,8 +13,10 @@ import { PACKAGE_ROOT_ABS_PATH, PKG_DIR_ABS_PATH, WORKSPACE_ROOT_ABS_PATH } from
 // artifact a consumer actually gets.
 const JS_SDK_SIGNERS_REL_PATH = join('core', 'modules', 'relayer', 'cleartext', 'signers.ts');
 
-/** Every installed @fhevm/sdk copy of the signer config, by absolute path. */
-function installedSdkSigners(root: string): readonly string[] {
+/**
+ * Every installed @fhevm/sdk copy of the signer config, by absolute path.
+ */
+function _installedSdkSigners(root: string): readonly string[] {
   const found: string[] = [];
   const collect = (nodeModules: string): void => {
     const direct = join(nodeModules, '@fhevm', 'sdk', JS_SDK_SIGNERS_REL_PATH);
@@ -43,8 +45,8 @@ function installedSdkSigners(root: string): readonly string[] {
  * its own — but they must agree: two different ones mean there is no single SDK for these constants to
  * match, and picking one silently would make this test assert something nobody asked for.
  */
-function readInstalledSdkSigners(): string {
-  const paths = installedSdkSigners(WORKSPACE_ROOT_ABS_PATH);
+function _readInstalledSdkSigners(): string {
+  const paths = _installedSdkSigners(WORKSPACE_ROOT_ABS_PATH);
   // Destructuring is also the "none installed" check: an empty list has no first element, and taking
   // the first one this way is what lets the return type be `string` without asserting it.
   const [first, ...rest] = paths;
@@ -52,11 +54,11 @@ function readInstalledSdkSigners(): string {
     throw new Error(`No installed @fhevm/sdk under ${WORKSPACE_ROOT_ABS_PATH}: run 'make install' before this test`);
   }
   const expected = readFileSync(first, 'utf8');
-  const differing = rest.filter((path) => readFileSync(path, 'utf8') !== expected);
+  const differing = rest.filter((path: string) => readFileSync(path, 'utf8') !== expected);
   if (differing.length > 0) {
     throw new Error(
       `Installed copies of @fhevm/sdk disagree on ${JS_SDK_SIGNERS_REL_PATH}, so there is no single SDK ` +
-        `to compare against:\n${paths.map((path) => `  ${path}`).join('\n')}`,
+        `to compare against:\n${paths.map((path: string) => `  ${path}`).join('\n')}`,
     );
   }
   return expected;
@@ -68,11 +70,11 @@ const HOST_CONFIG_PATH = join(PKG_DIR_ABS_PATH, 'ts', 'cleartext-config.ts');
 const HOST_COPROCESSOR_SIGNERS_PATH = join(PKG_DIR_ABS_PATH, 'ts', 'signers', 'defaultCoprocessorSigners.ts');
 const HOST_KMS_SIGNERS_PATH = join(PKG_DIR_ABS_PATH, 'ts', 'signers', 'defaultKmsSigners.ts');
 
-function read(path: string): string {
+function _read(path: string): string {
   return readFileSync(path, 'utf8');
 }
 
-function capture(source: string, pattern: RegExp, label: string): string {
+function _capture(source: string, pattern: RegExp, label: string): string {
   const value = pattern.exec(source)?.[1];
   if (value === undefined) {
     throw new Error(`Could not find ${label}`);
@@ -80,9 +82,11 @@ function capture(source: string, pattern: RegExp, label: string): string {
   return value;
 }
 
-// Count the quoted addresses in an `export const <name> = [ ... ]` array.
-function countAddresses(source: string, constName: string): number {
-  const body = capture(source, new RegExp(`const ${constName}\\s*=\\s*\\[([\\s\\S]*?)\\]`), constName);
+/**
+ * Count the quoted addresses in an `export const <name> = [ ... ]` array.
+ */
+function _countAddresses(source: string, constName: string): number {
+  const body = _capture(source, new RegExp(`const ${constName}\\s*=\\s*\\[([\\s\\S]*?)\\]`), constName);
   return [...body.matchAll(/'0x[0-9a-fA-F]{40}'/g)].length;
 }
 
@@ -90,21 +94,21 @@ function countAddresses(source: string, constName: string): number {
 const HOST_PACKAGE = `host-contracts-cleartext/${basename(PACKAGE_ROOT_ABS_PATH)}`;
 
 void test(`js-sdk cleartext signer config matches ${HOST_PACKAGE} constants`, () => {
-  const sdk = readInstalledSdkSigners();
-  const host = read(HOST_CONFIG_PATH);
+  const sdk = _readInstalledSdkSigners();
+  const host = _read(HOST_CONFIG_PATH);
 
   // Mnemonic.
   assert.equal(
-    capture(sdk, /const FHEVM_TEST_MNEMONIC\s*=\s*'([^']+)'/, 'js-sdk FHEVM_TEST_MNEMONIC'),
-    capture(host, /const FHEVM_MNEMONIC\s*=\s*'([^']+)'/, 'host FHEVM_MNEMONIC'),
+    _capture(sdk, /const FHEVM_TEST_MNEMONIC\s*=\s*'([^']+)'/, 'js-sdk FHEVM_TEST_MNEMONIC'),
+    _capture(host, /const FHEVM_MNEMONIC\s*=\s*'([^']+)'/, 'host FHEVM_MNEMONIC'),
     `mnemonic mismatch between js-sdk and ${HOST_PACKAGE}`,
   );
 
   // HD paths. The js-sdk stores only the suffix after the shared `m/44'/60'/` prefix (it prepends the
   // prefix in _fillSignersPrivateKey), whereas this package stores the full path.
   assert.equal(
-    `m/44'/60'/${capture(sdk, /const COPROCESSOR_PATH\s*=\s*"([^"]+)"/, 'js-sdk COPROCESSOR_PATH')}`,
-    capture(
+    `m/44'/60'/${_capture(sdk, /const COPROCESSOR_PATH\s*=\s*"([^"]+)"/, 'js-sdk COPROCESSOR_PATH')}`,
+    _capture(
       host,
       /const CLEARTEXT_COPROCESSORS_MNEMONIC_PATH\s*=\s*"([^"]+)"/,
       'host CLEARTEXT_COPROCESSORS_MNEMONIC_PATH',
@@ -112,27 +116,29 @@ void test(`js-sdk cleartext signer config matches ${HOST_PACKAGE} constants`, ()
     'coprocessor derivation path mismatch',
   );
   assert.equal(
-    `m/44'/60'/${capture(sdk, /const KMS_PATH\s*=\s*"([^"]+)"/, 'js-sdk KMS_PATH')}`,
-    capture(host, /const CLEARTEXT_KMS_NODES_MNEMONIC_PATH\s*=\s*"([^"]+)"/, 'host CLEARTEXT_KMS_NODES_MNEMONIC_PATH'),
+    `m/44'/60'/${_capture(sdk, /const KMS_PATH\s*=\s*"([^"]+)"/, 'js-sdk KMS_PATH')}`,
+    _capture(host, /const CLEARTEXT_KMS_NODES_MNEMONIC_PATH\s*=\s*"([^"]+)"/, 'host CLEARTEXT_KMS_NODES_MNEMONIC_PATH'),
     'kms derivation path mismatch',
   );
 
   // Number of signers. The js-sdk hardcodes the pool size in both `_fillSignersPrivateKey(...)` calls;
   // this package's pool size is the number of entries in each generated signer module.
-  const sdkCounts = [...sdk.matchAll(/_fillSignersPrivateKey\([^)]*?,\s*(\d+),/g)].map((m) => Number(m[1]));
+  const sdkCounts = [...sdk.matchAll(/_fillSignersPrivateKey\([^)]*?,\s*(\d+),/g)].map((m: RegExpExecArray) =>
+    Number(m[1]),
+  );
   assert.ok(sdkCounts.length >= 2, 'expected the js-sdk to populate both the coprocessor and kms maps');
   assert.ok(
-    sdkCounts.every((count) => count === sdkCounts[0]),
+    sdkCounts.every((count: number) => count === sdkCounts[0]),
     'js-sdk uses different signer counts for coprocessor vs kms',
   );
   assert.equal(
     sdkCounts[0],
-    countAddresses(read(HOST_COPROCESSOR_SIGNERS_PATH), 'DEFAULT_COPROCESSOR_ADDRESSES'),
+    _countAddresses(_read(HOST_COPROCESSOR_SIGNERS_PATH), 'DEFAULT_COPROCESSOR_ADDRESSES'),
     'coprocessor signer count mismatch',
   );
   assert.equal(
     sdkCounts[0],
-    countAddresses(read(HOST_KMS_SIGNERS_PATH), 'DEFAULT_KMS_NODE_ADDRESSES'),
+    _countAddresses(_read(HOST_KMS_SIGNERS_PATH), 'DEFAULT_KMS_NODE_ADDRESSES'),
     'kms signer count mismatch',
   );
 });

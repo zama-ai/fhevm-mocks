@@ -1,3 +1,5 @@
+import type { AddressName } from '../internal/constants.ts';
+import type { Artifact, HexString, TargetContract } from '../internal/generateTemplates.ts';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,16 +19,8 @@ import {
   PACKAGE_ROOT_ABS_PATH,
   PKG_DIR_ABS_PATH,
   ZAMA_LOCAL_CONFIG,
-  type AddressName,
 } from '../internal/constants.ts';
-import {
-  PATCH_SITES_PATH,
-  patchSiteCounts,
-  TARGET_CONTRACTS,
-  artifactPathFor,
-  type Artifact,
-  type HexString,
-} from '../internal/generateTemplates.ts';
+import { PATCH_SITES_PATH, patchSiteCounts, TARGET_CONTRACTS, artifactPathFor } from '../internal/generateTemplates.ts';
 import { normalizeHex, readJson } from '../internal/utils.ts';
 import { derivePlaceholder } from '../internal/generatePlaceholders.ts';
 import {
@@ -41,12 +35,12 @@ import {
 } from '../internal/generateComputeAddressesScript.ts';
 
 type Template = {
-  contractName: string;
-  sourcePath: string;
-  artifactPath: string;
-  bytecode: HexString;
-  deployedBytecode: HexString;
-  addressReferences: Partial<
+  readonly contractName: string;
+  readonly sourcePath: string;
+  readonly artifactPath: string;
+  readonly bytecode: HexString;
+  readonly deployedBytecode: HexString;
+  readonly addressReferences: Partial<
     Record<
       AddressName,
       {
@@ -78,38 +72,38 @@ const CONFIG_PATH = `${PACKAGE_ROOT_ABS_PATH}/internal/placeholders/addresses.so
  */
 const ALTERNATE_ADDRESSES = Object.fromEntries(
   // 70..99 → exactly 40 digits when repeated 20 times. Ample: the largest generation has 10 addresses.
-  ADDRESS_NAMES.map((name, index) => [name, `0x${String(70 + index).repeat(20)}`]),
+  ADDRESS_NAMES.map((name: AddressName, index: number) => [name, `0x${String(70 + index).repeat(20)}`]),
 ) as Record<AddressName, HexString>;
 
-function lowerHex(value: HexString): HexString {
+function _lowerHex(value: HexString): HexString {
   return `0x${normalizeHex(value, 'hex value')}`;
 }
 
-function readTemplate(contractName: string): Template {
+function _readTemplate(contractName: string): Template {
   return readJson<Template>(`${PKG_DIR_ABS_PATH}/templates/${contractName}.json`);
 }
 
-function readArtifact(target: (typeof TARGET_CONTRACTS)[number]): Artifact {
+function _readArtifact(target: (typeof TARGET_CONTRACTS)[number]): Artifact {
   return readJson<Artifact>(artifactPathFor(target));
 }
 
-function addressesFromTemplate(template: Template): Record<AddressName, HexString> {
+function _addressesFromTemplate(template: Template): Record<AddressName, HexString> {
   const addresses = {} as Record<AddressName, HexString>;
 
   for (const name of ADDRESS_NAMES) {
-    addresses[name] = getAddressReference(template, name).placeholder;
+    addresses[name] = _getAddressReference(template, name).placeholder;
   }
 
   return addresses;
 }
 
-function getAddressReference(template: Template, name: AddressName): TemplateAddressReference {
+function _getAddressReference(template: Template, name: AddressName): TemplateAddressReference {
   const reference = template.addressReferences[name];
   assert.ok(reference, `${template.contractName} template is missing ${name}`);
   return reference;
 }
 
-function patchBytecode(
+function _patchBytecode(
   template: Template,
   field: 'bytecode' | 'deployedBytecode',
   addresses: Record<AddressName, HexString>,
@@ -118,7 +112,7 @@ function patchBytecode(
   let hex = normalizeHex(template[field], `${template.contractName}.${field}`);
 
   for (const name of ADDRESS_NAMES) {
-    const reference = getAddressReference(template, name);
+    const reference = _getAddressReference(template, name);
     const placeholder = normalizeHex(reference.placeholder, `${template.contractName}.${name}.placeholder`);
     const replacement = normalizeHex(addresses[name], `${name} replacement`);
 
@@ -139,10 +133,12 @@ function patchBytecode(
   return `0x${hex}`;
 }
 
-function addressConfigSource(addresses: Record<AddressName, HexString>): string {
+function _addressConfigSource(addresses: Record<AddressName, HexString>): string {
   // Rendered from ADDRESS_NAMES, not one line per address: this used to spell all ten out, so a new host
   // address produced `address(undefined)` in generated Solidity rather than a compile error here.
-  const constants = ADDRESS_NAMES.map((name) => `address constant ${name} = address(${addresses[name]});`).join('\n');
+  const constants = ADDRESS_NAMES.map(
+    (name: AddressName) => `address constant ${name} = address(${addresses[name]});`,
+  ).join('\n');
   return `// SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
@@ -150,35 +146,42 @@ ${constants}
 `;
 }
 
-function run(command: string, args: string[]): void {
+function _run(command: string, args: string[]): void {
   try {
-    execFileSync(command, args, { cwd: PACKAGE_ROOT_ABS_PATH, encoding: 'utf8', stdio: 'pipe' });
+    execFileSync(command, args, {
+      cwd: PACKAGE_ROOT_ABS_PATH,
+      encoding: 'utf8',
+      stdio: 'pipe',
+    });
   } catch (error) {
-    const failure = error as { stdout?: string; stderr?: string };
+    const failure = error as {
+      stdout?: string;
+      stderr?: string;
+    };
     throw new Error(`${command} ${args.join(' ')} failed\n${failure.stdout ?? ''}${failure.stderr ?? ''}`, {
       cause: error,
     });
   }
 }
 
-function forge(args: string[]): void {
-  run('forge', args);
+function _forge(args: string[]): void {
+  _run('forge', args);
 }
 
-function restoreConfigAndGeneratedArtifacts(originalConfig: string): void {
+function _restoreConfigAndGeneratedArtifacts(originalConfig: string): void {
   writeFileSync(CONFIG_PATH, originalConfig);
-  forge(['clean']);
-  forge(['build']);
-  run(process.execPath, ['internal/generateTemplates.ts']);
+  _forge(['clean']);
+  _forge(['build']);
+  _run(process.execPath, ['internal/generateTemplates.ts']);
 }
 
 void test('patching templates with their original addresses is an identity operation', () => {
   for (const target of TARGET_CONTRACTS) {
-    const template = readTemplate(target.contractName);
-    const originalAddresses = addressesFromTemplate(template);
+    const template = _readTemplate(target.contractName);
+    const originalAddresses = _addressesFromTemplate(template);
 
-    assert.equal(patchBytecode(template, 'bytecode', originalAddresses), lowerHex(template.bytecode));
-    assert.equal(patchBytecode(template, 'deployedBytecode', originalAddresses), lowerHex(template.deployedBytecode));
+    assert.equal(_patchBytecode(template, 'bytecode', originalAddresses), _lowerHex(template.bytecode));
+    assert.equal(_patchBytecode(template, 'deployedBytecode', originalAddresses), _lowerHex(template.deployedBytecode));
   }
 });
 
@@ -186,27 +189,27 @@ void test('patched templates match a Forge build compiled with different config 
   const originalConfig = readFileSync(CONFIG_PATH, 'utf8');
 
   try {
-    writeFileSync(CONFIG_PATH, addressConfigSource(ALTERNATE_ADDRESSES));
-    forge(['clean']);
-    forge(['build']);
+    writeFileSync(CONFIG_PATH, _addressConfigSource(ALTERNATE_ADDRESSES));
+    _forge(['clean']);
+    _forge(['build']);
 
     for (const target of TARGET_CONTRACTS) {
-      const template = readTemplate(target.contractName);
-      const artifact = readArtifact(target);
+      const template = _readTemplate(target.contractName);
+      const artifact = _readArtifact(target);
 
       assert.equal(
-        patchBytecode(template, 'bytecode', ALTERNATE_ADDRESSES),
-        lowerHex(artifact.bytecode.object),
+        _patchBytecode(template, 'bytecode', ALTERNATE_ADDRESSES),
+        _lowerHex(artifact.bytecode.object),
         `${target.contractName} bytecode should match alternate-address Forge output`,
       );
       assert.equal(
-        patchBytecode(template, 'deployedBytecode', ALTERNATE_ADDRESSES),
-        lowerHex(artifact.deployedBytecode.object),
+        _patchBytecode(template, 'deployedBytecode', ALTERNATE_ADDRESSES),
+        _lowerHex(artifact.deployedBytecode.object),
         `${target.contractName} deployedBytecode should match alternate-address Forge output`,
       );
     }
   } finally {
-    restoreConfigAndGeneratedArtifacts(originalConfig);
+    _restoreConfigAndGeneratedArtifacts(originalConfig);
   }
 });
 
@@ -226,26 +229,29 @@ void test('patched templates match a Forge build compiled with different config 
  */
 const ORDER_PRESERVING_ADDRESSES = ((): Record<AddressName, HexString> => {
   const canonical = localHostAddresses().byName;
-  const ascending = [...ADDRESS_NAMES].sort((left, right) =>
+  const ascending = [...ADDRESS_NAMES].sort((left: AddressName, right: AddressName) =>
     BigInt(canonical[left]) < BigInt(canonical[right]) ? -1 : 1,
   );
   // 11..20 → two digits each, so twenty repeats is exactly 40 hex digits and the values ascend with the
   // index. Assigning them in canonical order is what preserves the order.
-  return Object.fromEntries(ascending.map((name, index) => [name, `0x${String(11 + index).repeat(20)}`])) as Record<
-    AddressName,
-    HexString
-  >;
+  return Object.fromEntries(
+    ascending.map((name: AddressName, index: number) => [name, `0x${String(11 + index).repeat(20)}`]),
+  ) as Record<AddressName, HexString>;
 })();
 
-/** `NAME_UPGRADE_SITES` from the committed generated file. */
-function upgradeSites(source: string, enumMember: string): string {
+/**
+ * `NAME_UPGRADE_SITES` from the committed generated file.
+ */
+function _upgradeSites(source: string, enumMember: string): string {
   const found = new RegExp(`${enumMember.toUpperCase()}_UPGRADE_SITES =\\s*hex"([0-9a-f]*)"`).exec(source);
   assert.ok(found !== null, `${enumMember}_UPGRADE_SITES missing from LocalHostBytecode.sol`);
   return found[1] ?? '';
 }
 
-/** The TS twin of `LibHostUpgradeCode.patch`, kept here so the test does not ask the code under test. */
-function patchUpgradeBlob(hex: string, sites: string, addresses: Record<AddressName, HexString>): string {
+/**
+ * The TS twin of `LibHostUpgradeCode.patch`, kept here so the test does not ask the code under test.
+ */
+function _patchUpgradeBlob(hex: string, sites: string, addresses: Record<AddressName, HexString>): string {
   let patched = hex;
   for (let at = 0; at < sites.length; at += 10) {
     const role = Number.parseInt(sites.slice(at, at + 2), 16);
@@ -265,12 +271,12 @@ void test('upgrade blobs patched to an address set match a Forge build compiled 
   const originalConfig = readFileSync(CONFIG_PATH, 'utf8');
 
   try {
-    writeFileSync(CONFIG_PATH, addressConfigSource(ORDER_PRESERVING_ADDRESSES));
-    forge(['clean']);
-    forge(['build']);
+    writeFileSync(CONFIG_PATH, _addressConfigSource(ORDER_PRESERVING_ADDRESSES));
+    _forge(['clean']);
+    _forge(['build']);
 
     const source = readFileSync(LOCAL_HOST_BYTECODE_PATH, 'utf8');
-    const blobs = declaredBlobs(source);
+    const blobs = _declaredBlobs(source);
 
     for (const target of UPGRADE_IMPLEMENTATIONS) {
       const blob = blobs.get(`${target.enumMember.toUpperCase()}_UPGRADE`);
@@ -281,13 +287,13 @@ void test('upgrade blobs patched to an address set match a Forge build compiled 
       );
 
       assert.equal(
-        patchUpgradeBlob(blob.hex, upgradeSites(source, target.enumMember), ORDER_PRESERVING_ADDRESSES),
+        _patchUpgradeBlob(blob.hex, _upgradeSites(source, target.enumMember), ORDER_PRESERVING_ADDRESSES),
         normalizeHex(artifact.bytecode.object, 'bytecode'),
         `${target.contractName}: patching the shipped blob must reproduce a build compiled with those addresses`,
       );
     }
   } finally {
-    restoreConfigAndGeneratedArtifacts(originalConfig);
+    _restoreConfigAndGeneratedArtifacts(originalConfig);
   }
 });
 
@@ -299,7 +305,7 @@ void test('patch-site counts match the committed baseline', () => {
   const baseline = readJson<Record<string, Record<string, number>>>(PATCH_SITES_PATH);
   const live: Record<string, Record<string, number>> = {};
   for (const target of TARGET_CONTRACTS) {
-    live[target.contractName] = patchSiteCounts(readTemplate(target.contractName).addressReferences);
+    live[target.contractName] = patchSiteCounts(_readTemplate(target.contractName).addressReferences);
   }
 
   const drift: string[] = [];
@@ -351,7 +357,7 @@ void test('template patching reproduces a Forge build compiled against a fresh h
   const originalRemappings = readFileSync(remappingsPath, 'utf8');
 
   const freshAddresses = Object.fromEntries(
-    ADDRESS_NAMES.map((name) => [name, derivePlaceholder(`altconfig.${name}`)]),
+    ADDRESS_NAMES.map((name: AddressName) => [name, derivePlaceholder(`altconfig.${name}`)]),
   ) as Record<AddressName, HexString>;
 
   // Distinct values, or a wrong-offset patch could be masked by a coincidental match.
@@ -359,35 +365,38 @@ void test('template patching reproduces a Forge build compiled against a fresh h
 
   try {
     mkdirSync(tmpDir, { recursive: true });
-    writeFileSync(join(tmpDir, 'addresses.sol'), addressConfigSource(freshAddresses));
+    writeFileSync(join(tmpDir, 'addresses.sol'), _addressConfigSource(freshAddresses));
     writeFileSync(
       remappingsPath,
-      originalRemappings.replace(/^fhevm-config-[^=]+=.*$/m, (line) => {
+      originalRemappings.replace(/^fhevm-config-[^=]+=.*$/m, (line: string) => {
         const prefix = line.split('=')[0];
         return `${prefix ?? ''}=test/.tmp-altconfig/`;
       }),
     );
 
-    forge(['build', '--out', tmpOut]);
+    _forge(['build', '--out', tmpOut]);
 
     for (const target of TARGET_CONTRACTS) {
-      const template = readTemplate(target.contractName);
+      const template = _readTemplate(target.contractName);
       const artifact = readJson<Artifact>(join(tmpOut, basename(target.sourcePath), `${target.contractName}.json`));
 
       assert.equal(
-        patchBytecode(template, 'bytecode', freshAddresses),
-        lowerHex(artifact.bytecode.object),
+        _patchBytecode(template, 'bytecode', freshAddresses),
+        _lowerHex(artifact.bytecode.object),
         `${target.contractName}: patched template bytecode must equal the fresh-config Forge build`,
       );
       assert.equal(
-        patchBytecode(template, 'deployedBytecode', freshAddresses),
-        lowerHex(artifact.deployedBytecode.object),
+        _patchBytecode(template, 'deployedBytecode', freshAddresses),
+        _lowerHex(artifact.deployedBytecode.object),
         `${target.contractName}: patched template deployedBytecode must equal the fresh-config Forge build`,
       );
     }
   } finally {
     writeFileSync(remappingsPath, originalRemappings);
-    rmSync(tmpDir, { recursive: true, force: true });
+    rmSync(tmpDir, {
+      recursive: true,
+      force: true,
+    });
   }
 });
 
@@ -395,12 +404,14 @@ void test('template patching reproduces a Forge build compiled against a fresh h
 // pkg/src/generated/LocalHostBytecode.sol
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Reads the address block the generator writes into the header as `///   NAME = 0x…`. */
-function declaredAddresses(source: string): Record<AddressName, HexString> {
+/**
+ * Reads the address block the generator writes into the header as `///   NAME = 0x…`.
+ */
+function _declaredAddresses(source: string): Record<AddressName, HexString> {
   // Partial, not a cast to the full record: the values come from a regex over a generated file, so
   // "every name is present" is exactly what this has to check rather than assume.
   const parsed = new Map<string, HexString>(
-    [...source.matchAll(/^\/\/\/\s+([A-Z_]+_ADDRESS) = (0x[0-9a-fA-F]{40})$/gm)].map((match) => [
+    [...source.matchAll(/^\/\/\/\s+([A-Z_]+_ADDRESS) = (0x[0-9a-fA-F]{40})$/gm)].map((match: RegExpExecArray) => [
       match[1] ?? '',
       (match[2] ?? '') as HexString,
     ]),
@@ -415,11 +426,28 @@ function declaredAddresses(source: string): Record<AddressName, HexString> {
   return declared;
 }
 
-/** Reads every `bytes constant NAME_(CREATION|RUNTIME)_CODE = hex"…";` declaration. */
-function declaredBlobs(source: string): Map<string, { readonly suffix: string; readonly hex: HexString }> {
-  const blobs = new Map<string, { readonly suffix: string; readonly hex: HexString }>();
+/**
+ * Reads every `bytes constant NAME_(CREATION|RUNTIME)_CODE = hex"…";` declaration.
+ */
+function _declaredBlobs(source: string): Map<
+  string,
+  {
+    readonly suffix: string;
+    readonly hex: HexString;
+  }
+> {
+  const blobs = new Map<
+    string,
+    {
+      readonly suffix: string;
+      readonly hex: HexString;
+    }
+  >();
   for (const match of source.matchAll(/bytes constant ([A-Z0-9_]+)_(CREATION|RUNTIME)_CODE\s*=\s*hex"([0-9a-f]*)";/g)) {
-    blobs.set(match[1] ?? '', { suffix: match[2] ?? '', hex: (match[3] ?? '') as HexString });
+    blobs.set(match[1] ?? '', {
+      suffix: match[2] ?? '',
+      hex: (match[3] ?? '') as HexString,
+    });
   }
   return blobs;
 }
@@ -427,7 +455,7 @@ function declaredBlobs(source: string): Map<string, { readonly suffix: string; r
 void test('LocalHostBytecode.sol declares the ZamaConfig localhost addresses', () => {
   // Rules 15 and 17. The generator asserts this too, but the committed file is what ships: if it were
   // produced with a different mnemonic or start nonce, every ZamaConfig consumer would talk to nothing.
-  const declared = declaredAddresses(readFileSync(LOCAL_HOST_BYTECODE_PATH, 'utf8'));
+  const declared = _declaredAddresses(readFileSync(LOCAL_HOST_BYTECODE_PATH, 'utf8'));
 
   assert.equal(declared.ACL_ADDRESS.toLowerCase(), ZAMA_LOCAL_CONFIG.aclAddress.toLowerCase());
   assert.equal(declared.FHEVM_EXECUTOR_ADDRESS.toLowerCase(), ZAMA_LOCAL_CONFIG.fhevmExecutorAddress.toLowerCase());
@@ -450,15 +478,30 @@ void test('LocalHostBytecode.sol declares the ZamaConfig localhost addresses', (
  * which is what proves the generator read a different artifact instead of silently duplicating one.
  * That they are marker-free is covered by the sweep over every blob at the end of this test.
  */
-const FORGE_BLOBS: ReadonlyArray<{ readonly constantName: string; readonly standardOf: string }> = [
-  { constantName: 'CLEARTEXT_FORGE_ARITHMETIC', standardOf: 'CLEARTEXT_ARITHMETIC' },
-  { constantName: 'CLEARTEXT_FORGE_FHEVM_EXECUTOR', standardOf: 'CLEARTEXT_FHEVM_EXECUTOR' },
-  { constantName: 'CLEARTEXT_FORGE_ACL', standardOf: 'CLEARTEXT_ACL' },
-  { constantName: 'CLEARTEXT_FORGE_HCU_LIMIT', standardOf: 'CLEARTEXT_HCU_LIMIT' },
+const FORGE_BLOBS: ReadonlyArray<{
+  readonly constantName: string;
+  readonly standardOf: string;
+}> = [
+  {
+    constantName: 'CLEARTEXT_FORGE_ARITHMETIC',
+    standardOf: 'CLEARTEXT_ARITHMETIC',
+  },
+  {
+    constantName: 'CLEARTEXT_FORGE_FHEVM_EXECUTOR',
+    standardOf: 'CLEARTEXT_FHEVM_EXECUTOR',
+  },
+  {
+    constantName: 'CLEARTEXT_FORGE_ACL',
+    standardOf: 'CLEARTEXT_ACL',
+  },
+  {
+    constantName: 'CLEARTEXT_FORGE_HCU_LIMIT',
+    standardOf: 'CLEARTEXT_HCU_LIMIT',
+  },
 ];
 
 void test('LocalHostBytecode.sol carries the Forge cleartext variants alongside the standard blobs', () => {
-  const blobs = declaredBlobs(readFileSync(LOCAL_HOST_BYTECODE_PATH, 'utf8'));
+  const blobs = _declaredBlobs(readFileSync(LOCAL_HOST_BYTECODE_PATH, 'utf8'));
 
   for (const { constantName, standardOf } of FORGE_BLOBS) {
     const forgeBlob = blobs.get(constantName);
@@ -481,13 +524,13 @@ void test('address patch sites are inline operands, except the committed pooled 
   const measured: Record<string, Partial<Record<AddressName, number>>> = {};
 
   for (const target of TARGET_CONTRACTS) {
-    const template = readTemplate(target.contractName);
+    const template = _readTemplate(target.contractName);
     const field = CODE_KIND[target.contractName] === 'runtime' ? 'deployedBytecode' : 'bytecode';
     const offsetField = field === 'bytecode' ? 'bytecodeOffsets' : 'deployedBytecodeOffsets';
     const hex = normalizeHex(template[field], `${target.contractName}.${field}`);
 
     for (const name of ADDRESS_NAMES) {
-      const { pooled } = classifyAddressSites(hex, getAddressReference(template, name)[offsetField]);
+      const { pooled } = classifyAddressSites(hex, _getAddressReference(template, name)[offsetField]);
       if (pooled > 0) (measured[target.contractName] ??= {})[name] = pooled;
     }
   }
@@ -504,8 +547,8 @@ void test('address patch sites are inline operands, except the committed pooled 
 
 void test('only the exempted contracts can have their constant table reordered', () => {
   const canReorder = Object.entries(EXPECTED_POOLED_SITES)
-    .filter(([, counts]) => canPoolReorder(counts))
-    .map(([contractName]) => contractName)
+    .filter(([, counts]: [string, Readonly<Partial<Record<AddressName, number>>>]) => canPoolReorder(counts))
+    .map(([contractName]: [string, Readonly<Partial<Record<AddressName, number>>>]) => contractName)
     .sort();
 
   assert.deepEqual(
@@ -524,8 +567,8 @@ void test('LocalHostBytecode.sol blobs equal the committed templates patched wit
   // Skips the contracts whose constant table can be reordered by substitution, where byte-identity is
   // not achievable at all; the test below covers those with the strongest property that still holds.
   const source = readFileSync(LOCAL_HOST_BYTECODE_PATH, 'utf8');
-  const declared = declaredAddresses(source);
-  const blobs = declaredBlobs(source);
+  const declared = _declaredAddresses(source);
+  const blobs = _declaredBlobs(source);
 
   assert.equal(
     blobs.size,
@@ -556,10 +599,10 @@ void test('LocalHostBytecode.sol blobs equal the committed templates patched wit
     if (POOL_REORDER_EXEMPT[target.contractName] !== undefined) continue;
 
     const field = kind === 'runtime' ? 'deployedBytecode' : 'bytecode';
-    // `hex"…"` literals carry no 0x prefix; patchBytecode returns one.
+    // `hex"…"` literals carry no 0x prefix; _patchBytecode returns one.
     assert.equal(
       `0x${blob.hex}`,
-      patchBytecode(readTemplate(target.contractName), field, declared),
+      _patchBytecode(_readTemplate(target.contractName), field, declared),
       `${constantName}_${blob.suffix}_CODE must equal its template patched with the localhost addresses`,
     );
   }
@@ -579,34 +622,36 @@ void test('an exempted contract carries exactly the same address constants as a 
   // differ. That still catches an address dropped, duplicated, or written with the wrong value —
   // everything except the permutation the compiler is entitled to choose.
   const source = readFileSync(LOCAL_HOST_BYTECODE_PATH, 'utf8');
-  const declared = declaredAddresses(source);
-  const blobs = declaredBlobs(source);
+  const declared = _declaredAddresses(source);
+  const blobs = _declaredBlobs(source);
 
   for (const contractName of Object.keys(POOL_REORDER_EXEMPT)) {
-    const target = TARGET_CONTRACTS.find((candidate) => candidate.contractName === contractName);
+    const target = TARGET_CONTRACTS.find((candidate: TargetContract) => candidate.contractName === contractName);
     assert.ok(target, `${contractName} is exempted but is not a target contract`);
 
     const blob = blobs.get(CONSTANT_NAMES[target.contractName]);
     assert.ok(blob !== undefined, `${contractName} missing from LocalHostBytecode.sol`);
 
     const field = CODE_KIND[target.contractName] === 'runtime' ? 'deployedBytecode' : 'bytecode';
-    const patched = normalizeHex(patchBytecode(readTemplate(contractName), field, declared), 'patched');
+    const patched = normalizeHex(_patchBytecode(_readTemplate(contractName), field, declared), 'patched');
 
     assert.equal(blob.hex.length, patched.length, `${contractName}: patched and compiled differ in LENGTH`);
 
     for (const name of ADDRESS_NAMES) {
       const address = normalizeHex(declared[name], name).toLowerCase();
       assert.equal(
-        occurrences(blob.hex, address),
-        occurrences(patched, address),
+        _occurrences(blob.hex, address),
+        _occurrences(patched, address),
         `${contractName}: ${name} appears a different number of times in the patched and compiled code`,
       );
     }
   }
 });
 
-/** Non-overlapping occurrences of `needle` in `haystack`. */
-function occurrences(haystack: string, needle: string): number {
+/**
+ * Non-overlapping occurrences of `needle` in `haystack`.
+ */
+function _occurrences(haystack: string, needle: string): number {
   let count = 0;
   for (let i = haystack.indexOf(needle); i !== -1; i = haystack.indexOf(needle, i + needle.length)) count++;
   return count;
@@ -638,7 +683,7 @@ void test('generated interfaces cover every target and share one FheType', () =>
   }
 
   assert.equal(
-    readdirSync(interfaceDir).filter((name) => name.endsWith('.sol')).length,
+    readdirSync(interfaceDir).filter((name: string) => name.endsWith('.sol')).length,
     TARGET_CONTRACTS.length + AUTHENTIC_CONTRACTS.length,
     'no stale interfaces left behind',
   );
@@ -736,7 +781,7 @@ void test('LocalHostAddresses.sol agrees with the derivation and with LocalHostB
   }
 
   // Every nonce of the sequence is documented, and each named row carries that address.
-  nonceSequence.forEach((address, nonce) => {
+  nonceSequence.forEach((address: string, nonce: number) => {
     assert.ok(source.includes(address), `nonce ${String(nonce)} address ${address} missing from the order table`);
   });
   for (const name of ADDRESS_NAMES) {
@@ -744,7 +789,7 @@ void test('LocalHostAddresses.sol agrees with the derivation and with LocalHostB
   }
 
   // Same address set as the bytecode file's header — the halves must not drift apart.
-  const fromBytecode = declaredAddresses(readFileSync(LOCAL_HOST_BYTECODE_PATH, 'utf8'));
+  const fromBytecode = _declaredAddresses(readFileSync(LOCAL_HOST_BYTECODE_PATH, 'utf8'));
   for (const name of ADDRESS_NAMES) {
     assert.equal(fromBytecode[name].toLowerCase(), byName[name].toLowerCase(), `${name} across the two files`);
   }
@@ -780,7 +825,9 @@ void test('verify DEFAULT_MAY_CHANGE matches the proxies updateV13ToV14 re-point
   const upgradeSrc = readFileSync(join(PACKAGE_ROOT_ABS_PATH, 'pkg', 'ts', 'upgrade.ts'), 'utf8');
   const verifySrc = readFileSync(join(PACKAGE_ROOT_ABS_PATH, 'pkg', 'ts', 'verify.ts'), 'utf8');
 
-  const repointed = [...upgradeSrc.matchAll(/^\s+contractName: '([A-Za-z]+)',$/gm)].map((m) => m[1] ?? '');
+  const repointed = [...upgradeSrc.matchAll(/^\s+contractName: '([A-Za-z]+)',$/gm)].map(
+    (m: RegExpExecArray) => m[1] ?? '',
+  );
   assert.ok(repointed.length >= 5, `parsed only ${repointed.length} upgrade targets — the parser is broken`);
 
   // The proxies the upgrade CREATES rather than re-points. Named here rather than inferred, because the
@@ -789,13 +836,13 @@ void test('verify DEFAULT_MAY_CHANGE matches the proxies updateV13ToV14 re-point
 
   const block = verifySrc.slice(verifySrc.indexOf('DEFAULT_MAY_CHANGE'));
   const exempted = [...block.slice(0, block.indexOf('];')).matchAll(/'([A-Za-z]+)\.getVersion'/g)].map(
-    (m) => m[1] ?? '',
+    (m: RegExpExecArray) => m[1] ?? '',
   );
   assert.ok(exempted.length > 0, 'parsed no getVersion exemptions out of DEFAULT_MAY_CHANGE');
 
   assert.deepEqual(
     [...exempted].sort(),
-    repointed.filter((name) => !created.has(name)).sort(),
+    repointed.filter((name: string) => !created.has(name)).sort(),
     'DEFAULT_MAY_CHANGE and upgrade.ts disagree about which proxies get re-pointed.\n' +
       'A proxy re-pointed without being exempted makes verify fail on a correct upgrade; one exempted\n' +
       'without being re-pointed makes verify fail its own "exemptions were used" check.',

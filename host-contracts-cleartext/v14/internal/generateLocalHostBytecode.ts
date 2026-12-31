@@ -28,6 +28,8 @@
 // normal out/ are all left untouched. `--force` gives a clean recompile without `forge clean` deleting
 // the harness's build artifacts as a side effect.
 
+import type { ContractName, AddressName } from './constants.ts';
+import type { DerivedSigner, SignerSet } from './generateSigners.ts';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { getContractAddress } from 'viem';
@@ -56,7 +58,6 @@ import {
 import {
   ADDRESS_NAMES,
   CONSTANT_NAMES,
-  type ContractName,
   DEPLOYER_ADDRESS_INDEX,
   DEPLOYER_START_NONCE,
   MNEMONIC,
@@ -66,7 +67,6 @@ import {
   NONCE_LABEL,
   NONCE_OFFSET,
   UNNAMED_NONCE_CONTRACTS,
-  type AddressName,
 } from './constants.ts';
 import { fhevmConfigRemappingPrefix } from './configRemapping.ts';
 import { SIGNER_SETS, deriveSigners } from './generateSigners.ts';
@@ -176,10 +176,22 @@ const FORGE_VARIANTS: ReadonlyArray<{
  * that nothing checks. Generated from the same artifacts as everything else, they cannot drift.
  */
 export const AUTHENTIC_CONTRACTS = [
-  { contractName: 'ACL', sourcePath: 'src/contracts/ACL.sol' },
-  { contractName: 'FHEVMExecutor', sourcePath: 'src/contracts/FHEVMExecutor.sol' },
-  { contractName: 'InputVerifier', sourcePath: 'src/contracts/InputVerifier.sol' },
-  { contractName: 'KMSVerifier', sourcePath: 'src/contracts/KMSVerifier.sol' },
+  {
+    contractName: 'ACL',
+    sourcePath: 'src/contracts/ACL.sol',
+  },
+  {
+    contractName: 'FHEVMExecutor',
+    sourcePath: 'src/contracts/FHEVMExecutor.sol',
+  },
+  {
+    contractName: 'InputVerifier',
+    sourcePath: 'src/contracts/InputVerifier.sol',
+  },
+  {
+    contractName: 'KMSVerifier',
+    sourcePath: 'src/contracts/KMSVerifier.sol',
+  },
 ] as const;
 
 /**
@@ -219,17 +231,45 @@ export const AUTHENTIC_CONTRACTS = [
  * recorded for it.
  */
 export const UPGRADE_IMPLEMENTATIONS = [
-  { enumMember: 'ACL', contractName: 'ACL', sourcePath: 'src/contracts/ACL.sol' },
-  { enumMember: 'FHEVMExecutor', contractName: 'FHEVMExecutor', sourcePath: 'src/contracts/FHEVMExecutor.sol' },
-  { enumMember: 'KMSVerifier', contractName: 'KMSVerifier', sourcePath: 'src/contracts/KMSVerifier.sol' },
-  { enumMember: 'InputVerifier', contractName: 'InputVerifier', sourcePath: 'src/contracts/InputVerifier.sol' },
-  { enumMember: 'HCULimit', contractName: 'HCULimit', sourcePath: 'src/contracts/HCULimit.sol' },
+  {
+    enumMember: 'ACL',
+    contractName: 'ACL',
+    sourcePath: 'src/contracts/ACL.sol',
+  },
+  {
+    enumMember: 'FHEVMExecutor',
+    contractName: 'FHEVMExecutor',
+    sourcePath: 'src/contracts/FHEVMExecutor.sol',
+  },
+  {
+    enumMember: 'KMSVerifier',
+    contractName: 'KMSVerifier',
+    sourcePath: 'src/contracts/KMSVerifier.sol',
+  },
+  {
+    enumMember: 'InputVerifier',
+    contractName: 'InputVerifier',
+    sourcePath: 'src/contracts/InputVerifier.sol',
+  },
+  {
+    enumMember: 'HCULimit',
+    contractName: 'HCULimit',
+    sourcePath: 'src/contracts/HCULimit.sol',
+  },
   // APPENDED, never inserted: the enum's order is the ABI of every table below it. These two joined
   // once the upgrade op list was written down — `ProtocolConfig` bakes in the ACL and `KMSGeneration`
   // bakes in both the ACL and `ProtocolConfig`, so neither can be deployed beside a remote stack
   // unpatched, and the <vN-1> -> <vN> upgrade re-points both.
-  { enumMember: 'ProtocolConfig', contractName: 'ProtocolConfig', sourcePath: 'src/contracts/ProtocolConfig.sol' },
-  { enumMember: 'KMSGeneration', contractName: 'KMSGeneration', sourcePath: 'src/contracts/KMSGeneration.sol' },
+  {
+    enumMember: 'ProtocolConfig',
+    contractName: 'ProtocolConfig',
+    sourcePath: 'src/contracts/ProtocolConfig.sol',
+  },
+  {
+    enumMember: 'KMSGeneration',
+    contractName: 'KMSGeneration',
+    sourcePath: 'src/contracts/KMSGeneration.sol',
+  },
   // The cleartext implementations, so a forked REAL stack can
   // be turned into a cleartext one and answer `plaintexts(handle)` itself. Appended like the two above.
   {
@@ -242,8 +282,16 @@ export const UPGRADE_IMPLEMENTATIONS = [
     contractName: 'CleartextArithmetic',
     sourcePath: 'src/cleartext/CleartextArithmetic.sol',
   },
-  { enumMember: 'CleartextDB', contractName: 'CleartextDB', sourcePath: 'src/cleartext/CleartextDB.sol' },
-  { enumMember: 'CleartextACL', contractName: 'CleartextACL', sourcePath: 'src/cleartext/CleartextACL.sol' },
+  {
+    enumMember: 'CleartextDB',
+    contractName: 'CleartextDB',
+    sourcePath: 'src/cleartext/CleartextDB.sol',
+  },
+  {
+    enumMember: 'CleartextACL',
+    contractName: 'CleartextACL',
+    sourcePath: 'src/cleartext/CleartextACL.sol',
+  },
   {
     enumMember: 'CleartextKMSVerifier',
     contractName: 'CleartextKMSVerifier',
@@ -338,7 +386,7 @@ type Artifact = {
  * because `internal/` cannot import it. See that constant for why the duplication is deliberate and
  * what catches it going stale.
  */
-type LocalHostStack = {
+export type LocalHostStack = {
   /** Inputs to the derivation, echoed back so renderers read one object rather than reaching for module
    * constants — a template mixing the two leaves no way to tell why a value came from where. */
   readonly mnemonic: string;
@@ -352,7 +400,7 @@ type LocalHostStack = {
 };
 
 /** What one run produced, for the caller to report. */
-type LocalHostBytecodeResult = {
+export type LocalHostBytecodeResult = {
   readonly stack: LocalHostStack;
   /** Emitted blob per contract, hex without the 0x prefix. */
   readonly code: ReadonlyMap<ContractName, string>;
@@ -371,10 +419,14 @@ const ZAMA_LOCAL_CONFIG_NAMES: Readonly<Record<keyof typeof ZAMA_LOCAL_CONFIG, A
 
 export function localHostAddresses(): LocalHostStack {
   const deployer = mnemonicToAccount(MNEMONIC, { addressIndex: DEPLOYER_ADDRESS_INDEX }).address;
-  const at = (nonce: bigint): string => getContractAddress({ from: deployer, nonce });
+  const at = (nonce: bigint): string =>
+    getContractAddress({
+      from: deployer,
+      nonce,
+    });
 
   const byName = Object.fromEntries(
-    ADDRESS_NAMES.map((name) => [name, at(DEPLOYER_START_NONCE + NONCE_OFFSET[name])]),
+    ADDRESS_NAMES.map((name: AddressName) => [name, at(DEPLOYER_START_NONCE + NONCE_OFFSET[name])]),
   ) as Record<AddressName, string>;
 
   // Every nonce the sequence consumes, so the deploy order can be labeled rather than assumed. Indexed
@@ -412,7 +464,7 @@ export function localHostAddresses(): LocalHostStack {
 ////////////////////////////////////////////////////////////////////////////////
 
 function _addressConfigSource(byName: Record<AddressName, string>): string {
-  const lines = ADDRESS_NAMES.map((name) => `address constant ${name} = address(${byName[name]});`);
+  const lines = ADDRESS_NAMES.map((name: AddressName) => `address constant ${name} = address(${byName[name]});`);
   return `// SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
@@ -439,9 +491,11 @@ ${lines.join('\n')}
  * carrying no named address are the empty-proxy implementations each proxy is constructed over.
  */
 function _renderAddresses(stack: LocalHostStack): string {
-  const nameByAddress = new Map(ADDRESS_NAMES.map((name) => [stack.byName[name].toLowerCase(), name] as const));
+  const nameByAddress = new Map(
+    ADDRESS_NAMES.map((name: AddressName) => [stack.byName[name].toLowerCase(), name] as const),
+  );
   const order = stack.nonceSequence
-    .map((address, nonce) => {
+    .map((address: string, nonce: number) => {
       const name = nameByAddress.get(address.toLowerCase()) ?? UNNAMED_NONCE_CONTRACTS[nonce];
       if (name === undefined) {
         throw new Error(
@@ -452,7 +506,9 @@ function _renderAddresses(stack: LocalHostStack): string {
       return `///   nonce ${String(nonce).padStart(2)}  ${address}  ${name}`;
     })
     .join('\n');
-  const constants = ADDRESS_NAMES.map((name) => `address constant ${name} = ${stack.byName[name]};`).join('\n');
+  const constants = ADDRESS_NAMES.map((name: AddressName) => `address constant ${name} = ${stack.byName[name]};`).join(
+    '\n',
+  );
 
   // How many ERC-1967 proxies the stack materializes — the arity of every ops array the deploy layers
   // build. Emitted rather than written down: it used to be a literal `9` in six places across four
@@ -461,7 +517,7 @@ function _renderAddresses(stack: LocalHostStack): string {
   //
   // Derived as "named addresses that sit behind a proxy", read off NONCE_LABEL rather than by excluding
   // known names, so a second non-proxy contract (PauserSet is the only one today) is handled with no edit.
-  const proxyCount = ADDRESS_NAMES.filter((name) => NONCE_LABEL[name].startsWith('ERC1967Proxy')).length;
+  const proxyCount = ADDRESS_NAMES.filter((name: AddressName) => NONCE_LABEL[name].startsWith('ERC1967Proxy')).length;
 
   // ^0.8.24, not the model's ^0.8.27: it is the payload's own floor, it is what the harness
   // pins so test/forge/ForgeFhevmDeploy.t.sol can compile these files, and it accepts every consumer 0.8.27 would.
@@ -546,7 +602,7 @@ function _scopedCleartextConstants(): ScopedCleartextConstants {
 function _renderKmsNodeParamsMembers(stringFn: (name: string, values: readonly string[]) => string): string {
   const c = _scopedCleartextConstants();
   const perNode = (make: (n: string) => string): string[] =>
-    Array.from({ length: CLEARTEXT_KMS_NODE_COUNT }, (_unused, index) => make(String(index + 1)));
+    Array.from({ length: CLEARTEXT_KMS_NODE_COUNT }, (_unused: unknown, index: number) => make(String(index + 1)));
   const identity = (n: string): string =>
     `${c.CLEARTEXT_KMS_NODE_MPC_IDENTITY_PREFIX}${n}${c.CLEARTEXT_KMS_NODE_MPC_IDENTITY_INFIX}${n}`;
   return [
@@ -554,7 +610,7 @@ function _renderKmsNodeParamsMembers(stringFn: (name: string, values: readonly s
     '',
     stringFn(
       'kmsStoragePrefixes',
-      perNode((n) => `${c.CLEARTEXT_KMS_NODE_PUBLIC_STORAGE_PREFIX}${n}`),
+      perNode((n: string) => `${c.CLEARTEXT_KMS_NODE_PUBLIC_STORAGE_PREFIX}${n}`),
     ),
     '',
     `    string internal constant KMS_SOFTWARE_VERSION = "${c.CLEARTEXT_KMS_SOFTWARE_VERSION}";`,
@@ -574,11 +630,11 @@ function _renderKmsNodeParamsMembers(stringFn: (name: string, values: readonly s
 
 function _renderBootstrap(): string {
   const pool = (fileName: string): readonly string[] => {
-    const set = SIGNER_SETS.find((candidate) => candidate.fileName === fileName);
+    const set = SIGNER_SETS.find((candidate: SignerSet) => candidate.fileName === fileName);
     if (set === undefined) {
       throw new Error(`No SIGNER_SETS entry named ${fileName} — the signer layout changed.`);
     }
-    return deriveSigners(set).map((signer) => signer.address);
+    return deriveSigners(set).map((signer: DerivedSigner) => signer.address);
   };
 
   const addressFn = (name: string, values: readonly string[], count: number, path: string): string => {
@@ -587,7 +643,7 @@ function _renderBootstrap(): string {
     }
     const body = values
       .slice(0, count)
-      .map((value, index) => `        out[${String(index)}] = ${value};`)
+      .map((value: string, index: number) => `        out[${String(index)}] = ${value};`)
       .join('\n');
     return [
       `    /// @dev ${path}i`,
@@ -599,7 +655,7 @@ function _renderBootstrap(): string {
   };
 
   const stringFn = (name: string, values: readonly string[]): string => {
-    const body = values.map((value, index) => `        out[${String(index)}] = "${value}";`).join('\n');
+    const body = values.map((value: string, index: number) => `        out[${String(index)}] = "${value}";`).join('\n');
     return [
       `    function ${name}() internal pure returns (string[] memory out) {`,
       `        out = new string[](${String(values.length)});`,
@@ -610,11 +666,11 @@ function _renderBootstrap(): string {
 
   const ips = Array.from(
     { length: CLEARTEXT_KMS_NODE_COUNT },
-    (_unused, index) => `${CLEARTEXT_KMS_NODE_IP_ADDRESS_PREFIX}${String(index + 1)}`,
+    (_unused: unknown, index: number) => `${CLEARTEXT_KMS_NODE_IP_ADDRESS_PREFIX}${String(index + 1)}`,
   );
   const urls = Array.from(
     { length: CLEARTEXT_KMS_NODE_COUNT },
-    (_unused, index) => `${CLEARTEXT_KMS_NODE_STORAGE_URL_PREFIX}${String(index + 1)}`,
+    (_unused: unknown, index: number) => `${CLEARTEXT_KMS_NODE_STORAGE_URL_PREFIX}${String(index + 1)}`,
   );
 
   return `// SPDX-License-Identifier: BSD-3-Clause-Clear
@@ -686,9 +742,9 @@ function _constantFor(contractName: ContractName): string {
 function _renderCodeSection(code: ReadonlyMap<ContractName, string>, kind: CodeKind): string {
   const suffix = kind === 'creation' ? 'CREATION_CODE' : 'RUNTIME_CODE';
   return [...code]
-    .filter(([contractName]) => CODE_KIND[contractName] === kind)
+    .filter(([contractName]: [ContractName, string]) => CODE_KIND[contractName] === kind)
     .map(
-      ([contractName, hex]) =>
+      ([contractName, hex]: [ContractName, string]) =>
         `/// @dev ${contractName} ${kind} bytecode (${String(hex.length / 2)} bytes).\n` +
         `bytes constant ${_constantFor(contractName)}_${suffix} =\n    hex"${hex}";`,
     )
@@ -696,6 +752,14 @@ function _renderCodeSection(code: ReadonlyMap<ContractName, string>, kind: CodeK
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+
+type UpgradeTarget = (typeof UPGRADE_IMPLEMENTATIONS)[number];
+
+/** A place of a bytecode that holds an address: its role (an index in `ADDRESS_NAMES`), and its byte offset. */
+type PatchSite = {
+  readonly role: number;
+  readonly offset: number;
+};
 
 /** One entry of the upgrade table: the localhost-patched blob, and where its addresses sit. */
 export type UpgradeImplementation = {
@@ -705,7 +769,9 @@ export type UpgradeImplementation = {
   readonly siteCount: number;
 };
 
-/** Every byte offset at which `marker` occurs in `hex`. Throws on a half-byte hit, which cannot be real. */
+/**
+ * Every byte offset at which `marker` occurs in `hex`. Throws on a half-byte hit, which cannot be real.
+ */
 function _markerOffsets(hex: string, marker: string): number[] {
   const offsets: number[] = [];
   for (let at = hex.indexOf(marker); at !== -1; at = hex.indexOf(marker, at + marker.length)) {
@@ -747,7 +813,7 @@ function _upgradeImplementations(tmpOut: string, stack: LocalHostStack): Map<str
     const placeholderHex = read(PLACEHOLDER_OUT_DIR);
     const localhostHex = read(tmpOut);
 
-    const records: Array<{ readonly role: number; readonly offset: number }> = [];
+    const records: PatchSite[] = [];
 
     for (const [role, name] of ADDRESS_NAMES.entries()) {
       const expected = _markerOffsets(placeholderHex, placeholderFor(name).slice(2).toLowerCase()).length;
@@ -761,24 +827,32 @@ function _upgradeImplementations(tmpOut: string, stack: LocalHostStack): Map<str
             `way the table would be wrong. If out/ is stale, rebuild it with 'npm run compile:forge'.`,
         );
       }
-      for (const offset of found) records.push({ role, offset });
+      for (const offset of found)
+        records.push({
+          role,
+          offset,
+        });
     }
 
     // Belt and braces: a marker in a blob we are about to ship means the localhost config did not reach
     // this build, and every address in it is a value this repository invented.
-    const survivor = ADDRESS_NAMES.map((name) => placeholderFor(name).slice(2).toLowerCase()).find((marker) =>
-      localhostHex.includes(marker),
+    const survivor = ADDRESS_NAMES.map((name: AddressName) => placeholderFor(name).slice(2).toLowerCase()).find(
+      (marker: string) => localhostHex.includes(marker),
     );
     if (survivor !== undefined) {
       throw new Error(`${target.contractName}: placeholder marker 0x${survivor} survived the build.`);
     }
 
-    records.sort((left, right) => left.offset - right.offset);
+    records.sort((left: PatchSite, right: PatchSite) => left.offset - right.offset);
     const sites = records
-      .map(({ role, offset }) => role.toString(16).padStart(2, '0') + offset.toString(16).padStart(8, '0'))
+      .map(({ role, offset }: PatchSite) => role.toString(16).padStart(2, '0') + offset.toString(16).padStart(8, '0'))
       .join('');
 
-    result.set(target.enumMember, { hex: localhostHex, sites, siteCount: records.length });
+    result.set(target.enumMember, {
+      hex: localhostHex,
+      sites,
+      siteCount: records.length,
+    });
   }
 
   return result;
@@ -786,12 +860,16 @@ function _upgradeImplementations(tmpOut: string, stack: LocalHostStack): Map<str
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** The two permanent enums, the per-contract tables, and the lookups that index them. */
+/**
+ * The two permanent enums, the per-contract tables, and the lookups that index them.
+ */
 function _renderUpgradeSection(upgrades: ReadonlyMap<string, UpgradeImplementation>): string {
-  const contractMembers = UPGRADE_IMPLEMENTATIONS.map((target) => `    ${target.enumMember}`).join(',\n');
-  const roleMembers = ADDRESS_NAMES.map((name) => `    ${ADDRESS_ROLE_MEMBERS[name]}`).join(',\n');
+  const contractMembers = UPGRADE_IMPLEMENTATIONS.map((target: UpgradeTarget) => `    ${target.enumMember}`).join(
+    ',\n',
+  );
+  const roleMembers = ADDRESS_NAMES.map((name: AddressName) => `    ${ADDRESS_ROLE_MEMBERS[name]}`).join(',\n');
 
-  const tables = UPGRADE_IMPLEMENTATIONS.map((target) => {
+  const tables = UPGRADE_IMPLEMENTATIONS.map((target: UpgradeTarget) => {
     const entry = upgrades.get(target.enumMember);
     if (entry === undefined) throw new Error(`no upgrade implementation for '${target.enumMember}'`);
     return (
@@ -805,12 +883,12 @@ function _renderUpgradeSection(upgrades: ReadonlyMap<string, UpgradeImplementati
   }).join('\n\n');
 
   const codeBranches = UPGRADE_IMPLEMENTATIONS.map(
-    (target) =>
+    (target: UpgradeTarget) =>
       `        if (contractId == FhevmHostContracts.${target.enumMember}) ` +
       `return ${target.enumMember.toUpperCase()}_UPGRADE_CREATION_CODE;`,
   ).join('\n');
   const siteBranches = UPGRADE_IMPLEMENTATIONS.map(
-    (target) =>
+    (target: UpgradeTarget) =>
       `        if (contractId == FhevmHostContracts.${target.enumMember}) ` +
       `return ${target.enumMember.toUpperCase()}_UPGRADE_SITES;`,
   ).join('\n');
@@ -819,7 +897,8 @@ function _renderUpgradeSection(upgrades: ReadonlyMap<string, UpgradeImplementati
   // the addresses are re-derived from the deployer and nonces on every run, so a hardcoded copy here
   // would be a second source of truth that nothing checks. The import below is what links them.
   const addressBranches = ADDRESS_NAMES.map(
-    (name) => `        if (role == FhevmAddressRole.${ADDRESS_ROLE_MEMBERS[name]}) return LocalHostAddresses.${name};`,
+    (name: AddressName) =>
+      `        if (role == FhevmAddressRole.${ADDRESS_ROLE_MEMBERS[name]}) return LocalHostAddresses.${name};`,
   ).join('\n');
 
   return `/**
@@ -883,19 +962,23 @@ ${addressBranches}
 
 ////////////////////////////////////////////////////////////////////////////////
 
-function _render(
-  stack: LocalHostStack,
-  code: ReadonlyMap<ContractName, string>,
-  forgeCode: ReadonlyMap<string, string>,
-  upgrades: ReadonlyMap<string, UpgradeImplementation>,
-): string {
-  const addressComment = ADDRESS_NAMES.map((name) => `///   ${name} = ${stack.byName[name]}`).join('\n');
+type RenderParameters = {
+  readonly stack: LocalHostStack;
+  readonly code: ReadonlyMap<ContractName, string>;
+  readonly forgeCode: ReadonlyMap<string, string>;
+  readonly upgrades: ReadonlyMap<string, UpgradeImplementation>;
+};
+
+function _render(params: RenderParameters): string {
+  const { stack, code, forgeCode, upgrades } = params;
+
+  const addressComment = ADDRESS_NAMES.map((name: AddressName) => `///   ${name} = ${stack.byName[name]}`).join('\n');
 
   // Named apart and documented here, because the two blobs are otherwise indistinguishable by eye and
   // land in the same file that DeployLocalStack.s.sol imports.
   const forgeSection = [...forgeCode]
     .map(
-      ([constantName, hex]) =>
+      ([constantName, hex]: [string, string]) =>
         `/// @dev ${constantName} creation bytecode (${String(hex.length / 2)} bytes).\n` +
         `bytes constant ${constantName}_CREATION_CODE =\n    hex"${hex}";`,
     )
@@ -951,7 +1034,10 @@ ${_renderUpgradeSection(upgrades)}`;
  */
 function _generateInterfaces(tmpOut: string): readonly string[] {
   const interfaceDir = join(dirname(OUTPUT_PATH), 'interfaces');
-  rmSync(interfaceDir, { recursive: true, force: true });
+  rmSync(interfaceDir, {
+    recursive: true,
+    force: true,
+  });
   mkdirSync(interfaceDir, { recursive: true });
 
   const written: string[] = [];
@@ -960,7 +1046,7 @@ function _generateInterfaces(tmpOut: string): readonly string[] {
     const name = `I${target.contractName}`;
     const body = cast(['interface', artifactPath, '--name', name])
       .split('\n')
-      .filter((line) => !line.startsWith('// SPDX-License-Identifier') && !line.startsWith('pragma solidity'))
+      .filter((line: string) => !line.startsWith('// SPDX-License-Identifier') && !line.startsWith('pragma solidity'))
       .join('\n')
       .trim();
 
@@ -1024,7 +1110,7 @@ export function writeLocalHostBytecode(): LocalHostBytecodeResult {
 
     // Any surviving marker means the remapping did not take effect and we would be shipping
     // placeholder addresses as if they were real ones.
-    const markers = ADDRESS_NAMES.map((name) => placeholderFor(name).slice(2).toLowerCase());
+    const markers = ADDRESS_NAMES.map((name: AddressName) => placeholderFor(name).slice(2).toLowerCase());
 
     for (const target of TARGET_CONTRACTS) {
       const artifactPath = join(tmpOut, basename(target.sourcePath), `${target.contractName}.json`);
@@ -1033,7 +1119,7 @@ export function writeLocalHostBytecode(): LocalHostBytecodeResult {
       const field = kind === 'creation' ? artifact.bytecode : artifact.deployedBytecode;
       const hex = field.object.replace(/^0x/, '').toLowerCase();
 
-      const survivor = markers.find((marker) => hex.includes(marker));
+      const survivor = markers.find((marker: string) => hex.includes(marker));
       if (survivor !== undefined) {
         throw new Error(`${target.contractName}: placeholder marker 0x${survivor} survived the build.`);
       }
@@ -1045,7 +1131,7 @@ export function writeLocalHostBytecode(): LocalHostBytecodeResult {
       const artifactPath = join(tmpOut, basename(variant.sourcePath), `${variant.contractName}.json`);
       const hex = readJson<Artifact>(artifactPath).bytecode.object.replace(/^0x/, '').toLowerCase();
 
-      const survivor = markers.find((marker) => hex.includes(marker));
+      const survivor = markers.find((marker: string) => hex.includes(marker));
       if (survivor !== undefined) {
         throw new Error(`${variant.contractName}: placeholder marker 0x${survivor} survived the build.`);
       }
@@ -1057,13 +1143,25 @@ export function writeLocalHostBytecode(): LocalHostBytecodeResult {
     const upgrades = _upgradeImplementations(tmpOut, stack);
 
     mkdirSync(dirname(OUTPUT_PATH), { recursive: true });
-    writeFileSync(OUTPUT_PATH, _render(stack, code, forgeCode, upgrades), 'utf8');
+    writeFileSync(
+      OUTPUT_PATH,
+      _render({
+        stack,
+        code,
+        forgeCode,
+        upgrades,
+      }),
+      'utf8',
+    );
     writeFileSync(ADDRESSES_OUTPUT_PATH, _renderAddresses(stack), 'utf8');
     writeFileSync(BOOTSTRAP_OUTPUT_PATH, _renderBootstrap(), 'utf8');
     interfaces.push(..._generateInterfaces(tmpOut));
   } finally {
     writeFileSync(REMAPPINGS_PATH, originalRemappings, 'utf8');
-    rmSync(TMP_DIR, { recursive: true, force: true });
+    rmSync(TMP_DIR, {
+      recursive: true,
+      force: true,
+    });
   }
 
   // The emitted files are formatted HERE rather than left to `npm run fmt`: the default profile's `src`
@@ -1072,5 +1170,9 @@ export function writeLocalHostBytecode(): LocalHostBytecodeResult {
   // someone runs `forge fmt pkg/forge` by hand — the result is the same either way.
   forge(['fmt', dirname(OUTPUT_PATH)]);
 
-  return { stack, code, interfaces };
+  return {
+    stack,
+    code,
+    interfaces,
+  };
 }

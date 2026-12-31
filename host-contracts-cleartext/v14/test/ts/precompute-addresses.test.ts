@@ -19,8 +19,10 @@
 //
 // Runs against the installed tarball fixture, so it checks the built package rather than the sources. No
 // node required: `precomputeAddresses` reaches the chain only through the injected `ethUtils`.
-import { precomputeAddresses, type AbstractEthereumUtils } from '../../pkg/ts/index.ts';
-import { getContractAddress, type Address } from 'viem';
+import type { AbstractEthereumUtils } from '../../pkg/ts/index.ts';
+import type { Address } from 'viem';
+import { precomputeAddresses } from '../../pkg/ts/index.ts';
+import { getContractAddress } from 'viem';
 import { expect, test } from 'vitest';
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -55,7 +57,7 @@ const LAYOUT = {
  * an independent oracle for the deploy order, and deriving it from the code under test would turn this
  * file from a check into a fifth copy of the same table.
  */
-const NEXT_START_NONCE_OFFSET = Object.values(LAYOUT).reduce((hi, o) => (o > hi ? o : hi), 0n) + 1n;
+const NEXT_START_NONCE_OFFSET = Object.values(LAYOUT).reduce((hi: bigint, o: bigint) => (o > hi ? o : hi), 0n) + 1n;
 
 /**
  * Deployers the layout must hold for. The first is the localhost one (test 2 below); the others are
@@ -73,6 +75,11 @@ const START_NONCES: readonly bigint[] = [0n, 1n, 7n, 12_345n];
 
 ////////////////////////////////////////////////////////////////////////////////
 
+type CreateParameters = {
+  readonly from: string;
+  readonly nonce: bigint;
+};
+
 /**
  * An `AbstractEthereumUtils` that answers with the nonce it was asked about, encoded as the address.
  *
@@ -80,10 +87,13 @@ const START_NONCES: readonly bigint[] = [0n, 1n, 7n, 12_345n];
  * offset back out of it would mean re-deriving with the same function under test. Here the answer *is*
  * the question, so `BigInt(address)` recovers the nonce exactly.
  */
-function nonceProbe(): { readonly ethUtils: AbstractEthereumUtils; readonly callers: readonly string[] } {
+function _nonceProbe(): {
+  readonly ethUtils: AbstractEthereumUtils;
+  readonly callers: readonly string[];
+} {
   const callers: string[] = [];
   const ethUtils: AbstractEthereumUtils = {
-    getContractAddress: ({ from, nonce }) => {
+    getContractAddress: ({ from, nonce }: CreateParameters) => {
       callers.push(from);
       return `0x${nonce.toString(16).padStart(40, '0')}`;
     },
@@ -103,12 +113,19 @@ function nonceProbe(): { readonly ethUtils: AbstractEthereumUtils; readonly call
       throw new Error('precomputeAddresses must not derive a CREATE2 address');
     },
   };
-  return { ethUtils, callers };
+  return {
+    ethUtils,
+    callers,
+  };
 }
 
 /** A real CREATE derivation, for the localhost anchor. */
 const viemEthUtils: AbstractEthereumUtils = {
-  getContractAddress: ({ from, nonce }) => getContractAddress({ from: from as Address, nonce }),
+  getContractAddress: ({ from, nonce }: CreateParameters) =>
+    getContractAddress({
+      from: from as Address,
+      nonce,
+    }),
   encodeCall: () => {
     throw new Error('unused');
   },
@@ -123,8 +140,10 @@ const viemEthUtils: AbstractEthereumUtils = {
   },
 };
 
-/** The ten placed addresses as one flat record, keyed the same way as {@link LAYOUT}. */
-function flatten(result: ReturnType<typeof precomputeAddresses>): Record<keyof typeof LAYOUT, string> {
+/**
+ * The ten placed addresses as one flat record, keyed the same way as {@link LAYOUT}.
+ */
+function _flatten(result: ReturnType<typeof precomputeAddresses>): Record<keyof typeof LAYOUT, string> {
   return {
     ...result.fhevmAddresses,
     ...result.cleartextAddresses,
@@ -139,9 +158,13 @@ const layoutKeys = Object.keys(LAYOUT) as ReadonlyArray<keyof typeof LAYOUT>;
 test('the nonce layout is fixed, for any deployer and any start nonce', () => {
   for (const from of DEPLOYERS) {
     for (const startNonce of START_NONCES) {
-      const { ethUtils, callers } = nonceProbe();
-      const result = precomputeAddresses({ ethUtils, from, startNonce });
-      const placed = flatten(result);
+      const { ethUtils, callers } = _nonceProbe();
+      const result = precomputeAddresses({
+        ethUtils,
+        from,
+        startNonce,
+      });
+      const placed = _flatten(result);
       const where = `${from} @ ${startNonce}`;
 
       // A new address in the API must gain a LAYOUT entry rather than go unchecked.
@@ -194,7 +217,13 @@ const ZAMA_CONFIG_ANCHORS: ReadonlyArray<keyof typeof LAYOUT> = [
 test('the default localhost deploy lands on the ZamaConfig addresses', () => {
   // LOCAL MODE ONLY: the localhost deployer, starting from a nonce of 0. Any other deployer or start
   // nonce produces a different set by design — that is the previous test's subject, not this one's.
-  const placed = flatten(precomputeAddresses({ ethUtils: viemEthUtils, from: LOCALHOST_DEPLOYER, startNonce: 0n }));
+  const placed = _flatten(
+    precomputeAddresses({
+      ethUtils: viemEthUtils,
+      from: LOCALHOST_DEPLOYER,
+      startNonce: 0n,
+    }),
+  );
 
   for (const name of layoutKeys) {
     expect(placed[name].toLowerCase(), name).toBe(LOCALHOST_ADDRESSES[name].toLowerCase());

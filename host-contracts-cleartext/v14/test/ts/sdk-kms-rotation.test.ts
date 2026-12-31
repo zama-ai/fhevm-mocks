@@ -7,15 +7,11 @@
 // (trivial encryption), and the first client is created after it. sdk-compatibility.test.ts covers the process that
 // carries on across the rotation.
 import type { Address, Hex } from 'viem';
+import type { Env, GapContext, Scenario, SdkClient, SdkLine } from './utils/sdkLines.ts';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { MNEMONIC, startAnvil, stopAnvil } from '@fhevm/sdk-common-dev';
 import {
-  type Env,
-  type GapContext,
   SDK_LINES,
-  type Scenario,
-  type SdkClient,
-  type SdkLine,
   alice,
   clearValueOf,
   connect,
@@ -36,16 +32,27 @@ describe.skipIf(SDK_LINES.length === 0)('after a KMS rotation, in a process that
     if (env === undefined) throw new Error('the stack did not start');
     return env;
   };
-  type Made = { probeAddress: Address; handle: Hex };
+  type Made = {
+    probeAddress: Address;
+    handle: Hex;
+  };
   const made = new Map<string, Made>();
 
   beforeAll(async () => {
-    const e = await startEnv(startAnvil({ port: testPort('sdk-kms-rotation'), mnemonic: MNEMONIC }));
+    const e = await startEnv(
+      startAnvil({
+        port: testPort('sdk-kms-rotation'),
+        mnemonic: MNEMONIC,
+      }),
+    );
     env = e;
     for (const sdkName of SDK_LINES) {
       const { probeAddress, handle } = await trivialToNewProbe(e, clearValueOf(sdkName, 200));
       await makePubliclyDecryptable(e, probeAddress);
-      made.set(sdkName, { probeAddress, handle });
+      made.set(sdkName, {
+        probeAddress,
+        handle,
+      });
     }
     await rotateKms(e);
   }, 180_000);
@@ -54,7 +61,7 @@ describe.skipIf(SDK_LINES.length === 0)('after a KMS rotation, in a process that
     if (env !== undefined) await stopAnvil(env.anvil.process);
   });
 
-  describe.each(SDK_LINES)('%s', (sdkName) => {
+  describe.each(SDK_LINES)('%s', (sdkName: string) => {
     let sdk: SdkLine;
     let client: SdkClient;
     let earlier: Made;
@@ -80,8 +87,20 @@ describe.skipIf(SDK_LINES.length === 0)('after a KMS rotation, in a process that
 
     test('user-decrypts with a permit signed under the new committee', async () => {
       await expectOutcome(context('userDecrypt'), async () => {
-        const permit = await signPermit(started(), client, alice, earlier.probeAddress);
-        expect(await userDecryptWith(client, permit, earlier.handle, earlier.probeAddress)).toBe(clear);
+        const permit = await signPermit({
+          env: started(),
+          client,
+          user: alice,
+          contractAddress: earlier.probeAddress,
+        });
+        expect(
+          await userDecryptWith({
+            client,
+            permit,
+            handle: earlier.handle,
+            contractAddress: earlier.probeAddress,
+          }),
+        ).toBe(clear);
       });
     });
   });

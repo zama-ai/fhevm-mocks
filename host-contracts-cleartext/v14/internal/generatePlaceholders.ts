@@ -15,6 +15,7 @@
 // Markers contain letters, so Solidity demands EIP-55 checksums (it only skips the check for
 // digit-only literals, which is what the old markers relied on) — getAddress supplies them.
 
+import type { AddressName } from './constants.ts';
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +30,9 @@ const PLACEHOLDERS_PATH = join(dirname(fileURLToPath(import.meta.url)), 'placeho
 ////////////////////////////////////////////////////////////////////////////////
 
 function _render(): string {
-  const lines = ADDRESS_NAMES.map((name) => `address constant ${name} = address(${placeholderFor(name)});`);
+  const lines = ADDRESS_NAMES.map(
+    (name: AddressName) => `address constant ${name} = address(${placeholderFor(name)});`,
+  );
   return `// SPDX-License-Identifier: BSD-3-Clause-Clear
 pragma solidity ^0.8.24;
 
@@ -52,7 +55,9 @@ export function writePlaceholders(): void {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** keccak256(seed)[0:20], EIP-55 checksummed. Exposed so tests can derive independent marker sets. */
+/**
+ * keccak256(seed)[0:20], EIP-55 checksummed. Exposed so tests can derive independent marker sets.
+ */
 export function derivePlaceholder(seed: string): `0x${string}` {
   return getAddress(`0x${keccak256(toHex(seed)).slice(2, 42)}`);
 }

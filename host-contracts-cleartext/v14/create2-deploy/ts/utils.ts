@@ -6,7 +6,8 @@
 // "erasable" subset: no `enum`, no `namespace`, no parameter properties, and relative imports must
 // carry their `.ts` extension. Union types stand in for enums throughout.
 
-import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
+import type { ChildProcess } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { relative, resolve, sep } from 'node:path';
@@ -36,7 +37,7 @@ export function startTranscript(path: string): void {
   transcriptPath = path;
 }
 
-function transcribe(text: string): void {
+function _transcribe(text: string): void {
   if (transcriptPath === null || text === '') return;
   appendFileSync(transcriptPath, text.endsWith('\n') ? text : `${text}\n`);
 }
@@ -44,7 +45,7 @@ function transcribe(text: string): void {
 export function fail(...lines: readonly string[]): never {
   for (const line of lines) {
     console.error(line);
-    transcribe(line);
+    _transcribe(line);
   }
   process.exit(1);
 }
@@ -54,7 +55,7 @@ export function fail(...lines: readonly string[]): never {
 export function say(...lines: readonly string[]): void {
   for (const line of lines) {
     console.log(line);
-    transcribe(line);
+    _transcribe(line);
   }
 }
 
@@ -80,9 +81,11 @@ export function banner(title: string): void {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Only the first line is labeled; the rest are indented to align under it. */
+/**
+ * Only the first line is labeled; the rest are indented to align under it.
+ */
 export function warn(...lines: readonly string[]): void {
-  lines.forEach((line, i) => {
+  lines.forEach((line: string, i: number) => {
     say(i === 0 ? `  WARNING: ${line}` : `           ${line}`);
   });
 }
@@ -98,7 +101,12 @@ export function warn(...lines: readonly string[]): void {
 export function run(cmd: string, args: readonly string[], env?: NodeJS.ProcessEnv): number {
   const r = spawnSync(cmd, args as string[], {
     stdio: 'inherit',
-    env: env ? { ...process.env, ...env } : process.env,
+    env: env
+      ? {
+          ...process.env,
+          ...env,
+        }
+      : process.env,
   });
   return r.status ?? 1;
 }
@@ -106,6 +114,14 @@ export function run(cmd: string, args: readonly string[], env?: NodeJS.ProcessEn
 /** How much of the last `runLogged` child's output is kept for `lastChildOutput`: its error is at the end. */
 const CHILD_OUTPUT_TAIL = 64 * 1024;
 let childOutput = '';
+
+export type RunLoggedParameters = {
+  readonly cmd: string;
+  readonly args: readonly string[];
+  readonly env?: NodeJS.ProcessEnv | undefined;
+  readonly progress?: (() => string) | undefined;
+  readonly progressMs?: number | undefined;
+};
 
 /**
  * `run`, streaming the child's output live — and into the transcript, when one is being kept.
@@ -119,28 +135,35 @@ let childOutput = '';
  * Async because streaming and capturing at once needs pipes, and a pipe is read as it fills. The exit
  * code is returned, never thrown on, for the same reason as `run`.
  */
-export function runLogged(
-  cmd: string,
-  args: readonly string[],
-  env?: NodeJS.ProcessEnv,
-  progress?: () => string,
-  progressMs = 30_000,
-): Promise<number> {
+export function runLogged(params: RunLoggedParameters): Promise<number> {
+  const { cmd, args, env, progress, progressMs = 30_000 } = params;
+
   childOutput = '';
-  return new Promise((resolveCode) => {
-    const childEnv = env ? { ...process.env, ...env } : process.env;
+  return new Promise((resolveCode: (value: number) => void) => {
+    const childEnv = env
+      ? {
+          ...process.env,
+          ...env,
+        }
+      : process.env;
     if (transcriptPath === null) {
-      const child = spawn(cmd, args as string[], { stdio: 'inherit', env: childEnv });
+      const child = spawn(cmd, args as string[], {
+        stdio: 'inherit',
+        env: childEnv,
+      });
       child.on('error', () => {
         resolveCode(1);
       });
-      child.on('close', (code) => {
+      child.on('close', (code: number | null) => {
         resolveCode(code ?? 1);
       });
       return;
     }
 
-    const child = spawn(cmd, args as string[], { stdio: ['inherit', 'pipe', 'pipe'], env: childEnv });
+    const child = spawn(cmd, args as string[], {
+      stdio: ['inherit', 'pipe', 'pipe'],
+      env: childEnv,
+    });
     const keep = (chunk: Buffer): void => {
       childOutput = (childOutput + chunk.toString()).slice(-CHILD_OUTPUT_TAIL);
     };
@@ -157,18 +180,18 @@ export function runLogged(
     };
     child.stdout.on('data', (chunk: Buffer) => {
       process.stdout.write(chunk);
-      transcribe(chunk.toString());
+      _transcribe(chunk.toString());
       keep(chunk);
     });
     child.stderr.on('data', (chunk: Buffer) => {
       process.stderr.write(chunk);
-      transcribe(chunk.toString());
+      _transcribe(chunk.toString());
       keep(chunk);
     });
     child.on('error', () => {
       stop(1);
     });
-    child.on('close', (code) => {
+    child.on('close', (code: number | null) => {
       stop(code ?? 1);
     });
   });
@@ -182,7 +205,9 @@ export function lastChildOutput(): string {
   return childOutput;
 }
 
-/** Is a transcript being kept? Then a child's output is piped, and its own live progress is not shown. */
+/**
+ * Is a transcript being kept? Then a child's output is piped, and its own live progress is not shown.
+ */
 export function transcriptActive(): boolean {
   return transcriptPath !== null;
 }
@@ -192,7 +217,10 @@ export function transcriptActive(): boolean {
  * A wait loop that polls every few seconds then speaks once a minute — never silent for long, never a
  * flood. `elapsed()` says how long the wait has been going, for the line itself.
  */
-export function heartbeat(ms = 60_000): { readonly due: () => boolean; readonly elapsed: () => string } {
+export function heartbeat(ms = 60_000): {
+  readonly due: () => boolean;
+  readonly elapsed: () => string;
+} {
   const started = Date.now();
   let last = started;
   return {
@@ -243,21 +271,27 @@ const RPC_RETRY_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000];
 export function capture(cmd: string, args: readonly string[]): CaptureResult {
   const retries = cmd === 'cast' && CAST_READS.has(args[0] ?? '') ? RPC_RETRY_MS : [];
   for (let attempt = 0; ; attempt++) {
-    const r = captureOnce(cmd, args);
+    const r = _captureOnce(cmd, args);
     const wait = retries[attempt];
     if (r.ok || wait === undefined || rpcFailure(r.stderr) === null) return r;
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
   }
 }
 
-function captureOnce(cmd: string, args: readonly string[]): CaptureResult {
+function _captureOnce(cmd: string, args: readonly string[]): CaptureResult {
   const r = spawnSync(cmd, args as string[], { encoding: 'utf8' });
   // `r.error` is set when `cmd` itself doesn't exist (ENOENT) — nothing was spawned, so `r.stdout`/
   // `r.stderr` are `undefined` at runtime despite spawnSync's types promising a string once `encoding`
   // is set. `requireTool` relies on this never throwing so its `command`-then-`which` fallback can
   // reach the second attempt on a platform (Linux) where `command` isn't a standalone executable,
   // only a shell builtin, unlike on macOS.
-  if (r.error) return { ok: false, stdout: '', stderr: '', code: 1 };
+  if (r.error)
+    return {
+      ok: false,
+      stdout: '',
+      stderr: '',
+      code: 1,
+    };
   return {
     ok: r.status === 0,
     stdout: r.stdout.trim(),
@@ -268,7 +302,9 @@ function captureOnce(cmd: string, args: readonly string[]): CaptureResult {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Capture, or die with the command line and stderr. For calls whose failure is not recoverable. */
+/**
+ * Capture, or die with the command line and stderr. For calls whose failure is not recoverable.
+ */
 export function captureOrFail(cmd: string, args: readonly string[]): string {
   const r = capture(cmd, args);
   if (!r.ok) {
@@ -312,7 +348,7 @@ const CHECK_FAILED = /^\s*FAIL\s/m;
  */
 export function rpcFailure(output: string): string | null {
   if (CHECK_FAILED.test(output)) return null;
-  return RPC_ERRORS.find(([pattern]) => pattern.test(output))?.[1] ?? null;
+  return RPC_ERRORS.find(([pattern]: readonly [RegExp, string]) => pattern.test(output))?.[1] ?? null;
 }
 
 /**
@@ -332,7 +368,9 @@ export function rpcFailureLines(what: string, cause: string, sent: string): stri
   ];
 }
 
-/** `fail` with `rpcFailureLines` when `output` shows an RPC error; returns otherwise, for the caller's own error. */
+/**
+ * `fail` with `rpcFailureLines` when `output` shows an RPC error; returns otherwise, for the caller's own error.
+ */
 export function failIfRpcError(what: string, output: string, sent: string): void {
   const cause = rpcFailure(output);
   if (cause !== null) fail(...rpcFailureLines(what, cause, sent));
@@ -364,14 +402,16 @@ export function hexToNumber(hex: string | null | undefined): number | null {
 ////////////////////////////////////////////////////////////////////////////////
 
 export function sleep(ms: number): Promise<void> {
-  return new Promise((r) => setTimeout(r, ms));
+  return new Promise((r: () => void) => setTimeout(r, ms));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** A TCP port nothing is listening on right now, from the kernel rather than a guess. */
+/**
+ * A TCP port nothing is listening on right now, from the kernel rather than a guess.
+ */
 export function freePort(): Promise<number> {
-  return new Promise((resolvePort, reject) => {
+  return new Promise((resolvePort: (value: number) => void, reject: (reason: Error) => void) => {
     const server = createServer();
     server.once('error', reject);
     server.listen(0, '127.0.0.1', () => {
@@ -404,7 +444,9 @@ export function spawnBackground(cmd: string, args: readonly string[]): ChildProc
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Poll `ready` every 200 ms until it holds, or fail after `timeoutMs`. */
+/**
+ * Poll `ready` every 200 ms until it holds, or fail after `timeoutMs`.
+ */
 export async function waitUntil(ready: () => boolean, timeoutMs: number, what: string): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (!ready()) {
@@ -415,7 +457,9 @@ export async function waitUntil(ready: () => boolean, timeoutMs: number, what: s
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Case-insensitive address comparison. Neither side is assumed to be checksummed. */
+/**
+ * Case-insensitive address comparison. Neither side is assumed to be checksummed.
+ */
 export function sameAddress(a: string, b: string): boolean {
   return a.toLowerCase() === b.toLowerCase();
 }
@@ -442,10 +486,12 @@ export function readJson<T>(path: string): T | null {
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Append one JSON object per line. Creates the file if absent; never rewrites what is there. */
+/**
+ * Append one JSON object per line. Creates the file if absent; never rewrites what is there.
+ */
 export function appendJsonl(path: string, rows: readonly unknown[]): void {
   if (rows.length === 0) return;
-  appendFileSync(path, rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+  appendFileSync(path, rows.map((r: unknown) => JSON.stringify(r)).join('\n') + '\n');
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -454,8 +500,8 @@ export function readJsonl<T>(path: string): T[] {
   if (!existsSync(path)) return [];
   return readFileSync(path, 'utf8')
     .split('\n')
-    .filter((l) => l.trim() !== '')
-    .map((l) => JSON.parse(l) as T);
+    .filter((l: string) => l.trim() !== '')
+    .map((l: string) => JSON.parse(l) as T);
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -467,12 +513,18 @@ export function ensureDir(path: string): void {
 ////////////////////////////////////////////////////////////////////////////////
 
 export function removeIfPresent(...paths: readonly string[]): void {
-  for (const p of paths) rmSync(p, { recursive: true, force: true });
+  for (const p of paths)
+    rmSync(p, {
+      recursive: true,
+      force: true,
+    });
 }
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** Left-padded fixed-width column, truncated rather than allowed to overflow and break alignment. */
+/**
+ * Left-padded fixed-width column, truncated rather than allowed to overflow and break alignment.
+ */
 export function pad(value: string, width: number): string {
   const s = value.length > width ? value.slice(0, width) : value;
   return s.padEnd(width);
@@ -481,7 +533,10 @@ export function pad(value: string, width: number): string {
 ////////////////////////////////////////////////////////////////////////////////
 
 export async function confirm(question: string): Promise<boolean> {
-  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const rl = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
   try {
     const answer = await rl.question(question);
     return answer.trim().toLowerCase() === 'y';

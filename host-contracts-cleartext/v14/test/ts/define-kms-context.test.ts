@@ -1,5 +1,6 @@
+import type { Address } from 'viem';
 import { deploy, defineNewKmsContextAndEpoch } from '../../pkg/ts/index.ts';
-import { createPublicClient, http, type Address } from 'viem';
+import { createPublicClient, http } from 'viem';
 import { mnemonicToAccount } from 'viem/accounts';
 import { foundry } from 'viem/chains';
 import { expect, test } from 'vitest';
@@ -10,11 +11,20 @@ import { testPort } from '../../internal/testPorts.ts';
 
 // The default KMS signer pool is derived from the FHEVM test mnemonic at m/44'/60'/0'/3/<i>.
 const FHEVM_MNEMONIC = 'test test test test test test test future home engine virtual motion';
-const defaultKmsSigner = (index: number): string =>
-  mnemonicToAccount(FHEVM_MNEMONIC, { changeIndex: 3, addressIndex: index }).address.toLowerCase();
+const _defaultKmsSigner = (index: number): string =>
+  mnemonicToAccount(FHEVM_MNEMONIC, {
+    changeIndex: 3,
+    addressIndex: index,
+  }).address.toLowerCase();
 
 const PROTOCOL_CONFIG_ABI = [
-  { type: 'function', name: 'getKmsSigners', stateMutability: 'view', inputs: [], outputs: [{ type: 'address[]' }] },
+  {
+    type: 'function',
+    name: 'getKmsSigners',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'address[]' }],
+  },
   {
     type: 'function',
     name: 'getCurrentKmsContextId',
@@ -32,14 +42,26 @@ const PROTOCOL_CONFIG_ABI = [
 ] as const;
 
 test('defineNewKmsContextAndEpoch proposes the next KMS signer window as a Pending context', async () => {
-  const deployerKey = privateKeyFromMnemonic({ mnemonic: MNEMONIC, addressIndex: DEPLOYER_ADDRESS_INDEX });
+  const deployerKey = privateKeyFromMnemonic({
+    mnemonic: MNEMONIC,
+    addressIndex: DEPLOYER_ADDRESS_INDEX,
+  });
 
-  const anvil = startAnvil({ port: testPort('define-kms-context'), mnemonic: MNEMONIC });
+  const anvil = startAnvil({
+    port: testPort('define-kms-context'),
+    mnemonic: MNEMONIC,
+  });
   try {
     await waitForAnvil(anvil.rpcUrl);
 
-    const adapters = createViemEthereumAdapters({ rpcUrl: anvil.rpcUrl, privateKey: deployerKey });
-    const publicClient = createPublicClient({ chain: foundry, transport: http(anvil.rpcUrl) });
+    const adapters = createViemEthereumAdapters({
+      rpcUrl: anvil.rpcUrl,
+      privateKey: deployerKey,
+    });
+    const publicClient = createPublicClient({
+      chain: foundry,
+      transport: http(anvil.rpcUrl),
+    });
 
     // Deploy a default `<vN>` stack with no config AND no precomputed addresses — deploy derives them from
     // the deployer's live nonce. (no config → default KMS pool[0..3]; ACL owned by the standing
@@ -59,7 +81,7 @@ test('defineNewKmsContextAndEpoch proposes the next KMS signer window as a Pendi
           abi: PROTOCOL_CONFIG_ABI,
           functionName: 'getKmsSigners',
         })),
-      ].map((s) => s.toLowerCase());
+      ].map((s: Address) => s.toLowerCase());
     const readContextId = (): Promise<bigint> =>
       publicClient.readContract({
         address: protocolConfig,
@@ -75,7 +97,7 @@ test('defineNewKmsContextAndEpoch proposes the next KMS signer window as a Pendi
       });
 
     // Initial context: the default pool window [0, 4).
-    const initialWindow = [0, 1, 2, 3].map(defaultKmsSigner);
+    const initialWindow = [0, 1, 2, 3].map(_defaultKmsSigner);
     expect(await readSigners()).toEqual(initialWindow);
     const initialContextId = await readContextId();
     expect(await readCounter()).toBe(initialContextId);
@@ -89,8 +111,8 @@ test('defineNewKmsContextAndEpoch proposes the next KMS signer window as a Pendi
       protocolConfigAddress: deployed.fhevmAddresses.protocolConfigAddress,
     });
 
-    const nextWindow = [4, 5, 6, 7].map(defaultKmsSigner);
-    expect(signers.map((s) => s.toLowerCase())).toEqual(nextWindow);
+    const nextWindow = [4, 5, 6, 7].map(_defaultKmsSigner);
+    expect(signers.map((s: string) => s.toLowerCase())).toEqual(nextWindow);
 
     // `<vN>` only proposes: the new context took the next id and holds the next window, but the old
     // committee stays in charge until creation is confirmed and its first epoch activated (kmsLifecycle/).
