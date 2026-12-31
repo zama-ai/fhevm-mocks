@@ -91,7 +91,7 @@ function _centralCell(entry: PackageVersionEntry, central: boolean): readonly st
   return central ? [entry.central ?? '-'] : [];
 }
 
-function _formatTable(header: readonly string[], rows: readonly (readonly string[])[]): string {
+function _formatTable(header: readonly string[], rows: ReadonlyArray<readonly string[]>): string {
   const widths = header.map((title: string, i: number) =>
     Math.max(title.length, ...rows.map((row: readonly string[]) => row[i]?.length ?? 0)),
   );

@@ -92,7 +92,8 @@ function _codeloadUrl(apiUrl: string): string {
   const match = /^https:\/\/api\.github\.com\/repos\/([^/]+)\/([^/]+)\/tarball\/([0-9a-f]{40})$/.exec(apiUrl);
   if (match === null) throw new Error(`not a GitHub API archive URL: ${apiUrl}`);
 
-  return `https://codeload.github.com/${match[1]!}/${match[2]!}/tar.gz/${match[3]!}`;
+  const [, owner = '', name = '', commit = ''] = match;
+  return `https://codeload.github.com/${owner}/${name}/tar.gz/${commit}`;
 }
 
 /**
@@ -143,7 +144,7 @@ export type WithPinnedTreeParameters<T> = {
  * downloaded again.
  */
 export function withPinnedTree<T>(params: WithPinnedTreeParameters<T>): T {
-  const { source, body, download = defaultDownloader, cacheRoot = undefined } = params;
+  const { source, body, download = defaultDownloader, cacheRoot } = params;
 
   return body(cachedPinnedTree(source, cacheRoot ?? pinnedTreeCacheRoot(), download));
 }
@@ -219,7 +220,7 @@ function _countFiles(directory: string): number {
     withFileTypes: true,
   });
 
-  return entries.filter((entry: Dirent<string>) => !entry.isDirectory()).length;
+  return entries.filter((entry: Dirent) => !entry.isDirectory()).length;
 }
 
 /**
@@ -246,9 +247,10 @@ function _githubRepository(source: PinnedSource): {
   if (match === null) {
     throw new Error(`only github.com sources can be downloaded without git; got ${source.repository}`);
   }
+  const [, owner = '', name = ''] = match;
   return {
-    owner: match[1]!,
-    name: match[2]!,
+    owner,
+    name,
   };
 }
 
@@ -257,7 +259,7 @@ function _githubRepository(source: PinnedSource): {
  */
 function _subtreeOf(extracted: string, source: PinnedSource): string {
   // GitHub wraps the tree in one `<repo>-<commit>` directory whose name is not worth predicting.
-  const roots = readdirSync(extracted, { withFileTypes: true }).filter((entry: Dirent<string>) => entry.isDirectory());
+  const roots = readdirSync(extracted, { withFileTypes: true }).filter((entry: Dirent) => entry.isDirectory());
   const root = roots[0];
   if (roots.length !== 1 || root === undefined) {
     throw new Error(`archive of ${source.repository} at ${source.commit} has ${String(roots.length)} root directories`);

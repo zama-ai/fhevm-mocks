@@ -7,6 +7,7 @@ import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { z } from 'zod';
 import { vendoredDigest } from '../vendored-digest.ts';
 import { loadPackages } from '../npm.ts';
+import { defined } from '../defined.ts';
 
 type LocalVendoredEntry = VendoredEntry & { readonly source: string };
 type PinnedVendoredEntry = VendoredEntry & { readonly source: Exclude<VendoredEntry['source'], string> };
@@ -15,36 +16,9 @@ type IndexedEntry<Entry extends VendoredEntry> = {
   readonly entryIndex: number;
 };
 
-const rewriteSchema = z
-  .object({
-    file: z.string().min(1),
-    from: z.string().min(1),
-    to: z.string(),
-  })
-  .strict();
-const destinationSchema = z
-  .object({
-    // Always an array, never a bare string: one entry names every directory that receives the SAME files
-    // under the SAME rewrites, so "these generations get an identical copy" is structural rather than a
-    // fact restated once per directory and enforced by nothing.
-    to: z.array(z.string().min(1)).min(1),
-    files: z.array(z.string().min(1)).min(1),
-    rewrites: z.array(rewriteSchema).optional(),
-    /** Destination name → source name, for the files that change name on arrival. */
-    renamed: z.record(z.string().min(1), z.string().min(1)).optional(),
-    note: z.string().optional(),
-  })
-  .strict();
-const commonVendoredManifestSchema = z
-  .object({
-    _readme: z.array(z.string()).optional(),
-    source: z.string().min(1),
-    destinations: z.array(destinationSchema).min(1),
-  })
-  .strict();
 const publishedVendoredFromSchema = z
   .object({
-    repository: z.string().url(),
+    repository: z.url(),
     tag: z.string().min(1),
     commit: z.string().regex(/^[0-9a-f]{40}$/),
     from: z.string().min(1),
@@ -52,9 +26,26 @@ const publishedVendoredFromSchema = z
   })
   .strict();
 
-export type CommonVendoredManifest = z.infer<typeof commonVendoredManifestSchema>;
-export type Rewrite = z.infer<typeof rewriteSchema>;
-export type CommonDestination = z.infer<typeof destinationSchema>;
+export type Rewrite = {
+  readonly file: string;
+  readonly from: string;
+  readonly to: string;
+};
+export type CommonDestination = {
+  // Always an array, never a bare string: one entry names every directory that receives the SAME files
+  // under the SAME rewrites, so "these generations get an identical copy" is structural rather than a
+  // fact restated once per directory and enforced by nothing.
+  readonly to: readonly string[];
+  readonly files: readonly string[];
+  readonly rewrites?: readonly Rewrite[] | undefined;
+  /** Destination name → source name, for the files that change name on arrival. */
+  readonly renamed?: Readonly<Record<string, string>> | undefined;
+  readonly note?: string | undefined;
+};
+export type CommonVendoredManifest = {
+  readonly source: string;
+  readonly destinations: readonly CommonDestination[];
+};
 
 /**
  * The name a destination file has in the source directory: its own, unless the entry renames it.
@@ -276,7 +267,7 @@ export function validateVendoredPackage(
         .join(', ')}`,
     );
   }
-  return results[0]!;
+  return defined(results[0], 'result');
 }
 
 function _validateLoadedPackage(workspaceRoot: string, published: LoadedPackage): VendoredCheckResult {
@@ -364,7 +355,7 @@ export function validateVendoredMetadata(
     return [`package.json#fhevm.vendoredFrom is invalid: ${z.prettifyError(parsed.error)}`];
   }
 
-  const entry = pinnedEntries[0]!;
+  const entry = defined(pinnedEntries[0], 'pinned entry');
   const expected = {
     repository: entry.source.repository,
     tag: entry.source.tag,
@@ -651,7 +642,9 @@ export function gitRepositoryRoot(workspaceRoot: string): string {
   try {
     return execFileSync('git', ['-C', workspaceRoot, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
   } catch (error) {
-    throw new Error(`Unable to locate the Git repository containing ${workspaceRoot}: ${_errorMessage(error)}`);
+    throw new Error(`Unable to locate the Git repository containing ${workspaceRoot}: ${_errorMessage(error)}`, {
+      cause: error,
+    });
   }
 }
 

@@ -126,7 +126,6 @@ test('the tarball is installed alone without peers, then audited', () => {
     ),
   });
   assert.equal(result.kind, 'audited');
-  if (result.kind !== 'audited') throw new Error('unreachable');
   assert.deepEqual(
     result.findings.map((finding: AuditFinding) => finding.name),
     ['tmp', 'undici'],
@@ -233,10 +232,7 @@ test('each finding, a peer leak or a failure becomes a violation of the payload'
     'critical',
   );
   assert.equal(finding?.packageKey, './hardhat/v3/plugin/pkg/package.json');
-  assert.match(
-    finding?.message ?? '',
-    /tmp <=0\.2\.5 is critical: tmp path traversal \[installed at node_modules\/tmp\]/,
-  );
+  assert.match(finding.message, /tmp <=0\.2\.5 is critical: tmp path traversal \[installed at node_modules\/tmp\]/);
   assert.deepEqual(
     auditViolations(
       pkg,

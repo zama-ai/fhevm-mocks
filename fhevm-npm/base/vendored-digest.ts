@@ -50,7 +50,7 @@ function _withoutCarriageReturns(bytes: Buffer): Buffer {
   let length = 0;
   for (let index = 0; index < bytes.length; index += 1) {
     if (bytes[index] === CR && bytes[index + 1] === LF) continue;
-    out[length] = bytes[index]!;
+    out[length] = bytes.readUInt8(index);
     length += 1;
   }
   return out.subarray(0, length);
@@ -62,7 +62,7 @@ function _withoutCarriageReturns(bytes: Buffer): Buffer {
  */
 export function listRelativeFiles(directory: string): readonly string[] {
   const walk = (current: string, prefix: string): string[] =>
-    readdirSync(current, { withFileTypes: true }).flatMap((entry: Dirent<string>) => {
+    readdirSync(current, { withFileTypes: true }).flatMap((entry: Dirent) => {
       const relative = prefix === '' ? entry.name : `${prefix}${posix.sep}${entry.name}`;
       if (entry.isDirectory()) return walk(join(current, entry.name), relative);
       if (entry.isFile()) return [relative];

@@ -65,7 +65,7 @@ function _readInstalledBinaryNames(packageJsonFile: string, packageName: string)
     const value = JSON.parse(readFileSync(packageJsonFile, 'utf8')) as { readonly bin?: unknown };
     if (typeof value.bin === 'string') return [_unscopedPackageName(packageName)];
     if (value.bin !== null && typeof value.bin === 'object' && !Array.isArray(value.bin)) {
-      return Object.keys(value.bin as Record<string, unknown>);
+      return Object.keys(value.bin);
     }
   } catch {
     // The dependency checker still recognizes the conventional package-name binary and known aliases.

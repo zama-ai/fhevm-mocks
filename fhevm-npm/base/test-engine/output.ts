@@ -28,7 +28,9 @@ export function linePrefixer(input: LinePrefixerInput): LinePrefixer {
   };
 
   return {
-    push: (chunk: Buffer<ArrayBufferLike>) => takeLines(decoder.write(chunk)),
+    push: (chunk: Buffer) => {
+      takeLines(decoder.write(chunk));
+    },
     flush: () => {
       takeLines(decoder.end());
 

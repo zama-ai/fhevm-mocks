@@ -317,7 +317,7 @@ export function parseCli(argv: readonly string[]): ParsedRun | RuleIdAnswer {
 export function addRuleIdOption(
   group: Command,
   table: Readonly<Record<string, readonly RuleId[]>>,
-  onRun: (commandPath: string) => void = () => {},
+  onRun?: (commandPath: string) => void,
 ): void {
   const leaves = new Set<string>();
   _addRuleIdOptionBelow({
@@ -338,7 +338,7 @@ type AddRuleIdOptionBelowParameters = {
   readonly table: Readonly<Record<string, readonly RuleId[]>>;
   readonly path: readonly string[];
   readonly leaves: Set<string>;
-  readonly onRun: (commandPath: string) => void;
+  readonly onRun: ((commandPath: string) => void) | undefined;
 };
 
 function _addRuleIdOptionBelow(params: AddRuleIdOptionBelowParameters): void {
@@ -371,7 +371,7 @@ function _addRuleIdOptionBelow(params: AddRuleIdOptionBelowParameters): void {
     command.hook('preAction', () => {
       const id = command.opts<{ readonly ruleId?: string }>().ruleId;
       if (id === undefined) {
-        onRun(key);
+        onRun?.(key);
         return;
       }
       const given = command.opts<Record<string, unknown>>();
@@ -413,10 +413,11 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
   let generateChainConstants: { readonly check: boolean } | undefined;
   let sortPackageJson = false;
   let vendoredPackageSelector: string | undefined;
-  let checkAllVendored = false;
+  // `as boolean`, here and below: the compiler does not see that the action of a command changes the variable.
+  let checkAllVendored = false as boolean;
   let mirrorPackageSelector: string | undefined;
   let forgeDependencyPackageSelector: string | undefined;
-  let installAllForgeDependencies = false;
+  let installAllForgeDependencies = false as boolean;
   let cleanForgeDependencies:
     | {
         readonly packageSelector?: string;
@@ -424,8 +425,8 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
         readonly force: boolean;
       }
     | undefined;
-  let listForgeStdApiSelected = false;
-  let listPackagesSelected = false;
+  let listForgeStdApiSelected = false as boolean;
+  let listPackagesSelected = false as boolean;
   let scaffoldOptions:
     | {
         readonly selector: string;
@@ -440,7 +441,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
         readonly json: boolean;
       }
     | undefined;
-  let versionCheckSelected = false;
+  let versionCheckSelected = false as boolean;
   let versionApply:
     | {
         readonly dryRun: boolean;
@@ -448,7 +449,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
         readonly allowDowngrade: boolean;
       }
     | undefined;
-  let publishOrderSelected = false;
+  let publishOrderSelected = false as boolean;
   let publishRender:
     | {
         readonly payload: string;
@@ -509,8 +510,8 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
         readonly latest: boolean;
       }
     | undefined;
-  let checkFhevmChainsOrigin = false;
-  let checkFhetestConsistency = false;
+  let checkFhevmChainsOrigin = false as boolean;
+  let checkFhetestConsistency = false as boolean;
   let checkFhetestDeployments: { readonly chain?: string } | undefined;
   let checkHostContractVersions: { readonly chain?: string } | undefined;
   let checkDeployments: { readonly base?: string } | undefined;
@@ -523,7 +524,7 @@ export function parseCliOptions(argv: readonly string[], ran: { commandPath?: st
       }
     | undefined;
   let syncHhV2Constants: { readonly check: boolean } | undefined; // hh-v2-constants
-  let regenerateConsumerPackageLocks = false;
+  let regenerateConsumerPackageLocks = false as boolean;
   let regenerateConsumerPackageLocksFresh = false;
   let regenerateConsumerPackageLockSelector: string | undefined;
   let testConsumer:

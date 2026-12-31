@@ -111,7 +111,9 @@ export function watchProgress(input: WatchProgressInput): Progress {
       input.write(`▶ started  lane ${lane}  ${id}`);
     },
     ended: (id: string) => running.delete(id),
-    stop: () => clearInterval(timer),
+    stop: () => {
+      clearInterval(timer);
+    },
   };
 }
 

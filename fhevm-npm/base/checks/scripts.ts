@@ -235,7 +235,7 @@ export function validateScripts(
       !ownsSolidity(pkg)
     )
       continue;
-    let owner = pkg;
+    let owner: LoadedPackage;
     if (pkg.inventory.kind === 'published') {
       const owners = ownersByPublishedKey.get(pkg.key) ?? [];
       if (owners.length !== 1 || owners[0] === undefined) continue;
@@ -929,7 +929,7 @@ function _invokesNodeTest(command: string): boolean {
   return command.split(/[&|;\n]/).some((segment: string) => {
     const tokens = segment.split(/\s+/).filter((token: string) => token !== '');
     const nodeIndex = tokens.indexOf('node');
-    return nodeIndex !== -1 && tokens.indexOf('--test', nodeIndex + 1) !== -1;
+    return nodeIndex !== -1 && tokens.includes('--test', nodeIndex + 1);
   });
 }
 
@@ -952,8 +952,8 @@ function _existingTextFile(file: string): string | undefined {
 function _directoryFileNames(directory: string): readonly string[] {
   try {
     return readdirSync(directory, { withFileTypes: true })
-      .filter((entry: Dirent<string>) => entry.isFile())
-      .map((entry: Dirent<string>) => entry.name);
+      .filter((entry: Dirent) => entry.isFile())
+      .map((entry: Dirent) => entry.name);
   } catch {
     return [];
   }
@@ -962,8 +962,8 @@ function _directoryFileNames(directory: string): readonly string[] {
 function _directoryDirectoryNames(directory: string): readonly string[] {
   try {
     return readdirSync(directory, { withFileTypes: true })
-      .filter((entry: Dirent<string>) => entry.isDirectory())
-      .map((entry: Dirent<string>) => entry.name);
+      .filter((entry: Dirent) => entry.isDirectory())
+      .map((entry: Dirent) => entry.name);
   } catch {
     return [];
   }

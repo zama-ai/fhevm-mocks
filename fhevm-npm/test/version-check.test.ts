@@ -1,3 +1,4 @@
+import type { LoadedPackage } from '../base/npm.ts';
 import type { InstallationLock, GeneratedVersionFile } from '../base/version-check.ts';
 import type { ConsumerLockPin } from '../base/checks/consumer-lockfiles.ts';
 import type { VersionsFile } from '../base/versions.ts';
@@ -22,7 +23,7 @@ const _versions = (packages: Record<string, string>): VersionsFile => ({
   packages,
 });
 
-const _library = (version: string) =>
+const _library = (version: string): LoadedPackage =>
   loadedPackage(
     './library/pkg',
     {

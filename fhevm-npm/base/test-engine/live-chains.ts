@@ -92,7 +92,7 @@ export function withoutUndeclaredRpcVariables(input: RpcVariablesOfTestInput): N
   const undeclared = [...RPC_VARIABLE_OF_CHAIN_ID.values()].filter((variable: string) => !declared.has(variable));
   const environment = { ...input.environment };
 
-  for (const variable of undeclared) delete environment[variable];
+  for (const variable of undeclared) Reflect.deleteProperty(environment, variable);
 
   return environment;
 }
@@ -233,7 +233,7 @@ export type ForkBlocksOfTestInput = {
 export function withForkBlocksOfTest(input: ForkBlocksOfTestInput): NodeJS.ProcessEnv {
   const environment = { ...input.environment };
 
-  for (const variable of FORK_BLOCK_VARIABLES) delete environment[variable];
+  for (const variable of FORK_BLOCK_VARIABLES) Reflect.deleteProperty(environment, variable);
 
   for (const chain of input.entry.test.chains) {
     const block = _pinnedBlock(chain);

@@ -11,6 +11,7 @@ import {
   parseGenerationName,
   releaseBranchOf,
 } from '../base/generation-names.ts';
+import { defined } from '../base/defined.ts';
 
 type NamedVersion = {
   readonly name: string;
@@ -65,7 +66,7 @@ test('generations order by version: v13 < v14 < v1.0 < v1.1 < v2.0', () => {
   const ordered = ['v2.0', 'v1.0', 'v14', 'v1.1', 'v13']
     .map((name: string) => ({
       name,
-      version: parseGenerationName(name)!,
+      version: defined(parseGenerationName(name)),
     }))
     .sort((a: NamedVersion, b: NamedVersion) => compareGenerations(a.version, b.version))
     .map((g: NamedVersion) => g.name);

@@ -33,7 +33,7 @@ function _repoWithCentral(committed: Record<string, string>): {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-version-apply-'));
   const workspace = join(root, 'sdk');
   mkdirSync(workspace);
-  const git = (...args: string[]) =>
+  const git = (...args: string[]): string =>
     execFileSync('git', args, {
       cwd: root,
       encoding: 'utf8',

@@ -42,7 +42,7 @@ const DARWIN_ARM: Platform = {
   cpu: 'arm64',
 };
 
-const _lock = (packages: Record<string, unknown>) =>
+const _lock = (packages: Record<string, unknown>): string =>
   JSON.stringify({
     lockfileVersion: 3,
     packages,
@@ -52,7 +52,7 @@ const _lock = (packages: Record<string, unknown>) =>
  * A workspace on disk: lockfiles by path, and the set of paths that exist.
  */
 function _disk(lockfiles: Readonly<Record<string, string>>, installed: readonly string[]): InstallReader {
-  const at = (path: string) => `/workspace/${path}`.replace(/\/$/, '');
+  const at = (path: string): string => `/workspace/${path}`.replace(/\/$/, '');
   const files = new Map(Object.entries(lockfiles).map(([path, text]: [string, string]) => [at(path), text]));
   const paths = new Set(installed.map(at));
   return {
@@ -112,9 +112,9 @@ test('a binding npm dropped fails, named by the lockfile that lists it', () => {
   );
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.rule, 'NR-93');
-  assert.equal(violations[0]?.packageKey, './package-lock.json');
-  assert.match(violations[0]?.message ?? '', /'node_modules\/@rolldown\/binding-linux-x64-gnu' is optional/);
-  assert.match(violations[0]?.message ?? '', /fits linux\/x64\/glibc/);
+  assert.equal(violations[0].packageKey, './package-lock.json');
+  assert.match(violations[0].message, /'node_modules\/@rolldown\/binding-linux-x64-gnu' is optional/);
+  assert.match(violations[0].message, /fits linux\/x64\/glibc/);
 });
 
 test('bindings for other platforms are not required', () => {

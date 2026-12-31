@@ -309,8 +309,8 @@ function _testFiles(workspaceRoot: string, group: string): SourceFile[] {
     !existsSync(join(workspaceRoot, directory))
       ? []
       : readdirSync(join(workspaceRoot, directory), { withFileTypes: true })
-          .sort((a: Dirent<string>, b: Dirent<string>) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
-          .flatMap((entry: Dirent<string>) => {
+          .sort((a: Dirent, b: Dirent) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+          .flatMap((entry: Dirent) => {
             if (entry.name.startsWith('.') || entry.name === 'node_modules') return [];
             const path = `${directory}/${entry.name}`;
             if (entry.isDirectory()) return files(path);

@@ -468,12 +468,12 @@ function _assertLockDiffIsPlanned(params: AssertLockDiffIsPlannedParameters): vo
   const changed = git(['diff', '--unified=0', '--', lock], workspaceRoot)
     .split('\n')
     .filter((line: string) => /^[-+][^-+]/.test(line));
-  const values = (sign: string) =>
+  const values = (sign: string): string[] =>
     changed
       .filter((line: string) => line.startsWith(sign))
       .map(_versionValue)
       .sort();
-  const expected = (pick: (write: DerivedWrite) => string) => planned.map(pick).sort();
+  const expected = (pick: (write: DerivedWrite) => string): string[] => planned.map(pick).sort();
   const asPlanned =
     changed.length === planned.length * 2 &&
     values('-').join(',') === expected((w: DerivedWrite) => w.from).join(',') &&

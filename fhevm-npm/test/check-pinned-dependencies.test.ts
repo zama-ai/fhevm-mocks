@@ -1,10 +1,14 @@
+import type { LoadedPackage } from '../base/npm.ts';
+import type { LockfileReader } from '../base/checks/pinned-dependencies.ts';
+import type { NpmManifest } from '../manifest.ts';
 import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { validatePinnedDependencies } from '../base/checks/pinned-dependencies.ts';
 import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
+import { defined } from '../base/defined.ts';
 
-function _manifestWithPin(pinned?: Record<string, string>) {
+function _manifestWithPin(pinned?: Record<string, string>): NpmManifest {
   return parseTestNpmManifest({
     dependencies: {
       forbidden: ['solhint'],
@@ -39,8 +43,8 @@ function _manifestWithPin(pinned?: Record<string, string>) {
   });
 }
 
-const _root = (manifest: ReturnType<typeof _manifestWithPin>) =>
-  loadedPackage('.', manifest.packages['.']!, {
+const _root = (manifest: ReturnType<typeof _manifestWithPin>): LoadedPackage =>
+  loadedPackage('.', defined(manifest.packages['.']), {
     name: 'workspace',
     private: true,
   });
@@ -49,12 +53,12 @@ test('rule NR-21 accepts a pinned dependency repeated verbatim in every field th
   const manifest = _manifestWithPin({ '@fhevm/sdk': '^0.13.3' });
   const packages = [
     _root(manifest),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+    loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
       name: 'plugin-dev',
       private: true,
       devDependencies: { '@fhevm/sdk': '^0.13.3' },
     }),
-    loadedPackage('./plugin/pkg', manifest.packages['./plugin/pkg']!, {
+    loadedPackage('./plugin/pkg', defined(manifest.packages['./plugin/pkg']), {
       name: 'plugin',
       private: true,
       peerDependencies: { '@fhevm/sdk': '^0.13.3' },
@@ -71,12 +75,12 @@ test('rule NR-21 rejects a spec that differs from the pin, including one that on
   const manifest = _manifestWithPin({ '@fhevm/sdk': '^0.13.3' });
   const packages = [
     _root(manifest),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+    loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
       name: 'plugin-dev',
       private: true,
       devDependencies: { '@fhevm/sdk': '0.13.3' },
     }),
-    loadedPackage('./plugin/pkg', manifest.packages['./plugin/pkg']!, {
+    loadedPackage('./plugin/pkg', defined(manifest.packages['./plugin/pkg']), {
       name: 'plugin',
       private: true,
       peerDependencies: { '@fhevm/sdk': '^0.13.2' },
@@ -90,7 +94,7 @@ test('rule NR-21 rejects a spec that differs from the pin, including one that on
     ['./plugin/package.json', './plugin/pkg/package.json'],
   );
   assert.equal(violations[0]?.rule, 'NR-21');
-  assert.match(violations[0]?.message ?? '', /'devDependencies' is "0\.13\.3"; .*requires "\^0\.13\.3"/);
+  assert.match(violations[0].message, /'devDependencies' is "0\.13\.3"; .*requires "\^0\.13\.3"/);
   assert.match(violations[1]?.message ?? '', /'peerDependencies' is "\^0\.13\.2"; .*requires "\^0\.13\.3"/);
 });
 
@@ -98,7 +102,7 @@ test('rule NR-21 reports every offending field of one package separately', () =>
   const manifest = _manifestWithPin({ '@fhevm/sdk': '^0.13.3' });
   const packages = [
     _root(manifest),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+    loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
       name: 'plugin-dev',
       private: true,
       dependencies: { '@fhevm/sdk': '0.13.1' },
@@ -118,12 +122,12 @@ test('rule NR-21 ignores a package that does not declare the pinned dependency a
   const manifest = _manifestWithPin({ '@fhevm/sdk': '^0.13.3' });
   const packages = [
     _root(manifest),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+    loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
       name: 'plugin-dev',
       private: true,
       devDependencies: { '@fhevm/sdk': '^0.13.3' },
     }),
-    loadedPackage('./plugin/pkg', manifest.packages['./plugin/pkg']!, {
+    loadedPackage('./plugin/pkg', defined(manifest.packages['./plugin/pkg']), {
       name: 'plugin',
       private: true,
     }),
@@ -139,7 +143,7 @@ test('rule NR-21 rejects a pin that no inventoried package declares', () => {
   const manifest = _manifestWithPin({ '@fhevm/sdk': '^0.13.3' });
   const packages = [
     _root(manifest),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+    loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
       name: 'plugin-dev',
       private: true,
     }),
@@ -148,20 +152,20 @@ test('rule NR-21 rejects a pin that no inventoried package declares', () => {
   const violations = validatePinnedDependencies(manifest, packages, () => undefined);
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.packageKey, './npm-manifest.json');
-  assert.match(violations[0]?.message ?? '', /is unused/);
+  assert.match(violations[0].message, /is unused/);
 });
 
 test('rule NR-21 rejects a lockfile still mirroring a pre-alignment spec', () => {
   const manifest = _manifestWithPin({ '@fhevm/sdk': '^0.13.4' });
   const packages = [
     _root(manifest),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+    loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
       name: 'plugin-dev',
       private: true,
       devDependencies: { '@fhevm/sdk': '^0.13.4' },
     }),
   ];
-  const readLockfile = (file: string) =>
+  const readLockfile = (file: string): ReturnType<LockfileReader> =>
     file === '/workspace/plugin/package-lock.json'
       ? { '': { devDependencies: { '@fhevm/sdk': '^0.13.3' } } }
       : undefined;
@@ -169,20 +173,20 @@ test('rule NR-21 rejects a lockfile still mirroring a pre-alignment spec', () =>
   const violations = validatePinnedDependencies(manifest, packages, readLockfile);
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.packageKey, './plugin/package-lock.json');
-  assert.match(violations[0]?.message ?? '', /stale lockfile: '@fhevm\/sdk' in 'devDependencies' of '\.'/);
+  assert.match(violations[0].message, /stale lockfile: '@fhevm\/sdk' in 'devDependencies' of '\.'/);
 });
 
 test('rule NR-21 ignores resolved node_modules entries inside a lockfile', () => {
   const manifest = _manifestWithPin({ '@fhevm/sdk': '^0.13.4' });
   const packages = [
     _root(manifest),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+    loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
       name: 'plugin-dev',
       private: true,
       devDependencies: { '@fhevm/sdk': '^0.13.4' },
     }),
   ];
-  const readLockfile = () => ({
+  const readLockfile = (): ReturnType<LockfileReader> => ({
     '': { devDependencies: { '@fhevm/sdk': '^0.13.4' } },
     'node_modules/some-dep': { dependencies: { '@fhevm/sdk': '^0.13.1' } },
   });
@@ -190,8 +194,8 @@ test('rule NR-21 ignores resolved node_modules entries inside a lockfile', () =>
   assert.deepEqual(validatePinnedDependencies(manifest, packages, readLockfile), []);
 });
 
-const _pluginDeclaring = (manifest: ReturnType<typeof _manifestWithPin>, pins: Record<string, string>) =>
-  loadedPackage('./plugin', manifest.packages['./plugin']!, {
+const _pluginDeclaring = (manifest: ReturnType<typeof _manifestWithPin>, pins: Record<string, string>): LoadedPackage =>
+  loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
     name: 'plugin-dev',
     private: true,
     devDependencies: pins,
@@ -200,7 +204,7 @@ const _pluginDeclaring = (manifest: ReturnType<typeof _manifestWithPin>, pins: R
 test('rule NR-21 accepts every copy a lockfile resolves at exactly the pinned version', () => {
   const manifest = _manifestWithPin({ '@scope/pkg': '^1.2.3' });
   const packages = [_root(manifest), _pluginDeclaring(manifest, { '@scope/pkg': '^1.2.3' })];
-  const readLockfile = () => ({
+  const readLockfile = (): ReturnType<LockfileReader> => ({
     '': { devDependencies: { '@scope/pkg': '^1.2.3' } },
     'node_modules/@scope/pkg': { version: '1.2.3' },
     'node_modules/other/node_modules/@scope/pkg': { version: '1.2.3' },
@@ -213,7 +217,7 @@ test('rule NR-21 rejects a lockfile that resolves a newer version than the pin, 
   // Every package.json says ^1.2.2, so the declared half passes; the root was locked after 1.2.3 shipped.
   const manifest = _manifestWithPin({ '@scope/pkg': '^1.2.2' });
   const packages = [_root(manifest), _pluginDeclaring(manifest, { '@scope/pkg': '^1.2.2' })];
-  const readLockfile = (file: string) =>
+  const readLockfile = (file: string): ReturnType<LockfileReader> =>
     file === '/workspace/package-lock.json'
       ? {
           '': {},
@@ -229,15 +233,15 @@ test('rule NR-21 rejects a lockfile that resolves a newer version than the pin, 
   const violations = validatePinnedDependencies(manifest, packages, readLockfile);
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.rule, 'NR-21');
-  assert.equal(violations[0]?.packageKey, './package-lock.json');
-  assert.match(violations[0]?.message ?? '', /'@scope\/pkg' resolves to 1\.2\.3 .*newer than its pin "\^1\.2\.2"/);
-  assert.match(violations[0]?.message ?? '', /Move it to "\^1\.2\.3" in npm-manifest\.json#dependencies\.pinned/);
+  assert.equal(violations[0].packageKey, './package-lock.json');
+  assert.match(violations[0].message, /'@scope\/pkg' resolves to 1\.2\.3 .*newer than its pin "\^1\.2\.2"/);
+  assert.match(violations[0].message, /Move it to "\^1\.2\.3" in npm-manifest\.json#dependencies\.pinned/);
 });
 
 test('rule NR-21 rejects a lockfile left behind a moved pin, naming the re-lock', () => {
   const manifest = _manifestWithPin({ '@scope/pkg': '^1.2.3' });
   const packages = [_root(manifest), _pluginDeclaring(manifest, { '@scope/pkg': '^1.2.3' })];
-  const readLockfile = (file: string) =>
+  const readLockfile = (file: string): ReturnType<LockfileReader> =>
     file === '/workspace/package-lock.json'
       ? {
           '': {},
@@ -269,7 +273,7 @@ test('rule NR-21 checks nested copies inside one lockfile too', () => {
   /**
    * Only the root has a lockfile; one copy in it is nested under another dependency.
    */
-  const readLockfile = (file: string) =>
+  const readLockfile = (file: string): ReturnType<LockfileReader> =>
     file === '/workspace/package-lock.json'
       ? {
           '': {},
@@ -312,7 +316,7 @@ test('rule NR-21 is inert when the manifest pins nothing', () => {
   const manifest = _manifestWithPin();
   const packages = [
     _root(manifest),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+    loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
       name: 'plugin-dev',
       private: true,
       devDependencies: { '@fhevm/sdk': '0.1.0' },
@@ -332,7 +336,7 @@ test('rule NR-21 treats an npm alias as its own pin, keyed by the alias name, ne
   });
   const packages = [
     _root(manifest),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+    loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
       name: 'plugin-dev',
       private: true,
       devDependencies: {
@@ -349,7 +353,7 @@ test('rule NR-21 treats an npm alias as its own pin, keyed by the alias name, ne
   // The alias target is part of the spec: the same range under the bare name, or another range, is drift.
   const drifted = [
     _root(manifest),
-    loadedPackage('./plugin', manifest.packages['./plugin']!, {
+    loadedPackage('./plugin', defined(manifest.packages['./plugin']), {
       name: 'plugin-dev',
       private: true,
       devDependencies: {
@@ -357,7 +361,7 @@ test('rule NR-21 treats an npm alias as its own pin, keyed by the alias name, ne
         '@scope/pkg-prev1': 'npm:@scope/pkg@^0.13.6',
       },
     }),
-    loadedPackage('./plugin/pkg', manifest.packages['./plugin/pkg']!, {
+    loadedPackage('./plugin/pkg', defined(manifest.packages['./plugin/pkg']), {
       name: 'plugin',
       private: true,
       devDependencies: { '@scope/pkg-prev1': '^1.1.7' },

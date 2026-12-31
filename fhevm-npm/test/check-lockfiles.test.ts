@@ -1,3 +1,4 @@
+import type { LoadedPackage } from '../base/npm.ts';
 import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -8,8 +9,8 @@ import { loadedPackage } from './helpers.ts';
 test('accepts root and standalone lockfiles with no member lockfile', () => {
   const packages = _fixtures();
   const existing = new Set([
-    join(packages[0]!.directory, 'package-lock.json'),
-    join(packages[2]!.directory, 'package-lock.json'),
+    join(packages[0].directory, 'package-lock.json'),
+    join(packages[2].directory, 'package-lock.json'),
   ]);
   assert.deepEqual(
     validateLockfiles(packages, (file: string) => existing.has(file)),
@@ -19,7 +20,7 @@ test('accepts root and standalone lockfiles with no member lockfile', () => {
 
 test('reports missing root and standalone lockfiles and a member lockfile', () => {
   const packages = _fixtures();
-  const existing = new Set([join(packages[1]!.directory, 'package-lock.json')]);
+  const existing = new Set([join(packages[1].directory, 'package-lock.json')]);
   const violations = validateLockfiles(packages, (file: string) => existing.has(file));
   assert.equal(violations.length, 3);
   assert.ok(violations.every((violation: Violation) => violation.rule === 'NR-64'));
@@ -135,7 +136,7 @@ test('a member consumer needs no own lockfile; an isolated consumer still does',
   );
 });
 
-function _fixtures() {
+function _fixtures(): readonly [LoadedPackage, LoadedPackage, LoadedPackage] {
   return [
     loadedPackage(
       '.',

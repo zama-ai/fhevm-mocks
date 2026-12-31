@@ -633,7 +633,7 @@ test('a selection that selects no test is a warning, and fails a strict run', as
   });
 
   assert.equal(strict.status, RUN_FAILURE_EXIT_STATUS);
-  assert.match(strict.stderr, /The run is strict, and does not start:\n  The run runs no test/);
+  assert.match(strict.stderr, /The run is strict, and does not start:\n {2}The run runs no test/);
 });
 
 test('tests that use a live chain run one after the other, also in a run of several lanes', async (context: TestContext) => {
@@ -760,7 +760,7 @@ test('a test whose live chain has no RPC URL set does not start, is unavailable,
   assert.equal(strict.status, RUN_FAILURE_EXIT_STATUS);
   assert.match(
     strict.stderr,
-    /The run is strict, and does not start:\n  2 test\(s\) cannot run, because SEPOLIA_RPC_URL/,
+    /The run is strict, and does not start:\n {2}2 test\(s\) cannot run, because SEPOLIA_RPC_URL/,
   );
 
   withEnvironment({
@@ -908,7 +908,7 @@ test('a test gets the RPC URL of a live chain only when it declares that chain',
   assert.equal(read('seen-sepolia'), `${other} ${ofSepolia} `);
   assert.equal(read('seen-both'), `${ofMainnet} ${other} ${ofSepolia} `);
   // The engine itself keeps the variables: a later test still gets its own.
-  assert.equal(process.env['SEPOLIA_RPC_URL'], 'https://sepolia.example.invalid');
+  assert.equal(process.env.SEPOLIA_RPC_URL, 'https://sepolia.example.invalid');
 });
 
 test('a test gets the fork block of a chain only when it pins one', async (context: TestContext) => {
@@ -1014,8 +1014,8 @@ test('a run ends with the time of each lane, of the build, of the tests and of t
       [2, 2],
     ],
   );
-  assert.ok(timing !== undefined && timing.testsMilliseconds >= 1200 && timing.testsMilliseconds < 1700);
-  assert.equal(timing?.totalMilliseconds, (timing?.testsMilliseconds ?? 0) + (build?.durationMilliseconds ?? 0));
+  assert.ok(timing.testsMilliseconds >= 1200 && timing.testsMilliseconds < 1700);
+  assert.equal(timing.totalMilliseconds, timing.testsMilliseconds + (build?.durationMilliseconds ?? 0));
 
   const withoutBuild = await captureEngine({
     context,
@@ -1140,20 +1140,20 @@ test('the shards of a selection run each test once, and their reports check toge
     state: 'not-selected',
     shard: 1,
   });
-  assert.deepEqual(first?.tests['test-a'], {
+  assert.deepEqual(first.tests['test-a'], {
     state: 'not-selected',
     shard: 2,
   });
-  assert.equal(second?.tests['test-a']?.state, 'passed');
+  assert.equal(second.tests['test-a']?.state, 'passed');
   // A skipped test and a test outside the selection have the same state in every shard.
-  assert.deepEqual([first?.tests['test-off'], second?.tests['test-off']], [{ state: 'skipped' }, { state: 'skipped' }]);
-  assert.deepEqual(second?.tests['test-local'], { state: 'not-selected' });
-  assert.deepEqual(first?.run.shard, {
+  assert.deepEqual([first.tests['test-off'], second.tests['test-off']], [{ state: 'skipped' }, { state: 'skipped' }]);
+  assert.deepEqual(second.tests['test-local'], { state: 'not-selected' });
+  assert.deepEqual(first.run.shard, {
     number: 1,
     count: 2,
   });
-  assert.deepEqual(first?.run.selected, ['test-long', 'test-a', 'test-b']);
-  assert.equal(first?.run.inventoryFingerprint, second?.run.inventoryFingerprint);
+  assert.deepEqual(first.run.selected, ['test-long', 'test-a', 'test-b']);
+  assert.equal(first.run.inventoryFingerprint, second.run.inventoryFingerprint);
 
   const inventory = ['--inventory', repository.inventoryFile, '--ci'];
   const together = await captureEngine({
@@ -1246,7 +1246,7 @@ test('the build command runs once, from the root, before any test', async (conte
     'test-b': 'passed',
   });
   assert.equal(run.report.build?.command, build);
-  assert.ok((run.report.build?.durationMilliseconds ?? 0) >= 300);
+  assert.ok(run.report.build.durationMilliseconds >= 300);
   assert.match(
     readLog({
       repository,

@@ -21,11 +21,11 @@ export type ScaffoldResult = {
   readonly packageKey: string;
   readonly out: string;
   readonly fileCount: number;
-  readonly replacements: readonly {
+  readonly replacements: ReadonlyArray<{
     readonly name: string;
     readonly from: string;
     readonly to: string;
-  }[];
+  }>;
   readonly npmrc?: string;
 };
 

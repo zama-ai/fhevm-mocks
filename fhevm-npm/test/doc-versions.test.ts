@@ -12,7 +12,7 @@ const PRODUCT = 'foundry/forge-fhevm-std';
  */
 function _workspace(version: string, pages: Readonly<Record<string, string>>, solidity = '^0.13.4'): string {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-doc-versions-'));
-  const write = (path: string, text: string) => {
+  const write = (path: string, text: string): void => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   };
@@ -193,7 +193,7 @@ test('sync doc-versions: a template spans several lines, at the indentation of i
     });
     assert.match(
       readFileSync(join(root, PRODUCT, 'docs', 'quickstart.md'), 'utf8'),
-      /   ```text\n   forge-std\/=lib\/forge-std\/src\/\n   @fhevm\/solidity\/=dependencies\/@fhevm-solidity-0\.13\.4\/\n   ```\n/,
+      / {3}```text\n {3}forge-std\/=lib\/forge-std\/src\/\n {3}@fhevm\/solidity\/=dependencies\/@fhevm-solidity-0\.13\.4\/\n {3}```\n/,
     );
   } finally {
     rmSync(root, {

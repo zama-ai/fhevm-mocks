@@ -90,7 +90,7 @@ export function parseChainsConfig(text: string, fileName: string = CHAINS_CONFIG
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    throw new Error(`${fileName}: not valid JSON (${(error as Error).message})`);
+    throw new Error(`${fileName}: not valid JSON (${(error as Error).message})`, { cause: error });
   }
   const root = _asRecord(parsed, fileName);
   const commit = _asRecord(root.source, `${fileName}#source`).commit;

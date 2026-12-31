@@ -31,8 +31,10 @@ function _readIfPresent(file: string): string | undefined {
 
 type LockNode = {
   readonly extraneous?: unknown;
-  readonly dependencies?: Record<string, LockNode>;
+  readonly dependencies?: LockNodes;
 };
+
+type LockNodes = Readonly<Record<string, LockNode | undefined>>;
 
 /**
  * Every node marked extraneous, by the path a reader would recognise. `packages` keys are already
@@ -42,22 +44,23 @@ export function extraneousNodes(lock: unknown): readonly string[] {
   if (typeof lock !== 'object' || lock === null) return [];
   const found: string[] = [];
 
-  const packages = (lock as { packages?: Record<string, LockNode> }).packages;
+  // A lockfile is read as it is: any node can be null.
+  const packages: unknown = (lock as { packages?: unknown }).packages;
   if (typeof packages === 'object' && packages !== null) {
-    for (const [key, node] of Object.entries(packages)) {
+    for (const [key, node] of Object.entries(packages as LockNodes)) {
       // The root node is keyed by the empty string; it can never be extraneous, but name it sensibly.
       if (node?.extraneous === true) found.push(key === '' ? '<root>' : key);
     }
   }
 
-  const walk = (nodes: Record<string, LockNode> | undefined, trail: readonly string[]): void => {
+  const walk = (nodes: LockNodes | undefined, trail: readonly string[]): void => {
     for (const [name, node] of Object.entries(nodes ?? {})) {
       const path = [...trail, name];
       if (node?.extraneous === true) found.push(path.join(' > '));
       walk(node?.dependencies, path);
     }
   };
-  walk((lock as { dependencies?: Record<string, LockNode> }).dependencies, []);
+  walk((lock as { dependencies?: LockNodes }).dependencies, []);
 
   return [...new Set(found)].sort();
 }

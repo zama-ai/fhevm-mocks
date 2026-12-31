@@ -93,11 +93,12 @@ async function _runLane(input: RunLaneInput): Promise<readonly TestOutcome[]> {
       ...started,
       resources: resourcesOfTest(entry.test),
       interruption: input.interruption,
-      onWait: (heldBy: readonly string[]) =>
+      onWait: (heldBy: readonly string[]) => {
         input.onWait({
           ...started,
           heldBy,
-        }),
+        });
+      },
     });
 
     const waitedMilliseconds = performance.now() - waitStartedAt;

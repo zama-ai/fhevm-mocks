@@ -1,5 +1,4 @@
 import { writeFileSync } from 'node:fs';
-import { relative } from 'node:path';
 import {
   CHAINS_CONFIG_FILE,
   chainsConfigPath,
@@ -7,6 +6,7 @@ import {
   pinnedCommit,
   renderChainsConfig,
 } from '../base/fhevm-chains.ts';
+import { relativeOrDot } from '../base/paths.ts';
 
 /**
  * Generates `fhevm-chains.config.json` from the registry, at one commit.
@@ -29,7 +29,7 @@ export async function syncFhevmChains(options: {
       fetchRef: commit,
     }),
   );
-  console.log(`✅ Generated ${relative(process.cwd(), path) || '.'} @ ${commit.slice(0, 12)}`);
+  console.log(`✅ Generated ${relativeOrDot(process.cwd(), path)} @ ${commit.slice(0, 12)}`);
 }
 
 function _resolveCommit(

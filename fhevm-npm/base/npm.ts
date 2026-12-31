@@ -35,7 +35,7 @@ const packageJsonSchema = z
     peerDependencies: dependencyMapSchema.optional(),
     optionalDependencies: dependencyMapSchema.optional(),
   })
-  .passthrough();
+  .loose();
 
 export type PackageJson = z.infer<typeof packageJsonSchema>;
 
@@ -57,7 +57,7 @@ export function readPackageJson(file: string): PackageJson {
   try {
     value = JSON.parse(readFileSync(file, 'utf8')) as unknown;
   } catch (error) {
-    throw new Error(`Unable to parse ${file}: ${_errorMessage(error)}`);
+    throw new Error(`Unable to parse ${file}: ${_errorMessage(error)}`, { cause: error });
   }
 
   const result = packageJsonSchema.safeParse(value);
@@ -65,7 +65,7 @@ export function readPackageJson(file: string): PackageJson {
     throw new Error(`Invalid package.json ${file}: ${z.prettifyError(result.error)}`);
   }
   const originalKeys = Object.keys(value as Record<string, unknown>);
-  return Object.fromEntries(originalKeys.map((key: string) => [key, result.data[key]])) as PackageJson;
+  return Object.fromEntries(originalKeys.map((key: string) => [key, result.data[key]]));
 }
 
 export function loadPackages(workspaceRoot: string, manifest: NpmManifest): readonly LoadedPackage[] {

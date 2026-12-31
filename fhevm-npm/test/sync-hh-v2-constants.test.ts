@@ -132,7 +132,9 @@ test('reads the host-contracts version at the key the plugin file: dependency po
       solidityPin: '^0.13.3',
       recorded: ['0.13.0', '0.13.3'],
     },
-    (root: string) => assert.equal(hhV2HostContractsVersion(root), '0.13.1'),
+    (root: string) => {
+      assert.equal(hhV2HostContractsVersion(root), '0.13.1');
+    },
   );
   _withWorkspace(
     {
@@ -140,8 +142,9 @@ test('reads the host-contracts version at the key the plugin file: dependency po
       solidityPin: '^0.13.3',
       recorded: ['0.13.0', '0.13.3'],
     },
-    (root: string) =>
-      assert.throws(() => hhV2HostContractsVersion(root), /no entry for \.\/host-contracts-cleartext\/v13\/pkg/),
+    (root: string) => {
+      assert.throws(() => hhV2HostContractsVersion(root), /no entry for \.\/host-contracts-cleartext\/v13\/pkg/);
+    },
   );
 });
 
@@ -157,7 +160,9 @@ test('reads the solidity version as the floor of its manifest pin', () => {
         solidityPin: pin,
         recorded: ['0.13.0', '0.13.3'],
       },
-      (root: string) => assert.equal(hhV2SolidityVersion(root), floor),
+      (root: string) => {
+        assert.equal(hhV2SolidityVersion(root), floor);
+      },
     );
   }
   _withWorkspace(
@@ -165,7 +170,9 @@ test('reads the solidity version as the floor of its manifest pin', () => {
       versions: {},
       recorded: ['0.13.0', '0.13.3'],
     },
-    (root: string) => assert.throws(() => hhV2SolidityVersion(root), /pin of @fhevm\/solidity, found undefined/),
+    (root: string) => {
+      assert.throws(() => hhV2SolidityVersion(root), /pin of @fhevm\/solidity, found undefined/);
+    },
   );
 });
 

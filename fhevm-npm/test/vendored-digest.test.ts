@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { DIGEST_PATTERN, listRelativeFiles, vendoredDigest } from '../base/vendored-digest.ts';
+import { defined } from '../base/defined.ts';
 
 /**
  * A directory holding the given `relative path -> content` pairs.
@@ -19,7 +20,7 @@ function _tree(files: Readonly<Record<string, string | Buffer>>): string {
 }
 
 function _withTrees(
-  files: readonly Readonly<Record<string, string | Buffer>>[],
+  files: ReadonlyArray<Readonly<Record<string, string | Buffer>>>,
   body: (roots: string[]) => void,
 ): void {
   const roots = files.map(_tree);
@@ -43,17 +44,17 @@ test('the digest is stable, and shaped as the manifest requires', () => {
       },
     ],
     ([root]: string[]) => {
-      const digest = vendoredDigest(root!);
+      const digest = vendoredDigest(defined(root));
       assert.match(digest, DIGEST_PATTERN);
-      assert.equal(digest, vendoredDigest(root!));
+      assert.equal(digest, vendoredDigest(defined(root)));
     },
   );
 });
 
 test('mtime, and therefore a fresh checkout, does not change the digest', () => {
   _withTrees([{ 'a.sol': 'X' }, { 'a.sol': 'X' }], ([left, right]: string[]) => {
-    utimesSync(join(right!, 'a.sol'), new Date('2031-01-01'), new Date('2031-01-01'));
-    assert.equal(vendoredDigest(left!), vendoredDigest(right!));
+    utimesSync(join(defined(right), 'a.sol'), new Date('2031-01-01'), new Date('2031-01-01'));
+    assert.equal(vendoredDigest(defined(left)), vendoredDigest(defined(right)));
   });
 });
 
@@ -80,14 +81,14 @@ test('content, a rename, an addition and a deletion each change the digest', () 
       { 'a.sol': 'X' },
     ],
     ([base, modified, renamed, added, deleted]: string[]) => {
-      const of = vendoredDigest(base!);
+      const of = vendoredDigest(defined(base));
       for (const [label, other] of [
         ['modified', modified],
         ['renamed', renamed],
         ['added', added],
         ['deleted', deleted],
       ] as const) {
-        assert.notEqual(of, vendoredDigest(other!), `${label} tree digests the same as the base`);
+        assert.notEqual(of, vendoredDigest(defined(other)), `${label} tree digests the same as the base`);
       }
     },
   );
@@ -105,7 +106,7 @@ test('a file whose content spells out another entry does not collide with it', (
       { 'a.sol': 'X\0b.sol\0Y' },
     ],
     ([separate, spliced]: string[]) => {
-      assert.notEqual(vendoredDigest(separate!), vendoredDigest(spliced!));
+      assert.notEqual(vendoredDigest(defined(separate)), vendoredDigest(defined(spliced)));
     },
   );
 });
@@ -114,7 +115,7 @@ test('two files differing only in an undecodable byte digest differently', () =>
   _withTrees(
     [{ 'a.sol': Buffer.from([0x61, 0xff, 0x62]) }, { 'a.sol': Buffer.from([0x61, 0xfe, 0x62]) }],
     ([left, right]: string[]) => {
-      assert.notEqual(vendoredDigest(left!), vendoredDigest(right!));
+      assert.notEqual(vendoredDigest(defined(left)), vendoredDigest(defined(right)));
     },
   );
 });
@@ -123,8 +124,12 @@ test('CRLF digests as LF, but a lone CR is content', () => {
   _withTrees(
     [{ 'a.sol': 'one\r\ntwo\r\n' }, { 'a.sol': 'one\ntwo\n' }, { 'a.sol': 'one\rtwo\r' }],
     ([crlf, lf, cr]: string[]) => {
-      assert.equal(vendoredDigest(crlf!), vendoredDigest(lf!), 'CRLF should digest as LF');
-      assert.notEqual(vendoredDigest(cr!), vendoredDigest(lf!), 'a lone CR is content, not a line ending');
+      assert.equal(vendoredDigest(defined(crlf)), vendoredDigest(defined(lf)), 'CRLF should digest as LF');
+      assert.notEqual(
+        vendoredDigest(defined(cr)),
+        vendoredDigest(defined(lf)),
+        'a lone CR is content, not a line ending',
+      );
     },
   );
 });
@@ -139,15 +144,15 @@ test('every file counts, whatever its extension', () => {
       },
     ],
     ([clean, polluted]: string[]) => {
-      assert.notEqual(vendoredDigest(clean!), vendoredDigest(polluted!));
+      assert.notEqual(vendoredDigest(defined(clean)), vendoredDigest(defined(polluted)));
     },
   );
 });
 
 test('a symlink is refused rather than silently skipped', () => {
   _withTrees([{ 'a.sol': 'X' }], ([root]: string[]) => {
-    symlinkSync(join(root!, 'a.sol'), join(root!, 'link.sol'));
-    assert.throws(() => vendoredDigest(root!), /neither a regular file nor a directory/);
+    symlinkSync(join(defined(root), 'a.sol'), join(defined(root), 'link.sol'));
+    assert.throws(() => vendoredDigest(defined(root)), /neither a regular file nor a directory/);
   });
 });
 
@@ -175,7 +180,7 @@ test('files are listed POSIX-relative and globally sorted, not per directory', (
       },
     ],
     ([root]: string[]) => {
-      assert.deepEqual(listRelativeFiles(root!), ['a/b/c.sol', 'a/z.sol', 'b.sol']);
+      assert.deepEqual(listRelativeFiles(defined(root)), ['a/b/c.sol', 'a/z.sol', 'b.sol']);
     },
   );
 });

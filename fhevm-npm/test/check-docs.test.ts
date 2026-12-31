@@ -48,7 +48,7 @@ function _withPages(pages: Readonly<Record<string, string>>, groups: readonly st
   });
 }
 
-const _nr99 = (inspection: ReturnType<typeof inspectDocs>) =>
+const _nr99 = (inspection: ReturnType<typeof inspectDocs>): string[][] =>
   inspection.violations
     .filter((violation: Violation) => violation.rule === 'NR-99')
     .map(({ packageKey, message }: Violation) => [packageKey, message]);
@@ -231,7 +231,7 @@ test('check docs: a page that SUMMARY.md does not list, lists twice, lists befor
   ]);
 });
 
-const _nr106 = (inspection: ReturnType<typeof inspectDocs>) =>
+const _nr106 = (inspection: ReturnType<typeof inspectDocs>): string[][] =>
   inspection.violations
     .filter((violation: Violation) => violation.rule === 'NR-106')
     .map(({ packageKey, message }: Violation) => [packageKey, message]);

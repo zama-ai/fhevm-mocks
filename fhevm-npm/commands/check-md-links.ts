@@ -61,7 +61,8 @@ export function checkMdLinks(options: {
       why: 'of a vendored copy (R-07)',
     })),
   ];
-  const frozenIn = (file: string) => frozen.find(({ folder }: FrozenFolder) => file.startsWith(`${folder}/`));
+  const frozenIn = (file: string): FrozenFolder | undefined =>
+    frozen.find(({ folder }: FrozenFolder) => file.startsWith(`${folder}/`));
   const all = tools.listMarkdownFiles(options.workspaceRoot);
   // No tool of the workspace reads the skills of a docs folder; its pages are checked as any other file (R-09).
   const inSkills = all.filter((file: string) => isInDocsSkillsFolder(file));
@@ -115,7 +116,7 @@ export function checkMdLinks(options: {
 
 type RawManifest = {
   readonly generations?: Readonly<Record<string, { readonly previous?: string }>>;
-  readonly packages?: Readonly<Record<string, { readonly vendored?: readonly { readonly relPath: string }[] }>>;
+  readonly packages?: Readonly<Record<string, { readonly vendored?: ReadonlyArray<{ readonly relPath: string }> }>>;
 };
 
 /**
@@ -152,7 +153,7 @@ export const realMdLinksTools: MdLinksTools = {
   },
   vendoredFolders(workspaceRoot: string) {
     return Object.entries(_readRawManifest(workspaceRoot).packages ?? {})
-      .flatMap(([packageKey, entry]: [string, { readonly vendored?: readonly { readonly relPath: string }[] }]) =>
+      .flatMap(([packageKey, entry]: [string, { readonly vendored?: ReadonlyArray<{ readonly relPath: string }> }]) =>
         (entry.vendored ?? []).map((copy: { readonly relPath: string }) => `${packageKey}/${copy.relPath}`),
       )
       .map((folder: string) => _folderKey(posix.normalize(folder)))
@@ -179,18 +180,20 @@ export const realMdLinksTools: MdLinksTools = {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
     });
-    if ((result.error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') return undefined;
-    if (result.error !== undefined) throw result.error;
+    const failure: NodeJS.ErrnoException | undefined = result.error;
+    if (failure?.code === 'ENOENT') return undefined;
+    if (failure !== undefined) throw failure;
     // mlc exits 1 when it found an error, so the status alone says nothing; the JSON document is the answer.
-    let parsed: { readonly issues?: readonly MlcIssue[] };
+    let issues: unknown;
     try {
-      parsed = JSON.parse(result.stdout) as { readonly issues?: readonly MlcIssue[] };
+      ({ issues } = JSON.parse(result.stdout) as { readonly issues?: unknown });
     } catch {
+      const stderr = result.stderr.trim();
       throw new Error(
-        `mlc printed no JSON report (exit ${result.status}): ${result.stderr.trim() || result.stdout.trim()}`,
+        `mlc printed no JSON report (exit ${result.status}): ${stderr === '' ? result.stdout.trim() : stderr}`,
       );
     }
-    if (!Array.isArray(parsed.issues)) throw new Error('mlc JSON report has no issues array');
-    return parsed.issues;
+    if (!Array.isArray(issues)) throw new Error('mlc JSON report has no issues array');
+    return issues as readonly MlcIssue[];
   },
 };

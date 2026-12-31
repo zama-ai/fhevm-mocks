@@ -29,7 +29,7 @@ export function validatePackageNames(packages: readonly LoadedPackage[]): readon
       if (pkg.packageJson.private !== true) {
         violations.push(_failure(pkg, 'private development packages must set private: true'));
       }
-      if (actualName === undefined || !actualName.endsWith('-dev')) {
+      if (actualName?.endsWith('-dev') !== true) {
         violations.push(_failure(pkg, `private development package name ${_quote(actualName)} must end in -dev`));
       }
       if (pkg.packageJson.version !== PRIVATE_PACKAGE_VERSION) {
@@ -47,7 +47,7 @@ export function validatePackageNames(packages: readonly LoadedPackage[]): readon
       if (pkg.packageJson.private === true) {
         violations.push(_failure(pkg, 'a published package cannot set private: true', 'NR-09'));
       }
-      if (actualName?.endsWith('-dev')) {
+      if (actualName?.endsWith('-dev') === true) {
         violations.push(_failure(pkg, `published package name "${actualName}" cannot end in -dev`));
       }
     }

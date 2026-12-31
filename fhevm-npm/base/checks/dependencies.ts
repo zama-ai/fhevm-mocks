@@ -315,7 +315,7 @@ function _validateFileSpec(params: ValidateFileSpecParameters): void {
   const linkedTarget = packages.find(
     (candidate: LoadedPackage) => resolve(candidate.directory) === resolve(source.directory, declaration.spec.slice(5)),
   );
-  if (linkedTarget === undefined || linkedTarget.packageJson.name !== declaration.name) {
+  if (linkedTarget?.packageJson.name !== declaration.name) {
     violations.push({
       rule: 'NR-15',
       packageKey: packageJsonPath(source.key),
@@ -357,7 +357,7 @@ export function validatePrivateRootPins(
   for (const pkg of packages) {
     const checksUsage = PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind);
     const privateStandalone = pkg.inventory.kind === 'standalone' && pkg.packageJson.private === true;
-    if ((!checksUsage && !privateStandalone) || pkg.inventory.distribution?.includes('mirror')) continue;
+    if ((!checksUsage && !privateStandalone) || pkg.inventory.distribution?.includes('mirror') === true) continue;
     const imported = importsByPackage.get(pkg.key) ?? new Set<string>();
     const declared = declarationsByName(pkg.packageJson);
     const requiredField = _requiredPrivateDependencyField(pkg.inventory.kind);
@@ -459,7 +459,7 @@ export function validateDependencyGroupPlacement(packages: readonly LoadedPackag
     const dependencyGroup = pkg.inventory.dependencyGroup;
     if (!PRIVATE_PACKAGE_KINDS.has(pkg.inventory.kind) || dependencyGroup === undefined) continue;
     for (const declaration of dependencyDeclarations(pkg.packageJson)) {
-      const byDependencyGroup = specsByDependency.get(declaration.name) ?? new Map();
+      const byDependencyGroup = specsByDependency.get(declaration.name) ?? new Map<string, Map<string, Set<string>>>();
       const byPackage = byDependencyGroup.get(dependencyGroup) ?? new Map<string, Set<string>>();
       const specs = byPackage.get(pkg.key) ?? new Set<string>();
       specs.add(declaration.spec);

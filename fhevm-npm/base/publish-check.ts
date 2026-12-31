@@ -176,7 +176,7 @@ export function validateTarballEntryPoints(
 export function declaredEntryPoints(shipped: PackageJson): readonly string[] {
   const record = shipped as unknown as Record<string, unknown>;
   const fields = ['main', 'module', 'types', 'typings', 'browser'].map((field: string) => record[field]);
-  const paths = [...fields, ..._leafStrings(record['bin']), ..._leafStrings(record['exports'])]
+  const paths = [...fields, ..._leafStrings(record.bin), ..._leafStrings(record.exports)]
     .filter((value: unknown): value is string => typeof value === 'string' && value.startsWith('./'))
     .map((value: string) => value.slice('./'.length));
   return [...new Set(paths)].sort();
@@ -317,7 +317,7 @@ export async function checkRegistry(params: CheckRegistryParameters): Promise<re
 /**
  * Only the dependencies rendering produced — those naming another npm-distributed payload — are ours to prove.
  */
-function _renderedDependencies(shipped: PackageJson, packages: readonly LoadedPackage[]) {
+function _renderedDependencies(shipped: PackageJson, packages: readonly LoadedPackage[]): DependencyDeclaration[] {
   const payloadNames = new Set(
     packages.filter(isNpmDistributedPayload).map((candidate: LoadedPackage) => candidate.packageJson.name),
   );

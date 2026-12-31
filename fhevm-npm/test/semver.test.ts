@@ -1,3 +1,4 @@
+import type { ParsedVersion } from '../base/semver.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
@@ -9,7 +10,7 @@ import {
   satisfiesDependencyRange,
 } from '../base/semver.ts';
 
-const _v = (text: string) => {
+const _v = (text: string): ParsedVersion => {
   const parsed = parseVersion(text);
   if (parsed === undefined) throw new Error(`not canonical: ${text}`);
   return parsed;

@@ -452,7 +452,9 @@ function _checkDuplicates(ids: readonly string[], options: LocationOptions & Sel
   const listed = listCases({
     entries,
     root: resolve(options.root),
-    onListed: (one: ListedTest & { readonly durationMilliseconds: number }) => console.log(listedLine(one)),
+    onListed: (one: ListedTest & { readonly durationMilliseconds: number }) => {
+      console.log(listedLine(one));
+    },
   });
   const duplicates = duplicateCases(listed);
   const caseCount = new Set(listed.flatMap((one: ListedTest) => one.cases)).size;

@@ -47,11 +47,12 @@ export function openNodeLog(input: OpenNodeLogInput): NodeLog {
 
   return {
     file,
-    attach: (stream: Readable) =>
+    attach: (stream: Readable) => {
       _keepLinesOf({
         stream,
         keep,
-      }),
+      });
+    },
     close: () => {
       const header =
         dropped === 0
@@ -88,7 +89,9 @@ function _keepLinesOf(input: KeepLinesInput): void {
     lines.forEach(input.keep);
   };
 
-  input.stream.on('data', (chunk: Buffer) => take(decoder.write(chunk)));
+  input.stream.on('data', (chunk: Buffer) => {
+    take(decoder.write(chunk));
+  });
   input.stream.once('close', () => {
     take(decoder.end());
 

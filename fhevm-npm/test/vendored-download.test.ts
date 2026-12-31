@@ -22,6 +22,7 @@ import {
   ghDownloader,
   withPinnedTree,
 } from '../base/vendored-download.ts';
+import { defined } from '../base/defined.ts';
 
 const source = {
   repository: 'https://github.com/zama-ai/fhevm',
@@ -69,10 +70,10 @@ test('the archive URL is the GitHub API tarball at the exact commit, which serve
 });
 
 test('the default downloader asks the authenticated GitHub CLI for the archive and writes it to the destination', () => {
-  const calls: {
+  const calls: Array<{
     readonly args: readonly string[];
     readonly output: string;
-  }[] = [];
+  }> = [];
   const run: GhRunner = (args: readonly string[], output: string) => {
     calls.push({
       args,
@@ -114,11 +115,11 @@ test('a failed download is a PinnedTreeDownloadError that says which token can r
 });
 
 test('the default downloader reads a public repository anonymously first, so CI needs no token for it', () => {
-  const curlCalls: {
+  const curlCalls: Array<{
     readonly url: string;
     readonly output: string;
-  }[] = [];
-  const ghCalls: (readonly string[])[] = [];
+  }> = [];
+  const ghCalls: Array<readonly string[]> = [];
   const curl: CurlRunner = (url: string, output: string) => {
     curlCalls.push({
       url,
@@ -141,7 +142,7 @@ test('the default downloader reads a public repository anonymously first, so CI 
 });
 
 test('the default downloader falls back to the authenticated GitHub CLI when the anonymous download fails', () => {
-  const ghCalls: (readonly string[])[] = [];
+  const ghCalls: Array<readonly string[]> = [];
   const curl: CurlRunner = () => {
     throw new Error('curl: (22) The requested URL returned error: 404');
   };
@@ -255,7 +256,7 @@ test('withPinnedTree downloads a commit once and serves every later call from th
     // Only the extracted tree is kept: the 40 MB archive is not.
     const slots = readdirSync(cacheRoot).sort();
     assert.deepEqual(slots, [`zama-ai-fhevm-${source.commit}`, `zama-ai-fhevm-${'b'.repeat(40)}`]);
-    assert.deepEqual(readdirSync(join(cacheRoot, slots[0]!)).sort(), ['extracted', 'file-count']);
+    assert.deepEqual(readdirSync(join(cacheRoot, defined(slots[0]))).sort(), ['extracted', 'file-count']);
   } finally {
     rmSync(cacheRoot, {
       recursive: true,
@@ -351,18 +352,16 @@ test('withPinnedTree downloads a commit again when its slot lost files and kept 
 test('a failed download leaves no cache slot behind, so the next run retries', () => {
   const cacheRoot = mkdtempSync(join(tmpdir(), 'fhevm-npm-cache-'));
   try {
-    assert.throws(
-      () =>
-        withPinnedTree({
-          source,
-          body: () => undefined,
-          download: () => {
-            throw new Error('network down');
-          },
-          cacheRoot,
-        }),
-      /network down/,
-    );
+    assert.throws(() => {
+      withPinnedTree({
+        source,
+        body: () => undefined,
+        download: () => {
+          throw new Error('network down');
+        },
+        cacheRoot,
+      });
+    }, /network down/);
     assert.deepEqual(readdirSync(cacheRoot), [], 'a partial slot survived the failure');
 
     // A body that throws does not poison the cache either: the commit stays available.
@@ -394,21 +393,19 @@ test('a cached commit that lacks the requested subtree is reported against the p
       download: _servingArchive({ 'host-contracts/contracts/A.sol': 'x' }),
       cacheRoot,
     });
-    assert.throws(
-      () =>
-        withPinnedTree({
-          source: {
-            ...source,
-            from: 'library-solidity/config',
-          },
-          body: () => undefined,
-          download: () => {
-            throw new Error('must not download: the commit is cached');
-          },
-          cacheRoot,
-        }),
-      /library-solidity\/config does not exist in https:\/\/github\.com\/zama-ai\/fhevm at ac18e49/,
-    );
+    assert.throws(() => {
+      withPinnedTree({
+        source: {
+          ...source,
+          from: 'library-solidity/config',
+        },
+        body: () => undefined,
+        download: () => {
+          throw new Error('must not download: the commit is cached');
+        },
+        cacheRoot,
+      });
+    }, /library-solidity\/config does not exist in https:\/\/github\.com\/zama-ai\/fhevm at ac18e49/);
   } finally {
     rmSync(cacheRoot, {
       recursive: true,

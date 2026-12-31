@@ -6,6 +6,10 @@ import test from 'node:test';
 import { loadInventory } from '../base/test-engine/inventory.ts';
 import { ANVIL_CHAIN, fixtureTest, writeFixtureRepository } from './test-engine-fixtures.ts';
 
+/** The `block` of a fork in ALL_TESTS.json. */
+// eslint-disable-next-line fhevm-devex/no-null-type
+type ForkBlock = number | null | undefined;
+
 test('loads the tests in the order of the file, and leaves $schema out', (context: TestContext) => {
   const repository = writeFixtureRepository({
     context,
@@ -244,8 +248,7 @@ test('a command that names the RPC URL variable of a live chain the test does no
 });
 
 test('a test that forks one chain at two different blocks is rejected', (context: TestContext) => {
-  // eslint-disable-next-line fhevm-devex/no-null-type
-  const at = (block: number | null | undefined) => ({
+  const at = (block: ForkBlock): Record<string, unknown> => ({
     chainid: 1,
     fhevm: 'mainnet',
     runtime: 'forge-fork',
@@ -282,8 +285,7 @@ test('a test that forks one chain at two different blocks is rejected', (context
 });
 
 test('a CI test that reaches a live chain at its latest block is rejected, with why', (context: TestContext) => {
-  // eslint-disable-next-line fhevm-devex/no-null-type
-  const fork = (block?: number | null) => ({
+  const fork = (block?: ForkBlock): Record<string, unknown> => ({
     chainid: 1,
     fhevm: 'mainnet',
     runtime: 'forge-fork',

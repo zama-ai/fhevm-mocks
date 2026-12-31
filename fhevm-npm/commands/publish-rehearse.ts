@@ -27,7 +27,7 @@ export async function publishRehearse(
       fetchRegistry: (url: string) => fetch(url, { signal: AbortSignal.timeout(15_000) }),
       retries: 0,
       retryDelayMs: 0,
-      sleep: async () => {},
+      sleep: () => Promise.resolve(),
     },
   });
   for (const dropped of set.dropped) console.log(`⏭️  ${dropped.key}: not rehearsed (${dropped.reason})`);

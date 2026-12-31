@@ -17,6 +17,7 @@ const GITHUB_TOKEN = ['ghp', LETTERS_AND_DIGITS].join('_');
 const PRIVATE_KEY = `0x${'ab12'.repeat(16)}`;
 const PHRASE_PARTS = 'zebra,zoo,zone,zero,youth,young,you,yellow,year,yard,wrong,write'.split(',');
 const PHRASE = PHRASE_PARTS.join(' ');
+const WITH_PASSWORD = ['https://me', 'hunter2@'].join(':');
 const HOME = ['', 'Users', 'somebody'].join('/');
 
 type Workspace = Readonly<Record<string, string>>;
@@ -96,12 +97,8 @@ test('a key inside a URL is found: in the path, in a parameter, or as a password
 
   assert.deepEqual(_hitsIn(`const url = '${inPath}';`), [`key in a URL | ${inPath}`]);
   assert.deepEqual(_hitsIn(`rpc: ${afterHost}/`), [`key in a URL | ${afterHost}`]);
-  assert.deepEqual(_hitsIn(`https://api.example.org/api?chain=1&${'apikey'}=${key}`), [
-    `key in a URL | &apikey=${key}`,
-  ]);
-  assert.deepEqual(_hitsIn(`git clone https://${'me'}:hunter2@example.org/a.git`), [
-    `key in a URL | https://${'me'}:hunter2@`,
-  ]);
+  assert.deepEqual(_hitsIn(`https://api.example.org/api?chain=1&apikey=${key}`), [`key in a URL | &apikey=${key}`]);
+  assert.deepEqual(_hitsIn(`git clone ${WITH_PASSWORD}example.org/a.git`), [`key in a URL | ${WITH_PASSWORD}`]);
 });
 
 test('a URL without a key is not found: a placeholder, a variable, a branch, a package', () => {
@@ -199,7 +196,7 @@ test('a report shows the start of a secret and never all of it', () => {
     GITHUB_TOKEN,
     PHRASE,
     ['https://sepolia.infura.io', 'v3', LETTERS_AND_DIGITS].join('/'),
-    `https://${'me'}:hunter2@example.org`,
+    `${WITH_PASSWORD}example.org`,
     `?token=${LETTERS_AND_DIGITS}`,
     `password='${LETTERS_AND_DIGITS}'`,
   ];

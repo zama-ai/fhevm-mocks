@@ -206,7 +206,7 @@ export function loadExportManifest(file: string): ExportManifest {
 }
 
 function _uniqueBy<Key extends string>(key: Key) {
-  return (values: readonly Record<Key, string>[], context: z.RefinementCtx): void => {
+  return (values: ReadonlyArray<Record<Key, string>>, context: z.RefinementCtx): void => {
     _addDuplicates({
       values: values.map((value: Record<Key, string>) => value[key]),
       context,

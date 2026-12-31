@@ -115,20 +115,20 @@ export function startInGroup(input: StartInGroupInput): GroupProcess {
  */
 function _commandExit(child: GroupChild): Promise<ExitResult> {
   return new Promise((resolveExit: (value: ExitResult | PromiseLike<ExitResult>) => void) => {
-    child.once('error', (error: Error) =>
+    child.once('error', (error: Error) => {
       resolveExit({
         code: undefined,
         signal: undefined,
         error,
-      }),
-    );
+      });
+    });
     // eslint-disable-next-line fhevm-devex/no-null-type
-    child.once('exit', (code: number | null, signal: NodeJS.Signals | null) =>
+    child.once('exit', (code: number | null, signal: NodeJS.Signals | null) => {
       resolveExit({
         code: code ?? undefined,
         signal: signal ?? undefined,
-      }),
-    );
+      });
+    });
   });
 }
 

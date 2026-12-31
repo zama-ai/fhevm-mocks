@@ -21,6 +21,7 @@ import { join } from 'node:path';
 import { parseNpmManifest } from '../manifest.ts';
 import { syncPinnedVendored, upstreamEntryDigest } from './sync-vendored.ts';
 import { vendoredDigest } from './vendored-digest.ts';
+import { defined } from './defined.ts';
 
 const RULE = 'vendored-bump';
 const COMMIT = /^[0-9a-f]{40}$/;
@@ -74,7 +75,7 @@ export type BumpVendoredResult = {
   readonly violations: readonly Violation[];
 };
 
-export async function bumpVendored(options: BumpVendoredOptions): Promise<BumpVendoredResult> {
+export function bumpVendored(options: BumpVendoredOptions): BumpVendoredResult {
   const text = readFileSync(options.manifestFile, 'utf8');
   const json = JSON.parse(text) as ManifestJson;
   const selected = _selectPinned(json, options.selector);
@@ -243,7 +244,7 @@ function _chooseRepository(selected: readonly SelectedPin[], options: BumpVendor
       `bump vendored: '${options.selector}' pins ${String(repositories.length)} repositories (${repositories.join(', ')}); pass --repository`,
     );
   }
-  return repositories[0]!;
+  return defined(repositories[0], 'repository');
 }
 
 /**
@@ -333,7 +334,7 @@ export function editPinnedSources(text: string, json: ManifestJson): string {
   let out = '';
   let cursor = 0;
   blocks.forEach((match: RegExpExecArray, index: number) => {
-    const element = pinned[index]!;
+    const element = defined(pinned[index], `pinned source ${String(index)}`);
     const start = match.index;
     out += text.slice(cursor, start) + _rewriteBlock(match[0], element.source);
     cursor = start + match[0].length;
@@ -373,7 +374,7 @@ function _rewriteBlock(block: string, source: PinnedElement['source']): string {
     input.replace(new RegExp(`("${key}":\\s*)"[^"]*"`), `$1${JSON.stringify(value)}`);
   let next = set(set(block, 'tag', source.tag), 'commit', source.commit);
   if (source.digest !== undefined) {
-    next = /"digest":/.test(next)
+    next = next.includes('"digest":')
       ? set(next, 'digest', source.digest)
       : next.replace(/("commit":\s*"[^"]*")(,?)(\s*)/, (_all: string, commit: string, _comma: string, ws: string) => {
           return `${commit},${ws}"digest": ${JSON.stringify(source.digest)},${ws}`.replace(/,\s*$/, `,${ws}`);

@@ -1,12 +1,12 @@
-import { relative } from 'node:path';
 import { generateChainConstants } from '../base/generate-chain-constants.ts';
+import { relativeOrDot } from '../base/paths.ts';
 
 export function generateChainConstantsCommand(options: {
   readonly workspaceRoot: string;
   readonly check: boolean;
 }): void {
   const output = generateChainConstants(options);
-  const display = relative(process.cwd(), output.path) || '.';
+  const display = relativeOrDot(process.cwd(), output.path);
 
   if (!options.check) {
     console.log(`✅ Generated ${display}`);

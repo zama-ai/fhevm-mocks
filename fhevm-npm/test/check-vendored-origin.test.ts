@@ -11,6 +11,7 @@ import {
   validateVendoredPackages,
   vendoredPackageKeys,
 } from '../base/checks/vendored.ts';
+import { defined } from '../base/defined.ts';
 
 test('checks a manifest-selected local vendored copy with its declared rewrite', () => {
   const workspaceRoot = mkdtempSync(join(process.cwd(), '.tmp-check-vendored-origin-'));
@@ -74,7 +75,7 @@ test('checks a manifest-selected local vendored copy with its declared rewrite',
     writeFileSync(join(destinationDirectory, 'adapter.ts'), 'drift\n');
     const drifted = validateVendoredPackage(workspaceRoot, manifest, './library/pkg');
     assert.equal(drifted.violations.length, 1);
-    assert.match(drifted.violations[0]!.message, /differs from/);
+    assert.match(defined(drifted.violations[0]).message, /differs from/);
   } finally {
     rmSync(workspaceRoot, {
       recursive: true,
@@ -127,7 +128,10 @@ test('a renamed local copy is compared against the source file it was renamed fr
     writeFileSync(join(destinationDirectory, 'cleartext-config.ts'), 'export const A = 2;\n');
     const drifted = validateVendoredPackage(workspaceRoot, manifest, './gen/pkg');
     assert.equal(drifted.violations.length, 1);
-    assert.match(drifted.violations[0]!.message, /cleartext-config\.ts: differs from .*cleartext-config-v14\.ts/);
+    assert.match(
+      defined(drifted.violations[0]).message,
+      /cleartext-config\.ts: differs from .*cleartext-config-v14\.ts/,
+    );
   } finally {
     rmSync(workspaceRoot, {
       recursive: true,
@@ -263,7 +267,7 @@ test('expectedVendoredContent applies declared rewrites and fails loudly when on
 
   const rewritten = expectedVendoredContent("export { value } from './types.ts';\n", mapping, 'adapter.ts');
   assert.equal(rewritten.error, undefined);
-  assert.equal(rewritten.error === undefined ? rewritten.content : '', "export { value } from 'types-package';\n");
+  assert.equal(rewritten.content, "export { value } from 'types-package';\n");
 
   // A rewrite that matches nothing is a hard failure: a renamed import would otherwise leave the
   // destination unrewritten but still compiling.
@@ -356,10 +360,10 @@ test('a dev selector grades the dev package itself when it pins a tree of its ow
       ['./library', './library/pkg'],
     );
     // The dev entry records no digest yet, which is the violation that proves it was graded at all.
-    assert.equal(results[0]!.violations.length, 1);
-    assert.match(results[0]!.violations[0]!.message, /no digest recorded/);
-    assert.equal(results[0]!.violations[0]!.rule, 'NR-42a');
-    assert.deepEqual(results[1]!.violations, []);
+    assert.equal(defined(results[0]).violations.length, 1);
+    assert.match(defined(defined(results[0]).violations[0]).message, /no digest recorded/);
+    assert.equal(defined(defined(results[0]).violations[0]).rule, 'NR-42a');
+    assert.deepEqual(defined(results[1]).violations, []);
 
     // The published key alone stays a single package, as before.
     assert.equal(validateVendoredPackage(workspaceRoot, manifest, './library/pkg').packageKey, './library/pkg');

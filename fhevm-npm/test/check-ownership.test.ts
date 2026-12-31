@@ -1,3 +1,4 @@
+import type { LoadedPackage } from '../base/npm.ts';
 import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -24,7 +25,7 @@ test('reports invalid targets, missing owners, and multiple owners', () => {
   assert.ok(violations.some((violation: Violation) => violation.packageKey === './orphan/pkg/package.json'));
 });
 
-function _devOwner(key: string, publishedRelPath: string) {
+function _devOwner(key: string, publishedRelPath: string): LoadedPackage {
   return loadedPackage(
     key,
     {
@@ -41,7 +42,7 @@ function _devOwner(key: string, publishedRelPath: string) {
   );
 }
 
-function _publishedPackage(key: string) {
+function _publishedPackage(key: string): LoadedPackage {
   return loadedPackage(
     key,
     {

@@ -18,7 +18,7 @@ import {
 /**
  * A test with one node chain for each given port. `undefined` is a chain that states 0.
  */
-function _entry(id: string, ...ports: readonly (number | string | undefined)[]): InventoryEntry {
+function _entry(id: string, ...ports: ReadonlyArray<number | string | undefined>): InventoryEntry {
   const chains = ports.map((port: string | number | undefined): NodeChain =>
     port === undefined
       ? ANVIL_CHAIN
@@ -40,12 +40,12 @@ type Duration = NonNullable<Test['duration']>;
  * A test that states a duration, and the given ports.
  */
 function _timed(id: string, duration: Duration, ...ports: readonly number[]): InventoryEntry {
-  const { test } = _entry(id, ...ports);
+  const entry = _entry(id, ...ports);
 
   return {
     id,
     test: {
-      ...test,
+      ...entry.test,
       duration,
     },
   };
@@ -61,7 +61,7 @@ type LanesInput = {
 /**
  * The IDs of each lane, in the order of the lanes.
  */
-function _lanesOf(input: LanesInput): readonly (readonly string[])[] {
+function _lanesOf(input: LanesInput): ReadonlyArray<readonly string[]> {
   return generateLanes(input).map(_idsOf);
 }
 
@@ -305,7 +305,7 @@ test('tests that send transactions on the same chain share a lane, whatever the 
 /**
  * The IDs of each shard of a selection, in the order of the shards.
  */
-function _shardsOf(input: LanesInput & { readonly count: number }): readonly (readonly string[])[] {
+function _shardsOf(input: LanesInput & { readonly count: number }): ReadonlyArray<readonly string[]> {
   return Array.from({ length: input.count }, (_: unknown, index: number) => {
     const lanes = generateLanes({
       ...input,
@@ -948,7 +948,9 @@ test('checkPorts names every test whose ports break a rule that the schema canno
   });
 
   assert.throws(
-    () => checkPorts(inventory),
+    () => {
+      checkPorts(inventory);
+    },
     (error: Error) => {
       assert.match(error.message, /test-twice: the fixed port 8545 comes twice across its chains/);
       assert.match(error.message, /test-several: a chain with "startedBy": "runner" states several ports/);

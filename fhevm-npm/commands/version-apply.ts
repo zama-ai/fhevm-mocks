@@ -59,4 +59,4 @@ export async function versionApply(
   );
 }
 
-const _registryFetch = (url: string) => fetch(url, { signal: AbortSignal.timeout(15_000) });
+const _registryFetch = (url: string): Promise<Response> => fetch(url, { signal: AbortSignal.timeout(15_000) });

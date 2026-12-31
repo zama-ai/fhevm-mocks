@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { NETWORK_GROUPS_CONFIG_FILE, chainsConfigPath, renderChainsConfig } from '../base/fhevm-chains.ts';
 import { checkFhevmChainsOrigin } from '../commands/check-fhevm-chains-origin.ts';
+import { defined } from '../base/defined.ts';
 
 const PIN = 'a'.repeat(40);
 
@@ -136,8 +137,8 @@ function _registry(overrides?: { readonly dropContract?: string; readonly moveCh
       chain: 'gw',
     },
   };
-  if (overrides?.dropContract !== undefined) delete contracts[overrides.dropContract];
-  if (overrides?.moveChain !== undefined) contracts[overrides.moveChain]!.chain = 'elsewhere';
+  if (overrides?.dropContract !== undefined) Reflect.deleteProperty(contracts, overrides.dropContract);
+  if (overrides?.moveChain !== undefined) defined(contracts[overrides.moveChain]).chain = 'elsewhere';
   return JSON.stringify({
     chains: {
       ethereum: { chain_id: 1 },
@@ -186,23 +187,18 @@ test('renders every network group: discovered hosts, complete gateway set, pinne
     assert.equal(parsed.$schema, './fhevm-npm/schemas/fhevm-chains.config.schema.json');
     assert.equal(parsed.source.commit, PIN);
     assert.deepEqual(Object.keys(parsed.networks), ['mainnet', 'testnet', 'devnet']);
-    assert.equal(parsed.networks['mainnet']?.relayerUrl, 'https://relayer.mainnet.example');
-    assert.equal(parsed.networks['devnet']?.relayerUrl, 'https://relayer.devnet.example');
+    assert.equal(parsed.networks.mainnet?.relayerUrl, 'https://relayer.mainnet.example');
+    assert.equal(parsed.networks.devnet?.relayerUrl, 'https://relayer.devnet.example');
     assert.deepEqual(parsed.source.files, ['dist/mainnet.json', 'dist/testnet.json', 'dist/devnet.json']);
-    assert.equal(parsed.networks['mainnet']?.gateway.id, 261131);
-    assert.deepEqual(Object.keys(parsed.networks['mainnet']?.hosts ?? {}), ['ethereum', 'poly']);
+    assert.equal(parsed.networks.mainnet.gateway.id, 261131);
+    assert.deepEqual(Object.keys(parsed.networks.mainnet.hosts), ['ethereum', 'poly']);
     // D-14: every group names its one canonical chain, by the key of one of its hosts.
-    assert.equal(parsed.networks['mainnet']?.canonicalHost, 'ethereum');
-    assert.deepEqual(Object.keys(parsed.networks['testnet'] ?? {}), [
-      'relayerUrl',
-      'canonicalHost',
-      'gateway',
-      'hosts',
-    ]);
+    assert.equal(parsed.networks.mainnet.canonicalHost, 'ethereum');
+    assert.deepEqual(Object.keys(parsed.networks.testnet ?? {}), ['relayerUrl', 'canonicalHost', 'gateway', 'hosts']);
 
-    const hosts = parsed.networks['mainnet']?.hosts as Record<string, { contracts: Record<string, unknown> }>;
-    assert.ok('kmsGeneration' in (hosts['ethereum']?.contracts ?? {}));
-    assert.ok(!('kmsGeneration' in (hosts['poly']?.contracts ?? {})), 'optional face is omitted, not failed');
+    const hosts = parsed.networks.mainnet.hosts as Record<string, { contracts: Record<string, unknown> }>;
+    assert.ok('kmsGeneration' in (hosts.ethereum?.contracts ?? {}));
+    assert.ok(!('kmsGeneration' in (hosts.poly?.contracts ?? {})), 'optional face is omitted, not failed');
   } finally {
     rmSync(workspace, {
       recursive: true,
@@ -298,9 +294,9 @@ test('a host rename exception renames the key, keeps the chain, and says so loud
     const networks = (JSON.parse(text) as { networks: Record<string, { hosts: Record<string, { id: number }> }> })
       .networks;
 
-    assert.deepEqual(Object.keys(networks['devnet']?.hosts ?? {}), ['ethereum', 'polygon']);
-    assert.equal(networks['devnet']?.hosts['polygon']?.id, 137, 'the chain id is read under the registry key');
-    assert.deepEqual(Object.keys(networks['testnet']?.hosts ?? {}), ['ethereum', 'poly'], 'other groups untouched');
+    assert.deepEqual(Object.keys(networks.devnet?.hosts ?? {}), ['ethereum', 'polygon']);
+    assert.equal(networks.devnet?.hosts.polygon?.id, 137, 'the chain id is read under the registry key');
+    assert.deepEqual(Object.keys(networks.testnet?.hosts ?? {}), ['ethereum', 'poly'], 'other groups untouched');
     assert.equal(warnings.length, 1);
     assert.match(warnings[0] ?? '', /devnet: the registry names host chain 137 'poly'; renamed to 'polygon'/);
     assert.match(warnings[0] ?? '', new RegExp(ISSUE.replaceAll('/', '\\/')));

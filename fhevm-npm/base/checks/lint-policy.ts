@@ -2,8 +2,9 @@ import type { Dirent } from 'node:fs';
 import type { NpmManifest, NpmManifestEntry, VendoredEntry } from '../../manifest.ts';
 import type { Violation } from '../diagnostics.ts';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { DOCS_DIRECTORY, packageDirectory } from '../paths.ts';
+import { firstDifference } from '../compare.ts';
 
 const BANNED_TOOL = 'solhint';
 const GENERATED_DIRECTORIES = new Set(['broadcast', 'cache', 'dependencies', 'node_modules', 'out', 'tarballs']);
@@ -20,7 +21,7 @@ export function inspectLintPolicy(workspaceRoot: string, manifest: NpmManifest):
   const checkedPaths: string[] = [];
   const violations: Violation[] = [];
 
-  _walkDirectory(workspaceRoot, (path: string, entry: Dirent<string>) => {
+  _walkDirectory(workspaceRoot, (path: string, entry: Dirent) => {
     if (_isInsideAny(path, mirrorOnlyRoots)) return 'skip';
     if (entry.isDirectory()) {
       if (WORKSPACE_SCAN_EXCLUSIONS.has(entry.name)) return 'skip';
@@ -53,7 +54,7 @@ export function inspectLintPolicy(workspaceRoot: string, manifest: NpmManifest):
   });
 
   for (const projectRoot of _foundryProjectRoots(workspaceRoot, manifest, mirrorOnlyRoots)) {
-    _walkDirectory(projectRoot, (path: string, entry: Dirent<string>) => {
+    _walkDirectory(projectRoot, (path: string, entry: Dirent) => {
       if (_isInsideAny(path, mirrorOnlyRoots) || _isInsideAny(path, vendoredRoots)) return 'skip';
       if (entry.isDirectory()) return GENERATED_DIRECTORIES.has(entry.name) ? 'skip' : 'continue';
       if (!entry.name.endsWith('.sol')) return 'continue';
@@ -89,7 +90,7 @@ type InspectInstalledBinariesParameters = {
 function _inspectInstalledBinaries(params: InspectInstalledBinariesParameters): void {
   const { workspaceRoot, mirrorOnlyRoots, checkedPaths, violations } = params;
 
-  _walkDirectory(workspaceRoot, (path: string, entry: Dirent<string>) => {
+  _walkDirectory(workspaceRoot, (path: string, entry: Dirent) => {
     if (_isInsideAny(path, mirrorOnlyRoots)) return 'skip';
     if (!entry.isDirectory()) return 'continue';
     if (entry.name === '.git' || entry.name === 'tarballs') return 'skip';
@@ -154,7 +155,7 @@ function _foundryProjectRoots(
     .filter(
       (directory: string) => !_isInsideAny(directory, mirrorOnlyRoots) && existsSync(join(directory, 'foundry.toml')),
     )
-    .sort((left: string, right: string) => left.length - right.length || left.localeCompare(right));
+    .sort((left: string, right: string) => firstDifference(left.length - right.length, left.localeCompare(right)));
 
   return roots.filter(
     (root: string, index: number) => !roots.slice(0, index).some((parent: string) => _isInside(root, parent)),

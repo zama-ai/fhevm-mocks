@@ -1,3 +1,4 @@
+import type { LoadedPackage } from '../base/npm.ts';
 import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -34,7 +35,7 @@ test('reports globs, missing members, standalone members, and duplicate publishe
   assert.equal(violations.filter((violation: Violation) => violation.rule === 'NR-05').length, 1);
 });
 
-function _workspaceRoot(workspaces: readonly string[]) {
+function _workspaceRoot(workspaces: readonly string[]): LoadedPackage {
   return loadedPackage(
     '.',
     {
@@ -51,7 +52,7 @@ function _workspaceRoot(workspaces: readonly string[]) {
   );
 }
 
-function _devPackage() {
+function _devPackage(): LoadedPackage {
   return loadedPackage(
     './dev',
     {
@@ -68,7 +69,7 @@ function _devPackage() {
   );
 }
 
-function _publishedPackage(key: string, name: string, member: boolean) {
+function _publishedPackage(key: string, name: string, member: boolean): LoadedPackage {
   return loadedPackage(
     key,
     {
@@ -214,7 +215,7 @@ test('NR-02: a package that is not an installation root may not list a glob in w
 });
 
 test('NR-32: one installation root holds one major of each dependency its private members declare', () => {
-  const member = (key: string, group: string, hardhat: string) =>
+  const member = (key: string, group: string, hardhat: string): LoadedPackage =>
     loadedPackage(
       key,
       {

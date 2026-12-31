@@ -64,7 +64,7 @@ export function validatePinnedDependencies(
  */
 function _validateLockfile(
   pkg: LoadedPackage,
-  pinned: readonly (readonly [string, string])[],
+  pinned: ReadonlyArray<readonly [string, string]>,
   readLockfile: LockfileReader,
 ): readonly Violation[] {
   const entries = readLockfile(join(pkg.directory, 'package-lock.json'));
@@ -113,7 +113,7 @@ export type ResolvedCopy = {
 
 export function resolvedCopies(
   pkg: LoadedPackage,
-  pinned: readonly (readonly [string, string])[],
+  pinned: ReadonlyArray<readonly [string, string]>,
   readLockfile: LockfileReader,
 ): readonly ResolvedCopy[] {
   const entries = readLockfile(join(pkg.directory, 'package-lock.json'));
@@ -145,7 +145,7 @@ export function resolvedCopies(
 
 function _validateResolvedVersions(
   copies: readonly ResolvedCopy[],
-  pinned: readonly (readonly [string, string])[],
+  pinned: ReadonlyArray<readonly [string, string]>,
 ): readonly Violation[] {
   const pins = new Map(pinned);
   const violations: Violation[] = [];
@@ -195,6 +195,6 @@ function _relockHint(copy: ResolvedCopy): string {
 
 export function defaultLockfileReader(file: string): LockfileEntries | undefined {
   if (!existsSync(file)) return undefined;
-  const packages: unknown = JSON.parse(readFileSync(file, 'utf8')).packages;
+  const { packages } = JSON.parse(readFileSync(file, 'utf8')) as { packages?: unknown };
   return typeof packages === 'object' && packages !== null ? (packages as LockfileEntries) : undefined;
 }

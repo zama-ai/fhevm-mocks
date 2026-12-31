@@ -80,7 +80,6 @@ function _commandOf(checkedBy: string): string {
 function _answer(command: string, id: string, extra: readonly string[] = []): boolean {
   const options = parseCli([...command.split(' '), ...extra, '--rule-id', id]);
   assert.equal(options.command, 'rule-id', `${command} --rule-id ${id} must answer instead of running`);
-  if (options.command !== 'rule-id') throw new Error('unreachable');
   return options.enforced;
 }
 
@@ -194,15 +193,11 @@ test('every leaf command gets --rule-id, and a table key that names no command i
   addRuleIdOption(program, { 'group leaf': ['NR-01'] });
   const leaves = [program.commands[0], program.commands[1]?.commands[0]];
   for (const leaf of leaves)
-    assert.ok(
-      leaf?.options.some((option: Option) => option.long === '--rule-id'),
-      leaf?.name(),
-    );
+    assert.ok(leaf?.options.some((option: Option) => option.long === '--rule-id') === true, leaf?.name());
 
-  assert.throws(
-    () => addRuleIdOption(new Command().addCommand(new Command('alone')), { 'group leafs': ['NR-01'] }),
-    /'group leafs'/,
-  );
+  assert.throws(() => {
+    addRuleIdOption(new Command().addCommand(new Command('alone')), { 'group leafs': ['NR-01'] });
+  }, /'group leafs'/);
 });
 
 test('every command of the table answers yes for each of its rules and no for an unknown rule', () => {
@@ -246,17 +241,17 @@ test('every rule of the table is a live rule checked by a script', () => {
       assert.ok(entry, `${command} lists ${id}, which has no file in the rule books`);
       assert.notEqual(entry.tag, 'RETIRED', `${command} lists ${id}, which is retired`);
       assert.equal(entry.check, 'script', `${command} lists ${id}, whose front matter says check: ${entry.check}`);
-      assert.ok(entry.checkedBy, `${command} lists ${id}, which has no checked-by`);
+      assert.ok((entry.checkedBy ?? '') !== '', `${command} lists ${id}, which has no checked-by`);
     }
   }
 });
 
 test('every checked-by that names this CLI names a command of the table that lists the rule', () => {
   for (const entry of _readRuleEntries()) {
-    if (entry.checkedBy === undefined || !entry.checkedBy.startsWith(LAUNCHER)) continue;
+    if (entry.checkedBy?.startsWith(LAUNCHER) !== true) continue;
     const command = _commandOf(entry.checkedBy);
     assert.ok(
-      ENFORCED_RULES[command]?.includes(entry.id as RuleId),
+      ENFORCED_RULES[command]?.includes(entry.id as RuleId) === true,
       `${entry.id} says checked-by: ${entry.checkedBy}, but ENFORCED_RULES['${command}'] does not list it`,
     );
   }
@@ -264,7 +259,7 @@ test('every checked-by that names this CLI names a command of the table that lis
 
 test('every checked-by that reaches fhevm-npm goes through the launcher', () => {
   for (const entry of _readRuleEntries()) {
-    if (entry.checkedBy === undefined || !entry.checkedBy.includes('fhevm-npm')) continue;
+    if (entry.checkedBy?.includes('fhevm-npm') !== true) continue;
     assert.ok(
       entry.checkedBy.startsWith(LAUNCHER),
       `${entry.id} says checked-by: ${entry.checkedBy}; use ${LAUNCHER}<command>`,
@@ -315,7 +310,7 @@ function _readSources(): ReadonlyMap<string, string> {
 }
 
 function _readTsFiles(folder: string, relative: string): readonly string[] {
-  return readdirSync(folder, { withFileTypes: true }).flatMap((entry: Dirent<string>) =>
+  return readdirSync(folder, { withFileTypes: true }).flatMap((entry: Dirent) =>
     entry.isDirectory()
       ? _readTsFiles(join(folder, entry.name), `${relative}/${entry.name}`)
       : entry.name.endsWith('.ts')
@@ -381,7 +376,7 @@ test('every rule ID a command prints is listed under that command', () => {
     assert.ok(commands, `${source} reports ${[...new Set(ids)].join(', ')}; add it to PRINTED_BY`);
     for (const command of commands) {
       for (const id of new Set(ids)) {
-        if (!ENFORCED_RULES[command]?.includes(id as RuleId)) missing.push(`'${command}': ${id} (${source})`);
+        if (ENFORCED_RULES[command]?.includes(id as RuleId) !== true) missing.push(`'${command}': ${id} (${source})`);
       }
     }
   }
@@ -447,7 +442,7 @@ test('every rule the table lists has a live entry file in this repository', () =
 
 test('a rule id names its book: NR- the npm rules, FR- the forge-fhevm-std rules, QAR- the QA rules, R- the global rules', () => {
   assert.equal(ruleFile('NR-94'), 'rules/fhevm-npm/rules/entries/NR-94.md');
-  assert.equal(ruleFile('FR-44' as RuleId), 'rules/forge-fhevm-std/rules/entries/FR-44.md');
+  assert.equal(ruleFile('FR-44'), 'rules/forge-fhevm-std/rules/entries/FR-44.md');
   assert.equal(ruleFile('QAR-14b'), 'rules/qa/rules/entries/QAR-14b.md');
   assert.equal(ruleFile('R-01'), 'rules/global/rules/entries/R-01.md');
 });

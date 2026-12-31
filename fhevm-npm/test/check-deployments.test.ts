@@ -73,13 +73,13 @@ function _eventFiles(
   };
   if (spec.previous) {
     const before = JSON.parse(spec.previous.manifest) as Record<string, unknown>;
-    manifestObject['previous'] = {
+    manifestObject.previous = {
       path: `../../${spec.previous.name}/record/manifest.json`,
       sha256: _sha256(spec.previous.manifest),
       deploymentId: STACK,
-      chainId: before['chainId'],
-      version: before['version'],
-      packageVersion: before['packageVersion'] ?? `0.${spec.previous.name.split('-v')[1]?.split('-')[0] ?? ''}`,
+      chainId: before.chainId,
+      version: before.version,
+      packageVersion: before.packageVersion ?? `0.${spec.previous.name.split('-v')[1]?.split('-')[0] ?? ''}`,
     };
   }
   const manifest = JSON.stringify(manifestObject);
@@ -224,9 +224,10 @@ function _withTree(files: Files, body: (root: string) => void): void {
  * `<key relative to the stack>: <message>` for every violation.
  */
 function _found(root: string): readonly string[] {
-  return inspectDeploymentRecords(root).violations.map(
-    (v: Violation) => `${v.packageKey.replace(`./${S}`, '').replace(/^\//, '') || '.'}: ${v.message}`,
-  );
+  return inspectDeploymentRecords(root).violations.map((v: Violation) => {
+    const path = v.packageKey.replace(`./${S}`, '').replace(/^\//, '');
+    return `${path === '' ? '.' : path}: ${v.message}`;
+  });
 }
 
 function _expectOne(files: Files, pattern: RegExp): void {
@@ -267,12 +268,12 @@ test('a full history (deploy, hotfix, upgrade) passes', () => {
 });
 
 test('no deployments folder at all is not an error', () => {
-  _withTree({}, (root: string) =>
+  _withTree({}, (root: string) => {
     assert.deepEqual(inspectDeploymentRecords(root), {
       checkedRecordKeys: [],
       violations: [],
-    }),
-  );
+    });
+  });
 });
 
 test('a legacy flat record is still checked, and reported as a note to relocate', () => {
@@ -321,7 +322,9 @@ test('names: unknown entries, the sequence, exactly one deploy first', () => {
       [`${S}/README.md`]: '# story\n',
       [`${S}/aborted/README.md`]: '# why\n',
     },
-    (root: string) => assert.deepEqual(_found(root), []),
+    (root: string) => {
+      assert.deepEqual(_found(root), []);
+    },
   );
   _withTree(CHAINS, (root: string) => {
     mkdirSync(join(root, S), { recursive: true });
@@ -374,19 +377,19 @@ test('per folder: files, identity, scratch, tool commit', () => {
   );
   _expectOne(
     _edit(_history(), `${S}/${DEPLOY}/record/manifest.json`, (m: Record<string, unknown>) => {
-      m['toolCommit'] = 'f'.repeat(40);
+      m.toolCommit = 'f'.repeat(40);
     }),
     /tool-commit\.txt names dd09b7.*, the seal was made by f{40}/,
   );
   _expectOne(
     _edit(_history(), `${S}/${HOTFIX}/record/manifest.json`, (m: Record<string, unknown>) => {
-      m['deploymentId'] = 'other';
+      m.deploymentId = 'other';
     }),
     /manifest\.json: deploymentId is 'other', the stack is/,
   );
   _expectOne(
     _edit(_history(), `${S}/${HOTFIX}/hotfix.config.json`, (c: Record<string, unknown>) => {
-      c['admin'] = '0x0000000000000000000000000000000000000001';
+      c.admin = '0x0000000000000000000000000000000000000001';
     }),
     /differs from the sealed admin/,
   );
@@ -395,7 +398,7 @@ test('per folder: files, identity, scratch, tool commit', () => {
 test("a fork simulation's record is never archived", () => {
   _expectOne(
     _edit(_history(), `${S}/${HOTFIX}/record/manifest.json`, (m: Record<string, unknown>) => {
-      m['simulation'] = { fork: 'http://127.0.0.1:8556' };
+      m.simulation = { fork: 'http://127.0.0.1:8556' };
     }),
     /is a fork simulation's seal/,
   );
@@ -412,12 +415,12 @@ test('the chain folder must be a known host chain, matching every sealed chain i
   const unknown: Files = {};
   for (const [path, content] of Object.entries(_history()))
     unknown[path.replace('/ethereum_sepolia/', '/ethereum-sepolia/')] = content;
-  _withTree(unknown, (root: string) =>
+  _withTree(unknown, (root: string) => {
     assert.match(
       inspectDeploymentRecords(root).violations[0]?.message ?? '',
       /'ethereum-sepolia' is not a host chain of .*\(known: ethereum, ethereum_sepolia\)/,
-    ),
-  );
+    );
+  });
   _expectOne(
     {
       ..._history(),
@@ -430,19 +433,19 @@ test('the chain folder must be a known host chain, matching every sealed chain i
 test('versions: the folder name and the manifest agree', () => {
   _expectOne(
     _edit(_history(), `${S}/${HOTFIX}/record/manifest.json`, (m: Record<string, unknown>) => {
-      m['packageVersion'] = '0.13.2';
+      m.packageVersion = '0.13.2';
     }),
     /packageVersion is '0\.13\.2', the folder name says v13\.1/,
   );
   _expectOne(
     _edit(_history(), `${S}/${UPGRADE}/record/manifest.json`, (m: Record<string, unknown>) => {
-      m['version'] = '0.13';
+      m.version = '0.13';
     }),
     /version is '0\.13', the folder name says generation v14/,
   );
   _expectOne(
     _edit(_history(), `${S}/${HOTFIX}/record/manifest.json`, (m: Record<string, unknown>) => {
-      delete m['packageVersion'];
+      delete m.packageVersion;
     }),
     /packageVersion is missing/,
   );
@@ -534,8 +537,8 @@ test('kinds: an upgrade moves one generation, a hotfix moves the patch within it
     _rename(_history(), UPGRADE, '02-upgrade-v15.0-2026-11-02'),
     `${S}/02-upgrade-v15.0-2026-11-02/record/manifest.json`,
     (m: Record<string, unknown>) => {
-      m['version'] = '0.15';
-      m['packageVersion'] = '0.15.0';
+      m.version = '0.15';
+      m.packageVersion = '0.15.0';
     },
   );
   _expectOne(twoUp, /an upgrade moves exactly one generation up: v13 -> v15/);
@@ -543,7 +546,7 @@ test('kinds: an upgrade moves one generation, a hotfix moves the patch within it
     _rename(_history(), HOTFIX, '01-hotfix-v13.0-2026-10-20'),
     `${S}/01-hotfix-v13.0-2026-10-20/record/manifest.json`,
     (m: Record<string, unknown>) => {
-      m['packageVersion'] = '0.13.0';
+      m.packageVersion = '0.13.0';
     },
   );
   _expectOne(samePatch, /a hotfix stays in its generation with a higher patch: v13\.0 -> v13\.0/);
@@ -552,7 +555,7 @@ test('kinds: an upgrade moves one generation, a hotfix moves the patch within it
 test('links: previous resolves to the event before, by path and sha256', () => {
   _expectOne(
     _edit(_history(), `${S}/${UPGRADE}/record/manifest.json`, (m: Record<string, unknown>) => {
-      (m['previous'] as Record<string, unknown>)['path'] = `../../${DEPLOY}/record/manifest.json`;
+      (m.previous as Record<string, unknown>).path = `../../${DEPLOY}/record/manifest.json`;
     }),
     /does not resolve to the manifest of the record before it/,
   );
@@ -571,25 +574,25 @@ test('links: previous resolves to the event before, by path and sha256', () => {
   );
   _expectOne(
     _edit(_history(), `${S}/${UPGRADE}/record/manifest.json`, (m: Record<string, unknown>) => {
-      delete m['previous'];
+      delete m.previous;
     }),
     /previous is missing/,
   );
   _expectOne(
     _edit(_history(), `${S}/${UPGRADE}/record/manifest.json`, (m: Record<string, unknown>) => {
-      (m['previous'] as Record<string, unknown>)['packageVersion'] = '0.13.0';
+      (m.previous as Record<string, unknown>).packageVersion = '0.13.0';
     }),
     /previous\.packageVersion is "0\.13\.0", that record is "0\.13\.1"/,
   );
   _expectOne(
     _edit(_history(), `${S}/${UPGRADE}/upgrade.config.json`, (c: Record<string, unknown>) => {
-      c['previousManifest'] = '../elsewhere/manifest.json';
+      c.previousManifest = '../elsewhere/manifest.json';
     }),
     /previousManifest '\.\.\/elsewhere\/manifest\.json' differs from the sealed previous\.path/,
   );
   _expectOne(
     _edit(_history(), `${S}/${DEPLOY}/record/manifest.json`, (m: Record<string, unknown>) => {
-      m['previous'] = { path: 'x' };
+      m.previous = { path: 'x' };
     }),
     /a deploy starts nothing, so it has no previous/,
   );
@@ -634,12 +637,12 @@ function _throughKeptCopy(): {
     [`${S}/${HOTFIX}/v13-manifest.json`]: deploy.manifest,
   };
   files = _edit(files, `${S}/${HOTFIX}/record/manifest.json`, (m: Record<string, unknown>) => {
-    const previous = m['previous'] as Record<string, unknown>;
-    previous['path'] = '../v13-manifest.json';
-    delete previous['packageVersion'];
+    const previous = m.previous as Record<string, unknown>;
+    previous.path = '../v13-manifest.json';
+    delete previous.packageVersion;
   });
   files = _edit(files, `${S}/${HOTFIX}/hotfix.config.json`, (c: Record<string, unknown>) => {
-    c['previousManifest'] = 'v13-manifest.json';
+    c.previousManifest = 'v13-manifest.json';
   });
   return {
     files,
@@ -670,7 +673,7 @@ test('links: a byte-identical copy of the previous manifest kept inside the reco
       },
       `${S}/${HOTFIX}/record/manifest.json`,
       (m: Record<string, unknown>) => {
-        (m['previous'] as Record<string, unknown>)['path'] = '../../v13-manifest.json';
+        (m.previous as Record<string, unknown>).path = '../../v13-manifest.json';
       },
     ),
     /does not resolve to the manifest of the record before it/,
@@ -678,21 +681,21 @@ test('links: a byte-identical copy of the previous manifest kept inside the reco
   // A packageVersion the seal does state is still checked, through a copy or not.
   _expectOne(
     _edit(files, `${S}/${HOTFIX}/record/manifest.json`, (m: Record<string, unknown>) => {
-      (m['previous'] as Record<string, unknown>)['packageVersion'] = '0.12.0';
+      (m.previous as Record<string, unknown>).packageVersion = '0.12.0';
     }),
     /previous\.packageVersion is "0\.12\.0", that record is "0\.13\.0"/,
   );
   // Leaving it out is tolerated only through a copy: a direct link always knew the folder name.
   _expectOne(
     _edit(files, `${S}/${HOTFIX}/record/manifest.json`, (m: Record<string, unknown>) => {
-      (m['previous'] as Record<string, unknown>)['path'] = `../../${DEPLOY}/record/manifest.json`;
+      (m.previous as Record<string, unknown>).path = `../../${DEPLOY}/record/manifest.json`;
     }),
     /previous\.packageVersion is undefined, that record is "0\.13\.0"/,
   );
   // The config's previousManifest, resolved from the config's folder, must name the same file.
   _expectOne(
     _edit(files, `${S}/${HOTFIX}/hotfix.config.json`, (c: Record<string, unknown>) => {
-      c['previousManifest'] = 'record/v13-manifest.json';
+      c.previousManifest = 'record/v13-manifest.json';
     }),
     /previousManifest 'record\/v13-manifest\.json' differs from the sealed previous\.path '\.\.\/v13-manifest\.json'/,
   );
@@ -701,19 +704,19 @@ test('links: a byte-identical copy of the previous manifest kept inside the reco
 test('dates come from event.json, and follow the chain', () => {
   _expectOne(
     _edit(_history(), `${S}/${HOTFIX}/record/event.json`, (e: Record<string, unknown>) => {
-      (e['defining'] as Record<string, unknown>)['blockTimestamp'] = _noon('2026-10-21');
+      (e.defining as Record<string, unknown>).blockTimestamp = _noon('2026-10-21');
     }),
     /dated 2026-10-20, its defining transaction's block is from 2026-10-21/,
   );
   _expectOne(
     _edit(_history(), `${S}/${HOTFIX}/record/event.json`, (e: Record<string, unknown>) => {
-      (e['defining'] as Record<string, unknown>)['hash'] = _hash(999);
+      (e.defining as Record<string, unknown>).hash = _hash(999);
     }),
     /'defining' transaction 0x0+3e7 is not in journal\.jsonl/,
   );
   _expectOne(
     _edit(_history(), `${S}/${HOTFIX}/record/event.json`, (e: Record<string, unknown>) => {
-      e['kind'] = 'upgrade';
+      e.kind = 'upgrade';
     }),
     /kind is 'upgrade', expected 'hotfix'/,
   );
@@ -770,13 +773,15 @@ test('attempts: recorded under aborted/, linked to an event, never verified', ()
     },
     `${attempt}/record/manifest.json`,
     (m: Record<string, unknown>) => {
-      (m['previous'] as Record<string, unknown>)['path'] = `../../../${HOTFIX}/record/manifest.json`;
+      (m.previous as Record<string, unknown>).path = `../../../${HOTFIX}/record/manifest.json`;
     },
   );
   const aborted = _edit(fixed, `${attempt}/record/event.json`, (e: Record<string, unknown>) => {
-    e['kind'] = 'aborted';
+    e.kind = 'aborted';
   });
-  _withTree(aborted, (root: string) => assert.deepEqual(_found(root), []));
+  _withTree(aborted, (root: string) => {
+    assert.deepEqual(_found(root), []);
+  });
   _expectOne(
     {
       ...aborted,
@@ -786,13 +791,13 @@ test('attempts: recorded under aborted/, linked to an event, never verified', ()
   );
   _expectOne(
     _edit(aborted, `${attempt}/record/event.json`, (e: Record<string, unknown>) => {
-      e['defining'] = e['last'];
+      e.defining = e.last;
     }),
     /an attempt is dated by its first transaction/,
   );
   _expectOne(
     _edit(aborted, `${attempt}/record/manifest.json`, (m: Record<string, unknown>) => {
-      (m['previous'] as Record<string, unknown>)['path'] = '../../nowhere/manifest.json';
+      (m.previous as Record<string, unknown>).path = '../../nowhere/manifest.json';
     }),
     /does not resolve to an event of this stack/,
   );
@@ -871,8 +876,12 @@ function _commitAll(root: string): void {
 }
 
 test('untouched records pass against their base', () => {
-  _withRepository(_history(), (root: string) => assert.deepEqual(_frozen(root), []));
-  _withRepository(_legacy(), (root: string) => assert.deepEqual(_frozen(root), []));
+  _withRepository(_history(), (root: string) => {
+    assert.deepEqual(_frozen(root), []);
+  });
+  _withRepository(_legacy(), (root: string) => {
+    assert.deepEqual(_frozen(root), []);
+  });
 });
 
 test('modifying, deleting or adding a file in a frozen event fails, committed or not', () => {
@@ -965,7 +974,7 @@ test('the legacy flat record may be relocated, as a pure move, and only so', () 
 });
 
 test('a base that cannot be resolved fails instead of passing', () => {
-  _withRepository(_history(), (root: string) =>
+  _withRepository(_history(), (root: string) => {
     assert.throws(
       () =>
         checkDeployments({
@@ -973,8 +982,8 @@ test('a base that cannot be resolved fails instead of passing', () => {
           base: 'no-such-ref',
         }),
       /cannot find the merge base/,
-    ),
-  );
+    );
+  });
 });
 
 test("'check deployments' parses with and without --base", () => {

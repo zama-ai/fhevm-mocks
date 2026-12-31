@@ -1,3 +1,5 @@
+import type { TestManifestEntry } from './helpers.ts';
+import type { NpmManifest } from '../manifest.ts';
 import type { VersionsFile } from '../base/versions.ts';
 import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
@@ -14,7 +16,7 @@ import {
 } from '../base/versions.ts';
 import { parseTestNpmManifest } from './helpers.ts';
 
-const _manifest = () =>
+const _manifest = (): NpmManifest =>
   parseTestNpmManifest({
     packageJson: {
       published: {
@@ -124,7 +126,7 @@ test('values must be canonical SemVer; the order must follow the manifest', () =
 });
 
 test('a generation has its own major.minor, and every other payload has the version of the current generation', () => {
-  const dev = (directory: string, publishedRelPath: string) => ({
+  const dev = (directory: string, publishedRelPath: string): TestManifestEntry => ({
     kind: 'dev',
     name: `@scope/${directory}-dev`,
     private: true,
@@ -170,7 +172,7 @@ test('a generation has its own major.minor, and every other payload has the vers
       },
     },
   });
-  const messages = (previous: string, current: string, plugin: string) =>
+  const messages = (previous: string, current: string, plugin: string): string[] =>
     validateVersionGraph(
       generations,
       _versions({

@@ -49,11 +49,11 @@ export function packageNameFromSpecifier(specifier: string): string | undefined 
     return undefined;
   }
 
-  const parts = specifier.split('/');
+  const [first = '', second = ''] = specifier.split('/');
   if (specifier.startsWith('@')) {
-    return parts.length >= 2 && parts[0] && parts[1] ? `${parts[0]}/${parts[1]}` : undefined;
+    return second === '' ? undefined : `${first}/${second}`;
   }
-  return parts[0] || undefined;
+  return first === '' ? undefined : first;
 }
 
 function _isModuleLoadingCall(expression: ts.LeftHandSideExpression): boolean {

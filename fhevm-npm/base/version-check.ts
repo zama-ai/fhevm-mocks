@@ -281,7 +281,7 @@ export function centralPayloads(packages: readonly LoadedPackage[], versions: Ve
  * Lock entries are keyed by path relative to the root ('plugin/pkg', '../../host-contracts-cleartext/<vN>/pkg');
  * link entries under node_modules carry no version and are skipped by the version filter.
  */
-export function memberEntries(lock: InstallationLock, payloadDirectory: string): [string, LockEntry][] {
+export function memberEntries(lock: InstallationLock, payloadDirectory: string): Array<[string, LockEntry]> {
   return Object.entries(lock.entries).filter(
     ([path, entry]: [string, LockEntry]) =>
       path !== '' && entry.version !== undefined && resolve(lock.rootDirectory, path) === resolve(payloadDirectory),

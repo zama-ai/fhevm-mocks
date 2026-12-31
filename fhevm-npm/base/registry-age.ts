@@ -5,6 +5,7 @@
 
 import type { ParsedVersion } from './semver.ts';
 import { compareVersions, isPrerelease, parseVersion } from './semver.ts';
+import { defined } from './defined.ts';
 
 const NPMJS_REGISTRY = 'https://registry.npmjs.org';
 
@@ -151,7 +152,7 @@ export function pickBefore(packument: Packument, range: FloorRange, cutoff: Date
   return eligible
     .map((version: string) => ({
       version,
-      parsed: parseVersion(version) as ParsedVersion,
+      parsed: defined(parseVersion(version), version),
     }))
     .sort((left: ParsedRelease, right: ParsedRelease) => compareVersions(right.parsed, left.parsed))[0]?.version;
 }

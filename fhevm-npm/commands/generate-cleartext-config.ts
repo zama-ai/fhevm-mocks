@@ -1,13 +1,13 @@
 import type { GeneratedCleartextConfigStatus } from '../base/generate-cleartext-config.ts';
-import { relative } from 'node:path';
 import { generateCleartextConfig } from '../base/generate-cleartext-config.ts';
+import { relativeOrDot } from '../base/paths.ts';
 
 export function generateCleartextConfigCommand(options: {
   readonly workspaceRoot: string;
   readonly check: boolean;
 }): void {
   const statuses = generateCleartextConfig(options);
-  const display = (path: string): string => relative(process.cwd(), path) || '.';
+  const display = (path: string): string => relativeOrDot(process.cwd(), path);
 
   if (!options.check) {
     for (const output of statuses) console.log(`✅ Generated ${display(output.path)}`);

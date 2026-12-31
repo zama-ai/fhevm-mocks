@@ -9,6 +9,7 @@ import {
   natSpecBlocksBesidesTags,
   natSpecOf,
 } from '../base/forge-std-api.ts';
+import { defined } from '../base/defined.ts';
 
 ////////////////////////////////////////////////////////////////////////////////
 // A source unit as `forge build --ast` writes it, reduced to the fields the listing reads
@@ -21,13 +22,13 @@ type FunctionSpec = {
   readonly visibility: 'public' | 'external' | 'internal' | 'private';
   readonly stateMutability?: string;
   readonly kind?: string;
-  readonly parameters?: readonly (readonly [string, string])[];
-  readonly returns?: readonly (readonly [string, string])[];
+  readonly parameters?: ReadonlyArray<readonly [string, string]>;
+  readonly returns?: ReadonlyArray<readonly [string, string]>;
   /** The byte offset of the function in the source. */
   readonly offset: number;
 };
 
-function _parameterList(parameters: readonly (readonly [string, string])[]): object {
+function _parameterList(parameters: ReadonlyArray<readonly [string, string]>): object {
   return {
     nodeType: 'ParameterList',
     parameters: parameters.map(([type, name]: readonly [string, string]) => ({
@@ -289,9 +290,9 @@ test('a function and a contract carry their NatSpec when the source has some', (
       text: ' @notice Encrypt inputs.',
     },
   });
-  const withDoc = ast as { nodes: { nodes?: object[] }[] };
-  const contract = withDoc.nodes[1] as { nodes: Record<string, unknown>[] };
-  contract.nodes[1]!['documentation'] = {
+  const withDoc = ast as { nodes: Array<{ nodes?: object[] }> };
+  const contract = withDoc.nodes[1] as { nodes: Array<Record<string, unknown>> };
+  defined(contract.nodes[1]).documentation = {
     nodeType: 'StructuredDocumentation',
     text: ' @notice Does f.',
   };
@@ -303,7 +304,7 @@ test('a function and a contract carry their NatSpec when the source has some', (
   });
 
   assert.deepEqual(api.contracts[0]?.natspec, { notice: 'Encrypt inputs.' });
-  assert.deepEqual(api.contracts[0]?.functions[0]?.natspec, { notice: 'Does f.' });
+  assert.deepEqual(api.contracts[0].functions[0]?.natspec, { notice: 'Does f.' });
 });
 
 test('the declaration is the source text of the header, without modifiers, on one line', () => {
@@ -371,7 +372,7 @@ test('NatSpec @param splits the name from the text on any run of white space', (
 
 test('a parameter type is its source text, with its data location, when the AST gives its range', () => {
   const source = 'function f(TypedValue memory a, uint256) internal returns (bytes memory out) {}';
-  const declaration = (text: string, name: string, typeString: string) => ({
+  const declaration = (text: string, name: string, typeString: string): Record<string, unknown> => ({
     nodeType: 'VariableDeclaration',
     name,
     typeDescriptions: { typeString },
@@ -416,7 +417,7 @@ test('a parameter type is its source text, with its data location, when the AST 
       type: 'uint256',
     },
   ]);
-  assert.deepEqual(fn?.returns, [
+  assert.deepEqual(fn.returns, [
     {
       name: 'out',
       type: 'bytes memory',
@@ -439,8 +440,8 @@ test('the API tag of a function is its `@custom:api <id>`, absent when the funct
       },
     ]),
   );
-  const contract = (ast as { nodes: { nodes: Record<string, unknown>[] }[] }).nodes[1]!;
-  contract.nodes[1]!['documentation'] = {
+  const contract = defined((ast as { nodes: Array<{ nodes: Array<Record<string, unknown>> }> }).nodes[1]);
+  defined(contract.nodes[1]).documentation = {
     nodeType: 'StructuredDocumentation',
     text: ' @custom:api thing.f\n @param x The x.',
   };
@@ -452,8 +453,8 @@ test('the API tag of a function is its `@custom:api <id>`, absent when the funct
   }).contracts[0]?.functions;
 
   assert.equal(functions?.[0]?.apiTag, 'thing.f');
-  assert.equal(functions?.[1]?.apiTag, undefined);
-  assert.equal(Object.hasOwn(functions?.[1] ?? {}, 'apiTag'), false, 'no key at all, so listings stay as they were');
+  assert.equal(functions[1]?.apiTag, undefined);
+  assert.equal(Object.hasOwn(functions[1] ?? {}, 'apiTag'), false, 'no key at all, so listings stay as they were');
 });
 
 test('lists the structs and enums of a source, top-level or in a contract, with their tag and fields', () => {
@@ -569,7 +570,7 @@ test('a function names the structs and enums its parameters and return values us
   }).contracts[0]?.functions;
 
   assert.deepEqual(functions?.[0]?.usesTypes, ['Color', 'EncryptedInput', 'TypedValue']);
-  assert.equal(Object.hasOwn(functions?.[1] ?? {}, 'usesTypes'), false, 'no key when it uses none');
+  assert.equal(Object.hasOwn(functions[1] ?? {}, 'usesTypes'), false, 'no key when it uses none');
 });
 
 test('extra NatSpec: anything besides the @custom:api line counts, the tag alone does not', () => {

@@ -408,7 +408,7 @@ const P = ['test-pinned'];
 /**
  * The IDs of `ids` in inventory order, so that a group union compares with a selection.
  */
-function _inOrder(...groups: readonly (readonly string[])[]): readonly string[] {
+function _inOrder(...groups: ReadonlyArray<readonly string[]>): readonly string[] {
   const ids = groups.flat();
 
   return [...BLOCK_INVENTORY.tests.keys()].filter((id: string) => ids.includes(id));
@@ -417,7 +417,7 @@ function _inOrder(...groups: readonly (readonly string[])[]): readonly string[] 
 test('the live, latest and pinned flags give each of the seven selections of N, L and P with one flag', () => {
   // N: no live chain. L: a live chain at its latest block, unpinned fork, block to find or remote chain,
   // even next to a pinned fork. P: live chains that are all forks at a pinned block.
-  const cases: readonly (readonly [SelectionFilters, readonly string[]])[] = [
+  const cases: ReadonlyArray<readonly [SelectionFilters, readonly string[]]> = [
     [{}, _inOrder(N, L, P)],
     [{ live: true }, _inOrder(L, P)],
     [{ latest: true }, _inOrder(L)],
@@ -481,7 +481,7 @@ test('a redundant combination selects what its narrowest flag selects', () => {
 });
 
 test('a combination that no test can match fails the run, and says why', () => {
-  const contradictions: readonly (readonly [SelectionFilters, RegExp])[] = [
+  const contradictions: ReadonlyArray<readonly [SelectionFilters, RegExp]> = [
     [
       {
         latest: true,

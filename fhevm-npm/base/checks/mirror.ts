@@ -8,6 +8,7 @@ import { join, relative, sep } from 'node:path';
 import { hardhatTemplateV2PackageKey, patchHardhatTemplateV2Manifest } from '../mirrors/hardhat-template-v2.ts';
 import { loadPackages } from '../npm.ts';
 import { gitRepositoryRoot } from '../repository.ts';
+import { defined } from '../defined.ts';
 
 export type MirrorValidation = {
   readonly packageKey: string;
@@ -18,7 +19,7 @@ export type MirrorValidation = {
 
 export function validateMirror(workspaceRoot: string, manifest: NpmManifest, selector: string): MirrorValidation {
   const pkg = _selectMirrorPackage(workspaceRoot, manifest, selector);
-  const repository = pkg.inventory.mirror!.repository;
+  const { repository } = defined(pkg.inventory.mirror, 'mirror');
   if (pkg.key !== hardhatTemplateV2PackageKey) {
     throw new Error(`${pkg.key}: no package-specific mirror comparison is implemented`);
   }
@@ -71,14 +72,14 @@ function _compareHardhatTemplate(params: CompareHardhatTemplateParameters): Mirr
     .sort();
 
   const violations: Violation[] = [];
-  for (const path of upstreamFiles.filter((path: string) => !localFiles.includes(path))) {
+  for (const path of upstreamFiles.filter((file: string) => !localFiles.includes(file))) {
     violations.push({
       rule: 'mirror',
       packageKey,
       message: `mirror is missing upstream file '${path}'`,
     });
   }
-  for (const path of localFiles.filter((path: string) => !upstreamFiles.includes(path))) {
+  for (const path of localFiles.filter((file: string) => !upstreamFiles.includes(file))) {
     violations.push({
       rule: 'mirror',
       packageKey,
@@ -86,7 +87,7 @@ function _compareHardhatTemplate(params: CompareHardhatTemplateParameters): Mirr
     });
   }
 
-  for (const path of upstreamFiles.filter((path: string) => localFiles.includes(path))) {
+  for (const path of upstreamFiles.filter((file: string) => localFiles.includes(file))) {
     if (path === 'package.json') {
       const upstreamManifest = JSON.parse(readFileSync(join(upstreamDirectory, path), 'utf8')) as Record<
         string,
@@ -129,7 +130,7 @@ function _compareHardhatTemplate(params: CompareHardhatTemplateParameters): Mirr
   };
 }
 
-function _selectMirrorPackage(workspaceRoot: string, manifest: NpmManifest, selector: string) {
+function _selectMirrorPackage(workspaceRoot: string, manifest: NpmManifest, selector: string): LoadedPackage {
   const packages = loadPackages(workspaceRoot, manifest).filter(
     (pkg: LoadedPackage) => pkg.inventory.mirror !== undefined,
   );
@@ -141,7 +142,7 @@ function _selectMirrorPackage(workspaceRoot: string, manifest: NpmManifest, sele
       `Mirror selector '${selector}' is ambiguous; use a package path: ${matches.map((pkg: LoadedPackage) => pkg.key).join(', ')}`,
     );
   }
-  return matches[0]!;
+  return defined(matches[0], 'mirror package');
 }
 
 function _gitFiles(directory: string): readonly string[] {

@@ -1,3 +1,4 @@
+import type { LoadedPackage } from '../base/npm.ts';
 import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,7 +12,7 @@ import {
 } from '../base/checks/published-files.ts';
 import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
 
-const _published = (files: unknown) =>
+const _published = (files: unknown): LoadedPackage =>
   loadedPackage(
     './project/pkg',
     {
@@ -22,10 +23,16 @@ const _published = (files: unknown) =>
     {
       name: '@scope/project',
       ...(files === undefined ? {} : { files }),
-    } as never,
+    },
   );
 
-const _probes = (visible: readonly string[], packed: readonly string[]) => ({
+const _probes = (
+  visible: readonly string[],
+  packed: readonly string[],
+): {
+  visibleFiles: () => readonly string[];
+  packedFiles: () => readonly string[];
+} => ({
   visibleFiles: () => visible,
   packedFiles: () => packed,
 });

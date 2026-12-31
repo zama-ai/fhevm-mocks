@@ -270,11 +270,13 @@ async function _nodeAnswers(input: NodeAnswersInput): Promise<void> {
     }
 
     // The chain id is asked again, now that the node on the port is known to be the engine's own.
-    if (listener === 'the-node')
-      return _requireChainId({
+    if (listener === 'the-node') {
+      _requireChainId({
         answered: await ethChainId(url),
         expected: input.chainId,
       });
+      return;
+    }
 
     answersSince = answers ? (answersSince ?? performance.now()) : undefined;
 

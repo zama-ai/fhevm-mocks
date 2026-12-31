@@ -5,13 +5,14 @@ import type { UpdateTarget, FloorEdit, FloorLockMismatch, HeldFloor } from '../b
 import type { Verbosity } from '../base/verbosity.ts';
 import type { NpmManifest } from '../manifest.ts';
 import { existsSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join } from 'node:path';
 import { defaultLockfileReader } from '../base/checks/pinned-dependencies.ts';
 import { loadPackages, readPackageJson } from '../base/npm.ts';
 import { fetchPackument, fetchPackuments, hoursAgo } from '../base/registry-age.ts';
 import { applyPinnedEdits } from '../base/sync-pinned.ts';
 import { regenerateTestConsumerPackageLocks, runNpm } from '../base/test-consumer.ts';
 import { floorLockMismatches, planFloorUpdates, updatableNames, updateTargets } from '../base/update-dependencies.ts';
+import { relativeOrDot } from '../base/paths.ts';
 
 export async function updateDependenciesCommand(
   options: {
@@ -66,14 +67,15 @@ export async function updateDependenciesCommand(
     ...new Set(plan.edits.filter((edit: FloorEdit) => !edit.isolatedConsumer).map((edit: FloorEdit) => edit.lockRoot)),
   ];
   for (const root of roots.sort()) {
-    console.log(`🔒 npm install --package-lock-only ${before} (${relative(options.workspaceRoot, root) || '.'})`);
+    console.log(`🔒 npm install --package-lock-only ${before} (${relativeOrDot(options.workspaceRoot, root)})`);
     runner(root, installArgs, options.verbosity);
   }
   /**
    * A consumer fixture is locked by fhevm-npm, never by `npm install` in place; its install gets the same cutoff.
    */
-  const beforeRunner: NpmRunner = (directory: string, args: readonly string[], verbosity: Verbosity | undefined) =>
+  const beforeRunner: NpmRunner = (directory: string, args: readonly string[], verbosity: Verbosity | undefined) => {
     runner(directory, args[0] === 'install' ? [...args, before] : args, verbosity);
+  };
   const consumers = [
     ...new Set(plan.edits.filter((edit: FloorEdit) => edit.isolatedConsumer).map((edit: FloorEdit) => edit.packageKey)),
   ].map((packageKey: string) => packageKey.slice(0, -'/package.json'.length));

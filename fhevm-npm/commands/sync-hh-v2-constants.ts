@@ -20,6 +20,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { loadVersions, VERSIONS_FILE } from '../base/versions.ts';
+import { relativeOrDot } from '../base/paths.ts';
 
 export const HH_V2_PLUGIN_DIR = 'hardhat/v2/plugin/pkg';
 export const HH_V2_CONSTANTS_FILE = `${HH_V2_PLUGIN_DIR}/src/internal/constants.ts`;
@@ -56,7 +57,7 @@ export function hhV2HostContractsVersion(workspaceRoot: string): string {
     readonly dependencies?: Readonly<Record<string, string>>;
   };
   const spec = packageJson.dependencies?.[CLEARTEXT_PACKAGE];
-  if (spec === undefined || !spec.startsWith('file:')) {
+  if (spec?.startsWith('file:') !== true) {
     throw new Error(
       `${HH_V2_PLUGIN_DIR}/package.json: expected a file: dependency on ${CLEARTEXT_PACKAGE}, found ${spec}`,
     );
@@ -166,7 +167,7 @@ export function syncHhV2Constants(options: {
 
 export function syncHhV2ConstantsCommand(options: { readonly workspaceRoot: string; readonly check: boolean }): void {
   const output = syncHhV2Constants(options);
-  const display = relative(process.cwd(), output.path) || '.';
+  const display = relativeOrDot(process.cwd(), output.path);
   const summary = output.entries
     .map(({ packageName, version }: HhV2ConstantsEntry) => `${packageName}@${version}`)
     .join(', ');

@@ -1,3 +1,4 @@
+import type { NpmManifest } from '../manifest.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { inspectFoundry, parseForgeVersion } from '../base/checks/foundry.ts';
 import { parseTestNpmManifest } from './helpers.ts';
+import { defined } from '../base/defined.ts';
 
 test('parses the version reported by forge', () => {
   assert.equal(
@@ -248,7 +250,7 @@ test('a standalone project restates the policy inline instead of extending: copi
         configFile === undefined ? { fmt: { line_length: 100 } } : { fmt: { line_length: 120 } },
     });
     assert.equal(drifting.violations.length, 1);
-    assert.match(drifting.violations[0]!.message, /line_length/);
+    assert.match(defined(drifting.violations[0]).message, /line_length/);
   } finally {
     rmSync(workspace, {
       recursive: true,
@@ -317,7 +319,10 @@ test('ignores foundry.toml in a published package: it ships outside the workspac
   }
 });
 
-function _manifest(version: string, memberKind: 'shared-helper' | 'published' | 'standalone' = 'shared-helper') {
+function _manifest(
+  version: string,
+  memberKind: 'shared-helper' | 'published' | 'standalone' = 'shared-helper',
+): NpmManifest {
   return parseTestNpmManifest({
     foundry: { version },
     packageJson: {

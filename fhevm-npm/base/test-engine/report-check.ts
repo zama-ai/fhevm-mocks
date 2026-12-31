@@ -28,10 +28,10 @@ export type CheckReportInput = {
  */
 export function checkReport(input: CheckReportInput): readonly string[] {
   const { report, inventory } = input;
-  const tests = report['tests'];
-  const dryRun = report['dryRun'];
+  const tests = report.tests;
+  const dryRun = report.dryRun;
 
-  if (report['version'] !== REPORT_VERSION) return [`the report is not of version ${REPORT_VERSION}`];
+  if (report.version !== REPORT_VERSION) return [`the report is not of version ${REPORT_VERSION}`];
 
   if (typeof dryRun !== 'boolean') return ["the report holds no boolean 'dryRun'"];
 
@@ -76,13 +76,13 @@ function _entryProblems(input: EntryProblemsInput): readonly string[] {
   if (dryRun && state === 'failed') return [`${id}: it is failed in a dry run, which runs no test`];
 
   const ran = !dryRun && (state === 'passed' || state === 'failed');
-  const duration = isPlainObject(entry) ? entry['durationMilliseconds'] : undefined;
+  const duration = isPlainObject(entry) ? entry.durationMilliseconds : undefined;
 
   if (ran && !(typeof duration === 'number' && duration >= 0)) return [`${id}: it ran, and has no valid duration`];
 
   if (!ran && duration !== undefined) return [`${id}: it did not run, and has a duration`];
 
-  const shard = isPlainObject(entry) ? entry['shard'] : undefined;
+  const shard = isPlainObject(entry) ? entry.shard : undefined;
 
   if (shard !== undefined && state !== 'not-selected') return [`${id}: it is ${state}, and names another shard`];
 
@@ -94,7 +94,7 @@ function _entryProblems(input: EntryProblemsInput): readonly string[] {
 }
 
 function _stateOf(entry: unknown): ReportState | undefined {
-  const state = isPlainObject(entry) ? entry['state'] : undefined;
+  const state = isPlainObject(entry) ? entry.state : undefined;
 
   return REPORT_STATES.find((candidate: ReportState) => candidate === state);
 }
@@ -121,7 +121,7 @@ function _inventoryProblems(input: InventoryProblemsInput): readonly string[] {
 
     // A test that another shard runs is not selected in this report, whatever its `ci` value.
     const entry = tests[id];
-    const ofAnotherShard = isPlainObject(entry) && entry['shard'] !== undefined;
+    const ofAnotherShard = isPlainObject(entry) && entry.shard !== undefined;
 
     // A state that is not one of the five is already a problem of the report on its own.
     if (state !== undefined)
@@ -226,10 +226,10 @@ export function checkShardReports(reports: readonly ShardReport[]): readonly str
 
 function _readSettings(input: ShardReport): ReadSettings | string {
   const { file, report } = input;
-  const run = report['run'];
-  const shard = isPlainObject(run) ? run['shard'] : undefined;
-  const tests = report['tests'];
-  const selected = isPlainObject(run) ? run['selected'] : undefined;
+  const run = report.run;
+  const shard = isPlainObject(run) ? run.shard : undefined;
+  const tests = report.tests;
+  const selected = isPlainObject(run) ? run.selected : undefined;
 
   if (!isPlainObject(run) || !isPlainObject(shard) || !isPlainObject(tests) || !Array.isArray(selected)) {
     return `${file}: the report does not say what its shards and its lanes were built from`;
@@ -245,7 +245,7 @@ function _readSettings(input: ShardReport): ReadSettings | string {
     common: JSON.stringify({
       ...run,
       shard: { count },
-      dryRun: report['dryRun'],
+      dryRun: report.dryRun,
     }),
     selected: selected.filter((id: unknown): id is string => typeof id === 'string'),
     shardNumber: number,
@@ -296,7 +296,7 @@ function _testsNotRunOnce(settings: readonly ReadSettings[]): readonly string[] 
     const disagreeing = settings.filter((one: ReadSettings) => {
       const entry = one.tests[id];
 
-      return one !== ranOnce && !(isPlainObject(entry) && entry['shard'] === ranOnce.shardNumber);
+      return one !== ranOnce && !(isPlainObject(entry) && entry.shard === ranOnce.shardNumber);
     });
 
     return disagreeing.map(

@@ -24,6 +24,7 @@ import { auditTarball } from './publish-audit.ts';
 import { auditViolations, checkRegistry, inspectPublishedTarball, tarballPackageJson } from './publish-check.ts';
 import { publishPack } from './publish-pack.ts';
 import { payloadGraph, resolvePayload, topologicalOrder } from './publish-render.ts';
+import { defined } from './defined.ts';
 
 export type RehearsalStep = 'pack' | 'check' | 'registry' | 'audit';
 export type StepStatus = 'passed' | 'failed' | 'skipped';
@@ -38,10 +39,10 @@ export type PayloadRehearsal = {
 
 export type ReleaseSet = {
   readonly keys: readonly string[];
-  readonly dropped: readonly {
+  readonly dropped: ReadonlyArray<{
     readonly key: string;
     readonly reason: string;
-  }[];
+  }>;
 };
 
 /**
@@ -61,10 +62,10 @@ export function releaseSet(
   const excluded = new Map(
     excludes.map((selector: string) => [resolvePayload(packages, selector).key, '--exclude'] as const),
   );
-  const dropped: {
+  const dropped: Array<{
     key: string;
     reason: string;
-  }[] = [];
+  }> = [];
   const keys = topologicalOrder(payloadGraph(packages)).filter((key: string) => {
     const reason = excluded.get(key) ?? previous.get(key);
     if (reason !== undefined)
@@ -113,7 +114,10 @@ export async function rehearseRelease(
       };
   // Every tarball first: a payload's audit needs the tarballs of the set payloads it depends on.
   const packed = set.keys.map((key: string): Packed => {
-    const pkg = packages.find((candidate: LoadedPackage) => candidate.key === key) as LoadedPackage;
+    const pkg = defined(
+      packages.find((candidate: LoadedPackage) => candidate.key === key),
+      key,
+    );
     try {
       const tarball = publishPack({
         workspaceRoot,

@@ -33,6 +33,7 @@ import {
   parseGenerationVersion,
   sameGeneration,
 } from '../generation-names.ts';
+import { textOf } from '../text.ts';
 
 export const DEPLOYMENTS_DIR = 'deployments';
 export const ABORTED_DIR = 'aborted';
@@ -178,8 +179,7 @@ function _journalBlocks(path: string): ReadonlyMap<string, number> {
     if (line.trim() === '') continue;
     try {
       const row = _asObject(JSON.parse(line));
-      if (typeof row?.['hash'] === 'string' && typeof row['block'] === 'number')
-        blocks.set(row['hash'].toLowerCase(), row['block']);
+      if (typeof row?.hash === 'string' && typeof row.block === 'number') blocks.set(row.hash.toLowerCase(), row.block);
     } catch {
       // A torn line is the tool's business (it appends as it goes); the transactions that matter are checked below.
     }
@@ -256,12 +256,12 @@ function _inspectFolder(params: InspectFolderParameters): FolderReading | undefi
     fail(`${configFile} ${config}`);
     return undefined;
   }
-  if (config['deploymentId'] !== stack) {
-    fail(`${configFile}: deploymentId is '${String(config['deploymentId'])}', the stack is '${stack}'`);
+  if (config.deploymentId !== stack) {
+    fail(`${configFile}: deploymentId is '${String(config.deploymentId)}', the stack is '${stack}'`);
   }
 
   // The out dir, as the tools resolve it: relative to the config file. It must stay inside the record.
-  const outDir = config['outDir'];
+  const outDir = config.outDir;
   if (typeof outDir !== 'string' || outDir === '' || isAbsolute(outDir)) {
     fail(`${configFile}: outDir must be a relative path inside the record, found ${JSON.stringify(outDir)}`);
     return undefined;
@@ -301,27 +301,27 @@ function _inspectFolder(params: InspectFolderParameters): FolderReading | undefi
     fail(`manifest.json ${manifest}`);
     return undefined;
   }
-  if (manifest['deploymentId'] !== stack) {
-    fail(`manifest.json: deploymentId is '${String(manifest['deploymentId'])}', the stack is '${stack}'`);
+  if (manifest.deploymentId !== stack) {
+    fail(`manifest.json: deploymentId is '${String(manifest.deploymentId)}', the stack is '${stack}'`);
   }
-  if (manifest['simulation'] !== undefined) {
+  if (manifest.simulation !== undefined) {
     fail(
       "manifest.json is a fork simulation's seal (`simulation`): its transactions happened on a fork, not on the " +
         'chain. A simulation is never a record; archive the real run',
     );
   }
-  if (typeof manifest['toolCommit'] === 'string' && toolCommit !== undefined && manifest['toolCommit'] !== toolCommit) {
-    fail(`${RECORD_TOOL_COMMIT_FILE} names ${toolCommit}, the seal was made by ${manifest['toolCommit']}`);
+  if (typeof manifest.toolCommit === 'string' && toolCommit !== undefined && manifest.toolCommit !== toolCommit) {
+    fail(`${RECORD_TOOL_COMMIT_FILE} names ${toolCommit}, the seal was made by ${manifest.toolCommit}`);
   }
-  const admin = config['admin'];
+  const admin = config.admin;
   if (
     typeof admin === 'string' &&
-    (typeof manifest['admin'] !== 'string' || manifest['admin'].toLowerCase() !== admin.toLowerCase())
+    (typeof manifest.admin !== 'string' || manifest.admin.toLowerCase() !== admin.toLowerCase())
   ) {
-    fail(`${configFile}: admin ${admin} differs from the sealed admin ${String(manifest['admin'])}`);
+    fail(`${configFile}: admin ${admin} differs from the sealed admin ${String(manifest.admin)}`);
   }
-  if (chainId !== undefined && manifest['chainId'] !== chainId) {
-    fail(`manifest.json: chainId is ${String(manifest['chainId'])}, but the chain folder is chain ${chainId}`);
+  if (chainId !== undefined && manifest.chainId !== chainId) {
+    fail(`manifest.json: chainId is ${String(manifest.chainId)}, but the chain folder is chain ${chainId}`);
   }
 
   // event.json: the legacy flat record predates it, and so does a deploy relocated from one (§ legacy tolerance).
@@ -384,7 +384,7 @@ function _inspectEventFile(params: InspectEventFileParameters):
     return undefined;
   }
   const expectedKind = role.type === 'attempt' ? 'aborted' : role.type === 'event' ? role.kind : 'deploy';
-  if (event['kind'] !== expectedKind) fail(`${shown}: kind is '${String(event['kind'])}', expected '${expectedKind}'`);
+  if (event.kind !== expectedKind) fail(`${shown}: kind is '${String(event.kind)}', expected '${expectedKind}'`);
 
   const journal = _journalBlocks(journalPath);
   const txs: Record<
@@ -397,9 +397,9 @@ function _inspectEventFile(params: InspectEventFileParameters):
   > = {};
   for (const name of ['defining', 'first', 'last'] as const) {
     const tx = _asObject(event[name]);
-    const hash = tx?.['hash'];
-    const block = tx?.['block'];
-    const blockTimestamp = tx?.['blockTimestamp'];
+    const hash = tx?.hash;
+    const block = tx?.block;
+    const blockTimestamp = tx?.blockTimestamp;
     if (
       typeof hash !== 'string' ||
       !TX_HASH.test(hash) ||
@@ -475,19 +475,19 @@ function _parseEvent(name: string): ParsedEvent | undefined {
  * The manifest's own versions agree with the folder name. A legacy deploy may lack `packageVersion`.
  */
 function _checkVersions(manifest: Record<string, unknown>, event: ParsedEvent, fail: Report): void {
-  const generation = parseGenerationVersion(String(manifest['version']));
+  const generation = parseGenerationVersion(String(manifest.version));
   if (generation === undefined || !sameGeneration(generation, event.generation)) {
     fail(
-      `manifest.json: version is '${String(manifest['version'])}', the folder name says generation ` +
+      `manifest.json: version is '${String(manifest.version)}', the folder name says generation ` +
         `${generationName(event.generation)} (${generationVersionLabel(event.generation)})`,
     );
   }
-  const packageVersion = manifest['packageVersion'];
+  const packageVersion = manifest.packageVersion;
   if (packageVersion === undefined) {
     if (event.kind !== 'deploy') fail('manifest.json: packageVersion is missing');
     return;
   }
-  const parsed = PACKAGE_VERSION.exec(String(packageVersion));
+  const parsed = PACKAGE_VERSION.exec(textOf(packageVersion));
   const matches =
     parsed !== null &&
     sameGeneration(
@@ -500,8 +500,8 @@ function _checkVersions(manifest: Record<string, unknown>, event: ParsedEvent, f
     Number(parsed[3]) === event.patch;
   if (!matches) {
     fail(
-      `manifest.json: packageVersion is '${String(packageVersion)}', the folder name says ` +
-        `${_releaseLabel(event.generation, event.patch)}`,
+      `manifest.json: packageVersion is '${textOf(packageVersion)}', the folder name says ` +
+        _releaseLabel(event.generation, event.patch),
     );
   }
 }
@@ -522,12 +522,12 @@ type CheckPreviousParameters = {
 function _checkPrevious(params: CheckPreviousParameters): void {
   const { reading, target, stack, fail } = params;
 
-  const previous = _asObject(reading.manifest['previous']);
+  const previous = _asObject(reading.manifest.previous);
   if (previous === undefined) {
     fail('manifest.json: previous is missing (the path and sha256 of the record this one starts from)');
     return;
   }
-  const path = previous['path'];
+  const path = previous.path;
   if (typeof path !== 'string' || isAbsolute(path)) {
     fail(`manifest.json: previous.path must be a relative path, found ${JSON.stringify(path)}`);
     return;
@@ -555,23 +555,23 @@ function _checkPrevious(params: CheckPreviousParameters): void {
   }
   // The config's previousManifest is relative to the config file's folder, the sealed path to the manifest's: they
   // agree when they are the same text (the archived layout), or when they name the same file.
-  const configured = reading.config['previousManifest'];
+  const configured = reading.config.previousManifest;
   if (
     configured !== undefined &&
     configured !== path &&
-    !_sameFile(resolve(reading.dir, String(configured)), sealedAt)
+    !_sameFile(resolve(reading.dir, textOf(configured)), sealedAt)
   ) {
-    fail(`the config's previousManifest '${String(configured)}' differs from the sealed previous.path '${path}'`);
+    fail(`the config's previousManifest '${textOf(configured)}' differs from the sealed previous.path '${path}'`);
   }
-  const sha = previous['sha256'];
+  const sha = previous.sha256;
   if (typeof sha !== 'string' || !SHA256.test(sha)) {
     fail(`manifest.json: previous.sha256 must be 64 lower-case hex, found ${JSON.stringify(sha)}`);
   } else if (sha !== _sha256Of(target.reading.manifestPath)) {
     fail(`manifest.json: previous.sha256 does not match the bytes of ${path}: the record it starts from changed`);
   }
   const before = target.reading.manifest;
-  if (previous['deploymentId'] !== stack) {
-    fail(`manifest.json: previous.deploymentId is '${String(previous['deploymentId'])}', the stack is '${stack}'`);
+  if (previous.deploymentId !== stack) {
+    fail(`manifest.json: previous.deploymentId is '${String(previous.deploymentId)}', the stack is '${stack}'`);
   }
   for (const field of ['chainId', 'version'] as const) {
     if (previous[field] !== before[field]) {
@@ -582,17 +582,16 @@ function _checkPrevious(params: CheckPreviousParameters): void {
   }
   // A legacy deploy's manifest has no packageVersion: its folder name stands for it.
   const beforePackage =
-    before['packageVersion'] ??
+    before.packageVersion ??
     (target.event === undefined
       ? undefined
       : `${generationVersionLabel(target.event.generation)}.${target.event.patch}`);
   // Linked through a kept copy, the tool saw the copy and not the record folder: when the manifest has no
   // packageVersion, the folder name that stands for it was out of its sight, so it could only leave the field out.
-  const unknowableThroughCopy =
-    keptCopy && before['packageVersion'] == null && previous['packageVersion'] === undefined;
-  if (previous['packageVersion'] !== beforePackage && !unknowableThroughCopy) {
+  const unknowableThroughCopy = keptCopy && before.packageVersion == null && previous.packageVersion === undefined;
+  if (previous.packageVersion !== beforePackage && !unknowableThroughCopy) {
     fail(
-      `manifest.json: previous.packageVersion is ${JSON.stringify(previous['packageVersion'])}, ` +
+      `manifest.json: previous.packageVersion is ${JSON.stringify(previous.packageVersion)}, ` +
         `that record is ${JSON.stringify(beforePackage)}`,
     );
   }
@@ -680,7 +679,7 @@ function _inspectStack(params: InspectStackParameters): void {
   });
 
   // Each event on its own, then against the one before it.
-  const readings: (FolderReading | undefined)[] = [];
+  const readings: Array<FolderReading | undefined> = [];
   events.forEach((event: ParsedEvent, index: number) => {
     const dir = join(stackDir, event.name);
     const key = _keyOf(workspaceRoot, dir);
@@ -707,7 +706,7 @@ function _inspectStack(params: InspectStackParameters): void {
 
     const before = events[index - 1];
     if (before === undefined) {
-      if (reading.manifest['previous'] !== undefined)
+      if (reading.manifest.previous !== undefined)
         fail('manifest.json: a deploy starts nothing, so it has no previous');
       return;
     }
@@ -717,7 +716,7 @@ function _inspectStack(params: InspectStackParameters): void {
     ) {
       fail(
         `an upgrade moves exactly one generation up: ${generationName(before.generation)} -> ` +
-          `${generationName(event.generation)}`,
+          generationName(event.generation),
       );
     }
     if (
@@ -726,7 +725,7 @@ function _inspectStack(params: InspectStackParameters): void {
     ) {
       fail(
         `a hotfix stays in its generation with a higher patch: ${_releaseLabel(before.generation, before.patch)} -> ` +
-          `${_releaseLabel(event.generation, event.patch)}`,
+          _releaseLabel(event.generation, event.patch),
       );
     }
     if (event.day < before.day) fail(`dated ${event.day}, before the event it follows (${before.day})`);
@@ -788,11 +787,11 @@ function _inspectStack(params: InspectStackParameters): void {
       fail(`the folder is dated ${m[1] ?? ''}, its first transaction's block is from ${reading.defining.day} (UTC)`);
     }
     if (kind === 'deploy') {
-      if (reading.manifest['previous'] !== undefined)
+      if (reading.manifest.previous !== undefined)
         fail('manifest.json: a deploy attempt starts nothing, so it has no previous');
       continue;
     }
-    const path = _asObject(reading.manifest['previous'])?.['path'];
+    const path = _asObject(reading.manifest.previous)?.path;
     const target =
       typeof path === 'string'
         ? events.findIndex(
@@ -1003,13 +1002,7 @@ function _inspectRelocation(params: InspectRelocationParameters): void {
     const to = change.path.startsWith(`${stack}/`) ? change.path.slice(stack.length + 1) : change.path;
     const [target, ...rest] = to.split('/');
     const event = target === undefined ? undefined : _parseEvent(target);
-    if (
-      change.status !== 'R100' ||
-      event === undefined ||
-      event.seq !== 0 ||
-      event.kind !== 'deploy' ||
-      rest.join('/') !== from
-    ) {
+    if (change.status !== 'R100' || event?.seq !== 0 || event.kind !== 'deploy' || rest.join('/') !== from) {
       fail(
         `${from} -> ${to}: a legacy flat record may only move, byte for byte, to the same path under ` +
           `00-deploy-v<release>-<YYYY-MM-DD>/`,
@@ -1055,6 +1048,7 @@ export function inspectFrozenRecords(
     throw new Error(
       `check deployments: cannot find the merge base of '${base}' and HEAD (${(error as Error).message.trim()}). ` +
         'Fetch the base ref, or check out with full history (fetch-depth: 0).',
+      { cause: error },
     );
   }
 

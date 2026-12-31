@@ -1,4 +1,4 @@
-import type { ErrorObject } from 'ajv/dist/2020.js';
+import type { ErrorObject, SchemaObject, ValidateFunction } from 'ajv/dist/2020.js';
 import type { Dirent } from 'node:fs';
 import type {
   ApiConstant,
@@ -82,20 +82,20 @@ export type ReferenceDoc = {
   readonly reviewedApi?: string;
   readonly summary: string;
   readonly description: string;
-  readonly callouts: readonly {
+  readonly callouts: ReadonlyArray<{
     readonly kind: string;
     readonly markdown: string;
-  }[];
-  readonly examples: readonly {
+  }>;
+  readonly examples: ReadonlyArray<{
     readonly title?: string;
     readonly path: string;
     readonly region: string;
-  }[];
+  }>;
   readonly related: readonly string[];
-  readonly seeAlso: readonly {
+  readonly seeAlso: ReadonlyArray<{
     readonly title: string;
     readonly url: string;
-  }[];
+  }>;
   /** The flags of the element, ids of `reference/flags.json`, as `sdk-call`. Absent when none. */
   readonly flags?: readonly string[];
   /**
@@ -323,7 +323,7 @@ export function planReferenceFiles(input: PlanInput): Plan {
     files,
     violations,
   };
-  const deprecationOf = (path: string, replacements: readonly (string | undefined)[]) => {
+  const deprecationOf = (path: string, replacements: ReadonlyArray<string | undefined>): void => {
     if (!unreadable.has(path)) {
       violations.push(
         ..._deprecationViolations({
@@ -424,8 +424,7 @@ export function planReferenceFiles(input: PlanInput): Plan {
           constant,
           buildWritten,
         }),
-      apiOf: (api: unknown) =>
-        _isObject(api) && api['kind'] === 'constant' ? (api as ReferenceConstantApi) : undefined,
+      apiOf: (api: unknown) => (_isObject(api) && api.kind === 'constant' ? (api as ReferenceConstantApi) : undefined),
       shape: '{ kind, contract, source, name, type, value }',
       mismatches: (api: AnyReferenceApi) =>
         _constantMismatches({
@@ -589,23 +588,23 @@ function _planEntry(context: PlanContext, entry: Entry): void {
   }
 
   const misnamed: Violation[] = [];
-  if (existing['id'] !== id) {
+  if (existing.id !== id) {
     misnamed.push({
       file: path,
-      message: `id is '${String(existing['id'])}', but the path of the file makes it '${id}': fix the id`,
+      message: `id is '${String(existing.id)}', but the path of the file makes it '${id}': fix the id`,
     });
   }
-  if (existing['$schema'] !== `../${entry.schema}`) {
+  if (existing.$schema !== `../${entry.schema}`) {
     misnamed.push({
       file: path,
-      message: `$schema is '${String(existing['$schema'])}', but a file of this kind names '../${entry.schema}': fix it`,
+      message: `$schema is '${String(existing.$schema)}', but a file of this kind names '../${entry.schema}': fix it`,
     });
   }
 
   violations.push(...misnamed);
 
   const doc = existing.doc as ReferenceDoc;
-  const api = entry.apiOf(existing['api']);
+  const api = entry.apiOf(existing.api);
   const mismatches: readonly Violation[] =
     api === undefined
       ? [
@@ -838,8 +837,8 @@ function _unmeteredViolations(
   existing: unknown,
 ): readonly Violation[] {
   const metered = functions.map((fn: ApiFunction) => (fn.modifiers ?? []).includes(UNMETERED_FLAG));
-  const doc = _isObject(existing) && _isObject(existing['doc']) ? existing['doc'] : undefined;
-  const flagged = Array.isArray(doc?.['flags']) && (doc['flags'] as unknown[]).includes(UNMETERED_FLAG);
+  const doc = _isObject(existing) && _isObject(existing.doc) ? existing.doc : undefined;
+  const flagged = Array.isArray(doc?.flags) && (doc.flags as unknown[]).includes(UNMETERED_FLAG);
   if (metered.some(Boolean) && !metered.every(Boolean)) {
     return [
       {
@@ -864,10 +863,10 @@ function _unmeteredViolations(
  * The elements whose source carries a `@custom:deprecated` tag, on any overload: id → the first replacement named.
  */
 function _deprecatedIdsOf(
-  entries: readonly {
+  entries: ReadonlyArray<{
     readonly path: string;
-    readonly replacements: readonly (string | undefined)[];
-  }[],
+    readonly replacements: ReadonlyArray<string | undefined>;
+  }>,
 ): ReadonlyMap<string, string> {
   const deprecated = new Map<string, string>();
   for (const { path, replacements } of entries) {
@@ -885,7 +884,7 @@ function _deprecatedIdsOf(
  */
 function _deprecationViolations(input: {
   readonly path: string;
-  readonly replacements: readonly (string | undefined)[];
+  readonly replacements: ReadonlyArray<string | undefined>;
   readonly existing: unknown;
   readonly ids: ReadonlySet<string>;
   readonly deprecatedIds: ReadonlyMap<string, string>;
@@ -901,8 +900,8 @@ function _deprecationViolations(input: {
     ];
   }
   if (input.existing === undefined) return [];
-  const doc = _isObject(input.existing) && _isObject(input.existing['doc']) ? input.existing['doc'] : undefined;
-  const deprecated = _isObject(doc?.['deprecated']) ? (doc['deprecated'] as Partial<ReferenceDeprecation>) : undefined;
+  const doc = _isObject(input.existing) && _isObject(input.existing.doc) ? input.existing.doc : undefined;
+  const deprecated = _isObject(doc?.deprecated) ? (doc.deprecated as Partial<ReferenceDeprecation>) : undefined;
   if (replacement === undefined) {
     return deprecated === undefined
       ? []
@@ -961,18 +960,18 @@ export function renderFlagsPage(flags: Readonly<Record<string, FlagDefinition>>)
   /**
    * A `docs:<page>` link of the JSON names a page of docs/: from docs/reference/, that page is one level up.
    */
-  const relative = (markdown: string) => markdown.replace(/\]\(docs:/g, '](../');
+  const oneLevelUp = (markdown: string): string => markdown.replace(/\]\(docs:/g, '](../');
   for (const [id, flag] of Object.entries(flags)) {
     const appliesTo = `Applies to ${flag.appliesTo.map(_withArticle).join(' or ')}.`;
-    const warning = flag.warning === undefined ? [] : ['> [!WARNING]', `> ${relative(flag.warning)}`, ''];
+    const warning = flag.warning === undefined ? [] : ['> [!WARNING]', `> ${oneLevelUp(flag.warning)}`, ''];
     lines.push(
       '',
       `## \`${id}\``,
       '',
       ...warning,
-      relative(flag.summary),
+      oneLevelUp(flag.summary),
       '',
-      relative(flag.description),
+      oneLevelUp(flag.description),
       '',
       appliesTo,
     );
@@ -1011,7 +1010,7 @@ function _scaffoldConstantApi(input: {
 
 function _errorMismatches(path: string, api: ReferenceErrorApi, error: ApiError): readonly Violation[] {
   const violations: Violation[] = [];
-  const differ = (message: string) =>
+  const differ = (message: string): number =>
     violations.push({
       file: path,
       message,
@@ -1022,7 +1021,7 @@ function _errorMismatches(path: string, api: ReferenceErrorApi, error: ApiError)
     ['name', error.name],
   ] as const) {
     if (api[field] !== inSource)
-      differ(`api.${field} is '${inSource}' in the source, '${String(api[field])}' in the reference`);
+      differ(`api.${field} is '${inSource}' in the source, '${api[field]}' in the reference`);
   }
   _valueMismatches(error.parameters, api.parameters, 'parameter').forEach(differ);
   return violations;
@@ -1053,7 +1052,7 @@ function _constantMismatches(input: {
     if (api[field] !== inSource) {
       violations.push({
         file: path,
-        message: `api.${field} is '${inSource}' in the source, '${String(api[field])}' in the reference`,
+        message: `api.${field} is '${inSource}' in the source, '${api[field]}' in the reference`,
       });
     }
   }
@@ -1065,10 +1064,7 @@ function _constantMismatches(input: {
  */
 function _isReferenceErrorApi(value: unknown): value is ReferenceErrorApi {
   return (
-    _isObject(value) &&
-    value['kind'] === 'error' &&
-    Array.isArray(value['parameters']) &&
-    value['parameters'].every(_isObject)
+    _isObject(value) && value.kind === 'error' && Array.isArray(value.parameters) && value.parameters.every(_isObject)
   );
 }
 
@@ -1104,7 +1100,7 @@ function _publicFields(type: ApiType): readonly ApiParameter[] {
  */
 function _typeMismatches(path: string, api: ReferenceTypeApi, type: ApiType): readonly Violation[] {
   const violations: Violation[] = [];
-  const differ = (message: string) =>
+  const differ = (message: string): number =>
     violations.push({
       file: path,
       message,
@@ -1116,7 +1112,7 @@ function _typeMismatches(path: string, api: ReferenceTypeApi, type: ApiType): re
     ['source', type.source],
   ] as const) {
     if (api[field] !== inSource) {
-      differ(`api.${field} is '${inSource}' in the source, '${String(api[field])}' in the reference`);
+      differ(`api.${field} is '${inSource}' in the source, '${api[field]}' in the reference`);
     }
   }
   _valueMismatches(_publicFields(type), api.fields, 'field').forEach(differ);
@@ -1132,7 +1128,7 @@ function _typeMismatches(path: string, api: ReferenceTypeApi, type: ApiType): re
  * Every field and enum value of a type's api has a description.
  */
 function _typeDescriptionViolations(path: string, api: ReferenceTypeApi): readonly Violation[] {
-  const missing = (values: readonly DescribedName[], what: string) =>
+  const missing = (values: readonly DescribedName[], what: string): readonly Violation[] =>
     values
       .filter((value: DescribedName) => !_nonEmptyText(value.description))
       .map((value: DescribedName) => ({
@@ -1147,9 +1143,9 @@ function _typeDescriptionViolations(path: string, api: ReferenceTypeApi): readon
  * A type api the comparison can read: its fields and members are lists of objects.
  */
 function _isReferenceTypeApi(value: unknown): value is ReferenceTypeApi {
-  const values = (list: unknown) => Array.isArray(list) && list.every(_isObject);
+  const values = (list: unknown): boolean => Array.isArray(list) && list.every(_isObject);
 
-  return _isObject(value) && values(value['fields']) && values(value['members']);
+  return _isObject(value) && values(value.fields) && values(value.members);
 }
 
 type TaggedGroup = {
@@ -1197,7 +1193,7 @@ function _taggedFunctions(contracts: readonly ApiContract[], violations: Violati
  * The api of a new function, from its source, with every description left to write.
  */
 function _scaffoldApi(contract: ApiContract, functions: readonly ApiFunction[]): ReferenceApi {
-  const undescribed = (values: readonly ApiParameter[]) =>
+  const undescribed = (values: readonly ApiParameter[]): readonly ReferenceValue[] =>
     values.map(({ name, type }: ApiParameter) => ({
       name,
       type,
@@ -1220,7 +1216,7 @@ function _scaffoldApi(contract: ApiContract, functions: readonly ApiFunction[]):
 /**
  * `encryptValues(bytes,address,address)`: the name and the parameter types, without data locations.
  */
-function _overloadKey(name: string, parameters: readonly { readonly type: string }[]): string {
+function _overloadKey(name: string, parameters: ReadonlyArray<{ readonly type: string }>): string {
   return `${name}(${parameters.map(({ type }: { readonly type: string }) => type.replace(/\s+(memory|calldata|storage)$/, '')).join(',')})`;
 }
 
@@ -1238,7 +1234,7 @@ function _apiMismatches(params: ApiMismatchesParameters): readonly Violation[] {
   const { path, api, contract, functions } = params;
 
   const violations: Violation[] = [];
-  const differ = (message: string) =>
+  const differ = (message: string): number =>
     violations.push({
       file: path,
       message,
@@ -1251,14 +1247,14 @@ function _apiMismatches(params: ApiMismatchesParameters): readonly Violation[] {
     ['name', name],
   ] as const) {
     if (api[field] !== inSource)
-      differ(`api.${field} is '${inSource}' in the source, '${String(api[field])}' in the reference`);
+      differ(`api.${field} is '${inSource}' in the source, '${api[field]}' in the reference`);
   }
 
   const declared = new Map(
     api.overloads.map((overload: ReferenceOverload) => [_overloadKey(name, overload.parameters), overload]),
   );
   const keys = api.overloads.map((overload: ReferenceOverload) => _overloadKey(name, overload.parameters));
-  for (const key of new Set(keys.filter((key: string, index: number) => keys.indexOf(key) !== index))) {
+  for (const key of new Set(keys.filter((candidate: string, index: number) => keys.indexOf(candidate) !== index))) {
     differ(`api.overloads declares ${key} twice: keep one`);
   }
   const sourceKeys = new Set(functions.map((fn: ApiFunction) => _overloadKey(name, fn.parameters)));
@@ -1303,7 +1299,8 @@ function _valueMismatches(
   if (inSource.length !== inReference.length) {
     return [`${String(inSource.length)} ${what}(s) in the source, ${String(inReference.length)} in the reference`];
   }
-  const text = ({ name, type }: { readonly name: string; readonly type: string }) => `${type}${name ? ` ${name}` : ''}`;
+  const text = ({ name, type }: { readonly name: string; readonly type: string }): string =>
+    `${type}${name === '' ? '' : ` ${name}`}`;
 
   return inSource.flatMap((value: ApiParameter, index: number) => {
     const declared = inReference[index];
@@ -1318,7 +1315,7 @@ function _valueMismatches(
 function _descriptionViolations(path: string, api: ReferenceApi): readonly Violation[] {
   return api.overloads.flatMap((overload: ReferenceOverload) => {
     const key = _overloadKey(api.name, overload.parameters);
-    const missing = (values: readonly ReferenceValue[], what: string) =>
+    const missing = (values: readonly ReferenceValue[], what: string): readonly Violation[] =>
       values.flatMap((value: ReferenceValue, index: number) => {
         if (_nonEmptyText(value.description)) return [];
         // An unnamed value, such as most return values, is named by its position.
@@ -1446,20 +1443,20 @@ function _isObject(value: unknown): value is Record<string, unknown> {
  * A parsed file whose top level and `doc` are objects: what the plan can read without guessing.
  */
 function _isReferenceObject(value: unknown): value is Record<string, unknown> & { readonly doc: object } {
-  return _isObject(value) && _isObject(value['doc']);
+  return _isObject(value) && _isObject(value.doc);
 }
 
 /**
  * An api the comparison can read: its overloads, parameters and return values are lists of objects.
  */
 function _isReferenceApi(value: unknown): value is ReferenceApi {
-  const values = (list: unknown) => Array.isArray(list) && list.every(_isObject);
+  const values = (list: unknown): boolean => Array.isArray(list) && list.every(_isObject);
 
   return (
     _isObject(value) &&
-    Array.isArray(value['overloads']) &&
-    value['overloads'].every(
-      (overload: unknown) => _isObject(overload) && values(overload['parameters']) && values(overload['returns']),
+    Array.isArray(value.overloads) &&
+    value.overloads.every(
+      (overload: unknown) => _isObject(overload) && values(overload.parameters) && values(overload.returns),
     )
   );
 }
@@ -1483,7 +1480,7 @@ function _canonical(value: unknown): string {
   }
 
   // `undefined` has no JSON text; a missing value digests as `null`.
-  return JSON.stringify(value) ?? 'null';
+  return value === undefined ? 'null' : JSON.stringify(value);
 }
 
 type DocViolationsInput = {
@@ -1515,7 +1512,7 @@ function _docLinkViolations(
   const texts = [
     doc.summary,
     doc.description,
-    ...callouts.map((callout: unknown) => (_isObject(callout) ? callout['markdown'] : undefined)),
+    ...callouts.map((callout: unknown) => (_isObject(callout) ? callout.markdown : undefined)),
   ].filter((text: unknown): text is string => typeof text === 'string');
   const violations: Violation[] = [];
   for (const text of texts) {
@@ -1561,20 +1558,19 @@ function _docViolations(input: DocViolationsInput): readonly Violation[] {
    * A Not OK example shows the wrong call on purpose: it may skip the element, when another example of the page calls
    * it.
    */
-  const isNotOk = (example: unknown) =>
-    _isObject(example) && typeof example['title'] === 'string' && example['title'].startsWith('Not OK');
+  const isNotOk = (example: unknown): boolean =>
+    _isObject(example) && typeof example.title === 'string' && example.title.startsWith('Not OK');
   const calls = (example: unknown): boolean => {
-    if (!_isObject(example) || typeof example['path'] !== 'string' || typeof example['region'] !== 'string')
-      return false;
-    const text = input.readExample(example['path']);
-    const code = text === undefined ? undefined : regionOf(text, example['region']);
+    if (!_isObject(example) || typeof example.path !== 'string' || typeof example.region !== 'string') return false;
+    const text = input.readExample(example.path);
+    const code = text === undefined ? undefined : regionOf(text, example.region);
     return code !== undefined && input.example.pattern.test(_withoutComments(code));
   };
-  const anotherCalls = (index: number) =>
+  const anotherCalls = (index: number): boolean =>
     examples.some((other: unknown, at: number) => at !== index && !isNotOk(other) && calls(other));
 
   examples.forEach((example: unknown, index: number) => {
-    if (!_isObject(example) || typeof example['path'] !== 'string' || typeof example['region'] !== 'string') {
+    if (!_isObject(example) || typeof example.path !== 'string' || typeof example.region !== 'string') {
       violations.push({
         file,
         message: `doc.examples[${String(index)}] is not { path, region }`,
@@ -1805,8 +1801,8 @@ function _referenceFilePaths(referenceDirectory: string): readonly string[] {
   if (!existsSync(referenceDirectory)) return [];
 
   return readdirSync(referenceDirectory, { withFileTypes: true })
-    .filter((entry: Dirent<string>) => entry.isDirectory())
-    .flatMap((group: Dirent<string>) =>
+    .filter((entry: Dirent) => entry.isDirectory())
+    .flatMap((group: Dirent) =>
       readdirSync(join(referenceDirectory, group.name))
         .filter((file: string) => file.endsWith('.json'))
         .map((file: string) =>
@@ -1828,20 +1824,22 @@ function _schemaViolations(referenceDirectory: string, files: readonly PlannedFi
     strictRequired: false,
     strictTypes: false,
   });
-  const validators = new Map<string, ReturnType<typeof ajv.compile> | undefined>();
-  const validatorOf = (schema: string) => {
+  const validators = new Map<string, ValidateFunction | undefined>();
+  const validatorOf = (schema: string): ValidateFunction | undefined => {
     if (!validators.has(schema)) {
       const schemaFile = join(referenceDirectory, schema);
       validators.set(
         schema,
-        existsSync(schemaFile) ? ajv.compile(JSON.parse(readFileSync(schemaFile, 'utf8')) as object) : undefined,
+        existsSync(schemaFile) ? ajv.compile(JSON.parse(readFileSync(schemaFile, 'utf8')) as SchemaObject) : undefined,
       );
     }
     return validators.get(schema);
   };
 
   return files.flatMap((file: PlannedFile) => {
-    const named = String(file.content.$schema).replace(/^\.\.\//, '');
+    // Read from disk as it is, whatever the type says: the file can have no $schema.
+    const { $schema }: { readonly $schema?: unknown } = file.content;
+    const named = String($schema).replace(/^\.\.\//, '');
     const kinds = [REFERENCE_SCHEMA, TYPE_SCHEMA, ERROR_SCHEMA, CONSTANT_SCHEMA];
     const schema = kinds.includes(named)
       ? named
@@ -1860,7 +1858,7 @@ function _schemaViolations(referenceDirectory: string, files: readonly PlannedFi
       ? []
       : (validate.errors ?? []).map((error: ErrorObject) => ({
           file: file.path,
-          message: `${error.instancePath || '/'} ${error.message ?? 'does not match the schema'}`,
+          message: `${error.instancePath === '' ? '/' : error.instancePath} ${error.message ?? 'does not match the schema'}`,
         }));
   });
 }

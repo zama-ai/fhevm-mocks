@@ -80,10 +80,10 @@ export function loadNetworkGroups(workspaceRoot: string): Readonly<Record<Networ
       );
     }
     const hostRenames = (group as { hostRenames?: unknown }).hostRenames ?? {};
-    if (typeof hostRenames !== 'object' || hostRenames === null || Array.isArray(hostRenames)) {
+    if (typeof hostRenames !== 'object' || Array.isArray(hostRenames)) {
       throw new Error(`${NETWORK_GROUPS_CONFIG_FILE}#groups.${name}.hostRenames: expected an object`);
     }
-    for (const [from, rename] of Object.entries(hostRenames as Record<string, Partial<HostRename>>)) {
+    for (const [from, rename] of Object.entries(hostRenames as Record<string, Partial<HostRename> | undefined>)) {
       const valid =
         HOST_KEY.test(from) &&
         typeof rename?.to === 'string' &&
@@ -159,6 +159,7 @@ export function githubRegistryReader(): RegistryReader {
       throw new Error(
         `cannot read ${REGISTRY_GITHUB_PATH} via \`gh\` — it is a private repository, so an authenticated ` +
           `GitHub CLI is required (\`gh auth status\`). Underlying error: ${(error as Error).message}`,
+        { cause: error },
       );
     }
   };
@@ -327,7 +328,7 @@ function _renderGateway(network: NetworkGroup, registry: Registry): ChainFace {
   const chainKey = decryption.chain ?? '';
   const faces: Record<string, AddressFace> = {};
   for (const [name, face, presence] of GATEWAY_CONTRACTS) {
-    const contract = (registry.contracts ?? {})[name];
+    const contract = registry.contracts?.[name];
     if (contract === undefined) {
       if (presence === 'optional') continue;
       throw new Error(`${network}: registry declares no contract ${name}`);
@@ -361,7 +362,7 @@ function _renderHost(network: NetworkGroup, registry: Registry, prefix: string):
   const faces: Record<string, AddressFace> = {};
   for (const [suffix, face, presence] of HOST_CONTRACTS) {
     const name = registryName(suffix);
-    const contract = (registry.contracts ?? {})[name];
+    const contract = registry.contracts?.[name];
     if (contract === undefined) {
       if (presence === 'optional') continue;
       throw new Error(`${network}: registry has no ${name} — required for host chain '${chainKey}'`);
@@ -381,7 +382,7 @@ function _renderHost(network: NetworkGroup, registry: Registry, prefix: string):
 }
 
 function _entry(network: NetworkGroup, registry: Registry, name: string): RegistryContract {
-  const contract = (registry.contracts ?? {})[name];
+  const contract = registry.contracts?.[name];
   if (contract === undefined) throw new Error(`${network}: registry declares no contract ${name}`);
   return contract;
 }
@@ -395,7 +396,7 @@ function _address(network: NetworkGroup, name: string, contract: RegistryContrac
 }
 
 function _chainId(network: NetworkGroup, registry: Registry, chainKey: string): number {
-  const id = (registry.chains ?? {})[chainKey]?.chain_id;
+  const id = registry.chains?.[chainKey]?.chain_id;
   if (typeof id !== 'number') throw new Error(`${network}: registry declares no chain_id for '${chainKey}'`);
   return id;
 }

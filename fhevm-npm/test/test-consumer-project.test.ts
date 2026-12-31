@@ -125,7 +125,7 @@ test('resolves a registered consumer and builds linked payload owners in depende
       ['./host/pkg', './plugin/pkg'],
     );
     assert.deepEqual(
-      selected[0]?.linkedDependencies.map((dependency: LinkedDependency) => ({
+      selected[0].linkedDependencies.map((dependency: LinkedDependency) => ({
         package: dependency.package.key,
         direct: dependency.direct,
         declaredBy: dependency.declaredBy.key,
@@ -617,7 +617,10 @@ type PayloadWithOwnerParameters = {
   readonly consumerTests: NonNullable<NpmManifestEntry['consumerTests']>;
 };
 
-function _payloadWithOwner(params: PayloadWithOwnerParameters) {
+function _payloadWithOwner(params: PayloadWithOwnerParameters): {
+  owner: LoadedPackage;
+  payload: LoadedPackage;
+} {
   const { workspace, ownerKey, name, consumerTests } = params;
 
   const owner = _pkg({

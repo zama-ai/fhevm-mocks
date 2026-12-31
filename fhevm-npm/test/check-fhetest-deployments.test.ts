@@ -103,7 +103,7 @@ function _hasHandle(input: HasHandleInput): boolean {
 }
 
 function _fakeRpc(chain: FakeChain): (input: JsonRpcInput) => Promise<unknown> {
-  return async (input: JsonRpcInput): Promise<unknown> => {
+  const answerTo = (input: JsonRpcInput): unknown => {
     if (input.method === 'eth_chainId') return `0x${chain.chainId.toString(16)}`;
 
     const block = Number.parseInt(String(input.params[1]), 16);
@@ -142,6 +142,12 @@ function _fakeRpc(chain: FakeChain): (input: JsonRpcInput) => Promise<unknown> {
       }),
     );
   };
+
+  // Inside the promise, so that an error of the fake node rejects it, as with a real node.
+  return (input: JsonRpcInput) =>
+    new Promise((resolve: (answer: unknown) => void) => {
+      resolve(answerTo(input));
+    });
 }
 
 type InspectInput = {

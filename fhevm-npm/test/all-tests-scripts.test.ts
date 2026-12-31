@@ -26,6 +26,7 @@ import { dirname, join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { undeclaredRpcVariableLines } from '../base/test-engine/live-chains.ts';
+import { defined } from '../base/defined.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const PREFIX = 'test-engine:';
@@ -138,7 +139,7 @@ function _expandedScript(input: ExpandInput): string {
       ? ''
       : _expandedScript({
           owner,
-          script: match[1]!,
+          script: defined(match[1]),
           seen: input.seen,
         });
   });
@@ -156,7 +157,7 @@ function _scriptCall(input: { readonly command: string; readonly listed: boolean
   return match === null
     ? undefined
     : {
-        script: match[1]!,
+        script: defined(match[1]),
         workspace: match[2],
       };
 }
@@ -191,7 +192,7 @@ test('each owner of scripts of the test engine has a main test, which calls its 
 
 test('every test of a package with a suite script calls one script, named after its ID', () => {
   for (const owner of owners) {
-    const main = _mainTestOf(owner)!;
+    const main = defined(_mainTestOf(owner));
     const ofPackage = tests.filter((one: NamedTest) => one.id === main || one.id.startsWith(`${main}-`));
 
     for (const one of ofPackage) {
@@ -223,7 +224,7 @@ test('the list command of a test calls the same script, or its forge part, with 
 
     if (call === undefined || one.list === undefined) continue;
 
-    const owner = _ownerOf(call.workspace)!;
+    const owner = defined(_ownerOf(call.workspace));
     const forgePart = `${call.script}${FORGE_PART}`;
     const expected = owner.scripts[forgePart] === undefined ? call.script : forgePart;
 
@@ -263,7 +264,10 @@ test('a forge part is called by its script, and every script of the test engine 
       if (script.endsWith(FORGE_PART)) {
         const whole = script.slice(0, -FORGE_PART.length);
 
-        assert.ok(owner.scripts[whole]?.includes(`npm run ${script}`), `${owner.key}: ${whole} must run ${script}`);
+        assert.ok(
+          owner.scripts[whole]?.includes(`npm run ${script}`) === true,
+          `${owner.key}: ${whole} must run ${script}`,
+        );
         continue;
       }
 

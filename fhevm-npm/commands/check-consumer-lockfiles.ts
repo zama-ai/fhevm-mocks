@@ -7,7 +7,6 @@ import { loadVersions } from '../base/versions.ts';
 export const checkConsumerLockfiles: CheckCommand = (context: CommandContext) => {
   const packages = loadPackages(context.workspaceRoot, context.manifest);
   const violations = validateConsumerLockfiles({
-    workspaceRoot: context.workspaceRoot,
     packages,
     versions: loadVersions(context.workspaceRoot),
   });

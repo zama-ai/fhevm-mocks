@@ -200,6 +200,7 @@ export function prepareTestConsumer(options: PrepareTestConsumerOptions): void {
     const serialIndex = index + 1;
     const startedAt = Date.now();
     let succeeded = false;
+    let cleanupError: unknown;
     try {
       _printConsumerStartBanner({
         target,
@@ -274,27 +275,27 @@ export function prepareTestConsumer(options: PrepareTestConsumerOptions): void {
       }
       succeeded = true;
     } finally {
-      let cleanupSucceeded = true;
       try {
         if (options.run && managed) {
           _removeOwnedDestination(destination);
           console.log(`Cleaned consumer directory: ${destination}`);
         }
       } catch (error) {
-        cleanupSucceeded = false;
-        throw error;
-      } finally {
-        _printConsumerEndBanner({
-          target,
-          destination,
-          serialIndex,
-          serialTotal: planned.length,
-          succeeded: succeeded && cleanupSucceeded,
-          elapsedMilliseconds: Date.now() - startedAt,
-          run: options.run,
-        });
+        // Never thrown from here: it would hide the error of the test.
+        cleanupError = error;
+        console.error(`Cannot clean ${destination}: ${error instanceof Error ? error.message : String(error)}`);
       }
+      _printConsumerEndBanner({
+        target,
+        destination,
+        serialIndex,
+        serialTotal: planned.length,
+        succeeded: succeeded && cleanupError === undefined,
+        elapsedMilliseconds: Date.now() - startedAt,
+        run: options.run,
+      });
     }
+    if (cleanupError !== undefined) throw new Error(`Cannot clean ${destination}`, { cause: cleanupError });
   }
 }
 
@@ -499,8 +500,7 @@ function _injectTransitiveDependencies(
         name: dependency.declaration.name,
         spec: '',
       } as const);
-    packageJson[rootDeclaration.field] ??= {};
-    packageJson[rootDeclaration.field]![dependency.declaration.name] = _relativeFileSpec(
+    (packageJson[rootDeclaration.field] ??= {})[dependency.declaration.name] = _relativeFileSpec(
       stagingDirectory,
       dependency.package.directory,
     );
@@ -536,8 +536,7 @@ function _removeInjectedRootLockDeclarations(
     if (originalSpec === undefined) {
       delete root[declaration.field]?.[declaration.name];
     } else {
-      root[declaration.field] ??= {};
-      root[declaration.field]![declaration.name] = originalSpec;
+      (root[declaration.field] ??= {})[declaration.name] = originalSpec;
     }
   }
   writeFileSync(packageLockPath, `${JSON.stringify(packageLock, null, 2)}\n`);
@@ -935,7 +934,7 @@ function _registrationSelectors(registration: TestConsumerRegistration): Readonl
   );
 }
 
-function _selectors(...values: readonly (string | undefined)[]): ReadonlySet<string> {
+function _selectors(...values: ReadonlyArray<string | undefined>): ReadonlySet<string> {
   return new Set(
     values
       .filter((value: string | undefined): value is string => value !== undefined)
@@ -1240,8 +1239,7 @@ function _patchLocalDependencies(params: PatchLocalDependenciesParameters): void
         spec: '',
       } as const);
     const absoluteSpec = pathToFileURL(linkedPackage.directory).href;
-    packageJson[installDeclaration.field] ??= {};
-    packageJson[installDeclaration.field]![declaration.name] = absoluteSpec;
+    (packageJson[installDeclaration.field] ??= {})[declaration.name] = absoluteSpec;
     rewritten.set(declaration.name, {
       dependency,
       installDeclaration,
@@ -1323,8 +1321,7 @@ function _patchLocalDependencyLock(
           `expected '${expectedLockedResolved}'; regenerate the committed lockfile`,
       );
     }
-    root[installDeclaration.field] ??= {};
-    root[installDeclaration.field]![packageName] = absoluteSpec;
+    (root[installDeclaration.field] ??= {})[packageName] = absoluteSpec;
     lockedDependency.resolved = absoluteSpec;
   }
   writeFileSync(packageLockPath, `${JSON.stringify(packageLock, null, 2)}\n`);
@@ -1369,7 +1366,6 @@ function _verifyResolvedEntryPoints(params: VerifyResolvedEntryPointsParameters)
   if (packageName === undefined) throw new Error(`Published package '${published.key}' has no name`);
   const installedRoot = join(destination, 'node_modules', ...packageName.split('/'));
   const installed = readPackageJson(join(installedRoot, 'package.json'));
-  if (installed === undefined) throw new Error(`${packageName} has no installed package.json in ${installedRoot}`);
 
   if (!declaresRootEntryPoint(installed)) {
     if (hasProgress(verbosity)) {
@@ -1405,7 +1401,7 @@ function _verifyResolvedEntryPoints(params: VerifyResolvedEntryPointsParameters)
  * SUPPOSED to fail, so probing it would report a defect that is really a design choice.
  */
 export function declaresRootEntryPoint(installed: PackageJson): boolean {
-  const exportsField = (installed as unknown as Record<string, unknown>)['exports'];
+  const exportsField = (installed as unknown as Record<string, unknown>).exports;
   if (exportsField === undefined || exportsField === null) {
     return declaredEntryPoints(installed).length > 0;
   }
@@ -1471,6 +1467,7 @@ function _resolveFromConsumer(destination: string, packageName: string, moduleKi
     const detail = error instanceof Error ? error.message : String(error);
     throw new Error(
       `${packageName} could not be resolved for ${moduleKind.toUpperCase()} in ${destination}: ${detail}`,
+      { cause: error },
     );
   }
   return output.startsWith('file:') ? fileURLToPath(output) : output;
@@ -1502,7 +1499,6 @@ function _verifyDeclarationResolution(params: VerifyDeclarationResolutionParamet
   }
   const installedRoot = join(destination, 'node_modules', ...packageName.split('/'));
   const installed = readPackageJson(join(installedRoot, 'package.json'));
-  if (installed === undefined) throw new Error(`${packageName} has no installed package.json in ${installedRoot}`);
   const declarations = declaredTypeEntryPoints(installed);
   if (!declaresRootEntryPoint(installed)) {
     if (hasProgress(verbosity)) {
@@ -1553,8 +1549,8 @@ function _verifyDeclarationResolution(params: VerifyDeclarationResolutionParamet
  */
 export function declaredTypeEntryPoints(installed: PackageJson): readonly string[] {
   const record = installed as unknown as Record<string, unknown>;
-  const fields = [record['types'], record['typings']];
-  const paths = [...fields, ..._typesConditionTargets(record['exports'])]
+  const fields = [record.types, record.typings];
+  const paths = [...fields, ..._typesConditionTargets(record.exports)]
     .filter((value: unknown): value is string => typeof value === 'string' && value.startsWith('./'))
     .map((value: string) => value.slice('./'.length));
   return [...new Set(paths)].sort();
@@ -1666,7 +1662,7 @@ function _traceDeclarationResolution(params: TraceDeclarationResolutionParameter
       },
     );
     if (result.error !== undefined) throw result.error;
-    const trace = `${result.stdout ?? ''}${result.stderr ?? ''}`;
+    const trace = `${result.stdout}${result.stderr}`;
     if (result.status !== 0) {
       const diagnostics = trace
         .split('\n')
@@ -1674,7 +1670,7 @@ function _traceDeclarationResolution(params: TraceDeclarationResolutionParameter
         .join('\n');
       throw new Error(
         `TypeScript failed to compile a bare import of ${packageName} in the consumer` +
-          `${diagnostics.length > 0 ? `:\n${diagnostics}` : ` (exit ${String(result.status)})`}`,
+          (diagnostics.length > 0 ? `:\n${diagnostics}` : ` (exit ${String(result.status)})`),
       );
     }
     if (hasDetailedOutput(verbosity)) process.stdout.write(trace);

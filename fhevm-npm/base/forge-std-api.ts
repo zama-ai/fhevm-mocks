@@ -38,7 +38,7 @@ export function forgeStdApiSources(packageDirectory: string): readonly string[] 
   const root = join(packageDirectory, FORGE_STD_SOURCE_DIRECTORY);
   const walk = (directory: string): string[] =>
     existsSync(directory)
-      ? readdirSync(directory, { withFileTypes: true }).flatMap((entry: Dirent<string>) => {
+      ? readdirSync(directory, { withFileTypes: true }).flatMap((entry: Dirent) => {
           if (entry.isDirectory()) return entry.name.startsWith('_') ? [] : walk(join(directory, entry.name));
           return entry.name.endsWith('.sol') ? [relative(packageDirectory, join(directory, entry.name))] : [];
         })
@@ -226,11 +226,11 @@ export function apiOfSourceUnit(input: ApiOfSourceUnitInput): SourceApi {
   const types: ApiType[] = [];
   const errors: ApiError[] = [];
   const constants: ApiConstant[] = [];
-  const isType = (node: AstNode) => node.nodeType === 'StructDefinition' || node.nodeType === 'EnumDefinition';
-  const isError = (node: AstNode) => node.nodeType === 'ErrorDefinition';
-  const isConstant = (node: AstNode) => node.nodeType === 'VariableDeclaration' && node['constant'] === true;
+  const isType = (node: AstNode): boolean => node.nodeType === 'StructDefinition' || node.nodeType === 'EnumDefinition';
+  const isError = (node: AstNode): boolean => node.nodeType === 'ErrorDefinition';
+  const isConstant = (node: AstNode): boolean => node.nodeType === 'VariableDeclaration' && node.constant === true;
   const contractNodes = childNodes(input.ast).filter((node: AstNode) => node.nodeType === 'ContractDefinition');
-  const fileContainer = contractNodes[0] === undefined ? undefined : String(contractNodes[0]['name']);
+  const fileContainer = contractNodes[0] === undefined ? undefined : String(contractNodes[0].name);
   const at = {
     source: input.sourcePath,
     lineOf,
@@ -246,16 +246,16 @@ export function apiOfSourceUnit(input: ApiOfSourceUnitInput): SourceApi {
         node,
         container: fileContainer,
         at,
-        text: commentAbove(input.sourceText, lineOf(offsetOf(node['src']))),
+        text: commentAbove(input.sourceText, lineOf(offsetOf(node.src))),
       }),
     );
   }
   for (const contract of contractNodes) {
-    const container = String(contract['name']);
+    const container = String(contract.name);
     for (const node of childNodes(contract).filter(isType)) types.push(_typeOf(node, input.sourcePath, lineOf));
     for (const node of childNodes(contract).filter(isError)) errors.push(_errorOf(node, container, at));
     for (const node of childNodes(contract).filter(isConstant)) {
-      if (node['visibility'] !== 'private')
+      if (node.visibility !== 'private')
         constants.push(
           _constantOf({
             node,
@@ -268,20 +268,20 @@ export function apiOfSourceUnit(input: ApiOfSourceUnitInput): SourceApi {
   }
 
   for (const contract of childNodes(input.ast).filter((node: AstNode) => node.nodeType === 'ContractDefinition')) {
-    const contractName = String(contract['name']);
+    const contractName = String(contract.name);
     const functions: ApiFunction[] = [];
 
     for (const node of childNodes(contract).filter(_isPlainFunction)) {
-      const visibility = String(node['visibility']);
+      const visibility = String(node.visibility);
       if (!API_VISIBILITIES.has(visibility)) continue;
 
       const apiFunction = _functionOf(node, lineOf, sourceBytes);
       // A hook, as `_enterUnmetered`: an internal function that a contract must override, which Solidity
       // cannot make private. Its `_` says it is not API.
-      const hook = apiFunction.name.startsWith('_') && (node['virtual'] === true || node['overrides'] != null);
+      const hook = apiFunction.name.startsWith('_') && (node.virtual === true || node.overrides != null);
       if (hook && visibility === 'internal') continue;
       // An override is documented by the function it overrides: it is the same element of the API.
-      if (node['overrides'] != null) continue;
+      if (node.overrides != null) continue;
       functions.push(apiFunction);
 
       if (apiFunction.name.startsWith('_')) {
@@ -295,7 +295,7 @@ export function apiOfSourceUnit(input: ApiOfSourceUnitInput): SourceApi {
     contracts.push({
       name: contractName,
       source: input.sourcePath,
-      abstract: contract['abstract'] === true,
+      abstract: contract.abstract === true,
       functions,
       natspec: natSpecOf(documentationText(contract)),
     });
@@ -319,13 +319,13 @@ type Where = {
 function _errorOf(node: AstNode, container: string | undefined, at: Where): ApiError {
   const text = documentationText(node);
   return {
-    name: String(node['name']),
+    name: String(node.name),
     ...(container === undefined ? {} : { container }),
     source: at.source,
-    line: at.lineOf(offsetOf(node['src'])),
+    line: at.lineOf(offsetOf(node.src)),
     ...apiTagOf(text),
     ...deprecatedTagOf(text),
-    parameters: _parametersOf(node['parameters'], at.sourceBytes),
+    parameters: _parametersOf(node.parameters, at.sourceBytes),
     ...extraNatSpecOf(text),
   };
 }
@@ -340,18 +340,18 @@ type ConstantOfParameters = {
 function _constantOf(params: ConstantOfParameters): ApiConstant {
   const { node, container, at, text } = params;
 
-  const typeName = node['typeName'] as AstNode | undefined;
-  const value = node['value'] as AstNode | undefined;
-  const sourceText = (part: AstNode | undefined) => {
+  const typeName = node.typeName as AstNode | undefined;
+  const value = node.value as AstNode | undefined;
+  const sourceText = (part: AstNode | undefined): string => {
     if (part === undefined) return '';
-    const [start, end] = rangeOf(part['src']);
+    const [start, end] = rangeOf(part.src);
     return at.sourceBytes.subarray(start, end).toString('utf8').replace(/\s+/g, ' ').trim();
   };
   return {
-    name: String(node['name']),
+    name: String(node.name),
     ...(container === undefined ? {} : { container }),
     source: at.source,
-    line: at.lineOf(offsetOf(node['src'])),
+    line: at.lineOf(offsetOf(node.src)),
     ...apiTagOf(text),
     ...deprecatedTagOf(text),
     type: sourceText(typeName),
@@ -417,31 +417,31 @@ export function extraNatSpecOf(text: string | undefined): { readonly extraNatSpe
 }
 
 function _typeOf(node: AstNode, source: string, lineOf: (offset: number) => number): ApiType {
-  const members = Array.isArray(node['members']) ? (node['members'] as AstNode[]) : [];
+  const members = Array.isArray(node.members) ? (node.members as AstNode[]) : [];
   const struct = node.nodeType === 'StructDefinition';
 
   return {
     kind: struct ? 'struct' : 'enum',
-    name: String(node['name']),
+    name: String(node.name),
     source,
-    line: lineOf(offsetOf(node['src'])),
+    line: lineOf(offsetOf(node.src)),
     ...apiTagOf(documentationText(node)),
     ...deprecatedTagOf(documentationText(node)),
     ...extraNatSpecOf(documentationText(node)),
     fields: struct
       ? members.map((member: AstNode) => ({
-          name: String(member['name']),
+          name: String(member.name),
           type: typeStringOf(member),
         }))
       : [],
-    members: struct ? [] : members.map((member: AstNode) => String(member['name'])),
+    members: struct ? [] : members.map((member: AstNode) => String(member.name)),
   };
 }
 
 export function typeStringOf(node: AstNode): string {
-  const descriptions = node['typeDescriptions'];
+  const descriptions = node.typeDescriptions;
   const typeString =
-    typeof descriptions === 'object' && descriptions !== null ? (descriptions as AstNode)['typeString'] : undefined;
+    typeof descriptions === 'object' && descriptions !== null ? (descriptions as AstNode).typeString : undefined;
 
   return typeof typeString === 'string' ? typeString : '';
 }
@@ -450,8 +450,8 @@ export function typeStringOf(node: AstNode): string {
  * `{ usesTypes }`: the structs and enums named by the compiler's types of a function, or nothing.
  */
 function _usesTypesOf(node: AstNode): { readonly usesTypes?: readonly string[] } {
-  const declarations = [node['parameters'], node['returnParameters']].flatMap((list: unknown) => {
-    const parameters = typeof list === 'object' && list !== null ? (list as AstNode)['parameters'] : undefined;
+  const declarations = [node.parameters, node.returnParameters].flatMap((list: unknown) => {
+    const parameters = typeof list === 'object' && list !== null ? (list as AstNode).parameters : undefined;
     return Array.isArray(parameters) ? (parameters as AstNode[]) : [];
   });
   const names = new Set<string>();
@@ -466,7 +466,7 @@ function _usesTypesOf(node: AstNode): { readonly usesTypes?: readonly string[] }
 
 export function childNodes(node: unknown): readonly AstNode[] {
   if (typeof node !== 'object' || node === null) return [];
-  const nodes = (node as AstNode)['nodes'];
+  const nodes = (node as AstNode).nodes;
 
   return Array.isArray(nodes) ? (nodes as AstNode[]) : [];
 }
@@ -475,23 +475,23 @@ export function childNodes(node: unknown): readonly AstNode[] {
  * A function, not a constructor, a fallback, a receive function or a modifier.
  */
 function _isPlainFunction(node: AstNode): boolean {
-  return node.nodeType === 'FunctionDefinition' && node['kind'] === 'function';
+  return node.nodeType === 'FunctionDefinition' && node.kind === 'function';
 }
 
 function _functionOf(node: AstNode, lineOf: (offset: number) => number, sourceBytes: Buffer): ApiFunction {
-  const name = String(node['name']);
-  const parameters = _parametersOf(node['parameters'], sourceBytes);
-  const signatureTypes = _parametersOf(node['parameters']).map((parameter: ApiParameter) => parameter.type);
+  const name = String(node.name);
+  const parameters = _parametersOf(node.parameters, sourceBytes);
+  const signatureTypes = _parametersOf(node.parameters).map((parameter: ApiParameter) => parameter.type);
 
   return {
     name,
     signature: `${name}(${signatureTypes.join(',')})`,
     declaration: _declarationOf(node, sourceBytes),
-    visibility: String(node['visibility']),
-    stateMutability: String(node['stateMutability']),
+    visibility: String(node.visibility),
+    stateMutability: String(node.stateMutability),
     parameters,
-    returns: _parametersOf(node['returnParameters'], sourceBytes),
-    line: lineOf(offsetOf(node['src'])),
+    returns: _parametersOf(node.returnParameters, sourceBytes),
+    line: lineOf(offsetOf(node.src)),
     natspec: natSpecOf(documentationText(node)),
     ...apiTagOf(documentationText(node)),
     ...deprecatedTagOf(documentationText(node)),
@@ -505,9 +505,9 @@ function _functionOf(node: AstNode, lineOf: (offset: number) => number, sourceBy
  * `{ modifiers }`: the names of the modifiers a function invokes, as `unmetered`, or nothing.
  */
 function _modifiersOf(node: AstNode): { readonly modifiers?: readonly string[] } {
-  const invocations = Array.isArray(node['modifiers']) ? (node['modifiers'] as AstNode[]) : [];
+  const invocations = Array.isArray(node.modifiers) ? (node.modifiers as AstNode[]) : [];
   const names = invocations
-    .map((invocation: AstNode) => (invocation['modifierName'] as AstNode | undefined)?.['name'])
+    .map((invocation: AstNode) => (invocation.modifierName as AstNode | undefined)?.name)
     .filter((name: unknown): name is string => typeof name === 'string');
   return names.length === 0 ? {} : { modifiers: names };
 }
@@ -535,9 +535,9 @@ export function deprecatedTagOf(text: string | undefined): { readonly deprecated
  * The text of the NatSpec comment of a node, as the AST gives it, or undefined when it has none.
  */
 export function documentationText(node: AstNode): string | undefined {
-  const documentation = node['documentation'];
+  const documentation = node.documentation;
   if (typeof documentation !== 'object' || documentation === null) return undefined;
-  const text = (documentation as AstNode)['text'];
+  const text = (documentation as AstNode).text;
 
   return typeof text === 'string' ? text : undefined;
 }
@@ -550,10 +550,10 @@ export function documentationText(node: AstNode): string | undefined {
 export function natSpecOf(text: string | undefined): NatSpec {
   if (text === undefined) return {};
 
-  const tags: {
+  const tags: Array<{
     tag: string;
     words: string[];
-  }[] = [
+  }> = [
     {
       tag: '@notice',
       words: [],
@@ -602,19 +602,19 @@ export function natSpecOf(text: string | undefined): NatSpec {
  */
 function _parametersOf(list: unknown, sourceBytes?: Buffer): readonly ApiParameter[] {
   if (typeof list !== 'object' || list === null) return [];
-  const parameters = (list as AstNode)['parameters'];
+  const parameters = (list as AstNode).parameters;
   if (!Array.isArray(parameters)) return [];
 
   return (parameters as AstNode[]).map((parameter: AstNode) => {
-    const name = String(parameter['name']);
-    const typeString = String((parameter['typeDescriptions'] as AstNode | undefined)?.['typeString']);
-    if (sourceBytes === undefined || parameter['src'] === undefined)
+    const name = String(parameter.name);
+    const typeString = String((parameter.typeDescriptions as AstNode | undefined)?.typeString);
+    if (sourceBytes === undefined || parameter.src === undefined)
       return {
         name,
         type: typeString,
       };
 
-    const [start, end] = rangeOf(parameter['src']);
+    const [start, end] = rangeOf(parameter.src);
     const text = sourceBytes.subarray(start, end).toString('utf8').replace(/\s+/g, ' ').trim();
     const type = name !== '' && text.endsWith(` ${name}`) ? text.slice(0, -name.length - 1) : text;
 
@@ -645,13 +645,13 @@ export function rangeOf(src: unknown): readonly [number, number] {
  * none, with each modifier invocation cut out and the white space folded to single spaces.
  */
 function _declarationOf(node: AstNode, sourceBytes: Buffer): string {
-  const [start, end] = rangeOf(node['src']);
+  const [start, end] = rangeOf(node.src);
   // eslint-disable-next-line fhevm-devex/no-null-type
-  const body = node['body'] as AstNode | null | undefined;
-  const headerEnd = body === null || body === undefined ? end : rangeOf(body['src'])[0];
-  const modifiers = Array.isArray(node['modifiers']) ? (node['modifiers'] as AstNode[]) : [];
+  const body = node.body as AstNode | null | undefined;
+  const headerEnd = body === null || body === undefined ? end : rangeOf(body.src)[0];
+  const modifiers = Array.isArray(node.modifiers) ? (node.modifiers as AstNode[]) : [];
   const cuts = modifiers
-    .map((modifier: AstNode) => rangeOf(modifier['src']))
+    .map((modifier: AstNode) => rangeOf(modifier.src))
     .sort(([a]: readonly [number, number], [b]: readonly [number, number]) => a - b);
 
   let text = '';

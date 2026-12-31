@@ -105,7 +105,7 @@ export function validateRequiredPayloadFiles(pkg: LoadedPackage, probes: Publish
  * `files` if it is an array of strings, else undefined — the schema passes the field through untyped.
  */
 function _filesField(pkg: LoadedPackage): readonly string[] | undefined {
-  const value = (pkg.packageJson as Record<string, unknown>)['files'];
+  const value = (pkg.packageJson as Record<string, unknown>).files;
   return Array.isArray(value) && value.every((entry: unknown) => typeof entry === 'string') ? value : undefined;
 }
 
@@ -126,7 +126,7 @@ export function npmPackedFiles(directory: string): readonly string[] {
     stdio: ['ignore', 'pipe', 'ignore'],
   });
   const parsed = JSON.parse(stdout) as unknown;
-  const first = Array.isArray(parsed) ? (parsed[0] as { files?: { path?: unknown }[] } | undefined) : undefined;
+  const first = Array.isArray(parsed) ? (parsed[0] as { files?: Array<{ path?: unknown }> } | undefined) : undefined;
   if (first?.files === undefined) throw new Error(`Unexpected npm pack output in ${directory}: ${stdout}`);
   return first.files
     .map((entry: { readonly path?: unknown }) => entry.path)

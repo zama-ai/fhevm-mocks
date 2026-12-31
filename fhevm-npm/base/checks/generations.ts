@@ -6,6 +6,7 @@ import { packageJsonPath } from './package-names.ts';
 import { CLEARTEXT_CONFIG_FILE } from '../generate-cleartext-config.ts';
 import { GENERATION_NAME_SOURCE } from '../generation-names.ts';
 import { dependencyDeclarations, isExactVersion } from '../npm.ts';
+import { defined } from '../defined.ts';
 
 /**
  * Which generation of a family an inventory key belongs to, if any.
@@ -163,11 +164,11 @@ export function validateGenerationMirrorPatch(params: ValidateGenerationMirrorPa
  */
 export function validateGenerationVendoredDestinations(
   manifest: NpmManifest,
-  destinations: readonly {
+  destinations: ReadonlyArray<{
     readonly to: readonly string[];
     readonly files?: readonly string[];
     readonly renamed?: Readonly<Record<string, string>>;
-  }[],
+  }>,
 ): readonly Violation[] {
   const violations: Violation[] = [];
   for (const family of generationFamilies(manifest)) {
@@ -212,7 +213,8 @@ export function validateGenerationVendoredDestinations(
       // Judged by SOURCE names: a renamed copy lands under a stable name, and the generation is in the source.
       const sources = (destination.files ?? []).map((file: string) => destination.renamed?.[file] ?? file);
       const scoped = _scopedGenerations(family, sources);
-      if (scoped.size > 1 || (scoped.size === 1 && sources.length > scoped.values().next().value!.length)) {
+      const [named] = scoped.values();
+      if (scoped.size > 1 || (named !== undefined && sources.length > named.length)) {
         violations.push({
           rule: 'NR-23',
           packageKey: './npm-manifest.json',
@@ -275,7 +277,7 @@ function _scopedGenerations(family: GenerationFamily, files: readonly string[]):
   for (const file of files) {
     const match = SCOPED_FILE.exec(file);
     if (match === null) continue;
-    const key = `./${family.family}/${match[1]!}`;
+    const key = `./${family.family}/${defined(match[1], 'generation')}`;
     scoped.set(key, [...(scoped.get(key) ?? []), file]);
   }
   return scoped;

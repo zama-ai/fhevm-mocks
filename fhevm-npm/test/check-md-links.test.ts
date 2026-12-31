@@ -49,7 +49,7 @@ const _issue = (severity: string, source: string, target: string): MlcIssue => (
 test('check md-links: parses, with and without --offline', () => {
   const plain = parseCliOptions(['--root', ROOT, 'check', 'md-links']);
   assert.equal(plain.command, 'check-md-links');
-  assert.equal(plain.command === 'check-md-links' && plain.offline, false);
+  assert.equal(plain.offline, false);
   const offline = parseCliOptions(['--root', ROOT, 'check', 'md-links', '--offline']);
   assert.equal(offline.command === 'check-md-links' && offline.offline, true);
 });

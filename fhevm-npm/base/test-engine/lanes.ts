@@ -3,6 +3,7 @@ import { TestEngineError } from './errors.ts';
 import { needsLiveChain } from './live-chains.ts';
 import { resourcesOfTest } from './locks.ts';
 import { fixedPortsOfSpec, portsOfSpec } from './port-spec.ts';
+import { firstDifference } from '../compare.ts';
 
 /**
  * A lane: tests that run one after the other, in the order of the inventory, with the tests that write a
@@ -284,7 +285,7 @@ function _groupsOf(input: GroupsInput): readonly Group[] {
 
   // From the heaviest to the lightest, and at equal weight the group whose first test comes earlier.
   return [...groups].sort((a: Group, b: Group) => {
-    return _weightOf(b.entries) - _weightOf(a.entries) || inInventoryOrder(_firstOf(a), _firstOf(b));
+    return firstDifference(_weightOf(b.entries) - _weightOf(a.entries), inInventoryOrder(_firstOf(a), _firstOf(b)));
   });
 }
 
@@ -516,7 +517,7 @@ function _laneOrder(input: LaneOrderInput): (a: InventoryEntry, b: InventoryEntr
   };
 
   return (a: InventoryEntry, b: InventoryEntry) =>
-    last(a) - last(b) || (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0);
+    firstDifference(last(a) - last(b), (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0));
 }
 
 export type ShardsOfSelectionInput = Pick<GenerateLanesInput, 'entries' | 'liveChainLanes'> & {
@@ -527,7 +528,7 @@ export type ShardsOfSelectionInput = Pick<GenerateLanesInput, 'entries' | 'liveC
 /**
  * The tests of each shard of a selection, in the order of the inventory. The first list is shard 1.
  */
-export function shardsOfSelection(input: ShardsOfSelectionInput): readonly (readonly InventoryEntry[])[] {
+export function shardsOfSelection(input: ShardsOfSelectionInput): ReadonlyArray<readonly InventoryEntry[]> {
   // The split does not depend on the lanes, so any maximum gives it.
   const { shardOf } = planRun({
     ...input,
@@ -546,7 +547,7 @@ export function shardsOfSelection(input: ShardsOfSelectionInput): readonly (read
 /**
  * One line per shard: its number, how many tests it holds, and their IDs in the order of the inventory.
  */
-export function shardLines(shards: readonly (readonly InventoryEntry[])[]): readonly string[] {
+export function shardLines(shards: ReadonlyArray<readonly InventoryEntry[]>): readonly string[] {
   return shards.map((entries: readonly InventoryEntry[], index: number) => {
     const tests =
       entries.length === 0

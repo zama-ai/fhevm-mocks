@@ -1,3 +1,4 @@
+import type { NpmManifest } from '../manifest.ts';
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -5,8 +6,12 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { NPMJS_REGISTRY, resolveRegistry, resolveScaffoldPackage, scaffold } from '../base/scaffold.ts';
 import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
+import { defined } from '../base/defined.ts';
 
-function _workspace() {
+function _workspace(): {
+  readonly root: string;
+  readonly manifest: NpmManifest;
+} {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-scaffold-'));
   mkdirSync(join(root, 'template', 'contracts'), { recursive: true });
   mkdirSync(join(root, 'plugin'), { recursive: true });
@@ -76,7 +81,7 @@ function _workspace() {
 /**
  * The real lister shells out to git; these fixtures are not repositories.
  */
-const _files = () => ['package.json', 'contracts/A.sol'];
+const _files = (): string[] => ['package.json', 'contracts/A.sol'];
 
 test('scaffold copies tracked files and renders the file: link to the target range', () => {
   const { root, manifest } = _workspace();
@@ -102,7 +107,7 @@ test('scaffold copies tracked files and renders the file: link to the target ran
       dependencies: Record<string, string>;
     };
     assert.equal(written.devDependencies['@fhevm/hardhat-plugin'], '~0.13.0');
-    assert.equal(written.devDependencies['hardhat'], '^2.28.6');
+    assert.equal(written.devDependencies.hardhat, '^2.28.6');
     assert.equal(written.dependencies['@fhevm/solidity'], '^0.13.3');
     assert.deepEqual(result.replacements, [
       {
@@ -228,15 +233,15 @@ test('a dev owner selector resolves to the payload it publishes', () => {
     },
   });
   const packages = [
-    loadedPackage('.', manifest.packages['.']!, {
+    loadedPackage('.', defined(manifest.packages['.']), {
       name: 'workspace',
       private: true,
     }),
-    loadedPackage('./owner', manifest.packages['./owner']!, {
+    loadedPackage('./owner', defined(manifest.packages['./owner']), {
       name: 'owner-dev',
       private: true,
     }),
-    loadedPackage('./owner/pkg', manifest.packages['./owner/pkg']!, {
+    loadedPackage('./owner/pkg', defined(manifest.packages['./owner/pkg']), {
       name: 'payload',
       version: '1.0.0',
     }),

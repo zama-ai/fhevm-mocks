@@ -7,8 +7,8 @@ const LISTEN_STATE = '0A';
 
 /** Linux gives every answer as files of the /proc file system, so nothing here waits. */
 export const LINUX_READER: ProcessReader = {
-  list: async () => {
-    return _pids().flatMap((pid: number) => {
+  list: () => {
+    const processes = _pids().flatMap((pid: number) => {
       const guid = _guidOf(pid);
       const groupId = guid === undefined ? undefined : _groupIdOf(pid);
 
@@ -22,9 +22,11 @@ export const LINUX_READER: ProcessReader = {
             },
           ];
     });
+
+    return Promise.resolve(processes);
   },
-  guidOf: async (pid: number) => _guidOf(pid),
-  listenersOn: async (port: number) => _listenersOn(port),
+  guidOf: (pid: number) => Promise.resolve(_guidOf(pid)),
+  listenersOn: (port: number) => Promise.resolve(_listenersOn(port)),
 };
 
 function _pids(): readonly number[] {

@@ -4,11 +4,12 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { check, resolveConfig } from 'prettier';
 import { parseChainsConfig, renderChainConstants } from '../base/generate-chain-constants.ts';
+import { defined } from '../base/defined.ts';
 
 const COMMIT = 'ff8137fbf40beeec15abae26fca6cf9172052a8c';
 const _A = (n: number): string => `0x${n.toString(16).padStart(40, '0')}`;
 
-const _GATEWAY = (base: number, legacy = false) => ({
+const _GATEWAY = (base: number, legacy = false): Record<string, { readonly address: string }> => ({
   ciphertextCommits: { address: _A(base + 1) },
   decryption: { address: _A(base + 2) },
   gatewayConfig: { address: _A(base + 3) },
@@ -22,7 +23,7 @@ const _GATEWAY = (base: number, legacy = false) => ({
   pauserSet: { address: _A(base + 7) },
 });
 
-const _HOST = (base: number, v13: boolean) => ({
+const _HOST = (base: number, v13: boolean): Record<string, { readonly address: string }> => ({
   acl: { address: _A(base + 1) },
   fhevmExecutor: { address: _A(base + 2) },
   hcuLimit: { address: _A(base + 3) },
@@ -36,7 +37,7 @@ const _HOST = (base: number, v13: boolean) => ({
 /**
  * Sepolia (11155111) is a host of BOTH testnet and devnet, as in the real registry.
  */
-function _fixture(mutate: (config: Record<string, unknown>) => void = () => {}): string {
+function _fixture(mutate?: (config: Record<string, unknown>) => void): string {
   const config: Record<string, unknown> = {
     source: {
       repository: 'https://example.invalid/registry',
@@ -89,11 +90,19 @@ function _fixture(mutate: (config: Record<string, unknown>) => void = () => {}):
       },
     },
   };
-  mutate(config);
+  mutate?.(config);
   return JSON.stringify(config);
 }
 
-type Mutable = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any -- test fixture surgery
+/**
+ * The object at a path of the config, to change it in place.
+ */
+function _at(config: Record<string, unknown>, ...path: readonly string[]): Record<string, unknown> {
+  return path.reduce(
+    (node: Record<string, unknown>, key: string) => defined(node[key], key) as Record<string, unknown>,
+    config,
+  );
+}
 
 const GATEWAY_FACES = [
   'ciphertextCommits',
@@ -243,7 +252,7 @@ test('renders the real sdk/fhevm-chains.config.json without complaint', () => {
 
 test('a host name that is not an identifier is quoted', () => {
   const text = _fixture((config: Record<string, unknown>) => {
-    const hosts = (config as Mutable).networks.testnet.hosts;
+    const hosts = _at(config, 'networks', 'testnet', 'hosts');
     hosts['polygon-amoy'] = hosts.polygon_amoy;
     delete hosts.polygon_amoy;
   });
@@ -256,52 +265,53 @@ const REJECTIONS: ReadonlyArray<[string, string | ((config: Record<string, unkno
   ['invalid JSON', '{', 'not valid JSON'],
   [
     'a bad commit',
-    (c: Record<string, unknown>) => ((c as Mutable).source.commit = 'deadbeef'),
+    (c: Record<string, unknown>) => (_at(c, 'source').commit = 'deadbeef'),
     '#source.commit: expected a 40-hex registry commit',
   ],
   [
     'a missing group',
-    (c: Record<string, unknown>) => delete (c as Mutable).networks.devnet,
+    (c: Record<string, unknown>) => delete _at(c, 'networks').devnet,
     "#networks: missing network group 'devnet'",
   ],
   [
     'an unknown group',
-    (c: Record<string, unknown>) => ((c as Mutable).networks.staging = (c as Mutable).networks.devnet),
+    (c: Record<string, unknown>) => (_at(c, 'networks').staging = _at(c, 'networks').devnet),
     '#networks.staging: unknown network group',
   ],
   [
     'a bad relayer url',
-    (c: Record<string, unknown>) => ((c as Mutable).networks.mainnet.relayerUrl = 'relayer'),
+    (c: Record<string, unknown>) => (_at(c, 'networks', 'mainnet').relayerUrl = 'relayer'),
     'networks.mainnet.relayerUrl: expected an http(s) URL',
   ],
   [
     'a missing required contract',
-    (c: Record<string, unknown>) => delete (c as Mutable).networks.mainnet.hosts.ethereum.contracts.acl,
+    (c: Record<string, unknown>) => delete _at(c, 'networks', 'mainnet', 'hosts', 'ethereum', 'contracts').acl,
     "hosts.ethereum.contracts: missing required contract 'acl'",
   ],
   [
     'an unknown contract',
-    (c: Record<string, unknown>) => ((c as Mutable).networks.mainnet.gateway.contracts.oracle = { address: _A(9) }),
+    (c: Record<string, unknown>) => (_at(c, 'networks', 'mainnet', 'gateway', 'contracts').oracle = { address: _A(9) }),
     'gateway.contracts.oracle: unknown contract',
   ],
   [
     'a bad address',
-    (c: Record<string, unknown>) => ((c as Mutable).networks.mainnet.hosts.ethereum.contracts.acl.address = '0x12'),
+    (c: Record<string, unknown>) =>
+      (_at(c, 'networks', 'mainnet', 'hosts', 'ethereum', 'contracts', 'acl').address = '0x12'),
     'contracts.acl.address: expected a 20-byte hex address',
   ],
   [
     'a duplicate chain id within a group',
-    (c: Record<string, unknown>) => ((c as Mutable).networks.testnet.hosts.polygon_amoy.id = 11155111),
+    (c: Record<string, unknown>) => (_at(c, 'networks', 'testnet', 'hosts', 'polygon_amoy').id = 11155111),
     "hosts.polygon_amoy.id: chain id 11155111 already used by 'ethereum_sepolia'",
   ],
   [
     'a non-integer chain id',
-    (c: Record<string, unknown>) => ((c as Mutable).networks.mainnet.gateway.id = 1.5),
+    (c: Record<string, unknown>) => (_at(c, 'networks', 'mainnet', 'gateway').id = 1.5),
     'gateway.id: expected a positive integer chain id',
   ],
   [
     'no hosts',
-    (c: Record<string, unknown>) => ((c as Mutable).networks.mainnet.hosts = {}),
+    (c: Record<string, unknown>) => (_at(c, 'networks', 'mainnet').hosts = {}),
     'networks.mainnet.hosts: expected at least one host chain',
   ],
 ];

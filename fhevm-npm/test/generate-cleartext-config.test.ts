@@ -354,7 +354,7 @@ test('rejects a malformed source of truth instead of emitting a wrong face', () 
     ts: 'number',
     solidity: 'uint256',
   };
-  const cases: readonly [Record<string, unknown>, Record<string, unknown> | undefined, RegExp][] = [
+  const cases: ReadonlyArray<[Record<string, unknown>, Record<string, unknown> | undefined, RegExp]> = [
     [
       {
         BOTH: {
@@ -529,7 +529,7 @@ test('renders the doc page of each product with a docs folder: chain, addresses,
       writeFileSync(join(workspace, folder, 'pkg', 'package.json'), JSON.stringify({ name }));
     }
     const faces = renderCleartextConfigFaces(workspace);
-    const page = (folder: string) =>
+    const page = (folder: string): string | undefined =>
       faces.find(
         (face: RenderedOutput) => face.path === join(workspace, folder, 'docs', 'reference', 'cleartext-constants.md'),
       )?.content;

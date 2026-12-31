@@ -101,7 +101,7 @@ export function patchHardhatTemplateV2Manifest(params: PatchHardhatTemplateV2Man
   const devDependencies = _dependencyMap(manifest, 'devDependencies');
   for (const name of removedDependencies) {
     const maps = [dependencies, devDependencies].filter((map: Record<string, string>) => name in map);
-    for (const map of maps) delete map[name];
+    for (const map of maps) Reflect.deleteProperty(map, name);
     log(`${maps.length === 0 ? '·' : '−'} ${name}${maps.length === 0 ? ' (not declared)' : ''}`);
   }
   for (const [target, additions] of [
@@ -139,7 +139,7 @@ function _dependencyMap(manifest: JsonObject, field: string): Record<string, str
   if (entries.some(([, item]: [string, unknown]) => typeof item !== 'string')) {
     throw new Error(`package.json: "${field}" contains a non-string value`);
   }
-  return Object.fromEntries(entries) as Record<string, string>;
+  return Object.fromEntries(entries);
 }
 
 function _sortKeys(entries: Readonly<Record<string, string>>): Record<string, string> {

@@ -203,7 +203,7 @@ async function _run(options: ParsedRun): Promise<void> {
   }
   // Reads the manifest itself: it rewrites the file, so the parsed copy would be stale by the end.
   if (options.command === 'bump-vendored') {
-    const report = await bumpVendoredCommand({
+    const report = bumpVendoredCommand({
       workspaceRoot: options.workspaceRoot,
       manifestFile: options.manifestFile,
       selector: options.selector,
@@ -463,7 +463,7 @@ async function _main(): Promise<void> {
   }
   await _run(parsed);
   // After the check, so its findings print first; then a check that no rule names fails anyway.
-  const unruled = checkWithoutRule(parsed.commandPath, 'check' in parsed && parsed.check === true);
+  const unruled = checkWithoutRule(parsed.commandPath, 'check' in parsed && parsed.check);
   const unreadable = missingRuleFiles(parsed.commandPath);
   for (const problem of [unruled, unreadable]) {
     if (problem === undefined) continue;

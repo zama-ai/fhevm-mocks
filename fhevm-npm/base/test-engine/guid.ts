@@ -39,7 +39,8 @@ export function engineGuidAmong(entries: readonly string[]): string | undefined 
  * inherited one from the engine's own environment would look like a node of the engine.
  */
 export function environmentWithoutGuid(): NodeJS.ProcessEnv {
-  const { [GUID_VARIABLE]: _dropped, ...environment } = process.env;
+  const environment = { ...process.env };
+  Reflect.deleteProperty(environment, GUID_VARIABLE);
 
   return environment;
 }

@@ -68,10 +68,10 @@ const VENDORED: ReadonlyMap<string, VendoredVersion> = new Map([
   ],
 ]);
 
-/** What each address answers to `getVersion()`: a version, a revert, or nothing. */
+/** What each address answers to `getVersion()`: a version, `reverts`, or `nothing`. */
 type FakeChain = {
   readonly chainId: number;
-  readonly answers: Readonly<Record<string, string | 'reverts' | 'nothing'>>;
+  readonly answers: Readonly<Record<string, string>>;
   /** The node is down: every call fails. */
   readonly down?: boolean | undefined;
 };
@@ -93,7 +93,7 @@ function _abiString(value: string): string {
 }
 
 function _fakeRpc(chain: FakeChain): (input: JsonRpcInput) => Promise<unknown> {
-  return async (input: JsonRpcInput): Promise<unknown> => {
+  const answerTo = (input: JsonRpcInput): unknown => {
     if (chain.down === true) throw new Error('connect ECONNREFUSED');
 
     if (input.method === 'eth_chainId') return `0x${chain.chainId.toString(16)}`;
@@ -118,6 +118,12 @@ function _fakeRpc(chain: FakeChain): (input: JsonRpcInput) => Promise<unknown> {
 
     return _abiString(answer);
   };
+
+  // Inside the promise, so that an error of the fake node rejects it, as with a real node.
+  return (input: JsonRpcInput) =>
+    new Promise((resolve: (answer: unknown) => void) => {
+      resolve(answerTo(input));
+    });
 }
 
 type InspectInput = {
@@ -272,7 +278,7 @@ void test('a chain that disagrees with the vendored source fails, naming the con
 
   assert.equal(result.violations.length, 1);
   assert.equal(result.violations[0]?.rule, 'NR-114');
-  assert.equal(result.violations[0]?.packageKey, './fhevm-chains.config.json#testnet.ethereum_sepolia');
+  assert.equal(result.violations[0].packageKey, './fhevm-chains.config.json#testnet.ethereum_sepolia');
   assert.match(
     _messages(result.violations),
     /acl \(0x0+a1\) at block 500: getVersion\(\) is "ACL v0\.6\.0", the vendored version is "ACL v0\.5\.0" \(host-contracts-cleartext\/v14\/pkg\/src\/contracts\/ACL\.sol\)/,

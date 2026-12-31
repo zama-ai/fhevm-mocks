@@ -1,5 +1,5 @@
 import type { ApiConstant, ApiContract, ApiError, ApiFunction, ApiType } from '../base/forge-std-api.ts';
-import type { FlagDefinition, PlannedFile } from '../base/forge-std-doc.ts';
+import type { FlagDefinition, Plan, PlannedFile, ReferenceDoc } from '../base/forge-std-doc.ts';
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -52,7 +52,8 @@ function _apiFunction(overrides: Partial<ApiFunction> = {}): ApiFunction {
 }
 
 function _untagged(overrides: Partial<ApiFunction> = {}): ApiFunction {
-  const { apiTag: _apiTag, ...fn } = _apiFunction(overrides);
+  const fn = _apiFunction(overrides);
+  Reflect.deleteProperty(fn, 'apiTag');
   return fn;
 }
 
@@ -75,16 +76,16 @@ const PATH = 'encrypt/encryptBool.json';
 type Overload = {
   visibility: string;
   stateMutability: string;
-  parameters: {
+  parameters: Array<{
     name: string;
     type: string;
     description: string;
-  }[];
-  returns: {
+  }>;
+  returns: Array<{
     name: string;
     type: string;
     description: string;
-  }[];
+  }>;
 };
 
 function _overload(overrides: Partial<Overload> = {}): Overload {
@@ -114,7 +115,12 @@ function _overload(overrides: Partial<Overload> = {}): Overload {
   };
 }
 
-function _referenceApi(overloads: readonly Overload[] = [_overload()]) {
+function _referenceApi(overloads: readonly Overload[] = [_overload()]): {
+  contract: string;
+  source: string;
+  name: string;
+  overloads: readonly Overload[];
+} {
   return {
     contract: 'StdFhevmEncrypt',
     source: SOURCE,
@@ -135,7 +141,7 @@ const EXAMPLES = { 'test/examples/encrypt/Good.t.sol': EXAMPLE };
 /**
  * A doc that passes the strict check for the given api.
  */
-function _writtenDoc(api: unknown) {
+function _writtenDoc(api: unknown): ReferenceDoc {
   return {
     ...EMPTY_DOC,
     reviewedApi: apiDigest(api),
@@ -148,7 +154,10 @@ function _writtenDoc(api: unknown) {
 /**
  * A reference file that passes every check against `_apiFunction()`.
  */
-function _documented(api: ReturnType<typeof _referenceApi> = _referenceApi(), doc: unknown = _writtenDoc(api)) {
+function _documented(
+  api: ReturnType<typeof _referenceApi> = _referenceApi(),
+  doc: unknown = _writtenDoc(api),
+): Record<string, unknown> {
   return {
     $schema: '../function.schema.json',
     id: 'encrypt.encryptBool',
@@ -171,7 +180,8 @@ function _plan(input: {
   readonly constants?: readonly ApiConstant[];
   readonly buildWrittenConstants?: readonly string[];
   readonly flags?: Readonly<Record<string, unknown>>;
-}) {
+}): Plan {
+  const examples: Readonly<Record<string, string>> = input.examples ?? EXAMPLES;
   return planReferenceFiles({
     contracts: [_contract(input.functions ?? [_apiFunction()])],
     types: input.types ?? [],
@@ -180,7 +190,7 @@ function _plan(input: {
     ...(input.flags === undefined ? {} : { flags: input.flags }),
     existing: input.existing ?? new Map(),
     unreadable: new Set(input.unreadable ?? []),
-    readExample: (path: string) => (input.examples ?? (EXAMPLES as Readonly<Record<string, string>>))[path],
+    readExample: (path: string) => examples[path],
     accept: new Set(input.accept ?? []),
     ...(input.groupTitles === undefined ? {} : { groupTitles: input.groupTitles }),
     ...(input.docPages === undefined ? {} : { docPages: new Set(input.docPages) }),
@@ -191,16 +201,16 @@ function _plan(input: {
   });
 }
 
-const _withFile = (file: unknown) => new Map([[PATH, file]]);
+const _withFile = (file: unknown): Map<string, unknown> => new Map([[PATH, file]]);
 
 /**
  * The violations as they are printed: `<file>: <message>`, or the message alone.
  */
 function _messages(result: {
-  readonly violations: readonly {
+  readonly violations: ReadonlyArray<{
     file?: string;
     message: string;
-  }[];
+  }>;
 }): readonly string[] {
   return result.violations.map(({ file, message }: { readonly file?: string; readonly message: string }) =>
     file === undefined ? message : `${file}: ${message}`,
@@ -259,7 +269,7 @@ test('a tagged function with no file gets a scaffold: its api from the source, e
 
   assert.equal(result.files.length, 1);
   assert.equal(result.files[0]?.change, 'create');
-  assert.deepEqual(result.files[0]?.content, {
+  assert.deepEqual(result.files[0].content, {
     $schema: '../function.schema.json',
     id: 'encrypt.encryptBool',
     api: _referenceApi([
@@ -328,7 +338,7 @@ test('a source that no longer matches its reference fails, and the reference is 
     `${PATH}: encryptBool(bool): parameter 1 is 'bool flag' in the source, 'bool value' in the reference`,
   ]);
   assert.equal(result.files[0]?.change, 'none');
-  assert.deepEqual(result.files[0]?.content, _documented());
+  assert.deepEqual(result.files[0].content, _documented());
 });
 
 test('visibility, mutability, return values and the identity fields are compared too', () => {
@@ -536,7 +546,7 @@ test('--accept records the digest of the api in the file, and changes nothing el
   assert.deepEqual(_messages(result), []);
   assert.equal(result.files[0]?.change, 'update');
   assert.deepEqual(
-    result.files[0]?.content,
+    result.files[0].content,
     _documented(api, {
       ...doc,
       reviewedApi: apiDigest(api),
@@ -546,7 +556,7 @@ test('--accept records the digest of the api in the file, and changes nothing el
 
 test('--accept is refused for a missing file, an api that does not match the source, or an incomplete doc', () => {
   const accept = ['encrypt.encryptBool'];
-  const refused = (result: ReturnType<typeof _plan>, reason: string) => {
+  const refused = (result: ReturnType<typeof _plan>, reason: string): void => {
     assert.ok(_messages(result).includes(`--accept encrypt.encryptBool: ${reason}`), _messages(result).join('\n'));
     assert.notEqual(result.files[0]?.change, 'update');
   };
@@ -770,14 +780,22 @@ function _workspace(files: Readonly<Record<string, string>>): string {
   return root;
 }
 
-const _readApi = () => ({
+const _readApi = (): {
+  package: string;
+  contracts: ApiContract[];
+  types: never[];
+  violations: string[];
+} => ({
   package: 'foundry/forge-fhevm-std',
   contracts: [_contract([_apiFunction()])],
   types: [],
   violations: [`${SOURCE}:7 StdFhevmEncrypt._x is internal and starts with "_"`],
 });
 
-async function _inWorkspace(files: Readonly<Record<string, string>>, body: (root: string) => Promise<void>) {
+async function _inWorkspace(
+  files: Readonly<Record<string, string>>,
+  body: (root: string) => Promise<void>,
+): Promise<void> {
   const root = _workspace(files);
   try {
     await body(root);
@@ -875,13 +893,34 @@ test('sync validates every file against the real schema', async () => {
         readApi: _readApi,
       });
 
-      const has = (prefix: string) => result.violations.some((v: string) => v.startsWith(`${FILE}: ${prefix}`));
+      const has = (prefix: string): boolean =>
+        result.violations.some((v: string) => v.startsWith(`${FILE}: ${prefix}`));
       assert.ok(has('/ must NOT have additional properties'), result.violations.join('\n'));
       assert.ok(has('/doc/callouts/0/kind '));
       assert.ok(has('/doc/examples/0/path '));
       assert.ok(result.violations.includes(`${FILE}: example 'test/examples/encrypt' does not exist`));
     },
   );
+});
+
+test('sync reports a file that has no $schema with its other violations', async () => {
+  const noSchema = JSON.stringify({
+    id: 'encrypt.encryptBool',
+    api: {},
+    doc: {},
+  });
+  await _inWorkspace({ [FILE]: noSchema }, async (root: string) => {
+    const result = await syncForgeStdDoc({
+      workspaceRoot: root,
+      check: true,
+      accept: [],
+      readApi: _readApi,
+    });
+
+    const about = result.violations.filter((v: string) => v.startsWith(`${FILE}: `)).join('\n');
+    assert.match(about, /\$schema is 'undefined'/);
+    assert.match(about, /must have required property/);
+  });
 });
 
 test('sync --accept writes the digest and keeps the rest of the file', async () => {
@@ -968,7 +1007,8 @@ function _apiType(overrides: Partial<ApiType> = {}): ApiType {
 }
 
 function _untaggedType(overrides: Partial<ApiType> = {}): ApiType {
-  const { apiTag: _apiTag, ...type } = _apiType(overrides);
+  const type = _apiType(overrides);
+  Reflect.deleteProperty(type, 'apiTag');
   return type;
 }
 
@@ -976,15 +1016,15 @@ type TypeApi = {
   readonly kind: string;
   readonly name: string;
   readonly source: string;
-  readonly fields: {
+  readonly fields: Array<{
     name: string;
     type: string;
     description: string;
-  }[];
-  readonly members: {
+  }>;
+  readonly members: Array<{
     name: string;
     description: string;
-  }[];
+  }>;
 };
 
 function _typeApi(overrides: Partial<TypeApi> = {}): TypeApi {
@@ -998,7 +1038,7 @@ function _typeApi(overrides: Partial<TypeApi> = {}): TypeApi {
   };
 }
 
-function _documentedType(api: TypeApi = _typeApi(), doc: unknown = undefined) {
+function _documentedType(api: TypeApi = _typeApi(), doc?: unknown): Record<string, unknown> {
   const written = doc ?? {
     ...EMPTY_DOC,
     reviewedApi: apiDigest(api),
@@ -1027,7 +1067,7 @@ function _typePlan(input: {
   readonly typeFile?: unknown;
   readonly functions?: readonly ApiFunction[];
   readonly accept?: readonly string[];
-}) {
+}): Plan {
   const existing = new Map<string, unknown>([[PATH, _documented()]]);
   if (input.typeFile !== undefined) existing.set(TYPE_PATH, input.typeFile);
   return _plan({
@@ -1051,7 +1091,7 @@ test('a tagged type with no file gets a scaffold: opaque fields are left out, ev
 
   const created = result.files.find((file: PlannedFile) => file.path === TYPE_PATH);
   assert.equal(created?.change, 'create');
-  assert.deepEqual(created?.content, {
+  assert.deepEqual(created.content, {
     $schema: '../type.schema.json',
     id: 'types.TypedValue',
     api: _typeApi(),
@@ -1366,7 +1406,12 @@ test('sync validates a type file against the real type schema', async () => {
   };
   await _inWorkspace({ [typeFile]: JSON.stringify(bad) }, async (root: string) => {
     copyFileSync(REAL_TYPE_SCHEMA, join(root, 'foundry/forge-fhevm-std/reference/type.schema.json'));
-    const readTypes = () => ({
+    const readTypes = (): {
+      types: ApiType[];
+      package: string;
+      contracts: ApiContract[];
+      violations: string[];
+    } => ({
       ..._readApi(),
       types: [_apiType()],
     });
@@ -1448,7 +1493,7 @@ test('sync --accept writes nothing for a file that does not match its schema', a
 // The titles of the groups: groups.json
 ////////////////////////////////////////////////////////////////////////////////
 
-const _titleMessages = (result: ReturnType<typeof _plan>) =>
+const _titleMessages = (result: ReturnType<typeof _plan>): string[] =>
   _messages(result).filter((m: string) => m.includes('groups.json'));
 
 test('every group of the reference has a title in groups.json', () => {
@@ -1503,7 +1548,7 @@ test('a missing groups.json, a group with no title, an empty title, or a title o
 ////////////////////////////////////////////////////////////////////////////////
 
 const PAGE = 'concepts/sdk-functions-and-cheatcodes.md';
-const _withCallout = (markdown: string) =>
+const _withCallout = (markdown: string): Map<string, unknown> =>
   _withFile(
     _documented(_referenceApi(), {
       ..._writtenDoc(_referenceApi()),
@@ -1515,7 +1560,7 @@ const _withCallout = (markdown: string) =>
       ],
     }),
   );
-const _docLinkMessages = (result: ReturnType<typeof _plan>) =>
+const _docLinkMessages = (result: ReturnType<typeof _plan>): string[] =>
   _messages(result).filter((m: string) => m.includes('docs:'));
 
 test('a docs: link of the reference names a page that SUMMARY.md lists', () => {
@@ -1584,7 +1629,7 @@ function _apiConstant(overrides: Partial<ApiConstant> = {}): ApiConstant {
   };
 }
 
-const _withDoc = (existing: Map<string, unknown>) => {
+const _withDoc = (existing: Map<string, unknown>): Map<string, unknown> => {
   existing.set(PATH, _documented());
   return existing;
 };
@@ -1694,7 +1739,7 @@ test('an error whose source changed fails against its reference file', () => {
   );
 });
 
-const _versionConstant = (value: string) =>
+const _versionConstant = (value: string): ApiConstant =>
   _apiConstant({
     name: 'VERSION',
     container: 'StdFhevmVersion',
@@ -1704,7 +1749,7 @@ const _versionConstant = (value: string) =>
     value,
   });
 
-const _versionReference = (api: Record<string, unknown>) => ({
+const _versionReference = (api: Record<string, unknown>): Record<string, unknown> => ({
   $schema: '../constant.schema.json',
   id: 'version.VERSION',
   api: {
@@ -1778,14 +1823,14 @@ const FLAGS: Readonly<Record<string, FlagDefinition>> = {
   },
 };
 
-const _withFlags = (flags: readonly string[]) =>
+const _withFlags = (flags: readonly string[]): Map<string, unknown> =>
   _withFile(
     _documented(_referenceApi(), {
       ..._writtenDoc(_referenceApi()),
       flags,
     }),
   );
-const _flagMessages = (result: Parameters<typeof _messages>[0]) =>
+const _flagMessages = (result: Parameters<typeof _messages>[0]): string[] =>
   _messages(result).filter((message: string) => message.includes('flag') || message.includes('unmetered'));
 
 test('a flag must be defined in flags.json, and named once', () => {
@@ -1863,7 +1908,9 @@ test('a Not OK example may skip the element when another example calls it; alone
   const examples = {
     'test/examples/encrypt/Good.t.sol': `${EXAMPLE}\n// [!region other]\nnothingHere();\n// [!endregion other]\n`,
   };
-  const doc = (list: readonly unknown[]) => ({
+  const doc = (
+    list: readonly unknown[],
+  ): Omit<ReferenceDoc, 'examples'> & { readonly examples: readonly unknown[] } => ({
     ..._writtenDoc(_referenceApi()),
     examples: list,
   });
@@ -1890,7 +1937,7 @@ test('a Not OK example may skip the element when another example calls it; alone
 ////////////////////////////////////////////////////////////////////////////////
 
 /** The element that replaces `encrypt.encryptBool` in the deprecation tests. */
-const _replacement = (overrides: Partial<ApiFunction> = {}) =>
+const _replacement = (overrides: Partial<ApiFunction> = {}): ApiFunction =>
   _apiFunction({
     name: 'encryptBoolean',
     signature: 'encryptBoolean(bool)',
@@ -1898,8 +1945,9 @@ const _replacement = (overrides: Partial<ApiFunction> = {}) =>
     apiTag: 'encrypt.encryptBoolean',
     ...overrides,
   });
-const _deprecatedSource = (replacedBy = 'encrypt.encryptBoolean') => _apiFunction({ deprecatedBy: replacedBy });
-const _withDeprecated = (deprecated?: unknown) =>
+const _deprecatedSource = (replacedBy = 'encrypt.encryptBoolean'): ApiFunction =>
+  _apiFunction({ deprecatedBy: replacedBy });
+const _withDeprecated = (deprecated?: unknown): Map<string, unknown> =>
   _withFile(
     _documented(_referenceApi(), {
       ..._writtenDoc(_referenceApi()),
@@ -1910,7 +1958,7 @@ const DEPRECATED = {
   since: '0.14.1',
   replacedBy: 'encrypt.encryptBoolean',
 };
-const _deprecationMessages = (result: Parameters<typeof _messages>[0]) =>
+const _deprecationMessages = (result: Parameters<typeof _messages>[0]): string[] =>
   _messages(result).filter((message: string) => message.includes('deprecat') || message.includes('replaced by'));
 
 test('a deprecated element agrees with its source: the tag and the doc go together, in both directions', () => {
@@ -1987,7 +2035,7 @@ test('the replacement of a deprecated element is a tagged API element that is no
 });
 
 test('the overloads of a deprecated function are all deprecated, by the same replacement', () => {
-  const overloadOf = (deprecatedBy?: string) =>
+  const overloadOf = (deprecatedBy?: string): ApiFunction =>
     _apiFunction({
       signature: 'encryptBool(bool,address)',
       ...(deprecatedBy === undefined ? {} : { deprecatedBy }),
@@ -2031,7 +2079,7 @@ test('a related link never sends a reader to a deprecated element: it names the 
 });
 
 test('a type, an error and a constant follow their @custom:deprecated tag, as a function does', () => {
-  const missing = (path: string) =>
+  const missing = (path: string): string =>
     `${path}: the source marks it '@custom:deprecated encrypt.encryptBool', but the doc has no 'deprecated': ` +
     'add { since, replacedBy }';
 

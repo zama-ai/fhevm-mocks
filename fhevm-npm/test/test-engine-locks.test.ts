@@ -1,6 +1,6 @@
 import type { TestContext } from 'node:test';
 import type { Locks, Release } from '../base/test-engine/locks.ts';
-import type { InventoryEntry, Test } from '../base/test-engine/inventory.ts';
+import type { InventoryEntry } from '../base/test-engine/inventory.ts';
 import type { Lane } from '../base/test-engine/lanes.ts';
 import type { ReportEntry } from '../base/test-engine/report.ts';
 import assert from 'node:assert/strict';
@@ -408,6 +408,6 @@ test('in a run, a test that writes a resource never runs beside a test that read
   );
   assert.match(
     run.stdout.join('\n'),
-    /⏸ waiting  lane 1  test-writes  for a resource that test-reads-a, test-reads-b use$/m,
+    /⏸ waiting {2}lane 1 {2}test-writes {2}for a resource that test-reads-a, test-reads-b use$/m,
   );
 });

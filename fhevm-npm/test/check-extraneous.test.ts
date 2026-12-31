@@ -45,7 +45,7 @@ function _reader(byPath: Readonly<Record<string, unknown>>): LockfileReader {
   };
 }
 
-const _lock = (packages: Record<string, unknown>) => ({
+const _lock = (packages: Record<string, unknown>): Record<string, unknown> => ({
   lockfileVersion: 3,
   packages,
 });
@@ -82,9 +82,9 @@ test('an extraneous node fails, named by the lockfile that carries it', () => {
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.rule, 'NR-65');
   // The clickable file, not the package directory.
-  assert.equal(violations[0]?.packageKey, './hardhat/v3/package-lock.json');
-  assert.match(violations[0]?.message ?? '', /'\.\.\/\.\.\/host-contracts-cleartext\/v13\/pkg' is marked/);
-  assert.match(violations[0]?.message ?? '', /rm -rf node_modules package-lock\.json && npm install/);
+  assert.equal(violations[0].packageKey, './hardhat/v3/package-lock.json');
+  assert.match(violations[0].message, /'\.\.\/\.\.\/host-contracts-cleartext\/v13\/pkg' is marked/);
+  assert.match(violations[0].message, /rm -rf node_modules package-lock\.json && npm install/);
 });
 
 test('every extraneous node is reported, not just the first', () => {

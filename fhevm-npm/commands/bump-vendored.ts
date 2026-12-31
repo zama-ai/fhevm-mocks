@@ -8,7 +8,7 @@ import { bumpVendored } from '../base/bump-vendored.ts';
  * owning package.json's `fhevm.vendoredFrom`. What it does NOT decide is what the new upstream means for
  * the code that wraps it; the report says whether the copies change, which is when that question arises.
  */
-export async function bumpVendoredCommand(options: {
+export function bumpVendoredCommand(options: {
   readonly workspaceRoot: string;
   readonly manifestFile: string;
   readonly selector: string;
@@ -17,14 +17,14 @@ export async function bumpVendoredCommand(options: {
   readonly commit?: string;
   readonly check: boolean;
   readonly verbose: boolean;
-}): Promise<CommandReport> {
+}): CommandReport {
   const onProgress = options.verbose
     ? (message: string): void => {
         console.log(message);
       }
     : undefined;
 
-  const result = await bumpVendored({
+  const result = bumpVendored({
     ...options,
     onProgress,
   });

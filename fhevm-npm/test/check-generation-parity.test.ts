@@ -1,3 +1,5 @@
+import type { TestManifestEntry } from './helpers.ts';
+import type { NpmManifest } from '../manifest.ts';
 import type { GitRunner } from '../base/checks/generation-parity.ts';
 import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
@@ -14,7 +16,7 @@ const WORKSPACE_ROOT = '/repo/sdk';
 /** Where <vN-1> sits from the repository root — what git speaks, workspace prefix included. */
 const PREFIX = `sdk/${FAMILY}/v13`;
 
-const _dev = (gen: string) => ({
+const _dev = (gen: string): TestManifestEntry => ({
   kind: 'dev',
   name: `@fhevm/${FAMILY}-${gen}-dev`,
   private: true,
@@ -30,7 +32,7 @@ function _manifest(
       previous: PREVIOUS,
     },
   },
-) {
+): NpmManifest {
   return parseTestNpmManifest({
     ...(generations === null ? {} : { generations }),
     packageJson: {
@@ -126,9 +128,9 @@ test('a file that differs from the release branch is a violation', () => {
 
   assert.deepEqual(rest, []);
   assert.equal(violation?.rule, 'NR-27');
-  assert.equal(violation?.packageKey, `./${PREFIX}/pkg/ts/deploy.ts`);
-  assert.match(violation?.message ?? '', /differs from release\/0\.13\.x/);
-  assert.match(violation?.message ?? '', /not a fork/);
+  assert.equal(violation.packageKey, `./${PREFIX}/pkg/ts/deploy.ts`);
+  assert.match(violation.message, /differs from release\/0\.13\.x/);
+  assert.match(violation.message, /not a fork/);
 });
 
 test('a file here that the release branch never had is a violation — <vN-1> may only lose files', () => {
@@ -141,7 +143,7 @@ test('a file here that the release branch never had is a violation — <vN-1> ma
 
   assert.deepEqual(rest, []);
   assert.equal(violation?.packageKey, `./${PREFIX}/pkg/ts/invented.ts`);
-  assert.match(violation?.message ?? '', /absent from release\/0\.13\.x/);
+  assert.match(violation.message, /absent from release\/0\.13\.x/);
 });
 
 test('the rule is one-directional: files the release branch has and this branch does not are fine', () => {
@@ -261,7 +263,7 @@ test('a generation directory that names no version is a violation, not a silent 
 
   assert.deepEqual(rest, []);
   assert.equal(violation?.packageKey, './npm-manifest.json');
-  assert.match(violation?.message ?? '', /is not named 'v<minor>' \(below 1\.0\) or 'v<major>\.<minor>'/);
+  assert.match(violation.message, /is not named 'v<minor>' \(below 1\.0\) or 'v<major>\.<minor>'/);
 });
 
 test('no generations block at all checks nothing', () => {
@@ -382,8 +384,8 @@ test('an override that does not resolve FAILS, unlike a release branch that was 
   const [violation, ...rest] = inspection.violations;
   assert.deepEqual(rest, []);
   assert.equal(violation?.rule, 'NR-27');
-  assert.match(violation?.message ?? '', /FHEVM_PARITY_REF_V13 names 'typo\/branch'/);
-  assert.match(violation?.message ?? '', /unset the variable/);
+  assert.match(violation.message, /FHEVM_PARITY_REF_V13 names 'typo\/branch'/);
+  assert.match(violation.message, /unset the variable/);
 });
 
 test('an override also answers for a generation whose name derives no branch', () => {

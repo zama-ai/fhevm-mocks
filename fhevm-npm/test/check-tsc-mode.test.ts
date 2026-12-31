@@ -1,3 +1,4 @@
+import type { NpmManifest } from '../manifest.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -130,7 +131,7 @@ test('refuses to pass vacuously when no tsc invocation exists', () => {
   }
 });
 
-function _testManifest() {
+function _testManifest(): NpmManifest {
   return parseTestNpmManifest({
     packageJson: {
       published: {

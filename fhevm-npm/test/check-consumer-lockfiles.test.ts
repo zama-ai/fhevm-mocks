@@ -96,9 +96,8 @@ function _files(lockText: string, pluginDependsOn: 'v13' | 'v14' = 'v14'): Map<s
   ]);
 }
 
-const _run = (fs: Map<string, string>) =>
+const _run = (fs: Map<string, string>): readonly Violation[] =>
   validateConsumerLockfiles({
-    workspaceRoot: WORKSPACE,
     packages: _packages(),
     versions: VERSIONS,
     readFile: (file: string) => fs.get(file),
@@ -112,12 +111,12 @@ test('a published node whose version disagrees with versions.json is reported wi
   const violations = _run(_files(_lock('v14', '0.13.0', '0.14.0-0')));
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.rule, 'NR-66');
-  assert.equal(violations[0]?.packageKey, './plugin/test-consumer/esm/package-lock.json');
+  assert.equal(violations[0].packageKey, './plugin/test-consumer/esm/package-lock.json');
   assert.match(
-    violations[0]?.message ?? '',
+    violations[0].message,
     /pins @scope\/plugin@0\.13\.0, but versions\.json says \.\/plugin\/pkg is 0\.14\.0-0/,
   );
-  assert.match(violations[0]?.message ?? '', /test-consumer-regenerate-package-lock \.\/plugin\/test-consumer\/esm/);
+  assert.match(violations[0].message, /test-consumer-regenerate-package-lock \.\/plugin\/test-consumer\/esm/);
 });
 
 test('a same-named payload resolved to the generation the depender no longer names is reported, even at its own right version', () => {
@@ -152,7 +151,7 @@ test('a lock resolving a published name outside the workspace payloads, or missi
   assert.equal(messages.filter((m: string) => m.includes('@scope/plugin')).length, 0);
   assert.ok(
     messages.some((m: string) =>
-      /resolves @scope\/host to 'file:\.\.\/\.\.\/\.\.\/elsewhere\/pkg', which is not a published payload/.test(m),
+      m.includes("resolves @scope/host to 'file:../../../elsewhere/pkg', which is not a published payload"),
     ),
   );
 
@@ -216,7 +215,6 @@ test('a member consumer, a missing lock, and workspace links are left to other r
   );
   assert.deepEqual(
     validateConsumerLockfiles({
-      workspaceRoot: WORKSPACE,
       packages: member,
       versions: VERSIONS,
       readFile: (file: string) => _files(_lock('v13', '0.13.0', '0.13.0')).get(file),

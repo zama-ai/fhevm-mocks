@@ -38,14 +38,13 @@ function _readIfPresent(file: string): string | undefined {
 }
 
 export type ValidateConsumerLockfilesParameters = {
-  readonly workspaceRoot: string;
   readonly packages: readonly LoadedPackage[];
   readonly versions: VersionsFile;
   readonly readFile?: FileReader;
 };
 
 export function validateConsumerLockfiles(params: ValidateConsumerLockfilesParameters): readonly Violation[] {
-  const { workspaceRoot, packages, versions, readFile = _readIfPresent } = params;
+  const { packages, versions, readFile = _readIfPresent } = params;
 
   const violations: Violation[] = [];
   const payloads = _publishedPayloads(packages, versions);
@@ -101,11 +100,11 @@ export function validateConsumerLockfiles(params: ValidateConsumerLockfilesParam
 
     // Pass 2: every `file:` dependency on a payload — the consumer's own, and those of each payload the
     // lock reached — must resolve in the lock to the directory the depender names.
-    const dependers: readonly {
+    const dependers: ReadonlyArray<{
       readonly label: string;
       readonly directory: string;
       readonly text: string | undefined;
-    }[] = [
+    }> = [
       {
         label: `${consumerKey}/package.json`,
         directory: consumer.directory,

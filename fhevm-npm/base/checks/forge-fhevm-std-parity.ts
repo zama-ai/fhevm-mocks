@@ -50,7 +50,7 @@ export type ExemptFile = {
  * two SDKs together, so each one states why it cannot be closed — and anything not on this list is
  * drift, including a file that looks harmless.
  */
-export const EXEMPT: ReadonlyArray<ExemptFile> = [
+export const EXEMPT: readonly ExemptFile[] = [
   {
     path: `${PACKAGE_PATHSPEC}/package.json`,
     because: 'carries the package VERSION, which is the generation it ships from',

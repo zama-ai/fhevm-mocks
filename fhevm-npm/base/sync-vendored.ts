@@ -623,7 +623,7 @@ function _reportUpstreamDigest(params: ReportUpstreamDigestParameters): number {
     violations.push({
       rule: RULE,
       packageKey: `./${_targetLabel(target)}`,
-      message: `${error instanceof Error ? error.message : String(error)}`,
+      message: error instanceof Error ? error.message : String(error),
     });
     return 0;
   }
@@ -647,7 +647,7 @@ function _checkPinnedDigest(options: SyncPinnedOptions, target: PinnedVendoredTa
     violations.push({
       rule: 'NR-42a',
       packageKey: `./${_targetLabel(target)}`,
-      message: `${error instanceof Error ? error.message : String(error)}`,
+      message: error instanceof Error ? error.message : String(error),
     });
     return 0;
   }
@@ -900,7 +900,7 @@ function _writeVendoredFrom(options: SyncPinnedOptions, target: PinnedVendoredTa
     to: target.relPath.replace(/^\.\//, ''),
   };
 
-  const current = packageJson.fhevm?.['vendoredFrom'];
+  const current = packageJson.fhevm?.vendoredFrom;
   if (JSON.stringify(current) === JSON.stringify(expected)) return;
 
   if (options.check) {
@@ -919,7 +919,7 @@ function _writeVendoredFrom(options: SyncPinnedOptions, target: PinnedVendoredTa
 }
 
 function _solidityFilesUnder(directory: string, prefix = ''): readonly string[] {
-  return readdirSync(join(directory, prefix), { withFileTypes: true }).flatMap((entry: Dirent<string>) => {
+  return readdirSync(join(directory, prefix), { withFileTypes: true }).flatMap((entry: Dirent) => {
     const relativePath = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
     if (entry.isDirectory()) return _solidityFilesUnder(directory, relativePath);
     return entry.name.endsWith('.sol') ? [relativePath] : [];

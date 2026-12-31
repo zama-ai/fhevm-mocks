@@ -24,7 +24,6 @@ test("'sync vendored' accepts '--ci', which is off by default", () => {
 test("'version list' is the first grouped command and keeps list-versions' flags", () => {
   const plain = parseCliOptions(['version', 'list']);
   assert.equal(plain.command, 'version-list');
-  if (plain.command !== 'version-list') throw new Error('unreachable');
   assert.deepEqual([plain.checkNpmjs, plain.json], [false, false]);
 
   const full = parseCliOptions(['version', 'list', '--check-npmjs', '--json']);
@@ -35,7 +34,6 @@ test("'version list' is the first grouped command and keeps list-versions' flags
 test('consumer lock regeneration defaults to every fixture', () => {
   const options = parseCliOptions(['test-consumer-regenerate-package-lock']);
   assert.equal(options.command, 'test-consumer-regenerate-package-lock');
-  if (options.command !== 'test-consumer-regenerate-package-lock') throw new Error('unreachable');
   assert.equal(options.packageSelector, undefined);
 });
 
@@ -45,19 +43,16 @@ test('consumer lock regeneration accepts one owner or fixture selector', () => {
     './host-contracts-cleartext/v13/test-consumer/esm',
   ]);
   assert.equal(options.command, 'test-consumer-regenerate-package-lock');
-  if (options.command !== 'test-consumer-regenerate-package-lock') throw new Error('unreachable');
   assert.equal(options.packageSelector, './host-contracts-cleartext/v13/test-consumer/esm');
 });
 
 test("test-consumer uses fresh installation by default and accepts '--ci'", () => {
   const fresh = parseCliOptions(['test-consumer', './host-contracts-cleartext/v13']);
   assert.equal(fresh.command, 'test-consumer');
-  if (fresh.command !== 'test-consumer') throw new Error('unreachable');
   assert.equal(fresh.ci, false);
 
   const ci = parseCliOptions(['test-consumer', './host-contracts-cleartext/v13', '--ci']);
   assert.equal(ci.command, 'test-consumer');
-  if (ci.command !== 'test-consumer') throw new Error('unreachable');
   assert.equal(ci.ci, true);
 });
 
@@ -68,7 +63,6 @@ test("test-consumer accepts '--build-linked-dependencies'", () => {
     '--build-linked-dependencies',
   ]);
   assert.equal(options.command, 'test-consumer');
-  if (options.command !== 'test-consumer') throw new Error('unreachable');
   assert.equal(options.buildLinkedDependencies, true);
 });
 
@@ -80,7 +74,6 @@ test("test-consumer accepts '--test-file' without implicitly enabling '--run'", 
     'test/fhe-rand.test.ts',
   ]);
   assert.equal(options.command, 'test-consumer');
-  if (options.command !== 'test-consumer') throw new Error('unreachable');
   assert.equal(options.testFile, 'test/fhe-rand.test.ts');
   assert.equal(options.run, false);
 });

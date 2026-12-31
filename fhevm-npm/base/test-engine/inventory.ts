@@ -186,7 +186,7 @@ function _validateAgainstSchema(input: ValidationInput): void {
  * _compileSchema and _formatViolation resemble private code of commands/check-json-schemas.ts. The copy is
  * deliberate: that command is outside the engine, and the engine changes no other code of fhevm-npm.
  */
-function _compileSchema(schemaFile: string): ValidateFunction<unknown> {
+function _compileSchema(schemaFile: string): ValidateFunction {
   const schema = readJsonObject(schemaFile);
 
   // `required` inside `if` and `not` refers to properties that the enclosing object declares. That is
@@ -219,16 +219,16 @@ function _formatViolation(error: ErrorObject): string {
   const path = error.instancePath === '' ? '/' : error.instancePath;
 
   if (error.keyword === 'required') {
-    return `${path}: missing required property '${String(error.params['missingProperty'])}'`;
+    return `${path}: missing required property '${String(error.params.missingProperty)}'`;
   }
 
   if (error.keyword === 'additionalProperties') {
-    return `${path}: unknown property '${String(error.params['additionalProperty'])}'`;
+    return `${path}: unknown property '${String(error.params.additionalProperty)}'`;
   }
 
   // The keys of an inventory are its test IDs.
   if (error.keyword === 'propertyNames') {
-    return `${path}: invalid test ID '${String(error.params['propertyName'])}'`;
+    return `${path}: invalid test ID '${String(error.params.propertyName)}'`;
   }
 
   return `${path}: ${error.message ?? `failed '${error.keyword}' validation`}`;

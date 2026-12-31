@@ -60,7 +60,7 @@ test('parses the manifest-local package invariants', () => {
   });
 
   assert.equal(manifest.packages['./feature/pkg']?.mirror?.repository, 'https://github.com/example/feature');
-  assert.deepEqual(manifest.packages['./feature/pkg']?.consumerTests, {
+  assert.deepEqual(manifest.packages['./feature/pkg'].consumerTests, {
     cjs: ['./consumer/cjs'],
     esm: ['./consumer/esm'],
   });
@@ -114,7 +114,7 @@ test('rejects a consumerTests path that is absent or has the wrong module format
   );
 });
 
-function _consumerManifest(consumerTests: unknown) {
+function _consumerManifest(consumerTests: unknown): Record<string, unknown> {
   return {
     packageJson: {
       published: {
@@ -412,7 +412,7 @@ const generationRoot = {
   member: false,
 } as const;
 
-function _generationDev(gen: string) {
+function _generationDev(gen: string): Readonly<Record<string, unknown>> {
   return {
     kind: 'dev',
     type: 'esm',
@@ -489,7 +489,7 @@ test('rejects a generations block that does not name two distinct dev packages o
       './elsewhere': _generationDev('v13'),
     },
   };
-  const cases: readonly [Record<string, unknown>, RegExp][] = [
+  const cases: ReadonlyArray<[Record<string, unknown>, RegExp]> = [
     [{}, /at least one package family/],
     [{ family: {} }, /current/],
     [{ family: { current: './family/v14' } }, /not a manifest package/],
@@ -544,7 +544,7 @@ test('rejects bad memberOf declarations', () => {
     private: true,
     member: false,
   };
-  const cases: readonly [Record<string, unknown>, RegExp][] = [
+  const cases: ReadonlyArray<[Record<string, unknown>, RegExp]> = [
     // memberOf on a non-member
     [
       {
@@ -630,7 +630,7 @@ test('rejects bad memberOf declarations', () => {
 });
 
 test('a pinned source may say its copies are checked by digest only in CI mode, and nothing else', () => {
-  const pinned = (ci: unknown) => ({
+  const pinned = (ci: unknown): Record<string, unknown> => ({
     $schema: './fhevm-npm/schemas/npm-manifest.schema.json',
     foundry: { version: '1.5.1-stable' },
     packageJson: {
@@ -679,7 +679,7 @@ test('a pinned source may say its copies are checked by digest only in CI mode, 
 });
 
 test('a pinned entry may take its content from a deployed tree, some files from older releases, and exclude files', () => {
-  const withVendored = (vendored: Record<string, unknown>) => ({
+  const withVendored = (vendored: Record<string, unknown>): Record<string, unknown> => ({
     $schema: './fhevm-npm/schemas/npm-manifest.schema.json',
     foundry: { version: '1.5.1-stable' },
     packageJson: {
@@ -738,9 +738,9 @@ test('a pinned entry may take its content from a deployed tree, some files from 
   const entry = parseNpmManifest(withVendored(element)).packages['./lib/pkg']?.vendored?.[0];
   assert.deepEqual(typeof entry?.source === 'object' ? entry.source.exclude : undefined, ['bridge/Bridge.sol']);
   assert.deepEqual(entry?.deployed?.folders, ['ACL', 'InputVerifier']);
-  assert.deepEqual(entry?.deployedFromOlder, [older]);
+  assert.deepEqual(entry.deployedFromOlder, [older]);
 
-  const cases: readonly [Record<string, unknown>, RegExp][] = [
+  const cases: ReadonlyArray<[Record<string, unknown>, RegExp]> = [
     [
       {
         ...element,
@@ -869,7 +869,7 @@ test('a vendored `renamed` map names listed files, distinct sources, and only on
     private: true,
     member: false,
   };
-  const withVendored = (vendored: Record<string, unknown>) => ({
+  const withVendored = (vendored: Record<string, unknown>): Record<string, unknown> => ({
     ...base,
     packages: {
       '.': root,
@@ -901,7 +901,7 @@ test('a vendored `renamed` map names listed files, distinct sources, and only on
     'cleartext-config.ts': 'cleartext-config-v14.ts',
   });
 
-  const cases: readonly [Record<string, unknown>, RegExp][] = [
+  const cases: ReadonlyArray<[Record<string, unknown>, RegExp]> = [
     [
       {
         ...local,

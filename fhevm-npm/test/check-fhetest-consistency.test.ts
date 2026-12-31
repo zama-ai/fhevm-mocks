@@ -7,6 +7,7 @@ import test from 'node:test';
 import { FHETEST_READER_PACKAGE, inspectFhetestConsistency } from '../base/checks/fhetest-consistency.ts';
 import { readFhetestDeployments } from '../base/checks/fhetest-deployments.ts';
 import { loadInventory } from '../base/test-engine/inventory.ts';
+import { defined } from '../base/defined.ts';
 
 const DEPLOYMENT: FhetestDeployment = {
   key: 'testnet.ethereum_sepolia',
@@ -96,7 +97,7 @@ void test('a pin one block before seededAtBlock fails', () => {
   });
 
   assert.equal(messages.length, 1);
-  assert.match(messages[0]!, /pins block 100 on chain 11155111, before the seededAtBlock 101/);
+  assert.match(defined(messages[0]), /pins block 100 on chain 11155111, before the seededAtBlock 101/);
 });
 
 void test('a pin of another package, of another group, or not yet found, is not held to the fixture', () => {

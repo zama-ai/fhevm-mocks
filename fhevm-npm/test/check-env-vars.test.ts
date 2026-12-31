@@ -191,12 +191,12 @@ type Workspace = Lists & {
 function _violationsOf(workspace: Workspace): readonly string[] {
   const root = mkdtempSync(join(tmpdir(), 'check-env-vars-'));
 
-  workspace.context.after(() =>
+  workspace.context.after(() => {
     rmSync(root, {
       recursive: true,
       force: true,
-    }),
-  );
+    });
+  });
   // The check asks git for the files of the workspace.
   execFileSync('git', ['init', '--quiet', root]);
 

@@ -251,7 +251,7 @@ function _validateEntry(params: ValidateEntryParameters): void {
     }
   }
   if (!['bigint', 'number', 'string'].includes(entry.ts)) throw new Error(`${name}: unknown "ts" type ${entry.ts}`);
-  if (entry.tsEmit !== undefined && (entry.tsEmit !== 'bigint' || entry.ts === 'string')) {
+  if (entry.tsEmit !== undefined && ((entry.tsEmit as string) !== 'bigint' || entry.ts === 'string')) {
     throw new Error(`${name}: "tsEmit" may only widen a numeric "ts" to bigint`);
   }
   if (entry.value !== undefined && entry.ts !== 'string' && !/^\d+$/.test(entry.value)) {
@@ -268,7 +268,7 @@ function _validateEntry(params: ValidateEntryParameters): void {
 function _coversScope(target: ConstantEntry, entry: ConstantEntry): boolean {
   if (target.generations === undefined) return true;
   if (entry.generations === undefined) return false;
-  return entry.generations.every((gen: string) => target.generations?.includes(gen));
+  return entry.generations.every((gen: string) => target.generations?.includes(gen) === true);
 }
 
 function _describeScope(entry: ConstantEntry): string {
@@ -280,7 +280,8 @@ const ZAMA_LOCAL_FIELDS = ['ACLAddress', 'CoprocessorAddress', 'KMSVerifierAddre
 function _validateLocalhost(configFile: string, localhost: LocalhostBlock | undefined): LocalhostBlock {
   if (localhost === undefined) throw new Error(`${configFile} declares no "localhost" block.`);
   for (const key of ['MNEMONIC', 'DEPLOYER_ADDRESS_INDEX', 'DEPLOYER_ADDRESS', 'DEPLOYER_START_NONCE'] as const) {
-    if (typeof localhost[key]?.value !== 'string') throw new Error(`localhost.${key}: missing "value"`);
+    if (typeof (localhost[key] as { value?: unknown } | undefined)?.value !== 'string')
+      throw new Error(`localhost.${key}: missing "value"`);
   }
   for (const field of ZAMA_LOCAL_FIELDS) {
     if (typeof localhost.zamaConfigLocal[field] !== 'string') {
@@ -390,9 +391,9 @@ DEPLOYER_START_NONCE=${_shQuote(l.DEPLOYER_START_NONCE.value)}
 
 # The three addresses ZamaConfig._getLocalConfig() compiles into consumer bytecode, under the names the
 # launchers use. Note ZAMA_LOCAL_COPROCESSOR (ZamaConfig's CoprocessorAddress) IS the FHEVMExecutor.
-ZAMA_LOCAL_ACL=${_shQuote(l.zamaConfigLocal['ACLAddress'] ?? '')}
-ZAMA_LOCAL_COPROCESSOR=${_shQuote(l.zamaConfigLocal['CoprocessorAddress'] ?? '')}
-ZAMA_LOCAL_KMS_VERIFIER=${_shQuote(l.zamaConfigLocal['KMSVerifierAddress'] ?? '')}
+ZAMA_LOCAL_ACL=${_shQuote(l.zamaConfigLocal.ACLAddress ?? '')}
+ZAMA_LOCAL_COPROCESSOR=${_shQuote(l.zamaConfigLocal.CoprocessorAddress ?? '')}
+ZAMA_LOCAL_KMS_VERIFIER=${_shQuote(l.zamaConfigLocal.KMSVerifierAddress ?? '')}
 `;
 }
 
@@ -475,8 +476,8 @@ function _renderDocFace(params: RenderDocFaceParameters): string {
   if (l.chainId === undefined || deployed === undefined) {
     throw new Error(`localhost: the doc page needs "chainId" and "generations" with a ${minor}x entry`);
   }
-  const code = (value: string) => `\`${value}\``;
-  const row = (cells: readonly string[]) => `| ${cells.join(' | ')} |`;
+  const code = (value: string): string => `\`${value}\``;
+  const row = (cells: readonly string[]): string => `| ${cells.join(' | ')} |`;
   const contracts = [...(deployed.primary ?? []), ...(deployed.secondary ?? [])].map((entry: NonceEntry) =>
     row([code(entry.role), code(entry.address), String(entry.nonce)]),
   );

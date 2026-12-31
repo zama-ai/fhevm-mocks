@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { validateLockfileRegistry } from '../base/checks/lockfile-registry.ts';
 import { checkLockfiles } from '../commands/check-lockfiles.ts';
+import { defined } from '../base/defined.ts';
 
 type LockfileInput = Readonly<Record<string, string | undefined>>;
 
@@ -59,8 +60,11 @@ void test('the Socket firewall proxy fails', () => {
   });
 
   assert.equal(violations.length, 1);
-  assert.equal(violations[0]!.rule, 'NR-113');
-  assert.match(violations[0]!.message, /node_modules\/@fhevm\/sdk https:\/\/zama\.firewall\.socket\.dev\/npm\//);
+  assert.equal(defined(violations[0]).rule, 'NR-113');
+  assert.match(
+    defined(violations[0]).message,
+    /node_modules\/@fhevm\/sdk https:\/\/zama\.firewall\.socket\.dev\/npm\//,
+  );
 });
 
 void test('another registry, plain http, and a lookalike host fail', () => {
@@ -89,8 +93,8 @@ void test('one violation per lockfile, naming five entries and the count of the 
   const violations = _validate(entries);
 
   assert.equal(violations.length, 1);
-  assert.match(violations[0]!.message, /^7 package\(s\) resolved outside/);
-  assert.match(violations[0]!.message, /; and 2 more\./);
+  assert.match(defined(violations[0]).message, /^7 package\(s\) resolved outside/);
+  assert.match(defined(violations[0]).message, /; and 2 more\./);
 });
 
 ////////////////////////////////////////////////////////////////////////////////

@@ -1,5 +1,5 @@
 import type { GenerationFamily } from '../base/checks/generations.ts';
-import type { Violation } from '../base/diagnostics.ts';
+import type { CommandReport, Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { cpSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -40,7 +40,7 @@ function _makeWorkspace(): string {
   return workspace;
 }
 
-function _report(workspaceRoot: string) {
+function _report(workspaceRoot: string): CommandReport {
   return checkJsonSchemas({
     workspaceRoot,
     manifest: MANIFEST,

@@ -73,7 +73,7 @@ const manifest = parseTestNpmManifest({
 
 function _workspace(): string {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-rehearse-'));
-  const write = (rel: string, value: unknown) => {
+  const write = (rel: string, value: unknown): void => {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), typeof value === 'string' ? value : `${JSON.stringify(value, null, 2)}\n`);
   };
@@ -147,11 +147,12 @@ function _fakePack(staged: string, outDir: string): string {
 const registry: RegistryOptions = {
   retries: 0,
   retryDelayMs: 0,
-  sleep: async () => {},
-  fetchRegistry: async () => ({
-    status: 404,
-    json: async () => ({}),
-  }),
+  sleep: () => Promise.resolve(),
+  fetchRegistry: () =>
+    Promise.resolve({
+      status: 404,
+      json: () => Promise.resolve({}),
+    }),
 };
 
 test('the release set drops the previous generation and every --exclude, in publish order', () => {
@@ -257,19 +258,22 @@ test('a failing step skips the ones after it, and every payload is still reporte
     const published: RegistryOptions = {
       ...registry,
       // The plugin's own version is already on npm: the registry step fails before its audit.
-      fetchRegistry: async (url: string) =>
-        url.endsWith('plugin')
-          ? {
-              status: 200,
-              json: async () => ({
-                'dist-tags': { latest: '0.2.0' },
-                versions: { '0.2.0': {} },
-              }),
-            }
-          : {
-              status: 404,
-              json: async () => ({}),
-            },
+      fetchRegistry: (url: string) =>
+        Promise.resolve(
+          url.endsWith('plugin')
+            ? {
+                status: 200,
+                json: () =>
+                  Promise.resolve({
+                    'dist-tags': { latest: '0.2.0' },
+                    versions: { '0.2.0': {} },
+                  }),
+              }
+            : {
+                status: 404,
+                json: () => Promise.resolve({}),
+              },
+        ),
     };
     const { payloads } = await rehearseRelease(root, manifest, {
       excludes: ['./legacy/pkg'],

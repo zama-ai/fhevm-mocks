@@ -53,7 +53,7 @@ export function currentPlatform(): Platform {
   return {
     os: process.platform,
     cpu: process.arch,
-    libc: header?.glibcVersionRuntime ? 'glibc' : 'musl',
+    libc: (header?.glibcVersionRuntime ?? '') === '' ? 'musl' : 'glibc',
   };
 }
 

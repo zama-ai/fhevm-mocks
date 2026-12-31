@@ -41,6 +41,7 @@
     "check:vendored-origin": "node ./fhevm-npm.ts check vendored-origin",
     "check:workspaces": "node ./fhevm-npm.ts check workspaces",
     "install:forge-dependencies": "node ./fhevm-npm.ts install-forge-dependencies",
+    "lint": "eslint && tsc -p ./tsconfig.json --noEmit",
     "list:packages": "node ./fhevm-npm.ts list-packages",
     "prettier:check": "prettier --check \"**/*.{js,json,md,mjs,ts,yml}\"",
     "prettier:write": "prettier --write \"**/*.{js,json,md,mjs,ts,yml}\"",

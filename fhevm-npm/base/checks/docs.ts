@@ -143,7 +143,8 @@ function _inspectPages(params: InspectPagesParameters): Violation[] {
     });
   };
   const docs = `${DOCS_DIRECTORY}/`;
-  const isPage = (file: string) => file.endsWith('.md') && !file.startsWith(`${docs}${DOCS_SKILLS_DIRECTORY}/`);
+  const isPage = (file: string): boolean =>
+    file.endsWith('.md') && !file.startsWith(`${docs}${DOCS_SKILLS_DIRECTORY}/`);
   const pages = files
     .filter((file: string) => file.startsWith(docs) && isPage(file))
     .map((file: string) => file.slice(docs.length));
@@ -160,7 +161,9 @@ function _inspectPages(params: InspectPagesParameters): Violation[] {
   readFile(join(workspaceRoot, packageFolder, summary))
     .split('\n')
     .forEach((line: string, index: number) => {
-      const at = (message: string) => fail(summary, `${index + 1}: ${message}`);
+      const at = (message: string): void => {
+        fail(summary, `${index + 1}: ${message}`);
+      };
       const heading = /^## (.+)$/.exec(line)?.[1]?.trim();
       if (heading !== undefined) {
         const order = (DOC_SECTIONS as readonly string[]).indexOf(heading);
@@ -263,7 +266,9 @@ function _inspectExportMap(params: InspectExportMapParameters): Violation[] {
     fail(mapFile, `${DOCS_EXPORT_MAP} is not JSON: ${(error as Error).message}`);
     return violations;
   }
-  const atMap = (message: string) => fail(mapFile, message);
+  const atMap = (message: string): void => {
+    fail(mapFile, message);
+  };
   if (typeof map.target !== 'string' || map.target === '') {
     atMap('target: the folder of the space in zama-ai/fhevm, as docs/solidity-guides, is missing');
   }
@@ -373,8 +378,8 @@ const defaultTools: DocsTools = {
     const reference = join(workspaceRoot, packageFolder, 'reference');
     if (!existsSync(reference)) return [];
     return readdirSync(reference, { withFileTypes: true })
-      .filter((entry: Dirent<string>) => entry.isDirectory())
-      .map((entry: Dirent<string>) => entry.name)
+      .filter((entry: Dirent) => entry.isDirectory())
+      .map((entry: Dirent) => entry.name)
       .sort();
   },
   toolReads(packageFolder: string, files: readonly string[]) {

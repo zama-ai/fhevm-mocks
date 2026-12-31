@@ -2,6 +2,8 @@
 // them (RELEASE_PLAN.md, decision 9): is a value canonical, which of two is newer, is one a prerelease,
 // and what range does a generation render to.
 
+import { firstDifference } from './compare.ts';
+
 export type ParsedVersion = {
   readonly major: number;
   readonly minor: number;
@@ -49,7 +51,7 @@ export function isPrerelease(version: ParsedVersion): boolean {
  * Negative, zero or positive as `left` is older than, equal to or newer than `right` (SemVer §11).
  */
 export function compareVersions(left: ParsedVersion, right: ParsedVersion): number {
-  const core = left.major - right.major || left.minor - right.minor || left.patch - right.patch;
+  const core = firstDifference(left.major - right.major, left.minor - right.minor, left.patch - right.patch);
   if (core !== 0) return core;
   // A release outranks any prerelease of the same core.
   if (isPrerelease(left) !== isPrerelease(right)) return isPrerelease(left) ? -1 : 1;

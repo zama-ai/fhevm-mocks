@@ -27,12 +27,12 @@ const SEPOLIA_FORK: Chain = {
 function _temporaryRoot(context: TestContext): string {
   const root = mkdtempSync(join(tmpdir(), 'test-engine-env-file-'));
 
-  context.after(() =>
+  context.after(() => {
     rmSync(root, {
       recursive: true,
       force: true,
-    }),
-  );
+    });
+  });
 
   return root;
 }
@@ -190,7 +190,7 @@ test('the environment wins over the env file, and --env-file names another file'
 
   assert.match(listed.stdout.join('\n'), /^selected +test-fork/);
   assert.match(listed.stderr, /The environment already sets SEPOLIA_RPC_URL: the file does not change them\./);
-  assert.equal(process.env['SEPOLIA_RPC_URL'], 'https://from.the.environment.invalid');
+  assert.equal(process.env.SEPOLIA_RPC_URL, 'https://from.the.environment.invalid');
 
   const missing = await captureEngine({
     context,

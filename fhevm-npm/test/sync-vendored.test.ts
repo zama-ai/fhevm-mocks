@@ -177,7 +177,7 @@ test('in CI mode, a digest-only pin whose copies were edited still fails, on the
     assert.equal(result.violations.length, 1);
     assert.equal(result.violations[0]?.rule, 'NR-42a');
     assert.match(
-      result.violations[0]?.message ?? '',
+      result.violations[0].message,
       /^\.\/internal\/zama-config: content is sha256-.*, but npm-manifest\.json records sha256-/,
     );
   } finally {
@@ -381,7 +381,7 @@ const deployedFromOlder = [
  */
 function _twoSourcesWorkspace(
   copies: Readonly<Record<string, string>>,
-  older: readonly Record<string, unknown>[] = deployedFromOlder,
+  older: ReadonlyArray<Record<string, unknown>> = deployedFromOlder,
 ): {
   readonly root: string;
   readonly contracts: string;

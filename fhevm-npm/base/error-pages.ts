@@ -106,7 +106,7 @@ function _solidityFiles(directory: string, options: { readonly recursive: boolea
   if (!existsSync(directory)) return [];
 
   return readdirSync(directory, { withFileTypes: true })
-    .flatMap((entry: Dirent<string>) => {
+    .flatMap((entry: Dirent) => {
       const path = join(directory, entry.name);
       if (entry.isDirectory()) return options.recursive ? _solidityFiles(path, options) : [];
       return entry.name.endsWith('.sol') ? [path] : [];
@@ -157,7 +157,7 @@ export function errorsOfSourceUnit(input: ErrorsOfSourceUnitInput): SourceErrors
   const bytes = Buffer.from(input.sourceText, 'utf8');
   const errors: DeclaredError[] = [];
 
-  const isError = (node: AstNode) => node.nodeType === 'ErrorDefinition';
+  const isError = (node: AstNode): boolean => node.nodeType === 'ErrorDefinition';
   for (const node of childNodes(input.ast).filter(isError))
     errors.push(
       _errorOf({
@@ -169,7 +169,7 @@ export function errorsOfSourceUnit(input: ErrorsOfSourceUnitInput): SourceErrors
       }),
     );
   for (const contract of childNodes(input.ast).filter((node: AstNode) => node.nodeType === 'ContractDefinition')) {
-    const container = String(contract['name']);
+    const container = String(contract.name);
     for (const node of childNodes(contract).filter(isError)) {
       errors.push(
         _errorOf({
@@ -198,17 +198,17 @@ function _errorOf(params: ErrorOfParameters): DeclaredError {
   const { node, container, input, lineOf, bytes } = params;
 
   const natspec = natSpecOf(documentationText(node));
-  const list = node['parameters'];
-  const parameters = typeof list === 'object' && list !== null ? (list as AstNode)['parameters'] : undefined;
+  const list = node.parameters;
+  const parameters = typeof list === 'object' && list !== null ? (list as AstNode).parameters : undefined;
 
   return {
-    name: String(node['name']),
+    name: String(node.name),
     ...(container === undefined ? {} : { container }),
     source: input.sourcePath,
-    line: lineOf(offsetOf(node['src'])),
-    declaration: _oneLine(_sliceOf(bytes, node['src'])).replace(/;$/, ''),
+    line: lineOf(offsetOf(node.src)),
+    declaration: _oneLine(_sliceOf(bytes, node.src)).replace(/;$/, ''),
     parameters: (Array.isArray(parameters) ? (parameters as AstNode[]) : []).map((parameter: AstNode) => ({
-      name: String(parameter['name']),
+      name: String(parameter.name),
       type: typeStringOf(parameter),
     })),
     ...(natspec.notice === undefined ? {} : { notice: natspec.notice }),
@@ -429,11 +429,11 @@ type ReferenceErrorFile = {
     readonly contract: string;
     readonly source: string;
     readonly name: string;
-    readonly parameters: readonly {
+    readonly parameters: ReadonlyArray<{
       readonly name: string;
       readonly type: string;
       readonly description: string;
-    }[];
+    }>;
   };
   readonly doc: {
     readonly summary: string;
@@ -449,7 +449,7 @@ type ReferenceErrorFile = {
 function _referenceErrors(referenceDirectory: string): readonly DeclaredError[] {
   if (!existsSync(referenceDirectory)) return [];
   const files: ReferenceErrorFile[] = [];
-  for (const group of readdirSync(referenceDirectory, { withFileTypes: true }).filter((entry: Dirent<string>) =>
+  for (const group of readdirSync(referenceDirectory, { withFileTypes: true }).filter((entry: Dirent) =>
     entry.isDirectory(),
   )) {
     for (const name of readdirSync(join(referenceDirectory, group.name)).filter((file: string) =>

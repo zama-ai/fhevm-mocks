@@ -66,24 +66,24 @@ test('a resolved file is accepted only when it is inside the installed package a
 
 test('a subpath-only package is not probed for a root entry point', () => {
   // The vendored dev packages are shaped like this: reachable only as '@scope/pkg/thing'.
-  assert.equal(declaresRootEntryPoint({ exports: { './*': './src/*' } } as unknown as PackageJson), false);
+  assert.equal(declaresRootEntryPoint({ exports: { './*': './src/*' } }), false);
   assert.equal(
     declaresRootEntryPoint({
       exports: {
         './*': './src/*',
         './package.json': './package.json',
       },
-    } as unknown as PackageJson),
+    }),
     false,
   );
   // A root export, in each of the shapes Node accepts.
   assert.equal(declaresRootEntryPoint(dual), true);
-  assert.equal(declaresRootEntryPoint({ exports: './index.js' } as unknown as PackageJson), true);
-  assert.equal(declaresRootEntryPoint({ exports: ['./index.js'] } as unknown as PackageJson), true);
-  assert.equal(declaresRootEntryPoint({ exports: { import: './i.js' } } as unknown as PackageJson), true);
+  assert.equal(declaresRootEntryPoint({ exports: './index.js' }), true);
+  assert.equal(declaresRootEntryPoint({ exports: ['./index.js'] }), true);
+  assert.equal(declaresRootEntryPoint({ exports: { import: './i.js' } }), true);
   // No exports map at all: the legacy fields are the root.
-  assert.equal(declaresRootEntryPoint({ main: './index.js' } as unknown as PackageJson), true);
-  assert.equal(declaresRootEntryPoint({ name: '@scope/bare' } as unknown as PackageJson), false);
+  assert.equal(declaresRootEntryPoint({ main: './index.js' }), true);
+  assert.equal(declaresRootEntryPoint({ name: '@scope/bare' }), false);
 });
 
 test('type entry points are collected from types, typings and every exports condition', () => {
@@ -95,10 +95,10 @@ test('type entry points are collected from types, typings and every exports cond
         '.': { require: { types: './_types-cjs/index.d.ts' } },
         './ts': { types: './ts/index.d.ts' },
       },
-    } as unknown as PackageJson),
+    }),
     ['_types-cjs/index.d.ts', 'legacy.d.ts', 'ts/index.d.ts'],
   );
-  assert.deepEqual(declaredTypeEntryPoints({ name: '@scope/none' } as unknown as PackageJson), []);
+  assert.deepEqual(declaredTypeEntryPoints({ name: '@scope/none' }), []);
 });
 
 test('a trace that reaches the installed declarations passes', () => {

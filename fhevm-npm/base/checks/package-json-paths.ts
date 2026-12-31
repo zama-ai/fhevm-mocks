@@ -87,14 +87,14 @@ function _collectTargetClaims(params: CollectTargetClaimsParameters): void {
     return;
   }
   if (Array.isArray(value)) {
-    value.forEach((entry: unknown, index: number) =>
+    value.forEach((entry: unknown, index: number) => {
       _collectTargetClaims({
         value: entry,
         field: `${field}[${index}]`,
         allowExternal,
         claims,
-      }),
-    );
+      });
+    });
     return;
   }
   if (!_isRecord(value)) return;

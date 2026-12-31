@@ -19,6 +19,7 @@ import {
 import { collectScriptPackageUses, commandInvokesBinary } from '../base/script-dependencies.ts';
 import { defaultWorkspaceRoot, toolRoot } from '../base/paths.ts';
 import { loadedPackage, parseTestNpmManifest } from './helpers.ts';
+import { defined } from '../base/defined.ts';
 
 const root = loadedPackage(
   '.',
@@ -73,13 +74,13 @@ test('rule NR-20 rejects forbidden dependencies except on the exact package decl
       },
     },
   });
-  const allowed = loadedPackage('./allowed', manifest.packages['./allowed']!, {
+  const allowed = loadedPackage('./allowed', defined(manifest.packages['./allowed']), {
     devDependencies: { solhint: '6.2.1' },
   });
-  const forbidden = loadedPackage('./forbidden', manifest.packages['./forbidden']!, {
+  const forbidden = loadedPackage('./forbidden', defined(manifest.packages['./forbidden']), {
     peerDependencies: { solhint: '^6.0.0' },
   });
-  const stale = loadedPackage('./stale', manifest.packages['./stale']!, {});
+  const stale = loadedPackage('./stale', defined(manifest.packages['./stale']), {});
 
   assert.deepEqual(validateForbiddenDependencies(manifest, [allowed, forbidden, stale]), [
     {
@@ -202,7 +203,7 @@ test('rule NR-15 requires a file: link for a workspace member, and ignores exter
       version: '1.2.3',
     },
   );
-  const consumer = (spec: string) =>
+  const consumer = (spec: string): LoadedPackage =>
     loadedPackage(
       './consumer',
       {
@@ -226,7 +227,7 @@ test('rule NR-15 requires a file: link for a workspace member, and ignores exter
     const violations = validateWorkspaceMemberSpecs([root, target, consumer(spec)]);
     assert.equal(violations.length, 1, spec);
     assert.equal(violations[0]?.rule, 'NR-15');
-    assert.match(violations[0]?.message ?? '', /relative file: link/);
+    assert.match(violations[0].message, /relative file: link/);
   }
   assert.deepEqual(validateWorkspaceMemberSpecs([root, target, consumer('file:../library/pkg')]), []);
 });
@@ -623,7 +624,7 @@ test('npm-script executable detection resolves commands without matching ordinar
 });
 
 test('rule NR-18 requires npm-script tools in devDependencies', () => {
-  const toolRoot = loadedPackage(
+  const rootPackage = loadedPackage(
     '.',
     {
       kind: 'workspace-root',
@@ -667,7 +668,7 @@ test('rule NR-18 requires npm-script tools in devDependencies', () => {
     ],
   ]);
 
-  assert.deepEqual(validateScriptDependencyDeclarations([toolRoot, consumer], scriptUses), [
+  assert.deepEqual(validateScriptDependencyDeclarations([rootPackage, consumer], scriptUses), [
     {
       rule: 'NR-18',
       packageKey: './e2e/package.json',

@@ -140,11 +140,11 @@ test('rendering replaces each file: link by a tilde on its target central versio
       to: '~0.13.4',
     },
   ]);
-  assert.deepEqual(rendered.packageJson['dependencies'], {
+  assert.deepEqual(rendered.packageJson.dependencies, {
     '@scope/library': '~0.13.4',
     hardhat: '^3.0.0',
   });
-  assert.deepEqual(rendered.packageJson['peerDependencies'], { '@scope/sdk': '^0.13.3' });
+  assert.deepEqual(rendered.packageJson.peerDependencies, { '@scope/sdk': '^0.13.3' });
   // The source object is untouched: render is pure.
   assert.equal(plugin.packageJson.dependencies?.['@scope/library'], 'file:../../../library/pkg');
   assert.equal(

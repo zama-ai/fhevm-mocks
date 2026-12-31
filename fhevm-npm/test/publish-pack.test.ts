@@ -40,7 +40,7 @@ const manifest = parseTestNpmManifest({
  */
 function _workspace(): string {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-pack-test-'));
-  const write = (rel: string, text: string) => {
+  const write = (rel: string, text: string): void => {
     mkdirSync(dirname(join(root, rel)), { recursive: true });
     writeFileSync(join(root, rel), text);
   };
@@ -124,7 +124,6 @@ test('publish pack stages a node_modules-free copy with the rendered package.jso
     // The tree is untouched and the scratch copy is gone. Only THIS call's copy: other test files stage payloads
     // into the same temp dir concurrently (publish-rehearse), so a scan of the temp dir would race with them.
     assert.match(readFileSync(join(root, 'plugin', 'pkg', 'package.json'), 'utf8'), /file:\.\.\/\.\.\/library\/pkg/);
-    assert.ok(seen.staged !== undefined);
     assert.equal(existsSync(seen.staged.directory), false);
   } finally {
     rmSync(root, {

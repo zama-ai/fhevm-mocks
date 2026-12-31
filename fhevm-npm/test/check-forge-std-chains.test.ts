@@ -184,9 +184,9 @@ test('a second entry for the same chain is reported, with the line of the first'
 test('the parser reads the group through the file own constants, and keeps string fields unquoted', () => {
   const [parsed] = parseChainTable(_table(_entry('FHEVM_TESTNET_GROUP', 97)));
   assert.equal(parsed?.group, 'testnet');
-  assert.equal(parsed?.chainId, 97);
-  assert.equal(parsed?.fields.get('relayerUrl'), 'https://relayer.testnet.example');
-  assert.equal(parsed?.fields.get('kmsGeneration'), 'address(0)');
+  assert.equal(parsed.chainId, 97);
+  assert.equal(parsed.fields.get('relayerUrl'), 'https://relayer.testnet.example');
+  assert.equal(parsed.fields.get('kmsGeneration'), 'address(0)');
 });
 
 /** CONFIG plus one devnet host (chain 11155111), with its own gateway and relayer. */

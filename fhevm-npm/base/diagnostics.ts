@@ -1,4 +1,7 @@
 import type { RuleId } from '../enforced-rules.ts';
+import type { Verbosity } from './verbosity.ts';
+import { firstDifference } from './compare.ts';
+import { hasDetailedOutput, hasProgress } from './verbosity.ts';
 
 /**
  * What a violation is tagged with, printed as `❌ [<tag>]`: the ID of the rule it breaks, or, for a check
@@ -63,11 +66,12 @@ export type CommandReport = {
 };
 
 export function printReport(report: CommandReport, verbosity: Verbosity): void {
-  const violations = [...report.violations].sort(
-    (left: Violation, right: Violation) =>
-      left.packageKey.localeCompare(right.packageKey) ||
-      left.rule.localeCompare(right.rule) ||
+  const violations = [...report.violations].sort((left: Violation, right: Violation) =>
+    firstDifference(
+      left.packageKey.localeCompare(right.packageKey),
+      left.rule.localeCompare(right.rule),
       left.message.localeCompare(right.message),
+    ),
   );
 
   for (const violation of violations) {
@@ -104,5 +108,3 @@ export function printReport(report: CommandReport, verbosity: Verbosity): void {
     );
   }
 }
-import type { Verbosity } from './verbosity.ts';
-import { hasDetailedOutput, hasProgress } from './verbosity.ts';

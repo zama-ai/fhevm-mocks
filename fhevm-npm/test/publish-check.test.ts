@@ -1,3 +1,4 @@
+import type { PackageJson } from '../base/npm.ts';
 import type { RegistryOptions } from '../base/publish-check.ts';
 import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
@@ -44,7 +45,7 @@ const plugin = loadedPackage(
     version: '0.13.0',
   },
 );
-const _shipped = (spec: string, version = '0.13.0') => ({
+const _shipped = (spec: string, version = '0.13.0'): PackageJson => ({
   name: '@scope/plugin',
   version,
   dependencies: {
@@ -60,17 +61,18 @@ function _registry(libraryVersions: string[], pluginVersions: string[], calls: s
   return {
     retries: 2,
     retryDelayMs: 0,
-    sleep: async () => {},
-    fetchRegistry: async (url: string) => {
+    sleep: () => Promise.resolve(),
+    fetchRegistry: (url: string) => {
       calls.push(url);
       const versions = url.endsWith('library') ? libraryVersions : pluginVersions;
-      return {
+      return Promise.resolve({
         status: versions.length === 0 ? 404 : 200,
-        json: async () => ({
-          'dist-tags': { latest: versions.at(-1) },
-          versions: Object.fromEntries(versions.map((v: string) => [v, {}])),
-        }),
-      };
+        json: () =>
+          Promise.resolve({
+            'dist-tags': { latest: versions.at(-1) },
+            versions: Object.fromEntries(versions.map((v: string) => [v, {}])),
+          }),
+      });
     },
   };
 }
@@ -119,7 +121,7 @@ test('a dependency on another payload must carry exactly the range its central v
       './plugin/pkg': '0.13.0',
     },
   };
-  const shipped = (spec: string) =>
+  const shipped = (spec: string): never =>
     ({
       name: '@scope/plugin',
       dependencies: {
@@ -149,7 +151,7 @@ test('a dependency on another payload must carry exactly the range its central v
     });
     assert.equal(violations.length, 1, wrong);
     assert.equal(violations[0]?.rule, 'NR-63');
-    assert.match(violations[0]?.message ?? '', /its central version renders to "~0\.13\.4"/);
+    assert.match(violations[0].message, /its central version renders to "~0\.13\.4"/);
   }
   // An external dependency is not ours to judge, and a name that is no payload is left alone.
   assert.deepEqual(
@@ -191,7 +193,7 @@ test('every entry point the shipped package.json declares is collected, from eve
         './package.json': './package.json',
       },
       dependencies: { hardhat: '^3.0.0' },
-    } as never),
+    }),
     ['_cjs/index.js', '_esm/index.js', '_types/index.d.ts', 'abi/*.json', 'bin/cli.js', 'package.json'],
   );
 });
@@ -315,7 +317,7 @@ test('registry: a rendered range needs a satisfying published version, retried; 
 test('end to end on a real tarball: the packed manifest is read with tar and judged against the central file', async () => {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-publish-check-'));
   try {
-    const write = (rel: string, text: string) => {
+    const write = (rel: string, text: string): void => {
       mkdirSync(dirname(join(root, rel)), { recursive: true });
       writeFileSync(join(root, rel), text);
     };
@@ -376,7 +378,7 @@ test('end to end on a real tarball: the packed manifest is read with tar and jud
     /**
      * Build the tarball the way npm lays it out: a top-level `package/` directory.
      */
-    const tarball = (spec: string, withEntryPoint = true) => {
+    const tarball = (spec: string, withEntryPoint = true): void => {
       const staging = join(root, 'staging');
       rmSync(staging, {
         recursive: true,

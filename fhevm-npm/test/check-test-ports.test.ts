@@ -1,3 +1,4 @@
+import type { NpmManifest } from '../manifest.ts';
 import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -72,7 +73,7 @@ const SOURCES: Readonly<Record<string, string>> = {
     "// A comment may say 8734.\nconst anvil = startAnvil({ port: testPort('fhe-rand') });\n",
 };
 
-function _manifest(previous: string) {
+function _manifest(previous: string): NpmManifest {
   return parseTestNpmManifest({
     generations: {
       [FAMILY]: {
@@ -174,17 +175,18 @@ test('refuses a file it cannot read, with one violation', () => {
 });
 
 test('refuses a missing group and a group that has no owner', () => {
-  const { [PREVIOUS]: _dropped, ...withoutPrevious } = _groups();
+  const withoutPrevious = _groups();
+  Reflect.deleteProperty(withoutPrevious, PREVIOUS);
   _assertOne(_violationsOf({ groups: withoutPrevious }), /group 'cleartext\/vA' is missing/);
 
   // The group of a retired generation: the manifest no longer names it.
   const retired = _violationsOf({ groups: _groups() }, {}, 'cleartext/vZ');
   assert.ok(
-    retired.some((message: string) => /group 'cleartext\/vA' has no owner/.test(message)),
+    retired.some((message: string) => message.includes("group 'cleartext/vA' has no owner")),
     retired.join('\n'),
   );
   assert.ok(
-    retired.some((message: string) => /group 'cleartext\/vZ' is missing/.test(message)),
+    retired.some((message: string) => message.includes("group 'cleartext/vZ' is missing")),
     retired.join('\n'),
   );
 });
@@ -194,7 +196,7 @@ test('refuses ranges that overlap, are out of order, or are empty', () => {
   (overlapping[CURRENT] as { range: number[] }).range = [8699, 8799];
   const overlap = _violationsOf({ groups: overlapping });
   assert.ok(
-    overlap.some((message: string) => /starts at or before the end of the range of 'cleartext\/vA'/.test(message)),
+    overlap.some((message: string) => message.includes("starts at or before the end of the range of 'cleartext/vA'")),
   );
 
   const { [CURRENT]: current, ...rest } = _groups();
@@ -206,13 +208,15 @@ test('refuses ranges that overlap, are out of order, or are empty', () => {
   });
   assert.ok(
     reordered.some((message: string) =>
-      /group 'shared' has the range 8545-8545, which starts at or before/.test(message),
+      message.includes("group 'shared' has the range 8545-8545, which starts at or before"),
     ),
   );
 
   const empty = _groups();
   (empty[FORGE_STD] as { range: number[] }).range = [8549, 8546];
-  assert.ok(_violationsOf({ groups: empty }).some((message: string) => /has an empty range, 8549-8546/.test(message)));
+  assert.ok(
+    _violationsOf({ groups: empty }).some((message: string) => message.includes('has an empty range, 8549-8546')),
+  );
 });
 
 test('refuses a port outside the range of its group', () => {
@@ -242,7 +246,7 @@ test('refuses ports that are not listed by increasing number, which covers a por
   };
   const violations = _violationsOf({ groups: twice });
   assert.ok(
-    violations.some((message: string) => /is 8558, not above 'deploy', 8558/.test(message)),
+    violations.some((message: string) => message.includes("is 8558, not above 'deploy', 8558")),
     violations.join('\n'),
   );
 });
@@ -258,14 +262,14 @@ test('refuses a current generation that does not fill its range from the first p
 
 test('refuses a shared group that is not the default anvil port', () => {
   const moved = _groups();
-  (moved.shared as Groups[string]) = {
+  moved.shared = {
     range: [8544, 8544],
     ports: { 'anvil-default': 8544 },
   };
   const violations = _violationsOf({ groups: moved });
   assert.ok(
     violations.some((message: string) =>
-      /group 'shared' holds \{ anvil-default: 8544 \}, expected \{ anvil-default: 8545 \}/.test(message),
+      message.includes("group 'shared' holds { anvil-default: 8544 }, expected { anvil-default: 8545 }"),
     ),
     violations.join('\n'),
   );
@@ -315,7 +319,7 @@ test('refuses every way a test of the current generation spells a port without t
   ]) {
     const violations = spelled(`${named}${code}\n`);
     assert.ok(
-      violations.some((message: string) => /fhe-rand\.test\.ts:2: spells the port 8799/.test(message)),
+      violations.some((message: string) => message.includes('fhe-rand.test.ts:2: spells the port 8799')),
       code,
     );
   }
@@ -333,7 +337,7 @@ test('refuses every way a test of the current generation spells a port without t
   const computed = spelled("const name = 'fhe-rand';\nstartAnvil({ port: testPort(name) });\n");
   assert.ok(
     computed.some((message: string) =>
-      /fhe-rand\.test\.ts:2: calls testPort\(\) without a literal 'name'/.test(message),
+      message.includes("fhe-rand.test.ts:2: calls testPort() without a literal 'name'"),
     ),
   );
 

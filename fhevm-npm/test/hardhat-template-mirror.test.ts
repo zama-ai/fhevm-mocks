@@ -1,3 +1,4 @@
+import type { NpmManifest } from '../manifest.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -33,7 +34,7 @@ function _workspace(version = '0.13.0'): string {
 /**
  * Only what the patch reads: the pinned specs it injects, and the generation pair it links against.
  */
-function _npmManifest(current = 'v13') {
+function _npmManifest(current = 'v13'): NpmManifest {
   return parseTestNpmManifest({
     generations: {
       [FAMILY]: {

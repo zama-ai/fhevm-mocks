@@ -130,7 +130,7 @@ test('rejects a manifest package directory symlink escaping the workspace', () =
     const violations = validateInventoryPaths(workspace, root, manifest);
     assert.equal(violations.length, 1);
     assert.equal(violations[0]?.rule, 'NR-73');
-    assert.equal(violations[0]?.packageKey, './escaped');
+    assert.equal(violations[0].packageKey, './escaped');
   } finally {
     rmSync(root, {
       recursive: true,

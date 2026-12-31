@@ -1,10 +1,10 @@
 import type { GeneratedExportStatus } from '../base/generate-exports.ts';
-import { relative } from 'node:path';
 import { generateExports } from '../base/generate-exports.ts';
+import { relativeOrDot } from '../base/paths.ts';
 
 export function generateExportsCommand(options: { readonly manifestFile: string; readonly check: boolean }): void {
   const statuses = generateExports(options);
-  const display = (path: string): string => relative(process.cwd(), path) || '.';
+  const display = (path: string): string => relativeOrDot(process.cwd(), path);
 
   if (!options.check) {
     for (const output of statuses) console.log(`✅ Generated ${display(output.path)}`);

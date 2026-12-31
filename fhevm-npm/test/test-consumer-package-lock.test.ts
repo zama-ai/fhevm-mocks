@@ -25,7 +25,7 @@ test('the install mode is derived from membership and the committed lockfile, no
     name: 'consumer',
     member,
   });
-  const hasLock = (file: string) => file === join('/ws/fixture', 'package-lock.json');
+  const hasLock = (file: string): boolean => file === join('/ws/fixture', 'package-lock.json');
 
   const isolatedWithLock = consumerInstallMode(
     {
@@ -205,18 +205,16 @@ test('keeps the committed lock when regeneration validation fails', () => {
   writeFileSync(join(fixture, 'package-lock.json'), originalLock);
 
   try {
-    assert.throws(
-      () =>
-        regenerateFixturePackageLock({
-          fixtureDirectory: fixture,
-          runner: (directory: string, args: readonly string[]) => {
-            if (args[0] === 'install') {
-              writeFileSync(join(directory, 'package-lock.json'), '{"lockfileVersion":2,"packages":{}}\n');
-            }
-          },
-        }),
-      /must use lockfileVersion 3/,
-    );
+    assert.throws(() => {
+      regenerateFixturePackageLock({
+        fixtureDirectory: fixture,
+        runner: (directory: string, args: readonly string[]) => {
+          if (args[0] === 'install') {
+            writeFileSync(join(directory, 'package-lock.json'), '{"lockfileVersion":2,"packages":{}}\n');
+          }
+        },
+      });
+    }, /must use lockfileVersion 3/);
     assert.equal(readFileSync(join(fixture, 'package-lock.json'), 'utf8'), originalLock);
   } finally {
     rmSync(root, {

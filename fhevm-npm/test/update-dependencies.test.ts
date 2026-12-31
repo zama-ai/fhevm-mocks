@@ -1,5 +1,5 @@
 import type { PackageJson } from '../base/npm.ts';
-import type { Packument } from '../base/registry-age.ts';
+import type { FloorRange, Packument } from '../base/registry-age.ts';
 import type { UpdateTarget, FloorEdit, FloorLockMismatch, HeldFloor } from '../base/update-dependencies.ts';
 import type { ParsedVersion } from '../base/semver.ts';
 import assert from 'node:assert/strict';
@@ -39,14 +39,14 @@ function _semverOf(version: string): ParsedVersion {
   return parsed;
 }
 
-function _range(spec: string) {
+function _range(spec: string): FloorRange {
   const parsed = parseFloorRange(spec);
   if (parsed === undefined) throw new Error(`not a floor range: ${spec}`);
   return parsed;
 }
 
 test('floor ranges follow npm caret and tilde semantics and never admit a prerelease', () => {
-  const cases: readonly (readonly [string, string, boolean])[] = [
+  const cases: ReadonlyArray<readonly [string, string, boolean]> = [
     ['^1.2.3', '1.9.0', true],
     ['^1.2.3', '2.0.0', false],
     ['^1.2.3', '1.2.2', false],
@@ -384,7 +384,7 @@ test('the command edits the floor, relocks with --before, and finds the floor eq
       });
     writeFileSync(join(root, 'package-lock.json'), lock('1.0.0'));
 
-    const calls: (readonly string[])[] = [];
+    const calls: Array<readonly string[]> = [];
     const now = Date.now();
     const report = await updateDependenciesCommand(
       {
@@ -394,14 +394,16 @@ test('the command edits the floor, relocks with --before, and finds the floor eq
         dryRun: false,
         verbosity: 0,
       },
-      async (name: string) =>
-        name === 'tool'
-          ? _packument('tool', {
-              '1.0.0': new Date(now - 30 * 86_400_000).toISOString(),
-              '1.4.0': new Date(now - 10 * 86_400_000).toISOString(),
-              '1.5.0': new Date(now - 3_600_000).toISOString(),
-            })
-          : undefined,
+      (name: string) =>
+        Promise.resolve(
+          name === 'tool'
+            ? _packument('tool', {
+                '1.0.0': new Date(now - 30 * 86_400_000).toISOString(),
+                '1.4.0': new Date(now - 10 * 86_400_000).toISOString(),
+                '1.5.0': new Date(now - 3_600_000).toISOString(),
+              })
+            : undefined,
+        ),
       (directory: string, args: readonly string[]) => {
         calls.push([directory, ...args]);
         writeFileSync(join(directory, 'package-lock.json'), lock('1.4.0'));
@@ -411,8 +413,8 @@ test('the command edits the floor, relocks with --before, and finds the floor eq
     assert.match(readFileSync(join(root, 'package.json'), 'utf8'), /"tool": "\^1\.4\.0"/);
     assert.equal(calls.length, 1);
     assert.equal(calls[0]?.[0], root);
-    assert.ok(calls[0]?.some((arg: string) => arg.startsWith('--before=')));
-    assert.ok(calls[0]?.includes('--package-lock-only'));
+    assert.ok(calls[0].some((arg: string) => arg.startsWith('--before=')));
+    assert.ok(calls[0].includes('--package-lock-only'));
     assert.deepEqual(report.violations, []);
   } finally {
     rmSync(root, {
@@ -437,11 +439,13 @@ test('a dry run writes nothing and runs no npm', async () => {
         dryRun: true,
         verbosity: 0,
       },
-      async () =>
-        _packument('tool', {
-          '1.0.0': '2020-01-01T00:00:00Z',
-          '1.4.0': '2020-02-01T00:00:00Z',
-        }),
+      () =>
+        Promise.resolve(
+          _packument('tool', {
+            '1.0.0': '2020-01-01T00:00:00Z',
+            '1.4.0': '2020-02-01T00:00:00Z',
+          }),
+        ),
       () => {
         ran = true;
       },

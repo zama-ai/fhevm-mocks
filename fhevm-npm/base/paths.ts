@@ -24,6 +24,14 @@ export function workspaceRelativePath(workspaceRoot: string, absolutePath: strin
 }
 
 /**
+ * The path of `to` seen from `from`, and `.` when both are the same folder.
+ */
+export function relativeOrDot(from: string, to: string): string {
+  const path = relative(from, to);
+  return path === '' ? '.' : path;
+}
+
+/**
  * The optional documentation folder of a package, next to its published `pkg/` (R-09). No tool of the workspace
  * reads its `skills/`; only the doc checks and the doc site read its pages.
  */
@@ -35,15 +43,15 @@ export const DOCS_SKILLS_DIRECTORY = 'skills';
 /**
  * True when a workspace-relative path, written with `/`, lies inside a docs folder.
  */
-export function isInDocsFolder(workspaceRelativePath: string): boolean {
-  return `/${workspaceRelativePath}/`.includes(`/${DOCS_DIRECTORY}/`);
+export function isInDocsFolder(path: string): boolean {
+  return `/${path}/`.includes(`/${DOCS_DIRECTORY}/`);
 }
 
 /**
  * True when a workspace-relative path, written with `/`, lies inside the `skills/` of a docs folder.
  */
-export function isInDocsSkillsFolder(workspaceRelativePath: string): boolean {
-  return `/${workspaceRelativePath}/`.includes(`/${DOCS_DIRECTORY}/${DOCS_SKILLS_DIRECTORY}/`);
+export function isInDocsSkillsFolder(path: string): boolean {
+  return `/${path}/`.includes(`/${DOCS_DIRECTORY}/${DOCS_SKILLS_DIRECTORY}/`);
 }
 
 export function listOwnedSourceFiles(
@@ -52,7 +60,7 @@ export function listOwnedSourceFiles(
   manifest: NpmManifest,
 ): readonly string[] {
   const ownerDirectory = packageDirectory(workspaceRoot, ownerKey);
-  const ownerRelative = workspaceRelativePath(workspaceRoot, ownerDirectory) || '.';
+  const ownerRelative = relativeOrDot(workspaceRoot, ownerDirectory).split(sep).join('/');
   const output = execFileSync(
     'git',
     ['-C', workspaceRoot, 'ls-files', '--cached', '--others', '--exclude-standard', '--', ownerRelative],

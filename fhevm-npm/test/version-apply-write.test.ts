@@ -38,7 +38,7 @@ const manifest = parseTestNpmManifest({
 });
 
 const PACKAGE_JSON = `{\n    "name": "@scope/plugin",\n    "version": "0.13.0",\n    "files":   ["src"]\n}\n`;
-const _lockWith = (version: string) =>
+const _lockWith = (version: string): string =>
   JSON.stringify(
     {
       packages: {
@@ -63,7 +63,7 @@ function _repoBumpedTo(to: string): {
   const root = mkdtempSync(join(tmpdir(), 'fhevm-npm-apply-write-'));
   const sdk = join(root, 'sdk');
   mkdirSync(join(sdk, 'plugin', 'pkg'), { recursive: true });
-  const central = (version: string) =>
+  const central = (version: string): string =>
     JSON.stringify({
       $schema: './fhevm-npm/schemas/versions.schema.json',
       schemaVersion: 1,
@@ -73,7 +73,7 @@ function _repoBumpedTo(to: string): {
   writeFileSync(join(sdk, 'plugin', 'pkg', 'package.json'), PACKAGE_JSON);
   writeFileSync(join(sdk, 'package-lock.json'), _lockWith('0.13.0'));
   writeFileSync(join(sdk, 'versions.json'), central('0.13.0'));
-  const git = (...args: string[]) =>
+  const git = (...args: string[]): string =>
     execFileSync('git', args, {
       cwd: root,
       encoding: 'utf8',
@@ -145,19 +145,17 @@ test('a lockfile refresh that changes anything beyond the planned version lines 
       lock.packages['node_modules/left-pad'] = { version: '1.3.0' };
       writeFileSync(join(cwd, 'package-lock.json'), JSON.stringify(lock, null, 2));
     };
-    assert.throws(
-      () =>
-        applyPlan({
+    assert.throws(() => {
+      applyPlan({
+        workspaceRoot: sdk,
+        manifest,
+        plan: planVersionApply({
           workspaceRoot: sdk,
           manifest,
-          plan: planVersionApply({
-            workspaceRoot: sdk,
-            manifest,
-          }),
-          npm: drifting,
         }),
-      /beyond the planned version lines/,
-    );
+        npm: drifting,
+      });
+    }, /beyond the planned version lines/);
     assert.match(readFileSync(join(sdk, 'package-lock.json'), 'utf8'), /left-pad/);
   } finally {
     rmSync(root, {
@@ -172,27 +170,23 @@ test('writePackageVersion demands exactly one matching version line', () => {
   try {
     const file = join(root, 'package.json');
     writeFileSync(file, '{ "version": "1.0.0", "nested": { "version": "1.0.0" } }');
-    assert.throws(
-      () =>
-        writePackageVersion(file, {
-          path: 'package.json',
-          description: 'version',
-          from: '1.0.0',
-          to: '1.0.1',
-        }),
-      /exactly one/,
-    );
+    assert.throws(() => {
+      writePackageVersion(file, {
+        path: 'package.json',
+        description: 'version',
+        from: '1.0.0',
+        to: '1.0.1',
+      });
+    }, /exactly one/);
     writeFileSync(file, '{\n  "version": "1.0.0"\n}\n');
-    assert.throws(
-      () =>
-        writePackageVersion(file, {
-          path: 'package.json',
-          description: 'version',
-          from: '2.0.0',
-          to: '2.0.1',
-        }),
-      /found 0/,
-    );
+    assert.throws(() => {
+      writePackageVersion(file, {
+        path: 'package.json',
+        description: 'version',
+        from: '2.0.0',
+        to: '2.0.1',
+      });
+    }, /found 0/);
     writePackageVersion(file, {
       path: 'package.json',
       description: 'version',
@@ -213,32 +207,42 @@ test('writeGeneratedVersion replaces only the captured version and demands exact
   try {
     const file = join(root, 'Version.sol');
     const pattern = /string internal constant VERSION = "([^"]*)";/;
-    const write = (from: string) => ({
+    const write = (
+      from: string,
+    ): {
+      path: string;
+      description: string;
+      from: string;
+      to: string;
+      pattern: RegExp;
+    } => ({
       path: 'Version.sol',
       description: 'generated version',
       from,
       to: '1.0.0',
       pattern,
     });
-    const sol = (version: string) =>
+    const sol = (version: string): string =>
       `// generated from 1.0.0-1\nlibrary V {\n    string internal constant VERSION = "${version}";\n}\n`;
     writeFileSync(file, sol('1.0.0-1'));
-    assert.throws(() => writeGeneratedVersion(file, write('0.9.0')), /embedding 0\.9\.0, found 1\.0\.0-1/);
+    assert.throws(() => {
+      writeGeneratedVersion(file, write('0.9.0'));
+    }, /embedding 0\.9\.0, found 1\.0\.0-1/);
     writeGeneratedVersion(file, write('1.0.0-1'));
     // The comment carrying the same text is untouched: only the captured span moved.
     assert.equal(readFileSync(file, 'utf8'), sol('1.0.0'));
     writeFileSync(file, sol('1.0.0-1') + sol('1.0.0-1'));
-    assert.throws(() => writeGeneratedVersion(file, write('1.0.0-1')), /found 2/);
-    assert.throws(
-      () =>
-        writeGeneratedVersion(file, {
-          path: 'Version.sol',
-          description: 'version',
-          from: '1',
-          to: '2',
-        }),
-      /not a generated-file write/,
-    );
+    assert.throws(() => {
+      writeGeneratedVersion(file, write('1.0.0-1'));
+    }, /found 2/);
+    assert.throws(() => {
+      writeGeneratedVersion(file, {
+        path: 'Version.sol',
+        description: 'version',
+        from: '1',
+        to: '2',
+      });
+    }, /not a generated-file write/);
   } finally {
     rmSync(root, {
       recursive: true,
@@ -252,14 +256,22 @@ test("writeLockNodeVersion edits one entry's version line in place and refuses a
   try {
     const file = join(root, 'package-lock.json');
     const node = 'node_modules/@scope/plugin';
-    const write = (from: string) => ({
+    const write = (
+      from: string,
+    ): {
+      path: string;
+      description: string;
+      from: string;
+      to: string;
+      lockNode: string;
+    } => ({
       path: 'package-lock.json',
       description: 'v',
       from,
       to: '1.0.0',
       lockNode: node,
     });
-    const lock = (version: string) =>
+    const lock = (version: string): string =>
       [
         '{',
         '  "lockfileVersion": 3,',
@@ -279,31 +291,29 @@ test("writeLockNodeVersion edits one entry's version line in place and refuses a
         '',
       ].join('\n');
     writeFileSync(file, lock('1.0.0-1'));
-    assert.throws(() => writeLockNodeVersion(file, write('0.9.0')), /found 0/);
+    assert.throws(() => {
+      writeLockNodeVersion(file, write('0.9.0'));
+    }, /found 0/);
     writeLockNodeVersion(file, write('1.0.0-1'));
     // Only the target entry moved; the other entry carrying the same version is untouched.
     assert.equal(
       readFileSync(file, 'utf8'),
       lock('1.0.0-1').replace(`"${node}": {\n      "version": "1.0.0-1"`, `"${node}": {\n      "version": "1.0.0"`),
     );
-    assert.throws(
-      () =>
-        writeLockNodeVersion(file, {
-          ...write('1.0.0'),
-          lockNode: 'node_modules/@scope/missing',
-        }),
-      /exactly one entry/,
-    );
-    assert.throws(
-      () =>
-        writeLockNodeVersion(file, {
-          path: 'package-lock.json',
-          description: 'v',
-          from: '1',
-          to: '2',
-        }),
-      /not a consumer-lockfile write/,
-    );
+    assert.throws(() => {
+      writeLockNodeVersion(file, {
+        ...write('1.0.0'),
+        lockNode: 'node_modules/@scope/missing',
+      });
+    }, /exactly one entry/);
+    assert.throws(() => {
+      writeLockNodeVersion(file, {
+        path: 'package-lock.json',
+        description: 'v',
+        from: '1',
+        to: '2',
+      });
+    }, /not a consumer-lockfile write/);
   } finally {
     rmSync(root, {
       recursive: true,
@@ -325,13 +335,15 @@ test('the npmjs guard refuses a target the registry already has, or a registry i
       version: '0.13.0',
     },
   );
-  const registry = (versions: string[]) => async () => ({
-    status: 200,
-    json: async () => ({
-      'dist-tags': { latest: versions.at(-1) },
-      versions: Object.fromEntries(versions.map((v: string) => [v, {}])),
-    }),
-  });
+  const registry = (versions: string[]) => () =>
+    Promise.resolve({
+      status: 200,
+      json: () =>
+        Promise.resolve({
+          'dist-tags': { latest: versions.at(-1) },
+          versions: Object.fromEntries(versions.map((v: string) => [v, {}])),
+        }),
+    });
   const transitions = [
     {
       key: './plugin/pkg',
@@ -342,10 +354,12 @@ test('the npmjs guard refuses a target the registry already has, or a registry i
   await guardNpmjs(transitions, [plugin], registry(['0.13.0']));
   await assert.rejects(guardNpmjs(transitions, [plugin], registry(['0.13.0', '0.13.1'])), /already on npmjs.com/);
   await assert.rejects(
-    guardNpmjs(transitions, [plugin], async () => ({
-      status: 503,
-      json: async () => ({}),
-    })),
+    guardNpmjs(transitions, [plugin], () =>
+      Promise.resolve({
+        status: 503,
+        json: () => Promise.resolve({}),
+      }),
+    ),
     /cannot ask npmjs.com/,
   );
   // A mirror-only payload is never asked about.
@@ -372,8 +386,6 @@ test('the npmjs guard refuses a target the registry already has, or a registry i
       },
     ],
     [template],
-    async () => {
-      throw new Error('must not be called');
-    },
+    () => Promise.reject(new Error('must not be called')),
   );
 });

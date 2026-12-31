@@ -1,3 +1,4 @@
+import type { SourceErrors } from '../base/error-pages.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { errorViolations, errorsOfSourceUnit, renderErrorPage } from '../base/error-pages.ts';
@@ -20,7 +21,13 @@ function _src(text: string): string {
   return `${String(start)}:${String(Buffer.from(text, 'utf8').length)}:0`;
 }
 
-const _parameter = (name: string, type: string) => ({
+const _parameter = (
+  name: string,
+  type: string,
+): {
+  name: string;
+  typeDescriptions: { typeString: string };
+} => ({
   name,
   typeDescriptions: { typeString: type },
 });
@@ -50,7 +57,7 @@ const AST = {
   ],
 };
 
-const _read = () =>
+const _read = (): SourceErrors =>
   errorsOfSourceUnit({
     ast: AST,
     sourcePath: 'pkg/src/LibDemo.sol',
@@ -100,5 +107,5 @@ test('the page lists the errors by contract, with only the text of the sources',
     page,
     /```solidity\nerror IndexOutOfBounds\(uint256 index, uint256 length\);\n```\n\nReturned if the index/,
   );
-  assert.match(page, /\| `index` \| The index read\. \|\n\| `length` \|  \|/);
+  assert.match(page, /\| `index` \| The index read\. \|\n\| `length` \| {2}\|/);
 });

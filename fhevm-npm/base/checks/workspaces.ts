@@ -23,7 +23,6 @@ export function validateWorkspaces(packages: readonly LoadedPackage[]): readonly
     _validateOneRoot({
       root,
       packages,
-      roots,
       violations,
     });
   _validatePublishedMemberNames(packages, violations);
@@ -34,12 +33,11 @@ export function validateWorkspaces(packages: readonly LoadedPackage[]): readonly
 type ValidateOneRootParameters = {
   readonly root: LoadedPackage;
   readonly packages: readonly LoadedPackage[];
-  readonly roots: readonly LoadedPackage[];
   readonly violations: Violation[];
 };
 
 function _validateOneRoot(params: ValidateOneRootParameters): void {
-  const { root, packages, roots, violations } = params;
+  const { root, packages, violations } = params;
 
   const workspacesFile = `${root.key === '.' ? 'sdk' : root.key}/package.json#workspaces`;
   const actual = root.packageJson.workspaces ?? [];

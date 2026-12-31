@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { sortPackageJsonFields } from '../../package-json-order.ts';
 import { consumerModuleKinds } from '../module-kind.ts';
 import { dependencyDeclarations } from '../npm.ts';
+import { defined } from '../defined.ts';
 
 export function validatePackageJson(
   packages: readonly LoadedPackage[],
@@ -225,7 +226,9 @@ export function sortPackageJson(packages: readonly LoadedPackage[]): readonly st
     const packageJsonFile = join(pkg.directory, 'package.json');
     const packageJson = JSON.parse(readFileSync(packageJsonFile, 'utf8')) as Record<string, unknown>;
     if (scriptsChanged && scripts !== undefined) {
-      packageJson.scripts = Object.fromEntries(sortedScripts.map((script: string) => [script, scripts[script]!]));
+      packageJson.scripts = Object.fromEntries(
+        sortedScripts.map((script: string) => [script, defined(scripts[script], script)]),
+      );
     }
     // `workspaces` is left exactly as written — it encodes build order. See the check above.
     const sortedPackageJson = Object.fromEntries(sortedFields.map((field: string) => [field, packageJson[field]]));

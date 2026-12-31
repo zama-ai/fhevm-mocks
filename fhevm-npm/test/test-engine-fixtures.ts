@@ -102,12 +102,12 @@ export function writeFixtureRepository(input: FixtureRepositoryInput): FixtureRe
   const inventoryFile = join(root, 'ALL_TESTS.json');
   const schemaFile = join(root, 'ALL_TESTS.schema.json');
 
-  input.context.after(() =>
+  input.context.after(() => {
     rmSync(root, {
       recursive: true,
       force: true,
-    }),
-  );
+    });
+  });
 
   writeFileSync(schemaFile, JSON.stringify(FIXTURE_SCHEMA));
   writeFileSync(inventoryFile, JSON.stringify(input.inventory));
@@ -223,7 +223,8 @@ export type SpawnedEngine = {
  */
 export function spawnEngine(input: EngineInput): SpawnedEngine {
   // Without NODE_TEST_CONTEXT: with it, the child is a part of this test run, which ends it on SIGINT.
-  const { NODE_TEST_CONTEXT: _unused, ...env } = process.env;
+  const env = { ...process.env };
+  Reflect.deleteProperty(env, 'NODE_TEST_CONTEXT');
   const engine = spawn(process.execPath, [CLI, 'test-engine', ...input.argv], {
     env,
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -239,7 +240,9 @@ export function spawnEngine(input: EngineInput): SpawnedEngine {
     // eslint-disable-next-line fhevm-devex/no-null-type
     exited: new Promise((resolveExit: (exit: number | NodeJS.Signals | null) => void) =>
       // eslint-disable-next-line fhevm-devex/no-null-type
-      engine.once('close', (code: number | null, signal: NodeJS.Signals | null) => resolveExit(code ?? signal)),
+      engine.once('close', (code: number | null, signal: NodeJS.Signals | null) => {
+        resolveExit(code ?? signal);
+      }),
     ),
     output: () => chunks.join(''),
   };
@@ -377,7 +380,7 @@ export function withEnvironment(input: EnvironmentInput): void {
 
     process.env[name] = value;
     input.context.after(() => {
-      if (before === undefined) delete process.env[name];
+      if (before === undefined) Reflect.deleteProperty(process.env, name);
       else process.env[name] = before;
     });
   }
@@ -462,7 +465,7 @@ export function installFakeNodes(input: RepositoryInput): void {
 
   withEnvironment({
     context: input.context,
-    variables: { PATH: `${bin}${delimiter}${process.env['PATH'] ?? ''}` },
+    variables: { PATH: `${bin}${delimiter}${process.env.PATH ?? ''}` },
   });
 }
 

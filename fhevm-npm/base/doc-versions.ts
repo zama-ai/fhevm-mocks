@@ -144,21 +144,21 @@ function _variablesOf(workspaceRoot: string, product: string): Readonly<Record<s
       return range === undefined ? undefined : /^[~^]?(\d+\.\d+\.\d+)$/.exec(range)?.[1];
     };
     const solidity = floorOf('@fhevm/solidity');
-    if (solidity !== undefined) variables['solidity'] = solidity;
+    if (solidity !== undefined) variables.solidity = solidity;
     const encryptedTypes = floorOf('encrypted-types');
     if (encryptedTypes !== undefined) {
-      variables['encryptedTypes'] = encryptedTypes;
+      variables.encryptedTypes = encryptedTypes;
       const tag = _encryptedTypesTag(workspaceRoot, encryptedTypes);
-      if (tag !== undefined) variables['encryptedTypesTag'] = tag;
+      if (tag !== undefined) variables.encryptedTypesTag = tag;
     }
   }
   const foundryToml = join(workspaceRoot, product, 'foundry.toml');
   if (existsSync(foundryToml)) {
     const toml = readFileSync(foundryToml, 'utf8');
     const forgeStd = /^forge-std = "(\d+\.\d+\.\d+)"$/m.exec(toml)?.[1];
-    if (forgeStd !== undefined) variables['forgeStd'] = forgeStd;
+    if (forgeStd !== undefined) variables.forgeStd = forgeStd;
     const solc = /^solc_version = "(\d+\.\d+\.\d+)"$/m.exec(toml)?.[1];
-    if (solc !== undefined) variables['solc'] = solc;
+    if (solc !== undefined) variables.solc = solc;
   }
   return variables;
 }
@@ -223,7 +223,8 @@ function _renderPage(
     }
     const start = i + 1;
     out.push(...lines.slice(i, marker.end + 1));
-    let unknown = false;
+    // `as boolean`: the compiler does not see that the callback below changes it.
+    let unknown = false as boolean;
     const rendered = marker.template.replace(/\{\{(\w+)\}\}/g, (whole: string, name: string) => {
       const value = variables[name];
       if (value === undefined) {
@@ -261,7 +262,7 @@ type VersionBlock = {
  * The line numbers of the markers whose block changed between two renderings of the same page.
  */
 function _differingMarkers(before: string, after: string): readonly number[] {
-  const blocks = (text: string) => {
+  const blocks = (text: string): VersionBlock[] => {
     const lines = text.split('\n');
     const found: VersionBlock[] = [];
     for (let i = 0; i < lines.length; i++) {

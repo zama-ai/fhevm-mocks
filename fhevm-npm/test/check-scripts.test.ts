@@ -24,7 +24,7 @@ test('a published package with no dev owner breaks the one-owner rule, not the v
   );
   assert.deepEqual(
     violations
-      .filter((violation: Violation) => /dev owners instead of one/.test(violation.message))
+      .filter((violation: Violation) => violation.message.includes('dev owners instead of one'))
       .map((v: Violation) => v.rule),
     ['NR-55'],
   );
@@ -107,7 +107,7 @@ test('reports missing scripts, unresolved owners, and scripts on the wrong kind'
   /**
    * Which script each missing-script violation names, so a duplicate cannot stand in for a missing one.
    */
-  const missingScripts = (rule: string) =>
+  const missingScripts = (rule: string): string[] =>
     violations
       .filter((violation: Violation) => violation.rule === rule)
       .map((violation: Violation) => `${violation.packageKey} ${/'([^']+)' script/.exec(violation.message)?.[1]}`)
@@ -1592,7 +1592,7 @@ test('holds a shared ESLint layout module to the NR-46 layout layer', () => {
       private: true,
     },
   );
-  const generation = (key: string) =>
+  const generation = (key: string): LoadedPackage =>
     loadedPackage(
       key,
       {
@@ -1607,7 +1607,7 @@ test('holds a shared ESLint layout module to the NR-46 layout layer', () => {
   const v2 = generation('./family/v2');
   const lone = generation('./lone/v1');
   const outsider = generation('./other');
-  const importLayout = (specifier: string) =>
+  const importLayout = (specifier: string): string =>
     `import layout from '${specifier}';\nexport default [...layout(import.meta.dirname)];\n`;
   const layoutModule = "import base from '../eslint.base.mjs';\nexport default (dir) => base({ packageDir: dir });\n";
   const texts = new Map<string, string>([
@@ -1615,7 +1615,7 @@ test('holds a shared ESLint layout module to the NR-46 layout layer', () => {
     ['/workspace/family/v2/eslint.config.js', importLayout('../eslint.family.mjs')],
     ['/workspace/family/eslint.family.mjs', layoutModule],
   ]);
-  const files = (directory: string) =>
+  const files = (directory: string): string[] =>
     directory.startsWith('/workspace/') && directory !== '/workspace/' ? ['eslint.config.js'] : [];
 
   // The accepted shape: named after its folder, outside every package, imports the base, two importers.
@@ -1675,7 +1675,7 @@ test('holds a shared ESLint layout module to the NR-46 layout layer', () => {
   ]);
 });
 
-function _devOwner(scripts: Readonly<Record<string, string>>) {
+function _devOwner(scripts: Readonly<Record<string, string>>): LoadedPackage {
   return loadedPackage(
     './library',
     {
@@ -1695,9 +1695,9 @@ function _devOwner(scripts: Readonly<Record<string, string>>) {
 
 function _publishedPackage(
   capabilities: {
-    readonly vendored?: ReturnType<typeof _vendoredCapability>[];
+    readonly vendored?: Array<ReturnType<typeof _vendoredCapability>>;
     readonly mirror?: ReturnType<typeof _mirrorCapability>;
-    readonly distribution?: ('npm' | 'mirror')[];
+    readonly distribution?: Array<'npm' | 'mirror'>;
     readonly consumerTests?: {
       readonly cjs?: string[];
       readonly esm?: string[];
@@ -1705,7 +1705,7 @@ function _publishedPackage(
   },
   scripts?: Readonly<Record<string, string>>,
   packageJson?: Parameters<typeof loadedPackage>[2],
-) {
+): LoadedPackage {
   return loadedPackage(
     './library/pkg',
     {
@@ -1723,7 +1723,11 @@ function _publishedPackage(
   );
 }
 
-function _consumerFixture(moduleKind: 'cjs' | 'esm', ownerKey = './library', payloadName = '@scope/library') {
+function _consumerFixture(
+  moduleKind: 'cjs' | 'esm',
+  ownerKey = './library',
+  payloadName = '@scope/library',
+): LoadedPackage {
   const fixtureName = `${ownerKey.slice(2).replaceAll('/', '-')}-consumer-${moduleKind}`;
   return loadedPackage(
     `${ownerKey}/test-consumer/${moduleKind}`,
@@ -1743,11 +1747,11 @@ function _consumerFixture(moduleKind: 'cjs' | 'esm', ownerKey = './library', pay
   );
 }
 
-function _mirrorCapability() {
+function _mirrorCapability(): { readonly repository: string } {
   return { repository: 'https://github.com/example/project' } as const;
 }
 
-function _vendoredCapability() {
+function _vendoredCapability(): Readonly<Record<'relPath' | 'source' | 'reason', string>> {
   return {
     relPath: './src/vendored',
     source: './sdk/source',

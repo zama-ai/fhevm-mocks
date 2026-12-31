@@ -102,8 +102,8 @@ function _loadSchemas(
   schemaDirectory: string,
   workspaceRoot: string,
   violations: Violation[],
-): Map<string, ValidateFunction<unknown>> {
-  const validators = new Map<string, ValidateFunction<unknown>>();
+): Map<string, ValidateFunction> {
+  const validators = new Map<string, ValidateFunction>();
   if (!existsSync(schemaDirectory)) {
     violations.push({
       rule: 'json-schema-document',
@@ -199,10 +199,10 @@ function _readJsonObject(params: ReadJsonObjectParameters): JsonObject | undefin
 function _formatValidationError(error: ErrorObject): string {
   const path = error.instancePath === '' ? '/' : error.instancePath;
   if (error.keyword === 'required') {
-    return `${path}: missing required property '${String(error.params['missingProperty'])}'`;
+    return `${path}: missing required property '${String(error.params.missingProperty)}'`;
   }
   if (error.keyword === 'additionalProperties') {
-    return `${path}: unknown property '${String(error.params['additionalProperty'])}'`;
+    return `${path}: unknown property '${String(error.params.additionalProperty)}'`;
   }
   return `${path}: ${error.message ?? `failed '${error.keyword}' validation`}`;
 }

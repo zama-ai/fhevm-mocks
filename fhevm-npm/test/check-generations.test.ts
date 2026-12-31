@@ -1,3 +1,5 @@
+import type { TestManifestEntry } from './helpers.ts';
+import type { NpmManifest } from '../manifest.ts';
 import type { LoadedPackage } from '../base/npm.ts';
 import type { Violation } from '../base/diagnostics.ts';
 import assert from 'node:assert/strict';
@@ -29,7 +31,7 @@ function _manifest(
       previous: PREVIOUS,
     },
   },
-) {
+): NpmManifest {
   return parseTestNpmManifest({
     ...(generations === null ? {} : { generations }),
     packageJson: {
@@ -79,7 +81,7 @@ function _manifest(
   });
 }
 
-function _dev(gen: string) {
+function _dev(gen: string): TestManifestEntry {
   return {
     kind: 'dev',
     name: `@fhevm/host-contracts-cleartext-${gen}-dev`,
@@ -217,9 +219,9 @@ test('rejects a consumer pinned to <vN-1> by file path', () => {
   const violations = validateGenerationDependencies(_manifest(), packages);
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.rule, 'NR-22');
-  assert.equal(violations[0]?.packageKey, './hardhat/v3/plugin/pkg/package.json');
-  assert.match(violations[0]?.message ?? '', /targets \.\/host-contracts-cleartext\/v12\/pkg, V\(N-1\)/);
-  assert.match(violations[0]?.message ?? '', /only the V\(N\) dev package '\.\/host-contracts-cleartext\/v13' itself/);
+  assert.equal(violations[0].packageKey, './hardhat/v3/plugin/pkg/package.json');
+  assert.match(violations[0].message, /targets \.\/host-contracts-cleartext\/v12\/pkg, V\(N-1\)/);
+  assert.match(violations[0].message, /only the V\(N\) dev package '\.\/host-contracts-cleartext\/v13' itself/);
 });
 
 test('narrows the <vN>-on-<vN-1> exception to the dev package, the dev target, and devDependencies', () => {
@@ -239,7 +241,7 @@ test('narrows the <vN>-on-<vN-1> exception to the dev package, the dev target, a
   ]);
   assert.equal(runtime.length, 1);
   assert.equal(runtime[0]?.packageKey, `${CURRENT}/package.json`);
-  assert.match(runtime[0]?.message ?? '', /from 'dependencies'; V\(N-1\) exists only to be tested against/);
+  assert.match(runtime[0].message, /from 'dependencies'; V\(N-1\) exists only to be tested against/);
 
   // <vN-1>'s payload is not the dev package, even reached from <vN> itself.
   const onPayload = validateGenerationDependencies(_manifest(), [
@@ -274,7 +276,7 @@ test('narrows the <vN>-on-<vN-1> exception to the dev package, the dev target, a
   ]);
   assert.equal(fromPayload.length, 1);
   assert.equal(fromPayload[0]?.packageKey, `${CURRENT}/pkg/package.json`);
-  assert.match(fromPayload[0]?.message ?? '', /only the V\(N\) dev package .* itself may depend on V\(N-1\)/);
+  assert.match(fromPayload[0].message, /only the V\(N\) dev package .* itself may depend on V\(N-1\)/);
 });
 
 test('rejects a consumer depending on the <vN-1> dev package by name, and <vN-1> is not exempt toward a retired one', () => {
@@ -440,8 +442,8 @@ test('accepts vendored destinations under <vN> and <vN-1>, rejects one under a r
   const violations = validateGenerationVendoredDestinations(_manifest(), stale);
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.rule, 'NR-23');
-  assert.equal(violations[0]?.packageKey, './npm-manifest.json');
-  assert.match(violations[0]?.message ?? '', /not under V\(N\) '\.\/host-contracts-cleartext\/v13' or V\(N-1\)/);
+  assert.equal(violations[0].packageKey, './npm-manifest.json');
+  assert.match(violations[0].message, /not under V\(N\) '\.\/host-contracts-cleartext\/v13' or V\(N-1\)/);
 
   assert.deepEqual(validateGenerationVendoredDestinations(_manifest(null), stale), []);
 });
@@ -501,7 +503,13 @@ test('a face named for a generation (by source name) lands in that generation al
   /**
    * `v13`'s complete face, copied under the stable name: the generation is in the SOURCE name only.
    */
-  const v13Face = (to: readonly string[]) => [
+  const v13Face = (
+    to: readonly string[],
+  ): Array<{
+    to: readonly string[];
+    files: string[];
+    renamed: { 'cleartext-config.ts': string };
+  }> => [
     {
       to,
       files: ['cleartext-config.ts'],
@@ -622,9 +630,9 @@ test('resolves what the mirror patch injects as an edge from the template packag
   });
   assert.equal(violations.length, 1);
   assert.equal(violations[0]?.rule, 'NR-22');
-  assert.equal(violations[0]?.packageKey, `${template.key}/package.json`);
-  assert.match(violations[0]?.message ?? '', /^mirror patch: package '@fhevm\/host-contracts-cleartext'/);
-  assert.match(violations[0]?.message ?? '', /V\(N-1\)/);
+  assert.equal(violations[0].packageKey, `${template.key}/package.json`);
+  assert.match(violations[0].message, /^mirror patch: package '@fhevm\/host-contracts-cleartext'/);
+  assert.match(violations[0].message, /V\(N-1\)/);
 
   const missing = validateGenerationMirrorPatch({
     manifest: _manifest(),

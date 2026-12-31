@@ -216,7 +216,7 @@ test('each invalid request fails the run for its own reason', async (context: Te
     context,
     inventory: INVENTORY,
   });
-  const cases: readonly (readonly [readonly string[], RegExp])[] = [
+  const cases: ReadonlyArray<readonly [readonly string[], RegExp]> = [
     [['test-nope'], /holds no test with ID 'test-nope'/],
     [['--bogus'], /unknown option '--bogus'/],
     [['--chain', '0'], /A chain id is a positive integer/],

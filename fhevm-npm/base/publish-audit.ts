@@ -17,6 +17,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { firstDifference } from './compare.ts';
+import { textOf } from './text.ts';
 
 export const auditLevels = ['info', 'low', 'moderate', 'high', 'critical'] as const;
 export type AuditLevel = (typeof auditLevels)[number];
@@ -40,8 +42,8 @@ export const runAuditNpm: AuditNpmRunner = (directory: string, args: readonly st
   });
   return {
     status: result.status,
-    stdout: result.stdout ?? '',
-    stderr: result.stderr ?? '',
+    stdout: _orEmpty(result.stdout),
+    stderr: _orEmpty(result.stderr),
   };
 };
 
@@ -137,7 +139,7 @@ export function auditTarball(params: AuditTarballParameters): AuditResult {
       return {
         kind: 'failed',
         step: 'audit',
-        detail: _lastLines(audit.stderr || audit.stdout),
+        detail: _lastLines(audit.stderr === '' ? audit.stdout : audit.stderr),
       };
     }
     if (_isAuditError(report))
@@ -200,22 +202,24 @@ export function auditFindings(report: unknown, level: AuditLevel): readonly Audi
         return [];
       const via = Array.isArray(entry.via) ? entry.via : [];
       const advisories = via.map((item: unknown) =>
-        typeof item === 'string' ? `via ${item}` : String(_record(item).title ?? _record(item).url ?? 'advisory'),
+        typeof item === 'string' ? `via ${item}` : textOf(_record(item).title ?? _record(item).url ?? 'advisory'),
       );
       const nodes = Array.isArray(entry.nodes) ? entry.nodes.filter((node: unknown) => typeof node === 'string') : [];
       return [
         {
           name,
           severity,
-          range: String(entry.range ?? '*'),
+          range: textOf(entry.range ?? '*'),
           advisories,
           nodes,
         },
       ];
     })
-    .sort(
-      (left: AuditFinding, right: AuditFinding) =>
-        auditLevels.indexOf(right.severity) - auditLevels.indexOf(left.severity) || left.name.localeCompare(right.name),
+    .sort((left: AuditFinding, right: AuditFinding) =>
+      firstDifference(
+        auditLevels.indexOf(right.severity) - auditLevels.indexOf(left.severity),
+        left.name.localeCompare(right.name),
+      ),
     );
 }
 
@@ -232,10 +236,18 @@ function _isAuditError(report: unknown): report is { readonly error: { readonly 
   return typeof _record(report).error === 'object' && _record(report).error !== null;
 }
 
+/**
+ * The output of `spawnSync` is null when npm could not start, whatever its type says.
+ */
+function _orEmpty(output: string | undefined): string {
+  return output ?? '';
+}
+
 function _record(value: unknown): Record<string, unknown> {
   return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
 }
 
 function _lastLines(text: string): string {
-  return text.trim().split('\n').slice(-5).join(' | ') || 'no output';
+  const last = text.trim().split('\n').slice(-5).join(' | ');
+  return last === '' ? 'no output' : last;
 }

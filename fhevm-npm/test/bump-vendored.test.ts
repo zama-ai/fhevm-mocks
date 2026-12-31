@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { bumpVendored, editPinnedSources, normalizeRepository, resolveTag } from '../base/bump-vendored.ts';
+import { defined } from '../base/defined.ts';
 
 const REPOSITORY = 'https://github.com/zama-ai/fhevm';
 const OLD = '07fb05fb75f0aa6cea934088640ddb4539d0b1b9';
@@ -75,7 +76,16 @@ function _workspace(): {
     writeFileSync(join(root, '.prettierrc'), '{ "printWidth": 120 }\n');
     writeFileSync(join(root, 'package.json'), '{"name":"workspace","private":true}\n');
 
-    const pin = (from: string, digest: string) => ({
+    const pin = (
+      from: string,
+      digest: string,
+    ): {
+      repository: string;
+      tag: string;
+      commit: string;
+      digest: string;
+      from: string;
+    } => ({
       repository: REPOSITORY,
       tag: 'v0.13.2',
       commit: OLD,
@@ -185,11 +195,11 @@ test('the tag resolves to its peeled commit, and a lightweight tag to the plain 
   assert.equal(normalizeRepository('https://github.com/zama-ai/fhevm.git/'), REPOSITORY);
 });
 
-test('every pin from the repository moves together; another repository is untouched', async () => {
+test('every pin from the repository moves together; another repository is untouched', () => {
   const { root, manifestFile, cacheRoot } = _workspace();
-  process.env['FHEVM_NPM_TEST_CACHE'] = cacheRoot;
+  process.env.FHEVM_NPM_TEST_CACHE = cacheRoot;
   try {
-    const result = await bumpVendored({
+    const result = bumpVendored({
       workspaceRoot: root,
       manifestFile,
       selector: './gen',
@@ -223,14 +233,14 @@ test('every pin from the repository moves together; another repository is untouc
       >;
     };
     for (const key of ['./gen', './gen/pkg']) {
-      const source = manifest.packages[key]!.vendored[0]!.source;
+      const source = defined(defined(manifest.packages[key]).vendored[0]).source;
       assert.equal(source.tag, 'v0.13.6');
       assert.equal(source.commit, NEW);
       assert.match(source.digest, /^sha256-/);
       assert.notEqual(source.digest, 'sha256-old1');
     }
-    assert.equal(manifest.packages['./lib/pkg']!.vendored[0]!.source.commit, OLD);
-    assert.equal(manifest.packages['./lib/pkg']!.vendored[0]!.source.digest, 'sha256-other');
+    assert.equal(defined(defined(manifest.packages['./lib/pkg']).vendored[0]).source.commit, OLD);
+    assert.equal(defined(defined(manifest.packages['./lib/pkg']).vendored[0]).source.digest, 'sha256-other');
     assert.equal(result.manifestWritten, true);
 
     // The copies: ACL rewritten, a new upstream file adopted, the unchanged config left alone.
@@ -256,13 +266,13 @@ test('every pin from the repository moves together; another repository is untouc
     }
     assert.ok(!existsSync(join(root, 'lib', 'pkg', 'package.json.bak')));
     assert.equal(
-      JSON.parse(readFileSync(join(root, 'lib', 'pkg', 'package.json'), 'utf8')).fhevm,
+      (JSON.parse(readFileSync(join(root, 'lib', 'pkg', 'package.json'), 'utf8')) as { fhevm?: unknown }).fhevm,
       undefined,
       'the other repository owner is untouched',
     );
 
     // A second run at the same tag is a no-op: nothing to write, no violation.
-    const again = await bumpVendored({
+    const again = bumpVendored({
       workspaceRoot: root,
       manifestFile,
       selector: './gen',
@@ -287,11 +297,11 @@ test('every pin from the repository moves together; another repository is untouc
   }
 });
 
-test('--check writes nothing and names what would move', async () => {
+test('--check writes nothing and names what would move', () => {
   const { root, manifestFile, cacheRoot } = _workspace();
   try {
     const before = readFileSync(manifestFile, 'utf8');
-    const result = await bumpVendored({
+    const result = bumpVendored({
       workspaceRoot: root,
       manifestFile,
       selector: './gen/',
@@ -308,7 +318,7 @@ test('--check writes nothing and names what would move', async () => {
     assert.equal(byPath.get('./internal/zama-config'), false);
     assert.equal(readFileSync(join(root, 'gen', 'pkg', 'src', 'contracts', 'ACL.sol'), 'utf8'), _fmt(ACL_OLD));
     assert.ok(
-      result.violations.some((v: Violation) => v.rule === 'vendored-bump' && /v0\.13\.2 → v0\.13\.6/.test(v.message)),
+      result.violations.some((v: Violation) => v.rule === 'vendored-bump' && v.message.includes('v0.13.2 → v0.13.6')),
     );
   } finally {
     rmSync(root, {
@@ -322,7 +332,7 @@ test('--check writes nothing and names what would move', async () => {
   }
 });
 
-test('a selection that pins nothing, or several repositories without --repository, is refused', async () => {
+test('a selection that pins nothing, or several repositories without --repository, is refused', () => {
   const { root, manifestFile, cacheRoot } = _workspace();
   const common = {
     workspaceRoot: root,
@@ -334,27 +344,30 @@ test('a selection that pins nothing, or several repositories without --repositor
     remoteRefs: _remoteRefs,
   };
   try {
-    await assert.rejects(
-      bumpVendored({
-        ...common,
-        selector: './nothing',
-      }),
+    assert.throws(
+      () =>
+        bumpVendored({
+          ...common,
+          selector: './nothing',
+        }),
       /is pinned/,
     );
-    await assert.rejects(
-      bumpVendored({
-        ...common,
-        selector: './gen',
-        repository: 'https://github.com/zama-ai/nothing',
-      }),
+    assert.throws(
+      () =>
+        bumpVendored({
+          ...common,
+          selector: './gen',
+          repository: 'https://github.com/zama-ai/nothing',
+        }),
       /pins https:\/\/github\.com\/zama-ai\/nothing/,
     );
     // `.` covers every package, and the workspace pins two upstreams: ambiguous without --repository.
-    await assert.rejects(
-      bumpVendored({
-        ...common,
-        selector: '.',
-      }),
+    assert.throws(
+      () =>
+        bumpVendored({
+          ...common,
+          selector: '.',
+        }),
       /pins 2 repositories.*pass --repository/,
     );
   } finally {

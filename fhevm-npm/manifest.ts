@@ -395,7 +395,7 @@ const packageEntrySchema = z
     if (entry.kind === 'dev' || entry.kind === 'shared-helper' || entry.kind === 'internal-consumer') {
       _requireName(entry, context);
       if (entry.private !== true) _issue(context, ['private'], `${entry.kind} must set private: true`);
-      if (entry.member !== true) _issue(context, ['member'], `${entry.kind} must be a workspace member`);
+      if (!entry.member) _issue(context, ['member'], `${entry.kind} must be a workspace member`);
       if (entry.name !== undefined && !entry.name.endsWith('-dev')) {
         _issue(context, ['name'], `${entry.kind} names must end in -dev`);
       }
@@ -522,7 +522,7 @@ const npmManifestSchema = z
     }
 
     for (const [family, pair] of Object.entries(manifest.generations ?? {})) {
-      const roles: readonly (readonly ['current' | 'previous', string | undefined])[] = [
+      const roles: ReadonlyArray<readonly ['current' | 'previous', string | undefined]> = [
         ['current', pair.current],
         ['previous', pair.previous],
       ];
@@ -551,8 +551,8 @@ const npmManifestSchema = z
       // A non-'.' workspace-root is an installation-root CLUSTER (its own npm workspace: own lock, own
       // hoisting — one hardhat major per root). Members point at it with memberOf.
       if (entry.memberOf !== undefined && entry.memberOf !== '.') {
-        const root = manifest.packages[entry.memberOf];
-        if (root === undefined || root.kind !== 'workspace-root') {
+        const installationRoot = manifest.packages[entry.memberOf];
+        if (installationRoot?.kind !== 'workspace-root') {
           _issue(context, ['packages', key, 'memberOf'], `'${entry.memberOf}' is not a workspace-root entry`);
         } else if (!key.startsWith(`${entry.memberOf}/`)) {
           _issue(context, ['packages', key, 'memberOf'], 'a member must live inside its installation root');

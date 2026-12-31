@@ -92,7 +92,9 @@ type EchoLinesInput = {
 function _echoLines(input: EchoLinesInput): void {
   const echo = linePrefixer({
     prefix: `[${input.id}] `,
-    write: (line: string) => console.log(line),
+    write: (line: string) => {
+      console.log(line);
+    },
   });
 
   input.stream.on('data', echo.push);

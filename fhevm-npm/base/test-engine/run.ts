@@ -73,7 +73,9 @@ export async function runSelection(input: RunSelectionInput): Promise<Report> {
   const progress = watchProgress({
     intervalMilliseconds:
       input.progressIntervalSeconds === undefined ? undefined : input.progressIntervalSeconds * 1000,
-    write: (line: string) => console.log(line),
+    write: (line: string) => {
+      console.log(line);
+    },
   });
 
   try {

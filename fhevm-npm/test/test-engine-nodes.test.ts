@@ -345,13 +345,18 @@ async function _freeFixedPort(): Promise<number> {
     const canBind = await new Promise<boolean>((resolveBind: (value: boolean | PromiseLike<boolean>) => void) => {
       const server = createServer();
 
-      server.once('error', () => resolveBind(false));
+      server.once('error', () => {
+        resolveBind(false);
+      });
       server.listen(
         {
           port,
           host: '127.0.0.1',
         },
-        () => server.close(() => resolveBind(true)),
+        () =>
+          server.close(() => {
+            resolveBind(true);
+          }),
       );
     });
 
@@ -377,7 +382,9 @@ function _isListening(port: number): Promise<boolean> {
       socket.destroy();
       resolveListening(true);
     });
-    socket.once('error', () => resolveListening(false));
+    socket.once('error', () => {
+      resolveListening(false);
+    });
   });
 }
 
@@ -554,7 +561,7 @@ test('a command never carries a GUID, even when the engine inherited one', async
     }),
     /guid: none/,
   );
-  assert.notEqual(fakeNodeRecords(repository)[0]?.guid, process.env['FHEVM_GUID'], 'the node has a GUID of its own');
+  assert.notEqual(fakeNodeRecords(repository)[0]?.guid, process.env.FHEVM_GUID, 'the node has a GUID of its own');
 });
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -819,7 +826,8 @@ type OutsiderInput = {
  * Starts a process that is not a node of the engine, and that lives until the test ends.
  */
 function _startOutsider(input: OutsiderInput): ChildProcess {
-  const { FHEVM_GUID: _unused, ...environment } = process.env;
+  const environment = { ...process.env };
+  delete environment.FHEVM_GUID;
   const env =
     input.guid === undefined
       ? environment
@@ -850,7 +858,9 @@ function _freePortNow(): Promise<number> {
       () => {
         const { port } = server.address() as { port: number };
 
-        server.close(() => resolvePort(port));
+        server.close(() => {
+          resolvePort(port);
+        });
       },
     );
   });
@@ -868,7 +878,8 @@ type ListenerInput = {
  * Starts a process that carries a GUID, and that may listen on a port. It lives until the test ends.
  */
 function _startProcessWithGuid(input: ListenerInput): ChildProcess {
-  const { FHEVM_GUID: _unused, ...environment } = process.env;
+  const environment = { ...process.env };
+  delete environment.FHEVM_GUID;
   const script =
     input.port === undefined
       ? 'setTimeout(() => {}, 60000)'
@@ -960,7 +971,8 @@ test('a node is not accepted when another process answers on its port', async (c
     inventory: {},
   });
   const port = await _freePortNow();
-  const { FHEVM_GUID: _unused, ...environment } = process.env;
+  const environment = { ...process.env };
+  delete environment.FHEVM_GUID;
   // A node of another tool takes the port, and answers with the same chain id.
   const foreign = spawn(join(repository.root, 'fake-bin', 'anvil'), ['--port', String(port)], {
     cwd: repository.root,
@@ -998,7 +1010,7 @@ test('a node is not accepted when another process answers on its port', async (c
     log,
     nodeLog,
     interruption: new AbortController().signal,
-    pickPort: async () => port,
+    pickPort: () => Promise.resolve(port),
   });
 
   // An engine that wrongly accepts the other node must fail this test, not leave a node behind.
