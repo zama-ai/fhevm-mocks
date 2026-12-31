@@ -25,6 +25,10 @@ export default [
       '**/*.d.ts',
       // Discontinued: the code stays as it is.
       'hardhat/v2/**',
+      // Byte-identical to its original in the fhevm repository, as its header says.
+      'common-vendored/src/operatorsPrices.ts',
+      // The operator test suites: long, repetitive files that keep their own style.
+      'hardhat/v3/e2e/test/operators/**',
     ],
   },
   {
