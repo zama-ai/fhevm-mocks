@@ -1,7 +1,6 @@
 import fhevmPlugin from '@fhevm/hardhat-plugin-v3';
 import hardhatToolboxViemPlugin from '@nomicfoundation/hardhat-toolbox-viem';
 import { configVariable, defineConfig } from 'hardhat/config';
-
 import templateTasks from './tasks/index.js';
 
 export default defineConfig({

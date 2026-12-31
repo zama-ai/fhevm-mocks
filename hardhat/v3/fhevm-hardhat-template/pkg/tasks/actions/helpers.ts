@@ -1,7 +1,11 @@
 import type { NetworkConnection } from 'hardhat/types/network';
-import { type Address, getAddress } from 'viem';
+import type { Address } from 'viem';
+import { getAddress } from 'viem';
 
-export type CounterTaskArgs = { address: string; value: number };
+export type CounterTaskArgs = {
+  readonly address: string;
+  readonly value: number;
+};
 
 export function parseAddress(address: string): Address {
   return getAddress(address);

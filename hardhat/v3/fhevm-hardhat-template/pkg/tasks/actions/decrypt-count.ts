@@ -1,10 +1,15 @@
+import type { HardhatRuntimeEnvironment } from 'hardhat/types/hre';
 import type { NewTaskActionFunction } from 'hardhat/types/tasks';
-
 import { firstWallet, parseAddress } from './helpers.js';
 
-type Args = { address: string };
+export type DecryptCountArgs = {
+  readonly address: string;
+};
 
-const decryptCount: NewTaskActionFunction<Args> = async ({ address }, hre) => {
+const decryptCount: NewTaskActionFunction<DecryptCountArgs> = async (
+  { address }: DecryptCountArgs,
+  hre: HardhatRuntimeEnvironment,
+) => {
   const contractAddress = parseAddress(address);
   const connection = await hre.network.create();
   const wallet = await firstWallet(connection);

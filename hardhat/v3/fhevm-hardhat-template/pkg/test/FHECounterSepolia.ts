@@ -1,6 +1,6 @@
+import type { TestContext } from 'node:test';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-
 import { network } from 'hardhat';
 import { getAddress } from 'viem';
 
@@ -8,7 +8,7 @@ void describe('FHECounter on Sepolia', async function () {
   const connection = await network.create();
   const { fhevm, viem } = connection;
 
-  void it('increments the counter by one', { timeout: 160_000 }, async function (testContext) {
+  void it('increments the counter by one', { timeout: 160_000 }, async function (testContext: TestContext) {
     if (fhevm.isCleartext) {
       testContext.skip('This test only runs on a public FHEVM network.');
       return;

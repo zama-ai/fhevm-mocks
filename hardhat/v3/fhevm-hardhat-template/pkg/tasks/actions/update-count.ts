@@ -1,9 +1,10 @@
+import type { HardhatRuntimeEnvironment } from 'hardhat/types/hre';
 import type { NewTaskActionFunction } from 'hardhat/types/tasks';
-
-import { type CounterTaskArgs, firstWallet, parseAddress, parseValue } from './helpers.js';
+import type { CounterTaskArgs } from './helpers.js';
+import { firstWallet, parseAddress, parseValue } from './helpers.js';
 
 export function updateCount(method: 'increment' | 'decrement'): NewTaskActionFunction<CounterTaskArgs> {
-  return async ({ address, value }, hre) => {
+  return async ({ address, value }: CounterTaskArgs, hre: HardhatRuntimeEnvironment) => {
     const contractAddress = parseAddress(address);
     const clearValue = parseValue(value);
     const connection = await hre.network.create();
