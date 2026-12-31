@@ -1,7 +1,10 @@
 import { expect } from 'chai';
 
-// chai-as-promised is not typed in this suite; the rejection assertion is spelled out instead.
+/**
+ * Expects the promise to reject with a message that matches `pattern`, and returns that message.
+ */
 export async function expectRejectedWith(promise: Promise<unknown>, pattern: RegExp): Promise<string> {
+  // chai-as-promised is not typed in this suite; the rejection assertion is spelled out instead.
   let message: string | undefined;
   try {
     await promise;

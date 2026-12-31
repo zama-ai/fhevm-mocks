@@ -1,8 +1,8 @@
+import type { TestFHENotInitialized, TestFHENotInitialized__factory } from '../../types/ethers-contracts/index.ts';
+import type { Signers } from '../utils/signers.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { TestFHENotInitialized, TestFHENotInitialized__factory } from '../../types/ethers-contracts/index.ts';
-import { type Signers, getSigners } from '../utils/signers.ts';
+import { getSigners } from '../utils/signers.ts';
 
 const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
@@ -10,8 +10,10 @@ const { ethers, fhevm } = connection;
 const NOT_INITIALIZED =
   /^Contract (.+) is not initialized for FHE operations. Make sure it either inherits from @fhevm\/solidity\/config\/ZamaConfig.sol:ZamaEthereumConfig or explicitly calls FHE.setCoprocessor\(\) in its constructor./;
 
-// chai-as-promised is not typed in this suite; the assertion is spelled out instead.
-async function expectRejectedWith(promise: Promise<unknown>, pattern: RegExp): Promise<string> {
+/**
+ * chai-as-promised is not typed in this suite; the assertion is spelled out instead.
+ */
+async function _expectRejectedWith(promise: Promise<unknown>, pattern: RegExp): Promise<string> {
   let message: string | undefined;
   try {
     await promise;
@@ -41,14 +43,14 @@ describe('TestFHENotInitialized', function () {
 
   it('Assertion should fail if the FHE contract address is uninitialized', async function () {
     // Error message without contract name
-    const bare = await expectRejectedWith(
+    const bare = await _expectRejectedWith(
       fhevm.assertCoprocessorInitialized(testFHENotInitializedAddress),
       NOT_INITIALIZED,
     );
     expect(bare.startsWith(`Contract at ${testFHENotInitializedAddress}`)).to.eq(true);
 
     // Error message including contract name
-    const named = await expectRejectedWith(
+    const named = await _expectRejectedWith(
       fhevm.assertCoprocessorInitialized(testFHENotInitializedAddress, 'TestFHENotInitialized'),
       NOT_INITIALIZED,
     );
@@ -57,8 +59,8 @@ describe('TestFHENotInitialized', function () {
 
   it('Assertion should fail if the FHE contract is uninitialized', async function () {
     // The contract object itself resolves through `getAddress()`.
-    await expectRejectedWith(fhevm.assertCoprocessorInitialized(testFHENotInitializedAddress), NOT_INITIALIZED);
-    await expectRejectedWith(
+    await _expectRejectedWith(fhevm.assertCoprocessorInitialized(testFHENotInitializedAddress), NOT_INITIALIZED);
+    await _expectRejectedWith(
       fhevm.assertCoprocessorInitialized(testFHENotInitializedAddress, 'TestFHENotInitialized'),
       NOT_INITIALIZED,
     );

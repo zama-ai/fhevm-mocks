@@ -1,6 +1,5 @@
-import { network } from 'hardhat';
-
 import type { Rand } from '../../types/ethers-contracts/index.ts';
+import { network } from 'hardhat';
 import { getSigners } from '../utils/signers.ts';
 
 const connection = await network.getOrCreate();

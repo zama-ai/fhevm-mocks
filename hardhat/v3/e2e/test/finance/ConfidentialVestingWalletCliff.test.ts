@@ -1,14 +1,14 @@
 /* eslint-disable no-unexpected-multiline */
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
-import { expect } from 'chai';
-import { network } from 'hardhat';
-
 import type {
   TestConfidentialERC20Mintable,
   TestConfidentialVestingWalletCliff,
 } from '../../types/ethers-contracts/index.ts';
+import type { Signers } from '../utils/signers.ts';
+import { expect } from 'chai';
+import { network } from 'hardhat';
 import { deployConfidentialERC20Fixture, userDecryptBalance } from '../confidentialERC20/ConfidentialERC20.fixture.ts';
-import { type Signers, getSigners } from '../utils/signers.ts';
+import { getSigners } from '../utils/signers.ts';
 import { userDecryptReleased } from './ConfidentialVestingWallet.fixture.ts';
 import { deployConfidentialVestingWalletCliffFixture } from './ConfidentialVestingWalletCliff.fixture.ts';
 
@@ -43,25 +43,25 @@ describe('ConfidentialVestingWalletCliff', function () {
     beneficiary = signers.bob;
     beneficiaryAddress = signers.bob.address;
 
-    const contractConfidentialERC20 = await deployConfidentialERC20Fixture(
-      signers.alice,
-      'Naraggara',
-      'NARA',
-      signers.alice.address,
-    );
+    const contractConfidentialERC20 = await deployConfidentialERC20Fixture({
+      account: signers.alice,
+      name: 'Naraggara',
+      symbol: 'NARA',
+      ownerAddress: signers.alice.address,
+    });
     confidentialERC20Address = (await contractConfidentialERC20.getAddress()) as Hex;
     confidentialERC20 = contractConfidentialERC20;
     startTimestamp = BigInt(block.timestamp + 3600);
     duration = BigInt(36_000); // 36,000 seconds
     cliffSeconds = duration / 4n;
 
-    const contractConfidentialVestingWallet = await deployConfidentialVestingWalletCliffFixture(
-      signers.alice,
+    const contractConfidentialVestingWallet = await deployConfidentialVestingWalletCliffFixture({
+      account: signers.alice,
       beneficiaryAddress,
       startTimestamp,
       duration,
       cliffSeconds,
-    );
+    });
 
     confidentialVestingWallet = contractConfidentialVestingWallet;
     confidentialVestingWalletAddress = (await contractConfidentialVestingWallet.getAddress()) as Hex;
@@ -108,12 +108,12 @@ describe('ConfidentialVestingWalletCliff', function () {
 
     // It should be equal to 0 because the vesting has not started.
     expect(
-      await userDecryptReleased(
-        beneficiary,
-        confidentialERC20Address,
-        confidentialVestingWallet,
-        confidentialVestingWalletAddress,
-      ),
+      await userDecryptReleased({
+        account: beneficiary,
+        tokenAddress: confidentialERC20Address,
+        vestingWallet: confidentialVestingWallet,
+        vestingWalletAddress: confidentialVestingWalletAddress,
+      }),
     ).to.be.eq(0n);
 
     // Move to the cliff - 1 second
@@ -125,12 +125,12 @@ describe('ConfidentialVestingWalletCliff', function () {
 
     // It should be equal to 0 because of the cliff.
     expect(
-      await userDecryptReleased(
-        beneficiary,
-        confidentialERC20Address,
-        confidentialVestingWallet,
-        confidentialVestingWalletAddress,
-      ),
+      await userDecryptReleased({
+        account: beneficiary,
+        tokenAddress: confidentialERC20Address,
+        vestingWallet: confidentialVestingWallet,
+        vestingWalletAddress: confidentialVestingWalletAddress,
+      }),
     ).to.be.eq(0n);
 
     expect(await userDecryptBalance(beneficiary, confidentialERC20, confidentialERC20Address)).to.be.eq(0n);
@@ -144,12 +144,12 @@ describe('ConfidentialVestingWalletCliff', function () {
 
     // It should be equal to 1/4 since the cliff was reached so everything that was pending is releasable at once.
     expect(
-      await userDecryptReleased(
-        beneficiary,
-        confidentialERC20Address,
-        confidentialVestingWallet,
-        confidentialVestingWalletAddress,
-      ),
+      await userDecryptReleased({
+        account: beneficiary,
+        tokenAddress: confidentialERC20Address,
+        vestingWallet: confidentialVestingWallet,
+        vestingWalletAddress: confidentialVestingWalletAddress,
+      }),
     ).to.be.eq(amount / 4n);
 
     expect(await userDecryptBalance(beneficiary, confidentialERC20, confidentialERC20Address)).to.be.eq(amount / 4n);
@@ -162,12 +162,12 @@ describe('ConfidentialVestingWalletCliff', function () {
 
     // It should be equal to 1/4 of the amount vested since 1/4 was already collected.
     expect(
-      await userDecryptReleased(
-        beneficiary,
-        confidentialERC20Address,
-        confidentialVestingWallet,
-        confidentialVestingWalletAddress,
-      ),
+      await userDecryptReleased({
+        account: beneficiary,
+        tokenAddress: confidentialERC20Address,
+        vestingWallet: confidentialVestingWallet,
+        vestingWalletAddress: confidentialVestingWalletAddress,
+      }),
     ).to.be.eq(amount / 2n);
 
     expect(await userDecryptBalance(beneficiary, confidentialERC20, confidentialERC20Address)).to.be.eq(amount / 2n);
@@ -180,12 +180,12 @@ describe('ConfidentialVestingWalletCliff', function () {
 
     // It should be equal to 1/2 of the amount vested since 2/4 was already collected.
     expect(
-      await userDecryptReleased(
-        beneficiary,
-        confidentialERC20Address,
-        confidentialVestingWallet,
-        confidentialVestingWalletAddress,
-      ),
+      await userDecryptReleased({
+        account: beneficiary,
+        tokenAddress: confidentialERC20Address,
+        vestingWallet: confidentialVestingWallet,
+        vestingWalletAddress: confidentialVestingWalletAddress,
+      }),
     ).to.be.eq(amount);
 
     expect(await userDecryptBalance(beneficiary, confidentialERC20, confidentialERC20Address)).to.be.eq(amount);

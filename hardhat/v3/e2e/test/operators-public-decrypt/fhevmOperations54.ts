@@ -1,25 +1,27 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
+import type { FHEVMPublicDecryptTestSuite4 } from '../../types/ethers-contracts/index.ts';
+import type { Signers } from '../utils/signers.ts';
 import { assert } from 'chai';
 import { network } from 'hardhat';
+import { getSigners } from '../utils/signers.ts';
 
-import type { FHEVMPublicDecryptTestSuite4 } from '../../types/ethers-contracts/index.ts';
-import { type Signers, getSigners } from '../utils/signers.ts';
-
-// The v2 file, mechanically adapted: `hre.fhevm` → the connection's `fhevm`, handles narrowed with `at`,
+// The v2 file, mechanically adapted: `hre.fhevm` → the connection's `fhevm`, handles narrowed with `_at`,
 // result handles typed as Hex.
 const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
 type Hex = `0x${string}`;
 
-// `handles` is `Hex[]`: the i-th handle, or a loud failure.
-function at(handles: readonly Hex[], i: number): Hex {
+/**
+ * `handles` is `Hex[]`: the i-th handle, or a loud failure.
+ */
+function _at(handles: readonly Hex[], i: number): Hex {
   const handle = handles[i];
   if (handle === undefined) throw new Error(`encrypt() returned no handle #${String(i)}`);
   return handle;
 }
 
-async function deployFHEVMTestFixture4(signer: HardhatEthersSigner): Promise<FHEVMPublicDecryptTestSuite4> {
+async function _deployFHEVMTestFixture4(signer: HardhatEthersSigner): Promise<FHEVMPublicDecryptTestSuite4> {
   const admin = signer;
 
   const contractFactory = await ethers.getContractFactory('FHEVMPublicDecryptTestSuite4');
@@ -29,6 +31,7 @@ async function deployFHEVMTestFixture4(signer: HardhatEthersSigner): Promise<FHE
   return contract;
 }
 
+// eslint-disable-next-line max-lines-per-function
 describe('FHEVM operations 54', function () {
   let signers: Signers;
   let signer: HardhatEthersSigner;
@@ -39,22 +42,28 @@ describe('FHEVM operations 54', function () {
     signers = await getSigners(connection);
     signer = signers.alice;
 
-    contract4 = await deployFHEVMTestFixture4(signer);
+    contract4 = await _deployFHEVMTestFixture4(signer);
     contract4Address = (await contract4.getAddress()) as Hex;
   });
 
   it('test operator "max" overload (euint64, euint16) => euint64 test 1 (18446307955039574325, 45271)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint64', value: 18446307955039574325n },
-        { type: 'uint16', value: 45271n },
+        {
+          type: 'uint64',
+          value: 18446307955039574325n,
+        },
+        {
+          type: 'uint16',
+          value: 45271n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.max_euint64_euint16(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -66,15 +75,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "max" overload (euint64, euint16) => euint64 test 2 (45267, 45271)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint64', value: 45267n },
-        { type: 'uint16', value: 45271n },
+        {
+          type: 'uint64',
+          value: 45267n,
+        },
+        {
+          type: 'uint16',
+          value: 45271n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.max_euint64_euint16(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -86,15 +101,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "max" overload (euint64, euint16) => euint64 test 3 (45271, 45271)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint64', value: 45271n },
-        { type: 'uint16', value: 45271n },
+        {
+          type: 'uint64',
+          value: 45271n,
+        },
+        {
+          type: 'uint16',
+          value: 45271n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.max_euint64_euint16(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -106,15 +127,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "max" overload (euint64, euint16) => euint64 test 4 (45271, 45267)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint64', value: 45271n },
-        { type: 'uint16', value: 45267n },
+        {
+          type: 'uint64',
+          value: 45271n,
+        },
+        {
+          type: 'uint16',
+          value: 45267n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.max_euint64_euint16(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -126,15 +153,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "or" overload (euint8, euint8) => euint8 test 1 (213, 26)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint8', value: 213n },
-        { type: 'uint8', value: 26n },
+        {
+          type: 'uint8',
+          value: 213n,
+        },
+        {
+          type: 'uint8',
+          value: 26n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.or_euint8_euint8(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -146,15 +179,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "or" overload (euint8, euint8) => euint8 test 2 (22, 26)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint8', value: 22n },
-        { type: 'uint8', value: 26n },
+        {
+          type: 'uint8',
+          value: 22n,
+        },
+        {
+          type: 'uint8',
+          value: 26n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.or_euint8_euint8(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -166,15 +205,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "or" overload (euint8, euint8) => euint8 test 3 (26, 26)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint8', value: 26n },
-        { type: 'uint8', value: 26n },
+        {
+          type: 'uint8',
+          value: 26n,
+        },
+        {
+          type: 'uint8',
+          value: 26n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.or_euint8_euint8(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -186,15 +231,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "or" overload (euint8, euint8) => euint8 test 4 (26, 22)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint8', value: 26n },
-        { type: 'uint8', value: 22n },
+        {
+          type: 'uint8',
+          value: 26n,
+        },
+        {
+          type: 'uint8',
+          value: 22n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.or_euint8_euint8(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -326,15 +377,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "eq" overload (euint8, euint256) => ebool test 1 (34, 115792089237316195423570985008687907853269984665640564039457577752723022763875)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint8', value: 34n },
-        { type: 'uint256', value: 115792089237316195423570985008687907853269984665640564039457577752723022763875n },
+        {
+          type: 'uint8',
+          value: 34n,
+        },
+        {
+          type: 'uint256',
+          value: 115792089237316195423570985008687907853269984665640564039457577752723022763875n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.eq_euint8_euint256(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -346,15 +403,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "eq" overload (euint8, euint256) => ebool test 2 (30, 34)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint8', value: 30n },
-        { type: 'uint256', value: 34n },
+        {
+          type: 'uint8',
+          value: 30n,
+        },
+        {
+          type: 'uint256',
+          value: 34n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.eq_euint8_euint256(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -366,15 +429,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "eq" overload (euint8, euint256) => ebool test 3 (34, 34)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint8', value: 34n },
-        { type: 'uint256', value: 34n },
+        {
+          type: 'uint8',
+          value: 34n,
+        },
+        {
+          type: 'uint256',
+          value: 34n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.eq_euint8_euint256(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -386,15 +455,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "eq" overload (euint8, euint256) => ebool test 4 (34, 30)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint8', value: 34n },
-        { type: 'uint256', value: 30n },
+        {
+          type: 'uint8',
+          value: 34n,
+        },
+        {
+          type: 'uint256',
+          value: 30n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.eq_euint8_euint256(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -406,15 +481,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "mul" overload (euint16, euint8) => euint16 test 1 (91, 2)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint16', value: 91n },
-        { type: 'uint8', value: 2n },
+        {
+          type: 'uint16',
+          value: 91n,
+        },
+        {
+          type: 'uint8',
+          value: 2n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.mul_euint16_euint8(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -426,15 +507,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "mul" overload (euint16, euint8) => euint16 test 2 (14, 16)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint16', value: 14n },
-        { type: 'uint8', value: 16n },
+        {
+          type: 'uint16',
+          value: 14n,
+        },
+        {
+          type: 'uint8',
+          value: 16n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.mul_euint16_euint8(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -446,15 +533,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "mul" overload (euint16, euint8) => euint16 test 3 (9, 9)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint16', value: 9n },
-        { type: 'uint8', value: 9n },
+        {
+          type: 'uint16',
+          value: 9n,
+        },
+        {
+          type: 'uint8',
+          value: 9n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.mul_euint16_euint8(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -466,15 +559,21 @@ describe('FHEVM operations 54', function () {
   it('test operator "mul" overload (euint16, euint8) => euint16 test 4 (16, 14)', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint16', value: 16n },
-        { type: 'uint8', value: 14n },
+        {
+          type: 'uint16',
+          value: 16n,
+        },
+        {
+          type: 'uint8',
+          value: 14n,
+        },
       ],
       contractAddress: contract4Address,
       userAddress: signer.address,
     });
     const tx = await contract4.mul_euint16_euint8(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();

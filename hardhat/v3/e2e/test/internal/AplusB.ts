@@ -1,16 +1,16 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
+import type { APlusB, APlusB__factory } from '../../types/ethers-contracts/index.ts';
+import type { Accounts, Signers } from '../utils/signers.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { APlusB, APlusB__factory } from '../../types/ethers-contracts/index.ts';
-import { type Accounts, type Signers, getAccounts, getSigners } from '../utils/signers.ts';
+import { getAccounts, getSigners } from '../utils/signers.ts';
 
 const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
 type Hex = `0x${string}`;
 
-async function deployAPlusBFixture(account: HardhatEthersSigner): Promise<APlusB> {
+async function _deployAPlusBFixture(account: HardhatEthersSigner): Promise<APlusB> {
   const contractFactory: APlusB__factory = await ethers.getContractFactory('APlusB');
   const contract: APlusB = await contractFactory.connect(account).deploy();
   await contract.waitForDeployment();
@@ -27,7 +27,7 @@ describe('APlusB', function () {
     signers = await getSigners(connection);
     accounts = getAccounts();
 
-    aplusbContract = await deployAPlusBFixture(signers.alice);
+    aplusbContract = await _deployAPlusBFixture(signers.alice);
     aplusbContractAddress = (await aplusbContract.getAddress()) as Hex;
 
     await fhevm.assertCoprocessorInitialized(aplusbContractAddress, 'APlusB');

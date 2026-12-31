@@ -1,14 +1,14 @@
-import { expect } from 'chai';
-import { network } from 'hardhat';
-
 import type {
   FHECounterUserDecrypt,
   FHECounterUserDecrypt__factory,
   SmartWalletWithDelegation,
   SmartWalletWithDelegation__factory,
 } from '../../types/ethers-contracts/index.ts';
+import type { Accounts, Signers } from '../utils/signers.ts';
+import { expect } from 'chai';
+import { network } from 'hardhat';
 import { waitNBlocks } from '../utils/blocks.ts';
-import { type Accounts, type Signers, getAccounts, getSigners } from '../utils/signers.ts';
+import { getAccounts, getSigners } from '../utils/signers.ts';
 
 // The v2 file runs this scenario on a ConfidentialERC20 balance; that corpus (and its OpenZeppelin
 // dependency) lands with E2E-0b. Until then the counter plays the confidential asset: the smart
@@ -21,8 +21,10 @@ type Hex = `0x${string}`;
 
 const NOT_DELEGATED = /^Delegate (.+) is not delegated by (.+) to user decrypt handle (.+) on contract (.+)!/;
 
-// chai-as-promised is not typed in this suite; the assertion is spelled out instead.
-async function expectRejectedWith(promise: Promise<unknown>, pattern: RegExp): Promise<void> {
+/**
+ * chai-as-promised is not typed in this suite; the assertion is spelled out instead.
+ */
+async function _expectRejectedWith(promise: Promise<unknown>, pattern: RegExp): Promise<void> {
   let message: string | undefined;
   try {
     await promise;
@@ -33,7 +35,7 @@ async function expectRejectedWith(promise: Promise<unknown>, pattern: RegExp): P
   expect(message).to.match(pattern);
 }
 
-async function timestampNowAdjusted(): Promise<number> {
+async function _timestampNowAdjusted(): Promise<number> {
   const blockTimestamp: number | undefined = (await ethers.provider.getBlock('latest'))?.timestamp;
   if (blockTimestamp === undefined) {
     return Math.floor(Date.now() / 1000);
@@ -96,7 +98,7 @@ describe('Delegated user decryption', function () {
     contractAddress: string = counterAddress,
     lifetimeSeconds = 86400, // 24 hours from now
   ): Promise<void> {
-    const expirationTimestamp = (await timestampNowAdjusted()) + lifetimeSeconds;
+    const expirationTimestamp = (await _timestampNowAdjusted()) + lifetimeSeconds;
     const tx = await smartWallet
       .connect(signers.bob)
       .delegateUserDecryption(delegateAddress, contractAddress, expirationTimestamp);
@@ -151,7 +153,7 @@ describe('Delegated user decryption', function () {
 
   it('an EOA without delegation cannot decrypt the smartWallet count', async function () {
     const countHandle = (await counter.getCount()) as Hex;
-    await expectRejectedWith(
+    await _expectRejectedWith(
       fhevm.helpers.decryptUint32({
         euint32: countHandle,
         contractAddress: counterAddress,
@@ -174,7 +176,7 @@ describe('Delegated user decryption', function () {
     await delegate(signers.eve.address, otherAddress);
     const countHandle = (await counter.getCount()) as Hex;
 
-    await expectRejectedWith(
+    await _expectRejectedWith(
       fhevm.helpers.decryptUint32({
         euint32: countHandle,
         contractAddress: counterAddress,
@@ -191,12 +193,12 @@ describe('Delegated user decryption', function () {
     const lifetimeSeconds = 75;
     await delegate(signers.eve.address, counterAddress, lifetimeSeconds);
 
-    // `timestampNowAdjusted` adds 100s of head-room on top of the lifetime, so step past both.
+    // `_timestampNowAdjusted` adds 100s of head-room on top of the lifetime, so step past both.
     await ethers.provider.send('evm_increaseTime', [lifetimeSeconds + 100 + 1]);
     await ethers.provider.send('evm_mine', []);
 
     const countHandle = (await counter.getCount()) as Hex;
-    await expectRejectedWith(
+    await _expectRejectedWith(
       fhevm.helpers.decryptUint32({
         euint32: countHandle,
         contractAddress: counterAddress,
@@ -220,7 +222,7 @@ describe('Delegated user decryption', function () {
     await waitNBlocks(connection, 15);
 
     const countHandle = (await counter.getCount()) as Hex;
-    await expectRejectedWith(
+    await _expectRejectedWith(
       fhevm.helpers.decryptUint32({
         euint32: countHandle,
         contractAddress: counterAddress,

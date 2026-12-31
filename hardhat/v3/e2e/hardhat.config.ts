@@ -28,13 +28,21 @@ export default defineConfig({
       type: 'http',
       chainId: 31337,
       url: 'http://localhost:8545',
-      accounts: { mnemonic: MNEMONIC, path: HD_PATH, count: 10 },
+      accounts: {
+        mnemonic: MNEMONIC,
+        path: HD_PATH,
+        count: 10,
+      },
     },
     sepolia: {
       type: 'http',
       chainId: 11155111,
       url: configVariable('SEPOLIA_RPC_URL'),
-      accounts: { mnemonic: configVariable('MNEMONIC', { default: MNEMONIC }), path: HD_PATH, count: 10 },
+      accounts: {
+        mnemonic: configVariable('MNEMONIC', { default: MNEMONIC }),
+        path: HD_PATH,
+        count: 10,
+      },
     },
     // Read only: test-live/BscTestnetFHETest.ts sends no transaction, so this network has no account.
     bscTestnet: {

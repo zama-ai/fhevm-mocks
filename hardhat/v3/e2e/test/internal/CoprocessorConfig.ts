@@ -1,7 +1,6 @@
+import type { FHECounterPublicDecrypt__factory } from '../../types/ethers-contracts/index.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { FHECounterPublicDecrypt__factory } from '../../types/ethers-contracts/index.ts';
 
 // The ZamaConfig-trio smoke test deferred since B1c: a contract inheriting `ZamaEthereumConfig`, compiled
 // against the addresses `@fhevm/solidity` ships, points at the stack this connection deployed.

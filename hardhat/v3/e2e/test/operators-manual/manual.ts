@@ -1,24 +1,26 @@
+import type { FHEVMManualTestSuite } from '../../types/ethers-contracts/index.ts';
+import type { Signers } from '../utils/signers.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
+import { getSigners } from '../utils/signers.ts';
 
-import type { FHEVMManualTestSuite } from '../../types/ethers-contracts/index.ts';
-import { type Signers, getSigners } from '../utils/signers.ts';
-
-// The v2 file, mechanically adapted: `hre.fhevm` → the connection's `fhevm`, handles narrowed with `at`,
+// The v2 file, mechanically adapted: `hre.fhevm` → the connection's `fhevm`, handles narrowed with `_at`,
 // result handles typed as Hex.
 const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
 type Hex = `0x${string}`;
 
-// `handles` is `Hex[]`: the i-th handle, or a loud failure.
-function at(handles: readonly Hex[], i: number): Hex {
+/**
+ * `handles` is `Hex[]`: the i-th handle, or a loud failure.
+ */
+function _at(handles: readonly Hex[], i: number): Hex {
   const handle = handles[i];
   if (handle === undefined) throw new Error(`encrypt() returned no handle #${String(i)}`);
   return handle;
 }
 
-async function deployFHEVMManualTestFixture(): Promise<FHEVMManualTestSuite> {
+async function _deployFHEVMManualTestFixture(): Promise<FHEVMManualTestSuite> {
   const signers = await getSigners(connection);
   const admin = signers.alice;
 
@@ -29,6 +31,7 @@ async function deployFHEVMManualTestFixture(): Promise<FHEVMManualTestSuite> {
   return contract;
 }
 
+// eslint-disable-next-line max-lines-per-function
 describe('FHEVM manual operations', function () {
   let signers: Signers;
   let contractAddress: Hex;
@@ -37,24 +40,33 @@ describe('FHEVM manual operations', function () {
   beforeEach(async function () {
     signers = await getSigners(connection);
 
-    contract = await deployFHEVMManualTestFixture();
+    contract = await _deployFHEVMManualTestFixture();
     contractAddress = (await contract.getAddress()) as Hex;
   });
 
   it('Select works returning if false', async function () {
     const encryptedAmount = await fhevm.client.encryptValues({
       values: [
-        { type: 'bool', value: false },
-        { type: 'uint32', value: 3 },
-        { type: 'uint32', value: 4 },
+        {
+          type: 'bool',
+          value: false,
+        },
+        {
+          type: 'uint32',
+          value: 3,
+        },
+        {
+          type: 'uint32',
+          value: 4,
+        },
       ],
       contractAddress: contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_select(
-      at(encryptedAmount.encryptedValues, 0),
-      at(encryptedAmount.encryptedValues, 1),
-      at(encryptedAmount.encryptedValues, 2),
+      _at(encryptedAmount.encryptedValues, 0),
+      _at(encryptedAmount.encryptedValues, 1),
+      _at(encryptedAmount.encryptedValues, 2),
       encryptedAmount.inputProof,
     );
     await tx.wait();
@@ -65,17 +77,26 @@ describe('FHEVM manual operations', function () {
   it('Select works returning if true', async function () {
     const encryptedAmount = await fhevm.client.encryptValues({
       values: [
-        { type: 'bool', value: true },
-        { type: 'uint32', value: 3 },
-        { type: 'uint32', value: 4 },
+        {
+          type: 'bool',
+          value: true,
+        },
+        {
+          type: 'uint32',
+          value: 3,
+        },
+        {
+          type: 'uint32',
+          value: 4,
+        },
       ],
       contractAddress: contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_select(
-      at(encryptedAmount.encryptedValues, 0),
-      at(encryptedAmount.encryptedValues, 1),
-      at(encryptedAmount.encryptedValues, 2),
+      _at(encryptedAmount.encryptedValues, 0),
+      _at(encryptedAmount.encryptedValues, 1),
+      _at(encryptedAmount.encryptedValues, 2),
       encryptedAmount.inputProof,
     );
     await tx.wait();
@@ -97,17 +118,26 @@ describe('FHEVM manual operations', function () {
   it('Select works for eaddress returning if false', async function () {
     const encryptedAmount = await fhevm.client.encryptValues({
       values: [
-        { type: 'bool', value: false },
-        { type: 'address', value: '0x8ba1f109551bd432803012645ac136ddd64dba72' },
-        { type: 'address', value: '0x8881f109551bd432803012645ac136ddd64dba72' },
+        {
+          type: 'bool',
+          value: false,
+        },
+        {
+          type: 'address',
+          value: '0x8ba1f109551bd432803012645ac136ddd64dba72',
+        },
+        {
+          type: 'address',
+          value: '0x8881f109551bd432803012645ac136ddd64dba72',
+        },
       ],
       contractAddress: contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_select_eaddress(
-      at(encryptedAmount.encryptedValues, 0),
-      at(encryptedAmount.encryptedValues, 1),
-      at(encryptedAmount.encryptedValues, 2),
+      _at(encryptedAmount.encryptedValues, 0),
+      _at(encryptedAmount.encryptedValues, 1),
+      _at(encryptedAmount.encryptedValues, 2),
       encryptedAmount.inputProof,
     );
     await tx.wait();
@@ -118,17 +148,26 @@ describe('FHEVM manual operations', function () {
   it('Select works for eaddress returning if true', async function () {
     const encryptedAmount = await fhevm.client.encryptValues({
       values: [
-        { type: 'bool', value: true },
-        { type: 'address', value: '0x8ba1f109551bd432803012645ac136ddd64dba72' },
-        { type: 'address', value: '0x8881f109551bd432803012645ac136ddd64dba72' },
+        {
+          type: 'bool',
+          value: true,
+        },
+        {
+          type: 'address',
+          value: '0x8ba1f109551bd432803012645ac136ddd64dba72',
+        },
+        {
+          type: 'address',
+          value: '0x8881f109551bd432803012645ac136ddd64dba72',
+        },
       ],
       contractAddress: contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_select_eaddress(
-      at(encryptedAmount.encryptedValues, 0),
-      at(encryptedAmount.encryptedValues, 1),
-      at(encryptedAmount.encryptedValues, 2),
+      _at(encryptedAmount.encryptedValues, 0),
+      _at(encryptedAmount.encryptedValues, 1),
+      _at(encryptedAmount.encryptedValues, 2),
       encryptedAmount.inputProof,
     );
     await tx.wait();
@@ -253,15 +292,21 @@ describe('FHEVM manual operations', function () {
   it('eaddress eq eaddress,eaddress true', async function () {
     const encryptedAmount = await fhevm.client.encryptValues({
       values: [
-        { type: 'address', value: '0x8ba1f109551bd432803012645ac136ddd64dba72' },
-        { type: 'address', value: '0x8ba1f109551bd432803012645ac136ddd64dba72' },
+        {
+          type: 'address',
+          value: '0x8ba1f109551bd432803012645ac136ddd64dba72',
+        },
+        {
+          type: 'address',
+          value: '0x8ba1f109551bd432803012645ac136ddd64dba72',
+        },
       ],
       contractAddress: contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_eq_eaddress_eaddress(
-      at(encryptedAmount.encryptedValues, 0),
-      at(encryptedAmount.encryptedValues, 1),
+      _at(encryptedAmount.encryptedValues, 0),
+      _at(encryptedAmount.encryptedValues, 1),
       encryptedAmount.inputProof,
     );
     await tx.wait();
@@ -272,15 +317,21 @@ describe('FHEVM manual operations', function () {
   it('eaddress eq eaddress,eaddress false', async function () {
     const encryptedAmount = await fhevm.client.encryptValues({
       values: [
-        { type: 'address', value: '0x8ba1f109551bd432803012645ac136ddd64dba72' },
-        { type: 'address', value: '0x9ba1f109551bd432803012645ac136ddd64dba72' },
+        {
+          type: 'address',
+          value: '0x8ba1f109551bd432803012645ac136ddd64dba72',
+        },
+        {
+          type: 'address',
+          value: '0x9ba1f109551bd432803012645ac136ddd64dba72',
+        },
       ],
       contractAddress: contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_eq_eaddress_eaddress(
-      at(encryptedAmount.encryptedValues, 0),
-      at(encryptedAmount.encryptedValues, 1),
+      _at(encryptedAmount.encryptedValues, 0),
+      _at(encryptedAmount.encryptedValues, 1),
       encryptedAmount.inputProof,
     );
     await tx.wait();
@@ -343,15 +394,21 @@ describe('FHEVM manual operations', function () {
   it('eaddress ne eaddress,eaddress false', async function () {
     const encryptedAmount = await fhevm.client.encryptValues({
       values: [
-        { type: 'address', value: '0x8ba1f109551bd432803012645ac136ddd64dba72' },
-        { type: 'address', value: '0x8ba1f109551bd432803012645ac136ddd64dba72' },
+        {
+          type: 'address',
+          value: '0x8ba1f109551bd432803012645ac136ddd64dba72',
+        },
+        {
+          type: 'address',
+          value: '0x8ba1f109551bd432803012645ac136ddd64dba72',
+        },
       ],
       contractAddress: contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_ne_eaddress_eaddress(
-      at(encryptedAmount.encryptedValues, 0),
-      at(encryptedAmount.encryptedValues, 1),
+      _at(encryptedAmount.encryptedValues, 0),
+      _at(encryptedAmount.encryptedValues, 1),
       encryptedAmount.inputProof,
     );
     await tx.wait();
@@ -362,15 +419,21 @@ describe('FHEVM manual operations', function () {
   it('eaddress ne eaddress,eaddress true', async function () {
     const encryptedAmount = await fhevm.client.encryptValues({
       values: [
-        { type: 'address', value: '0x8ba1f109551bd432803012645ac136ddd64dba72' },
-        { type: 'address', value: '0x9ba1f109551bd432803012645ac136ddd64dba72' },
+        {
+          type: 'address',
+          value: '0x8ba1f109551bd432803012645ac136ddd64dba72',
+        },
+        {
+          type: 'address',
+          value: '0x9ba1f109551bd432803012645ac136ddd64dba72',
+        },
       ],
       contractAddress: contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_ne_eaddress_eaddress(
-      at(encryptedAmount.encryptedValues, 0),
-      at(encryptedAmount.encryptedValues, 1),
+      _at(encryptedAmount.encryptedValues, 0),
+      _at(encryptedAmount.encryptedValues, 1),
       encryptedAmount.inputProof,
     );
     await tx.wait();

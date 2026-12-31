@@ -1,9 +1,9 @@
+import type { FHECounterUserDecrypt, FHECounterUserDecrypt__factory } from '../../types/ethers-contracts/index.ts';
+import type { Signers } from '../utils/signers.ts';
 import { getHCU } from '@fhevm/hardhat-plugin-v3';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { FHECounterUserDecrypt, FHECounterUserDecrypt__factory } from '../../types/ethers-contracts/index.ts';
-import { type Signers, getSigners } from '../utils/signers.ts';
+import { getSigners } from '../utils/signers.ts';
 
 // v2's HCU suite runs on the 752-line `FHEVMTestSuite1` corpus (E2E-0b). The counter carries the same
 // arithmetic: the first increment adds to an UNINITIALIZED count, so `FHE.add` trivially encrypts a zero
@@ -45,7 +45,10 @@ describe('FHECounter HCU', function () {
     const tx = await counter.connect(signers.alice).increment(handle, encrypted.inputProof);
     const receipt = await tx.wait();
     if (receipt === null) throw new Error('Expected a transaction receipt');
-    return { receipt, count: (await counter.getCount()) as Hex };
+    return {
+      receipt,
+      count: (await counter.getCount()) as Hex,
+    };
   }
 
   it('the first increment trivially encrypts the zero count, then adds', async function () {

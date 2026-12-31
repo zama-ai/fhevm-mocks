@@ -1,18 +1,20 @@
+import type { FHEVMManualTestSuite } from '../../types/ethers-contracts/index.ts';
+import type { Signers } from '../utils/signers.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
+import { getSigners } from '../utils/signers.ts';
 
-import type { FHEVMManualTestSuite } from '../../types/ethers-contracts/index.ts';
-import { type Signers, getSigners } from '../utils/signers.ts';
-
-// The v2 file, mechanically adapted: `hre.fhevm` → the connection's `fhevm`, handles narrowed with `at`,
+// The v2 file, mechanically adapted: `hre.fhevm` → the connection's `fhevm`, handles narrowed with `_at`,
 // result handles typed as Hex.
 const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
 type Hex = `0x${string}`;
 
-// `handles` is `Hex[]`: the i-th handle, or a loud failure.
-function at(handles: readonly Hex[], i: number): Hex {
+/**
+ * `handles` is `Hex[]`: the i-th handle, or a loud failure.
+ */
+function _at(handles: readonly Hex[], i: number): Hex {
   const handle = handles[i];
   if (handle === undefined) throw new Error(`encrypt() returned no handle #${String(i)}`);
   return handle;
@@ -38,18 +40,20 @@ const OVERSIZED_SHIFT_64 = 70n;
 const REDUCED_SHIFT_64 = 6n;
 const SHIFT_ROTATE_VALUE_64 = 0x123456789abcdef0n;
 
-function rotl64(value: bigint, shift: bigint): bigint {
+function _rotl64(value: bigint, shift: bigint): bigint {
   const normalized = shift % 64n;
   return ((value << normalized) | (value >> (64n - normalized))) & UINT64_MASK;
 }
 
-function rotr64(value: bigint, shift: bigint): bigint {
+function _rotr64(value: bigint, shift: bigint): bigint {
   const normalized = shift % 64n;
   return ((value >> normalized) | (value << (64n - normalized))) & UINT64_MASK;
 }
 
-/** Runs the transaction, then publicly decrypts the euint64 result the suite stored. */
-async function decrypt64Result(
+/**
+ * Runs the transaction, then publicly decrypts the euint64 result the suite stored.
+ */
+async function _decrypt64Result(
   contract: FHEVMManualTestSuite,
   txPromise: Promise<{ wait(): Promise<unknown> }>,
 ): Promise<bigint> {
@@ -58,7 +62,7 @@ async function decrypt64Result(
   return fhevm.helpers.decryptPublicUint64({ euint64 });
 }
 
-async function deployFHEVMManualTestFixture(): Promise<FHEVMManualTestSuite> {
+async function _deployFHEVMManualTestFixture(): Promise<FHEVMManualTestSuite> {
   const signers = await getSigners(connection);
   const contractFactory = await ethers.getContractFactory('FHEVMManualTestSuite');
   const contract = await contractFactory.connect(signers.alice).deploy();
@@ -66,6 +70,7 @@ async function deployFHEVMManualTestFixture(): Promise<FHEVMManualTestSuite> {
   return contract;
 }
 
+// eslint-disable-next-line max-lines-per-function
 describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
   let signers: Signers;
   let contractAddress: Hex;
@@ -73,7 +78,7 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
 
   beforeEach(async function () {
     signers = await getSigners(connection);
-    contract = await deployFHEVMManualTestFixture();
+    contract = await _deployFHEVMManualTestFixture();
     contractAddress = (await contract.getAddress()) as Hex;
   });
 
@@ -83,7 +88,7 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
       contractAddress,
       userAddress: signers.alice.address,
     });
-    const res = await decrypt64Result(
+    const res = await _decrypt64Result(
       contract,
       contract.test_shr_euint64_uint8(encrypted.externalEuint64, OVERSIZED_SHIFT_64, encrypted.inputProof),
     );
@@ -93,17 +98,23 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
   it('shr(euint64, euint8) applies modulo semantics for indexes > bit width', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint64', value: SHIFT_ROTATE_VALUE_64 },
-        { type: 'uint8', value: OVERSIZED_SHIFT_64 },
+        {
+          type: 'uint64',
+          value: SHIFT_ROTATE_VALUE_64,
+        },
+        {
+          type: 'uint8',
+          value: OVERSIZED_SHIFT_64,
+        },
       ],
       contractAddress,
       userAddress: signers.alice.address,
     });
-    const res = await decrypt64Result(
+    const res = await _decrypt64Result(
       contract,
       contract.test_shr_euint64_euint8(
-        at(encrypted.encryptedValues, 0),
-        at(encrypted.encryptedValues, 1),
+        _at(encrypted.encryptedValues, 0),
+        _at(encrypted.encryptedValues, 1),
         encrypted.inputProof,
       ),
     );
@@ -116,7 +127,7 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
       contractAddress,
       userAddress: signers.alice.address,
     });
-    const res = await decrypt64Result(
+    const res = await _decrypt64Result(
       contract,
       contract.test_shl_euint64_uint8(encrypted.externalEuint64, OVERSIZED_SHIFT_64, encrypted.inputProof),
     );
@@ -126,17 +137,23 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
   it('shl(euint64, euint8) applies modulo semantics for indexes > bit width', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint64', value: SHIFT_ROTATE_VALUE_64 },
-        { type: 'uint8', value: OVERSIZED_SHIFT_64 },
+        {
+          type: 'uint64',
+          value: SHIFT_ROTATE_VALUE_64,
+        },
+        {
+          type: 'uint8',
+          value: OVERSIZED_SHIFT_64,
+        },
       ],
       contractAddress,
       userAddress: signers.alice.address,
     });
-    const res = await decrypt64Result(
+    const res = await _decrypt64Result(
       contract,
       contract.test_shl_euint64_euint8(
-        at(encrypted.encryptedValues, 0),
-        at(encrypted.encryptedValues, 1),
+        _at(encrypted.encryptedValues, 0),
+        _at(encrypted.encryptedValues, 1),
         encrypted.inputProof,
       ),
     );
@@ -149,11 +166,11 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
       contractAddress,
       userAddress: signers.alice.address,
     });
-    const res = await decrypt64Result(
+    const res = await _decrypt64Result(
       contract,
       contract.test_rotl_euint64_uint8(encrypted.externalEuint64, OVERSIZED_SHIFT_64, encrypted.inputProof),
     );
-    expect(res).to.equal(rotl64(SHIFT_ROTATE_VALUE_64, REDUCED_SHIFT_64));
+    expect(res).to.equal(_rotl64(SHIFT_ROTATE_VALUE_64, REDUCED_SHIFT_64));
   });
 
   it('rotr(euint64, uint8) applies modulo semantics for indexes > bit width', async function () {
@@ -162,65 +179,83 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
       contractAddress,
       userAddress: signers.alice.address,
     });
-    const res = await decrypt64Result(
+    const res = await _decrypt64Result(
       contract,
       contract.test_rotr_euint64_uint8(encrypted.externalEuint64, OVERSIZED_SHIFT_64, encrypted.inputProof),
     );
-    expect(res).to.equal(rotr64(SHIFT_ROTATE_VALUE_64, REDUCED_SHIFT_64));
+    expect(res).to.equal(_rotr64(SHIFT_ROTATE_VALUE_64, REDUCED_SHIFT_64));
   });
 
   it('rotr(euint64, euint8) applies modulo semantics for indexes > bit width', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint64', value: SHIFT_ROTATE_VALUE_64 },
-        { type: 'uint8', value: OVERSIZED_SHIFT_64 },
+        {
+          type: 'uint64',
+          value: SHIFT_ROTATE_VALUE_64,
+        },
+        {
+          type: 'uint8',
+          value: OVERSIZED_SHIFT_64,
+        },
       ],
       contractAddress,
       userAddress: signers.alice.address,
     });
-    const res = await decrypt64Result(
+    const res = await _decrypt64Result(
       contract,
       contract.test_rotr_euint64_euint8(
-        at(encrypted.encryptedValues, 0),
-        at(encrypted.encryptedValues, 1),
+        _at(encrypted.encryptedValues, 0),
+        _at(encrypted.encryptedValues, 1),
         encrypted.inputProof,
       ),
     );
-    expect(res).to.equal(rotr64(SHIFT_ROTATE_VALUE_64, REDUCED_SHIFT_64));
+    expect(res).to.equal(_rotr64(SHIFT_ROTATE_VALUE_64, REDUCED_SHIFT_64));
   });
 
   it('rotl(euint64, euint8) applies modulo semantics for indexes > bit width', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint64', value: SHIFT_ROTATE_VALUE_64 },
-        { type: 'uint8', value: OVERSIZED_SHIFT_64 },
+        {
+          type: 'uint64',
+          value: SHIFT_ROTATE_VALUE_64,
+        },
+        {
+          type: 'uint8',
+          value: OVERSIZED_SHIFT_64,
+        },
       ],
       contractAddress,
       userAddress: signers.alice.address,
     });
-    const res = await decrypt64Result(
+    const res = await _decrypt64Result(
       contract,
       contract.test_rotl_euint64_euint8(
-        at(encrypted.encryptedValues, 0),
-        at(encrypted.encryptedValues, 1),
+        _at(encrypted.encryptedValues, 0),
+        _at(encrypted.encryptedValues, 1),
         encrypted.inputProof,
       ),
     );
-    expect(res).to.equal(rotl64(SHIFT_ROTATE_VALUE_64, REDUCED_SHIFT_64));
+    expect(res).to.equal(_rotl64(SHIFT_ROTATE_VALUE_64, REDUCED_SHIFT_64));
   });
 
   it('test operator "sum" euint16 - two elements', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint16', value: 1000n },
-        { type: 'uint16', value: 2000n },
+        {
+          type: 'uint16',
+          value: 1000n,
+        },
+        {
+          type: 'uint16',
+          value: 2000n,
+        },
       ],
       contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_sum_euint16(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -232,15 +267,21 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
   it('test operator "sum" euint32 - two elements', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint32', value: 100000n },
-        { type: 'uint32', value: 200000n },
+        {
+          type: 'uint32',
+          value: 100000n,
+        },
+        {
+          type: 'uint32',
+          value: 200000n,
+        },
       ],
       contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_sum_euint32(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -252,17 +293,26 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
   it('test operator "sum" euint8 - three elements', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint8', value: 10n },
-        { type: 'uint8', value: 20n },
-        { type: 'uint8', value: 30n },
+        {
+          type: 'uint8',
+          value: 10n,
+        },
+        {
+          type: 'uint8',
+          value: 20n,
+        },
+        {
+          type: 'uint8',
+          value: 30n,
+        },
       ],
       contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_sum_euint8(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
-      at(encrypted.encryptedValues, 2),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 2),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -274,15 +324,21 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
   it('test operator "sum" euint64 - two elements', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint64', value: 1000000n },
-        { type: 'uint64', value: 2000000n },
+        {
+          type: 'uint64',
+          value: 1000000n,
+        },
+        {
+          type: 'uint64',
+          value: 2000000n,
+        },
       ],
       contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_sum_euint64(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();
@@ -294,15 +350,21 @@ describe('FHEVM manual operations (isIn / sum / shift-rotate)', function () {
   it('test operator "sum" euint128 - two elements', async function () {
     const encrypted = await fhevm.client.encryptValues({
       values: [
-        { type: 'uint128', value: 100000000000000000000n },
-        { type: 'uint128', value: 200000000000000000000n },
+        {
+          type: 'uint128',
+          value: 100000000000000000000n,
+        },
+        {
+          type: 'uint128',
+          value: 200000000000000000000n,
+        },
       ],
       contractAddress,
       userAddress: signers.alice.address,
     });
     const tx = await contract.test_sum_euint128(
-      at(encrypted.encryptedValues, 0),
-      at(encrypted.encryptedValues, 1),
+      _at(encrypted.encryptedValues, 0),
+      _at(encrypted.encryptedValues, 1),
       encrypted.inputProof,
     );
     await tx.wait();

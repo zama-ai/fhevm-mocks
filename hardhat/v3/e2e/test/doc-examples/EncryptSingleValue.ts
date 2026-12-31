@@ -1,10 +1,9 @@
-import { type HardhatFhevmRuntimeEnvironment } from '@fhevm/hardhat-plugin-v3';
+import type { HardhatFhevmRuntimeEnvironment } from '@fhevm/hardhat-plugin-v3';
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
+import type { LocalAccount } from 'viem';
+import type { EncryptSingleValue, EncryptSingleValue__factory } from '../../types/ethers-contracts/index.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-import type { LocalAccount } from 'viem';
-
-import type { EncryptSingleValue, EncryptSingleValue__factory } from '../../types/ethers-contracts/index.ts';
 import { expectRejectedWith } from '../utils/expect.ts';
 import { getAccounts, getSigners } from '../utils/signers.ts';
 
@@ -13,12 +12,17 @@ const { ethers } = connection;
 
 type Hex = `0x${string}`;
 
-// The doc example's cast: `owner` deploys, `alice` is the user (accounts #0 and #1); the user's viem
-// account signs the decryption permit.
-type Signers = { owner: HardhatEthersSigner; alice: HardhatEthersSigner };
+/**
+ * The doc example's cast: `owner` deploys, `alice` is the user (accounts #0 and #1); the user's viem
+ * account signs the decryption permit.
+ */
+type Signers = {
+  owner: HardhatEthersSigner;
+  alice: HardhatEthersSigner;
+};
 type Accounts = { alice: LocalAccount };
 
-async function deployFixture(): Promise<{
+async function _deployFixture(): Promise<{
   readonly encryptSingleValue: EncryptSingleValue;
   readonly encryptSingleValueAddress: Hex;
 }> {
@@ -27,7 +31,10 @@ async function deployFixture(): Promise<{
   const encryptSingleValue = await factory.deploy();
   const encryptSingleValueAddress = (await encryptSingleValue.getAddress()) as Hex;
 
-  return { encryptSingleValue, encryptSingleValueAddress };
+  return {
+    encryptSingleValue,
+    encryptSingleValueAddress,
+  };
 }
 
 /**
@@ -48,13 +55,16 @@ describe('EncryptSingleValue', function () {
 
     const suiteSigners = await getSigners(connection);
     const suiteAccounts = getAccounts();
-    signers = { owner: suiteSigners.alice, alice: suiteSigners.bob };
+    signers = {
+      owner: suiteSigners.alice,
+      alice: suiteSigners.bob,
+    };
     accounts = { alice: suiteAccounts.bob };
   });
 
   beforeEach(async function () {
     // Deploy a new contract each time we run a new test
-    const deployment = await deployFixture();
+    const deployment = await _deployFixture();
     contractAddress = deployment.encryptSingleValueAddress;
     contract = deployment.encryptSingleValue;
   });

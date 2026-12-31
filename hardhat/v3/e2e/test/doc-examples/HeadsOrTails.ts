@@ -1,8 +1,7 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
+import type { HeadsOrTails, HeadsOrTails__factory } from '../../types/ethers-contracts/index.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { HeadsOrTails, HeadsOrTails__factory } from '../../types/ethers-contracts/index.ts';
 import { requireReceipt } from '../utils/receipts.ts';
 import { getSigners } from '../utils/signers.ts';
 
@@ -10,12 +9,20 @@ const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
 type Hex = `0x${string}`;
-// The doc example's cast (accounts #0, #1, #2).
-type Signers = { owner: HardhatEthersSigner; alice: HardhatEthersSigner; bob: HardhatEthersSigner };
-// ethers' receipt type, named through the contract so `ethers` stays an indirect dependency of the suite.
+/**
+ * The doc example's cast (accounts #0, #1, #2).
+ */
+type Signers = {
+  owner: HardhatEthersSigner;
+  alice: HardhatEthersSigner;
+  bob: HardhatEthersSigner;
+};
+/**
+ * ethers' receipt type, named through the contract so `ethers` stays an indirect dependency of the suite.
+ */
 type Receipt = NonNullable<Awaited<ReturnType<Awaited<ReturnType<HeadsOrTails['headsOrTails']>>['wait']>>>;
 
-async function deployFixture(): Promise<{
+async function _deployFixture(): Promise<{
   readonly headsOrTails: HeadsOrTails;
   readonly headsOrTailsAddress: Hex;
 }> {
@@ -24,13 +31,18 @@ async function deployFixture(): Promise<{
   const headsOrTails = await factory.deploy();
   const headsOrTailsAddress = (await headsOrTails.getAddress()) as Hex;
 
-  return { headsOrTails, headsOrTailsAddress };
+  return {
+    headsOrTails,
+    headsOrTailsAddress,
+  };
 }
 
-// `KMSInvalidSigner` is declared by `KMSVerifier`, a stack contract this suite never deploys, so there
-// is no contract instance to hand chai. Declaring the one error signature is enough for it to match the
-// revert data — it only needs something that can decode the error.
-const kmsVerifier = (): { interface: InstanceType<typeof ethers.Interface> } => ({
+/**
+ * `KMSInvalidSigner` is declared by `KMSVerifier`, a stack contract this suite never deploys, so there
+ * is no contract instance to hand chai. Declaring the one error signature is enough for it to match the
+ * revert data — it only needs something that can decode the error.
+ */
+const _kmsVerifier = (): { interface: InstanceType<typeof ethers.Interface> } => ({
   interface: new ethers.Interface(['error KMSInvalidSigner(address invalidSigner)']),
 });
 
@@ -46,7 +58,7 @@ const kmsVerifier = (): { interface: InstanceType<typeof ethers.Interface> } => 
  * depends on the protocol line (a strict parser refuses it before any signature is checked), so this test does
  * not rely on it: a corrupted signature is refused as `KMSInvalidSigner` by every line.
  */
-function withCorruptedFirstSignature(decryptionProof: string): string {
+function _withCorruptedFirstSignature(decryptionProof: string): string {
   const at = 2 + 2 * 64; // '0x', then byte 64 as two hex characters
   const flipped = (parseInt(decryptionProof.slice(at, at + 2), 16) ^ 0xff).toString(16).padStart(2, '0');
   return decryptionProof.slice(0, at) + flipped + decryptionProof.slice(at + 2);
@@ -73,7 +85,11 @@ describe('HeadsOrTails', function () {
     }
 
     const suiteSigners = await getSigners(connection);
-    signers = { owner: suiteSigners.alice, alice: suiteSigners.bob, bob: suiteSigners.carol };
+    signers = {
+      owner: suiteSigners.alice,
+      alice: suiteSigners.bob,
+      bob: suiteSigners.carol,
+    };
 
     playerA = signers.alice;
     playerB = signers.bob;
@@ -81,7 +97,7 @@ describe('HeadsOrTails', function () {
 
   beforeEach(async function () {
     // Deploy a new contract each time we run a new test
-    const deployment = await deployFixture();
+    const deployment = await _deployFixture();
     contractAddress = deployment.headsOrTailsAddress;
     contract = deployment.headsOrTails;
   });
@@ -195,9 +211,9 @@ describe('HeadsOrTails', function () {
       contract.recordAndVerifyWinner(
         gameCreatedEvent.gameId,
         checkSignaturesArgs.abiEncodedCleartexts,
-        withCorruptedFirstSignature(checkSignaturesArgs.decryptionProof),
+        _withCorruptedFirstSignature(checkSignaturesArgs.decryptionProof),
       ),
-    ).to.be.revertedWithCustomError(kmsVerifier(), 'KMSInvalidSigner');
+    ).to.be.revertedWithCustomError(_kmsVerifier(), 'KMSInvalidSigner');
   });
 
   // ❌ The test must fail if a malicious operator attempts to use a decryption proof
@@ -225,7 +241,7 @@ describe('HeadsOrTails', function () {
         forgedABIEncodedClearValues,
         checkSignaturesArgs.decryptionProof,
       ),
-    ).to.be.revertedWithCustomError(kmsVerifier(), 'KMSInvalidSigner');
+    ).to.be.revertedWithCustomError(_kmsVerifier(), 'KMSInvalidSigner');
   });
 
   // ❌ Two games (Game1 and Game2) are played between playerA and playerB.
@@ -249,6 +265,6 @@ describe('HeadsOrTails', function () {
         checkSignaturesArgs2.abiEncodedCleartexts,
         checkSignaturesArgs2.decryptionProof,
       ),
-    ).to.be.revertedWithCustomError(kmsVerifier(), 'KMSInvalidSigner');
+    ).to.be.revertedWithCustomError(_kmsVerifier(), 'KMSInvalidSigner');
   });
 });

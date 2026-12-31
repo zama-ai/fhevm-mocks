@@ -1,16 +1,16 @@
+import type { FHECounterUserDecrypt, FHECounterUserDecrypt__factory } from '../../types/ethers-contracts/index.ts';
+import type { Accounts, Signers } from '../utils/signers.ts';
 import { timestampNow } from '@fhevm/hardhat-plugin-v3';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { FHECounterUserDecrypt, FHECounterUserDecrypt__factory } from '../../types/ethers-contracts/index.ts';
-import { type Accounts, type Signers, getAccounts, getSigners } from '../utils/signers.ts';
+import { getAccounts, getSigners } from '../utils/signers.ts';
 
 const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
 type Hex = `0x${string}`;
 
-async function deployFixture(): Promise<{
+async function _deployFixture(): Promise<{
   readonly fheCounterContract: FHECounterUserDecrypt;
   readonly fheCounterContractAddress: Hex;
 }> {
@@ -18,7 +18,10 @@ async function deployFixture(): Promise<{
   const fheCounterContract = (await factory.deploy()) as FHECounterUserDecrypt;
   const fheCounterContractAddress = (await fheCounterContract.getAddress()) as Hex;
 
-  return { fheCounterContract, fheCounterContractAddress };
+  return {
+    fheCounterContract,
+    fheCounterContractAddress,
+  };
 }
 
 describe('FHECounterUserDecrypt', function () {
@@ -38,7 +41,7 @@ describe('FHECounterUserDecrypt', function () {
       throw new Error(`This hardhat test suite can only run on a cleartext node`);
     }
 
-    ({ fheCounterContract, fheCounterContractAddress } = await deployFixture());
+    ({ fheCounterContract, fheCounterContractAddress } = await _deployFixture());
   });
 
   it('increment the counter by 1 multiple times - userDecrypt multiple values', async function () {
@@ -89,8 +92,14 @@ describe('FHECounterUserDecrypt', function () {
     // Test multiple decryptions — results come back positionally, in pair order.
     const [decrypted1, decrypted2] = await fhevm.client.decryptValuesFromPairs({
       pairs: [
-        { encryptedValue: encryptedCountAfterInc1, contractAddress: fheCounterContractAddress },
-        { encryptedValue: encryptedCountAfterInc2, contractAddress: fheCounterContractAddress },
+        {
+          encryptedValue: encryptedCountAfterInc1,
+          contractAddress: fheCounterContractAddress,
+        },
+        {
+          encryptedValue: encryptedCountAfterInc2,
+          contractAddress: fheCounterContractAddress,
+        },
       ],
       transportKeyPair: transportKeyPairAlice,
       signedPermit: signedPermitAlice,
@@ -119,7 +128,7 @@ describe('FHECounterUserDecrypt', function () {
     const encryptedCount = (await fheCounterContract.getCount()) as Hex;
 
     // Let the wall clock move to a later second than the block of the increment.
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await new Promise<void>((resolve: () => void) => setTimeout(resolve, 1500));
 
     const clearCount = await fhevm.helpers.decryptUint32({
       euint32: encryptedCount,

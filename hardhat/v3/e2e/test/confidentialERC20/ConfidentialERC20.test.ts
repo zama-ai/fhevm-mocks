@@ -1,11 +1,11 @@
 /* eslint-disable no-unexpected-multiline */
+import type { TestConfidentialERC20Mintable } from '../../types/ethers-contracts/index.ts';
+import type { Signers } from '../utils/signers.ts';
 import { timestampNow } from '@fhevm/hardhat-plugin-v3';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { TestConfidentialERC20Mintable } from '../../types/ethers-contracts/index.ts';
 import { expectRejectedWith } from '../utils/expect.ts';
-import { type Signers, accountFor, getSigners } from '../utils/signers.ts';
+import { accountFor, getSigners } from '../utils/signers.ts';
 import {
   deployConfidentialERC20Fixture,
   userDecryptAllowance,
@@ -17,10 +17,11 @@ const { fhevm } = connection;
 
 type Hex = `0x${string}`;
 
-function escapeRegExp(text: string): string {
+function _escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// eslint-disable-next-line max-lines-per-function
 describe('ConfidentialERC20', function () {
   // @dev The placeholder is type(uint256).max --> 2**256 - 1.
   const PLACEHOLDER = 2n ** 256n - 1n;
@@ -28,15 +29,26 @@ describe('ConfidentialERC20', function () {
   let confidentialERC20: TestConfidentialERC20Mintable;
   let confidentialERC20Address: Hex;
 
-  // One euint64 input for `user`; `handles` is `Hex[]`, so the single handle is narrowed here once.
-  async function encrypt64(user: Hex, value: number | bigint): Promise<{ handle: Hex; inputProof: Hex }> {
+  /**
+   * One euint64 input for `user`; `handles` is `Hex[]`, so the single handle is narrowed here once.
+   */
+  async function encrypt64(
+    user: Hex,
+    value: number | bigint,
+  ): Promise<{
+    handle: Hex;
+    inputProof: Hex;
+  }> {
     const encrypted = await fhevm.helpers.encryptUint64({
       value: value,
       contractAddress: confidentialERC20Address,
       userAddress: user,
     });
     const handle = encrypted.externalEuint64;
-    return { handle, inputProof: encrypted.inputProof };
+    return {
+      handle,
+      inputProof: encrypted.inputProof,
+    };
   }
 
   before(async function () {
@@ -44,12 +56,12 @@ describe('ConfidentialERC20', function () {
   });
 
   beforeEach(async function () {
-    const contract = await deployConfidentialERC20Fixture(
-      signers.alice,
-      'Naraggara',
-      'NARA',
-      await signers.alice.getAddress(),
-    );
+    const contract = await deployConfidentialERC20Fixture({
+      account: signers.alice,
+      name: 'Naraggara',
+      symbol: 'NARA',
+      ownerAddress: await signers.alice.getAddress(),
+    });
     confidentialERC20Address = (await contract.getAddress()) as Hex;
     confidentialERC20 = contract;
   });
@@ -150,7 +162,12 @@ describe('ConfidentialERC20', function () {
 
     // @dev The allowance amount is set to be equal to the transfer amount.
     expect(
-      await userDecryptAllowance(signers.alice, signers.bob, confidentialERC20, confidentialERC20Address),
+      await userDecryptAllowance({
+        account: signers.alice,
+        spender: signers.bob,
+        token: confidentialERC20,
+        tokenAddress: confidentialERC20Address,
+      }),
     ).to.equal(transferAmount);
 
     const bobErc20 = confidentialERC20.connect(signers.bob);
@@ -194,7 +211,12 @@ describe('ConfidentialERC20', function () {
 
     // Verify Alice's allowance is 0
     expect(
-      await userDecryptAllowance(signers.alice, signers.bob, confidentialERC20, confidentialERC20Address),
+      await userDecryptAllowance({
+        account: signers.alice,
+        spender: signers.bob,
+        token: confidentialERC20,
+        tokenAddress: confidentialERC20Address,
+      }),
     ).to.equal(0);
   });
 
@@ -234,12 +256,17 @@ describe('ConfidentialERC20', function () {
 
     await expectRejectedWith(
       fhevm.client.decryptValuesFromPairs({
-        pairs: [{ encryptedValue: allowanceHandleAlice, contractAddress: confidentialERC20Address }],
+        pairs: [
+          {
+            encryptedValue: allowanceHandleAlice,
+            contractAddress: confidentialERC20Address,
+          },
+        ],
         transportKeyPair: transportKeyPairCarol,
         signedPermit: signedPermitCarol,
       }),
       new RegExp(
-        escapeRegExp(`User ${signers.carol.address} is not authorized to decrypt handle ${allowanceHandleAlice}!`),
+        _escapeRegExp(`User ${signers.carol.address} is not authorized to decrypt handle ${allowanceHandleAlice}!`),
       ),
     );
   });
@@ -271,12 +298,17 @@ describe('ConfidentialERC20', function () {
 
     await expectRejectedWith(
       fhevm.client.decryptValuesFromPairs({
-        pairs: [{ encryptedValue: balanceHandleAlice, contractAddress: confidentialERC20Address }],
+        pairs: [
+          {
+            encryptedValue: balanceHandleAlice,
+            contractAddress: confidentialERC20Address,
+          },
+        ],
         transportKeyPair: transportKeyPairBob,
         signedPermit: signedPermitBob,
       }),
       new RegExp(
-        escapeRegExp(`User ${signers.bob.address} is not authorized to decrypt handle ${balanceHandleAlice}!`),
+        _escapeRegExp(`User ${signers.bob.address} is not authorized to decrypt handle ${balanceHandleAlice}!`),
       ),
     );
   });

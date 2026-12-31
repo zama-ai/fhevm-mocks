@@ -1,10 +1,10 @@
-import { type HardhatFhevmRuntimeEnvironment, timestampNow } from '@fhevm/hardhat-plugin-v3';
+import type { HardhatFhevmRuntimeEnvironment } from '@fhevm/hardhat-plugin-v3';
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
+import type { LocalAccount } from 'viem';
+import type { DecryptMultipleValues, DecryptMultipleValues__factory } from '../../types/ethers-contracts/index.ts';
+import { timestampNow } from '@fhevm/hardhat-plugin-v3';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-import type { LocalAccount } from 'viem';
-
-import type { DecryptMultipleValues, DecryptMultipleValues__factory } from '../../types/ethers-contracts/index.ts';
 import { getAccounts, getSigners } from '../utils/signers.ts';
 
 const connection = await network.getOrCreate();
@@ -12,12 +12,17 @@ const { ethers } = connection;
 
 type Hex = `0x${string}`;
 
-// The doc example's cast: `owner` deploys, `alice` is the user (accounts #0 and #1); the user's viem
-// account signs the decryption permit.
-type Signers = { owner: HardhatEthersSigner; alice: HardhatEthersSigner };
+/**
+ * The doc example's cast: `owner` deploys, `alice` is the user (accounts #0 and #1); the user's viem
+ * account signs the decryption permit.
+ */
+type Signers = {
+  owner: HardhatEthersSigner;
+  alice: HardhatEthersSigner;
+};
 type Accounts = { alice: LocalAccount };
 
-async function deployFixture(): Promise<{
+async function _deployFixture(): Promise<{
   readonly decryptMultipleValues: DecryptMultipleValues;
   readonly decryptMultipleValuesAddress: Hex;
 }> {
@@ -26,7 +31,10 @@ async function deployFixture(): Promise<{
   const decryptMultipleValues = await factory.deploy();
   const decryptMultipleValuesAddress = (await decryptMultipleValues.getAddress()) as Hex;
 
-  return { decryptMultipleValues, decryptMultipleValuesAddress };
+  return {
+    decryptMultipleValues,
+    decryptMultipleValuesAddress,
+  };
 }
 
 /**
@@ -47,13 +55,16 @@ describe('DecryptMultipleValues', function () {
 
     const suiteSigners = await getSigners(connection);
     const suiteAccounts = getAccounts();
-    signers = { owner: suiteSigners.alice, alice: suiteSigners.bob };
+    signers = {
+      owner: suiteSigners.alice,
+      alice: suiteSigners.bob,
+    };
     accounts = { alice: suiteAccounts.bob };
   });
 
   beforeEach(async function () {
     // Deploy a new contract each time we run a new test
-    const deployment = await deployFixture();
+    const deployment = await _deployFixture();
     contractAddress = deployment.decryptMultipleValuesAddress;
     contract = deployment.decryptMultipleValues;
   });
@@ -93,9 +104,18 @@ describe('DecryptMultipleValues', function () {
     // by handle.
     const [clearBool, clearUint32, clearUint64] = await fhevm.client.decryptValuesFromPairs({
       pairs: [
-        { encryptedValue: encryptedBool, contractAddress },
-        { encryptedValue: encryptedUint32, contractAddress },
-        { encryptedValue: encryptedUint64, contractAddress },
+        {
+          encryptedValue: encryptedBool,
+          contractAddress,
+        },
+        {
+          encryptedValue: encryptedUint32,
+          contractAddress,
+        },
+        {
+          encryptedValue: encryptedUint64,
+          contractAddress,
+        },
       ],
       transportKeyPair: aliceTransportKeyPair,
       signedPermit: aliceSignedPermit,

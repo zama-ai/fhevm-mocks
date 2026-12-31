@@ -1,31 +1,40 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
-import { network } from 'hardhat';
-
 import type { IConfidentialERC20, TestConfidentialERC20Mintable } from '../../types/ethers-contracts/index.ts';
+import { network } from 'hardhat';
 
 const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
-type Hex = `0x${string}`;
+export type Hex = `0x${string}`;
+
+export type DeployConfidentialERC20FixtureParameters = {
+  readonly account: HardhatEthersSigner;
+  readonly name: string;
+  readonly symbol: string;
+  readonly ownerAddress: string;
+};
 
 export async function deployConfidentialERC20Fixture(
-  account: HardhatEthersSigner,
-  name: string,
-  symbol: string,
-  ownerAddress: string,
+  params: DeployConfidentialERC20FixtureParameters,
 ): Promise<TestConfidentialERC20Mintable> {
+  const { account, name, symbol, ownerAddress } = params;
+
   const contractFactory = await ethers.getContractFactory('TestConfidentialERC20Mintable');
   const contract = await contractFactory.connect(account).deploy(name, symbol, ownerAddress);
   await contract.waitForDeployment();
   return contract;
 }
 
-export async function userDecryptAllowance(
-  account: HardhatEthersSigner,
-  spender: HardhatEthersSigner,
-  token: IConfidentialERC20,
-  tokenAddress: Hex,
-): Promise<bigint> {
+export type UserDecryptAllowanceParameters = {
+  readonly account: HardhatEthersSigner;
+  readonly spender: HardhatEthersSigner;
+  readonly token: IConfidentialERC20;
+  readonly tokenAddress: Hex;
+};
+
+export async function userDecryptAllowance(params: UserDecryptAllowanceParameters): Promise<bigint> {
+  const { account, spender, token, tokenAddress } = params;
+
   const allowanceHandle = (await token.allowance(account, spender)) as Hex;
   return fhevm.helpers.decryptUint64({
     euint64: allowanceHandle,

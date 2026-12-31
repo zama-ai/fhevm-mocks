@@ -1,8 +1,8 @@
+import type { FHECounterPublicDecrypt, FHECounterPublicDecrypt__factory } from '../../types/ethers-contracts/index.ts';
+import type { Signers } from '../utils/signers.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { FHECounterPublicDecrypt, FHECounterPublicDecrypt__factory } from '../../types/ethers-contracts/index.ts';
-import { type Signers, getSigners } from '../utils/signers.ts';
+import { getSigners } from '../utils/signers.ts';
 
 // One connection per run, shared with every other test file (`getOrCreate`), as v2 had one network
 // per run; `--network` selects it.
@@ -11,7 +11,7 @@ const { ethers, fhevm } = connection;
 
 type Hex = `0x${string}`;
 
-async function deployFixture(): Promise<{
+async function _deployFixture(): Promise<{
   readonly fheCounterContract: FHECounterPublicDecrypt;
   readonly fheCounterContractAddress: Hex;
 }> {
@@ -19,7 +19,10 @@ async function deployFixture(): Promise<{
   const fheCounterContract = (await factory.deploy()) as FHECounterPublicDecrypt;
   const fheCounterContractAddress = (await fheCounterContract.getAddress()) as Hex;
 
-  return { fheCounterContract, fheCounterContractAddress };
+  return {
+    fheCounterContract,
+    fheCounterContractAddress,
+  };
 }
 
 describe('FHECounterPublicDecrypt', function () {
@@ -36,18 +39,26 @@ describe('FHECounterPublicDecrypt', function () {
     if (!fhevm.isCleartext) {
       throw new Error(`This hardhat test suite can only run on a cleartext node`);
     }
-    ({ fheCounterContract, fheCounterContractAddress } = await deployFixture());
+    ({ fheCounterContract, fheCounterContractAddress } = await _deployFixture());
   });
 
-  // Encrypts one euint32 for alice. A single value, so this is `helpers`: the handle comes back
-  // already named `externalEuint32`, with no array to index and nothing to narrow.
-  async function encryptOne32(value: number): Promise<{ handle: Hex; inputProof: Hex }> {
+  /**
+   * Encrypts one euint32 for alice. A single value, so this is `helpers`: the handle comes back
+   * already named `externalEuint32`, with no array to index and nothing to narrow.
+   */
+  async function encryptOne32(value: number): Promise<{
+    handle: Hex;
+    inputProof: Hex;
+  }> {
     const encrypted = await fhevm.helpers.encryptUint32({
       value,
       contractAddress: fheCounterContractAddress,
       userAddress: signers.alice.address,
     });
-    return { handle: encrypted.externalEuint32, inputProof: encrypted.inputProof };
+    return {
+      handle: encrypted.externalEuint32,
+      inputProof: encrypted.inputProof,
+    };
   }
 
   it('encrypted count should be uninitialized after deployment', async function () {

@@ -1,12 +1,12 @@
 /* eslint-disable no-unexpected-multiline */
+import type { TestConfidentialERC20Votes } from '../../types/ethers-contracts/index.ts';
+import type { Signers } from '../utils/signers.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { TestConfidentialERC20Votes } from '../../types/ethers-contracts/index.ts';
 import { userDecryptBalance } from '../confidentialERC20/ConfidentialERC20.fixture.ts';
 import { waitNBlocks } from '../utils/blocks.ts';
 import { expectRejectedWith } from '../utils/expect.ts';
-import { type Signers, getSigners } from '../utils/signers.ts';
+import { getSigners } from '../utils/signers.ts';
 import {
   deployConfidentialERC20Votes,
   userDecryptCurrentVotes,
@@ -22,6 +22,7 @@ const { parseUnits } = ethers;
 type Hex = `0x${string}`;
 
 // `handles` is `Hex[]`: the first handle, or a loud failure.
+// eslint-disable-next-line max-lines-per-function
 describe('ConfidentialERC20Votes', function () {
   // @dev The placeholder is type(uint256).max --> 2**256 - 1.
   const PLACEHOLDER = 2n ** 256n - 1n;
@@ -81,22 +82,22 @@ describe('ConfidentialERC20Votes', function () {
     await waitNBlocks(connection, 1);
 
     expect(
-      await userDecryptPriorVotes(
-        signers.bob,
-        latestBlockNumber,
+      await userDecryptPriorVotes({
+        account: signers.bob,
+        blockNumber: latestBlockNumber,
         confidentialERC20Votes,
         confidentialERC20VotesAddress,
-      ),
+      }),
     ).to.equal(parseUnits(String(10_000_000), 6));
 
     // Verify the two functions return the same.
     expect(
-      await userDecryptPriorVotes(
-        signers.bob,
-        latestBlockNumber,
+      await userDecryptPriorVotes({
+        account: signers.bob,
+        blockNumber: latestBlockNumber,
         confidentialERC20Votes,
         confidentialERC20VotesAddress,
-      ),
+      }),
     ).to.equal(await userDecryptCurrentVotes(signers.bob, confidentialERC20Votes, confidentialERC20VotesAddress));
   });
 
@@ -125,22 +126,22 @@ describe('ConfidentialERC20Votes', function () {
     await waitNBlocks(connection, 1);
 
     expect(
-      await userDecryptPriorVotes(
-        signers.bob,
-        latestBlockNumber,
+      await userDecryptPriorVotes({
+        account: signers.bob,
+        blockNumber: latestBlockNumber,
         confidentialERC20Votes,
         confidentialERC20VotesAddress,
-      ),
+      }),
     ).to.equal(parseUnits(String(10_000_000), 6));
 
     // Verify the two functions return the same.
     expect(
-      await userDecryptPriorVotes(
-        signers.bob,
-        latestBlockNumber,
+      await userDecryptPriorVotes({
+        account: signers.bob,
+        blockNumber: latestBlockNumber,
         confidentialERC20Votes,
         confidentialERC20VotesAddress,
-      ),
+      }),
     ).to.equal(await userDecryptCurrentVotes(signers.bob, confidentialERC20Votes, confidentialERC20VotesAddress));
   });
 
@@ -152,12 +153,12 @@ describe('ConfidentialERC20Votes', function () {
     await waitNBlocks(connection, 1);
 
     expect(
-      await userDecryptPriorVotes(
-        signers.alice,
-        latestBlockNumber,
+      await userDecryptPriorVotes({
+        account: signers.alice,
+        blockNumber: latestBlockNumber,
         confidentialERC20Votes,
         confidentialERC20VotesAddress,
-      ),
+      }),
     ).to.equal(parseUnits(String(10_000_000), 6));
 
     const transferAmount = parseUnits(String(10_000_000), 6);
@@ -181,12 +182,12 @@ describe('ConfidentialERC20Votes', function () {
     await waitNBlocks(connection, 1);
 
     expect(
-      await userDecryptPriorVotes(
-        signers.alice,
-        latestBlockNumber,
+      await userDecryptPriorVotes({
+        account: signers.alice,
+        blockNumber: latestBlockNumber,
         confidentialERC20Votes,
         confidentialERC20VotesAddress,
-      ),
+      }),
     ).to.equal(0);
   });
 
@@ -341,21 +342,21 @@ describe('ConfidentialERC20Votes', function () {
     await waitNBlocks(connection, 1);
 
     expect(
-      await userDecryptPriorVotes(
-        signers.dave,
-        firstCheckPointBlockNumber,
+      await userDecryptPriorVotes({
+        account: signers.dave,
+        blockNumber: firstCheckPointBlockNumber,
         confidentialERC20Votes,
         confidentialERC20VotesAddress,
-      ),
+      }),
     ).to.be.equal(parseUnits(String(1_000_000), 6));
 
     expect(
-      await userDecryptPriorVotes(
-        signers.dave,
-        secondCheckPointBlockNumber,
+      await userDecryptPriorVotes({
+        account: signers.dave,
+        blockNumber: secondCheckPointBlockNumber,
         confidentialERC20Votes,
         confidentialERC20VotesAddress,
-      ),
+      }),
     ).to.be.equal(parseUnits(String(2_000_000), 6));
   });
 
@@ -465,21 +466,21 @@ describe('ConfidentialERC20Votes', function () {
       if (blockNumber === undefined) throw new Error(`no block number #${String(i)}`);
       if (blockNumber % 2 === 0) {
         expect(
-          await userDecryptPriorVotes(
-            startWithAlice ? signers.alice : signers.carol,
+          await userDecryptPriorVotes({
+            account: startWithAlice ? signers.alice : signers.carol,
             blockNumber,
             confidentialERC20Votes,
             confidentialERC20VotesAddress,
-          ),
+          }),
         ).to.be.eq(parseUnits(String(10_000_000), 6));
       } else {
         expect(
-          await userDecryptPriorVotes(
-            startWithAlice ? signers.carol : signers.alice,
+          await userDecryptPriorVotes({
+            account: startWithAlice ? signers.carol : signers.alice,
             blockNumber,
             confidentialERC20Votes,
             confidentialERC20VotesAddress,
-          ),
+          }),
         ).to.be.eq(parseUnits(String(10_000_000), 6));
       }
       i++;
@@ -540,12 +541,12 @@ describe('ConfidentialERC20Votes', function () {
     ).to.equal(parseUnits(String(10_000_000), 6));
 
     expect(
-      await userDecryptPriorVotes(
-        signers.carol,
-        latestBlockNumber,
+      await userDecryptPriorVotes({
+        account: signers.carol,
+        blockNumber: latestBlockNumber,
         confidentialERC20Votes,
         confidentialERC20VotesAddress,
-      ),
+      }),
     ).to.equal(await userDecryptCurrentVotes(signers.carol, confidentialERC20Votes, confidentialERC20VotesAddress));
   });
 });

@@ -100,7 +100,7 @@ type FhetestDeployment = {
 /**
  * The FHETest deployment of the group on the chain, from fhetest-deployments.json. Fails when the file has none.
  */
-function fhetestDeployment(chainId: number): FhetestDeployment {
+function _fhetestDeployment(chainId: number): FhetestDeployment {
   const document = JSON.parse(readFileSync(DEPLOYMENTS_FILE, 'utf8')) as {
     readonly networks: Readonly<Record<string, Readonly<Record<string, FhetestDeployment>>>>;
   };
@@ -117,7 +117,7 @@ function fhetestDeployment(chainId: number): FhetestDeployment {
  * Whether the error of a call says the contract reverted. A timeout, a rate limit or a network error is not a
  * revert: it would make a refused forged proof pass for the wrong reason.
  */
-function isRevert(error: unknown): boolean {
+function _isRevert(error: unknown): boolean {
   if (!(error instanceof BaseError)) return false;
 
   const reverted = error.walk((cause: unknown) => cause instanceof ContractFunctionRevertedError);
@@ -133,7 +133,7 @@ type ReadHandlesInput = {
 /**
  * The handle that FHETest holds for the sender, for each seeded type, in the order of SEEDED_VALUES.
  */
-async function readHandles(input: ReadHandlesInput): Promise<readonly Hex[]> {
+async function _readHandles(input: ReadHandlesInput): Promise<readonly Hex[]> {
   const handles: Hex[] = [];
 
   for (const seeded of SEEDED_VALUES) {
@@ -153,7 +153,7 @@ async function readHandles(input: ReadHandlesInput): Promise<readonly Hex[]> {
 /**
  * The clear value of the SDK as the test compares it: an address in lower case.
  */
-function comparable(value: unknown): unknown {
+function _comparable(value: unknown): unknown {
   return typeof value === 'string' ? value.toLowerCase() : value;
 }
 
@@ -177,8 +177,8 @@ describe('BNB Smart Chain testnet: FHETest, read only', function () {
 
     expect(chainId, 'run with --network bscTestnet').to.equal(bscTestnet.id);
 
-    deployment = fhetestDeployment(chainId);
-    handles = await readHandles({
+    deployment = _fhetestDeployment(chainId);
+    handles = await _readHandles({
       publicClient,
       deployment,
     });
@@ -232,8 +232,8 @@ describe('BNB Smart Chain testnet: FHETest, read only', function () {
       encryptedValues: handles,
     });
 
-    expect(result.clearValues.map((value: ClearValue) => comparable(value.value))).to.deep.equal(
-      SEEDED_VALUES.map((seeded: SeededValue) => comparable(seeded.clear)),
+    expect(result.clearValues.map((value: ClearValue) => _comparable(value.value))).to.deep.equal(
+      SEEDED_VALUES.map((seeded: SeededValue) => _comparable(seeded.clear)),
     );
 
     // FHETest.verify runs FHE.checkSignatures: the KMS verifier on chain 97 checks the proof. A call, not a
@@ -271,6 +271,6 @@ describe('BNB Smart Chain testnet: FHETest, read only', function () {
     }
 
     expect(failure, 'verify with a forged clear value must fail').to.not.equal(undefined);
-    expect(isRevert(failure), `verify with a forged clear value must revert, not: ${String(failure)}`).to.equal(true);
+    expect(_isRevert(failure), `verify with a forged clear value must revert, not: ${String(failure)}`).to.equal(true);
   });
 });

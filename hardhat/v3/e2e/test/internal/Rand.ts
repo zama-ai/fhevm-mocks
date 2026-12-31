@@ -1,12 +1,12 @@
+import type { Rand } from '../../types/ethers-contracts/index.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { Rand } from '../../types/ethers-contracts/index.ts';
 import { deployRandFixture } from './Rand.fixture.ts';
 
 // The v2 file minus its `it.skip` snapshot test (skipped upstream too, and bound to mocha's `this`).
 const { fhevm } = await network.getOrCreate();
 
+// eslint-disable-next-line max-lines-per-function
 describe('Rand', function () {
   let randContract: Rand;
 

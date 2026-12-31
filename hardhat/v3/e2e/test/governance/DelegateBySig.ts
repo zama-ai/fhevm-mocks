@@ -1,7 +1,6 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
-import { network } from 'hardhat';
-
 import type { ConfidentialERC20Votes } from '../../types/ethers-contracts/index.ts';
+import { network } from 'hardhat';
 
 const { ethers } = await network.getOrCreate();
 

@@ -1,10 +1,9 @@
 /* eslint-disable no-unexpected-multiline */
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
+import type { LocalAccount } from 'viem';
+import type { SmartWalletWithDelegation, TestConfidentialERC20Mintable } from '../../types/ethers-contracts/index.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-import type { LocalAccount } from 'viem';
-
-import type { SmartWalletWithDelegation, TestConfidentialERC20Mintable } from '../../types/ethers-contracts/index.ts';
 import { deployConfidentialERC20Fixture } from '../confidentialERC20/ConfidentialERC20.fixture.ts';
 import { waitNBlocks } from '../utils/blocks.ts';
 import { expectRejectedWith } from '../utils/expect.ts';
@@ -17,7 +16,7 @@ import { accountFor, getSigners } from '../utils/signers.ts';
 const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
-type Hex = `0x${string}`;
+export type Hex = `0x${string}`;
 
 export async function timestampNowAdjusted(): Promise<number> {
   const blockTimestamp: number | undefined = (await ethers.provider.getBlock('latest'))?.timestamp;
@@ -60,7 +59,12 @@ export const delegatedUserDecryptSingleHandle = async (
   });
 
   const [decrypted] = await fhevm.client.decryptValuesFromPairs({
-    pairs: [{ encryptedValue: handle, contractAddress }],
+    pairs: [
+      {
+        encryptedValue: handle,
+        contractAddress,
+      },
+    ],
     transportKeyPair,
     signedPermit,
   });
@@ -87,12 +91,12 @@ describe('Delegated user decryption (ConfidentialERC20)', function () {
 
   beforeEach(async function () {
     // Deploy token
-    token = await deployConfidentialERC20Fixture(
-      signers.alice,
-      'Zama Confidential Token',
-      'ZAMA',
-      await signers.alice.getAddress(),
-    );
+    token = await deployConfidentialERC20Fixture({
+      account: signers.alice,
+      name: 'Zama Confidential Token',
+      symbol: 'ZAMA',
+      ownerAddress: await signers.alice.getAddress(),
+    });
     tokenAddress = (await token.getAddress()) as Hex;
 
     // Deploy SmartWalletWithDelegation with Bob as the owner.

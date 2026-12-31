@@ -1,13 +1,12 @@
 /* eslint-disable no-unexpected-multiline */
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
-import { network } from 'hardhat';
-
 import type { TestConfidentialERC20Votes } from '../../types/ethers-contracts/index.ts';
+import { network } from 'hardhat';
 
 const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
-type Hex = `0x${string}`;
+export type Hex = `0x${string}`;
 
 export async function deployConfidentialERC20Votes(account: HardhatEthersSigner): Promise<TestConfidentialERC20Votes> {
   const contractFactory = await ethers.getContractFactory('TestConfidentialERC20Votes');
@@ -24,14 +23,19 @@ export async function deployConfidentialERC20Votes(account: HardhatEthersSigner)
   return contract;
 }
 
-export async function transferTokensAndDelegate(
-  owner: HardhatEthersSigner,
-  delegator: HardhatEthersSigner,
-  delegateeAddress: string,
-  transferAmount: bigint,
-  confidentialERC20Votes: TestConfidentialERC20Votes,
-  confidentialERC20VotesAddress: Hex,
-): Promise<void> {
+export type TransferTokensAndDelegateParameters = {
+  readonly owner: HardhatEthersSigner;
+  readonly delegator: HardhatEthersSigner;
+  readonly delegateeAddress: string;
+  readonly transferAmount: bigint;
+  readonly confidentialERC20Votes: TestConfidentialERC20Votes;
+  readonly confidentialERC20VotesAddress: Hex;
+};
+
+export async function transferTokensAndDelegate(params: TransferTokensAndDelegateParameters): Promise<void> {
+  const { owner, delegator, delegateeAddress, transferAmount, confidentialERC20Votes, confidentialERC20VotesAddress } =
+    params;
+
   const encryptedTransferAmount = await fhevm.helpers.encryptUint64({
     value: transferAmount,
     contractAddress: confidentialERC20VotesAddress,
@@ -65,12 +69,16 @@ export async function userDecryptCurrentVotes(
   });
 }
 
-export async function userDecryptPriorVotes(
-  account: HardhatEthersSigner,
-  blockNumber: number,
-  confidentialERC20Votes: TestConfidentialERC20Votes,
-  confidentialERC20VotesAddress: Hex,
-): Promise<bigint> {
+export type UserDecryptPriorVotesParameters = {
+  readonly account: HardhatEthersSigner;
+  readonly blockNumber: number;
+  readonly confidentialERC20Votes: TestConfidentialERC20Votes;
+  readonly confidentialERC20VotesAddress: Hex;
+};
+
+export async function userDecryptPriorVotes(params: UserDecryptPriorVotesParameters): Promise<bigint> {
+  const { account, blockNumber, confidentialERC20Votes, confidentialERC20VotesAddress } = params;
+
   const voteHandle = (await confidentialERC20Votes.getPriorVotes(await account.getAddress(), blockNumber)) as Hex;
   return fhevm.helpers.decryptUint64({
     euint64: voteHandle,

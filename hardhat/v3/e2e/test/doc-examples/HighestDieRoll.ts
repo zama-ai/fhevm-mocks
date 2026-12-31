@@ -1,8 +1,7 @@
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
+import type { HighestDieRoll, HighestDieRoll__factory } from '../../types/ethers-contracts/index.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { HighestDieRoll, HighestDieRoll__factory } from '../../types/ethers-contracts/index.ts';
 import { requireReceipt } from '../utils/receipts.ts';
 import { getSigners } from '../utils/signers.ts';
 
@@ -10,12 +9,20 @@ const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
 type Hex = `0x${string}`;
-// The doc example's cast (accounts #0, #1, #2).
-type Signers = { owner: HardhatEthersSigner; alice: HardhatEthersSigner; bob: HardhatEthersSigner };
-// ethers' receipt type, named through the contract so `ethers` stays an indirect dependency of the suite.
+/**
+ * The doc example's cast (accounts #0, #1, #2).
+ */
+type Signers = {
+  owner: HardhatEthersSigner;
+  alice: HardhatEthersSigner;
+  bob: HardhatEthersSigner;
+};
+/**
+ * ethers' receipt type, named through the contract so `ethers` stays an indirect dependency of the suite.
+ */
 type Receipt = NonNullable<Awaited<ReturnType<Awaited<ReturnType<HighestDieRoll['highestDieRoll']>>['wait']>>>;
 
-async function deployFixture(): Promise<{
+async function _deployFixture(): Promise<{
   readonly highestDiceRoll: HighestDieRoll;
   readonly highestDiceRollAddress: Hex;
 }> {
@@ -24,13 +31,18 @@ async function deployFixture(): Promise<{
   const highestDiceRoll = await factory.deploy();
   const highestDiceRollAddress = (await highestDiceRoll.getAddress()) as Hex;
 
-  return { highestDiceRoll, highestDiceRollAddress };
+  return {
+    highestDiceRoll,
+    highestDiceRollAddress,
+  };
 }
 
-// `KMSInvalidSigner` is declared by `KMSVerifier`, a stack contract this suite never deploys, so there
-// is no contract instance to hand chai. Declaring the one error signature is enough for it to match the
-// revert data — it only needs something that can decode the error.
-const kmsVerifier = (): { interface: InstanceType<typeof ethers.Interface> } => ({
+/**
+ * `KMSInvalidSigner` is declared by `KMSVerifier`, a stack contract this suite never deploys, so there
+ * is no contract instance to hand chai. Declaring the one error signature is enough for it to match the
+ * revert data — it only needs something that can decode the error.
+ */
+const _kmsVerifier = (): { interface: InstanceType<typeof ethers.Interface> } => ({
   interface: new ethers.Interface(['error KMSInvalidSigner(address invalidSigner)']),
 });
 
@@ -55,7 +67,11 @@ describe('HighestDieRoll', function () {
     }
 
     const suiteSigners = await getSigners(connection);
-    signers = { owner: suiteSigners.alice, alice: suiteSigners.bob, bob: suiteSigners.carol };
+    signers = {
+      owner: suiteSigners.alice,
+      alice: suiteSigners.bob,
+      bob: suiteSigners.carol,
+    };
 
     playerA = signers.alice;
     playerB = signers.bob;
@@ -63,7 +79,7 @@ describe('HighestDieRoll', function () {
 
   beforeEach(async function () {
     // Deploy a new contract each time we run a new test
-    const deployment = await deployFixture();
+    const deployment = await _deployFixture();
     contractAddress = deployment.highestDiceRollAddress;
     contract = deployment.highestDiceRoll;
   });
@@ -269,6 +285,6 @@ describe('HighestDieRoll', function () {
         wrongOrderBAInsteadOfABAbiEncodedValues,
         game.results.checkSignaturesArgs.decryptionProof,
       ),
-    ).to.be.revertedWithCustomError(kmsVerifier(), 'KMSInvalidSigner');
+    ).to.be.revertedWithCustomError(_kmsVerifier(), 'KMSInvalidSigner');
   });
 });

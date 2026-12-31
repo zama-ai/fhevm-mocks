@@ -1,15 +1,15 @@
+import type { TestACL, TestACL__factory } from '../../types/ethers-contracts/index.ts';
+import type { Accounts, Signers } from '../utils/signers.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { TestACL, TestACL__factory } from '../../types/ethers-contracts/index.ts';
-import { type Accounts, type Signers, getAccounts, getSigners } from '../utils/signers.ts';
+import { getAccounts, getSigners } from '../utils/signers.ts';
 
 const connection = await network.getOrCreate();
 const { ethers, fhevm } = connection;
 
 type Hex = `0x${string}`;
 
-async function deployFixture(): Promise<{
+async function _deployFixture(): Promise<{
   readonly contract: TestACL;
   readonly contractAddress: Hex;
 }> {
@@ -17,12 +17,17 @@ async function deployFixture(): Promise<{
   const contract = await factory.deploy();
   const contractAddress = (await contract.getAddress()) as Hex;
 
-  return { contract, contractAddress };
+  return {
+    contract,
+    contractAddress,
+  };
 }
 
-// `InvalidSigner` is declared by `InputVerifier`, a stack contract this suite never deploys, so
-// chai gets an interface declaring just that error instead of a contract instance.
-const inputVerifier = (): { interface: InstanceType<typeof ethers.Interface> } => ({
+/**
+ * `InvalidSigner` is declared by `InputVerifier`, a stack contract this suite never deploys, so
+ * chai gets an interface declaring just that error instead of a contract instance.
+ */
+const _inputVerifier = (): { interface: InstanceType<typeof ethers.Interface> } => ({
   interface: new ethers.Interface(['error InvalidSigner(address signerRecovered)']),
 });
 
@@ -42,18 +47,26 @@ describe('TestACL', function () {
     if (!fhevm.isCleartext) {
       throw new Error(`This hardhat test suite can only run on a cleartext node`);
     }
-    ({ contract, contractAddress } = await deployFixture());
+    ({ contract, contractAddress } = await _deployFixture());
   });
 
-  // Encrypts one euint32 for alice; `handles` is `Hex[]`, so the single handle is narrowed here once.
-  async function encryptOneForAlice(value: number): Promise<{ handle: Hex; inputProof: Hex }> {
+  /**
+   * Encrypts one euint32 for alice; `handles` is `Hex[]`, so the single handle is narrowed here once.
+   */
+  async function encryptOneForAlice(value: number): Promise<{
+    handle: Hex;
+    inputProof: Hex;
+  }> {
     const encrypted = await fhevm.helpers.encryptUint32({
       value: value,
       contractAddress: contractAddress,
       userAddress: signers.alice.address,
     });
     const handle = encrypted.externalEuint32;
-    return { handle, inputProof: encrypted.inputProof };
+    return {
+      handle,
+      inputProof: encrypted.inputProof,
+    };
   }
 
   it('encrypted count should be uninitialized after deployment', async function () {
@@ -95,7 +108,7 @@ describe('TestACL', function () {
 
     await expect(
       contract.connect(signers.bob).increment1(encryptedOne.handle, encryptedOne.inputProof),
-    ).to.be.revertedWithCustomError(inputVerifier(), 'InvalidSigner');
+    ).to.be.revertedWithCustomError(_inputVerifier(), 'InvalidSigner');
   });
 
   it('Bob successfully increments the counter by 1 using Alice encrypted input', async function () {

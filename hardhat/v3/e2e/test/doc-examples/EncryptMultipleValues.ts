@@ -1,10 +1,9 @@
-import { type HardhatFhevmRuntimeEnvironment } from '@fhevm/hardhat-plugin-v3';
+import type { HardhatFhevmRuntimeEnvironment } from '@fhevm/hardhat-plugin-v3';
 import type { HardhatEthersSigner } from '@nomicfoundation/hardhat-ethers/types';
+import type { LocalAccount } from 'viem';
+import type { EncryptMultipleValues, EncryptMultipleValues__factory } from '../../types/ethers-contracts/index.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-import type { LocalAccount } from 'viem';
-
-import type { EncryptMultipleValues, EncryptMultipleValues__factory } from '../../types/ethers-contracts/index.ts';
 import { getAccounts, getSigners } from '../utils/signers.ts';
 
 const connection = await network.getOrCreate();
@@ -12,12 +11,17 @@ const { ethers } = connection;
 
 type Hex = `0x${string}`;
 
-// The doc example's cast: `owner` deploys, `alice` is the user (accounts #0 and #1); the user's viem
-// account signs the decryption permits.
-type Signers = { owner: HardhatEthersSigner; alice: HardhatEthersSigner };
+/**
+ * The doc example's cast: `owner` deploys, `alice` is the user (accounts #0 and #1); the user's viem
+ * account signs the decryption permits.
+ */
+type Signers = {
+  owner: HardhatEthersSigner;
+  alice: HardhatEthersSigner;
+};
 type Accounts = { alice: LocalAccount };
 
-async function deployFixture(): Promise<{
+async function _deployFixture(): Promise<{
   readonly encryptMultipleValues: EncryptMultipleValues;
   readonly encryptMultipleValuesAddress: Hex;
 }> {
@@ -26,7 +30,10 @@ async function deployFixture(): Promise<{
   const encryptMultipleValues = await factory.deploy();
   const encryptMultipleValuesAddress = (await encryptMultipleValues.getAddress()) as Hex;
 
-  return { encryptMultipleValues, encryptMultipleValuesAddress };
+  return {
+    encryptMultipleValues,
+    encryptMultipleValuesAddress,
+  };
 }
 
 /**
@@ -47,13 +54,16 @@ describe('EncryptMultipleValues', function () {
 
     const suiteSigners = await getSigners(connection);
     const suiteAccounts = getAccounts();
-    signers = { owner: suiteSigners.alice, alice: suiteSigners.bob };
+    signers = {
+      owner: suiteSigners.alice,
+      alice: suiteSigners.bob,
+    };
     accounts = { alice: suiteAccounts.bob };
   });
 
   beforeEach(async function () {
     // Deploy a new contract each time we run a new test
-    const deployment = await deployFixture();
+    const deployment = await _deployFixture();
     contractAddress = deployment.encryptMultipleValuesAddress;
     contract = deployment.encryptMultipleValues;
   });
@@ -68,9 +78,18 @@ describe('EncryptMultipleValues', function () {
     // `fhevm.helpers`, which encrypts a single value at a time. Each entry names its Solidity type.
     const enc = await fhevm.client.encryptValues({
       values: [
-        { type: 'bool', value: true },
-        { type: 'uint32', value: 123456 },
-        { type: 'address', value: signers.owner.address },
+        {
+          type: 'bool',
+          value: true,
+        },
+        {
+          type: 'uint32',
+          value: 123456,
+        },
+        {
+          type: 'address',
+          value: signers.owner.address,
+        },
       ],
       contractAddress: contractAddress,
       userAddress: signers.alice.address,

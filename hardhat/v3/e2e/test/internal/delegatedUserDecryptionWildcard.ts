@@ -1,6 +1,3 @@
-import { expect } from 'chai';
-import { network } from 'hardhat';
-
 import type {
   FHECounterUserDecrypt,
   FHECounterUserDecrypt__factory,
@@ -8,8 +5,11 @@ import type {
   SmartWalletWithDelegation__factory,
   WildcardDelegationTarget__factory,
 } from '../../types/ethers-contracts/index.ts';
+import type { Accounts, Signers } from '../utils/signers.ts';
+import { expect } from 'chai';
+import { network } from 'hardhat';
 import { waitNBlocks } from '../utils/blocks.ts';
-import { type Accounts, type Signers, getAccounts, getSigners } from '../utils/signers.ts';
+import { getAccounts, getSigners } from '../utils/signers.ts';
 
 // Wildcard delegation: the delegator grants decryption rights for EVERY contract in one entry, keyed on
 // the ACL's `WILDCARD_DELEGATION_ADDRESS()` sentinel instead of an app address.
@@ -63,6 +63,7 @@ const ACL_ABI = [
 // `ethers` package. The suite reaches ethers through the hardhat connection everywhere else, so a direct
 // import — even a type-only one — would make `ethers` a dependency this package has to declare and pin
 // (NR-31), for two names.
+
 type ContractRunnerLike = ConstructorParameters<typeof ethers.Contract>[2];
 type SentTransaction = { wait(): Promise<unknown> };
 
@@ -75,8 +76,10 @@ type AclWildcardView = {
   ): Promise<SentTransaction>;
 };
 
-// chai-as-promised is not typed in this suite; the assertion is spelled out instead.
-async function expectRejectedWith(promise: Promise<unknown>, pattern: RegExp): Promise<void> {
+/**
+ * chai-as-promised is not typed in this suite; the assertion is spelled out instead.
+ */
+async function _expectRejectedWith(promise: Promise<unknown>, pattern: RegExp): Promise<void> {
   let message: string | undefined;
   try {
     await promise;
@@ -87,12 +90,13 @@ async function expectRejectedWith(promise: Promise<unknown>, pattern: RegExp): P
   expect(message).to.match(pattern);
 }
 
-async function blockTimestamp(): Promise<number> {
+async function _blockTimestamp(): Promise<number> {
   const timestamp: number | undefined = (await ethers.provider.getBlock('latest'))?.timestamp;
   if (timestamp === undefined) throw new Error('no latest block');
   return timestamp;
 }
 
+// eslint-disable-next-line max-lines-per-function
 describe('Delegated user decryption — wildcard', function () {
   let signers: Signers;
   let accounts: Accounts;
@@ -139,14 +143,18 @@ describe('Delegated user decryption — wildcard', function () {
     ({ address: targetBAddress, handle: handleOnB } = await deployTarget(smartWalletAddress, TARGET_B_VALUE));
   });
 
-  // The stack's ACL, at the address the coprocessor config of any deployed contract reports.
+  /**
+   * The stack's ACL, at the address the coprocessor config of any deployed contract reports.
+   */
   async function acl(runner: ContractRunnerLike): Promise<AclWildcardView> {
     const { ACLAddress } = await fhevm.getCoprocessorConfig(counterAddress);
     return new ethers.Contract(ACLAddress, ACL_ABI, runner) as unknown as AclWildcardView;
   }
 
-  // The counter's `increment` runs FHE.allow(_count, msg.sender); routing it through the wallet makes
-  // the WALLET the owner, which is what a delegator has to be.
+  /**
+   * The counter's `increment` runs FHE.allow(_count, msg.sender); routing it through the wallet makes
+   * the WALLET the owner, which is what a delegator has to be.
+   */
   async function incrementThroughWallet(value: number): Promise<void> {
     const encrypted = await fhevm.helpers.encryptUint32({
       value,
@@ -162,9 +170,17 @@ describe('Delegated user decryption — wildcard', function () {
     await executeTx.wait();
   }
 
-  // A fresh app contract holding one handle owned by `owner`. Alice pays; the deposit grants the handle
-  // to the contract and to `owner`.
-  async function deployTarget(owner: string, value: bigint): Promise<{ readonly address: Hex; readonly handle: Hex }> {
+  /**
+   * A fresh app contract holding one handle owned by `owner`. Alice pays; the deposit grants the handle
+   * to the contract and to `owner`.
+   */
+  async function deployTarget(
+    owner: string,
+    value: bigint,
+  ): Promise<{
+    readonly address: Hex;
+    readonly handle: Hex;
+  }> {
     const factory: WildcardDelegationTarget__factory = await ethers.getContractFactory('WildcardDelegationTarget');
     const target = await factory.connect(signers.alice).deploy();
     await target.waitForDeployment();
@@ -177,7 +193,10 @@ describe('Delegated user decryption — wildcard', function () {
     });
     await (await target.connect(signers.alice).deposit(owner, encrypted.externalEuint64, encrypted.inputProof)).wait();
 
-    return { address, handle: (await target.euint64Of(owner)) as Hex };
+    return {
+      address,
+      handle: (await target.euint64Of(owner)) as Hex,
+    };
   }
 
   async function delegate(
@@ -185,7 +204,7 @@ describe('Delegated user decryption — wildcard', function () {
     contractAddress: string,
     lifetimeSeconds = ONE_DAY_SECONDS,
   ): Promise<number> {
-    const expirationTimestamp = (await blockTimestamp()) + lifetimeSeconds;
+    const expirationTimestamp = (await _blockTimestamp()) + lifetimeSeconds;
     const tx = await smartWallet
       .connect(signers.bob)
       .delegateUserDecryption(delegateAddress, contractAddress, expirationTimestamp);
@@ -209,12 +228,16 @@ describe('Delegated user decryption — wildcard', function () {
     });
   }
 
-  function readTarget(
-    as: keyof Accounts,
-    handle: Hex,
-    contractAddress: Hex,
-    delegator: Hex = smartWalletAddress,
-  ): Promise<bigint> {
+  type ReadTargetParameters = {
+    readonly as: keyof Accounts;
+    readonly handle: Hex;
+    readonly contractAddress: Hex;
+    readonly delegator?: Hex | undefined;
+  };
+
+  function readTarget(params: ReadTargetParameters): Promise<bigint> {
+    const { as, handle, contractAddress, delegator = smartWalletAddress } = params;
+
     return fhevm.helpers.decryptUint64({
       euint64: handle,
       contractAddress,
@@ -232,7 +255,13 @@ describe('Delegated user decryption — wildcard', function () {
       await delegate(signers.bob.address, wildcardAddress);
 
       expect(await readCounter('bob')).to.equal(COUNTER_VALUE);
-      expect(await readTarget('bob', handleOnB, targetBAddress)).to.equal(TARGET_B_VALUE);
+      expect(
+        await readTarget({
+          as: 'bob',
+          handle: handleOnB,
+          contractAddress: targetBAddress,
+        }),
+      ).to.equal(TARGET_B_VALUE);
     });
 
     it('wildcard covers contracts deployed after the delegation was set', async function () {
@@ -241,7 +270,13 @@ describe('Delegated user decryption — wildcard', function () {
       // C did not exist when the delegation was written, which is the whole point of a wildcard.
       const { address: targetCAddress, handle: handleOnC } = await deployTarget(smartWalletAddress, TARGET_C_VALUE);
 
-      expect(await readTarget('bob', handleOnC, targetCAddress)).to.equal(TARGET_C_VALUE);
+      expect(
+        await readTarget({
+          as: 'bob',
+          handle: handleOnC,
+          contractAddress: targetCAddress,
+        }),
+      ).to.equal(TARGET_C_VALUE);
     });
 
     it('wildcard and per-contract delegation can coexist for the same delegate', async function () {
@@ -249,7 +284,13 @@ describe('Delegated user decryption — wildcard', function () {
       await delegate(signers.bob.address, wildcardAddress);
 
       expect(await readCounter('bob')).to.equal(COUNTER_VALUE);
-      expect(await readTarget('bob', handleOnB, targetBAddress)).to.equal(TARGET_B_VALUE);
+      expect(
+        await readTarget({
+          as: 'bob',
+          handle: handleOnB,
+          contractAddress: targetBAddress,
+        }),
+      ).to.equal(TARGET_B_VALUE);
     });
   });
 
@@ -260,14 +301,28 @@ describe('Delegated user decryption — wildcard', function () {
       await ethers.provider.send('evm_increaseTime', [SHORT_EXPIRY_SECONDS + 1]);
       await ethers.provider.send('evm_mine', []);
 
-      await expectRejectedWith(readTarget('eve', handleOnB, targetBAddress), NOT_DELEGATED);
+      await _expectRejectedWith(
+        readTarget({
+          as: 'eve',
+          handle: handleOnB,
+          contractAddress: targetBAddress,
+        }),
+        NOT_DELEGATED,
+      );
     });
 
     it('rejects when the requesting EOA is not the registered wildcard delegate', async function () {
       // Delegations are keyed on (delegator, delegate); a wildcard issued to Eve says nothing about Carol.
       await delegate(signers.eve.address, wildcardAddress);
 
-      await expectRejectedWith(readTarget('carol', handleOnB, targetBAddress), NOT_DELEGATED);
+      await _expectRejectedWith(
+        readTarget({
+          as: 'carol',
+          handle: handleOnB,
+          contractAddress: targetBAddress,
+        }),
+        NOT_DELEGATED,
+      );
     });
 
     it('does not bypass ownership: rejects when the delegator is not allowed on the handle', async function () {
@@ -279,7 +334,14 @@ describe('Delegated user decryption — wildcard', function () {
         ALICE_ONLY_VALUE,
       );
 
-      await expectRejectedWith(readTarget('bob', aliceOnlyHandle, aliceTargetAddress), NOT_DELEGATED);
+      await _expectRejectedWith(
+        readTarget({
+          as: 'bob',
+          handle: aliceOnlyHandle,
+          contractAddress: aliceTargetAddress,
+        }),
+        NOT_DELEGATED,
+      );
     });
 
     it('does not bypass ownership: rejects when the app contract is not allowed on the handle', async function () {
@@ -288,7 +350,7 @@ describe('Delegated user decryption — wildcard', function () {
       // The counter issued this handle; targetB was never allowed on it. A wildcard authorizes the
       // delegate, not the app contract's access.
       const countHandle = (await counter.getCount()) as Hex;
-      await expectRejectedWith(
+      await _expectRejectedWith(
         fhevm.helpers.decryptUint32({
           euint32: countHandle,
           contractAddress: targetBAddress,
@@ -304,11 +366,18 @@ describe('Delegated user decryption — wildcard', function () {
 
       // Carol wildcard-delegates onward to Dave from her own EOA. That entry is (Carol, Dave) and has no
       // bearing on handles the wallet owns.
-      const expiration = BigInt((await blockTimestamp()) + ONE_DAY_SECONDS);
+      const expiration = BigInt((await _blockTimestamp()) + ONE_DAY_SECONDS);
       const carolAcl = await acl(signers.carol);
       await (await carolAcl.delegateForUserDecryption(signers.dave.address, wildcardAddress, expiration)).wait();
 
-      await expectRejectedWith(readTarget('dave', handleOnB, targetBAddress), NOT_DELEGATED);
+      await _expectRejectedWith(
+        readTarget({
+          as: 'dave',
+          handle: handleOnB,
+          contractAddress: targetBAddress,
+        }),
+        NOT_DELEGATED,
+      );
     });
   });
 
@@ -321,7 +390,14 @@ describe('Delegated user decryption — wildcard', function () {
       // The counter still resolves through the surviving per-contract entry.
       expect(await readCounter('carol')).to.equal(COUNTER_VALUE);
       // B has no entry of its own, so it goes with the wildcard.
-      await expectRejectedWith(readTarget('carol', handleOnB, targetBAddress), NOT_DELEGATED);
+      await _expectRejectedWith(
+        readTarget({
+          as: 'carol',
+          handle: handleOnB,
+          contractAddress: targetBAddress,
+        }),
+        NOT_DELEGATED,
+      );
     });
 
     it('revoking the per-contract entry leaves the wildcard active', async function () {
@@ -330,7 +406,13 @@ describe('Delegated user decryption — wildcard', function () {
       await revoke(signers.carol.address, counterAddress);
 
       expect(await readCounter('carol')).to.equal(COUNTER_VALUE);
-      expect(await readTarget('carol', handleOnB, targetBAddress)).to.equal(TARGET_B_VALUE);
+      expect(
+        await readTarget({
+          as: 'carol',
+          handle: handleOnB,
+          contractAddress: targetBAddress,
+        }),
+      ).to.equal(TARGET_B_VALUE);
     });
 
     it('revoking both entries rejects on every contract', async function () {
@@ -339,8 +421,15 @@ describe('Delegated user decryption — wildcard', function () {
       await revoke(signers.carol.address, wildcardAddress);
       await revoke(signers.carol.address, counterAddress);
 
-      await expectRejectedWith(readCounter('carol'), NOT_DELEGATED);
-      await expectRejectedWith(readTarget('carol', handleOnB, targetBAddress), NOT_DELEGATED);
+      await _expectRejectedWith(readCounter('carol'), NOT_DELEGATED);
+      await _expectRejectedWith(
+        readTarget({
+          as: 'carol',
+          handle: handleOnB,
+          contractAddress: targetBAddress,
+        }),
+        NOT_DELEGATED,
+      );
     });
   });
 
@@ -355,7 +444,7 @@ describe('Delegated user decryption — wildcard', function () {
 
       const { address: targetDAddress, handle: handleForY } = await deployTarget(walletYAddress, TARGET_D_VALUE);
 
-      const expiration = (await blockTimestamp()) + ONE_DAY_SECONDS;
+      const expiration = (await _blockTimestamp()) + ONE_DAY_SECONDS;
       await (
         await smartWallet
           .connect(signers.bob)
@@ -368,8 +457,22 @@ describe('Delegated user decryption — wildcard', function () {
       await revoke(signers.carol.address, wildcardAddress);
 
       // Bob's wildcard is gone; Dave's is untouched.
-      await expectRejectedWith(readTarget('carol', handleOnB, targetBAddress), NOT_DELEGATED);
-      expect(await readTarget('carol', handleForY, targetDAddress, walletYAddress)).to.equal(TARGET_D_VALUE);
+      await _expectRejectedWith(
+        readTarget({
+          as: 'carol',
+          handle: handleOnB,
+          contractAddress: targetBAddress,
+        }),
+        NOT_DELEGATED,
+      );
+      expect(
+        await readTarget({
+          as: 'carol',
+          handle: handleForY,
+          contractAddress: targetDAddress,
+          delegator: walletYAddress,
+        }),
+      ).to.equal(TARGET_D_VALUE);
     });
   });
 });

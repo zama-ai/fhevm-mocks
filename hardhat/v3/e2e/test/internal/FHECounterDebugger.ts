@@ -1,8 +1,8 @@
+import type { FHECounterPublicDecrypt, FHECounterPublicDecrypt__factory } from '../../types/ethers-contracts/index.ts';
+import type { Signers } from '../utils/signers.ts';
 import { expect } from 'chai';
 import { network } from 'hardhat';
-
-import type { FHECounterPublicDecrypt, FHECounterPublicDecrypt__factory } from '../../types/ethers-contracts/index.ts';
-import { type Signers, getSigners } from '../utils/signers.ts';
+import { getSigners } from '../utils/signers.ts';
 
 // The debugger is the test-only read that ignores the ACL: v2's operator suites lean on it ~2,500
 // times (E2E-0b). Here the counter is incremented WITHOUT `makePubliclyDecryptable`, so the
