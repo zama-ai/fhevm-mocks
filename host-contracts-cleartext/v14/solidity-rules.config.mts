@@ -1,5 +1,5 @@
-import type { ContractSelector } from '../../solidity-rules/rules.ts';
-import type { SolidityRulesConfig } from '../../solidity-rules/check.ts';
+import type { ContractSelector } from '../../solidity-rules/rules.mts';
+import type { SolidityRulesConfig } from '../../solidity-rules/check.mts';
 
 /** The contracts that take the place of a protocol contract, behind its proxy. */
 const replacements: ContractSelector = {

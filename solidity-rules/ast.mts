@@ -20,6 +20,7 @@ export type ImportDirective = AstNode & {
 export type ContractDefinition = AstNode & {
   readonly name: string;
   readonly abstract: boolean;
+  readonly contractKind: 'contract' | 'interface' | 'library';
   readonly nodes: readonly AstNode[];
   /** The contract itself, then its bases, the closest first. */
   readonly linearizedBaseContracts: readonly number[];

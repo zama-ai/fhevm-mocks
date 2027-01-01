@@ -13,7 +13,7 @@ const root = mkdtempSync(join(tmpdir(), 'code-link-'));
 after(() => rmSync(root, { recursive: true }));
 
 /** The folder that reads Solidity: a repository without Solidity does not have it. */
-const NO_SOLIDITY = existsSync(new URL('../../solidity-rules/parse.ts', import.meta.url))
+const NO_SOLIDITY = existsSync(new URL('../../solidity-rules/parse.mts', import.meta.url))
   ? false
   : 'no solidity-rules/ beside comment-lint/';
 

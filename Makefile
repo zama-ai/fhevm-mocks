@@ -791,10 +791,12 @@ endef
 # Fails on a malformed entry, a reused ID, an unknown tag, or an index or group page that does not match
 # the entries; with RULES_BASE, also on an ID deleted or un-retired since that ref. It never reports a
 # rule's status: a GAP or VIOLATED rule passes.
-check-rules: ## Check every registry folder under rules/ (entries, IDs, tags, generated indexes), and the form of RULE-TOOLS.md
+check-rules: ## Check every registry folder under rules/ (entries, IDs, tags, generated indexes), the form of RULE-TOOLS.md, and the copied guides and tools
 	$(call check-registries,--check $(if $(RULES_BASE),--base $(RULES_BASE)))
 	node --test --test-reporter=dot 'rule-tools/test/*.test.mjs'
 	node rule-tools/check-rule-tools.mjs --ignore test-consumer --ignore fixtures
+	node --test --test-reporter=dot 'copy-check/test/*.test.mjs'
+	node copy-check/check-copies.mjs
 
 # Asks the check each checked-by names whether it enforces the rule: about two minutes for the npm
 # rules, so it is not part of check-pre. It RUNS whatever a checked-by names, without a shell but also
@@ -866,14 +868,14 @@ check-fhetest-fixtures: ## Check FHETestFixtures.sol against fhetest-deployments
 # Every package with a config is checked, so a new config cannot be forgotten here. The named packages must have one:
 # without their names, deleting a config would remove its checks in silence.
 SOLIDITY_RULES_DIRS = $(sort $(DIR_FORGE_STD) $(DIR_CLEARTEXT_V_CUR) $(filter-out $(DIR_CLEARTEXT_V_PREV),\
-	$(patsubst %/solidity-rules.config.ts,%,$(shell git ls-files -co --exclude-standard '*/solidity-rules.config.ts'))))
+	$(patsubst %/solidity-rules.config.mts,%,$(shell git ls-files -co --exclude-standard '*/solidity-rules.config.mts'))))
 
 # The tests come first: they prove that each rule still refuses a mistake. Only the current generation has a config to
 # check: the previous one is frozen, so its config could not follow a change of the rules.
-check-solidity-rules: ## Check our Solidity sources against the solidity-rules.config.ts of their package
-	node --test --test-reporter=dot 'solidity-rules/test/*.test.ts'
+check-solidity-rules: ## Check our Solidity sources against the solidity-rules.config.mts of their package
+	node --test --test-reporter=dot 'solidity-rules/test/*.test.mts'
 	npx tsc -p solidity-rules
-	node solidity-rules/cli.ts $(SOLIDITY_RULES_DIRS)
+	node solidity-rules/cli.mts $(SOLIDITY_RULES_DIRS)
 
 check-std-fhevm-chains: ## Check StdFhevmChains.sol, the chain tables of its reference page and the default groups of defaultFhevmGroup against fhevm-chains.config.json
 	cd $(DIR_FORGE_STD) && node internal/cli/generateStdFhevmChains.ts --check

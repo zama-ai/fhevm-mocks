@@ -1,0 +1,57 @@
+{
+  "about": "Written by the script that copies these files. Do not edit it.",
+  "copies": {
+    ".claude/rules/comments.md": "0a8ed47c3ebfeab45df10c9188cbabdbacf25ed727b9ba36c7cf62d8bf875e20",
+    "FARAWAY-COMMENTS.md": "24723f187825cb115a1b77ded1f6f883a6189d430abd87533b08d0d845311cea",
+    "comment-lint": {
+      "code-targets.mjs": "a7fa459f6975514e2cb5b76f7ae0f5f1d3436a2ed245c1767fd614ce3f1b430f",
+      "comment-tags.mjs": "14bad9b8395c5bf4c80f38db4c17b05d8043c4363f8aa1d1f21958db33568ca8",
+      "files.mjs": "53551ac91c396ee38c3eb2e3862301161d91138fa6163d8097f58dd1965c534e",
+      "hash-comments.mjs": "096ca28539e8ff44c0216e36005cbd2b442b4864421440807635b83b132a5e91",
+      "index.mjs": "74da251404fb47c94372ae4eebb59248b6289ee2d205f867069c59f43e9677b0",
+      "list-comments.mjs": "5db60c7dd4b6ff8e7c72fb2f3e6753e951682dda1ccf332701f00b6099b86295",
+      "list-until-tool.mjs": "68d97355d1b45dd3903a4c49643d10eb04492852ffb8e65c333e9384f736c20f",
+      "read-comments.mjs": "7cbbb042210bfc0d763ffcc17e7937868dd92124fdb1a50473b633f07cc2a440",
+      "shell-targets.mjs": "793fcc75f9b10590d1004687222b8101c62dac660578075a6b4f8183604b7d6c",
+      "solidity-comments.mjs": "85ff2acac8f539803b33a1890f5eccad5685f7ef1d26b4b66bcb4b16a4455752",
+      "test/code-link.test.mjs": "01cb4d143c2329bf85d40fabecbe83b20420cb6b0718519f5f9989b61a3e6419",
+      "test/comment-tags.test.mjs": "bbfaf6073c9bf04c2006968bfe5a8c6d79c285bd57ad643d696c5475abe56ede",
+      "test/scripts.test.mjs": "c4a90a81f16090b538d51c40fd53601354d4f9d025ed91c097da50977912a0d8",
+      "test/solidity-comments.test.mjs": "32189caed68bff03cb43b8449bc1162ec0971434a51fd0a6ef1cb6b38c9b761c"
+    },
+    "copy-check": {
+      "check-copies.mjs": "0d4b21724aa52cee0cfdc71374da513228afeebd4341771d38ddc85ebbd2e439",
+      "test/check-copies.test.mjs": "5c33467758b925086ee057e99f47f77ccff6a1c3bdb1676f3d1b02e90c7a9c88"
+    },
+    "rule-tools": {
+      "check-rule-tools.mjs": "b013771e2c188f83982d138e9e0fc282644bf7f595f68d3bc2c14cbe0361612c",
+      "test/check-rule-tools.test.mjs": "7271ca7c2ba6abae24d54c66f19c32025dba04cb582873fa69f66885bd27b282"
+    },
+    "solidity-rules": {
+      "README.md": "26e67772cd4df243bd8e9862fc77b3b11c9262068b1cc7aa8a7646be5ed6c855",
+      "ast.mts": "27957ee752a03f5ab1c53a17d58d66a240174011d00b575f5363c6877ae29141",
+      "check.mts": "ca6c59db5be200c4c27a0ee66062cfb97e706b5b21d5b761ef726885894269dd",
+      "cli.mts": "0b7d44871c7f5f95bf22b89bbe6c56c7c35442f7eac2500cdbba45ae6f14412e",
+      "parse.mts": "a9cc79fe4e7b3d0cfeb61b1eccfa7001af5362829976ce5c6fb8f4d9ec3aacd2",
+      "project.mts": "4cdb50f33bf7ab3921d4ab47426155da5799891c1d71cf3b29dec70c11fe0918",
+      "rules.mts": "eda2adf2f02417c05b11dbb9cdb03c1f6c75ed602391c386e3f40e04440ff53f",
+      "test/check.test.mts": "ce7327d20b1c590fc626300d0e476967ecd1f96243d0114d9b7aef8253a0f95d",
+      "test/project.mts": "5d1488b0452b9bd76da3a3581900c9938020eb628162ede8ee984d66cc9fd4b6",
+      "test/readme.test.mts": "2eed5b2320ed1d41092b7ab6a9fc9e81ddc23d2517e92f62eaf9d9310f5f3185",
+      "test/rules.test.mts": "d265329bc76d66176f22a3d278275485dc21634b93b636b50fc9abf656fb5f8b",
+      "tsconfig.json": "cff1fa95f71e602c145abbed7a90ecefad5c5ab188e7421f51f470b408d442ca"
+    },
+    "typescript-rules": {
+      "README.md": "6f3f74aaf632e8427da7541d244be4cf8e7dbf87c8bc2b004217ee3c8687a15e",
+      "import-rules.mjs": "0b9f62682865894f2614d763ee48ffbc0bbe357e88a48501236394feb6adcc1f",
+      "index.mjs": "407042cd0d6e961ed1e75bc791bd0914ae8fdd7c5151631183209ec42ab2496f",
+      "lint-style.mjs": "b6b0ca1b9c3203f02abc75b6a12ab5cefe3d127359263567099a13646b32262e",
+      "style-rules.mjs": "e596ab299d4c6ddcc711c0f5fc8c8deefe6caea1b01f423488ddacb096c71a22",
+      "test/import-rules.test.mjs": "e68c440dbb0c3e32fbb0f36b0dc66dfba9ad8938e5fd61a2aaf1e98f004851e1",
+      "test/lint-style.test.mjs": "1221a05c3d33ba635e4b27491a649d2088def4197c20f0c8864abfcac64299a2",
+      "test/style-rules.test.mjs": "e478d5d6c2e649aa21dbd4efbc974b126288aa07425ee5c6caffdcb0506cffd4",
+      "test/text-rules.test.mjs": "1e7675df1df6dcff2c1457d3094ed76e157eb6f424420c82a0d4b442253f0cb4",
+      "text-rules.mjs": "9dade79ec1bf6fbda0609d25f905e641e53d232b8056c318f9dcc577b16d6b78"
+    }
+  }
+}

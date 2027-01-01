@@ -120,7 +120,7 @@ The rules are in the folder `comment-lint/`. To read the names in Solidity files
 
 It needs Node 22.18 or later, and the packages `eslint` (tested with 10.13), `typescript` and `typescript-eslint`. For a link to a Solidity file, it also needs `forge`, which downloads the version of solc.
 
-In `eslint.config.mjs`, or in its own file if the repository already has a configuration that is different for each package. Then run `npx eslint -c <file> .`:
+In `eslint.config.mjs`, or in its own file, such as `comment-lint.config.mjs`, if the repository already has a configuration that is different for each package. First check that no script of the repository refuses a new configuration at this place. Then run `npx eslint --no-inline-config -c <file> .`. **Keep this option:** without it, ESLint fails on an `eslint-disable` comment that names a rule of your other configuration, and such a comment can silence our rules.
 
 ```js
 import tseslint from 'typescript-eslint';
@@ -134,12 +134,22 @@ const rules = {
 };
 
 export default [
-  // The folders that a tool writes, and the copied tools, which have their own tests. Add `typescript-rules/**` if it is there.
-  { ignores: ['out/**', 'cache/**', 'comment-lint/**', 'solidity-rules/**'] },
+  // The folders that a tool writes, and the dependencies of each Foundry project. Write their full path: `**/lib/**` or
+  // `**/cache/**` can also hide your own code.
+  { ignores: ['contracts/out/**', 'contracts/cache/**', 'contracts/lib/**'] },
+  // The copied tools have their own tests.
+  { ignores: ['comment-lint/**', 'solidity-rules/**', 'typescript-rules/**', 'rule-tools/**', 'copy-check/**'] },
+  // Only for a file of its own: the `eslint-disable` comments answer to your other configuration.
+  { linterOptions: { reportUnusedDisableDirectives: 'off' } },
   // The names of the tags, for every language. Omit one to keep its default name.
   { settings: { commentTags: { codeLink: '@see-code', noCode: '@no-code', untilTool: '@until-tool' } } },
   { files: files.typescript, languageOptions: { parser: tseslint.parser }, plugins, rules },
-  { files: files.javascript, plugins, rules },
+  {
+    files: files.javascript,
+    languageOptions: { parser: tseslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins,
+    rules,
+  },
   {
     files: files.solidity,
     plugins,

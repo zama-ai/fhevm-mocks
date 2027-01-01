@@ -3,7 +3,8 @@
 const EXTENSIONS = {
   typescript: ['ts', 'tsx', 'mts', 'cts'],
   javascript: ['js', 'mjs', 'cjs', 'jsx'],
-  solidity: ['sol'],
+  // Solidity is read without a parser, so a template of a Solidity file is read too.
+  solidity: ['sol', 'sol.template'],
   hash: ['yml', 'yaml', 'sh', 'bash', 'zsh', 'mk', 'toml', 'py'],
 };
 const HASH_NAMES = ['Makefile', 'makefile', 'GNUmakefile', 'Dockerfile'];
@@ -20,6 +21,5 @@ files.hash.push(...HASH_NAMES.map((name) => `**/${name}`));
 export function kindOf(path) {
   const name = path.split('/').at(-1);
   if (HASH_NAMES.includes(name)) return 'hash';
-  const extension = /\.([^.]+)$/.exec(name)?.[1];
-  return Object.keys(EXTENSIONS).find((kind) => EXTENSIONS[kind].includes(extension));
+  return Object.keys(EXTENSIONS).find((kind) => EXTENSIONS[kind].some((extension) => name.endsWith(`.${extension}`)));
 }

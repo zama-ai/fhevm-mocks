@@ -1,20 +1,20 @@
-// Checks the Solidity sources of Foundry projects against the rules of their `solidity-rules.config.ts`.
+// Checks the Solidity sources of Foundry projects against the rules of their `solidity-rules.config.mts`.
 //
-//   node cli.ts <folder of a Foundry project>...
+//   node cli.mts <folder of a Foundry project>...
 
-import type { Check, CheckReport, SolidityRulesConfig } from './check.ts';
-import type { Project } from './project.ts';
+import type { Check, CheckReport, SolidityRulesConfig } from './check.mts';
+import type { Project } from './project.mts';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { runCheck } from './check.ts';
-import { loadProject } from './project.ts';
+import { runCheck } from './check.mts';
+import { loadProject } from './project.mts';
 
-const CONFIG_FILE = 'solidity-rules.config.ts';
+const CONFIG_FILE = 'solidity-rules.config.mts';
 
-const EXAMPLE = `import type { SolidityRulesConfig } from '<path to this folder>/check.ts';
+const EXAMPLE = `import type { SolidityRulesConfig } from '<path to this folder>/check.mts';
 
 export default {
   checks: [

@@ -14,6 +14,6 @@
     "types": ["node"]
   },
   // Node removes the types of a config without checking them, so a wrong option would be ignored in silence.
-  "include": ["./**/*.ts", "../**/solidity-rules.config.ts"],
+  "include": ["./**/*.mts", "../**/solidity-rules.config.mts"],
   "exclude": ["../**/node_modules"]
 }

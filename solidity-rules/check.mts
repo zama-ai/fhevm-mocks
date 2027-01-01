@@ -1,8 +1,8 @@
-import type { Finding, RuleName, RuleOptions, RuleResult } from './rules.ts';
-import type { Project } from './project.ts';
+import type { Finding, RuleName, RuleOptions, RuleResult } from './rules.mts';
+import type { Project } from './project.mts';
 import { inspect } from 'node:util';
-import { lineOf } from './project.ts';
-import { RULES } from './rules.ts';
+import { lineOf } from './project.mts';
+import { RULES } from './rules.mts';
 
 /** Elements that break a check and are accepted, for one reason. */
 export type Exception = {
@@ -27,7 +27,7 @@ type CheckOf<Name extends RuleName> = {
 
 export type Check = { [Name in RuleName]: CheckOf<Name> }[RuleName];
 
-/** The default export of `solidity-rules.config.ts`, at the root of a Foundry project. */
+/** The default export of `solidity-rules.config.mts`, at the root of a Foundry project. */
 export type SolidityRulesConfig = {
   /** The version of solc, when `foundry.toml` gives none. */
   readonly solc?: string;

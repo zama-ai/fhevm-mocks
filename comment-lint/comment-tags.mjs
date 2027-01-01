@@ -3,6 +3,7 @@
 // Their names come from `settings.commentTags` of the ESLint configuration, which each language can change.
 
 import { resolveTarget } from './code-targets.mjs';
+import { kindOf } from './files.mjs';
 
 export const DEFAULT_TAGS = {
   /** Links a comment to the code that proves it. */
@@ -135,7 +136,7 @@ export const validUntilTool = {
               const { kind } = readUntilTool(sourceCode, line, tag);
               if (kind === undefined) report('form');
               else if (!KINDS.includes(kind)) report('kind', { kind });
-              if (line.isDoc && context.filename.endsWith('.sol') && !tag.startsWith('@custom:')) report('solidityDoc');
+              if (line.isDoc && kindOf(context.filename) === 'solidity' && !tag.startsWith('@custom:')) report('solidityDoc');
               if (!hasSentence(group, position)) report('sentence');
             }
           }

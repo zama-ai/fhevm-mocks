@@ -112,7 +112,7 @@ const SOLIDITY_TOKEN = new RegExp(String.raw`${COMMENT_OR_STRING.source}|[\w$]+|
 
 /** Loaded on demand: a repository without Solidity does not have that folder. */
 const solidityDeclarations = (source, solc) =>
-  createRequire(import.meta.url)('../solidity-rules/parse.ts').solidityDeclarations(source, solc);
+  createRequire(import.meta.url)('../solidity-rules/parse.mts').solidityDeclarations(source, solc);
 
 const tokensOfSolidity = (text) => (text.match(SOLIDITY_TOKEN) ?? []).filter((token) => !/^\/[/*]/.test(token));
 

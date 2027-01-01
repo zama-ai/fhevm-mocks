@@ -1,10 +1,10 @@
-import type { Finding, RuleName, RuleOptions, RuleResult } from '../rules.ts';
-import type { Project } from '../project.ts';
+import type { Finding, RuleName, RuleOptions, RuleResult } from '../rules.mts';
+import type { Project } from '../project.mts';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { loadProject } from '../project.ts';
-import { RULES } from '../rules.ts';
-import { projectOf, writeProject } from './project.ts';
+import { loadProject } from '../project.mts';
+import { RULES } from '../rules.mts';
+import { projectOf, writeProject } from './project.mts';
 
 const files = /^src\//;
 
@@ -252,7 +252,9 @@ describe('the rules on upgradeable contracts', () => {
       contract Heir is Locked { constructor() {} }
       contract None is Base {}
       contract Other is Base { constructor() { other(); } function other() private {} function f() external { lock(); } }
-      contract Maybe is Base { constructor(bool yes) { if (yes) { lock(); } } }`);
+      contract Maybe is Base { constructor(bool yes) { if (yes) { lock(); } } }
+      interface NotDeployed {}
+      library NotAlone {}`);
 
     _expect(project, 'constructor-calls', {
       contracts: { files },

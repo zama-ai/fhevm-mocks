@@ -37,6 +37,8 @@ describe('the kinds of files', () => {
       ['a.test.mts', 'typescript'],
       ['a.cjs', 'javascript'],
       ['A.sol', 'solidity'],
+      ['A.sol.template', 'solidity'],
+      ['a.ts.template', undefined],
       ['.github/a.yml', 'hash'],
       ['a/Makefile', 'hash'],
       ['GNUmakefile', 'hash'],

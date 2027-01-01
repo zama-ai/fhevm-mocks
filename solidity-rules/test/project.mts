@@ -1,8 +1,8 @@
-import type { Project } from '../project.ts';
+import type { Project } from '../project.mts';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { loadProject } from '../project.ts';
+import { loadProject } from '../project.mts';
 
 export const SOLC = '0.8.24';
 

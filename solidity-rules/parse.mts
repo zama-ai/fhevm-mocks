@@ -1,7 +1,7 @@
-import type { AstNode, ContractDefinition, FunctionDefinition, VariableDeclaration } from './ast.ts';
+import type { AstNode, ContractDefinition, FunctionDefinition, VariableDeclaration } from './ast.mts';
 import { spawnSync } from 'node:child_process';
-import { isContract, isFunction } from './ast.ts';
-import { solcBinary } from './project.ts';
+import { isContract, isFunction } from './ast.mts';
+import { solcBinary } from './project.mts';
 
 export type Declaration = {
   /** `f`, or `C.f` for a member of `C`. */

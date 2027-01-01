@@ -57,8 +57,27 @@ export default [
 ];
 ```
 
-- **You choose the prefix,** here `house`. An `eslint-disable` line uses it, so changing it later changes these lines too.
+- **You choose the prefix,** here `house`. An `eslint-disable` line uses it, so changing it later changes these lines too. First search for the prefix that the repository already uses: `git grep -hoE 'eslint-disable[a-z-]* [a-z@/-]+'`.
 - **If two blocks give options to one rule, the last one replaces the first.** If two blocks give `settings`, ESLint merges them by name. This is why the forbidden texts are in `settings`. Two texts with the same name are one text: the fields of the second block replace those of the first.
+
+- **If each package has its own configuration,** put the rules for published code in the part that they share, and the style rules in one file at the root, such as `typescript-rules.config.mjs`. First check that no script of the repository refuses a new configuration at this place. Then run `npx eslint -c <file> .`. In this file, register each plugin that an `eslint-disable` line names, such as `@typescript-eslint`: else ESLint reports that the rule was not found. Also add `{ linterOptions: { reportUnusedDisableDirectives: 'off' } }`: these lines answer to your other configurations, and `--fix` would delete them.
+
+### Choose the rules
+
+1. **Read what the repository already says about its style:** its style guide, its skills and its rule books. For each sentence, look for a rule in the tables below, or in this one:
+
+   | The repository asks for              | The rule, already in ESLint or `typescript-eslint`                                            |
+   | ------------------------------------ | --------------------------------------------------------------------------------------------- |
+   | Short functions                      | `max-lines-per-function`                                                                      |
+   | A maximum width for comments         | `max-len`, with `comments`, and a very large `code` if a formatter sets the width of the code |
+   | `import type` for types              | `@typescript-eslint/consistent-type-imports`                                                  |
+   | `public` or `private` on each method | `@typescript-eslint/explicit-member-accessibility`                                            |
+
+   If links such as `@see-code` are used, add `ignorePattern` to `max-len`: a link cannot be cut.
+
+2. **For the other rules of this folder, ask the person who decides.** Give the list, with the number of problems that each one reports today. Do not leave one out in silence.
+3. **For a problem in code that you may not change,** such as a published type, turn the rule off for that file only, with the reason. Never change a public API to please a style rule.
+4. **Say which sentences of the style guide no rule checks:** they stay for the review.
 
 ## The rules
 

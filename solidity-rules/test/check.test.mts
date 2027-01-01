@@ -1,17 +1,17 @@
-import type { AstNode, ContractDefinition } from '../ast.ts';
-import type { Check, CheckReport } from '../check.ts';
-import type { Finding } from '../rules.ts';
-import type { Project, SourceFile } from '../project.ts';
+import type { AstNode, ContractDefinition } from '../ast.mts';
+import type { Check, CheckReport } from '../check.mts';
+import type { Finding } from '../rules.mts';
+import type { Project, SourceFile } from '../project.mts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, it } from 'node:test';
-import { isContract, walk } from '../ast.ts';
-import { runCheck } from '../check.ts';
-import { loadProject } from '../project.ts';
-import { RULES } from '../rules.ts';
-import { projectOf, SOLC, writeProject } from './project.ts';
+import { isContract, walk } from '../ast.mts';
+import { runCheck } from '../check.mts';
+import { loadProject } from '../project.mts';
+import { RULES } from '../rules.mts';
+import { projectOf, SOLC, writeProject } from './project.mts';
 
 type Reference = AstNode & {
   readonly name: string;
@@ -122,7 +122,7 @@ describe('a project', () => {
 
   it('needs a solc version, from foundry.toml or from the config', () => {
     const root = writeProject({
-      'foundry.toml': '[profile.default]\nsrc = "src"\nevm_version = "cancun"\n',
+      'foundry.toml': '[profile.default]\nsrc = "src"\n',
       'src/A.sol': source,
     });
 
@@ -247,7 +247,7 @@ describe('the command', () => {
     readonly status: number | undefined;
     readonly output: string;
   } => {
-    const { status, stdout, stderr } = spawnSync(process.execPath, [join(FOLDER, 'cli.ts'), ...folders], {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(FOLDER, 'cli.mts'), ...folders], {
       encoding: 'utf8',
     });
 
@@ -264,11 +264,11 @@ describe('the command', () => {
   it('fails and gives the reason, even when a later folder passes', () => {
     const wrong = writeProject({
       'src/A.sol': source,
-      'solidity-rules.config.ts': config('internal'),
+      'solidity-rules.config.mts': config('internal'),
     });
     const right = writeProject({
       'src/A.sol': source,
-      'solidity-rules.config.ts': config('external'),
+      'solidity-rules.config.mts': config('external'),
     });
     const { status, output } = run(wrong, right);
 
@@ -281,11 +281,11 @@ describe('the command', () => {
     const right = (): string =>
       writeProject({
         'src/A.sol': source,
-        'solidity-rules.config.ts': config('external'),
+        'solidity-rules.config.mts': config('external'),
       });
     const broken = writeProject({
       'src/A.sol': 'not Solidity',
-      'solidity-rules.config.ts': config('external'),
+      'solidity-rules.config.mts': config('external'),
     });
     const [first, last] = [right(), right()];
     const { status, output } = run(first, broken, last);
@@ -303,20 +303,20 @@ describe('the command', () => {
     assert.equal(noConfig.status, 1);
     assert.match(noConfig.output, /Create it, for example/);
 
-    assert.equal(run(writeProject({ 'solidity-rules.config.ts': 'export default { checks: [] };' })).status, 1);
+    assert.equal(run(writeProject({ 'solidity-rules.config.mts': 'export default { checks: [] };' })).status, 1);
   });
 });
 
 describe('this folder', () => {
   it('imports only Node and itself', () => {
     const imports = readdirSync(FOLDER)
-      .filter((file: string) => file.endsWith('.ts'))
+      .filter((file: string) => file.endsWith('.mts'))
       .flatMap((file: string) => [...readFileSync(join(FOLDER, file), 'utf8').matchAll(/ from '([^']+)';$/gm)])
       .map((match: RegExpExecArray) => match[1] ?? '');
 
     assert.ok(imports.length > 0);
     assert.deepEqual(
-      imports.filter((name: string) => !/^(?:node:|\.\/[\w-]+\.ts$|<path to this folder>)/.test(name)),
+      imports.filter((name: string) => !/^(?:node:|\.\/[\w-]+\.mts$|<path to this folder>)/.test(name)),
       [],
       'This folder is copied as it is into other repositories: put what concerns one project in its config.',
     );

@@ -1,5 +1,5 @@
-import type { FunctionSelector } from '../../solidity-rules/rules.ts';
-import type { Exception, SolidityRulesConfig } from '../../solidity-rules/check.ts';
+import type { FunctionSelector } from '../../solidity-rules/rules.mts';
+import type { Exception, SolidityRulesConfig } from '../../solidity-rules/check.mts';
 
 /** The functions that a test may call: those of the public mixins, without the hooks, whose name starts with `_`. */
 const entries: FunctionSelector = {

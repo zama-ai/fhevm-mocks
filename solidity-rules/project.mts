@@ -1,10 +1,10 @@
 import type { Dirent } from 'node:fs';
-import type { AstNode, ImportDirective, SourceUnit } from './ast.ts';
+import type { AstNode, ImportDirective, SourceUnit } from './ast.mts';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
-import { isImport, walk } from './ast.ts';
+import { isImport, walk } from './ast.mts';
 
 export type SourceFile = {
   /** Relative to the root of the project. */
@@ -73,7 +73,7 @@ const MAX_OUTPUT_BYTES = 2 ** 30;
  */
 export function loadProject(folder: string, options: LoadProjectOptions = {}): Project {
   const root = resolve(folder);
-  const config = _foundryConfig(root, options.profile);
+  const config = _foundryConfig(root, options);
   const version = options.solc ?? config.solc;
   if (!version) throw new Error(`${root}/foundry.toml gives no solc version: add \`solc\` to the config of the rules.`);
 
@@ -132,8 +132,14 @@ export function lineOf(file: SourceFile, node: AstNode): number {
   return Buffer.from(file.text).subarray(0, firstByte).toString().split('\n').length;
 }
 
-function _foundryConfig(root: string, profile: string | undefined): FoundryConfig {
-  const env = profile === undefined ? process.env : Object.assign({}, process.env, { FOUNDRY_PROFILE: profile });
+function _foundryConfig(root: string, { profile, solc }: LoadProjectOptions): FoundryConfig {
+  const env = Object.assign(
+    {},
+    process.env,
+    profile === undefined ? {} : { FOUNDRY_PROFILE: profile },
+    // forge chooses the EVM version from the one of solc. Without it, it gives its newest: an older solc refuses it.
+    solc === undefined ? {} : { FOUNDRY_SOLC: solc },
+  );
   const json = execFileSync('forge', ['config', '--json'], {
     cwd: root,
     env,

@@ -9,8 +9,8 @@ import type {
   StructDefinition,
   VariableDeclaration,
   Visibility,
-} from './ast.ts';
-import type { Project, SourceFile } from './project.ts';
+} from './ast.mts';
+import type { Project, SourceFile } from './project.mts';
 import { execFileSync } from 'node:child_process';
 import { relative } from 'node:path';
 import {
@@ -24,7 +24,7 @@ import {
   isVariable,
   typeName,
   walk,
-} from './ast.ts';
+} from './ast.mts';
 
 export type Finding = {
   readonly file: SourceFile;
@@ -366,14 +366,14 @@ function _overrideCallsSuper(project: Project, options: OverrideCallsSuperOption
 }
 
 export type ConstructorCallsOptions = {
-  /** Only those that can be deployed are judged. */
+  /** Only those that can be deployed are judged: no abstract contract, interface or library. */
   readonly contracts: ContractSelector;
   readonly function: string;
 };
 
 function _constructorCalls(project: Project, options: ConstructorCallsOptions): RuleResult {
   const contracts = _contracts(project, options.contracts).filter(
-    ({ contract }: SelectedContract) => !contract.abstract,
+    ({ contract }: SelectedContract) => !contract.abstract && contract.contractKind === 'contract',
   );
   const calls = (contract: ContractDefinition): boolean =>
     contract.nodes
