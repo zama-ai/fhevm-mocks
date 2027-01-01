@@ -89,11 +89,11 @@ If you are not sure that it does, do not write the link. Say it in your answer.
 
 Read the comment, the code around it, the target, and what changed in it (`git log -p -- <file>`). Answer one question: **does the target still prove the comment?**
 
-| Answer       | Do                                                                                                                    |
-| ------------ | --------------------------------------------------------------------------------------------------------------------- |
-| **Yes**      | Write the new fingerprint. Say in your answer which lines prove it                                                    |
-| **No**       | Correct the comment, or delete it if its reason is gone. Look at the code that it protects: it may have to change too |
-| **Not sure** | Change nothing, say what you could not verify, and ask                                                                |
+| Answer       | Do                                                                                                                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Yes**      | Write the new fingerprint. Say in your answer which lines prove it                                                                                                                                                   |
+| **No**       | Look at the code that the comment protects. If the target makes it wrong, correct it, or ask if the intent is not clear. Then correct the comment, or delete it if its reason is gone, and write the new fingerprint |
+| **Not sure** | Change nothing, say what you could not verify, and ask                                                                                                                                                               |
 
 Report each evaluation in one line:
 
@@ -112,31 +112,45 @@ Report each evaluation in one line:
 
 To list all the links: `git grep -nE '@see-code|@no-code'`, with the names of your repository.
 
-## Install it in a repository
+## Configure it in a repository
 
-Copy the two folders, the ESLint plugin and `solidity-rules/`, which reads the names in the Solidity files. Then, in the ESLint configuration:
+The rules are in the folder `comment-lint/`. To read the names in Solidity files, it also needs the folder `solidity-rules/` beside it. Both are copies: do not edit them in the repository. The configuration is yours.
+
+It needs Node 22.18 or later, and the packages `eslint` (tested with 10.13), `typescript` and `typescript-eslint`. For a link to a Solidity file, it also needs `forge`, which downloads the version of solc.
+
+In `eslint.config.mjs`:
 
 ```js
+import tseslint from 'typescript-eslint';
+import commentLint from './comment-lint/index.mjs';
+
+const plugins = { comments: commentLint };
+const rules = {
+  'comments/valid-until-tool': 'error',
+  'comments/unknown-comment-tag': 'error',
+  'comments/valid-code-link': ['error', { root: import.meta.dirname, solc: '0.8.24', pathAliases: {} }],
+};
+
 export default [
+  // The folders that a tool writes, and the copied tools, which have their own tests.
+  { ignores: ['out/**', 'cache/**', 'comment-lint/**', 'solidity-rules/**'] },
   // The names of the tags, for every language. Omit one to keep its default name.
   { settings: { commentTags: { codeLink: '@see-code', noCode: '@no-code', untilTool: '@until-tool' } } },
+  { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins, rules },
+  { files: ['**/*.{js,mjs}'], plugins, rules },
   {
     files: ['**/*.sol'],
-    plugins: { x: plugin },
-    language: 'x/solidity-comments', // 'x/hash-comments' for YAML, shell and Makefiles
-    // Only if Solidity needs another name.
-    settings: { commentTags: { codeLink: '@proof' } },
-    rules: {
-      'x/valid-until-tool': 'error',
-      'x/unknown-comment-tag': 'error',
-      'x/valid-code-link': ['error', { root: ROOT, solc: '0.8.24', pathAliases: { '<current>': 'v2' } }],
-    },
+    plugins,
+    language: 'comments/solidity-comments',
+    rules,
   },
+  { files: ['**/*.{yml,yaml,sh}', '**/Makefile'], plugins, language: 'comments/hash-comments', rules },
 ];
 ```
 
+- **For another name in one language,** add `settings: { commentTags: { codeLink: '@proof' } }` to its block.
 - **`root`**: the folder that the paths start from. **`solc`**: the version that reads the Solidity targets. **`pathAliases`**: short names for parts of a path that change at each release.
-- **To rename a tag later,** replace the old name in every comment, in the same change. The lint ignores a name that is no longer in the settings, so an old link would protect nothing, in silence.
+- **To rename a tag,** write its new name in the `comments-<name>.md` of the repository, because `comments.md` shows the default one. If comments already use the old name, replace it in the same change. The lint reports a default name that is no longer in the settings, if it has the form of our tags. It ignores any other old name.
 - **A wrong name of tag or role stops the lint,** so a spelling mistake in the settings is not ignored.
 - **Run it on the whole repository, on every pull request.** On the changed files only, it misses the main case: the target changed, and the file of the comment did not.
 - **Do not use the cache of ESLint** (`--cache`): it skips a file that did not change, even if its target did.

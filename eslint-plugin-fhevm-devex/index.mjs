@@ -5,8 +5,6 @@ import { existsSync, readFileSync } from 'node:fs';
 import { isBuiltin } from 'node:module';
 import { dirname, join } from 'node:path';
 
-import { hashCommentsLanguage } from './hash-comments.mjs';
-import { solidityCommentsLanguage } from './solidity-comments.mjs';
 import { styleRules } from './style-rules.mjs';
 
 /**
@@ -248,7 +246,6 @@ const noRuleReference = {
 
 export default {
   meta: { name: 'fhevm-devex' },
-  languages: { 'solidity-comments': solidityCommentsLanguage, 'hash-comments': hashCommentsLanguage },
   rules: {
     'no-dev-package-import': noDevPackageImport,
     'no-generation-number': noGenerationNumber,

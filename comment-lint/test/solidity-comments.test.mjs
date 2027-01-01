@@ -1,20 +1,19 @@
-// Run: node --test eslint-plugin-fhevm-devex/*.test.mjs (from the workspace root).
+// Run: node --test 'comment-lint/test/*.test.mjs'
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ESLint, RuleTester } from 'eslint';
+import { RuleTester } from 'eslint';
 
-import { unknownCommentTag, validUntilTool } from './comment-tags.mjs';
-import plugin from './index.mjs';
-import { isLinted } from './lint-style.mjs';
-import { solidityComments } from './solidity-comments.mjs';
+import { unknownCommentTag, validUntilTool } from '../comment-tags.mjs';
+import plugin from '../index.mjs';
+import { solidityComments } from '../solidity-comments.mjs';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 
 const ruleTester = new RuleTester({
-  plugins: { 'fhevm-devex': plugin },
-  language: 'fhevm-devex/solidity-comments',
+  plugins: { comments: plugin },
+  language: 'comments/solidity-comments',
 });
 const WHY = '// The proxy reads this slot, so it must not move.';
 
@@ -94,25 +93,4 @@ ruleTester.run('unknown-comment-tag, in Solidity', unknownCommentTag, {
     },
     { code: '/// @nocode decision\ncontract A {}', errors: [{ messageId: 'misspelled', line: 1, column: 5 }] },
   ],
-});
-
-describe('the style configuration, for Solidity', () => {
-  const eslint = new ESLint({ overrideConfigFile: 'eslint-plugin-fhevm-devex/style-config.mjs', warnIgnored: false });
-  const lint = (filePath) => eslint.lintText('// @until-tools check: x\n// @until-tool magic: x\n', { filePath });
-
-  for (const file of ['foundry/forge-fhevm-std/pkg/src/A.sol', 'hardhat/v3/e2e/contracts/A.sol'])
-    it(`refuses a wrong tag in ${file}`, async () => {
-      const [{ messages }] = await lint(file);
-      assert.deepEqual(messages.map(({ ruleId, severity }) => [ruleId, severity]).sort(), [
-        ['fhevm-devex/unknown-comment-tag', 2],
-        ['fhevm-devex/valid-until-tool', 2],
-        ['fhevm-devex/valid-until-tool', 2],
-      ]);
-    });
-  it('leaves the frozen and discontinued files alone', async () =>
-    assert.deepEqual(await lint('hardhat/v2/e2e/contracts/A.sol'), []));
-  it('reads the changed Solidity files', () => {
-    assert.ok(isLinted('a/B.sol'));
-    assert.ok(!isLinted('a/B.solx'));
-  });
 });

@@ -1,13 +1,13 @@
-// Run: node --test eslint-plugin-fhevm-devex/*.test.mjs (from the workspace root).
+// Run: node --test 'comment-lint/test/*.test.mjs'
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { ESLint, Linter } from 'eslint';
+import { Linter } from 'eslint';
 
-import plugin from './index.mjs';
+import plugin from '../index.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'code-link-'));
 after(() => rmSync(root, { recursive: true }));
@@ -244,6 +244,14 @@ describe('the names of the tags', () => {
     assert.deepEqual(ids('// Why.\n// @see-code x\n// @no-code x', { settings }), []);
     assert.deepEqual(ids('// Why.\n// @until-tool x', { settings, rule: 'valid-until-tool' }), []);
   });
+  it('report a default name that no longer works, unless another tool owns it', () => {
+    const wrong = (text, given = settings) => ids(text, { settings: given, rule: 'unknown-comment-tag' });
+    for (const text of ['@see-code a.ts#f 01234567', '@no-code decision', '@until-tool check: x'])
+      assert.deepEqual(wrong(`// ${text}`), ['renamed'], text);
+    for (const text of ['@see-code review board, ticket 12', '@no-code', '@until-tool'])
+      assert.deepEqual(wrong(`// ${text}`), [], text);
+    assert.deepEqual(wrong('// @see-code a.ts#f', {}), []);
+  });
   it('can change one at a time', () => {
     const one = { codeLink: '@proof' };
     assert.deepEqual(ids('// Why.\n// @proof x\n// @no-code x', { settings: one }), ['form', 'noCodeForm']);
@@ -264,39 +272,5 @@ describe('the names of the tags', () => {
     assert.throws(run({ codeLink: 'see' }), /not a tag/);
     assert.throws(run({ codeLink: '@no-code' }), /same name/);
     assert.throws(run({ seeCode: '@see' }), /unknown role/);
-  });
-});
-
-describe('the style configuration', () => {
-  const eslint = new ESLint({ overrideConfigFile: 'eslint-plugin-fhevm-devex/style-config.mjs', warnIgnored: false });
-  const wrong = { link: 'Why.\n@see-code gone.ts#f', tool: '@until-tool x: y', letter: '@see-cod x' };
-
-  for (const [file, mark] of [
-    ['foundry/forge-fhevm-std/a.ts', '//'],
-    ['foundry/forge-fhevm-std/a.mjs', '//'],
-    ['foundry/forge-fhevm-std/pkg/src/A.sol', '//'],
-    ['.github/workflows/a.yml', '#'],
-    ['scripts/a.sh', '#'],
-    ['Makefile', '#'],
-  ])
-    it(`refuses a wrong tag in ${file}`, async () => {
-      for (const [text, rule] of [
-        [wrong.link, 'valid-code-link'],
-        [wrong.tool, 'valid-until-tool'],
-        [wrong.letter, 'unknown-comment-tag'],
-      ]) {
-        const source = text.replace(/^/gm, `${mark} `);
-        const [result] = await eslint.lintText(`${source}\n`, { filePath: file });
-        const rules = result.messages.filter(({ severity }) => severity === 2).map(({ ruleId }) => ruleId);
-        assert.ok(rules.includes(`fhevm-devex/${rule}`), `${file}, ${rule}: ${JSON.stringify(result.messages)}`);
-      }
-    });
-  it('accepts a link longer than a line', async () => {
-    const link = `// Why.\n// @see-code ${'a/'.repeat(70)}b.ts#f 01234567\n`;
-    const [{ messages }] = await eslint.lintText(link, { filePath: 'foundry/forge-fhevm-std/a.ts' });
-    assert.deepEqual(
-      messages.map(({ ruleId }) => ruleId),
-      ['fhevm-devex/valid-code-link'],
-    );
   });
 });

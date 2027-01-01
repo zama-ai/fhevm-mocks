@@ -4,11 +4,11 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, extname, basename, join, posix } from 'node:path';
 
 import ts from 'typescript';
 
-import { solidityDeclarations } from '../solidity-rules/parse.ts';
 import { COMMENT_OR_STRING } from './solidity-comments.mjs';
 
 /** Calls that run a test. `it.skip` is not one: a test that never runs proves nothing. */
@@ -89,6 +89,10 @@ function typeScriptDeclarations(path, source) {
 }
 
 const SOLIDITY_TOKEN = new RegExp(String.raw`${COMMENT_OR_STRING.source}|[\w$]+|[^\s\w$]`, 'g');
+
+/** Loaded on demand: a repository without Solidity does not have that folder. */
+const solidityDeclarations = (source, solc) =>
+  createRequire(import.meta.url)('../solidity-rules/parse.ts').solidityDeclarations(source, solc);
 
 const tokensOfSolidity = (text) => (text.match(SOLIDITY_TOKEN) ?? []).filter((token) => !/^\/[/*]/.test(token));
 

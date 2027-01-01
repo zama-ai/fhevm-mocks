@@ -5,6 +5,7 @@
 // `make lint-style` runs it on the whole repository, lint-style.mjs on what you name or changed.
 import tseslint from 'typescript-eslint';
 
+import commentLint from '../comment-lint/index.mjs';
 import fhevmDevex from './index.mjs';
 import { styleRules } from './style-rules.mjs';
 import { currentGeneration, loadOwners, ROOT } from './owners.mjs';
@@ -16,13 +17,10 @@ const owned = loadOwners().flatMap(({ path }) => [path, `${path}/**`]);
 const commentTags = { codeLink: '@see-code', noCode: '@no-code', untilTool: '@until-tool' };
 
 const commentRules = {
-  'fhevm-devex/valid-until-tool': 'error',
-  'fhevm-devex/unknown-comment-tag': 'error',
+  'comments/valid-until-tool': 'error',
+  'comments/unknown-comment-tag': 'error',
   // A comment names the current generation without its number, which changes at each rotation.
-  'fhevm-devex/valid-code-link': [
-    'error',
-    { root: ROOT, solc: '0.8.24', pathAliases: { '<vN>': currentGeneration() } },
-  ],
+  'comments/valid-code-link': ['error', { root: ROOT, solc: '0.8.24', pathAliases: { '<vN>': currentGeneration() } }],
 };
 
 export default [
@@ -51,7 +49,7 @@ export default [
     languageOptions: { parser: tseslint.parser },
     // A package's own `eslint-disable` lines answer to its own config, not to this one.
     linterOptions: { reportUnusedDisableDirectives: 'off' },
-    plugins: { 'fhevm-devex': fhevmDevex, '@typescript-eslint': tseslint.plugin },
+    plugins: { comments: commentLint, 'fhevm-devex': fhevmDevex, '@typescript-eslint': tseslint.plugin },
     rules: {
       ...Object.fromEntries(Object.keys(styleRules).map((name) => [`fhevm-devex/${name}`, 'error'])),
       ...commentRules,
@@ -77,21 +75,21 @@ export default [
     // Plain JavaScript: only the tags of the comments. The other rules are for TypeScript.
     files: ['**/*.{js,mjs}'],
     linterOptions: { reportUnusedDisableDirectives: 'off' },
-    plugins: { 'fhevm-devex': fhevmDevex },
+    plugins: { comments: commentLint },
     rules: commentRules,
   },
   {
     // Solidity: the same tags. `forge lint` reads the code.
     files: ['**/*.sol'],
-    plugins: { 'fhevm-devex': fhevmDevex },
-    language: 'fhevm-devex/solidity-comments',
+    plugins: { comments: commentLint },
+    language: 'comments/solidity-comments',
     rules: commentRules,
   },
   {
     // YAML, shell and Makefiles: the same tags.
     files: ['**/*.{yml,yaml,sh}', '**/Makefile'],
-    plugins: { 'fhevm-devex': fhevmDevex },
-    language: 'fhevm-devex/hash-comments',
+    plugins: { comments: commentLint },
+    language: 'comments/hash-comments',
     rules: commentRules,
   },
   {

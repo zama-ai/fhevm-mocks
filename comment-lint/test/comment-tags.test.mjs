@@ -1,11 +1,11 @@
-// Run: node --test eslint-plugin-fhevm-devex/*.test.mjs (from the workspace root).
+// Run: node --test 'comment-lint/test/*.test.mjs'
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ESLint, RuleTester } from 'eslint';
+import { RuleTester } from 'eslint';
 import tseslint from 'typescript-eslint';
 
-import { unknownCommentTag, validUntilTool } from './comment-tags.mjs';
+import { unknownCommentTag, validUntilTool } from '../comment-tags.mjs';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -90,22 +90,4 @@ ruleTester.run('unknown-comment-tag', unknownCommentTag, {
       errors: [{ ...misspelled('@nocode', '@no-code'), line: 3, column: 4 }],
     },
   ],
-});
-
-describe('the style configuration', () => {
-  const eslint = new ESLint({ overrideConfigFile: 'eslint-plugin-fhevm-devex/style-config.mjs' });
-  const rulesOf = async (filePath) => {
-    const [{ messages }] = await eslint.lintText('// @until-tools check: x\n// @until-tool magic: x\nf();\n', {
-      filePath,
-    });
-    return messages.map(({ ruleId, severity }) => [ruleId, severity]).sort();
-  };
-  const both = [
-    ['fhevm-devex/unknown-comment-tag', 2],
-    ['fhevm-devex/valid-until-tool', 2],
-    ['fhevm-devex/valid-until-tool', 2],
-  ];
-
-  for (const file of ['hardhat/v3/plugin/pkg/src/a.ts', 'fhevm-npm/base/a.ts', 'scripts/a.mjs', 'common/a.js'])
-    it(`refuses a wrong tag in ${file}`, async () => assert.deepEqual(await rulesOf(file), both));
 });

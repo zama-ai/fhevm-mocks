@@ -46,7 +46,7 @@ Write it in [`eslint-plugin-fhevm-devex/`](eslint-plugin-fhevm-devex), with a te
 
 ### A Solidity rule
 
-If a rule of [`solidity-rules/`](solidity-rules/rules.ts) fits, add a check to the `solidity-rules.config.ts` of the package. If none fits, first write a general rule there, with a test: that folder is copied to other repositories, so it names nothing of this one. A rule on the comments goes in the ESLint plugin instead.
+If a rule of [`solidity-rules/`](solidity-rules/rules.ts) fits, add a check to the `solidity-rules.config.ts` of the package. If none fits, first write a general rule there, with a test: that folder is copied to other repositories, so it names nothing of this one. A rule on the comments goes in [`comment-lint/`](comment-lint/index.mjs) instead, which is copied in the same way.
 
 A check sees the sources of one Foundry profile only. If the package has sources in another profile, such as `pkg/forge/src/` in `host-contracts-cleartext`, add a second check with its `profile`.
 

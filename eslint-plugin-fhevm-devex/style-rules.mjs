@@ -1,8 +1,6 @@
 // The TypeScript style that ESLint and typescript-eslint ship no rule for. The three layout rules fix
 // themselves; the rules made from a selector only report.
 
-import { unknownCommentTag, validCodeLink, validUntilTool } from './comment-tags.mjs';
-
 const indentOf = (sourceCode, node) => /^\s*/.exec(sourceCode.lines[node.loc.start.line - 1])[0];
 
 /** Imports form one block: no blank line between two of them. */
@@ -534,7 +532,4 @@ export const styleRules = {
   'private-function-prefix': privateFunctionPrefix,
   'exported-function-types': exportedFunctionTypes,
   'readonly-parameters': readonlyParameters,
-  'valid-until-tool': validUntilTool,
-  'valid-code-link': validCodeLink,
-  'unknown-comment-tag': unknownCommentTag,
 };

@@ -52,7 +52,7 @@ First name the **wrong change**: what would an agent do here, with confidence, w
 | Three **yes**                                           | **Crucial** | Write it. If it exists, keep the reason or the outside fact, and shorten the rest. If it is missing, that is a bug                                                                               |
 | One **no**, or it only tells the past                   | **Useless** | Do not write it. If it exists, delete it                                                                                                                                                         |
 | It warns without a reason: "Be careful", "Do not touch" | **Vague**   | There may be a real trap. Investigate before you change the code or the comment, then write the real reason. Delete it only with a proof that the trap is gone: "I found nothing" is not a proof |
-| It is false                                             |             | Correct it from the code, or delete it. If the code then looks useless, ask before you change it                                                                                                 |
+| It is false                                             |             | Correct it from the code. Delete it if the corrected text would be useless. If the code then looks useless, ask before you change it                                                             |
 | You cannot tell                                         |             | Investigate. If you still cannot tell, keep it and ask                                                                                                                                           |
 
 To investigate, read the callers, the tests and the git history.
@@ -70,10 +70,12 @@ The typical crucial comment is about **faraway code**: this code is right becaus
   // @see-code common/src/decode.ts#decodeFields 3f2a91c4
   ```
 
-  The same line works in Solidity. In YAML, shell and Makefiles, it starts with `#`. If no code can prove the reason, write `@no-code decision` or `@no-code outside`. A repository can give other names to these tags.
+  **First look for the names of the tags in the specific file of this repository:** it can give other names than `@see-code`, `@no-code` and `@until-tool`. This page uses the default ones.
+
+  The same line works in Solidity. In YAML, shell and Makefiles, it starts with `#`. If no code can prove the reason, write `@no-code decision` or `@no-code outside`.
 
 - **Never put a link in a product comment.** A link is for the next agent, so it goes in an agent comment, in a plain `//` or `#` comment. This is allowed in published code too, such as inside the body of a public function.
-- **Never write a new fingerprint, the last word of the link, only to make the lint pass.** It says that you read the target again, and that it still proves the comment.
+- **Never write a new fingerprint, the last word of the link, only to make the lint pass.** It says that you read the target again, and that it still proves the comment. If it does not, look at the code that the comment protects too: it may now be wrong.
 - **If it does not have this rule,** write no `@see-code` and no `@no-code`, and give the full reason in words. Say in your answer that the comment is "faraway, not protected".
 - Never delete a crucial comment because it has no link.
 - Before you trust one that is not protected, find the faraway code, and check that the reason is still true.
@@ -90,6 +92,8 @@ Try, in this order: a clearer name or type, one source instead of two copies, a 
 ```
 
 The form is `@until-tool <kind>: <what the tool must catch>`. The kind is `design`, `generate`, `lint`, `check` or `test`. The sentence stays complete: the marker never replaces the reason. Remove both in the change that adds the tool.
+
+Mark each crucial comment that a tool could replace. If it also has a link, write the link first, then the marker. Build the tool, even a small test, only if your task asks for it: else, propose it in your answer.
 
 **A tool replaces a comment only if** it covers everything that the comment says, and runs on every pull request. If it covers only a part, shorten the comment to the rest. Add the tool first, and delete the comment last.
 
@@ -111,7 +115,7 @@ Say what must stay true, and what breaks:
 
 ## Product comments
 
-They document what a user can import from a published package. The user reads them in an editor or in the docs, without the code.
+They document what a user can import from a published package, or call in a deployed contract. The user reads them in an editor, in the docs or in a block explorer, without the code. JSDoc or NatSpec on any other code is an agent comment, unless it has `@remarks`.
 
 - Say what the function does, its parameters, its result, its errors and its limits.
 - Use JSDoc with `@param`, `@returns` and `@throws`, without the types, or NatSpec in Solidity.
@@ -150,6 +154,6 @@ A repository can hold many comments that do not follow these rules, and have no 
 
 - **Do not repair them all at once,** and do not turn the work on another task into a cleaning of comments. Apply the rules to new comments, and to those of the code that you change.
 - **Before you rely on an old comment,** check that it is still true: nothing watched it.
-- **Its kind is often not clear,** because nobody marked it. If it may help a human, leave it and tell the user.
+- **Its kind is often not clear,** because nobody marked it. If it only repeats the code beside it, it is an agent comment. If it explains something that may help a human, leave it and tell the user.
 - **Never add a link or a fingerprint to an old comment without evaluating it.** It would give a proof that nobody made.
 - **To move a whole folder or a whole repository to these rules is a task of its own:** start it only when the user asks. First make the inventory, without changing anything, and show it to the user. Then repair in small changes that touch comments only: the false ones first, the useless ones last.

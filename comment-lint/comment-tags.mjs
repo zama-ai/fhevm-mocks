@@ -44,7 +44,7 @@ const NOT_A_SENTENCE = /^\s*(?:@|\/|eslint-|prettier-ignore|forge-lint|solhint-)
  * The comments as groups of lines, each with its text and its place. Line comments that follow each other form one
  * group, as a reader sees them. A comment after code stands alone.
  */
-function commentGroups(sourceCode) {
+export function commentGroups(sourceCode) {
   const groups = [];
   let previous;
   for (const comment of sourceCode.getAllComments()) {
@@ -179,7 +179,7 @@ export const validCodeLink = {
         'Check that `{{name}}` proves the comment, then write its fingerprint at the end of the link: {{fingerprint}}',
       changed:
         '`{{name}}` changed since somebody checked this comment. Read both again. If the comment is still true, write ' +
-        'the new fingerprint, {{fingerprint}}. If it is not, correct the comment first.',
+        'the new fingerprint, {{fingerprint}}. If it is not, first correct the comment, and the code that it protects.',
       dependencyFingerprint: 'Remove the fingerprint: the version of a dependency already says that it did not change.',
     },
   },
@@ -249,13 +249,21 @@ function distance(a, b) {
   return row[b.length];
 }
 
-/** A tag that is misspelled looks like a protection and gives none. */
+/** What follows each tag when it is ours. */
+const OUR_FORM = {
+  codeLink: /^ +\S+\.?\S*#\S/,
+  noCode: /^ +(?:decision|outside)\s*$/,
+  untilTool: new RegExp(`^ +(?:${KINDS.join('|')}): `),
+};
+
+/** A tag that is misspelled, or that has another name here, looks like a protection and gives none. */
 export const unknownCommentTag = {
   meta: {
     type: 'problem',
     schema: [],
     messages: {
       misspelled: "'{{name}}' is not a tag. Write '{{tag}}'.",
+      renamed: "This repository writes '{{tag}}', not '{{name}}', so nothing checks this line.",
     },
   },
   create(context) {
@@ -270,6 +278,18 @@ export const unknownCommentTag = {
           if (match === null) continue;
           const [, indent, name] = match;
           if (tags.includes(name) || (!name.startsWith('@') && !bare.includes(name))) continue;
+
+          const role = Object.keys(DEFAULT_TAGS).find((key) => DEFAULT_TAGS[key] === name);
+          if (role !== undefined) {
+            // Another tool can own this name, which is a good reason to rename ours: only our form is a mistake.
+            if (OUR_FORM[role].test(line.text.slice(match[0].length)))
+              context.report({
+                loc: locOf(line, indent.length, name.length),
+                messageId: 'renamed',
+                data: { name, tag: tagsOf(context)[role] },
+              });
+            continue;
+          }
 
           const letters = lettersOf(name);
           const meant =
