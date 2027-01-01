@@ -5,9 +5,8 @@
 // `make lint-style` runs it on the whole repository, lint-style.mjs on what you name or changed.
 import tseslint from 'typescript-eslint';
 
-import commentLint from '../comment-lint/index.mjs';
+import commentLint, { files } from '../comment-lint/index.mjs';
 import fhevmDevex from './index.mjs';
-import { styleRules } from './style-rules.mjs';
 import { currentGeneration, loadOwners, ROOT } from './owners.mjs';
 
 /** Generated, vendored and frozen files are fixed at their source. */
@@ -45,14 +44,27 @@ export default [
     ],
   },
   {
-    files: ['**/*.ts'],
+    files: files.typescript,
     languageOptions: { parser: tseslint.parser },
     // A package's own `eslint-disable` lines answer to its own config, not to this one.
     linterOptions: { reportUnusedDisableDirectives: 'off' },
     plugins: { comments: commentLint, 'fhevm-devex': fhevmDevex, '@typescript-eslint': tseslint.plugin },
     rules: {
-      ...Object.fromEntries(Object.keys(styleRules).map((name) => [`fhevm-devex/${name}`, 'error'])),
       ...commentRules,
+      'fhevm-devex/import-block': 'error',
+      'fhevm-devex/type-imports-first': 'error',
+      'fhevm-devex/separate-type-imports': 'error',
+      'fhevm-devex/typed-parameters': 'error',
+      'fhevm-devex/typed-variables': 'error',
+      'fhevm-devex/object-argument': ['error', { max: 3 }],
+      'fhevm-devex/no-null-type': 'error',
+      'fhevm-devex/exported-function-types': 'error',
+      'fhevm-devex/private-function-prefix': 'error',
+      // `fhevm-npm sync-hh-v2-constants` reads the comments with this text.
+      'fhevm-devex/function-doc-jsdoc': ['error', { markers: ['hh-v2-constants'] }],
+      'fhevm-devex/function-doc-lines': 'error',
+      'fhevm-devex/field-per-line': 'error',
+      'fhevm-devex/separator-lines': 'error',
       // Advice: it does not fail the lint.
       'fhevm-devex/readonly-parameters': 'warn',
       '@typescript-eslint/consistent-type-imports': [
@@ -73,21 +85,21 @@ export default [
   },
   {
     // Plain JavaScript: only the tags of the comments. The other rules are for TypeScript.
-    files: ['**/*.{js,mjs}'],
+    files: files.javascript,
     linterOptions: { reportUnusedDisableDirectives: 'off' },
     plugins: { comments: commentLint },
     rules: commentRules,
   },
   {
     // Solidity: the same tags. `forge lint` reads the code.
-    files: ['**/*.sol'],
+    files: files.solidity,
     plugins: { comments: commentLint },
     language: 'comments/solidity-comments',
     rules: commentRules,
   },
   {
-    // YAML, shell and Makefiles: the same tags.
-    files: ['**/*.{yml,yaml,sh}', '**/Makefile'],
+    // YAML, shell, Makefiles and the other files where a comment starts with `#`: the same tags.
+    files: files.hash,
     plugins: { comments: commentLint },
     language: 'comments/hash-comments',
     rules: commentRules,

@@ -1,7 +1,7 @@
 ---
 paths:
-  - '**/*.{ts,mjs,js,sol,sh,yml}'
-  - '**/Makefile'
+  - '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,sol,yml,yaml,sh,bash,zsh,mk,toml,py}'
+  - '**/{Makefile,makefile,GNUmakefile,Dockerfile}'
 ---
 
 # Comments
@@ -32,20 +32,24 @@ These rules apply to any repository. Another file of `.claude/rules/` can add wh
 
 ## Agent comments
 
-They give the next agent what it cannot find in the code, so that it does not break what is right. They are the only comments that you write on your own, in internal code and inside the functions of published code.
+They give the next agent what it cannot find in the code, so that it does not break what is right. In internal code, and inside the functions of published code, they are the only comments that you write on your own.
 
 **An agent comment says one of two things:**
 
 - **Why** the code is like this, above all when it looks wrong, useless or incomplete.
-- **How something outside the repository behaves**, such as a service, a chain or a tool, with its source and version. If it has none, give the date when it was seen.
+- **How something outside the repository behaves**, such as a service, a chain or a tool, with its source and version. If it has none, give the date when somebody saw it. Take the date from the commit, or ask: today's date is right only if you saw it today.
 
 ### Is it needed?
+
+**A comment that warns without a reason, or that is false, is not judged by the questions:** go to its row in the table below.
 
 First name the **wrong change**: what would an agent do here, with confidence, without the comment? If you find none, no comment is needed. A change that breaks nothing is not a wrong change. Then write or keep the comment only if the three answers are **yes**:
 
 1. Is the code right, but does it look wrong, useless or free to change?
-2. Is there no sign of the reason here: not in the code, a name, a type, or the code that is called?
+2. Is there no sign of the reason here: not in the code, a name, a type, or the code that is called? A sign must say the **reason**, not only show what the code does.
 3. Would the wrong change pass every check and test that runs on every pull request?
+
+Answer from the code, the tests and the CI, not from memory. Before you delete a comment because of question 3, make the wrong change in a private copy, and see the check fail.
 
 | Result                                                  | Name        | Do                                                                                                                                                                                               |
 | ------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -72,11 +76,11 @@ The typical crucial comment is about **faraway code**: this code is right becaus
 
   **First look for the names of the tags in the specific file of this repository:** it can give other names than `@see-code`, `@no-code` and `@until-tool`. This page uses the default ones.
 
-  The same line works in Solidity. In YAML, shell and Makefiles, it starts with `#`. If no code can prove the reason, write `@no-code decision` or `@no-code outside`.
+  The same line works in Solidity. In YAML, shell and Makefiles, it starts with `#`. If no code can prove the reason, write `@no-code decision` or `@no-code outside` in place of the link. So each crucial comment whose reason is not here ends with one of the two, and a comment with none was not checked.
 
 - **Never put a link in a product comment.** A link is for the next agent, so it goes in an agent comment, in a plain `//` or `#` comment. This is allowed in published code too, such as inside the body of a public function.
 - **Never write a new fingerprint, the last word of the link, only to make the lint pass.** It says that you read the target again, and that it still proves the comment. If it does not, look at the code that the comment protects too: it may now be wrong.
-- **If it does not have this rule,** write no `@see-code` and no `@no-code`, and give the full reason in words. Say in your answer that the comment is "faraway, not protected".
+- **If it does not have this rule,** write no `@see-code` and no `@no-code`, and give the full reason in words. Say in your answer that the comment is "faraway, not protected", and propose the rule.
 - Never delete a crucial comment because it has no link.
 - Before you trust one that is not protected, find the faraway code, and check that the reason is still true.
 
@@ -130,7 +134,7 @@ They document what a user can import from a published package, or call in a depl
 
 ## Markers
 
-They look like comments and work like code: changing one can break a build, a check or a generated page. Never delete, move or reword one on your own.
+They look like comments and work like code: changing one can break a build, a check or a generated page. Never delete, move or reword one on your own. The only exceptions are `@see-code`, `@no-code` and `@until-tool`: the sections above say when you write, change or remove them.
 
 Common markers:
 

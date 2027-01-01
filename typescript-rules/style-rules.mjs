@@ -44,7 +44,7 @@ export const functionDocLines = {
     const { sourceCode } = context;
     const check = (node) => {
       const target = /^Export/.test(node.parent.type) ? node.parent : node;
-      const comment = sourceCode.getCommentsBefore(target).at(-1);
+      const comment = attachedComments(sourceCode, target).at(-1);
       if (comment?.type !== 'Block' || !comment.value.startsWith('*')) return;
       if (comment.loc.start.line !== comment.loc.end.line) return;
       const indent = indentOf(sourceCode, comment);
@@ -144,7 +144,7 @@ export const separateTypeImports = {
 
 export const typedParameters = refuse(
   ':matches(ArrowFunctionExpression, FunctionExpression, FunctionDeclaration) > ' +
-    ':matches(Identifier, ObjectPattern, ArrayPattern).params:not([typeAnnotation])',
+    ':matches(Identifier, ObjectPattern, ArrayPattern, RestElement).params:not([typeAnnotation])',
   'Give every parameter an explicit type, even in a callback.',
 );
 
@@ -160,10 +160,28 @@ export const typedVariables = refuse(
   'Give the variable an explicit type: its value does not show what it will hold.',
 );
 
-export const objectArgument = refuse(
-  'FunctionDeclaration[params.length>3]',
-  'Pass one typed object when a function takes more than three arguments.',
-);
+/** A function takes few arguments, 3 by default. The option `max` changes it. */
+export const objectArgument = {
+  meta: {
+    type: 'suggestion',
+    schema: [
+      {
+        type: 'object',
+        properties: { max: { type: 'integer', minimum: 0 } },
+        additionalProperties: false,
+      },
+    ],
+    messages: { refused: 'Pass one typed object when a function takes more than {{max}} argument(s).' },
+  },
+  create(context) {
+    const max = context.options[0]?.max ?? 3;
+    return {
+      FunctionDeclaration(node) {
+        if (node.params.length > max) context.report({ node, messageId: 'refused', data: { max } });
+      },
+    };
+  },
+};
 
 export const noNullType = refuse(
   'TSUnionType > TSNullKeyword',
@@ -234,14 +252,16 @@ export const privateFunctionPrefix = {
 
 /** Comments that a tool reads, or that separate two sections. They document no function. */
 const MARKER =
-  /^\s*(?:\/+$|eslint-|prettier-ignore|@ts-|forge-lint|solhint-|v8 ignore|c8 ignore|(?:BEGIN|END)\b)|hh-v2-constants/;
+  /^\s*(?:\/+$|eslint-|prettier-ignore|biome-ignore|@ts-|(?:v8|c8|istanbul) ignore|#?(?:end)?region\b|(?:BEGIN|END)\b)/;
 
 /** The comments that touch `target`: no blank line between them, nor before it. */
 const attachedComments = (sourceCode, target) => {
   const attached = [];
   let line = target.loc.start.line;
   for (const comment of sourceCode.getCommentsBefore(target).reverse()) {
-    if (comment.loc.end.line !== line - 1) break;
+    // A comment after some code, on the same line, belongs to that code.
+    const before = sourceCode.lines[comment.loc.start.line - 1].slice(0, comment.loc.start.column);
+    if (comment.loc.end.line !== line - 1 || before.trim() !== '') break;
     attached.unshift(comment);
     line = comment.loc.start.line;
   }
@@ -251,12 +271,20 @@ const attachedComments = (sourceCode, target) => {
 /**
  * The comment above a function, a method, a `type` or an `interface` is JSDoc. The fix leaves out what is exported:
  * its JSDoc is shown to users, and a `//` comment may be internal.
+ *
+ * The option `markers` adds sources of regular expressions, for the comments that a tool of the repository reads.
  */
 export const functionDocJsdoc = {
   meta: {
     type: 'suggestion',
     fixable: 'code',
-    schema: [],
+    schema: [
+      {
+        type: 'object',
+        properties: { markers: { type: 'array', items: { type: 'string', minLength: 1 } } },
+        additionalProperties: false,
+      },
+    ],
     messages: {
       jsdoc: 'Write the comment of a function as JSDoc: `/** ... */`.',
       exported:
@@ -270,17 +298,22 @@ export const functionDocJsdoc = {
   create(context) {
     const { sourceCode } = context;
     const isExportedFunction = exportedFunctionTest(sourceCode);
+    const markers = [MARKER, ...(context.options[0]?.markers ?? []).map((source) => new RegExp(source))];
+    const isMarker = ({ value }) => markers.some((marker) => marker.test(value));
+    // A link to the code that proves a comment is for agents: `comment-lint` refuses it in JSDoc.
+    const { codeLink = '@see-code', noCode = '@no-code' } = context.settings.commentTags ?? {};
+    const isLink = ({ value }) => [codeLink, noCode].includes(/^\s*(@[\w:-]+)/.exec(value)?.[1]);
 
     const check = (node, messages = { local: 'jsdoc', exported: 'exported' }) => {
       const isExported = isExportedFunction(node);
       const comments = attachedComments(sourceCode, /^Export/.test(node.parent.type) ? node.parent : node);
       const plain = comments.filter(({ type, value }) => !(type === 'Block' && value.startsWith('*')));
-      if (plain.length === 0 || plain.every(({ value }) => MARKER.test(value))) return;
+      if (plain.length === 0 || plain.every(isMarker)) return;
+      if (plain.some(isLink)) return;
       // A section title sits between two separators.
       if (plain.some(({ value }) => /^\/+$/.test(value))) return;
 
-      const isSimple =
-        plain.length === comments.length && plain.every((c) => c.type === 'Line' && !MARKER.test(c.value));
+      const isSimple = plain.length === comments.length && plain.every((c) => c.type === 'Line' && !isMarker(c));
       const indent = indentOf(sourceCode, plain[0]);
       const lines = plain.map(({ value }) => `${indent} *${value.trimEnd()}`);
       const canFix = isSimple && !isExported && plain.every(({ value }) => !value.includes('*/'));
@@ -392,7 +425,8 @@ export const readonlyParameters = {
 
     const checkWrite = (target) => {
       if (target.type !== 'MemberExpression' || target.object.type === 'ThisExpression') return;
-      written.add(target.computed ? target.property.value : target.property.name);
+      if (target.computed && target.property.type !== 'Literal') return;
+      written.add(String(target.computed ? target.property.value : target.property.name));
     };
     /** Reads the object types in `type`, and remembers the names of the others. */
     const visit = (type) => {
@@ -423,7 +457,12 @@ export const readonlyParameters = {
         // A type may name another one: the set grows while it is read.
         for (const name of used) fieldsByType.get(name)?.();
         for (const field of fields) {
-          if (field.type !== 'TSPropertySignature' || field.readonly || written.has(field.key.name)) continue;
+          if (
+            field.type !== 'TSPropertySignature' ||
+            field.readonly ||
+            written.has(String(field.key.name ?? field.key.value))
+          )
+            continue;
           context.report({
             node: field,
             messageId: 'mutable',

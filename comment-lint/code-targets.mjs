@@ -3,16 +3,20 @@
 // It names nothing of this repository: the root, the version of solc and the short names of paths are parameters.
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, extname, basename, join, posix } from 'node:path';
+import { dirname, extname, basename, join, posix, sep } from 'node:path';
 
 import ts from 'typescript';
 
+import { shellBlocks } from './shell-targets.mjs';
 import { COMMENT_OR_STRING } from './solidity-comments.mjs';
 
 /** Calls that run a test. `it.skip` is not one: a test that never runs proves nothing. */
-const TEST_CALLS = new Set(['it', 'test', 'describe']);
+const TEST_CALLS = new Set(['it', 'test', 'describe', 'suite']);
+
+/** A test or a suite that is skipped: nothing inside it runs. */
+const SKIPPED_CALL = /^(?:it|test|describe|suite|context)\.(?:skip|todo)\b|^x(?:it|test|describe|context)$/;
 
 const DEPENDENCY = /^((?:@[^/@\s]+\/)?[^/@\s]+)@([^/\s]+)\/(.+)$/;
 
@@ -65,7 +69,23 @@ function typeScriptDeclarations(path, source) {
     }
   }
 
+  /** `it('title', { skip: true }, ...)`, as Node writes it. */
+  const hasSkipOption = ({ arguments: given }) =>
+    given.some(
+      (argument) =>
+        ts.isObjectLiteralExpression(argument) &&
+        argument.properties.some(
+          (property) =>
+            ts.isPropertyAssignment(property) &&
+            /^(?:skip|todo)$/.test(nameOf(property, file)) &&
+            (property.initializer.kind === ts.SyntaxKind.TrueKeyword || ts.isStringLiteralLike(property.initializer)),
+        ),
+    );
   const findTests = (node) => {
+    if (ts.isCallExpression(node)) {
+      const called = node.expression.getText(file);
+      if (SKIPPED_CALL.test(called) || (TEST_CALLS.has(called) && hasSkipOption(node))) return;
+    }
     if (ts.isCallExpression(node) && TEST_CALLS.has(node.expression.getText(file))) {
       const [title] = node.arguments;
       if (title !== undefined && ts.isStringLiteralLike(title)) {
@@ -113,7 +133,8 @@ function makefileDeclarations(source) {
     let last = index;
     while (lines[last].endsWith('\\') && last + 1 < lines.length) last += 1;
     let end = last + 1;
-    while (end < lines.length && (lines[end].startsWith('\t') || lines[end].trim() === '')) end += 1;
+    // A comment or a conditional does not close a recipe, even in the first column.
+    while (end < lines.length && /^\t|^\s*$|^\s*(?:#|(?:ifn?eq|ifn?def|else|endif)\b)/.test(lines[end])) end += 1;
     const tokens = tokensOfLines(lines.slice(index, end));
     return names
       .filter((name) => !name.startsWith('.'))
@@ -143,27 +164,25 @@ function yamlDeclarations(source) {
     if (parents.some(({ name }) => name === undefined)) return [];
     const name = parents.map((parent) => parent.name).join('.');
     let end = index + 1;
-    while (end < lines.length && (lines[end].trim() === '' || lines[end].search(/\S/) > indent)) end += 1;
+    // A comment closes no block, and the items of a list can be in the same column as its key.
+    const isInside = (text) =>
+      /^\s*(?:#|$)/.test(text) ||
+      text.search(/\S/) > indent ||
+      (text.search(/\S/) === indent && /^\s*-(?:\s|$)/.test(text));
+    while (end < lines.length && isInside(lines[end])) end += 1;
     const tokens = tokensOfLines(lines.slice(index, end));
     return [{ name, signature: `${name} (line ${index + 1})`, tokens }];
   });
 }
 
-function shellDeclarations(source) {
+const shellDeclarations = (source) => {
   const lines = source.split(/\r?\n/);
-  return lines.flatMap((line, index) => {
-    const name = /^(?:function\s+)?([\w-]+)\s*\(\)|^function\s+([\w-]+)/.exec(line);
-    const variable = /^(?:readonly\s+|export\s+|declare\s+-\w+\s+)?([A-Za-z_]\w*)=/.exec(line);
-    const found = name?.[1] ?? name?.[2] ?? variable?.[1];
-    if (found === undefined) return [];
-    let end = index + 1;
-    if (name !== null && !/\}\s*$/.test(line)) {
-      while (end < lines.length && !/^[})]/.test(lines[end])) end += 1;
-      end += 1;
-    }
-    return [{ name: found, signature: `${found} (line ${index + 1})`, tokens: tokensOfLines(lines.slice(index, end)) }];
-  });
-}
+  return shellBlocks(lines).map(({ name, index, end }) => ({
+    name,
+    signature: `${name} (line ${index + 1})`,
+    tokens: end === undefined ? undefined : tokensOfLines(lines.slice(index, end)),
+  }));
+};
 
 function readerOf(path) {
   if (/\.[cm]?[jt]sx?$/.test(path)) return typeScriptDeclarations;
@@ -203,8 +222,11 @@ const fingerprintOf = (tokens) => createHash('sha256').update(JSON.stringify(tok
 function findDependency(name, version, from) {
   for (let folder = dirname(from); ; folder = dirname(folder)) {
     const npm = join(folder, 'node_modules', name);
-    if (existsSync(join(npm, 'package.json')))
-      return { folder: npm, installed: JSON.parse(readFileSync(join(npm, 'package.json'), 'utf8')).version };
+    if (existsSync(join(npm, 'package.json'))) {
+      const { version: installed } = JSON.parse(readFileSync(join(npm, 'package.json'), 'utf8'));
+      // A package of the same repository, or one that is linked: its version stays when its code changes.
+      return { folder: npm, installed, isLinked: !realpathSync(npm).split(sep).includes('node_modules') };
+    }
 
     const soldeer = join(folder, 'dependencies');
     const versions = (existsSync(soldeer) ? readdirSync(soldeer) : [])
@@ -230,7 +252,8 @@ export function resolveTarget({ path, name, from, root, solc, pathAliases }) {
     const [, packageName, version, inPackage] = dependency;
     const found = findDependency(packageName, version, from);
     if (found === undefined) return { problem: 'notInstalled', data: { name: packageName } };
-    const { folder, installed } = found;
+    const { folder, installed, isLinked } = found;
+    if (isLinked) return { problem: 'linkedPackage', data: { name: packageName } };
     if (installed !== version) return { problem: 'version', data: { name: packageName, version, installed } };
     file = join(folder, inPackage);
   } else {
@@ -258,5 +281,7 @@ export function resolveTarget({ path, name, from, root, solc, pathAliases }) {
     const hint = members.length === 0 ? '' : ` Did you mean ${members.map((member) => member.name).join(' or ')}?`;
     return { problem: 'noName', data: { path, name, hint } };
   }
+  if (matches[0].tokens === undefined)
+    return { problem: 'unreadable', data: { path, reason: `the end of '${name}' was not found.` } };
   return { fingerprint: dependency === null ? fingerprintOf(matches[0].tokens) : undefined };
 }

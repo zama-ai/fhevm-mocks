@@ -4,8 +4,6 @@ import { describe, it } from 'node:test';
 
 import { ESLint } from 'eslint';
 
-import { isLinted } from './lint-style.mjs';
-
 describe('the tags, in TypeScript and JavaScript', () => {
   const eslint = new ESLint({ overrideConfigFile: 'eslint-plugin-fhevm-devex/style-config.mjs' });
   const rulesOf = async (filePath) => {
@@ -39,9 +37,9 @@ describe('the tags, in Solidity', () => {
     });
   it('leaves the frozen and discontinued files alone', async () =>
     assert.deepEqual(await lint('hardhat/v2/e2e/contracts/A.sol'), []));
-  it('reads the changed Solidity files', () => {
-    assert.ok(isLinted('a/B.sol'));
-    assert.ok(!isLinted('a/B.solx'));
+  it('reads the changed Solidity files', async () => {
+    assert.notEqual(await eslint.calculateConfigForFile('a/B.sol'), undefined);
+    assert.equal(await eslint.calculateConfigForFile('a/B.solx'), undefined);
   });
 });
 

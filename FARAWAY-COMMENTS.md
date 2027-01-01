@@ -27,14 +27,14 @@ The form is `@see-code <file>#<name> <fingerprint>`:
 - **`<name>`** is a declaration in that file, never a line number.
 - **`<fingerprint>`** is what the target was when somebody last checked the comment. The lint gives it. Spaces, layout and comments do not count in it, except in YAML, shell and Makefiles, where the spaces inside a line count.
 
-For an installed dependency, from npm or from Soldeer, write its version and no fingerprint: `@see-code ethers@6.17.0/src.ts/providers/abstract-provider.ts#defaultOptions`.
+For an installed dependency, from npm or from Soldeer, write its version and no fingerprint: `@see-code ethers@6.17.0/src.ts/providers/abstract-provider.ts#defaultOptions`. This is not for a package of this repository, even if `node_modules` has a link to it: its version stays when its code changes. Link to its file, with a fingerprint.
 
-When no code can prove the reason, write `@no-code decision` for a choice, or `@no-code outside` for a service whose code cannot be read here.
+When no code can prove the reason, write `@no-code decision` for a choice, or `@no-code outside` for a service whose code cannot be read here. So each crucial comment whose reason is not beside it ends with a link or with `@no-code`.
 
 ### Where the tag goes
 
 - On its own line, after the sentence that gives the **full** reason. A reader who is busy does not open the link.
-- In a plain comment: `//` in TypeScript, JavaScript and Solidity, `#` in YAML, shell and Makefiles.
+- In a plain comment: `//` in TypeScript, JavaScript and Solidity, `#` in YAML, shell, Makefiles and the other files where a comment starts with `#`.
 - **Never in a product comment,** the documentation that users read: they cannot open the link. The lint refuses a link in `/** */` and in `///`, whatever the name of the tag.
 
 **In published code, a link is allowed,** in an agent comment only:
@@ -56,13 +56,13 @@ The lint cannot tell a product comment that is written with `//`, such as a text
 
 ### What a link can point to
 
-| File                   | Name                                                                                                                                   |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| TypeScript, JavaScript | `f`, `Class.method`, `Type.field`, `CONSTANT.key`, or a test by its title: `"refuses a stranger"`. A test that is skipped is not found |
-| Solidity               | `f`, `Contract`, `Contract.f`, `Contract.Error`, `Contract.constructor`. With overloads: `Contract.f(uint256,bytes)`                   |
-| Makefile               | A target or a variable                                                                                                                 |
-| YAML                   | The keys that lead to it: `jobs.publish`. What is inside a list has no name: link to the key that holds the list                       |
-| Shell                  | A function or a variable                                                                                                               |
+| File                   | Name                                                                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TypeScript, JavaScript | `f`, `Class.method`, `Type.field`, `CONSTANT.key`, or a test by its title: `"refuses a stranger"`. A test that is skipped, or inside a suite that is skipped, is not found |
+| Solidity               | `f`, `Contract`, `Contract.f`, `Contract.Error`, `Contract.constructor`. With overloads: `Contract.f(uint256,bytes)`                                                       |
+| Makefile               | A target or a variable                                                                                                                                                     |
+| YAML                   | The keys that lead to it: `jobs.publish`. What is inside a list has no name: link to the key that holds the list                                                           |
+| Shell                  | A function or a variable                                                                                                                                                   |
 
 **The best target is a test or a check** that fails if the reason is no longer true. Then a type, a constant or a function. Choose the smallest one that proves the comment: a whole contract changes often, and asks for an evaluation each time.
 
@@ -81,7 +81,8 @@ If you are not sure that it does, do not write the link. Say it in your answer.
 | The target **changed**                  | Evaluate the comment again, as below                                                                                                                        |
 | The file or the name **does not exist** | Find where the code went, with a search and the git history. Evaluate the comment, then write the new link. If the code is gone, the reason may be gone too |
 | The dependency has **another version**  | Read the same code in the new version, and evaluate the comment                                                                                             |
-| The name is **ambiguous**               | Choose one of the names that it lists                                                                                                                       |
+| The target is **not readable**          | Its end was not found, or the file does not parse. Link to another declaration that proves the comment                                                      |
+| The name is **ambiguous**               | In Solidity, choose one of the names that it lists. Elsewhere, link to what holds the two, or give one of them another name                                 |
 
 **Never write a new fingerprint only to make the lint pass.** It is a statement that you checked the comment, and nobody will look at it again until the next change.
 
@@ -108,6 +109,7 @@ Report each evaluation in one line:
 - **A fingerprint written without an evaluation.** The review asks for the proof.
 - **A change in something that the target uses,** such as a function that it calls. Before a release, evaluate all the links.
 - **A change in the code around the comment.** The person who edits it has the comment in view, and must read it.
+- **A test that skips itself when it runs,** with `this.skip()` or a condition. The link finds it, but it may prove nothing. Do not choose such a target.
 - **A crucial comment with no link.** The lint does not ask for one.
 
 To list all the links: `git grep -nE '@see-code|@no-code'`, with the names of your repository.
@@ -118,11 +120,11 @@ The rules are in the folder `comment-lint/`. To read the names in Solidity files
 
 It needs Node 22.18 or later, and the packages `eslint` (tested with 10.13), `typescript` and `typescript-eslint`. For a link to a Solidity file, it also needs `forge`, which downloads the version of solc.
 
-In `eslint.config.mjs`:
+In `eslint.config.mjs`, or in its own file if the repository already has a configuration that is different for each package. Then run `npx eslint -c <file> .`:
 
 ```js
 import tseslint from 'typescript-eslint';
-import commentLint from './comment-lint/index.mjs';
+import commentLint, { files } from './comment-lint/index.mjs';
 
 const plugins = { comments: commentLint };
 const rules = {
@@ -132,25 +134,26 @@ const rules = {
 };
 
 export default [
-  // The folders that a tool writes, and the copied tools, which have their own tests.
+  // The folders that a tool writes, and the copied tools, which have their own tests. Add `typescript-rules/**` if it is there.
   { ignores: ['out/**', 'cache/**', 'comment-lint/**', 'solidity-rules/**'] },
   // The names of the tags, for every language. Omit one to keep its default name.
   { settings: { commentTags: { codeLink: '@see-code', noCode: '@no-code', untilTool: '@until-tool' } } },
-  { files: ['**/*.ts'], languageOptions: { parser: tseslint.parser }, plugins, rules },
-  { files: ['**/*.{js,mjs}'], plugins, rules },
+  { files: files.typescript, languageOptions: { parser: tseslint.parser }, plugins, rules },
+  { files: files.javascript, plugins, rules },
   {
-    files: ['**/*.sol'],
+    files: files.solidity,
     plugins,
     language: 'comments/solidity-comments',
     rules,
   },
-  { files: ['**/*.{yml,yaml,sh}', '**/Makefile'], plugins, language: 'comments/hash-comments', rules },
+  { files: files.hash, plugins, language: 'comments/hash-comments', rules },
 ];
 ```
 
+- **`files`** is the list of the files whose comments can be read, in [comment-lint/files.mjs](comment-lint/files.mjs). **Check that it covers yours:** `git grep -lE '@see-code|@no-code|@until-tool'` must name no other file, except the pages that explain the tags. ESLint skips a folder whose name starts with a dot only if your configuration ignores it.
 - **For another name in one language,** add `settings: { commentTags: { codeLink: '@proof' } }` to its block.
 - **`root`**: the folder that the paths start from. **`solc`**: the version that reads the Solidity targets. **`pathAliases`**: short names for parts of a path that change at each release.
-- **To rename a tag,** write its new name in the `comments-<name>.md` of the repository, because `comments.md` shows the default one. If comments already use the old name, replace it in the same change. The lint reports a default name that is no longer in the settings, if it has the form of our tags. It ignores any other old name.
+- **To rename a tag,** write its new name in the `comments-<name>.md` of the repository, because `comments.md` shows the default one. If comments already use the old name, replace it in the same change. The lint reports a default name that is no longer in the settings, if it has the form of our tags. It also reports a link with a fingerprint whose tag has another name, such as the one of another language.
 - **A wrong name of tag or role stops the lint,** so a spelling mistake in the settings is not ignored.
 - **Run it on the whole repository, on every pull request.** On the changed files only, it misses the main case: the target changed, and the file of the comment did not.
 - **Do not use the cache of ESLint** (`--cache`): it skips a file that did not change, even if its target did.

@@ -791,8 +791,10 @@ endef
 # Fails on a malformed entry, a reused ID, an unknown tag, or an index or group page that does not match
 # the entries; with RULES_BASE, also on an ID deleted or un-retired since that ref. It never reports a
 # rule's status: a GAP or VIOLATED rule passes.
-check-rules: ## Check every registry folder under rules/ (entries, IDs, tags, generated indexes)
+check-rules: ## Check every registry folder under rules/ (entries, IDs, tags, generated indexes), and the form of RULE-TOOLS.md
 	$(call check-registries,--check $(if $(RULES_BASE),--base $(RULES_BASE)))
+	node --test --test-reporter=dot 'rule-tools/test/*.test.mjs'
+	node rule-tools/check-rule-tools.mjs --ignore test-consumer --ignore fixtures
 
 # Asks the check each checked-by names whether it enforces the rule: about two minutes for the npm
 # rules, so it is not part of check-pre. It RUNS whatever a checked-by names, without a shell but also
@@ -928,7 +930,7 @@ lint-shared: lint-common lint-common-vendored
 
 # Only the current generation. The previous one is frozen (R-04, NR-27): `check generation-parity` holds it to its
 # release branch, so a lint finding there could not be fixed here, and the rules that change later, such as
-# fhevm-devex/no-generation-number, would report text the frozen copy must keep. test-cleartext-v-prev still
+# fhevm-devex/forbidden-text, would report text the frozen copy must keep. test-cleartext-v-prev still
 # compiles and tests it.
 lint-cleartext: lint-cleartext-v-cur
 
@@ -972,7 +974,7 @@ lint-npm-cli: ## Lint, typecheck and test the fhevm-npm CLI
 
 # The tests come first: they prove that each rule still refuses a mistake.
 lint-style: ## Check the TypeScript style of every hand-written file, and test the workspace's own ESLint rules
-	node --test --test-reporter=dot 'eslint-plugin-fhevm-devex/*.test.mjs' 'comment-lint/test/*.test.mjs'
+	node --test --test-reporter=dot 'eslint-plugin-fhevm-devex/*.test.mjs' 'comment-lint/test/*.test.mjs' 'typescript-rules/test/*.test.mjs'
 	npx eslint -c eslint-plugin-fhevm-devex/style-config.mjs
 
 ########################################################################################################

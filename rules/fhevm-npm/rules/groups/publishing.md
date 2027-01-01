@@ -138,14 +138,14 @@ Check: missing.
 
 Evidence:
 
-- Gap, loose check: the ESLint rule `fhevm-devex/no-dev-package-import` reads only the TypeScript files that a package gives as `publicFiles` to `eslint.base.mjs`. An import of a `…-dev` package in a Solidity file, or in the payload of a Hardhat template, passes it. Fix: read every source file under each published `pkg/` from a check of `fhevm-npm`.
+- Gap, loose check: the ESLint rule `fhevm-devex/no-private-import` reads only the TypeScript files that a package gives as `publicFiles` to `eslint.base.mjs`. An import of a `…-dev` package in a Solidity file, or in the payload of a Hardhat template, passes it. Fix: read every source file under each published `pkg/` from a check of `fhevm-npm`.
 
 Issues: I-60.
 
 That import ships a specifier no consumer can resolve. This
 is the one guarantee a tarball install used to hold alone, and [NR-40](../entries/NR-40.md) is what makes it a grep.
 
-The ESLint rule `fhevm-devex/no-dev-package-import`, from `eslint-plugin-fhevm-devex/`, reports each import of a package
+The ESLint rule `fhevm-devex/no-private-import`, from `typescript-rules/`, reports each import of a package
 whose name ends in `-dev`, `require` and an import inside a type included. `eslint.base.mjs` turns it on for published
 code.
 

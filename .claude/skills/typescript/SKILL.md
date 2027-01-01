@@ -182,7 +182,7 @@ import { readJson } from './json';
 
 The only ESLint packages allowed in `devDependencies` are ESLint itself (`eslint`, `@eslint/*`) and the `@typescript-eslint` packages (`typescript-eslint`, `@typescript-eslint/*`). Use only the rules these packages ship. Do not add any other ESLint plugin, shared config, or helper, such as `eslint-plugin-import`, `eslint-plugin-prettier`, or `eslint-config-airbnb`.
 
-When these packages ship no rule for something, write the rule in `eslint-plugin-fhevm-devex/`, the plugin of this workspace, with its tests, or check it by hand. Do not install a plugin for it.
+When these packages ship no rule for something, write the rule as `RULE-TOOLS.md` says, with its tests, or check it by hand. Do not install a plugin for it.
 
 ## 12. Write the doc comment of a function or method on its own lines
 

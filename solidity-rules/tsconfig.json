@@ -3,8 +3,9 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "exactOptionalPropertyTypes": true,
-    "module": "nodenext",
-    "moduleResolution": "nodenext",
+    // Not `nodenext`: it reads these files as CommonJS in a repository whose package.json has no "type": "module".
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "noEmit": true,
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,

@@ -56,7 +56,6 @@ ruleTester.run('valid-until-tool, in Solidity', validUntilTool, {
     `contract A {\n    ${WHY}\n    // @until-tool check: compare the slots\n    uint256 a;\n}`,
     `${WHY}\r\n// @until-tool check: compare the slots\r\nuint256 constant A = 1;`,
     '/*\n * Why.\n * @until-tool test: read the slot\n */\ncontract A {}',
-    '/// Why.\n/// @until-tool test: read the slot\ncontract A {}',
     'contract A { string a = "// @until-tool"; }',
     // Not valid Solidity: the compiler reports it, not these rules.
     'contract {',
@@ -75,6 +74,12 @@ ruleTester.run('valid-until-tool, in Solidity', validUntilTool, {
       errors: [{ messageId: 'sentence' }],
     },
     { code: '// Why. @until-tool check: x\ncontract A {}', errors: [{ messageId: 'ownLine' }] },
+    // solc does not compile it.
+    {
+      filename: 'A.sol',
+      code: '/// Why.\n/// @until-tool test: read the slot\ncontract A {}',
+      errors: [{ messageId: 'solidityDoc' }],
+    },
   ],
 });
 

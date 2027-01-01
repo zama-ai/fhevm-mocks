@@ -1,24 +1,27 @@
-// Run: node --test eslint-plugin-fhevm-devex/*.test.mjs (from the workspace root).
+// Run, from the root of the repository: node --test 'typescript-rules/test/*.test.mjs'
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { ESLint, Linter, RuleTester } from 'eslint';
+import { Linter, RuleTester } from 'eslint';
 import prettier from 'prettier';
 import tseslint from 'typescript-eslint';
 
-import { changedLines, isOnChangedLine } from './lint-style.mjs';
 import {
   exportedFunctionTypes,
   fieldPerLine,
   functionDocJsdoc,
   functionDocLines,
   importBlock,
+  noNullType,
+  objectArgument,
   privateFunctionPrefix,
   separateTypeImports,
   separatorLines,
   readonlyParameters,
+  typedParameters,
   typedVariables,
-} from './style-rules.mjs';
+  typeImportsFirst,
+} from '../style-rules.mjs';
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -39,8 +42,39 @@ ruleTester.run('import-block', importBlock, {
   ],
 });
 
+ruleTester.run('type-imports-first', typeImportsFirst, {
+  valid: ["import type { A } from './a';\nimport { b } from './b';"],
+  invalid: [
+    {
+      code: "import { b } from './b';\nconst c = 1;\nimport type { A } from './a';",
+      errors: [{ messageId: 'refused', line: 3 }],
+    },
+  ],
+});
+
+ruleTester.run('typed-parameters', typedParameters, {
+  valid: ['function f(a: string, { b }: B, [c]: C, d = 1, ...e: E[]): void {}', 'xs.map((x: number) => x);'],
+  invalid: [
+    { code: 'function f(a, { b }, [c]) {}', errors: Array(3).fill({ messageId: 'refused' }) },
+    { code: 'xs.map((x) => x); class A { m(a) {} }', errors: Array(2).fill({ messageId: 'refused' }) },
+    { code: 'xs.map((...args) => args);', errors: [{ messageId: 'refused' }] },
+  ],
+});
+
+ruleTester.run('no-null-type', noNullType, {
+  valid: ['type A = string | undefined; const a = null; let b: null;'],
+  invalid: [{ code: 'type A = string | null;', errors: [{ messageId: 'refused' }] }],
+});
+
 ruleTester.run('function-doc-lines', functionDocLines, {
-  valid: ['/**\n * Doc.\n */\nexport function f() {}', '/** A constant may stay on one line. */\nconst a = 1;'],
+  valid: [
+    '/* Not a doc. */\nfunction f() {}',
+    // It belongs to the code before it, or to nothing.
+    'const a = 1; /** The limit. */\nfunction f() {}',
+    '/** About the file. */\n\nfunction f() {}',
+    '/**\n * Doc.\n */\nexport function f() {}',
+    '/** A constant may stay on one line. */\nconst a = 1;',
+  ],
   invalid: [
     {
       code: '/** Doc. */\nexport function f() {}',
@@ -65,6 +99,7 @@ ruleTester.run('field-per-line', fieldPerLine, {
     'const a = {\n  b,\n};',
     'const { a, b } = c;',
     'const f = ({ a }: { a: string }) => a;',
+    'const f = ({ a, b }: { a: string; b: string }, c: C) => a;',
     'interface A {\n  b: string;\n}',
   ],
   invalid: [
@@ -86,6 +121,23 @@ ruleTester.run('function-doc-jsdoc', functionDocJsdoc, {
   valid: [
     '/**\n * Doc.\n */\nfunction f() {}',
     'function f() {}',
+    // After code: it belongs to that code.
+    'const LIMIT = 1; // the limit\nfunction f() {}',
+    'class A {\n  a = 1; // the limit\n  m() {}\n}',
+    // With a link to other code, it stays plain: `comment-lint` refuses a link in JSDoc.
+    '// Why.\n// @see-code a.ts#b 01234567\nfunction f() {}',
+    '// Why.\n// @no-code decision\nexport type A = 1;',
+    { code: '// Why.\n// @proof a.ts#b\nfunction f() {}', settings: { commentTags: { codeLink: '@proof' } } },
+    // The comments of other tools.
+    ...[
+      '// prettier-ignore',
+      '// biome-ignore lint: x',
+      '// istanbul ignore next',
+      '// v8 ignore next',
+      '// c8 ignore next',
+    ].map((marker) => `${marker}\nfunction f() {}`),
+    '// #region x\nfunction f() {}',
+    '// BEGIN x\nfunction f() {}',
     // A blank line: the comment is not about the function.
     '// About the file.\n\nfunction f() {}',
     '// About a constant.\nconst a = 1;',
@@ -142,7 +194,47 @@ ruleTester.run('function-doc-jsdoc', functionDocJsdoc, {
     { code: '// Why.\nexport interface A {}', errors: [{ messageId: 'exportedType' }], output: null },
     { code: '// Why.\ntype A = 1;\nexport type { A };', errors: [{ messageId: 'exportedType' }], output: null },
     { code: '/* Why. */\nfunction f() {}', errors: [{ messageId: 'jsdoc' }], output: null },
+    {
+      code: 'export class A {\n  // Why.\n  private m() {}\n}',
+      errors: [{ messageId: 'jsdoc' }],
+      output: 'export class A {\n  /**\n   * Why.\n   */\n  private m() {}\n}',
+    },
+    // A link only looks like one in a sentence, and the default name is free when another replaces it.
+    { code: '// See @see-code.\nexport function f() {}', errors: [{ messageId: 'exported' }], output: null },
+    {
+      code: '// Why.\n// @see-code x\nexport function f() {}',
+      settings: { commentTags: { codeLink: '@proof' } },
+      errors: [{ messageId: 'exported' }],
+      output: null,
+    },
     { code: '// A glob: a/**/b.\nfunction f() {}', errors: [{ messageId: 'jsdoc' }], output: null },
+  ],
+});
+
+ruleTester.run('function-doc-jsdoc, with the markers of the repository', functionDocJsdoc, {
+  valid: [{ code: '// my-tool: constants\nfunction f() {}', options: [{ markers: ['my-tool'] }] }],
+  invalid: [
+    {
+      code: '// my-tool: constants\nfunction f() {}',
+      errors: [{ messageId: 'jsdoc' }],
+      output: '/**\n * my-tool: constants\n */\nfunction f() {}',
+    },
+    {
+      code: '// Why.\n// my-tool: constants\nfunction f() {}',
+      options: [{ markers: ['my-tool'] }],
+      errors: [{ messageId: 'jsdoc' }],
+      output: null,
+    },
+  ],
+});
+
+const refused = (max) => [{ messageId: 'refused', data: { max } }];
+
+ruleTester.run('object-argument', objectArgument, {
+  valid: ['function f(a, b, c) {}', { code: 'function f(a, b, c, d) {}', options: [{ max: 4 }] }],
+  invalid: [
+    { code: 'function f(a, b, c, d) {}', errors: refused(3) },
+    { code: 'function f(a) {}', options: [{ max: 0 }], errors: refused(0) },
   ],
 });
 
@@ -166,6 +258,7 @@ ruleTester.run('exported-function-types', exportedFunctionTypes, {
   invalid: [
     { code: 'type A = 1;\nexport function f(): Promise<A> {}', errors: [hidden('A')] },
     { code: 'interface A { a: 1 }\nexport function f({ a }: A) {}', errors: [hidden('A')] },
+    { code: 'class A {}\nenum B { X }\nexport function f(a: A, b: B) {}', errors: [hidden('A'), hidden('B')] },
     { code: 'type A = 1;\nexport function f(a: A = 1, ...b: A[]): A {}', errors: [hidden('A')] },
     { code: 'type A = 1;\ntype B = 2;\nexport const f = (a: A): B => 2;', errors: [hidden('A'), hidden('B')] },
     { code: 'type A = 1;\nfunction f(a: A) {}\nexport { f };', errors: [hidden('A')] },
@@ -187,12 +280,19 @@ ruleTester.run('readonly-parameters', readonlyParameters, {
     'type A = { b: 1 };\ntype P = { readonly a: A; readonly c: { d: 1 } };\nfunction f(params: P) {}',
     // The function fills the object for its caller.
     'type T = { a: number; b: number };\nfunction f(into: T) { into.a += 1; into.b++; }',
+    "type T = { 'a-b': number };\nfunction f(into: T) { into['a-b'] = 1; }",
   ],
   invalid: [
     {
       code: 'type P = { readonly a: 1; b: 2 };\nfunction f(params: P) {}',
       errors: [mutable('b')],
       output: 'type P = { readonly a: 1; readonly b: 2 };\nfunction f(params: P) {}',
+    },
+    // A write at an unknown place says nothing about a field.
+    {
+      code: "type P = { 'a-b': 1 };\nfunction f(params: P) { xs[i] = 1; }",
+      errors: [mutable("'a-b'")],
+      output: "type P = { readonly 'a-b': 1 };\nfunction f(params: P) { xs[i] = 1; }",
     },
     // Writing to its own field says nothing about the parameter.
     {
@@ -380,58 +480,4 @@ describe('field-per-line and Prettier', () => {
       const formatted = await prettier.format(output, { parser: 'typescript', singleQuote: true });
       assert.deepEqual(eslint.verify(formatted, config), []);
     });
-});
-
-describe('eslint-plugin-fhevm-devex/style-config.mjs', () => {
-  const messages = async (code) => {
-    const eslint = new ESLint({ overrideConfigFile: 'eslint-plugin-fhevm-devex/style-config.mjs' });
-    const [result] = await eslint.lintText(code, { filePath: 'fhevm-npm/base/example.ts' });
-    return result.messages.map(({ message }) => message);
-  };
-
-  it('accepts code in the style', async () => {
-    const code =
-      "import type { B } from './b.ts';\nimport { a } from './a.ts';\n\nexport const c = (x: B): B => a(x);\n";
-    assert.deepEqual(await messages(code), []);
-  });
-  it('asks for `public` on methods and accessors only', async () => {
-    const code =
-      'export class A {\n  readonly f = 1;\n  constructor() {}\n  public m(): void {}\n  protected p(): void {}\n  #q(): void {}\n}\n';
-    assert.deepEqual(await messages(code), []);
-  });
-  it('refuses each rule it states', async () => {
-    const refuses = async (code, pattern) => assert.match((await messages(code)).join('\n'), pattern);
-    await refuses("import { a } from './a.ts';\nimport type { B } from './b.ts';\n", /before the value imports/);
-    await refuses("import { a, type B } from './a.ts';\n", /own `import type` statement/);
-    await refuses('const f = [1].map((x) => x);\n', /explicit type/);
-    await refuses('function f(a: string, b: string, c: string, d: string): void {}\n', /one typed object/);
-    assert.deepEqual(await messages('function f(a: string, b: string, c: string): void {}\nexport { f };\n'), []);
-    await refuses('type A = string | null;\n', /`undefined`/);
-    const noModifier = /Missing accessibility modifier/;
-    await refuses('export class A {\n  m(): void {}\n}\n', noModifier);
-    await refuses('export class A {\n  static m(): void {}\n}\n', noModifier);
-    await refuses('export class A {\n  get g(): number {\n    return 1;\n  }\n}\n', noModifier);
-    await refuses(`// ${'x '.repeat(70)}\n`, /Maximum allowed is 119/);
-  });
-});
-
-describe('the changed lines of a diff', () => {
-  it('reads added and changed ranges, and ignores deletions', () => {
-    const diff =
-      '--- a/x.ts\n+++ b/x.ts\n@@ -1 +1 @@\n@@ -5,0 +6,3 @@\n@@ -20,2 +23,0 @@\n--- a/y.ts\n+++ /dev/null\n@@ -1 +0,0 @@';
-    assert.deepEqual(
-      [...changedLines(diff)],
-      [
-        [
-          'x.ts',
-          [
-            [1, 1],
-            [6, 8],
-          ],
-        ],
-      ],
-    );
-    assert.ok(isOnChangedLine({ line: 7 }, [[6, 8]]));
-    assert.ok(!isOnChangedLine({ line: 9 }, [[6, 8]]));
-  });
 });

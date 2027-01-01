@@ -2,6 +2,7 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
+import { generationNumber, ruleReference } from './eslint-plugin-fhevm-devex/forbidden-texts.mjs';
 import fhevmDevex from './eslint-plugin-fhevm-devex/index.mjs';
 
 const browserRestrictedGlobals = [
@@ -272,22 +273,23 @@ export default function eslintBase({
       // such option for one rule: a useless `eslint-disable` of any other rule is not reported either.
       linterOptions: { reportUnusedDisableDirectives: 'off' },
       plugins: { 'fhevm-devex': fhevmDevex },
+      // R-05: a comment names a generation by its place (<vN>), not by its number (`v13`, `v14.0`).
+      settings: { forbiddenText: { generationNumber } },
       rules: {
-        // R-05: a comment names a generation by its place (<vN>), not by its number (`v13`, `v14.0`).
-        'fhevm-devex/no-generation-number': 'error',
+        'fhevm-devex/forbidden-text': 'error',
       },
     },
 
     // Published code only: its reader has neither the private packages nor the rule books.
     {
       files: publicFiles,
+      // R-01: public text never names a rule. ESLint adds this text to the one above.
+      settings: { forbiddenText: { ruleReference } },
       rules: {
         // NR-41: a payload never imports a `…-dev` package.
-        'fhevm-devex/no-dev-package-import': 'error',
+        'fhevm-devex/no-private-import': ['error', { pattern: '-dev$' }],
         // NR-18: a payload declares every package it imports. `fhevm-npm check dependencies` checks the other files too.
         'fhevm-devex/no-undeclared-import': 'error',
-        // R-01: public text never names a rule.
-        'fhevm-devex/no-rule-reference': 'error',
       },
     },
   ].filter((config) => !Array.isArray(config.files) || config.files.length > 0);

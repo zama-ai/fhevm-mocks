@@ -69,6 +69,8 @@ ruleTester.run('unknown-comment-tag', unknownCommentTag, {
     '// Write `@see-code` later.\n// `@until-tools`\nf();',
     '// @see-code a.ts#b\n// @no-code decision\nf();',
     "const a = '@until-tools';",
+    // A word, not the tag.
+    '// No-code tools are not used here.\nf();',
   ],
   invalid: [
     ...[

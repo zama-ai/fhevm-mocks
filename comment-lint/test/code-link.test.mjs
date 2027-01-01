@@ -1,6 +1,6 @@
 // Run: node --test 'comment-lint/test/*.test.mjs'
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -11,6 +11,11 @@ import plugin from '../index.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'code-link-'));
 after(() => rmSync(root, { recursive: true }));
+
+/** The folder that reads Solidity: a repository without Solidity does not have it. */
+const NO_SOLIDITY = existsSync(new URL('../../solidity-rules/parse.ts', import.meta.url))
+  ? false
+  : 'no solidity-rules/ beside comment-lint/';
 
 const write = (path, text) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -99,10 +104,102 @@ describe('the target of a link', () => {
     },
   };
   for (const [language, { path, name = 'f', source, sameCode, otherCode }] of Object.entries(cases)) {
-    it(`${language}: a comment, the layout or the code beside it may change`, () =>
-      assert.ok(survives(path, name, source, sameCode)));
-    it(`${language}: its own code may not`, () => assert.ok(!survives(path, name, source, otherCode)));
+    const skip = language === 'Solidity' && NO_SOLIDITY;
+    it(`${language}: a comment, the layout or the code beside it may change`, { skip }, () =>
+      assert.ok(survives(path, name, source, sameCode)),
+    );
+    it(`${language}: its own code may not`, { skip }, () => assert.ok(!survives(path, name, source, otherCode)));
   }
+
+  // Each pair changes code that is easy to miss: a change that is not seen is the worst failure of this lint.
+  const HIDDEN = {
+    'YAML, a list in the column of its key': ['h.yml', 'on.branches', 'on:\n  branches:\n  - main\n', 'main', 'evil'],
+    'YAML, after a comment in the first column': ['h.yml', 'f', 'f:\n  a: 1\n# c\n  b: 2\n', 'b: 2', 'b: 3'],
+    'Makefile, in a conditional': [
+      'h.mk',
+      'f',
+      'f:\n\techo a\nifeq ($(A),1)\n\techo b\nelse\n\techo c\nendif\n',
+      'echo c',
+      'echo d',
+    ],
+    'Makefile, after a comment in the first column': ['h.mk', 'f', 'f:\n\techo a\n# c\n\techo b\n', 'echo b', 'echo c'],
+    'Makefile, after an empty line': ['h.mk', 'f', 'f:\n\techo a\n\n\techo b\n', 'echo b', 'echo c'],
+    'shell, an array on several lines': ['h.sh', 'F', 'readonly F=(\n  a # one )\n  b\n)\n', '  b', '  c'],
+    'shell, a text on several lines': ['h.sh', 'F', "export F='\na\nb\n'\n", '\nb', '\nc'],
+    'shell, a command on several lines': ['h.sh', 'F', 'F="$(\n  echo a\n)"\n', 'echo a', 'echo b'],
+    'shell, a line that continues': ['h.sh', 'F', 'F=a\\\nb\n', '\nb', '\nc'],
+    'shell, after a here-document with a brace': [
+      'h.sh',
+      'f',
+      'f() {\n  cat <<EOF\n{\n}\nEOF\n  echo a\n}\n',
+      'echo a',
+      'echo b',
+    ],
+    'shell, after a here-document with tabs': [
+      'h.sh',
+      'f',
+      "f() {\n\tcat <<-'EOF'\n}\n\tEOF\n\techo a\n}\n",
+      'echo a',
+      'echo b',
+    ],
+    'shell, a function in parentheses': ['h.sh', 'f', 'f() (\n  echo a\n)\n', 'echo a', 'echo b'],
+    'shell, a function on one line': ['h.sh', 'f', 'f() { echo a; }\n', 'echo a', 'echo b'],
+  };
+  for (const [label, [path, name, source, from, to]] of Object.entries(HIDDEN))
+    it(`${label}: a change is seen`, () => assert.ok(!survives(path, name, source, source.replace(from, to))));
+
+  it('ends where its own code ends', () => {
+    for (const [path, name, before, after] of [
+      ['e.yml', 'a.b', 'a:\n  b:\n  - x\n  c: 1\n', 'a:\n  b:\n  - x\n  c: 2\n'],
+      ['e.sh', 'F', 'F=a\nG=b\n', 'F=a\nG=c\n'],
+      ['e.sh', 'F', 'F=(a b)\nG=b\n', 'F=(a b)\nG=c\n'],
+      ['e.sh', 'f', 'f() { echo 1; }\ng() {\n  echo 1\n}\n', 'f() { echo 1; }\ng() {\n  echo 2\n}\n'],
+      ['e.mk', 'F', 'F := a\nG := b\n', 'F := a\nG := c\n'],
+      // The same block, moved to the right.
+      ['e.yml', 'f', 'f:\n  a: 1\n', '---\nf:\n  a: 1\n'],
+    ])
+      assert.ok(survives(path, name, before, after), `${path} ${before}`);
+  });
+
+  it('is refused when its end is not found in a shell script', () => {
+    write('open.sh', 'f() {\n  echo a\n');
+    assert.deepEqual(ids(linkTo('open.sh#f')), ['unreadable']);
+    write('open.sh', 'F=(\n  a\n');
+    assert.deepEqual(ids(linkTo('open.sh#F')), ['unreadable']);
+  });
+
+  it('has a name only where nothing makes it ambiguous', () => {
+    write('m.yml', 'a:\n  b:\n    - d: 1\n  run: |\n    e: text\n');
+    for (const name of ['a.b', 'a.run']) assert.match(fingerprint(`m.yml#${name}`), /^[0-9a-f]{8}$/);
+    for (const name of ['d', 'a.b.d', 'e', 'a.run.e']) assert.deepEqual(ids(linkTo(`m.yml#${name}`)), ['noName'], name);
+    write('Makefile', '.PHONY: f\nf g: x\n\techo a\nV ?= 1\n');
+    for (const name of ['f', 'g', 'V']) assert.match(fingerprint(`Makefile#${name}`), /^[0-9a-f]{8}$/);
+    assert.deepEqual(ids(linkTo('Makefile#.PHONY')), ['noName']);
+    write('v.sh', 'export A=1\nreadonly B=2\ndeclare -r C=3\nfunction d {\n  x\n}\ncat <<EOF\nE=5\nEOF\n');
+    for (const name of ['A', 'B', 'C', 'd']) assert.match(fingerprint(`v.sh#${name}`), /^[0-9a-f]{8}$/);
+    assert.deepEqual(ids(linkTo('v.sh#E')), ['noName'], 'a line of a text is not a variable');
+  });
+
+  it('is not a test inside a suite that is skipped', () => {
+    for (const suite of [
+      "describe.skip('o', () => { T });",
+      "xdescribe('o', () => { T });",
+      "describe.todo('o', () => { T });",
+      "describe('o', { skip: true }, () => { T });",
+      "describe('o', { skip: 'later' }, () => { T });",
+    ]) {
+      write('s.test.js', suite.replace('T', "it('t', () => {});"));
+      assert.deepEqual(ids(linkTo('s.test.js#"t"')), ['noName'], suite);
+    }
+    for (const suite of [
+      "describe('o', { skip: false }, () => { T });",
+      "suite('o', () => { T });",
+      "test('o', () => { T });",
+    ]) {
+      write('s.test.js', suite.replace('T', "it('t', () => {});"));
+      assert.match(fingerprint('s.test.js#"t"'), /^[0-9a-f]{8}$/, suite);
+    }
+  });
 
   it('can be any declaration, a member or a test', () => {
     write(
@@ -135,7 +232,7 @@ describe('the target of a link', () => {
     assert.deepEqual(ids(linkTo('src/names.ts#"sleeps"')), ['noName'], 'a test that is skipped proves nothing');
   });
 
-  it('is found in a Solidity file that does not compile alone', () => {
+  it('is found in a Solidity file that does not compile alone', { skip: NO_SOLIDITY }, () => {
     write(
       'src/D.sol',
       'import "./Missing.sol";\ncontract D is Missing {\n  error E();\n  modifier m() { _; }\n  constructor() {}\n  function h(uint256 a) public {}\n  function h(bytes calldata a, D[] memory b) public {}\n}\nfunction free() {}\n',
@@ -159,7 +256,7 @@ describe('the target of a link', () => {
     assert.deepEqual(ids(linkTo('src/gone.ts#f')), ['noFile']);
     assert.deepEqual(ids(linkTo('src#f')), ['noFile']);
     assert.deepEqual(ids(linkTo('src/a.txt#f')), ['noReader']);
-    assert.deepEqual(ids(linkTo('src/Bad.sol#f')), ['unreadable']);
+    if (!NO_SOLIDITY) assert.deepEqual(ids(linkTo('src/Bad.sol#f')), ['unreadable']);
     assert.match(lint(linkTo('src/a.ts#f'))[0][1], /Did you mean K\.f\?/);
     for (const path of ['./src/a.ts', '../a.ts', '/a.ts', 'src/../src/a.ts'])
       assert.deepEqual(ids(linkTo(`${path}#K`)), ['notFromRoot'], path);
@@ -179,10 +276,24 @@ describe('the target of a link', () => {
     assert.deepEqual(ids(linkTo('@s/dep@1.2.2/lib/a.js#f')), ['version']);
     assert.deepEqual(ids(linkTo('other@1.0.0/a.js#f')), ['notInstalled']);
   });
+
+  it('can be a dependency that a parent folder installs', () => {
+    write('node_modules/up/package.json', '{ "version": "2.0.0" }');
+    write('node_modules/up/a.js', 'function f() {}\n');
+    assert.deepEqual(ids(linkTo('up@2.0.0/a.js#f'), { file: 'deep/er/a.js' }), []);
+  });
+
+  it('cannot be a package of this repository by its version, which stays when its code changes', () => {
+    write('packages/own/package.json', '{ "version": "1.0.0" }');
+    write('packages/own/a.js', 'function f() {}\n');
+    mkdirSync(join(root, 'node_modules/@me'), { recursive: true });
+    symlinkSync(join(root, 'packages/own'), join(root, 'node_modules/@me/own'));
+    assert.deepEqual(ids(linkTo('@me/own@1.0.0/a.js#f')), ['linkedPackage']);
+  });
 });
 
 describe('a dependency of Foundry', () => {
-  it('is found where Soldeer installs it, at any of the installed versions', () => {
+  it('is found where Soldeer installs it, at any of the installed versions', { skip: NO_SOLIDITY }, () => {
     write('dependencies/lib-1.11.0/src/V.sol', 'interface V { struct S { uint256 a; } }\n');
     write('dependencies/lib-extra-3.0.0/src/V.sol', '');
     assert.deepEqual(ids(linkTo('lib@1.11.0/src/V.sol#V.S')), []);
@@ -220,6 +331,7 @@ describe('the form of a link', () => {
     }
     assert.deepEqual(ids(`a: 1 # @see-code ${good}`, { file: 'a.yml' }), ['sentence']);
     assert.deepEqual(ids(`#@see-code ${good}`, { file: 'a.yml' }), ['sentence']);
+    assert.deepEqual(ids(`a: 1 # Why. @see-code ${good}`, { file: 'a.yml' }), ['ownLine']);
     assert.deepEqual(ids(`/**\n * Why.\n * @see-code ${good}\n */`), ['doc']);
     assert.deepEqual(ids(`/// Why.\n/// @see-code ${good}`, { file: 'A.sol' }), ['doc']);
   });
@@ -251,6 +363,13 @@ describe('the names of the tags', () => {
     for (const text of ['@see-code review board, ticket 12', '@no-code', '@until-tool'])
       assert.deepEqual(wrong(`// ${text}`), [], text);
     assert.deepEqual(wrong('// @see-code a.ts#f', {}), []);
+  });
+  it('can differ by language: a link with the name of another language is reported', () => {
+    const wrong = (text) => lint(text, { settings: { codeLink: '@proof' }, rule: 'unknown-comment-tag' });
+    const [[id, message]] = wrong('// Why.\n// @evidence src/a.ts#f 01234567');
+    assert.equal(id, 'renamed');
+    assert.match(message, /Write '@proof' here, not '@evidence'/);
+    assert.deepEqual(wrong('// Why.\n// @evidence of a crime\n// @see a.ts#f'), []);
   });
   it('can change one at a time', () => {
     const one = { codeLink: '@proof' };

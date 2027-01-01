@@ -1,12 +1,16 @@
 ---
 paths:
-  - '**/*.{ts,mjs,js,sol,sh,yml}'
-  - '**/Makefile'
+  - '**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,sol,yml,yaml,sh,bash,zsh,mk,toml,py}'
+  - '**/{Makefile,makefile,GNUmakefile,Dockerfile}'
 ---
 
 # Comments: what is specific to this repository
 
 Read [comments.md](comments.md) first: it holds the general rules. This file adds to it, and wins if the two disagree.
+
+## Names of the tags
+
+The default names, in every language: `@see-code`, `@no-code`, `@until-tool`.
 
 ## Names
 
@@ -39,3 +43,11 @@ In addition to the common ones:
 - **Comments that wait for a tool:** `make lint-style` refuses a wrong `@until-tool`, in every language that these rules cover. In Solidity, write `@until-tool` in a `//` comment. A `///` comment refuses an unknown tag, and the file does not compile.
 - **Forge and contract tools:** `/// forge-config: ...`, `@custom:storage-location`, `@custom:oz-...`.
 - **Lines to delete together:** `hh-v2-constants`, for the end of Hardhat 2.
+
+## Files that nobody edits
+
+Do not change the comments of these files. To correct one, go to its source:
+
+- **Generated:** a file with an `AUTO-GENERATED` or `DO NOT EDIT` header. Change its generator or its data.
+- **Copied from another repository or from `common-vendored/`:** the [inventory of the packages](../../npm-manifest.json) lists them.
+- **Frozen:** the previous generation, `host-contracts-cleartext/<vN-1>/`, and `hardhat/v2/`, which is discontinued.
