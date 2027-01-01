@@ -30,7 +30,8 @@ Never change it while doing something else, such as a bug fix or a refactoring: 
 ## Work
 
 - Before you change code, read [CRITICAL-CODE.md](fhevm-npm-docs/CRITICAL-CODE.md): it says which code a human must review.
-- Before you change code, you MUST also read [comments.md](.claude/rules/comments.md): some comments work like code, and it lists them.
+- Before you change code, you MUST also read [comments.md](.claude/rules/comments.md) and [comments-fhevm-mocks.md](.claude/rules/comments-fhevm-mocks.md), in full: some comments work like code, and they list them.
+- Before you add, change or remove a rule, read [RULE-TOOLS.md](RULE-TOOLS.md): it lists the tools that enforce rules here.
 - Branch from `release/<N>.x`, never from `main`: it holds an older, unrelated codebase.
 - Build only what was asked for: no speculative flag, option or layer.
 - This repository is public: no private link, internal discussion or credential.
