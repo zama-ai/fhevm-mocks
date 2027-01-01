@@ -13,6 +13,7 @@ interface ICleartextArithmetic {
     error CleartextErrorHandleChainIdMismatch(bytes32 handle, uint64 handleChainId, uint64 blockChainId);
     error CleartextErrorHandleUninitialized(bytes32 handle);
     error CleartextErrorNotABoolean(uint256 value);
+    error CleartextErrorNotExecutor(address caller);
     error CleartextErrorPlaintextTooWide(uint256 value, FheType fheType);
     error CleartextErrorUnsupportedBinaryOp(Operators op);
     error CleartextErrorUnsupportedNaryOp(Operators op);

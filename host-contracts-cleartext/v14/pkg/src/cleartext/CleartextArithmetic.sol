@@ -5,7 +5,7 @@ import {Strings} from "@openzeppelin/contracts/utils/Strings.sol";
 import {UUPSUpgradeableEmptyProxy} from "../contracts/shared/UUPSUpgradeableEmptyProxy.sol";
 import {ACLOwnable} from "../contracts/shared/ACLOwnable.sol";
 import {CleartextArithmeticBase} from "./shared/CleartextArithmeticBase.sol";
-import {cleartextDbAdd} from "../addresses/FHEVMHostAddresses.sol";
+import {cleartextDbAdd, fhevmExecutorAdd} from "../addresses/FHEVMHostAddresses.sol";
 
 /**
  * @title CleartextArithmetic
@@ -19,6 +19,10 @@ import {cleartextDbAdd} from "../addresses/FHEVMHostAddresses.sol";
  */
 /// @custom:security-contact https://github.com/zama-ai/fhevm/blob/main/SECURITY.md
 contract CleartextArithmetic is CleartextArithmeticBase, UUPSUpgradeableEmptyProxy, ACLOwnable {
+    /// @notice Returned if an account other than the FHEVMExecutor records a cleartext.
+    /// @param caller The account.
+    error CleartextErrorNotExecutor(address caller);
+
     /// @dev Name of the contract, used in `getVersion`.
     string private constant CONTRACT_NAME = "CleartextArithmetic";
 
@@ -29,7 +33,7 @@ contract CleartextArithmetic is CleartextArithmeticBase, UUPSUpgradeableEmptyPro
     uint256 private constant MINOR_VERSION = 5;
 
     /// @dev Patch version of the contract.
-    uint256 private constant PATCH_VERSION = 0;
+    uint256 private constant PATCH_VERSION = 1;
 
     /**
      * @dev Constant used for making sure the version number used in the `reinitializer` modifier is
@@ -68,6 +72,11 @@ contract CleartextArithmetic is CleartextArithmeticBase, UUPSUpgradeableEmptyPro
 
     /// @dev Should revert when `msg.sender` is not authorized to upgrade the contract.
     function _authorizeUpgrade(address _newImplementation) internal virtual override onlyACLOwner {}
+
+    /// @inheritdoc CleartextArithmeticBase
+    function _checkRecorder() internal view virtual override {
+        if (msg.sender != fhevmExecutorAdd) revert CleartextErrorNotExecutor(msg.sender);
+    }
 
     /// @inheritdoc CleartextArithmeticBase
     /// @dev The host's shared store, at its well-known address. This is the only thing the base needs

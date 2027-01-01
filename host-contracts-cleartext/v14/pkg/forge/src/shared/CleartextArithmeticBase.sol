@@ -13,16 +13,16 @@ import {ICleartextDB} from "./interfaces/ICleartextDB.sol";
  * @notice The whole cleartext computation + persistence layer, WITHOUT the ACL and the proxy: a plain,
  *         immutable contract that reads operand cleartexts from `CleartextDB`, computes results
  *         mirroring FHE bit-width semantics, and writes them back.
- * @dev This is `CleartextArithmetic` minus two things, and only those two: `ACLOwnable` (who may
- *      upgrade) and `UUPSUpgradeableEmptyProxy` (that it can be upgraded at all). Everything a caller
- *      of `ICleartextArithmetic` actually uses lives here, so this contract is complete on its own —
- *      `new CleartextArithmeticBase()` and register it with `CleartextDB`, no proxy, no owner, no
- *      initializer.
+ * @dev This is `CleartextArithmetic` minus three things, and only those three: `ACLOwnable` (who may
+ *      upgrade), `UUPSUpgradeableEmptyProxy` (that it can be upgraded at all) and the refusal of any caller
+ *      but the executor (`_checkRecorder`). Everything a caller of `ICleartextArithmetic` actually uses
+ *      lives here, so this contract is complete on its own — `new CleartextArithmeticBase()` and register
+ *      it with `CleartextDB`, no proxy, no owner, no initializer.
  *
  *      Use it wherever the upgrade path is not wanted: a forge test, a local rig, a one-shot
  *      deployment. All an heir must supply is `getCleartextDBAddress()`, naming the store to compute
- *      into. `CleartextArithmetic` supplies the host's and adds the proxy machinery back; it overrides
- *      no behaviour beyond that.
+ *      into. `CleartextArithmetic` supplies the host's, accepts only the executor and adds the proxy
+ *      machinery back; it overrides no behaviour beyond that.
  *
  *      Declaring no storage of its own, it cannot disturb the derived contract's storage layout.
  */
@@ -116,6 +116,19 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
         LibFhevmHandle.checkChainId(handle);
     }
 
+    /// @dev On every `record*`: the store accepts every write of this contract, so a caller accepted here can
+    ///      replace the cleartext of any handle.
+    modifier onlyRecorder() {
+        _checkRecorder();
+        _;
+    }
+
+    /**
+     * @dev Reverts if `msg.sender` may not record. Here everybody may: this contract does not know its executor.
+     *      An heir that runs on a shared chain must override it, as `CleartextArithmetic` does.
+     */
+    function _checkRecorder() internal view virtual {}
+
     // -----------------------------------------------------------------------
     // record* entry points (see ICleartextArithmetic) — compute + persist
     //
@@ -125,7 +138,7 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
     // -----------------------------------------------------------------------
 
     /// @inheritdoc ICleartextArithmetic
-    function recordCast(bytes32 result, bytes32 ct, FheType toType) public override {
+    function recordCast(bytes32 result, bytes32 ct, FheType toType) public override onlyRecorder {
         _checkHandleChainId(result);
         _checkHandleChainId(ct);
         ICleartextDB db = _db();
@@ -133,7 +146,7 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
     }
 
     /// @inheritdoc ICleartextArithmetic
-    function recordTrivialEncrypt(bytes32 result, uint256 pt, FheType toType) public override {
+    function recordTrivialEncrypt(bytes32 result, uint256 pt, FheType toType) public override onlyRecorder {
         _checkHandleChainId(result);
         _db().set(result, _normalizePlaintextToType(pt, toType));
     }
@@ -142,6 +155,7 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
     function recordVerifyInput(bytes32 result, bytes32 inputHandle, bytes memory inputProof, FheType inputType)
         public
         override
+        onlyRecorder
     {
         _checkHandleChainId(result);
         _checkHandleChainId(inputHandle);
@@ -152,14 +166,14 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
     }
 
     /// @inheritdoc ICleartextArithmetic
-    function recordRand(bytes32 result, FheType randType, bytes16 seed) public override {
+    function recordRand(bytes32 result, FheType randType, bytes16 seed) public override onlyRecorder {
         _checkHandleChainId(result);
         uint256 randomValue = randomUint256(randType, seed);
         _db().set(result, clamp(randomValue, LibFheType.bitWidthForType(randType)));
     }
 
     /// @inheritdoc ICleartextArithmetic
-    function recordRandBounded(bytes32 result, uint256 upperBound, bytes16 seed) public override {
+    function recordRandBounded(bytes32 result, uint256 upperBound, bytes16 seed) public override onlyRecorder {
         _checkHandleChainId(result);
         uint256 randomValue = randomBoundedUint256(upperBound, seed);
         _db().set(result, randomValue);
@@ -169,6 +183,7 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
     function recordBinaryOp(Operators op, bytes32 result, bytes32 lhs, bytes32 rhs, bytes1 scalarByte, FheType fheType)
         public
         override
+        onlyRecorder
     {
         _checkHandleChainId(result);
         _checkHandleChainId(lhs);
@@ -188,7 +203,7 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
         bytes32 divisor,
         bytes1 scalarByte,
         FheType fheType
-    ) public override {
+    ) public override onlyRecorder {
         _checkHandleChainId(result);
         _checkHandleChainId(factor1);
         // `0x03` marks factor2 as a scalar; only check it when it is a handle.
@@ -205,7 +220,7 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
     }
 
     /// @inheritdoc ICleartextArithmetic
-    function recordUnaryOp(Operators op, bytes32 result, bytes32 ct, FheType fheType) public override {
+    function recordUnaryOp(Operators op, bytes32 result, bytes32 ct, FheType fheType) public override onlyRecorder {
         _checkHandleChainId(result);
         _checkHandleChainId(ct);
         ICleartextDB db = _db();
@@ -213,7 +228,11 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
     }
 
     /// @inheritdoc ICleartextArithmetic
-    function recordTernaryOp(Operators op, bytes32 result, bytes32 lhs, bytes32 middle, bytes32 rhs) public override {
+    function recordTernaryOp(Operators op, bytes32 result, bytes32 lhs, bytes32 middle, bytes32 rhs)
+        public
+        override
+        onlyRecorder
+    {
         _checkHandleChainId(result);
         _checkHandleChainId(lhs);
         _checkHandleChainId(middle);
@@ -229,6 +248,7 @@ abstract contract CleartextArithmeticBase is ICleartextArithmetic {
     function recordNaryOp(Operators op, bytes32 result, bytes32 value, bytes32[] memory values, FheType fheType)
         public
         override
+        onlyRecorder
     {
         _checkHandleChainId(result);
         for (uint256 k = 0; k < values.length; k++) {

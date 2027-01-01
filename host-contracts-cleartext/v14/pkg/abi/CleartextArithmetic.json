@@ -511,6 +511,17 @@
   },
   {
     "type": "error",
+    "name": "CleartextErrorNotExecutor",
+    "inputs": [
+      {
+        "name": "caller",
+        "type": "address",
+        "internalType": "address"
+      }
+    ]
+  },
+  {
+    "type": "error",
     "name": "CleartextErrorPlaintextTooWide",
     "inputs": [
       {

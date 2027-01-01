@@ -693,6 +693,22 @@ error InvalidZeroHandle();
 
 Returned if a handle is the zero handle.
 
+## CleartextArithmetic
+
+Declared in `host-contracts-cleartext/v14/pkg/src/cleartext/CleartextArithmetic.sol`.
+
+### CleartextErrorNotExecutor
+
+```solidity
+error CleartextErrorNotExecutor(address caller);
+```
+
+Returned if an account other than the FHEVMExecutor records a cleartext.
+
+| Parameter | Description |
+| --- | --- |
+| `caller` | The account. |
+
 ## CleartextForgeArithmetic
 
 Declared in `host-contracts-cleartext/v14/pkg/src/cleartext/CleartextForgeArithmetic.sol`.

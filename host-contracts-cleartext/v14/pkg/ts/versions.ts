@@ -8,7 +8,7 @@
 
 export const CONTRACT_VERSIONS = {
   acl: 'ACL v0.5.0',
-  cleartextArithmetic: 'CleartextArithmetic v0.5.0',
+  cleartextArithmetic: 'CleartextArithmetic v0.5.1',
   cleartextDB: 'CleartextDB v0.1.0',
   fhevmExecutor: 'FHEVMExecutor v0.6.0',
   hcuLimit: 'HCULimit v0.5.0',

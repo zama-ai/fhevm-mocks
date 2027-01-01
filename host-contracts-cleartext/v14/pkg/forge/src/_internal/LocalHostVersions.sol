@@ -14,7 +14,7 @@ library LocalHostVersions {
     string internal constant ACL = "ACL v0.5.0";
 
     /// @dev src/cleartext/CleartextArithmetic.sol
-    string internal constant CLEARTEXT_ARITHMETIC = "CleartextArithmetic v0.5.0";
+    string internal constant CLEARTEXT_ARITHMETIC = "CleartextArithmetic v0.5.1";
 
     /// @dev src/cleartext/CleartextDB.sol
     string internal constant CLEARTEXT_DB = "CleartextDB v0.1.0";
