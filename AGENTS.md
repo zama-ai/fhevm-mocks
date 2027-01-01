@@ -18,9 +18,14 @@ A silent wrong answer there is worse than an error: a user's tests pass, and the
 
 ## Ask first
 
-- Before you change the public API of a published package.
 - Before you work on `hardhat/v2`: it is discontinued.
 - Before you write a new feature or change a behaviour, if you do not know why it is needed. Ask one question, and wait for the answer.
+
+## Public API
+
+The public API is everything that a user can import or call from a published package: names, types, signatures, default values and documented errors. Users depend on it, and a published version cannot be taken back. A fix that makes a function do what its documentation says is not an API change.
+
+Never change it while doing something else, such as a bug fix or a refactoring: an addition counts as a change. It changes only in a pull request dedicated to that feature, with its tests and docs, and a maintainer approves the API before the work starts. If your task seems to need an API change, stop and ask.
 
 ## Work
 
