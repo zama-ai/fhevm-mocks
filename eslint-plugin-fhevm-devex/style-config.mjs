@@ -55,6 +55,13 @@ export default [
     },
   },
   {
+    // Plain JavaScript: only the tags of the comments. The other rules are for TypeScript.
+    files: ['**/*.{js,mjs}'],
+    linterOptions: { reportUnusedDisableDirectives: 'off' },
+    plugins: { 'fhevm-devex': fhevmDevex },
+    rules: { 'fhevm-devex/valid-until-tool': 'error', 'fhevm-devex/unknown-comment-tag': 'error' },
+  },
+  {
     // It writes `null` into the JSON records of real deployments, where `undefined` would drop the field.
     files: ['host-contracts-cleartext/*/create2-deploy/**/*.ts'],
     rules: { 'fhevm-devex/no-null-type': 'off' },

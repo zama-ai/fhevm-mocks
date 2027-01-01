@@ -41,12 +41,12 @@ export const isOnChangedLine = (message, ranges) =>
 
 function uncommittedLines(paths) {
   const only = paths.length === 0 ? [ROOT] : paths;
-  const isTs = (file) => file.endsWith('.ts');
+  const isLinted = (file) => /\.(?:ts|js|mjs)$/.test(file);
   const diff = git('diff', '--unified=0', '--no-color', '--no-ext-diff', '--diff-filter=d', 'HEAD', '--', ...only);
-  const changed = new Map([...changedLines(diff)].filter(([file]) => isTs(file)));
+  const changed = new Map([...changedLines(diff)].filter(([file]) => isLinted(file)));
   const untracked = git('ls-files', '--others', '--exclude-standard', '--', ...only)
     .split('\n')
-    .filter(isTs);
+    .filter(isLinted);
   for (const file of untracked) changed.set(file, [[1, readFileSync(join(ROOT, file), 'utf8').split('\n').length]]);
   return changed;
 }
