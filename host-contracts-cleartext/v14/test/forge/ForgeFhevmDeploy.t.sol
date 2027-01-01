@@ -218,6 +218,7 @@ contract FhevmDeployTest is Test, ForgeFhevmDeploy {
         );
         ICleartextArithmetic arithmetic = ICleartextArithmetic(CLEARTEXT_ARITHMETIC_ADDRESS);
 
+        vm.startPrank(FHEVM_EXECUTOR_ADDRESS);
         vm.expectRevert(mismatch);
         arithmetic.recordTrivialEncrypt(foreign, 1, FheType.Uint8);
         vm.expectRevert(mismatch);
@@ -231,6 +232,7 @@ contract FhevmDeployTest is Test, ForgeFhevmDeploy {
         arithmetic.recordBinaryOp(_op(HostExecutor.Operators.fheAdd), local, foreign, foreign, 0x01, FheType.Uint8);
         vm.expectRevert(mismatch);
         arithmetic.recordBinaryOp(_op(HostExecutor.Operators.fheAdd), local, local, foreign, 0x00, FheType.Uint8);
+        vm.stopPrank();
     }
 
     /// The generated interface types operators as a bare `uint8` wrapper; bridge from the real enum.
