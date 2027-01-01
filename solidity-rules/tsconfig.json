@@ -1,0 +1,18 @@
+{
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "exactOptionalPropertyTypes": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "noEmit": true,
+    "noUncheckedIndexedAccess": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "strict": true,
+    "types": ["node"]
+  },
+  // Node removes the types of a config without checking them, so a wrong option would be ignored in silence.
+  "include": ["./**/*.ts", "../**/solidity-rules.config.ts"],
+  "exclude": ["../**/node_modules"]
+}

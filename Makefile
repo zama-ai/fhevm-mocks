@@ -198,9 +198,9 @@ test: test-cleartext-v-prev test-cleartext-v-cur $(TEST_SUITES_TAIL) ## Run pack
 
 test-fast: test-cleartext-v-prev test-cleartext-v-cur-fast $(TEST_SUITES_TAIL) ## `test`, with <vN>'s create2 rehearsals swapped for the upgrade's fast lane
 
-check: check-rules check-npm-cli check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
+check: check-rules check-npm-cli check-forge-std-doc check-solidity-rules check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
 
-check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run all checks that do not require build output
+check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-solidity-rules check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run all checks that do not require build output
 
 # Vendored content settles FIRST — and in two steps: common-vendored's own `generate` renders
 # sdk/cleartext-config.json into common-vendored/src, THEN sync fans the sources out into pkg/src and
@@ -763,7 +763,7 @@ compile-hh-v2-e2e: compile-hh-v2-plugin ## Compile the Hardhat v2 e2e suite
 # Check graph
 ########################################################################################################
 
-.PHONY: check-secrets check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
+.PHONY: check-secrets check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-solidity-rules check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
 
 check-npm-cli: check-npm-cli-post-build # Internal: run every fhevm-npm check in lifecycle order
 
@@ -860,6 +860,18 @@ check-error-pages: ## Check the error pages of @fhevm/forge against the NatSpec 
 
 check-fhetest-fixtures: ## Check FHETestFixtures.sol against fhetest-deployments.json
 	cd $(DIR_FORGE_STD) && node internal/cli/generateFheTestFixtures.ts --check
+
+# Every package with a config is checked, so a new config cannot be forgotten here. The named packages must have one:
+# without their names, deleting a config would remove its checks in silence.
+SOLIDITY_RULES_DIRS = $(sort $(DIR_FORGE_STD) $(DIR_CLEARTEXT_V_CUR) $(filter-out $(DIR_CLEARTEXT_V_PREV),\
+	$(patsubst %/solidity-rules.config.ts,%,$(shell git ls-files -co --exclude-standard '*/solidity-rules.config.ts'))))
+
+# The tests come first: they prove that each rule still refuses a mistake. Only the current generation has a config to
+# check: the previous one is frozen, so its config could not follow a change of the rules.
+check-solidity-rules: ## Check our Solidity sources against the solidity-rules.config.ts of their package
+	node --test --test-reporter=dot 'solidity-rules/test/*.test.ts'
+	npx tsc -p solidity-rules
+	node solidity-rules/cli.ts $(SOLIDITY_RULES_DIRS)
 
 check-std-fhevm-chains: ## Check StdFhevmChains.sol, the chain tables of its reference page and the default groups of defaultFhevmGroup against fhevm-chains.config.json
 	cd $(DIR_FORGE_STD) && node internal/cli/generateStdFhevmChains.ts --check

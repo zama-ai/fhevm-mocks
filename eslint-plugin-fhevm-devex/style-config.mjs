@@ -1,5 +1,6 @@
-// The style of every hand-written TypeScript file, the internal CLI included. Syntax only: it needs no build and
-// no type information, so it runs in seconds. eslint.base.mjs holds the type-aware rules of each package.
+// The style of every hand-written TypeScript file, the internal CLI included, and the tags of the comments in
+// JavaScript and Solidity. Syntax only: it needs no build and no type information, so it runs in seconds.
+// eslint.base.mjs holds the type-aware rules of each package.
 //
 // `make lint-style` runs it on the whole repository, lint-style.mjs on what you name or changed.
 import tseslint from 'typescript-eslint';
@@ -59,6 +60,13 @@ export default [
     files: ['**/*.{js,mjs}'],
     linterOptions: { reportUnusedDisableDirectives: 'off' },
     plugins: { 'fhevm-devex': fhevmDevex },
+    rules: { 'fhevm-devex/valid-until-tool': 'error', 'fhevm-devex/unknown-comment-tag': 'error' },
+  },
+  {
+    // Solidity: the same tags. `forge lint` reads the code.
+    files: ['**/*.sol'],
+    plugins: { 'fhevm-devex': fhevmDevex },
+    language: 'fhevm-devex/solidity-comments',
     rules: { 'fhevm-devex/valid-until-tool': 'error', 'fhevm-devex/unknown-comment-tag': 'error' },
   },
   {

@@ -39,9 +39,11 @@ export function changedLines(diff) {
 export const isOnChangedLine = (message, ranges) =>
   ranges.some(([first, last]) => message.line >= first && message.line <= last);
 
+/** The files that style-config.mjs reads. */
+export const isLinted = (file) => /\.(?:ts|js|mjs|sol)$/.test(file);
+
 function uncommittedLines(paths) {
   const only = paths.length === 0 ? [ROOT] : paths;
-  const isLinted = (file) => /\.(?:ts|js|mjs)$/.test(file);
   const diff = git('diff', '--unified=0', '--no-color', '--no-ext-diff', '--diff-filter=d', 'HEAD', '--', ...only);
   const changed = new Map([...changedLines(diff)].filter(([file]) => isLinted(file)));
   const untracked = git('ls-files', '--others', '--exclude-standard', '--', ...only)

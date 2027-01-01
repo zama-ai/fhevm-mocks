@@ -33,6 +33,6 @@ In addition to the common ones:
 
 - **Generated pages:** `<!-- generated: ... -->`, `<!-- begin: ... -->`, `<!-- end: ... -->`.
 - **Doc tools and doc tests:** `/// @custom:api types.SignedDecryptionPermit`, `/// @custom:deprecated <id>`, `<!-- source: ... -->`, `<!-- consumer-test: ... -->` and its variants.
-- **Comments that wait for a tool:** `make lint-style` refuses a wrong `@until-tool` in TypeScript and JavaScript. Nothing checks it in the other languages. In Solidity, write `@until-tool` in a `//` comment. A `///` comment refuses an unknown tag, and the file does not compile.
+- **Comments that wait for a tool:** `make lint-style` refuses a wrong `@until-tool` in TypeScript, JavaScript and Solidity. Nothing checks it in the other languages. In Solidity, write `@until-tool` in a `//` comment. A `///` comment refuses an unknown tag, and the file does not compile.
 - **Forge and contract tools:** `/// forge-config: ...`, `@custom:storage-location`, `@custom:oz-...`.
 - **Lines to delete together:** `hh-v2-constants`, for the end of Hardhat 2.

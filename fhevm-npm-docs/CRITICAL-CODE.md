@@ -47,6 +47,7 @@ It publishes, or sends transactions. What it does cannot be undone.
 When it is wrong, nothing fails, and it hides other mistakes.
 
 - the checks and the test engine, in `fhevm-npm/`
+- the rules for Solidity code, in `solidity-rules/`, and the `solidity-rules.config.ts` of each package
 - `Makefile`, `ALL_TESTS.json`, and the other workflows of `.github/workflows/`
 - the expected values that tests compare with, such as `operators-data/`
 
