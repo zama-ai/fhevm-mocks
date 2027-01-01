@@ -76,3 +76,9 @@ export function loadOwners(root = ROOT) {
   }
   return owners;
 }
+
+/** The name of the folder of the current generation. */
+export function currentGeneration(root = ROOT) {
+  const [{ current }] = Object.values(readJson(join(root, 'npm-manifest.json')).generations);
+  return posix.basename(clean(current));
+}

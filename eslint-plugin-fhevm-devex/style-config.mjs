@@ -1,5 +1,5 @@
-// The style of every hand-written TypeScript file, the internal CLI included, and the tags of the comments in
-// JavaScript and Solidity. Syntax only: it needs no build and no type information, so it runs in seconds.
+// The style of every hand-written TypeScript file, the internal CLI included, and the tags of the comments in every
+// language. Syntax only: it needs no build and no type information, so it runs in seconds.
 // eslint.base.mjs holds the type-aware rules of each package.
 //
 // `make lint-style` runs it on the whole repository, lint-style.mjs on what you name or changed.
@@ -7,12 +7,26 @@ import tseslint from 'typescript-eslint';
 
 import fhevmDevex from './index.mjs';
 import { styleRules } from './style-rules.mjs';
-import { loadOwners } from './owners.mjs';
+import { currentGeneration, loadOwners, ROOT } from './owners.mjs';
 
 /** Generated, vendored and frozen files are fixed at their source. */
 const owned = loadOwners().flatMap(({ path }) => [path, `${path}/**`]);
 
+/** The names of the tags in comments. To change one for a language, add `settings` to the block of its files. */
+const commentTags = { codeLink: '@see-code', noCode: '@no-code', untilTool: '@until-tool' };
+
+const commentRules = {
+  'fhevm-devex/valid-until-tool': 'error',
+  'fhevm-devex/unknown-comment-tag': 'error',
+  // A comment names the current generation without its number, which changes at each rotation.
+  'fhevm-devex/valid-code-link': [
+    'error',
+    { root: ROOT, solc: '0.8.24', pathAliases: { '<vN>': currentGeneration() } },
+  ],
+};
+
 export default [
+  { settings: { commentTags } },
   {
     ignores: [
       ...owned,
@@ -40,6 +54,7 @@ export default [
     plugins: { 'fhevm-devex': fhevmDevex, '@typescript-eslint': tseslint.plugin },
     rules: {
       ...Object.fromEntries(Object.keys(styleRules).map((name) => [`fhevm-devex/${name}`, 'error'])),
+      ...commentRules,
       // Advice: it does not fail the lint.
       'fhevm-devex/readonly-parameters': 'warn',
       '@typescript-eslint/consistent-type-imports': [
@@ -52,7 +67,10 @@ export default [
         { accessibility: 'off', overrides: { methods: 'explicit', accessors: 'explicit' } },
       ],
       'max-lines-per-function': ['error', { max: 200, skipBlankLines: true, skipComments: true }],
-      'max-len': ['error', { code: 10_000, comments: 119, ignoreUrls: true }],
+      'max-len': [
+        'error',
+        { code: 10_000, comments: 119, ignoreUrls: true, ignorePattern: `${commentTags.codeLink} ` },
+      ],
     },
   },
   {
@@ -60,14 +78,21 @@ export default [
     files: ['**/*.{js,mjs}'],
     linterOptions: { reportUnusedDisableDirectives: 'off' },
     plugins: { 'fhevm-devex': fhevmDevex },
-    rules: { 'fhevm-devex/valid-until-tool': 'error', 'fhevm-devex/unknown-comment-tag': 'error' },
+    rules: commentRules,
   },
   {
     // Solidity: the same tags. `forge lint` reads the code.
     files: ['**/*.sol'],
     plugins: { 'fhevm-devex': fhevmDevex },
     language: 'fhevm-devex/solidity-comments',
-    rules: { 'fhevm-devex/valid-until-tool': 'error', 'fhevm-devex/unknown-comment-tag': 'error' },
+    rules: commentRules,
+  },
+  {
+    // YAML, shell and Makefiles: the same tags.
+    files: ['**/*.{yml,yaml,sh}', '**/Makefile'],
+    plugins: { 'fhevm-devex': fhevmDevex },
+    language: 'fhevm-devex/hash-comments',
+    rules: commentRules,
   },
   {
     // It writes `null` into the JSON records of real deployments, where `undefined` would drop the field.

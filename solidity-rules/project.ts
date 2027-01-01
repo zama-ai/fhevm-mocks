@@ -83,7 +83,7 @@ export function loadProject(folder: string, options: LoadProjectOptions = {}): P
     _compile({
       root,
       config,
-      solc: _solcBinary(version),
+      solc: solcBinary(version),
       texts,
       wanted,
     });
@@ -256,7 +256,10 @@ function _dependencyNodes(ownNodes: Nodes, sources: Sources): Nodes {
   return nodes;
 }
 
-function _solcBinary(version: string): string {
+/**
+ * The path of a version of solc, which forge downloads when it is missing.
+ */
+export function solcBinary(version: string): string {
   const folders = [
     join(homedir(), 'Library/Application Support/svm'),
     join(homedir(), '.local/share/svm'),

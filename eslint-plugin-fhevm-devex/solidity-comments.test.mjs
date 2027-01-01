@@ -85,14 +85,13 @@ ruleTester.run('unknown-comment-tag, in Solidity', unknownCommentTag, {
     '/// @title A\n/// @notice B\n/// @dev C\n/// @custom:remarks D\n/// @custom:storage-location erc7201:a\n/// @inheritdoc E\ncontract A {}',
     '/**\n * @param a A.\n * @return b B.\n */',
     '// solhint-disable-next-line no-empty-blocks\n// slither-disable-next-line all\ncontract A {}',
-    `${WHY}\n// @until-tool check: x\ncontract A {}`,
+    `${WHY}\n// @until-tool check: x\n// @see-code A.sol#b\ncontract A {}`,
   ],
   invalid: [
     {
       code: 'contract A {\n    // @until-tools check: x\n    uint256 a;\n}',
       errors: [{ messageId: 'misspelled', data: { name: '@until-tools', tag: '@until-tool' }, line: 2, column: 8 }],
     },
-    { code: '// @see-code A.sol#b\ncontract A {}', errors: [{ messageId: 'notYet' }] },
     { code: '/// @nocode decision\ncontract A {}', errors: [{ messageId: 'misspelled', line: 1, column: 5 }] },
   ],
 });

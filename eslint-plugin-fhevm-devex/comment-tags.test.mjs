@@ -67,6 +67,7 @@ ruleTester.run('unknown-comment-tag', unknownCommentTag, {
     '// @node is a word.\n// @code too.\nf();',
     // In a sentence, in backticks, in a string.
     '// Write `@see-code` later.\n// `@until-tools`\nf();',
+    '// @see-code a.ts#b\n// @no-code decision\nf();',
     "const a = '@until-tools';",
   ],
   invalid: [
@@ -88,8 +89,6 @@ ruleTester.run('unknown-comment-tag', unknownCommentTag, {
       code: '/**\n * Why.\n * @nocode decision\n */\nf();',
       errors: [{ ...misspelled('@nocode', '@no-code'), line: 3, column: 4 }],
     },
-    { code: '// @see-code a.ts#b\nf();', errors: [{ messageId: 'notYet', data: { name: '@see-code' } }] },
-    { code: '// @no-code decision\nf();', errors: [{ messageId: 'notYet', data: { name: '@no-code' } }] },
   ],
 });
 

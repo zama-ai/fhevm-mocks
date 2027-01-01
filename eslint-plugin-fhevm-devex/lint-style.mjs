@@ -40,7 +40,7 @@ export const isOnChangedLine = (message, ranges) =>
   ranges.some(([first, last]) => message.line >= first && message.line <= last);
 
 /** The files that style-config.mjs reads. */
-export const isLinted = (file) => /\.(?:ts|js|mjs|sol)$/.test(file);
+export const isLinted = (file) => /\.(?:ts|js|mjs|sol|ya?ml|sh)$|(?:^|\/)Makefile$/.test(file);
 
 function uncommittedLines(paths) {
   const only = paths.length === 0 ? [ROOT] : paths;

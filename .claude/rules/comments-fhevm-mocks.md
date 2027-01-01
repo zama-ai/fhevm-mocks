@@ -14,7 +14,10 @@ A comment may name a protocol contract, such as `HCULimit.sol`, only when the fa
 
 ## Faraway comments
 
-No script watches the links in comments today. So write no `@see-code` and no `@no-code`, and give the full reason in words.
+The links are on trial. `make lint-style` checks them, but write `@see-code` or `@no-code` only when the user asks for it. Else, give the full reason in words.
+
+- **The form and what to do when a link fails:** [FARAWAY-COMMENTS.md](../../FARAWAY-COMMENTS.md).
+- **In the path of a link, write `<vN>` for the current generation,** as in `host-contracts-cleartext/<vN>/pkg/...`: its number changes at each rotation.
 
 ## Product comments
 
@@ -33,6 +36,6 @@ In addition to the common ones:
 
 - **Generated pages:** `<!-- generated: ... -->`, `<!-- begin: ... -->`, `<!-- end: ... -->`.
 - **Doc tools and doc tests:** `/// @custom:api types.SignedDecryptionPermit`, `/// @custom:deprecated <id>`, `<!-- source: ... -->`, `<!-- consumer-test: ... -->` and its variants.
-- **Comments that wait for a tool:** `make lint-style` refuses a wrong `@until-tool` in TypeScript, JavaScript and Solidity. Nothing checks it in the other languages. In Solidity, write `@until-tool` in a `//` comment. A `///` comment refuses an unknown tag, and the file does not compile.
+- **Comments that wait for a tool:** `make lint-style` refuses a wrong `@until-tool`, in every language that these rules cover. In Solidity, write `@until-tool` in a `//` comment. A `///` comment refuses an unknown tag, and the file does not compile.
 - **Forge and contract tools:** `/// forge-config: ...`, `@custom:storage-location`, `@custom:oz-...`.
 - **Lines to delete together:** `hh-v2-constants`, for the end of Hardhat 2.

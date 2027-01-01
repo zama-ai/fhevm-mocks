@@ -25,7 +25,7 @@ These rules apply to any repository. Another file of `.claude/rules/` can add wh
 ## All kinds, except markers
 
 - Never invent a reason or a fact. If you do not know it, ask.
-- Name no other file of the repository: describe its role, because a name goes stale when the file moves. Two exceptions: a link that a script watches (see "Faraway comments"), and the header of a copied or generated file, which names its source by its file name or its command, never by a path.
+- Name no other file of the repository: describe its role, because a name goes stale when the file moves. Two exceptions: a link that a tool watches (see "Faraway comments"), and the header of a copied or generated file, which names its source by its file name or its command, never by a path.
 - When your change makes a comment wrong, correct it or delete it in the same change. For a human comment, say it and propose the new text.
 - Do not cite the ID of a rule or a private document: they change, and the reader may not have them.
 - Do not keep code in comments: delete it, git keeps it. If it must come back, say why in one sentence. If you did not write it and do not know, ask. An example in the documentation is not concerned.
@@ -61,10 +61,20 @@ To investigate, read the callers, the tests and the git history.
 
 The typical crucial comment is about **faraway code**: this code is right because of something in another file, another package or a service. The agent reads only this place, so the comment is the only sign that the reason exists.
 
-**Such a comment must be protected by scripts that detect when it must be evaluated again,** because the faraway code can change without anybody looking at the comment, which then becomes false. This concerns code that can be read here, in this repository or in an installed dependency. For a service or another repository, give the source and the version, or the date.
+**Such a comment must be protected by a tool that detects when it must be evaluated again,** because the faraway code can change without anybody looking at the comment, which then becomes false. This concerns code that can be read here, in this repository or in an installed dependency. For a service or another repository, give the source and the version, or the date.
 
-- **If the repository has these scripts,** add the link that they watch, after the sentence, in the format that they read.
-- **If it has none,** write no `@see-code` and no `@no-code`, and give the full reason in words. Say in your answer that the comment is "faraway, not protected".
+- **If the lint of the repository has the rule `valid-code-link`,** add the link after the sentence. The page `FARAWAY-COMMENTS.md`, at the root of the repository, gives its form, what it can point to, and what to do when the lint fails. **Read it before you write or change a link.**
+
+  ```ts
+  // Keep the order of the fields: the server reads them by position, so a swap gives wrong values.
+  // @see-code common/src/decode.ts#decodeFields 3f2a91c4
+  ```
+
+  The same line works in Solidity. In YAML, shell and Makefiles, it starts with `#`. If no code can prove the reason, write `@no-code decision` or `@no-code outside`. A repository can give other names to these tags.
+
+- **Never put a link in a product comment.** A link is for the next agent, so it goes in an agent comment, in a plain `//` or `#` comment. This is allowed in published code too, such as inside the body of a public function.
+- **Never write a new fingerprint, the last word of the link, only to make the lint pass.** It says that you read the target again, and that it still proves the comment.
+- **If it does not have this rule,** write no `@see-code` and no `@no-code`, and give the full reason in words. Say in your answer that the comment is "faraway, not protected".
 - Never delete a crucial comment because it has no link.
 - Before you trust one that is not protected, find the faraway code, and check that the reason is still true.
 
@@ -105,7 +115,7 @@ They document what a user can import from a published package. The user reads th
 
 - Say what the function does, its parameters, its result, its errors and its limits.
 - Use JSDoc with `@param`, `@returns` and `@throws`, without the types, or NatSpec in Solidity.
-- Write nothing internal: no reason for the implementation, no name of an internal file or function. Put that in the body of the function, as an agent comment.
+- Write nothing internal: no reason for the implementation, no name of an internal file or function, and no link such as `@see-code`. Put that in the body of the function, as an agent comment.
 
 ## Human comments
 
@@ -125,6 +135,7 @@ Common markers:
 - **Compilers and types:** `@ts-expect-error` and the other `@ts-` comments, `@type {...}` in JavaScript, `#__PURE__`, `SPDX-License-Identifier`, `#!` on the first line.
 - **Documentation tools:** `@inheritdoc`, `@internal`.
 - **Comments that wait for a tool:** `@until-tool`.
+- **Links of faraway comments:** `@see-code`, `@no-code`.
 - **Blocks:** the start or the end of a block (`BEGIN`, `END`), or a line that separates two sections.
 
 If you are not sure that a comment is a marker, ask, then add it if it is missing: to the specific file of the repository, or to this list if it is common to any repository. When you add, change or remove a kind of marker, update its list in the same commit.
@@ -132,3 +143,13 @@ If you are not sure that a comment is a marker, ask, then add it if it is missin
 ## When you change a function or a type
 
 Look at its old comments too, and apply these rules to each one. Leave the comments of the code that you do not change. In your answer, list the comments that you deleted.
+
+## Comments that are older than these rules
+
+A repository can hold many comments that do not follow these rules, and have no link and no marker. **They are not wrong for that reason:** one of them can be the only trace of a real trap.
+
+- **Do not repair them all at once,** and do not turn the work on another task into a cleaning of comments. Apply the rules to new comments, and to those of the code that you change.
+- **Before you rely on an old comment,** check that it is still true: nothing watched it.
+- **Its kind is often not clear,** because nobody marked it. If it may help a human, leave it and tell the user.
+- **Never add a link or a fingerprint to an old comment without evaluating it.** It would give a proof that nobody made.
+- **To move a whole folder or a whole repository to these rules is a task of its own:** start it only when the user asks. First make the inventory, without changing anything, and show it to the user. Then repair in small changes that touch comments only: the false ones first, the useless ones last.

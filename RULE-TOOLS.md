@@ -75,6 +75,8 @@ Call its generator from the `generate` script of its package, and delete the fil
 
 Follow [`comments.md`](.claude/rules/comments.md), the general rules, and [`comments-fhevm-mocks.md`](.claude/rules/comments-fhevm-mocks.md), what is specific to this repository. They say if a comment is needed.
 
+If the reason is in other code, the comment can hold a link that `make lint-style` checks: see [`FARAWAY-COMMENTS.md`](FARAWAY-COMMENTS.md). The names of the tags are at the top of [`style-config.mjs`](eslint-plugin-fhevm-devex/style-config.mjs).
+
 ## Limits and traps
 
 **Tests that look fine and do not run**

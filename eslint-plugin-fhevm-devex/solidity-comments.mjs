@@ -4,7 +4,7 @@
 // Finding the comments of every Solidity file takes milliseconds, and parsing them takes seconds.
 
 /** Comments and strings together: a `//` in a string is not a comment, and a quote in a comment opens no string. */
-const COMMENT_OR_STRING =
+export const COMMENT_OR_STRING =
   /\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|"(?:\\(?:\r\n|[\s\S])|[^"\\\r\n])*"|'(?:\\(?:\r\n|[\s\S])|[^'\\\r\n])*'/g;
 
 /** The comments of a Solidity source, in the form that ESLint gives for JavaScript. */
@@ -34,14 +34,14 @@ export function solidityComments(text) {
   return comments;
 }
 
-class SolidityComments {
+class CommentsOnly {
   #comments;
 
-  constructor(text, ast) {
+  constructor(text, ast, comments) {
     this.text = text;
     this.ast = ast;
     this.lines = text.split(/\r\n|\r|\n/);
-    this.#comments = solidityComments(text);
+    this.#comments = comments;
   }
 
   getAllComments() {
@@ -65,7 +65,8 @@ class SolidityComments {
   }
 }
 
-export const solidityCommentsLanguage = {
+/** A language of ESLint that gives the comments of a file, found by `commentsOf`, and nothing else. */
+export const commentsLanguage = (commentsOf) => ({
   fileType: 'text',
   lineStart: 1,
   columnStart: 0,
@@ -76,6 +77,8 @@ export const solidityCommentsLanguage = {
     return { ok: true, ast: { type: 'Program', range: [0, body.length], loc: { start, end: start } } };
   },
   createSourceCode({ body }, { ast }) {
-    return new SolidityComments(body, ast);
+    return new CommentsOnly(body, ast, commentsOf(body));
   },
-};
+});
+
+export const solidityCommentsLanguage = commentsLanguage(solidityComments);
