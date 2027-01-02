@@ -5,7 +5,7 @@
 // `make lint-style` runs it on the whole repository, lint-style.mjs on what you name or changed.
 import tseslint from 'typescript-eslint';
 
-import commentLint, { files } from '../comment-lint/index.mjs';
+import commentLint, { files } from '../guardrails/comment-lint/index.mjs';
 import fhevmDevex from './index.mjs';
 import { currentGeneration, loadOwners, ROOT } from './owners.mjs';
 

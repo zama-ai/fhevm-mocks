@@ -1,4 +1,4 @@
-// The texts that this repository refuses. The rule `forbidden-text` has its own tests, in typescript-rules/.
+// The texts that this repository refuses. The rule `forbidden-text` has its own tests, in guardrails/typescript-lint/.
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';

@@ -1,4 +1,4 @@
-// What style-config.mjs asks of the TypeScript of this repository. The rules have their own tests, in typescript-rules/.
+// What style-config.mjs asks of the TypeScript of this repository. The rules have their own tests, in guardrails/typescript-lint/.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 

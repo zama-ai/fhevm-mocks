@@ -8,6 +8,8 @@ paths:
 
 These rules apply to any repository. Another file of `.claude/rules/` can add what is specific to this one, such as its markers. If the two disagree, the specific file wins.
 
+**Requirements:** none. If the repository has them, three things complete these rules, in the folder `guardrails/` by default: the guide `COMMENT-OR-TOOL.md`, the page `FARAWAY-COMMENTS.md`, and the lint `comment-lint`.
+
 ## Before you write, change or delete a comment
 
 1. **Find its kind.** The kind says who it is for, and what you may do:
@@ -61,13 +63,15 @@ Answer from the code, the tests and the CI, not from memory. Before you delete a
 
 To investigate, read the callers, the tests and the git history.
 
+**Read `COMMENT-OR-TOOL.md` in full, if the repository has it,** before you sort existing comments, when you meet a vague warning, or when the three questions do not settle the case. It gives the reasoning, the choice between a comment and a tool, and examples.
+
 ### Faraway comments
 
 The typical crucial comment is about **faraway code**: this code is right because of something in another file, another package or a service. The agent reads only this place, so the comment is the only sign that the reason exists.
 
 **Such a comment must be protected by a tool that detects when it must be evaluated again,** because the faraway code can change without anybody looking at the comment, which then becomes false. This concerns code that can be read here, in this repository or in an installed dependency. For a service or another repository, give the source and the version, or the date.
 
-- **If the lint of the repository has the rule `valid-code-link`,** add the link after the sentence. The page `FARAWAY-COMMENTS.md`, at the root of the repository, gives its form, what it can point to, and what to do when the lint fails. **Read it before you write or change a link.**
+- **If the lint of the repository has the rule `valid-code-link`,** add the link after the sentence. The page `FARAWAY-COMMENTS.md` gives its form, what it can point to, and what to do when the lint fails. **Read it before you write or change a link.**
 
   ```ts
   // Keep the order of the fields: the server reads them by position, so a swap gives wrong values.

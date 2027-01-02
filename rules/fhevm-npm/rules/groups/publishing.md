@@ -145,7 +145,7 @@ Issues: I-60.
 That import ships a specifier no consumer can resolve. This
 is the one guarantee a tarball install used to hold alone, and [NR-40](../entries/NR-40.md) is what makes it a grep.
 
-The ESLint rule `fhevm-devex/no-private-import`, from `typescript-rules/`, reports each import of a package
+The ESLint rule `fhevm-devex/no-private-import`, from `guardrails/typescript-lint/`, reports each import of a package
 whose name ends in `-dev`, `require` and an import inside a type included. `eslint.base.mjs` turns it on for published
 code.
 

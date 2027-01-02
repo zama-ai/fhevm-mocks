@@ -198,9 +198,9 @@ test: test-cleartext-v-prev test-cleartext-v-cur $(TEST_SUITES_TAIL) ## Run pack
 
 test-fast: test-cleartext-v-prev test-cleartext-v-cur-fast $(TEST_SUITES_TAIL) ## `test`, with <vN>'s create2 rehearsals swapped for the upgrade's fast lane
 
-check: check-rules check-npm-cli check-forge-std-doc check-solidity-rules check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
+check: check-rules check-npm-cli check-forge-std-doc check-solidity-lint check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run `check-pre`, compile, then check the paths of the compiled output (use `check-post` to check that the packages are fit to publish)
 
-check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-solidity-rules check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run all checks that do not require build output
+check-pre: check-rules check-npm-cli-pre-build check-forge-std-doc check-solidity-lint check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures check-secrets ## Run all checks that do not require build output
 
 # Vendored content settles FIRST — and in two steps: common-vendored's own `generate` renders
 # sdk/cleartext-config.json into common-vendored/src, THEN sync fans the sources out into pkg/src and
@@ -763,7 +763,7 @@ compile-hh-v2-e2e: compile-hh-v2-plugin ## Compile the Hardhat v2 e2e suite
 # Check graph
 ########################################################################################################
 
-.PHONY: check-secrets check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-solidity-rules check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
+.PHONY: check-secrets check-npm-cli check-npm-cli-pre-build check-npm-cli-post-build check-mirror check-forge-std-doc check-solidity-lint check-doc-versions check-error-pages check-std-fhevm-chains check-fhetest-fixtures
 
 check-npm-cli: check-npm-cli-post-build # Internal: run every fhevm-npm check in lifecycle order
 
@@ -793,10 +793,10 @@ endef
 # rule's status: a GAP or VIOLATED rule passes.
 check-rules: ## Check every registry folder under rules/ (entries, IDs, tags, generated indexes), the form of RULE-TOOLS.md, and the copied guides and tools
 	$(call check-registries,--check $(if $(RULES_BASE),--base $(RULES_BASE)))
-	node --test --test-reporter=dot 'rule-tools/test/*.test.mjs'
-	node rule-tools/check-rule-tools.mjs --ignore test-consumer --ignore fixtures
-	node --test --test-reporter=dot 'copy-check/test/*.test.mjs'
-	node copy-check/check-copies.mjs
+	node --test --test-reporter=dot 'guardrails/rule-tools/test/*.test.mjs'
+	node guardrails/rule-tools/check-rule-tools.mjs --ignore test-consumer --ignore fixtures
+	node --test --test-reporter=dot 'guardrails/copy-check/test/*.test.mjs'
+	node guardrails/copy-check/check-copies.mjs
 
 # Asks the check each checked-by names whether it enforces the rule: about two minutes for the npm
 # rules, so it is not part of check-pre. It RUNS whatever a checked-by names, without a shell but also
@@ -867,15 +867,15 @@ check-fhetest-fixtures: ## Check FHETestFixtures.sol against fhetest-deployments
 
 # Every package with a config is checked, so a new config cannot be forgotten here. The named packages must have one:
 # without their names, deleting a config would remove its checks in silence.
-SOLIDITY_RULES_DIRS = $(sort $(DIR_FORGE_STD) $(DIR_CLEARTEXT_V_CUR) $(filter-out $(DIR_CLEARTEXT_V_PREV),\
-	$(patsubst %/solidity-rules.config.mts,%,$(shell git ls-files -co --exclude-standard '*/solidity-rules.config.mts'))))
+SOLIDITY_LINT_DIRS = $(sort $(DIR_FORGE_STD) $(DIR_CLEARTEXT_V_CUR) $(filter-out $(DIR_CLEARTEXT_V_PREV),\
+	$(patsubst %/solidity-lint.config.mts,%,$(shell git ls-files -co --exclude-standard '*/solidity-lint.config.mts'))))
 
 # The tests come first: they prove that each rule still refuses a mistake. Only the current generation has a config to
 # check: the previous one is frozen, so its config could not follow a change of the rules.
-check-solidity-rules: ## Check our Solidity sources against the solidity-rules.config.mts of their package
-	node --test --test-reporter=dot 'solidity-rules/test/*.test.mts'
-	npx tsc -p solidity-rules
-	node solidity-rules/cli.mts $(SOLIDITY_RULES_DIRS)
+check-solidity-lint: ## Check our Solidity sources against the solidity-lint.config.mts of their package
+	node --test --test-reporter=dot 'guardrails/solidity-lint/test/*.test.mts'
+	npx tsc -p guardrails/solidity-lint
+	node guardrails/solidity-lint/cli.mts $(SOLIDITY_LINT_DIRS)
 
 check-std-fhevm-chains: ## Check StdFhevmChains.sol, the chain tables of its reference page and the default groups of defaultFhevmGroup against fhevm-chains.config.json
 	cd $(DIR_FORGE_STD) && node internal/cli/generateStdFhevmChains.ts --check
@@ -976,7 +976,7 @@ lint-npm-cli: ## Lint, typecheck and test the fhevm-npm CLI
 
 # The tests come first: they prove that each rule still refuses a mistake.
 lint-style: ## Check the TypeScript style of every hand-written file, and test the workspace's own ESLint rules
-	node --test --test-reporter=dot 'eslint-plugin-fhevm-devex/*.test.mjs' 'comment-lint/test/*.test.mjs' 'typescript-rules/test/*.test.mjs'
+	node --test --test-reporter=dot 'eslint-plugin-fhevm-devex/*.test.mjs' 'guardrails/comment-lint/test/*.test.mjs' 'guardrails/typescript-lint/test/*.test.mjs'
 	npx eslint -c eslint-plugin-fhevm-devex/style-config.mjs
 
 ########################################################################################################

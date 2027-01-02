@@ -47,9 +47,9 @@ It publishes, or sends transactions. What it does cannot be undone.
 When it is wrong, nothing fails, and it hides other mistakes.
 
 - the checks and the test engine, in `fhevm-npm/`
-- the rules for Solidity code, in `solidity-rules/`, and the `solidity-rules.config.mts` of each package
-- the rules for comments, in `comment-lint/`
-- the rules for TypeScript, in `typescript-rules/`, and their values, in `eslint-plugin-fhevm-devex/` and `eslint.base.mjs`
+- the rules for Solidity code, in `guardrails/solidity-lint/`, and the `solidity-lint.config.mts` of each package
+- the rules for comments, in `guardrails/comment-lint/`
+- the rules for TypeScript, in `guardrails/typescript-lint/`, and their values, in `eslint-plugin-fhevm-devex/` and `eslint.base.mjs`
 - `Makefile`, `ALL_TESTS.json`, and the other workflows of `.github/workflows/`
 - the expected values that tests compare with, such as `operators-data/`
 

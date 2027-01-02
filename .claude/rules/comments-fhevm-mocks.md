@@ -20,7 +20,7 @@ A comment may name a protocol contract, such as `HCULimit.sol`, only when the fa
 
 The links are on trial. `make lint-style` checks them, but write `@see-code` or `@no-code` only when the user asks for it. Else, give the full reason in words.
 
-- **The form and what to do when a link fails:** [FARAWAY-COMMENTS.md](../../FARAWAY-COMMENTS.md).
+- **The form and what to do when a link fails:** [FARAWAY-COMMENTS.md](../../guardrails/FARAWAY-COMMENTS.md).
 - **In the path of a link, write `<vN>` for the current generation,** as in `host-contracts-cleartext/<vN>/pkg/...`: its number changes at each rotation.
 
 ## Product comments

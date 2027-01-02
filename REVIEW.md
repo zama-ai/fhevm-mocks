@@ -22,4 +22,4 @@ A missing crucial comment is a bug: the code is right, but the next agent will u
 
 Report also a comment that only repeats the code, or that the change made false.
 
-**A new fingerprint in a link (the last word after `@see-code`) says that somebody checked the comment again.** No tool can verify it. Read the target and the comment: if the target no longer proves the comment, report it as a bug. [FARAWAY-COMMENTS.md](FARAWAY-COMMENTS.md) says how.
+**A new fingerprint in a link (the last word after `@see-code`) says that somebody checked the comment again.** No tool can verify it. Read the target and the comment: if the target no longer proves the comment, report it as a bug. [FARAWAY-COMMENTS.md](guardrails/FARAWAY-COMMENTS.md) says how.
