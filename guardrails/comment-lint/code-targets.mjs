@@ -1,6 +1,4 @@
-// Finds the code that a comment points to, `<file>#<name>`, and gives its fingerprint.
-//
-// It names nothing of this repository: the root, the version of solc and the short names of paths are parameters.
+// Name nothing of one repository here, such as a path or a version of solc: this file is copied into others.
 
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from 'node:fs';
@@ -12,15 +10,12 @@ import ts from 'typescript';
 import { shellBlocks } from './shell-targets.mjs';
 import { COMMENT_OR_STRING } from './solidity-comments.mjs';
 
-/** Calls that run a test. `it.skip` is not one: a test that never runs proves nothing. */
 const TEST_CALLS = new Set(['it', 'test', 'describe', 'suite']);
 
-/** A test or a suite that is skipped: nothing inside it runs. */
 const SKIPPED_CALL = /^(?:it|test|describe|suite|context)\.(?:skip|todo)\b|^x(?:it|test|describe|context)$/;
 
 const DEPENDENCY = /^((?:@[^/@\s]+\/)?[^/@\s]+)@([^/\s]+)\/(.+)$/;
 
-/** The leaves of a syntax tree: spaces and comments are not among them. */
 function tokensOfTypeScript(node, file) {
   const children = node.getChildren(file).filter(({ kind }) => kind !== ts.SyntaxKind.JSDoc);
   if (children.length > 0) return children.flatMap((child) => tokensOfTypeScript(child, file));
@@ -69,7 +64,6 @@ function typeScriptDeclarations(path, source) {
     }
   }
 
-  /** `it('title', { skip: true }, ...)`, as Node writes it. */
   const hasSkipOption = ({ arguments: given }) =>
     given.some(
       (argument) =>
@@ -90,7 +84,6 @@ function typeScriptDeclarations(path, source) {
       const [title] = node.arguments;
       if (title !== undefined && ts.isStringLiteralLike(title)) {
         const name = `"${title.text}"`;
-        // Two tests can have one title, so each gets its place: they must not be merged as overloads are.
         found.push({ name, signature: `${name} (at ${node.getStart(file)})`, tokens: tokensOfTypeScript(node, file) });
       }
     }
@@ -98,7 +91,6 @@ function typeScriptDeclarations(path, source) {
   };
   findTests(file);
 
-  // The overloads of a function, or a getter and its setter: one name, one target.
   const bySignature = new Map();
   for (const { name, signature, tokens } of found) {
     const first = bySignature.get(signature);
@@ -110,13 +102,13 @@ function typeScriptDeclarations(path, source) {
 
 const SOLIDITY_TOKEN = new RegExp(String.raw`${COMMENT_OR_STRING.source}|[\w$]+|[^\s\w$]`, 'g');
 
-/** Loaded on demand: a repository without Solidity does not have that folder. */
+// Not an `import` at the top: a repository without Solidity does not have that folder, and the whole lint would stop.
+// @until-tool test: load the lint without the folder `solidity-lint/`
 const solidityDeclarations = (source, solc) =>
   createRequire(import.meta.url)('../solidity-lint/parse.mts').solidityDeclarations(source, solc);
 
 const tokensOfSolidity = (text) => (text.match(SOLIDITY_TOKEN) ?? []).filter((token) => !/^\/[/*]/.test(token));
 
-/** The lines of a block without its comments, its empty lines and the indentation that all of them share. */
 function tokensOfLines(lines) {
   const code = lines.filter((line) => line.trim() !== '' && !/^\s*#/.test(line));
   const indent = Math.min(...code.map((line) => line.search(/\S/)));
@@ -130,11 +122,9 @@ function makefileDeclarations(source) {
     const names =
       variable === null ? /^([^\s#:=][^#:=]*):(?!=)/.exec(line)?.[1]?.trim().split(/\s+/) : [variable[1] ?? ''];
     if (names === undefined) return [];
-    // The names and the prerequisites can take several lines.
     let last = index;
     while (lines[last]?.endsWith('\\') && last + 1 < lines.length) last += 1;
     let end = last + 1;
-    // A comment or a conditional does not close a recipe, even in the first column.
     while (end < lines.length && /^\t|^\s*$|^\s*(?:#|(?:ifn?eq|ifn?def|else|endif)\b)/.test(lines[end])) end += 1;
     const tokens = tokensOfLines(lines.slice(index, end));
     return names
@@ -143,7 +133,6 @@ function makefileDeclarations(source) {
   });
 }
 
-/** Each key with the keys that hold it, as `jobs.publish`. */
 function yamlDeclarations(source) {
   const lines = source.split(/\r?\n/);
   const parents = [];
@@ -151,13 +140,11 @@ function yamlDeclarations(source) {
   return lines.flatMap((line, index) => {
     if (line.trim() === '' || /^\s*#/.test(line)) return [];
     const indent = line.search(/\S/);
-    // Inside `run: |`, a line such as `echo: x` is text.
     if (textIndent !== undefined && indent > textIndent) return [];
     textIndent = /[:-]\s+[|>][-+\d]*\s*(?:#.*)?$/.test(line) ? indent : undefined;
     while (parents.length > 0 && parents.at(-1).indent >= indent) parents.pop();
     const key = /^\s*(?:"([^"]+)"|'([^']+)'|([\w.$/-][\w .$/-]*?))\s*:(?:\s|$)/.exec(line);
     if (key === null) {
-      // The keys of a list item have no name of their own: nothing tells two items apart.
       parents.push({ indent, name: undefined });
       return [];
     }
@@ -165,7 +152,6 @@ function yamlDeclarations(source) {
     if (parents.some(({ name }) => name === undefined)) return [];
     const name = parents.map((parent) => parent.name).join('.');
     let end = index + 1;
-    // A comment closes no block, and the items of a list can be in the same column as its key.
     const isInside = (text) =>
       /^\s*(?:#|$)/.test(text) ||
       text.search(/\S/) > indent ||
@@ -200,7 +186,6 @@ function readerOf(path) {
   return undefined;
 }
 
-// By content, not by path: an editor keeps this process alive while the files change.
 const declarationsBySource = new Map();
 
 function declarationsOf(path, options) {
@@ -208,7 +193,6 @@ function declarationsOf(path, options) {
   const key = `${options.solc}\0${path}\0${source}`;
   let declarations = declarationsBySource.get(key);
   if (declarations === undefined) {
-    // The caller has checked that this kind of file has a reader.
     const read = /** @type {any} */ (readerOf(path));
     declarations = read(path, source, options);
     declarationsBySource.set(key, declarations);
@@ -218,16 +202,11 @@ function declarationsOf(path, options) {
 
 const fingerprintOf = (tokens) => createHash('sha256').update(JSON.stringify(tokens)).digest('hex').slice(0, 8);
 
-/**
- * The folder and the version of an installed dependency, in the closest folder that has it: `node_modules/<name>` for
- * npm, `dependencies/<name>-<version>` for Soldeer, where several versions can be side by side.
- */
 function findDependency(name, version, from) {
   for (let folder = dirname(from); ; folder = dirname(folder)) {
     const npm = join(folder, 'node_modules', name);
     if (existsSync(join(npm, 'package.json'))) {
       const { version: installed } = JSON.parse(readFileSync(join(npm, 'package.json'), 'utf8'));
-      // A package of the same repository, or one that is linked: its version stays when its code changes.
       return { folder: npm, installed, isLinked: !realpathSync(npm).split(sep).includes('node_modules') };
     }
 
@@ -243,11 +222,6 @@ function findDependency(name, version, from) {
   }
 }
 
-/**
- * Finds `<path>#<name>`. Gives `{ fingerprint }`, or `{ problem, data }` with the name of a message.
- *
- * The code of a dependency has no fingerprint: its version already says that it did not change.
- */
 export function resolveTarget({ path, name, from, root, solc, pathAliases }) {
   let file;
   const dependency = DEPENDENCY.exec(path);

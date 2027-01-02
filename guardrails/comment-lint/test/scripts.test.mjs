@@ -76,6 +76,38 @@ describe('list-comments', () => {
     );
     assert.match(stdout, /4 comment\(s\)\nNot read: \.json \(2\)/);
   });
+  it('shows the first words, without the marks of the comment', () => {
+    const root = repository({
+      'a.ts': '/**\n * Doc.\n */\nf();\n/** Short. */\nf();\n// **Bold** `x`, in pkg/*/\nf();\n/* a */ f();\n',
+      'B.sol': '/// Slash.\ncontract B {}\n',
+    });
+    const words = run('list-comments.mjs', root)
+      .stdout.split('\n')
+      .slice(0, 5)
+      .map((line) => line.replace(/^\S+ {2}/, ''));
+    assert.deepEqual(words, ['Slash.', 'Doc.', 'Short.', '**Bold** `x`, in pkg/*/', 'a']);
+  });
+  it('shows the whole comment and the code after it with --context', () => {
+    const root = repository({
+      'a.ts':
+        'if (a) {\n  // One,\n  // two.\n\n  /* Other. */\n  f();\n  g();\n}\nh(); // after\n/**\n * Doc.\n */\nk();\n',
+    });
+    const { status, stdout } = run('list-comments.mjs', root, '--context', '1');
+    assert.equal(status, 0);
+    assert.equal(
+      stdout,
+      [
+        'a.ts:2\n  // One,\n  // two.\n  | f();\n',
+        'a.ts:5\n  /* Other. */\n  | f();\n',
+        'a.ts:9\n  | h(); // after\n',
+        'a.ts:10\n  /**\n   * Doc.\n   */\n  | k();\n',
+        '4 comment(s)\n',
+      ].join('\n'),
+    );
+    assert.match(run('list-comments.mjs', root, '--context', '2', 'a.ts').stdout, /\| f\(\);\n {2}\| g\(\);/);
+    for (const wrong of ['0', 'x', '1.5']) assert.equal(run('list-comments.mjs', root, '--context', wrong).status, 2);
+    assert.equal(run('list-comments.mjs', root, '--nope').status, 2);
+  });
   it('fails on a file that it cannot read', () => {
     const { status, stderr } = run('list-comments.mjs', repository({ 'a.ts': 'const = ;' }));
     assert.equal(status, 1);

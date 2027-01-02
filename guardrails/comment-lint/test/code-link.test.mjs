@@ -160,11 +160,12 @@ describe('the target of a link', () => {
       ['e.sh', 'F', 'F=(a b)\nG=b\n', 'F=(a b)\nG=c\n'],
       ['e.sh', 'f', 'f() { echo 1; }\ng() {\n  echo 1\n}\n', 'f() { echo 1; }\ng() {\n  echo 2\n}\n'],
       ['e.mk', 'F', 'F := a\nG := b\n', 'F := a\nG := c\n'],
-      // The same block, moved to the right.
-      ['e.yml', 'f', 'f:\n  a: 1\n', '---\nf:\n  a: 1\n'],
     ])
       assert.ok(survives(path, name, old, current), `${path} ${old}`);
   });
+
+  it('may move to the right with its whole block', () =>
+    assert.ok(survives('e.yml', 'a.b', 'a:\n  b:\n    c: 1\n', 'a:\n    b:\n      c: 1\n')));
 
   it('is refused when its end is not found in a shell script', () => {
     write('open.sh', 'f() {\n  echo a\n');
@@ -177,12 +178,19 @@ describe('the target of a link', () => {
     write('m.yml', 'a:\n  b:\n    - d: 1\n  run: |\n    e: text\n');
     for (const name of ['a.b', 'a.run']) assert.match(fingerprint(`m.yml#${name}`), /^[0-9a-f]{8}$/);
     for (const name of ['d', 'a.b.d', 'e', 'a.run.e']) assert.deepEqual(ids(linkTo(`m.yml#${name}`)), ['noName'], name);
+    write('n.yml', 'a:\n  -\n    d: 1\n');
+    assert.deepEqual(ids(linkTo('n.yml#a.d')), ['noName'], 'nothing tells two items of a list apart');
     write('Makefile', '.PHONY: f\nf g: x\n\techo a\nV ?= 1\n');
     for (const name of ['f', 'g', 'V']) assert.match(fingerprint(`Makefile#${name}`), /^[0-9a-f]{8}$/);
     assert.deepEqual(ids(linkTo('Makefile#.PHONY')), ['noName']);
     write('v.sh', 'export A=1\nreadonly B=2\ndeclare -r C=3\nfunction d {\n  x\n}\ncat <<EOF\nE=5\nEOF\n');
     for (const name of ['A', 'B', 'C', 'd']) assert.match(fingerprint(`v.sh#${name}`), /^[0-9a-f]{8}$/);
     assert.deepEqual(ids(linkTo('v.sh#E')), ['noName'], 'a line of a text is not a variable');
+  });
+
+  it('is refused when two tests have its title', () => {
+    write('twice.test.js', "it('t', () => a());\nit('t', () => b());\n");
+    assert.deepEqual(ids(linkTo('twice.test.js#"t"')), ['ambiguous']);
   });
 
   it('is not a test inside a suite that is skipped', () => {
@@ -304,7 +312,8 @@ describe('a dependency of Foundry', () => {
     assert.deepEqual(ids(linkTo('lib@1.11.0/src/V.sol#V.S')), []);
     assert.match(messageOf(linkTo('lib@1.10.0/src/V.sol#V.S')), /now at 1\.11\.0/);
     write('dependencies/lib-1.10.0/src/V.sol', 'interface V { struct S { uint256 a; } }\n');
-    assert.deepEqual(ids(linkTo('lib@1.10.0/src/V.sol#V.S')), []);
+    for (const version of ['1.10.0', '1.11.0'])
+      assert.deepEqual(ids(linkTo(`lib@${version}/src/V.sol#V.S`)), [], version);
   });
 });
 

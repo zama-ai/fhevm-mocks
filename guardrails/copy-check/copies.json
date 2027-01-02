@@ -5,19 +5,19 @@
     "guardrails/COMMENT-OR-TOOL.md": "ca66ee2a7886b77e79714c716f46f8ab8121005ec1c2ac8b21288beb89e59d80",
     "guardrails/FARAWAY-COMMENTS.md": "398ea85daa93c7754269c0966fab29be0995a099129e6625138a3db4b9a0305c",
     "guardrails/comment-lint": {
-      "code-targets.mjs": "4bf95d3228a64ea16a7578c0329683d9602f3952b538b65c8d4fe3dc6222db65",
+      "code-targets.mjs": "919aa550dc9be75ca0731f69c41b11c2240b049ebab8bc2418b531c8a29a478d",
       "comment-tags.mjs": "7b19b34ad42389f621c5e069bd09746826264f53089ff9d9ab562de52339c4d7",
       "files.mjs": "43c63c50fdc7b9d5402f98c09eb1e0948c54f0509a035fc803a16a4406e5245e",
       "hash-comments.mjs": "096ca28539e8ff44c0216e36005cbd2b442b4864421440807635b83b132a5e91",
       "index.mjs": "74da251404fb47c94372ae4eebb59248b6289ee2d205f867069c59f43e9677b0",
-      "list-comments.mjs": "dfeddddd443cc8b7bc00bcfab9a16ce460af722ad1cbcc9969a1143b10fd1e94",
+      "list-comments.mjs": "511b9d29b4ae8f25255ad8170cdc3ccf267f8e17419c0a6bb8ab107988bcaf2c",
       "list-until-tool.mjs": "860be3bcd681dc32e15f9e1655883c9e971e95dba862c110a51ed6626319d371",
       "read-comments.mjs": "802817206b027b9aca795def8b281d95498eebde5f629f1158b7f70fbc50d350",
       "shell-targets.mjs": "793fcc75f9b10590d1004687222b8101c62dac660578075a6b4f8183604b7d6c",
       "solidity-comments.mjs": "b0ac1ea5ad78e35e7791820455b90bc5e70936d9e9ac9750c8a80341957a59c3",
-      "test/code-link.test.mjs": "bfd702292c2821664351a9393c2a36dee768eee376e9528ad8d380f31f82b7df",
+      "test/code-link.test.mjs": "a25953faa80ad07abf8782725dd7a71d96991686de9507dc72caf83b45f61873",
       "test/comment-tags.test.mjs": "c374a1650fbf587908c2073619a8d758caab8ea7d0f03086a45bb2b8e23acd51",
-      "test/scripts.test.mjs": "bd2c280c8e1c51aaf0f0dfc2a8b7065ec82f7a49353dfd4cfcabf5bc8d045c55",
+      "test/scripts.test.mjs": "a6a5ac4a5005aca1ca11b88ee517f8433967db1cb77385adbafe8d300c68165f",
       "test/solidity-comments.test.mjs": "fe77aaa64eb9ef7e6d1e736fb1956dedc1cdcb3abdf9cc48387024065a91ec93"
     },
     "guardrails/copy-check": {
