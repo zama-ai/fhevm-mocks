@@ -242,7 +242,7 @@ contract FHETest is ZamaEthereumConfig {
     /// @notice Computes FHE.add(euint64)
     function addEuint64(externalEuint64 inputEuint64, bytes calldata inputProof) external {
         euint64 encryptedEuint64 = FHE.fromExternal(inputEuint64, inputProof);
-        euint64 v = FHE.add(_euint32Map[msg.sender], encryptedEuint64);
+        euint64 v = FHE.add(_euint64Map[msg.sender], encryptedEuint64);
         _euint64Map[msg.sender] = v;
         FHE.allowThis(v);
         FHE.allow(v, msg.sender);
