@@ -431,7 +431,9 @@ function _storageLocation(project: Project, options: StorageLocationOptions): Ru
     const declared = contract.nodes
       .filter(isVariable)
       .filter(({ constant }: VariableDeclaration) => constant)
-      .some(({ value }: VariableDeclaration) => (value as Literal | undefined)?.value?.toLowerCase() === location);
+      .some(
+        ({ value }: VariableDeclaration) => (value as Partial<Literal> | undefined)?.value?.toLowerCase() === location,
+      );
     const finding = {
       file,
       node: struct,

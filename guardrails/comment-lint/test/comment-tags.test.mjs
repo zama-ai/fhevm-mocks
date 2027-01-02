@@ -1,5 +1,4 @@
 // Run: node --test 'guardrails/comment-lint/test/*.test.mjs'
-import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { RuleTester } from 'eslint';
@@ -10,6 +9,7 @@ import { unknownCommentTag, validUntilTool } from '../comment-tags.mjs';
 RuleTester.describe = describe;
 RuleTester.it = it;
 
+/** @type {any} The rules are plain objects, without the types of ESLint. */
 const ruleTester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
 const WHY = '// Each suite has its own port, or two suites fail at random.';
 

@@ -28,7 +28,11 @@ const LANGUAGES = {
   'a.yml': { language: 'x/hash-comments' },
 };
 
-/** The problems of a source, each as `[message id, text]`. */
+/**
+ * The problems of a source, each as `[message id, text]`.
+ * @param {string} source
+ * @param {{ file?: string, settings?: Record<string, string>, rule?: string }} [options]
+ */
 function lint(source, { file = 'a.js', settings, rule = 'valid-code-link' } = {}) {
   const config = {
     files: ['**/*.{js,sol,yml}'],
@@ -45,22 +49,23 @@ function lint(source, { file = 'a.js', settings, rule = 'valid-code-link' } = {}
     .map(({ messageId, message }) => [messageId ?? message, message]);
 }
 
+const messageOf = (source, options) => lint(source, options)[0]?.[1] ?? '';
 const ids = (source, options) => lint(source, options).map(([id]) => id);
 const linkTo = (target) => `// Keep the order.\n// @see-code ${target}\n`;
 
 /** The fingerprint that the rule asks for. */
 function fingerprint(target) {
-  const [[id, message]] = lint(linkTo(target));
+  const [id, message = ''] = lint(linkTo(target))[0] ?? [];
   assert.equal(id, 'noFingerprint', message);
-  return /[0-9a-f]{8}$/.exec(message)[0];
+  return /[0-9a-f]{8}$/.exec(message)?.[0] ?? '';
 }
 
-/** Whether a link to `target`, checked on `before`, is still accepted on `after`. */
-function survives(path, name, before, after) {
-  write(path, before);
+/** Whether a link to `target`, checked on `old`, is still accepted on `current`. */
+function survives(path, name, old, current) {
+  write(path, old);
   const link = linkTo(`${path}#${name} ${fingerprint(`${path}#${name}`)}`);
   assert.deepEqual(ids(link), []);
-  write(path, after);
+  write(path, current);
   const found = ids(link);
   assert.ok(found.length === 0 || found[0] === 'changed', found.join());
   return found.length === 0;
@@ -145,11 +150,11 @@ describe('the target of a link', () => {
     'shell, a function in parentheses': ['h.sh', 'f', 'f() (\n  echo a\n)\n', 'echo a', 'echo b'],
     'shell, a function on one line': ['h.sh', 'f', 'f() { echo a; }\n', 'echo a', 'echo b'],
   };
-  for (const [label, [path, name, source, from, to]] of Object.entries(HIDDEN))
+  for (const [label, [path, name, source = '', from = '', to = '']] of Object.entries(HIDDEN))
     it(`${label}: a change is seen`, () => assert.ok(!survives(path, name, source, source.replace(from, to))));
 
   it('ends where its own code ends', () => {
-    for (const [path, name, before, after] of [
+    for (const [path, name, old, current] of [
       ['e.yml', 'a.b', 'a:\n  b:\n  - x\n  c: 1\n', 'a:\n  b:\n  - x\n  c: 2\n'],
       ['e.sh', 'F', 'F=a\nG=b\n', 'F=a\nG=c\n'],
       ['e.sh', 'F', 'F=(a b)\nG=b\n', 'F=(a b)\nG=c\n'],
@@ -158,7 +163,7 @@ describe('the target of a link', () => {
       // The same block, moved to the right.
       ['e.yml', 'f', 'f:\n  a: 1\n', '---\nf:\n  a: 1\n'],
     ])
-      assert.ok(survives(path, name, before, after), `${path} ${before}`);
+      assert.ok(survives(path, name, old, current), `${path} ${old}`);
   });
 
   it('is refused when its end is not found in a shell script', () => {
@@ -239,7 +244,7 @@ describe('the target of a link', () => {
     );
     for (const name of ['D', 'D.E', 'D.m', 'D.constructor', 'D.h(uint256)', 'D.h(bytes,D[])', 'free'])
       assert.match(fingerprint(`src/D.sol#${name}`), /^[0-9a-f]{8}$/);
-    const [[id, message]] = lint(linkTo('src/D.sol#D.h'));
+    const [id, message = ''] = lint(linkTo('src/D.sol#D.h'))[0] ?? [];
     assert.equal(id, 'ambiguous');
     assert.match(message, /D\.h\(uint256\), D\.h\(bytes,D\[\]\)/);
   });
@@ -257,7 +262,7 @@ describe('the target of a link', () => {
     assert.deepEqual(ids(linkTo('src#f')), ['noFile']);
     assert.deepEqual(ids(linkTo('src/a.txt#f')), ['noReader']);
     if (!NO_SOLIDITY) assert.deepEqual(ids(linkTo('src/Bad.sol#f')), ['unreadable']);
-    assert.match(lint(linkTo('src/a.ts#f'))[0][1], /Did you mean K\.f\?/);
+    assert.match(messageOf(linkTo('src/a.ts#f')), /Did you mean K\.f\?/);
     for (const path of ['./src/a.ts', '../a.ts', '/a.ts', 'src/../src/a.ts'])
       assert.deepEqual(ids(linkTo(`${path}#K`)), ['notFromRoot'], path);
   });
@@ -297,7 +302,7 @@ describe('a dependency of Foundry', () => {
     write('dependencies/lib-1.11.0/src/V.sol', 'interface V { struct S { uint256 a; } }\n');
     write('dependencies/lib-extra-3.0.0/src/V.sol', '');
     assert.deepEqual(ids(linkTo('lib@1.11.0/src/V.sol#V.S')), []);
-    assert.match(lint(linkTo('lib@1.10.0/src/V.sol#V.S'))[0][1], /now at 1\.11\.0/);
+    assert.match(messageOf(linkTo('lib@1.10.0/src/V.sol#V.S')), /now at 1\.11\.0/);
     write('dependencies/lib-1.10.0/src/V.sol', 'interface V { struct S { uint256 a; } }\n');
     assert.deepEqual(ids(linkTo('lib@1.10.0/src/V.sol#V.S')), []);
   });
@@ -350,14 +355,15 @@ describe('the names of the tags', () => {
     assert.deepEqual(ids('// Why.\n// @proof x', { settings }), ['form']);
     assert.deepEqual(ids('// Why.\n// @unproven x', { settings }), ['noCodeForm']);
     assert.deepEqual(ids('// Why.\n// @todo-tool x', { settings, rule: 'valid-until-tool' }), ['form']);
-    assert.match(lint('// Why.\n// @proof x', { settings })[0][1], /`@proof <file>/);
+    assert.match(messageOf('// Why.\n// @proof x', { settings }), /`@proof <file>/);
   });
   it('replace the default ones', () => {
     assert.deepEqual(ids('// Why.\n// @see-code x\n// @no-code x', { settings }), []);
     assert.deepEqual(ids('// Why.\n// @until-tool x', { settings, rule: 'valid-until-tool' }), []);
   });
   it('report a default name that no longer works, unless another tool owns it', () => {
-    const wrong = (text, given = settings) => ids(text, { settings: given, rule: 'unknown-comment-tag' });
+    const wrong = (text, given = /** @type {Record<string, string>} */ (settings)) =>
+      ids(text, { settings: given, rule: 'unknown-comment-tag' });
     for (const text of ['@see-code a.ts#f 01234567', '@no-code decision', '@until-tool check: x'])
       assert.deepEqual(wrong(`// ${text}`), ['renamed'], text);
     for (const text of ['@see-code review board, ticket 12', '@no-code', '@until-tool'])
@@ -366,7 +372,7 @@ describe('the names of the tags', () => {
   });
   it('can differ by language: a link with the name of another language is reported', () => {
     const wrong = (text) => lint(text, { settings: { codeLink: '@proof' }, rule: 'unknown-comment-tag' });
-    const [[id, message]] = wrong('// Why.\n// @evidence src/a.ts#f 01234567');
+    const [id, message = ''] = wrong('// Why.\n// @evidence src/a.ts#f 01234567')[0] ?? [];
     assert.equal(id, 'renamed');
     assert.match(message, /Write '@proof' here, not '@evidence'/);
     assert.deepEqual(wrong('// Why.\n// @evidence of a crime\n// @see a.ts#f'), []);

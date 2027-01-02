@@ -10,8 +10,10 @@ import { kindOf } from './files.mjs';
 import { hashComments } from './hash-comments.mjs';
 import { solidityComments } from './solidity-comments.mjs';
 
+// The type of the parser leaves out its options.
 const scriptComments = (text, filePath) =>
-  tseslint.parser.parseForESLint(text, { comment: true, range: true, loc: true, filePath }).ast.comments;
+  /** @type {any} */ (tseslint.parser).parseForESLint(text, { comment: true, range: true, loc: true, filePath }).ast
+    .comments;
 
 const READERS = {
   typescript: scriptComments,

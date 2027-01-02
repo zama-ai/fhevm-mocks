@@ -87,12 +87,11 @@ process.exit(errors.length === 0 ? 0 : 1);
 
 /** Blanks the code blocks, so that line numbers stay right, and keeps the commands of those of shell. */
 function withoutFences(all) {
-  let fence;
+  let fence = /** @type {{ mark: string, line: number, isShell: boolean } | undefined} */ (undefined);
   const kept = all.map((line, index) => {
-    const [, mark, info] = /^\s*(`{3,}|~{3,})\s*(.*)$/.exec(line) ?? [];
+    const [, mark, info = ''] = /^\s*(`{3,}|~{3,})\s*(.*)$/.exec(line) ?? [];
     if (fence !== undefined) {
-      if (mark !== undefined && info === '' && mark[0] === fence.mark[0] && mark.length >= fence.mark.length)
-        fence = undefined;
+      if (mark !== undefined && info === '' && mark.startsWith(fence.mark)) fence = undefined;
       else if (fence.isShell) {
         const code = line
           .replace(/(?:^|\s)#.*$/, '')
@@ -177,7 +176,7 @@ function checkTable() {
     errors.push(`"Tools" needs a table with the columns: ${COLUMNS.join(', ')}.`);
 
   const ranked = rows.filter(({ cells }) => /^\d+[a-z]?$/.test(cells[0]));
-  for (const [rank, method] of Object.entries(METHODS).sort(([a], [b]) => parseInt(a) - parseInt(b))) {
+  for (const [rank, method] of Object.entries(METHODS).sort(([a], [b]) => parseInt(a, 10) - parseInt(b, 10))) {
     const found = ranked.filter(({ cells }) => cells[0] === rank);
     if (found.length === 0)
       errors.push(`"Tools" has no row for rank ${rank}. Write "none" if the repository has nothing for it.`);
@@ -223,7 +222,7 @@ function anchorsOf(file) {
       continue;
     }
     if (fence !== undefined) continue;
-    for (const [, id] of line.matchAll(/<[a-z][^<>]*\s(?:id|name)="([^"]+)"/gi)) anchors.add(id.toLowerCase());
+    for (const [, id = ''] of line.matchAll(/<[a-z][^<>]*\s(?:id|name)="([^"]+)"/gi)) anchors.add(id.toLowerCase());
     const title = /^ {0,3}#{1,6}\s+(.+?)(?:\s+#+)?\s*$/.exec(line)?.[1];
     if (title === undefined) continue;
     const slug = title
@@ -273,7 +272,7 @@ function checkLinks() {
 function checkCode() {
   lines.forEach((line, index) => {
     // The text of a link is a name, not a command.
-    for (const [, code] of line.replace(/\[[^\]]*\]\([^)]*\)/g, '').matchAll(/`([^`]+)`/g))
+    for (const [, code = ''] of line.replace(/\[[^\]]*\]\([^)]*\)/g, '').matchAll(/`([^`]+)`/g))
       commands.push({ code: code.trim(), line: index + 1, isShell: false });
   });
   let scripts;
@@ -332,6 +331,7 @@ function npmScriptOf(words) {
 
 /** The targets that the Makefile of a folder gives, with the files that it includes. */
 function targetsIn(folder) {
+  /** @type {{ names: Set<string>, patterns: RegExp[], isPartial: boolean }} */
   const found = { names: new Set(), patterns: [], isPartial: false };
   const seen = new Set();
   const read = (file) => {
@@ -345,7 +345,7 @@ function targetsIn(folder) {
         else found.isPartial = true;
       }
       if (/^[^:=#]*(?::{0,3}|[?+!])=/.test(line)) continue;
-      for (const target of /^([^\s#:=][^#:=]*):/.exec(line)?.[1].trim().split(/\s+/) ?? [])
+      for (const target of /^([^\s#:=][^#:=]*):/.exec(line)?.[1]?.trim().split(/\s+/) ?? [])
         if (target.includes('%'))
           found.patterns.push(new RegExp(`^${target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('%', '.+')}$`));
         else found.names.add(target);

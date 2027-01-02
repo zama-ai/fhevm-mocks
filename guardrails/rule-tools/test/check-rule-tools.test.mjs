@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url';
 
 const SCRIPT = fileURLToPath(new URL('../check-rule-tools.mjs', import.meta.url));
 const folders = [];
-after(() => folders.forEach((folder) => rmSync(folder, { recursive: true })));
+after(() => {
+  for (const folder of folders) rmSync(folder, { recursive: true });
+});
 
 const PAGE = `# Rule tools
 
@@ -77,7 +79,7 @@ function fails(options, ...patterns) {
   const { status, errors } = run(options);
   assert.equal(status, 1);
   assert.equal(errors.length, patterns.length, errors.join('\n'));
-  patterns.forEach((pattern, index) => assert.match(errors[index], pattern));
+  for (const [index, pattern] of patterns.entries()) assert.match(errors[index] ?? '', pattern);
 }
 const replace = (from, to) => ({ change: (page) => page.replace(from, () => to) });
 
@@ -106,7 +108,7 @@ describe('the page', () => {
   });
   it('shows everything that it holds', () => {
     fails({ limits: 'Run:\n\n```sh\nmake lint\n' }, /is never closed/, /"## Words" is missing/);
-    passes({ limits: '````md\n```\n````' + '\n\nx' });
+    passes({ limits: '````md\n```\n````\n\nx' });
     passes({ limits: 'None. <!-- [x](gone.md) `make gone` -->' });
     passes({ limits: 'The marker `<!--` opens a comment.' });
   });

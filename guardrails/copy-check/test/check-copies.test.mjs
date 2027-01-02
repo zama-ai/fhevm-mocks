@@ -16,9 +16,13 @@ const write = (path, text) => {
   writeFileSync(join(root, path), text);
 };
 const run = (...args) => {
-  const { status, stdout, stderr } = spawnSync(process.execPath, [join(root, 'guardrails/copy-check/check-copies.mjs'), ...args], {
-    encoding: 'utf8',
-  });
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    [join(root, 'guardrails/copy-check/check-copies.mjs'), ...args],
+    {
+      encoding: 'utf8',
+    },
+  );
   return { status, text: stdout + stderr };
 };
 
@@ -63,7 +67,12 @@ describe('check-copies', () => {
     try {
       writeFileSync(
         join(root, 'guardrails/copy-check/copies.json'),
-        JSON.stringify({ copies: { 'docs/page.md': hash('page'), 'guardrails/copy-check': { 'check-copies.mjs': hash(readFileSync(SCRIPT)) } } }),
+        JSON.stringify({
+          copies: {
+            'docs/page.md': hash('page'),
+            'guardrails/copy-check': { 'check-copies.mjs': hash(readFileSync(SCRIPT)) },
+          },
+        }),
       );
       assert.equal(run(link).status, 0);
       assert.equal(run(join(root, 'docs')).status, 1);

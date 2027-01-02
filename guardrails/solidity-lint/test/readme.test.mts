@@ -52,7 +52,8 @@ describe('the README', () => {
     const table = readme.slice(readme.indexOf('## The rules'), readme.indexOf('## Run it'));
     const named = [...table.matchAll(/^\| `([a-z-]+)`/gm)].map(([, name]: RegExpExecArray) => name);
 
-    assert.deepEqual(named.sort(), Object.keys(RULES).sort());
+    assert.deepEqual(new Set(named), new Set(Object.keys(RULES)));
+    assert.equal(named.length, Object.keys(RULES).length);
   });
 
   it('gives an example that accepts right code', () => {

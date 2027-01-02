@@ -21,8 +21,8 @@ for (const file of listFiles(process.argv.slice(2))) {
       continue;
     }
     for (const group of read.groups) {
-      const words = group.map((line) => read.source.lines[line.line - 1].slice(line.column).trim()).filter(Boolean);
-      console.log(`${file}:${group[0].line}  ${(words[0] ?? '').slice(0, 80)}`);
+      const words = group.map((line) => read.source.lines[line.line - 1]?.slice(line.column).trim()).filter(Boolean);
+      console.log(`${file}:${group[0]?.line}  ${(words[0] ?? '').slice(0, 80)}`);
       count += 1;
     }
   } catch (error) {

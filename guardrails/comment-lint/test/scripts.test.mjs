@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { files, kindOf } from '../files.mjs';
 
 const folders = [];
-after(() => folders.forEach((folder) => rmSync(folder, { recursive: true })));
+after(() => {
+  for (const folder of folders) rmSync(folder, { recursive: true });
+});
 
 /** A git repository with these files. */
 function repository(contents) {

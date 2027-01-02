@@ -9,7 +9,7 @@
 //   --fix             fix what can be fixed; without it, no file is written
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -93,7 +93,7 @@ async function rulesOf(config) {
 
 async function lint({ root, config, targets, rules, keep, fix }) {
   const isKept = (file) => (message) =>
-    message.fatal ||
+    message.fatal === true ||
     ((rules.length === 0 || rules.some((name) => isNamed(message.ruleId, name))) && keep(file, message));
   const problems = [];
   // With --fix, one file at a time: ESLint shows its filter a problem, not the file it is in.
@@ -144,7 +144,11 @@ function rootOf(folder) {
   }
 }
 
-/** Runs the script, and returns its exit status: 0 without an error, 1 with one, 2 when it is called the wrong way. */
+/**
+ * Runs the script, and returns its exit status: 0 without an error, 1 with one, 2 when it is called the wrong way.
+ * @param {string[]} args
+ * @param {{ root?: string, config?: string }} [options]
+ */
 export async function run(args, { root = rootOf(process.cwd()), config } = {}) {
   const wrong = (message) => {
     console.error(message);

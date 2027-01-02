@@ -75,7 +75,10 @@ describe('a check', () => {
     const inherits = projectOf(
       'contract A { function f() public virtual {} } contract B is A { function f() public override {} }',
     );
-    const withNodeOf = (nodeOf: Project['nodeOf']): Project => Object.assign({}, inherits, { nodeOf });
+    const withNodeOf = (nodeOf: Project['nodeOf']): Project => ({
+      ...inherits,
+      nodeOf,
+    });
     const callsSuper: Check = {
       name: 'calls-super',
       rule: 'override-calls-super',

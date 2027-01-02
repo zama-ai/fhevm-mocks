@@ -11,8 +11,9 @@ import { solidityComments } from '../solidity-comments.mjs';
 RuleTester.describe = describe;
 RuleTester.it = it;
 
+/** @type {any} The rules are plain objects, without the types of ESLint. */
 const ruleTester = new RuleTester({
-  plugins: { comments: plugin },
+  plugins: { comments: /** @type {any} */ (plugin) },
   language: 'comments/solidity-comments',
 });
 const WHY = '// The proxy reads this slot, so it must not move.';
@@ -43,6 +44,7 @@ describe('the comments of a Solidity source', () => {
   it('gives the place, whatever the line ends', () => {
     for (const end of ['\n', '\r\n', '\r']) {
       const text = `uint x;${end}  /* a${end} b */ // c`;
+      /** @type {any[]} */
       const [block, line] = solidityComments(text);
       assert.deepEqual(block.loc, { start: { line: 2, column: 2 }, end: { line: 3, column: 5 } });
       assert.deepEqual(line.loc, { start: { line: 3, column: 6 }, end: { line: 3, column: 10 } });

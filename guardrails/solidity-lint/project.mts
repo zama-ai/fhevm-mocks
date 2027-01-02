@@ -37,6 +37,7 @@ type FoundryConfig = {
   readonly out: string;
   readonly libs: readonly string[];
   readonly remappings: readonly string[];
+  /** Absent when `foundry.toml` gives none: forge then writes `null`, so do not compare it with `undefined`. */
   readonly solc?: string;
   readonly evm_version: string;
 };
@@ -74,8 +75,9 @@ const MAX_OUTPUT_BYTES = 2 ** 30;
 export function loadProject(folder: string, options: LoadProjectOptions = {}): Project {
   const root = resolve(folder);
   const config = _foundryConfig(root, options);
-  const version = options.solc ?? config.solc;
-  if (!version) throw new Error(`${root}/foundry.toml gives no solc version: add \`solc\` to the config of the rules.`);
+  const version = options.solc ?? config.solc ?? '';
+  if (version === '')
+    throw new Error(`${root}/foundry.toml gives no solc version: add \`solc\` to the config of the rules.`);
 
   const paths = _solidityFiles(root, config);
   const texts = new Map(paths.map((path: string) => [path, readFileSync(join(root, path), 'utf8')]));
@@ -133,13 +135,12 @@ export function lineOf(file: SourceFile, node: AstNode): number {
 }
 
 function _foundryConfig(root: string, { profile, solc }: LoadProjectOptions): FoundryConfig {
-  const env = Object.assign(
-    {},
-    process.env,
-    profile === undefined ? {} : { FOUNDRY_PROFILE: profile },
+  const env = {
+    ...process.env,
+    ...(profile === undefined ? {} : { FOUNDRY_PROFILE: profile }),
     // forge chooses the EVM version from the one of solc. Without it, it gives its newest: an older solc refuses it.
-    solc === undefined ? {} : { FOUNDRY_SOLC: solc },
-  );
+    ...(solc === undefined ? {} : { FOUNDRY_SOLC: solc }),
+  };
   const json = execFileSync('forge', ['config', '--json'], {
     cwd: root,
     env,

@@ -115,6 +115,7 @@ export const forbiddenText = {
 
   create(context) {
     const { sourceCode } = context;
+    /** @type {any[]} ESLint gives each comment its range, which the type makes optional. */
     const comments = sourceCode.getAllComments();
     const isHashbang = ({ range }) => sourceCode.text.startsWith('#!', range[0]);
     const header = comments.find((comment) => !isHashbang(comment));

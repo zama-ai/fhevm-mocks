@@ -133,10 +133,11 @@ export const validUntilTool = {
                 report('ownLine');
                 continue;
               }
-              const { kind } = readUntilTool(sourceCode, line, tag);
+              const kind = readUntilTool(sourceCode, line, tag)?.kind;
               if (kind === undefined) report('form');
               else if (!KINDS.includes(kind)) report('kind', { kind });
-              if (line.isDoc && kindOf(context.filename) === 'solidity' && !tag.startsWith('@custom:')) report('solidityDoc');
+              if (line.isDoc && kindOf(context.filename) === 'solidity' && !tag.startsWith('@custom:'))
+                report('solidityDoc');
               if (!hasSentence(group, position)) report('sentence');
             }
           }
@@ -257,8 +258,10 @@ const typosOf = (tag) => (lettersOf(tag).length > 8 ? 2 : 1);
 
 /** The number of letters to add, remove or replace to go from `a` to `b`. */
 function distance(a, b) {
+  /** @type {any[]} Each index below is inside the row. */
   let row = Array.from({ length: b.length + 1 }, (_, index) => index);
   for (let i = 1; i <= a.length; i += 1) {
+    /** @type {any[]} */
     const next = [i];
     for (let j = 1; j <= b.length; j += 1)
       next.push(Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)));
@@ -297,7 +300,7 @@ export const unknownCommentTag = {
         for (const line of commentGroups(sourceCode).flat()) {
           const match = /^(\s*)(@(?:custom:)?[A-Za-z][\w-]*|[A-Za-z][\w:-]*)/.exec(line.text);
           if (match === null) continue;
-          const [, indent, name] = match;
+          const [, indent = '', name = ''] = match;
           if (tags.includes(name) || (!name.startsWith('@') && !bare.includes(name))) continue;
           const rest = line.text.slice(match[0].length);
           // "No-code" is also a word.
@@ -306,7 +309,7 @@ export const unknownCommentTag = {
           const role = Object.keys(DEFAULT_TAGS).find((key) => DEFAULT_TAGS[key] === name);
           if (role !== undefined) {
             // Another tool can own this name, which is a good reason to rename ours: only our form is a mistake.
-            if (OUR_FORM[role].test(rest))
+            if (OUR_FORM[role]?.test(rest))
               context.report({
                 loc: locOf(line, indent.length, name.length),
                 messageId: 'renamed',

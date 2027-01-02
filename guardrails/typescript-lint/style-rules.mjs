@@ -1,7 +1,7 @@
 // The TypeScript style that ESLint and typescript-eslint ship no rule for. The three layout rules fix
 // themselves; the rules made from a selector only report.
 
-const indentOf = (sourceCode, node) => /^\s*/.exec(sourceCode.lines[node.loc.start.line - 1])[0];
+const indentOf = (sourceCode, node) => /^\s*/.exec(sourceCode.lines[node.loc.start.line - 1])?.[0] ?? '';
 
 /** Imports form one block: no blank line between two of them. */
 export const importBlock = {
@@ -43,7 +43,7 @@ export const functionDocLines = {
   create(context) {
     const { sourceCode } = context;
     const check = (node) => {
-      const target = /^Export/.test(node.parent.type) ? node.parent : node;
+      const target = node.parent.type.startsWith('Export') ? node.parent : node;
       const comment = attachedComments(sourceCode, target).at(-1);
       if (comment?.type !== 'Block' || !comment.value.startsWith('*')) return;
       if (comment.loc.start.line !== comment.loc.end.line) return;
@@ -207,7 +207,7 @@ const exportedNames = (program) => {
 const exportedFunctionTest = (sourceCode) => {
   const names = exportedNames(sourceCode.ast);
   const isExportedDeclaration = (node) =>
-    /^Export/.test(node.parent.type) ||
+    node.parent.type.startsWith('Export') ||
     [node, ...(node.declarations ?? [])].some(({ id }) => id !== undefined && id !== null && names.has(id.name));
   const isPublicMethod = (node) =>
     node.type === 'MethodDefinition' &&
@@ -306,7 +306,7 @@ export const functionDocJsdoc = {
 
     const check = (node, messages = { local: 'jsdoc', exported: 'exported' }) => {
       const isExported = isExportedFunction(node);
-      const comments = attachedComments(sourceCode, /^Export/.test(node.parent.type) ? node.parent : node);
+      const comments = attachedComments(sourceCode, node.parent.type.startsWith('Export') ? node.parent : node);
       const plain = comments.filter(({ type, value }) => !(type === 'Block' && value.startsWith('*')));
       if (plain.length === 0 || plain.every(isMarker)) return;
       if (plain.some(isLink)) return;

@@ -42,13 +42,13 @@ for (const file of listFiles(parsed.positionals)) {
     continue;
   }
   try {
-    const { source, groups } = readComments(file);
-    for (const line of groups.flat())
+    const read = readComments(file);
+    for (const line of read?.groups.flat() ?? [])
       for (const tag of tags) {
-        const marker = readUntilTool(source, line, tag);
+        const marker = readUntilTool(read?.source, line, tag);
         if (marker === undefined) continue;
         const where = `${file}:${line.line}`;
-        if (KINDS.includes(marker.kind)) found.push({ where, ...marker });
+        if (marker.kind !== undefined && KINDS.includes(marker.kind)) found.push({ where, ...marker });
         else errors.push(`${where}: write "${tag} <${KINDS.join('|')}>: <what the tool must catch>".`);
       }
   } catch (error) {

@@ -55,7 +55,8 @@ for (const [place, recorded] of Object.entries(copies)) {
   for (const [file, expected] of Object.entries(recorded)) compare(`${place}/${file}`, expected);
   if (!existsSync(join(root, place))) continue;
   for (const file of filesOf(join(root, place)))
-    if (!Object.hasOwn(recorded, file) && !`${place}/${file}`.endsWith('/copy-check/copies.json')) problems.push(`added:   ${place}/${file}`);
+    if (!Object.hasOwn(recorded, file) && !`${place}/${file}`.endsWith('/copy-check/copies.json'))
+      problems.push(`added:   ${place}/${file}`);
 }
 
 if (problems.length > 0) {

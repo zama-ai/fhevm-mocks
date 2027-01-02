@@ -35,6 +35,7 @@ export function solidityComments(text) {
 }
 
 class CommentsOnly {
+  /** @readonly */
   #comments;
 
   constructor(text, ast, comments) {
@@ -71,7 +72,9 @@ export const commentsLanguage = (commentsOf) => ({
   lineStart: 1,
   columnStart: 0,
   nodeTypeKey: 'type',
-  validateLanguageOptions() {},
+  validateLanguageOptions() {
+    // This language has no option.
+  },
   parse({ body }) {
     const start = { line: 1, column: 0 };
     return { ok: true, ast: { type: 'Program', range: [0, body.length], loc: { start, end: start } } };

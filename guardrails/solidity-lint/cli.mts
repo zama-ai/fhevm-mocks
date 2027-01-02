@@ -32,7 +32,8 @@ async function _readConfig(folder: string): Promise<SolidityLintConfig> {
   if (!existsSync(path)) throw new Error(`No ${join(folder, CONFIG_FILE)}. Create it, for example:\n\n${EXAMPLE}`);
 
   const config = ((await import(pathToFileURL(path).href)) as { default?: SolidityLintConfig }).default;
-  if (!config?.checks.length) throw new Error(`${path} must export by default a config with at least one check.`);
+  if (config === undefined || config.checks.length === 0)
+    throw new Error(`${path} must export by default a config with at least one check.`);
 
   return config;
 }
@@ -86,7 +87,7 @@ async function _checkInProcess(folder: string): Promise<FolderResult> {
 
   return {
     passed: status === 0,
-    output: signal ? `${output}${folder}: stopped by ${String(signal)}\n` : output,
+    output: typeof signal === 'string' ? `${output}${folder}: stopped by ${signal}\n` : output,
   };
 }
 

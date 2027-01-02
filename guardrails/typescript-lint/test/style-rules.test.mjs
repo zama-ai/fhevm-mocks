@@ -26,6 +26,7 @@ import {
 RuleTester.describe = describe;
 RuleTester.it = it;
 
+/** @type {any} The rules are plain objects, without the types of ESLint. */
 const ruleTester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
 
 ruleTester.run('import-block', importBlock, {
@@ -459,6 +460,7 @@ ruleTester.run('private-function-prefix', privateFunctionPrefix, {
 
 describe('field-per-line and Prettier', () => {
   const eslint = new Linter();
+  /** @type {any} */
   const config = {
     languageOptions: { parser: tseslint.parser },
     plugins: { style: { rules: { 'field-per-line': fieldPerLine } } },

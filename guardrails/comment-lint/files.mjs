@@ -9,13 +9,15 @@ const EXTENSIONS = {
 };
 const HASH_NAMES = ['Makefile', 'makefile', 'GNUmakefile', 'Dockerfile'];
 
+const patternsOf = (extensions) => extensions.map((extension) => `**/*.${extension}`);
+
 /** The patterns of each kind, for `files` in the ESLint configuration. */
 export const files = {
-  ...Object.fromEntries(
-    Object.entries(EXTENSIONS).map(([kind, extensions]) => [kind, extensions.map((extension) => `**/*.${extension}`)]),
-  ),
+  typescript: patternsOf(EXTENSIONS.typescript),
+  javascript: patternsOf(EXTENSIONS.javascript),
+  solidity: patternsOf(EXTENSIONS.solidity),
+  hash: [...patternsOf(EXTENSIONS.hash), ...HASH_NAMES.map((name) => `**/${name}`)],
 };
-files.hash.push(...HASH_NAMES.map((name) => `**/${name}`));
 
 /** The kind of a file, or undefined when its comments are not read. */
 export function kindOf(path) {

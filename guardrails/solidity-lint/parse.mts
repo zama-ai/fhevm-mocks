@@ -44,7 +44,7 @@ export function solidityDeclarations(source: string, solc: string): Declaration[
 
   const output = JSON.parse(stdout) as ParseOutput;
   const error = output.errors?.find(({ severity }: { readonly severity: string }) => severity === 'error');
-  const tree = output.sources?.['source']?.ast;
+  const tree = output.sources?.source?.ast;
   if (error !== undefined || tree === undefined)
     throw new Error(`solc ${solc} cannot read this file: ${error?.formattedMessage ?? 'no syntax tree'}`);
 

@@ -13,6 +13,7 @@ import { noPrivateImport, noUndeclaredImport } from '../import-rules.mjs';
 RuleTester.describe = describe;
 RuleTester.it = it;
 
+/** @type {any} The cases are built from parts, which the type refuses. */
 const ruleTester = new RuleTester({ languageOptions: { parser: tseslint.parser } });
 
 const privatePackage = (name) => ({ messageId: 'privatePackage', data: { name } });

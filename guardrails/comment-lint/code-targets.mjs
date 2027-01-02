@@ -65,7 +65,7 @@ function typeScriptDeclarations(path, source) {
       add(name, statement);
       if (ts.isTypeAliasDeclaration(statement) && ts.isTypeLiteralNode(statement.type))
         addMembers(name, statement.type.members);
-      else addMembers(name, statement.members);
+      else addMembers(name, /** @type {any} */ (statement).members);
     }
   }
 
@@ -127,11 +127,12 @@ function makefileDeclarations(source) {
   const lines = source.split(/\r?\n/);
   return lines.flatMap((line, index) => {
     const variable = /^(?:export\s+)?([\w.-]+)\s*(?::{0,3}|[?+!])=/.exec(line);
-    const names = variable === null ? /^([^\s#:=][^#:=]*):(?!=)/.exec(line)?.[1].trim().split(/\s+/) : [variable[1]];
+    const names =
+      variable === null ? /^([^\s#:=][^#:=]*):(?!=)/.exec(line)?.[1]?.trim().split(/\s+/) : [variable[1] ?? ''];
     if (names === undefined) return [];
     // The names and the prerequisites can take several lines.
     let last = index;
-    while (lines[last].endsWith('\\') && last + 1 < lines.length) last += 1;
+    while (lines[last]?.endsWith('\\') && last + 1 < lines.length) last += 1;
     let end = last + 1;
     // A comment or a conditional does not close a recipe, even in the first column.
     while (end < lines.length && /^\t|^\s*$|^\s*(?:#|(?:ifn?eq|ifn?def|else|endif)\b)/.test(lines[end])) end += 1;
@@ -207,7 +208,9 @@ function declarationsOf(path, options) {
   const key = `${options.solc}\0${path}\0${source}`;
   let declarations = declarationsBySource.get(key);
   if (declarations === undefined) {
-    declarations = readerOf(path)(path, source, options);
+    // The caller has checked that this kind of file has a reader.
+    const read = /** @type {any} */ (readerOf(path));
+    declarations = read(path, source, options);
     declarationsBySource.set(key, declarations);
   }
   return declarations;
@@ -249,7 +252,7 @@ export function resolveTarget({ path, name, from, root, solc, pathAliases }) {
   let file;
   const dependency = DEPENDENCY.exec(path);
   if (dependency !== null) {
-    const [, packageName, version, inPackage] = dependency;
+    const [, packageName, version, inPackage = ''] = dependency;
     const found = findDependency(packageName, version, from);
     if (found === undefined) return { problem: 'notInstalled', data: { name: packageName } };
     const { folder, installed, isLinked } = found;
