@@ -2,8 +2,8 @@
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 
-import { generationNumber, ruleReference } from './eslint-plugin-fhevm-devex/forbidden-texts.mjs';
-import fhevmDevex from './eslint-plugin-fhevm-devex/index.mjs';
+import { generationNumber, ruleReference } from './lint-config/forbidden-texts.mjs';
+import fhevmDevex from './lint-config/index.mjs';
 
 const browserRestrictedGlobals = [
   {
@@ -266,10 +266,10 @@ export default function eslintBase({
       },
     },
 
-    // The workspace's own rules (eslint-plugin-fhevm-devex/).
+    // The workspace's own rules (lint-config/).
     {
       files: targetFiles,
-      // A line may ignore a style rule, which only eslint-plugin-fhevm-devex/style-config.mjs turns on. ESLint has no
+      // A line may ignore a style rule, which only lint-config/style-config.mjs turns on. ESLint has no
       // such option for one rule: a useless `eslint-disable` of any other rule is not reported either.
       linterOptions: { reportUnusedDisableDirectives: 'off' },
       plugins: { 'fhevm-devex': fhevmDevex },

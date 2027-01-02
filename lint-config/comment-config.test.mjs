@@ -5,7 +5,7 @@ import { describe, it } from 'node:test';
 import { ESLint } from 'eslint';
 
 describe('the tags, in TypeScript and JavaScript', () => {
-  const eslint = new ESLint({ overrideConfigFile: 'eslint-plugin-fhevm-devex/style-config.mjs' });
+  const eslint = new ESLint({ overrideConfigFile: 'lint-config/style-config.mjs' });
   const rulesOf = async (filePath) => {
     const [{ messages }] = await eslint.lintText('// @until-tools check: x\n// @until-tool magic: x\nf();\n', {
       filePath,
@@ -23,7 +23,7 @@ describe('the tags, in TypeScript and JavaScript', () => {
 });
 
 describe('the tags, in Solidity', () => {
-  const eslint = new ESLint({ overrideConfigFile: 'eslint-plugin-fhevm-devex/style-config.mjs', warnIgnored: false });
+  const eslint = new ESLint({ overrideConfigFile: 'lint-config/style-config.mjs', warnIgnored: false });
   const lint = (filePath) => eslint.lintText('// @until-tools check: x\n// @until-tool magic: x\n', { filePath });
 
   for (const file of ['foundry/forge-fhevm-std/pkg/src/A.sol', 'hardhat/v3/e2e/contracts/A.sol'])
@@ -44,7 +44,7 @@ describe('the tags, in Solidity', () => {
 });
 
 describe('the links, in every language', () => {
-  const eslint = new ESLint({ overrideConfigFile: 'eslint-plugin-fhevm-devex/style-config.mjs', warnIgnored: false });
+  const eslint = new ESLint({ overrideConfigFile: 'lint-config/style-config.mjs', warnIgnored: false });
   const wrong = { link: 'Why.\n@see-code gone.ts#f', tool: '@until-tool x: y', letter: '@see-cod x' };
 
   for (const [file, mark] of [

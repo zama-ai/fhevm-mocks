@@ -12,8 +12,8 @@ ESLint, `tsc`, and Prettier still apply. These rules come on top of them.
 The style lint checks most of these rules. Run it from the root of the workspace on what you changed, fix what it reports, then run Prettier:
 
 ```sh
-node eslint-plugin-fhevm-devex/lint-style.mjs --changed <path>        # report
-node eslint-plugin-fhevm-devex/lint-style.mjs --changed --fix <path>  # fix what it can
+node lint-config/lint-style.mjs --changed <path>        # report
+node lint-config/lint-style.mjs --changed --fix <path>  # fix what it can
 ```
 
 `make lint-style`, part of `make lint`, runs it on the whole repository. It cannot check rules 3, 4, 5, 7, 11, and 17, nor the parts that rules 1 and 15 name: check those by hand.

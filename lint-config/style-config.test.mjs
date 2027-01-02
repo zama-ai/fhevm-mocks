@@ -6,9 +6,9 @@ import { ESLint } from 'eslint';
 
 import plugin from './index.mjs';
 
-describe('eslint-plugin-fhevm-devex/style-config.mjs', () => {
+describe('lint-config/style-config.mjs', () => {
   const messages = async (code) => {
-    const eslint = new ESLint({ overrideConfigFile: 'eslint-plugin-fhevm-devex/style-config.mjs' });
+    const eslint = new ESLint({ overrideConfigFile: 'lint-config/style-config.mjs' });
     const [result] = await eslint.lintText(code, { filePath: 'fhevm-npm/base/example.ts' });
     return result.messages.map(({ message }) => message);
   };
@@ -38,7 +38,7 @@ describe('eslint-plugin-fhevm-devex/style-config.mjs', () => {
     await refuses(`// ${'x '.repeat(70)}\n`, /Maximum allowed is 119/);
   });
   it('turns on each rule of the style', async () => {
-    const eslint = new ESLint({ overrideConfigFile: 'eslint-plugin-fhevm-devex/style-config.mjs' });
+    const eslint = new ESLint({ overrideConfigFile: 'lint-config/style-config.mjs' });
     const { rules } = await eslint.calculateConfigForFile('fhevm-npm/base/example.ts');
     // eslint.base.mjs turns these on, for each package.
     const elsewhere = ['forbidden-text', 'no-private-import', 'no-undeclared-import'];

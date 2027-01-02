@@ -116,7 +116,7 @@ To list the text that names a number, search the internal text:
 grep -rnE '\bv[0-9]{2}\b|v\(N|V\(N|0\.<N' <rule folders and internal sources>
 ```
 
-In TypeScript, the ESLint rule `fhevm-devex/forbidden-text`, with the text `generationNumber` of `eslint-plugin-fhevm-devex/forbidden-texts.mjs`, reports every generation name in a comment, as `v13`, `v14.1`, or `v1.0`. `eslint.base.mjs` turns it on for every package. It skips a name in backticks (cases 3 and 4) and a file whose first comment is a generator header (case 1). Backticks mark a number written on purpose, so a reviewer checks that the comment around them states a value or a past fact, not prose that should use the notation.
+In TypeScript, the ESLint rule `fhevm-devex/forbidden-text`, with the text `generationNumber` of `lint-config/forbidden-texts.mjs`, reports every generation name in a comment, as `v13`, `v14.1`, or `v1.0`. `eslint.base.mjs` turns it on for every package. It skips a name in backticks (cases 3 and 4) and a file whose first comment is a generator header (case 1). Backticks mark a number written on purpose, so a reviewer checks that the comment around them states a value or a past fact, not prose that should use the notation.
 
 Fix each match, unless one of the four cases above covers it. A rule whose text names a number gets the rule tag `STALE`, even before the next rotation. Code or a comment that names a number makes this rule `VIOLATED`. The old notations `v(N-2)` and `V(N)` become `<vN-2>` and `<vN>`, and `0.<N>` becomes `<N>`.
 
