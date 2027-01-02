@@ -45,7 +45,9 @@ When a step fails, go back to step 1 with the smallest test that shows the failu
    - `host-contracts-cleartext/<vN>/`: `../../scripts/forge-test.sh --match-path <file>`
    - `foundry/forge-fhevm-std/`: `./forge-test.sh --match-path <file>`
    - `hardhat/v3/plugin/`: `npm run compile && node --test <file>`
-2. **Read your diff again**, as an agent who knows nothing of this task. Where would it make a wrong change with confidence? Add the comment there. Delete the comments that only repeat the code.
+2. **Read your diff again**, as an agent who knows nothing of this task, and evaluate every comment of the code that you changed. Do it before each commit: a wrong decision about a comment is a bug.
+   - **Delete each unnecessary agent comment,** and list it in your answer. Never delete a human comment or a marker.
+   - **Add each missing crucial comment,** where that agent would make a wrong change with confidence. Report it to the user, and have another agent evaluate it: is the reason true, and are the three answers of `comments.md` "yes"?
 3. **Repair**, these change files: `make fmt`, and `make generate` if you changed a source that is copied or generated elsewhere.
 4. **Check**, these change no source file: `make build check`.
 5. **Test the package**: `make test-cleartext-v-cur-fast`, `make test-forge-std` or `make test-hh-v3-plugin`.
