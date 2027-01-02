@@ -977,6 +977,7 @@ lint-npm-cli: ## Lint, typecheck and test the fhevm-npm CLI
 # The tests come first: they prove that each rule still refuses a mistake.
 lint-style: ## Check the TypeScript style of every hand-written file, and test the workspace's own ESLint rules
 	node --test --test-reporter=dot 'lint-config/*.test.mjs' 'guardrails/comment-lint/test/*.test.mjs' 'guardrails/typescript-lint/test/*.test.mjs'
+	npx --no-install tsc -p lint-config
 	npx eslint -c lint-config/style-config.mjs
 
 ########################################################################################################
